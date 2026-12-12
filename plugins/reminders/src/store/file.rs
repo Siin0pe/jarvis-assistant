@@ -102,12 +102,28 @@ impl Store {
         })?;
         temporary.write_all(b"\n").map_err(saving(&path))?;
         temporary.as_file().sync_all().map_err(saving(&path))?;
-        temporary
-            .persist(&path)
+        // `std::fs::rename`, not `NamedTempFile::persist`: on Windows,
+        // `persist` calls `MoveFileExW`, refused (access denied) while anyone
+        // reads `reminders.json`, and std renames with POSIX semantics since
+        // Rust 1.85 (rust-lang/rust#131072), which replace a file open with
+        // `FILE_SHARE_DELETE`, as std opens every file (JAR-259).
+        // `keep` comes first: on Windows it clears the temporary attribute
+        // `tempfile` set, which a rename would carry over to the file.
+        let kept = temporary
+            .into_temp_path()
+            .keep()
             .map_err(|error| RemindersError::Save {
-                path,
+                path: path.clone(),
                 source: error.error,
             })?;
+        if let Err(source) = fs::rename(&kept, &path) {
+            if fs::remove_file(&kept).is_err() {
+                // A leftover temporary file is harmless: the next load
+                // reads `reminders.json` only. The rename's error is the
+                // one to report.
+            }
+            return Err(RemindersError::Save { path, source });
+        }
         Ok(())
     }
 }

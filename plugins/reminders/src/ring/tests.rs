@@ -170,6 +170,37 @@ fn two_missed(folder: &std::path::Path) -> u64 {
     .expect("after the epoch")
 }
 
+/// The CI failure of JAR-259: the test read `reminders.json` in a loop while
+/// the scheduler saved, a read open at the rename made the save fail on
+/// Windows, and the scheduler, which saves only after a change, never wrote
+/// the rung reminders. A reader holding the file through the whole ring
+/// makes the race certain.
+#[tokio::test]
+async fn reminders_rung_while_a_reader_holds_the_file_are_saved() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let now = two_missed(folder.path());
+    let reminders = Arc::new(
+        Reminders::open(folder.path().to_path_buf(), Arc::new(Fixed(now))).expect("opened"),
+    );
+    let reader = std::fs::File::open(folder.path().join(FILE_NAME)).expect("opened");
+    let (sender, mut notices) = mpsc::channel(8);
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(schedule(Arc::clone(&reminders), sender, stop.clone()));
+    for _ in 0..2 {
+        tokio::time::timeout(Duration::from_secs(5), notices.recv())
+            .await
+            .expect("a notice")
+            .expect("open");
+    }
+    // The scheduler saves before it waits for a stop: its end is the signal
+    // that the save is over, whatever its pace.
+    stop.cancel();
+    task.await.expect("the scheduler ends");
+    drop(reader);
+    let loaded = Store::load(folder.path()).expect("loaded");
+    assert_eq!(loaded.due(now).expect("due"), Vec::<Due>::new());
+}
+
 #[tokio::test]
 async fn a_reminder_is_shown_even_when_its_save_fails() {
     let folder = tempfile::tempdir().expect("a folder");

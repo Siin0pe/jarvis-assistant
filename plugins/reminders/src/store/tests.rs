@@ -76,6 +76,40 @@ fn a_reminder_written_is_read_back() {
     assert_eq!(names, [FILE_NAME]);
 }
 
+/// On Windows `NamedTempFile::persist` (`MoveFileExW`) was refused, access
+/// denied, while a reader held `reminders.json` open, and the scheduler then
+/// left its rung reminders unsaved (JAR-259).
+#[test]
+fn a_save_replaces_the_file_while_a_reader_holds_it() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut store = Store::default();
+    store.save(folder.path()).expect("saved");
+    let reader = fs::File::open(folder.path().join(FILE_NAME)).expect("opened");
+    store
+        .create(
+            new("appeler Paul", "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect("created");
+    store
+        .save(folder.path())
+        .expect("saved while a reader holds the file");
+    drop(reader);
+    assert_eq!(Store::load(folder.path()).expect("loaded"), store);
+    let names: Vec<String> = fs::read_dir(folder.path())
+        .expect("listed")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names, [FILE_NAME], "no temporary file left");
+}
+
 #[test]
 fn a_file_of_another_version_is_refused() {
     let folder = tempfile::tempdir().expect("a folder");
