@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The main window (JAR-136): one of four screens, moved by the user and
+  // The main window: one of four screens, moved by the user and
   // by the core's `ui.show`; Escape reduces the full screen. Its colors are
-  // the theme the core says is in use (JAR-154). The full screen asks, at the
-  // first launch, whether Jarvis starts with the computer (JAR-189). The
+  // the theme the core says is in use. The full screen asks, at the
+  // first launch, whether Jarvis starts with the computer. The
   // journey opens when the core's `onboarding.state` says so, and only then
-  // (JAR-263, ADR-0072).
+  // (ADR-0072).
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
@@ -39,7 +39,7 @@
     screen?: Screen;
     /** What the full screen shows between its frame's parts. */
     children?: Snippet;
-    /** The core's state; `null` until the bridge feeds one (JAR-137). */
+    /** The core's state; `null` until the bridge feeds one. */
     store?: HudStore | null;
     /** Sends the commands of the screens. */
     send?: Send;
@@ -62,7 +62,7 @@
 
   $effect(() => theme.follow(state.theme));
 
-  // The tokens' `[data-theme]` sets (JAR-132), on the whole document.
+  // The tokens' `[data-theme]` sets, on the whole document.
   $effect(() => {
     document.documentElement.dataset.theme = theme.appearance;
   });
@@ -73,7 +73,7 @@
     untrack(() => void nav.follow(shown));
   });
 
-  // The journey (JAR-263): the core decides whether it is open and on which
+  // The journey: the core decides whether it is open and on which
   // step; the window follows `onboarding.state` and nothing else. A journey
   // the core ended leaves the screen for the full screen. A HUD that heard no
   // state never opens it, whatever `models.state` says.
@@ -116,7 +116,7 @@
   <Fullscreen {nav} {store} {send} {children} />
 {/if}
 
-<!-- A plugin's popup sits over whatever screen is shown (JAR-22). -->
+<!-- A plugin's popup sits over whatever screen is shown. -->
 <Popups
   popups={state.popups}
   {clock}

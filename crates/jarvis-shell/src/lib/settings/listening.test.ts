@@ -1,4 +1,4 @@
-// What the listening section shows, and the keys a press gives (JAR-152).
+// What the listening section shows, and the keys a press gives.
 import { describe, expect, it } from "vitest";
 import { currentKeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";

@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=reduced_bubble|reduced_notices|notices_fullscreen[&t=<ms>]`: the
-  // status bubble and the notices (JAR-148), replayed from a stream of
+  // status bubble and the notices, replayed from a stream of
   // `jarvis-protocol`, by the reduced window on a desktop like mockup 02, or
   // on the full screen. The demo's `send` accepts `notice.dismiss` as the
   // core does; the stream's own `notice.closed` closes the notices. Dev only.

@@ -1,4 +1,4 @@
-// What the approval card (JAR-147) shows of a `permission.request`, and
+// What the approval card shows of a `permission.request`, and
 // what its keys answer. The core decides what is asked, what « always »
 // keeps (`always`) and which « oui » it takes by voice (ADR-0030); these
 // functions only read it.

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The popup frame (JAR-160): a dialog named by its heading and described by
+// The popup frame: a dialog named by its heading and described by
 // its privacy line, modal only at the center, closed by its button or
 // Escape through its owner, and the focus taken and given back.
 import { flushSync, mount, unmount } from "svelte";

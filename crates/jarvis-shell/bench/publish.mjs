@@ -1,4 +1,4 @@
-// `npm run screens:publish -- JAR-N` (JAR-134): lists the images of the last
+// `npm run screens:publish -- JAR-N`: lists the images of the last
 // `npm run screens` that go to a Linear ticket, with what the Linear
 // connector's `prepare_file_upload` asks for each (file, content type, exact
 // size in bytes). The upload itself is the agent's: see `docs/setup.md`.

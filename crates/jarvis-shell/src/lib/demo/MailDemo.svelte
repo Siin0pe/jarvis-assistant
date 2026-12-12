@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=popup_email[&t=<ms>]`: the e-mail template popup (JAR-163) at the
+  // `?demo=popup_email[&t=<ms>]`: the e-mail template popup at the
   // center. Stopped at `&t=`, it opens at 0.3 s and the demo types both
   // fields (`MAIL_TIMELINE`), so the bench draws a field filling the text;
   // running, the user types, picks another template and closes it, and the

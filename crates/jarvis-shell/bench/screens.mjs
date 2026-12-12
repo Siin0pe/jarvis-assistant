@@ -1,4 +1,4 @@
-// `npm run screens` (JAR-134): starts Vite, captures every entry of
+// `npm run screens`: starts Vite, captures every entry of
 // `screens.list.mjs` in Chromium, with and without `prefers-reduced-motion`,
 // sets each beside its mockup and assembles each animation into a GIF, in
 // `screens/` (not versioned). Fails when a page does not render, or on any

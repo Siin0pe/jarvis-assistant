@@ -2,8 +2,8 @@
   // `?demo=nav[&t=<ms>]`: both windows in one page. The `navigation` stream
   // of `jarvis-protocol` opens the settings, the history, the orb, then full
   // screen again; the reduced window is drawn at the bottom right of a
-  // desktop, its real size. The journey has its own demo, `?demo=journey`
-  // (JAR-263). Dev only (JAR-136).
+  // desktop, its real size. The journey has its own demo, `?demo=journey`.
+  // Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";

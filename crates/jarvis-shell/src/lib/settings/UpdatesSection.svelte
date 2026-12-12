@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Mises à jour » (JAR-159, mockup `MiseAJour`): the version that runs,
+  // « Mises à jour » (mockup `MiseAJour`): the version that runs,
   // what the core reports of the update (checking, downloading, ready,
   // installed, failed, unavailable), « Redémarrer et installer », the link
   // to the project's releases, and « Vérifier automatiquement ». The section
@@ -7,7 +7,7 @@
   // `CoreSettings.autoUpdateCheck`, and acts through `update.check`,
   // `update.install` and `settings.update` (ADR-0005, ADR-0066). The beta
   // channel and « Installer au prochain redémarrage » are not shown: the
-  // first is deferred by the human (2026-12-09), the second has no setting.
+  // first is not offered, the second has no setting.
   import { untrack } from "svelte";
   import { externalClick } from "../bridge/external";
   import type { Send } from "../bridge/send";

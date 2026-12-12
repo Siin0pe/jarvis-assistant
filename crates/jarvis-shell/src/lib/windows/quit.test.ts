@@ -1,4 +1,4 @@
-// « Quitter Jarvis » from the orb (JAR-188): Tauri's core exit, granted to
+// « Quitter Jarvis » from the orb: Tauri's core exit, granted to
 // the orb's window alone.
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Activity panel (JAR-144): the steps of the turn shown, as the core
+  // The Activity panel: the steps of the turn shown, as the core
   // named them, with their duration, the one waiting for the user's « oui »
   // in amber, a failure in red. Only shown when there is a step.
   import Panel from "../../ui/Panel.svelte";

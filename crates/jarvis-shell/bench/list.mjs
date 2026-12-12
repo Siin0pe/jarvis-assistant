@@ -1,4 +1,4 @@
-// The capture bench's rules on its list (JAR-134): what an entry may ask
+// The capture bench's rules on its list: what an entry may ask
 // for, the instants of an animation's frames, and the width of a GIF that
 // must fit its size budget. Pure functions, tested by `list.test.mjs`.
 

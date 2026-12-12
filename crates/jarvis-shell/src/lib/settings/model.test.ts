@@ -1,4 +1,4 @@
-// What the model section shows from the core's answers (JAR-150).
+// What the model section shows from the core's answers.
 import { describe, expect, it } from "vitest";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import { modelStatus, profileCard, refusalText, vramLine } from "./model";

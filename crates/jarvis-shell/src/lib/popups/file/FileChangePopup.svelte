@@ -1,9 +1,9 @@
 <script lang="ts">
-  // « Fichier modifié » (`PopupFichier`, JAR-162): which file Jarvis
-  // changed, where and when, the diff, « Annuler la modification » and
-  // « Ouvrir le fichier », in a card above the orb. The owner holds what the
-  // files plugin reports (JAR-23 will) and runs the actions: an undo is the
-  // plugin's tool, announced and checked as any call (JAR-169's proposal).
+  // « Fichier modifié » (`PopupFichier`): which file Jarvis changed, where
+  // and when, the diff, « Annuler la modification » and « Ouvrir le
+  // fichier », in a card above the orb. The owner holds what the files
+  // plugin reports and runs the actions: an undo is the plugin's tool,
+  // announced and checked as any call.
   import PopupFrame from "../PopupFrame.svelte";
   import type { FrameMotion } from "../motion";
   import { texts } from "../../texts";

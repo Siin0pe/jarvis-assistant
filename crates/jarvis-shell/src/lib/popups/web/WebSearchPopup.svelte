@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The web search popup (JAR-161, `PopupWeb.dc.html`): the answer with its
+  // The web search popup (`PopupWeb.dc.html`): the answer with its
   // citations at the left, the « Sources » panel at the right, in the popup
   // frame's center placement. A citation and its source put each other
   // forward while the pointer or the focus is on one of them; a citation

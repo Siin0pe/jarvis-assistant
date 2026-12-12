@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The journey's microphone step (JAR-267): the system's microphones, the
+// The journey's microphone step: the system's microphones, the
 // choice recorded by the core, the level in real time, one « Jarvis » heard,
 // and the wait that offers to retry or pass.
 import { flushSync, mount, unmount } from "svelte";
@@ -28,7 +28,7 @@ const WAKE: Since<WakeSource> = { value: "wake_word", sinceMs: 5 };
 
 /**
  * A core that reads `SETTINGS` and `DEVICES`, applies an accepted
- * `settings.update` and raises the revision, as the core does (JAR-235).
+ * `settings.update` and raises the revision, as the core does.
  * `devices` can be replaced between calls, as a microphone plugged in.
  */
 function core(): { send: Send; sent: Command[]; setDevices: (answer: CommandOutcome) => void } {

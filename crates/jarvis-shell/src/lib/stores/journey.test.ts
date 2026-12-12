@@ -1,4 +1,4 @@
-// JAR-183: the events the core itself publishes for a spoken exchange
+// The events the core itself publishes for a spoken exchange
 // (`jarvis-core`'s `tests/hud_journey.rs`, which writes `core_journey.json`),
 // replayed through the HUD's store: the orb and the central core go through
 // every state, the wake included, in the core's real order.

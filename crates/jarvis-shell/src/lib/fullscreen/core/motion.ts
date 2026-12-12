@@ -45,7 +45,7 @@ interface ModeMotion {
   beat: boolean;
   /**
    * Whether anything moves: then frames are drawn 30 a second (§6.5), at rest
-   * too, where 10 a second made the slow rings step (JAR-226).
+   * too, where 10 a second made the slow rings step.
    */
   moves: boolean;
 }

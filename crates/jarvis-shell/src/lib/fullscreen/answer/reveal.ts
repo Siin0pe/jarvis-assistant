@@ -1,4 +1,4 @@
-// When each word of the answer appears on the full screen (JAR-143): at
+// When each word of the answer appears on the full screen: at
 // the earliest when it arrived, and never closer than `WORD_STEP_MS` to the
 // word before, so a delta of several words is still written word by word,
 // as in the mockup (`Main.dc.html`: one word every 0.09 s, each fading in

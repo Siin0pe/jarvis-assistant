@@ -33,7 +33,7 @@
     disabled?: boolean;
     /**
      * Whether the switch is drawn: a row whose state cannot be read shows
-     * none, so no screen reader announces a position nobody knows (JAR-247).
+     * none, so no screen reader announces a position nobody knows.
      */
     showSwitch?: boolean;
     /** The user moved the switch to `on`. */

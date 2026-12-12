@@ -1,4 +1,4 @@
-// The first-launch journey's view logic (JAR-263, ADR-0072): the step before
+// The first-launch journey's view logic (ADR-0072): the step before
 // and after the one the core names, whether « Suivant » can be offered yet,
 // and the discreet line the frame carries while the language model downloads.
 // Pure: the screen only renders these.

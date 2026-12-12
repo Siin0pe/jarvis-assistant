@@ -1,14 +1,14 @@
 <script lang="ts">
   // The full screen fed by a replayed fixture, its plugins listed by Rust's
-  // `plugin.list` outcome (JAR-145). One page under four names, so the
+  // `plugin.list` outcome. One page under four names, so the
   // capture bench reaches each case by name alone:
   // - `?demo=edges`: the web search of the mockup, four plugins;
-  // - `?demo=edges_bare`: the same with no plugin host (no chip; the header's
+  // - `?demo=edges_bare`: the same with no plugin listed (no chip; the header's
   //   corner actions stay);
   // - `?demo=edges_starting`: the model loading, then ready;
   // - `?demo=edges_down`: the model server given up;
   // - `?demo=edges_indicators`: a minute of telemetry, then a written answer
-  //   during which the indicators move (JAR-195).
+  //   during which the indicators move.
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";

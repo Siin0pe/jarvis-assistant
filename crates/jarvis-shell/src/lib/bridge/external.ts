@@ -1,4 +1,4 @@
-// Opens a page outside Jarvis (JAR-161): a link the HUD shows, a web
+// Opens a page outside Jarvis: a link the HUD shows, a web
 // search's source, opens in the system's browser, never in the webview,
 // where a page from the web would run next to the HUD's commands. The shell
 // lets the opener plugin open http(s) addresses only, with the default

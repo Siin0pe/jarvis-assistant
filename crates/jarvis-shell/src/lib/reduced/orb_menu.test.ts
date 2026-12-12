@@ -1,4 +1,4 @@
-// What the orb's menu asks (JAR-188): the tray icon's actions (JAR-186),
+// What the orb's menu asks: the tray icon's actions,
 // each one a protocol command, and « Quitter » through the same exit.
 import { describe, expect, it } from "vitest";
 import type { Command } from "../protocol/Command";

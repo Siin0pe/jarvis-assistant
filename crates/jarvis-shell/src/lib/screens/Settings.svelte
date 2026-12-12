@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The settings (JAR-136 frame, JAR-150 content): one entry per section, as
+  // The settings: one entry per section, as
   // the mockup orders them. « Fonctions » holds the plugins and the light
-  // theme (JAR-154), « Modèle et voix » the model choice and the voice
-  // (JAR-151), « Écoute et mémoire » the listening commands (JAR-152) and the
-  // memory (JAR-153), « Autorisations » and « Confidentialité » come with
-  // JAR-155, and « Mises à jour » with JAR-159.
+  // theme, « Modèle et voix » the model choice and the voice,
+  // « Écoute et mémoire » the listening commands and the
+  // memory, « Autorisations » the rules and « Confidentialité » what leaves
+  // the computer, and « Mises à jour » the updates.
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";

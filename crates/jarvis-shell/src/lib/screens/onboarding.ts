@@ -1,4 +1,4 @@
-// What the first launch shows of `models.state` (JAR-158): one row per part
+// What the first launch shows of `models.state`: one row per part
 // of the models Jarvis needs (a voice per language), the whole's progress in
 // gigabytes and the core's time left. Pure: the screen only renders these.
 
@@ -88,7 +88,7 @@ function voiceLabel(lang: "fr" | "en"): string {
 }
 
 /** A row's bytes: « 7,4 Go sur 11,6 Go » while some are still to get, its
- * size alone once every model of the part is installed (JAR-268).
+ * size alone once every model of the part is installed.
  */
 export function rowSize(row: InstallRow): string {
   return row.doneBytes >= row.totalBytes

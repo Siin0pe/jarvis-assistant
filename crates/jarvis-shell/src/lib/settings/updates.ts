@@ -1,5 +1,5 @@
 // What « Mises à jour » shows, read from the core's `update.state` and
-// settings (JAR-159). Pure: the section only renders these, and the core
+// settings. Pure: the section only renders these, and the core
 // decides the update (ADR-0066).
 
 import type { CommandError } from "../protocol/CommandError";

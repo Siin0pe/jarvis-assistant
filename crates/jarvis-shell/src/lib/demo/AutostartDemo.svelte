@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=autostart_question&t=<ms>`: the first launch's question on the
-  // full screen (JAR-189). `autostart_setting` is « Fonctions » with the
+  // full screen. `autostart_setting` is « Fonctions » with the
   // switch off, turned on at `PRESS_MS`. As the capture bench steps a GIF,
   // each frame is a fresh page which plays the user's moves up to its `t`;
   // the answers are the ones `jarvis-protocol` wrote, over its `rest` stream.

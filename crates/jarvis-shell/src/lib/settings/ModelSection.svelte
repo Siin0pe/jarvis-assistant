@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The model section (JAR-150, mockup `Reglages`): one radio card per
+  // The model section (mockup `Reglages`): one radio card per
   // profile of `profile.list`, `profile.select` on a choice, and the screen
   // follows the core: `profile.changed` moves « Actif », `model.health`
   // says the server restarts, `telemetry.tick` gives the graphics memory.

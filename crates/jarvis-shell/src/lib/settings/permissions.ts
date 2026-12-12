@@ -1,4 +1,4 @@
-// What the « Autorisations » section shows and sends (JAR-155), read from
+// What the « Autorisations » section shows and sends, read from
 // `permission.settings`. Pure: the section only renders these. Every change
 // is the whole settings sent back by `permission.update` on the revision the
 // core gave; the core checks them and refuses what it would not apply.
@@ -26,7 +26,7 @@ const ESCAPED = /\[([*?[\]{}\\])\]/g;
  * The value a pattern matches, as the user wrote or said it, when the
  * pattern is one exact value: an « always allow » escapes the value's glob
  * characters, each in a class of its own (`globset::escape`: `*` becomes
- * `[*]`, and outside Windows `\` becomes `[\]`, JAR-209). A pattern with a glob character left (one written by hand in
+ * `[*]`, and outside Windows `\` becomes `[\]`). A pattern with a glob character left (one written by hand in
  * `permissions.toml`, matching many values) is shown as written, so a
  * wildcard never reads like one exact file.
  */

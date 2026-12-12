@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The journey's fifth step (JAR-267, ADR-0072): the microphones of the
+  // The journey's fifth step (ADR-0072): the microphones of the
   // system with the default preselected and the choice recorded by the core
   // (`audio.devices`, `settings.update`), the level in real time while the
   // step is shown (`voice.level`, §6.7: the core measures it only while the
   // HUD is visible), and one « Jarvis » said: the step waits for a
-  // `listen.woke` from the wake word (JAR-183) and says « entendu »; after
+  // `listen.woke` from the wake word and says « entendu »; after
   // 8 s it offers to retry or pass. It decides no choice of its own: the
   // settings carry the microphone, and the core records what it is sent.
   import { onDestroy, onMount, untrack } from "svelte";
@@ -128,7 +128,7 @@
     }
   }
 
-  /** The settings again, where the chosen microphone is kept (JAR-235). */
+  /** The settings again, where the chosen microphone is kept. */
   async function loadSettings(): Promise<void> {
     if (loaded.kind !== "ready") loaded = { kind: "loading" };
     try {
@@ -291,7 +291,7 @@
     transition: width var(--duration-fade) var(--ease-out);
   }
 
-  /* The core asked for less motion (JAR-246); the system's own preference is
+  /* The core asked for less motion; the system's own preference is
      the tokens'. The bar then steps to its value. */
   .fill.still {
     transition: none;

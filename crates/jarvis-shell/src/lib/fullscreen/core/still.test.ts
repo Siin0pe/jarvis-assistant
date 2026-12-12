@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // With less motion asked (ENF-07), the central core stands still and says
-// why, or the user takes it for a hang (JAR-180). Svelte reads
+// why, or the user takes it for a hang. Svelte reads
 // `prefers-reduced-motion` once, when `svelte/motion` loads: the media query
 // is stubbed before any import, its answer read at each mount.
 import { describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ describe("CentralCore with less motion", () => {
     expect(root.textContent).not.toContain(coreTexts.stillMotion);
   });
 
-  it("says it is still when the core's setting asks for less motion (JAR-246)", () => {
+  it("says it is still when the core's setting asks for less motion", () => {
     motion.reduced = false;
     const store = new HudStore({ now: () => 0 });
     store.state.settings = settings({ reducedMotion: true });

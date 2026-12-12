@@ -1,4 +1,4 @@
-// The « Le modèle » step's view logic (JAR-265, ADR-0072): the catalogue as
+// The « Le modèle » step's view logic (ADR-0072): the catalogue as
 // a list, the model the card proposes, the profile recorded, and the GGUF
 // file the user brings. Pure: the step only renders these (ADR-0005).
 
@@ -77,7 +77,7 @@ export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | n
   };
 }
 
-/** The row of a GGUF file the user brought (`profile.add`, JAR-265). */
+/** The row of a GGUF file the user brought (`profile.add`). */
 export function customRow(profile: ModelProfile): ModelRow {
   return {
     profile: profile.name,

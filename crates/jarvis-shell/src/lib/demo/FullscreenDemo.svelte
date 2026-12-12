@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=fullscreen&fixture=<name>[&t=<ms>]`: the full screen fed by a
-  // replayed fixture, the request and the answer at the bottom (JAR-143).
+  // replayed fixture, the request and the answer at the bottom.
   // A fixture whose first request is typed late enough also plays the
   // typing, by the demo clock: a character every 80 ms, ending 200 ms
   // before the fixture's `turn.started` (`typed_stop`). Commands go

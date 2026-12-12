@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The status bubble by the orb (JAR-148, mockup 02): « Je t'écoute »,
+  // The status bubble by the orb (mockup 02): « Je t'écoute »,
   // « Je m'en occupe », « En pause », a model starting or down. It leaves
   // by itself when the core's state is back at rest. The live region stays
   // in the page so a screen reader hears each new text; it never takes the

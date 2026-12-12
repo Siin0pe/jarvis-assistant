@@ -1,4 +1,4 @@
-// The reduced window grows to hold what it shows by the orb (JAR-148): the
+// The reduced window grows to hold what it shows by the orb: the
 // status bubble, the approval card, the notices; then it shrinks back to
 // the orb. Its bottom right corner stays where the shell placed it
 // (`hud_windows.rs`), so the orb does not move. Through Tauri's window API,

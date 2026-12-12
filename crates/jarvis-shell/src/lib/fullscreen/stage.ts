@@ -1,10 +1,10 @@
-// The core's layer in the full screen (JAR-180): drawn for the mockup's
+// The core's layer in the full screen: drawn for the mockup's
 // 900 px, it shrinks on a lower window so the core ends above the chips,
 // which sit `CHIPS_FROM_BOTTOM` above the bottom whatever the height
 // (`Fullscreen.svelte`). On a higher window it moves down instead, so the
-// core sits in the middle of the room between the header and the chips
-// (JAR-221). The bottom keeps room for a long request and a long answer,
-// each in its own box, so the core moves up a little to leave it (JAR-237).
+// core sits in the middle of the room between the header and the chips.
+// The bottom keeps room for a long request and a long answer,
+// each in its own box, so the core moves up a little to leave it.
 import { ANSWER_LINES, REQUEST_LINES } from "./answer/size";
 import { LAYOUT } from "./links";
 
@@ -24,7 +24,7 @@ export const BOTTOM = {
 
 /**
  * The chips' top, from the window's bottom, in px: the chips, the request's
- * box and the answer's, each scrolling past its height (JAR-237), the gaps
+ * box and the answer's, each scrolling past its height, the gaps
  * between them, and the footer. The boxes are `Answer.svelte`'s.
  */
 export const CHIPS_FROM_BOTTOM = Math.ceil(

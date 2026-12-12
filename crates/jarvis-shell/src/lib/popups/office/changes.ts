@@ -1,6 +1,6 @@
-// The Office surfaces' data (JAR-163), as the `office_changes` surface the
-// core sends (JAR-169, ADR-0067): text and numbers only, never HTML. The
-// plugin (jarvis.office, JAR-26 for Word, JAR-27 for PowerPoint and Excel)
+// The Office surfaces' data, as the `office_changes` surface the
+// core sends (ADR-0067): text and numbers only, never HTML. The
+// plugin (jarvis.office, for Word, PowerPoint and Excel)
 // makes the changes and describes them; the HUD shows them. The view model
 // here is the protocol's, mapped by `surface.ts`; the application's name for
 // its buttons and the check's timing are the HUD's own.

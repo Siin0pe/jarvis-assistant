@@ -1,5 +1,5 @@
-// What the orb's right-click menu asks (JAR-188): the tray icon's actions
-// (JAR-186), each one a protocol command, but « Quitter » which ends Jarvis
+// What the orb's right-click menu asks: the tray icon's actions,
+// each one a protocol command, but « Quitter » which ends Jarvis
 // as the tray's item does (`windows/quit.ts`). A leaf: no Svelte, no Tauri,
 // so every choice is tested alone.
 

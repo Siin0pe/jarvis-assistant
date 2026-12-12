@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Mémoire » (JAR-153, mockup `EcouteMemoire`, right column): what Jarvis
+  // « Mémoire » (mockup `EcouteMemoire`, right column): what Jarvis
   // keeps from one conversation to the next, all on this computer. « Se
   // souvenir de mes demandes » (`CoreSettings::memory`) is sent whole with
   // `settings.update`, shown until a newer revision; the items come from
@@ -56,7 +56,7 @@
     if (core === null) return null;
     return asked !== null && core.revision <= asked.revision ? { ...core, memory: asked.memory } : core;
   });
-  /** Read once: the dates are named against the day the screen opened (JAR-247). */
+  /** Read once: the dates are named against the day the screen opened. */
   const nowMs = untrack(() => clock.now());
 
   /** An answer, or a refusal when the core could not be reached. */

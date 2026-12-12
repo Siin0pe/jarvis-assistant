@@ -1,7 +1,7 @@
-// Every text the HUD shows, in French for now, as the mockups; English comes
-// later by swapping these modules (HUD rules, § 2). The words are split by
-// domain under `texts/` (JAR-284), and the first-launch journey and the
-// privacy page have their own modules there (JAR-264).
+// Every text the HUD shows, in French as the mockups; another language
+// swaps these modules (HUD rules, § 2). The words are split by
+// domain under `texts/`, and the first-launch journey and the
+// privacy page have their own modules there.
 
 import { chrome } from "./texts/chrome";
 import { conversation } from "./texts/conversation";

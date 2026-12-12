@@ -1,4 +1,4 @@
-// The wake's ripple (JAR-183): at each `listen.woke`, a ring leaves the
+// The wake's ripple: at each `listen.woke`, a ring leaves the
 // orb's and the central core's heart and fades out, so the user sees at
 // once that Jarvis heard « Jarvis », even in a conversation already
 // listening, where the state does not change. Read on the HUD's clock, as

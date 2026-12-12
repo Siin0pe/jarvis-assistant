@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The « Langue et voix » step (JAR-266): the language and the voice of that
+// The « Langue et voix » step: the language and the voice of that
 // language are written as one setting each through `settings.update`, the
 // voices come from `voice.list` and never from a list in the code, a voice
 // still to download cannot be chosen, and the test listen goes to the core

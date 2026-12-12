@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The first-launch journey's frame (JAR-263, ADR-0072): the rail of the
+  // The first-launch journey's frame (ADR-0072): the rail of the
   // steps the core sends, the current step's title and what it settles,
   // « Précédent », « Suivant » and « Terminer », and the discreet line of the
   // language model's download during the steps that follow the choice. It
@@ -66,7 +66,7 @@
     woke?: Since<WakeSource> | null;
     /**
      * Each global shortcut and its keys (`shortcuts.state`), for the ready
-     * step (JAR-269): the user's own, never written in the HUD.
+     * step: the user's own, never written in the HUD.
      */
     shortcuts?: ShortcutStatus[] | null;
     /** How long the microphone step waits for « Jarvis »; 8 s by default. */
@@ -103,9 +103,9 @@
   let problem = $state<string | null>(null);
   /** The model the user picked in the model step, before it is sent. */
   let modelChoice = $state<ModelProfileId | null>(null);
-  /** The microphone step heard one « Jarvis » (JAR-267). */
+  /** The microphone step heard one « Jarvis ». */
   let heard = $state(false);
-  /** The microphone step was opened in this mount (JAR-269). */
+  /** The microphone step was opened in this mount. */
   let visitedMicrophone = $state(false);
   /**
    * The microphone step was opened and left without one « Jarvis »: the
@@ -113,7 +113,7 @@
    * journey reopened at a later step claims nothing.
    */
   const wakeSkipped = $derived(visitedMicrophone && !heard);
-  /** The microphone step may be passed until it heard a « Jarvis » (JAR-267). */
+  /** The microphone step may be passed until it heard a « Jarvis ». */
   const nextLabel = $derived(journey.step === "microphone" && !heard ? texts.journey.pass : texts.journey.next);
 
   $effect(() => {
@@ -428,7 +428,7 @@
     transition: width var(--duration-fade) var(--ease-out);
   }
 
-  /* The core asked for less motion (JAR-246); the system's own preference is
+  /* The core asked for less motion; the system's own preference is
      base.css's. The bar then steps to its value. */
   .fill.still {
     transition: none;

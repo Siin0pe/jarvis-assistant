@@ -1,4 +1,4 @@
-// The full screen's entry, played once when it opens (JAR-144), in the
+// The full screen's entry, played once when it opens, in the
 // mockup's order and timings (`Main.dc.html`): the core boots, then the
 // links to the panels draw, then the panels slide in on the `up` curve.
 // Afterwards only the rings move. Pure functions of the time since the

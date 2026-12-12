@@ -1,4 +1,4 @@
-// The Sources panel's pages (JAR-144, JAR-170): the pages read for the
+// The Sources panel's pages: the pages read for the
 // answer shown, which its tool results name as MCP `resource_link` content.
 
 import type { TurnView } from "../../stores/hud";

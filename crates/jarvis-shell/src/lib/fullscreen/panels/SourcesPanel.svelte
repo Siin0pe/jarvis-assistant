@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Sources panel (JAR-144), « Recherche web » in the mockup: the pages
+  // The Sources panel, « Recherche web » in the mockup: the pages
   // read for the answer, each with its site. Only shown when there is one.
   import Panel from "../../ui/Panel.svelte";
   import { panelTexts } from "../../texts";

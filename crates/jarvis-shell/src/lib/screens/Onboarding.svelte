@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The first launch (JAR-158): « Jarvis s'installe », the core's models
+  // The first launch: « Jarvis s'installe », the core's models
   // downloading one part at a time, the time the core estimates, and
   // « Continuer » once every model is ready. The progress itself is the
   // shared `ModelProgress` block, which the journey's « Le téléchargement »
-  // step also draws (JAR-268). The two commands this screen adds are
+  // step also draws. The two commands this screen adds are
   // `profile.select` (the light profile) and « Continuer ».
   import { send as coreSend, type Send } from "../bridge/send";
   import { focusOnMount } from "../nav/focus";

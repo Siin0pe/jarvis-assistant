@@ -1,7 +1,7 @@
 // The rights that reach the internet (spec §5, principle 5), shared by
-// « Confidentialité » (JAR-155) and « Fonctions » (JAR-154). Mail and the
+// « Confidentialité » and « Fonctions ». Mail and the
 // agenda go through internet whatever their manifest's other rights, so a
-// claim about privacy must count them as leaving the computer (JAR-234).
+// claim about privacy must count them as leaving the computer.
 
 import type { PluginPermission } from "../protocol/PluginPermission";
 

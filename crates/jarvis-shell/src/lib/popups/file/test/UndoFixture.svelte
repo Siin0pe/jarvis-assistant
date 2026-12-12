@@ -1,6 +1,6 @@
 <script lang="ts">
   // The popup while the plugin restores the file, and a button outside it
-  // that reports the file restored, as the core will (`file.test.ts`).
+  // that reports the file restored, as the core does (`file.test.ts`).
   import { AT_REST } from "../../motion";
   import type { FileChange, FileChangeStatus } from "../change";
   import FileChangePopup from "../FileChangePopup.svelte";

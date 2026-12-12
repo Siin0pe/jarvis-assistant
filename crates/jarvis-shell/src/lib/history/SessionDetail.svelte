@@ -3,7 +3,7 @@
   // title, when and with which model, then each turn: the request in a
   // bubble, the actions done, the answer as text (never `{@html}`).
   // « Reprendre » continues it and « Supprimer » deletes it, after a
-  // second press (JAR-157).
+  // second press.
   import { tick } from "svelte";
   import type { Session } from "../protocol/Session";
   import { texts } from "../texts";

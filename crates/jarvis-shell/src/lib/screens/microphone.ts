@@ -1,4 +1,4 @@
-// The microphone and wake-word step's view logic (JAR-267, ADR-0072): which
+// The microphone and wake-word step's view logic (ADR-0072): which
 // microphone the list shows chosen, how long the step waits for one
 // « Jarvis », whether a `listen.woke` is the one it counts, and the level it
 // draws. Pure: the step only renders these.
@@ -10,13 +10,10 @@ import type { Since } from "../stores/hud";
 
 /**
  * How long the step waits for one « Jarvis » before it offers to retry or
- * pass: 8 s.
- *
- * **Proposed, to be confirmed by the human** (JAR-267): the spec's
+ * pass: 8 s, **proposed** (docs/rules/numbers.md): the spec's
  * `idleTimeoutMs`, the silence after « Jarvis » said alone before Jarvis goes
- * back to rest (§6.1, decided 2026-12-05, JAR-15), so the step waits exactly
- * as long as a real wake of its name holds. docs/rules/numbers.md's table carries
- * the same value and source.
+ * back to rest (§6.1), so the step waits exactly as long as a real wake of
+ * its name holds.
  */
 export const WAKE_WAIT_MS = 8_000;
 

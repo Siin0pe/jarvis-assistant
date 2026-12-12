@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The listening section against a fake core (JAR-152): the keys recorded
+// The listening section against a fake core: the keys recorded
 // and sent, the core's refusals, the shortcuts' states, the automatic pause.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";

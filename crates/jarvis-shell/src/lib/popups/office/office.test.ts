@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Office surfaces (JAR-163): the numbered changes that come in one after
+// The Office surfaces: the numbered changes that come in one after
 // another on the HUD's clock, no action without the plugin, and the
 // slide's render shown as an image with its check.
 import { describe, expect, it, vi } from "vitest";

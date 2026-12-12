@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The orb on the app's own store (JAR-182): no demo fixture and no demo
+// The orb on the app's own store: no demo fixture and no demo
 // clock, the core's events through the shell's feed and the clock it sets.
 // It moves from the first frame, before the core said anything, and the
 // core's first message, which sets the clock to the core's time, makes no
@@ -87,7 +87,7 @@ describe("the orb on the app's store", () => {
     const { store } = await live();
     const root = render(Orb, { store });
     const drawn = [ticksDeg(root)];
-    // At rest, 30 frames a second, drawn on the repaints (JAR-226).
+    // At rest, 30 frames a second, drawn on the repaints.
     for (let i = 0; i < 3; i += 1) {
       frame(REST_STEP_MS);
       drawn.push(ticksDeg(root));
@@ -147,7 +147,7 @@ describe("the orb on the app's store", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("stands still when the core asks for less motion, not only the system (JAR-246)", async () => {
+  it("stands still when the core asks for less motion, not only the system", async () => {
     const { store } = await live();
     store.state.settings = settings({ reducedMotion: true });
     render(Orb, { store });

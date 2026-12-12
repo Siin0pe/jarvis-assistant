@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The main window draws the theme the core says is in use (JAR-154): read
+// The main window draws the theme the core says is in use: read
 // from `status`, then followed on `theme.changed`.
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";

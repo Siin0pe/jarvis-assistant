@@ -1,7 +1,7 @@
 <script lang="ts">
-  // « Vérifié par rendu » (JAR-163, mockup `PopupOffice.dc.html`): the
+  // « Vérifié par rendu » (mockup `PopupOffice.dc.html`): the
   // content of a second side card, the render of the slide Jarvis added and
-  // what its check found. The render is the plugin's image (JAR-27), shown
+  // what its check found. The render is the plugin's image, shown
   // as an image, never as markup.
   import type { SlideRendered } from "./changes";
 

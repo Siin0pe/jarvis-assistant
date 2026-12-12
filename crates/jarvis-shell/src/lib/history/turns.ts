@@ -1,4 +1,4 @@
-// What a past turn shows in the history (JAR-156): its actions, each named by
+// What a past turn shows in the history: its actions, each named by
 // the summary the core filled from the tool's template (never the raw
 // arguments), and how it ended. Read from the recorded turn only.
 

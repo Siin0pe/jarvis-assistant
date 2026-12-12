@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Mémoire » against a fake core (JAR-153, mockup « Écoute et mémoire »'s
+// « Mémoire » against a fake core (mockup « Écoute et mémoire »'s
 // right column): the items of `memory.list` with their dates, the count of
 // the page against the core's total, « Oublier », the confirmed
 // « Tout effacer », and « Se souvenir de mes demandes ».

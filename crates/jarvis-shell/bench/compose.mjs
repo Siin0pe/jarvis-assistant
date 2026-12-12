@@ -1,5 +1,5 @@
 // Image work for the capture bench, done in a blank Playwright page with a
-// canvas (JAR-134): no native image library. The side-by-side montage, and
+// canvas: no native image library. The side-by-side montage, and
 // the scaled pixels a GIF frame is encoded from.
 
 import { BOARD_WIDTH } from "./list.mjs";

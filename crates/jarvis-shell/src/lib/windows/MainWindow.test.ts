@@ -104,7 +104,7 @@ describe("MainWindow outside the demo", () => {
     expect(find(root, `section[aria-label="${coreTexts.label}"]`).textContent).toContain(coreTexts.listening.title);
   });
 
-  // The header has no « Réduire » button (JAR-194): the key is the way.
+  // Escape leads from the full screen to the orb.
   it("shows the orb on Escape from the full screen", () => {
     const reduce = vi.fn(async () => {});
     render(MainWindow, { store: new HudStore({ now: () => 0 }), send: refuse, windows: { ...windows, reduce } });
@@ -112,8 +112,8 @@ describe("MainWindow outside the demo", () => {
     expect(reduce).toHaveBeenCalledOnce();
   });
 
-  // The journey (JAR-263, ADR-0072): the core says whether it is open, and
-  // the window follows. `models.state` no longer opens anything by itself.
+  // The journey (ADR-0072) opens and closes as the core's onboarding state
+  // says; `models.state` alone opens nothing.
   it("opens the journey when the core says it is open", () => {
     const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });
@@ -177,7 +177,7 @@ describe("MainWindow outside the demo", () => {
     ]);
   });
 
-  // The microphone step (JAR-267), mounted in the real window: its list, the
+  // The microphone step, mounted in the real window: its list, the
   // level the store relays and the wake the store reports.
   it("mounts the microphone step with the core's level and one « Jarvis » heard", async () => {
     const store = new HudStore({ now: () => 0 });
@@ -209,9 +209,9 @@ describe("MainWindow outside the demo", () => {
     expect(root.textContent).toContain("Jarvis t'a entendu.");
   });
 
-  // The download step (JAR-268), mounted in the real window: the progress the
+  // The download step, mounted in the real window: the progress the
   // store relays, the pause, and a pause the first snapshot reports (Jarvis
-  // was closed during the download and resumes at the same byte, JAR-82).
+  // was closed during the download and resumes at the same byte).
   it("mounts the download step with the models' progress, and pauses from it", async () => {
     const store = new HudStore({ now: () => 0 });
     const sent: Command[] = [];
@@ -303,7 +303,7 @@ describe("MainWindow outside the demo", () => {
     expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
   });
 
-  // The ready step (JAR-269), mounted in the real window: the shortcuts of
+  // The ready step, mounted in the real window: the shortcuts of
   // the user's own settings, as the core reports them, never the HUD's.
   it("mounts the ready step with the shortcuts the core reports", () => {
     const store = new HudStore({ now: () => 0 });

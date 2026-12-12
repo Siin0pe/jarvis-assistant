@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The core's notices (JAR-148), by the orb and on the full screen: a few
+  // The core's notices, by the orb and on the full screen: a few
   // at most, the newest nearest the orb, the oldest of them folded to one
   // line, a count of the older ones. A notice leaves when the core closes it
   // (`notice.closed`); « Fermer » only asks the core (`notice.dismiss`). A

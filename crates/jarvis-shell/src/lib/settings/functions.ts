@@ -1,5 +1,5 @@
 // What the « Fonctions » section shows of each plugin, read from its manifest
-// and its state (JAR-154). Pure: the section only renders these. Nothing is
+// and its state. Pure: the section only renders these. Nothing is
 // written here about a given plugin: every line comes from `plugin.list`.
 
 import type { CommandError } from "../protocol/CommandError";

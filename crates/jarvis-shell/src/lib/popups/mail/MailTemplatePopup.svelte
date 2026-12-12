@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The e-mail template surface (JAR-163, mockup `PopupEmail.dc.html`), the
+  // The e-mail template surface (mockup `PopupEmail.dc.html`), the
   // content of a center `PopupFrame`: the templates on the left, the message
   // in the middle with its fields to complete highlighted, and on the right
   // one input per field, then « Ouvrir dans la messagerie » and « Copier le
@@ -7,9 +7,9 @@
   //
   // It holds no state but the copy's outcome: the owner keeps the template
   // shown and the values, so the demo can type them on its clock. Jarvis
-  // sends nothing: opening the message is the plugin's (`onopen`, JAR-30),
+  // sends nothing: opening the message is the plugin's (`onopen`),
   // and without it the button is not drawn. A popup shown by a plugin
-  // gives its own `actions` snippet instead (`tool.run`, JAR-22), and hides
+  // gives its own `actions` snippet instead (`tool.run`), and hides
   // the list of templates: it shows the one the plugin sent.
   import type { Snippet } from "svelte";
   import Button from "../../ui/Button.svelte";

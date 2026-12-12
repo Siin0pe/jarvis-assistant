@@ -1,4 +1,4 @@
-// The rules of « Autorisations » (JAR-155): how a rule reads, the revision
+// The rules of « Autorisations »: how a rule reads, the revision
 // after an accepted update, and the folder the field may send.
 import { describe, expect, it } from "vitest";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
@@ -15,7 +15,7 @@ const SETTINGS: PermissionSettings = {
 describe("permissions", () => {
   it("shows an escaped value as it was written", () => {
     expect(patternText("C:\\Docs\\a[*]b[?][[][]][{][}].txt")).toBe("C:\\Docs\\a*b?[]{}.txt");
-    // Linux and macOS, where `\` is part of a name (JAR-209).
+    // Linux and macOS, where `\` is part of a name.
     expect(patternText("/home/me/a[\\]b[\\][*]")).toBe("/home/me/a\\b\\*");
     // A wildcard written by hand stays as written, escaped parts included:
     // it must not read like one exact file.

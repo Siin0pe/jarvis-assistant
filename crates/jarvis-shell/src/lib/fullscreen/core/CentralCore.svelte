@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The full screen's central core (JAR-142): graduated rings, the arcs with
+  // The full screen's central core: graduated rings, the arcs with
   // their mark, the spectrum, and at the centre the state in words
-  // and the step under way (JAR-184). It only shows the
+  // and the step under way. It only shows the
   // store's state (ADR-0005). `frames.ts` paces the frames, `motion.ts`
   // computes them, `paint.ts` draws them on one canvas.
   import { untrack } from "svelte";
@@ -26,7 +26,7 @@
   let canvas: HTMLCanvasElement | undefined = $state();
   /** The centre's size: it beats while Jarvis speaks. */
   let beat = $state(1);
-  /** A wake's ring is drawn (JAR-183): a screen reader says it. */
+  /** A wake's ring is drawn: a screen reader says it. */
   let heard = $state(false);
 
   /** The state's colours, as the stylesheet sets them for its class. */
@@ -106,7 +106,7 @@
       {#if center.caption !== null}<span class="caption">{center.caption}</span>{/if}
     </p>
     {#if still}
-      <!-- Frozen on purpose (ENF-07): say why, or the user thinks it hangs (JAR-180). -->
+      <!-- Frozen on purpose (ENF-07): say why, or the user thinks it hangs. -->
       <p class="still">{coreTexts.stillMotion}</p>
     {/if}
   </div>

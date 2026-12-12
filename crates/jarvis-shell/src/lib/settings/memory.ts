@@ -1,4 +1,4 @@
-// What the memory section shows (JAR-153): the date of an item as the mockup
+// What the memory section shows: the date of an item as the mockup
 // writes it (« Retenu le 28 novembre »), the count of the page against the
 // core's total (« 5 souvenirs affichés sur 38 »), and why a command was
 // refused. Pure: the section only renders these.
@@ -7,10 +7,9 @@ import type { CommandError } from "../protocol/CommandError";
 import { LOCALE, texts } from "../texts";
 
 /**
- * How many memory items one `memory.list` asks for: 30, the history's page
- * (docs/rules/numbers.md's table, proposed in JAR-156), within `HISTORY_PAGE_MAX`
- * (100). **Proposed** (JAR-153), to be confirmed by the human: the same page
- * for both lists of the HUD.
+ * How many memory items one `memory.list` asks for: 30, the history's page,
+ * within `HISTORY_PAGE_MAX` (100): the same page for both lists of the HUD.
+ * **Proposed** (docs/rules/numbers.md's table).
  */
 export const MEMORY_PAGE_SIZE = 30;
 

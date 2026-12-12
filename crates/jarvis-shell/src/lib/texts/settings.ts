@@ -1,6 +1,6 @@
 // The settings: their sections, the model and the voice, the listening
 // commands and the memory, the permissions, the privacy page and the
-// updates. Part of `texts` (JAR-284).
+// updates. Part of `texts`.
 
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
@@ -21,7 +21,7 @@ export const settings = {
     updates: "Mises à jour",
     privacy: "Confidentialité",
   } satisfies Record<SettingsSection, string>,
-  /** « Mises à jour » (JAR-159): the version that runs, what the core reports of the update, and the one option. */
+  /** « Mises à jour »: the version that runs, what the core reports of the update, and the one option. */
   updates: {
     title: "Mises à jour",
     currentVersion: (version: string) => `Tu utilises la version ${version}.`,
@@ -99,7 +99,7 @@ export const settings = {
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
-    /** The journey opened again from the settings (JAR-269, ADR-0072 point 6). */
+    /** The journey opened again from the settings (ADR-0072 point 6). */
     restart: {
       title: "Relancer l'accueil",
       help: "Reprends le parcours du premier lancement.",
@@ -124,7 +124,7 @@ export const settings = {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
       light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
     } satisfies Record<ProfileKind, { title: string; help: string }>,
-    /** A GGUF file the user brought (`profile.add`, JAR-265). */
+    /** A GGUF file the user brought (`profile.add`). */
     custom: (path: string) => `Modèle apporté : ${path}`,
     loading: "Lecture des profils…",
     loadFailed: "Les profils n'ont pas pu être lus.",
@@ -152,7 +152,7 @@ export const settings = {
     sensitivity: "Sensibilité du réveil",
     /**
      * The slider's value for a screen reader: the core's own setting, 0 to
-     * 100 (`wakeThreshold`), never the score it stands for (JAR-130).
+     * 100 (`wakeThreshold`), never the score it stands for.
      */
     sensitivityValue: (setting: number) =>
       setting === 0 ? "0 sur 100 : Jarvis ne se réveille plus à son nom" : `${setting} sur 100, plus haut se réveille plus facilement`,
@@ -176,7 +176,7 @@ export const settings = {
     /** A microphone the settings name but the system no longer lists. */
     absentDevice: (id: string) => `${id} (absent)`,
     noMicrophone: "Aucun micro trouvé : Jarvis suit celui du système dès qu'il en voit un.",
-    /** `audio.devices` was refused or did not answer: the list is unknown (JAR-247). */
+    /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Les micros n'ont pas pu être lus.",
     test: "Tester la voix",
     loading: "Lecture des réglages…",

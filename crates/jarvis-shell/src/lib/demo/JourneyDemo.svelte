@@ -1,6 +1,6 @@
 <script lang="ts">
-  // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&wake=<passed>&t=<ms>`
-  // (JAR-263, JAR-265, JAR-267, JAR-269): the journey's frame on a demo core
+  // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&wake=<passed>&t=<ms>`:
+  // the journey's frame on a demo core
   // that goes back any number of steps or one forward, so the capture bench
   // takes each step in both themes.
   //
@@ -8,12 +8,12 @@
   // `failed` (the list cannot be read), `chosen` (a USB headset chosen),
   // `heard` (one « Jarvis » was heard) and `timeout` (the 8 s wait elapsed).
   //
-  // « Le modèle » (JAR-265) reads `&card=4|16` (the card the core found),
+  // « Le modèle » reads `&card=4|16` (the card the core found),
   // `&chosen=1` (a profile recorded by the user), `&custom=1` (a GGUF file
   // brought at an earlier launch) and `&gguf=bad` (the picker gives a file
   // the core refuses, as a first file would be).
   //
-  // « Langue et voix » (JAR-266) reads the language of `&lang=en` and the
+  // « Langue et voix » reads the language of `&lang=en` and the
   // voices of `models.lock`: `&voice=missing` makes every voice of the
   // language still to download, `&voice=absent` keeps a voice the settings
   // name but the list no longer has.
@@ -66,7 +66,7 @@
   document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";
 
   /**
-   * The machine the demo core reports, by `&machine=` (JAR-264): a healthy
+   * The machine the demo core reports, by `&machine=`: a healthy
    * RTX 5080 by default, or one of the three cases the machine step explains.
    */
   function machineFrom(asked: string | null): MachineState {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Mises à jour » against a fake core (JAR-159): the version that runs,
+// « Mises à jour » against a fake core: the version that runs,
 // each state of `update.state`, the two commands, the automatic check and
 // the releases' link.
 

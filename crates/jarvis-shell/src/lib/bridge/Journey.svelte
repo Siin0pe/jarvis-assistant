@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The first journey on the real core (JAR-141): type a request, read the
+  // The first journey on the real core: type a request, read the
   // answer as it streams, interrupt it, answer the « Je continue ? » card by
   // its buttons or by typing « oui » or « non ». Everything shown comes from
   // the core's events; every action is a command (ADR-0005).

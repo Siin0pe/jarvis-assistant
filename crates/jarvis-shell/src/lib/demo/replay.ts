@@ -77,7 +77,7 @@ function demoStatus(): CoreStatus {
 /**
  * Sends a fixture's events when the replay clock reaches their `tsMs`, after
  * the snapshot a real core opens its feed with (settings and shortcuts
- * included, JAR-233).
+ * included).
  */
 export class ReplaySource implements EventSource {
   readonly #events: readonly EventEnvelope[];

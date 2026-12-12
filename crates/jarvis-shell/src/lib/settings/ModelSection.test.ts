@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The model section against a fake core (JAR-150): the list, a switch the
+// The model section against a fake core: the list, a switch the
 // core accepts and then reports, and a switch it refuses.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";

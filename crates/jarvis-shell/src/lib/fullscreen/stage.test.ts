@@ -23,7 +23,7 @@ describe("stageScale", () => {
 });
 
 describe("stageOffset", () => {
-  it("centres the core between the header and the chips on a high window (JAR-221)", () => {
+  it("centres the core between the header and the chips on a high window", () => {
     for (const height of [1080, 1200, 1440]) {
       const offset = stageOffset(height);
       expect(offset).toBeGreaterThan(0);
@@ -33,8 +33,8 @@ describe("stageOffset", () => {
       // As far below the mockup's top margin as above the chips, with the gap.
       expect(offset).toBeCloseTo(chips - bottom - 8, 6);
     }
-    // 1920×1080: the core moves up 29.5 px from JAR-221's place, to leave
-    // the request and the answer their boxes (JAR-237).
+    // 1920×1080: the core's top sits at 144.5 px, leaving the request and
+    // the answer their boxes.
     expect(LAYOUT.coreTop + stageOffset(1080)).toBe(144.5);
   });
 

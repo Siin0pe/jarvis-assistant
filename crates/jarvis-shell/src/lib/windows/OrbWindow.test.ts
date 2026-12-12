@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The orb's right-click menu (JAR-188): a right click, the Menu key or
+// The orb's right-click menu: a right click, the Menu key or
 // Shift+F10 opens it, the arrows and Enter work it, Escape closes it and
 // gives the focus back, and each item sends its command (or quits).
 import { flushSync } from "svelte";

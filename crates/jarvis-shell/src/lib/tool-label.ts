@@ -1,4 +1,4 @@
-// A tool's name for the user (JAR-238): the label its declaration gives,
+// A tool's name for the user: the label its declaration gives,
 // in the language of the settings, English by default. The words come from
 // the core; the HUD only picks the language.
 

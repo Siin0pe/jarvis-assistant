@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Typing to Jarvis (EF-02, JAR-143). The mockup shows no field, so it
+  // Typing to Jarvis (EF-02). The mockup shows no field, so it
   // stays out of the composition until wanted: a small « Écrire » button,
   // or any character typed in the window, opens it with that character.
   // Enter sends `turn.submit`; Escape closes it (and does not reduce the

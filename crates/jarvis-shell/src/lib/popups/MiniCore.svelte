@@ -1,7 +1,7 @@
 <script lang="ts">
   // The small core beside a popup's heading (`PopupWeb.dc.html`, 60 px):
   // the core's rings and center, drawn still. Their turning and beat belong
-  // to the orb's states (JAR-146), which run them on the HUD's clock at
+  // to the orb's states, which run them on the HUD's clock at
   // 30 frames a second at most (§ 6.5); a decoration, hidden from screen
   // readers.
   let { size = 60 }: { size?: number } = $props();

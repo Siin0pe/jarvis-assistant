@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=settings_listening_wayland`: « Écoute et mémoire » in a session
-  // with no global shortcut, as the shell reports it under Wayland (JAR-152).
+  // with no global shortcut, as the shell reports it under Wayland.
   import SettingsDemo from "./SettingsDemo.svelte";
 </script>
 

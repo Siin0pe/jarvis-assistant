@@ -1,9 +1,9 @@
-// The full screen's keyboard hints (JAR-143): only keys that work. A
+// The full screen's keyboard hints: only keys that work. A
 // global shortcut is named only while `shortcuts.state` says it is active;
-// push to talk is held in the window, never a global shortcut (JAR-168).
+// push to talk is held in the window, never a global shortcut.
 // They are listed in the help behind the header's « ? », never on the
-// screen itself (decided by the user, 2026-12-08, JAR-221), each as its
-// keys and its action, so the help draws the keys (JAR-228).
+// screen itself, each as its
+// keys and its action, so the help draws the keys.
 
 import type { KeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
@@ -11,7 +11,7 @@ import { texts } from "../texts";
 
 const SUPER_KEYS = new Set(["Super", "Meta", "Command", "Cmd", "Win"]);
 
-/** One line of the help (JAR-228): the keys pressed together, and what they do. */
+/** One line of the help: the keys pressed together, and what they do. */
 export interface KeyHint {
   /** Each key as the keyboard shows it, in the order they are pressed. */
   readonly keys: readonly string[];
@@ -33,7 +33,7 @@ export function keyLabels(keys: string, system: KeySystem): string[] {
 /**
  * Whether a key press is for a control that takes every key: a text field,
  * a list, or editable content. The keyboard entry leaves its characters to
- * them (JAR-143), push to talk its Space (JAR-168).
+ * them, push to talk its Space.
  */
 export function takesKeys(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -41,7 +41,7 @@ export function takesKeys(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether a Space press is push to talk (JAR-168): alone (Ctrl+Space is the
+ * Whether a Space press is push to talk: alone (Ctrl+Space is the
  * global shortcut that wakes Jarvis), and not on a control Space operates, a
  * field, a button or what the keyboard scrolls.
  */

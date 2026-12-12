@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The question of the first launch (JAR-189): shown while the core says
+  // The question of the first launch: shown while the core says
   // to ask (`autostart.get`), until the user answers. Not a dialog: Jarvis
   // is usable with the question left there, and nothing changes without an
   // answer. A « no » is remembered by the core.

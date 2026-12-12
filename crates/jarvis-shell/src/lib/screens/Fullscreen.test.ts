@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// The full screen's corner actions (JAR-194): the settings and the history
+// The full screen's corner actions: the settings and the history
 // open from the header, and no « Réduire » button is left (Escape, tested in
 // `MainWindow.test.ts`, and the tray icon are the ways to the orb). A fresh
 // store reads the recorded settings and the registered shortcuts from its
-// first snapshot (JAR-233).
+// first snapshot.
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -17,7 +17,7 @@ import type { Snapshot } from "../stores/source";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
 
-/** The core has no plugin host yet: `plugin.list` says `unavailable`. */
+/** A core with no service for `plugin.list`: it says `unavailable`. */
 const noPlugins = async (): Promise<CommandOutcome> => ({
   status: "rejected",
   error: { code: "unavailable", command: "plugin.list" },
@@ -86,7 +86,7 @@ describe("the full screen's corner actions", () => {
   });
 });
 
-describe("a fresh start (JAR-233)", () => {
+describe("a fresh start", () => {
   it("reads the recorded settings and shortcuts from the first snapshot", () => {
     const store = new HudStore({ now: () => 0 });
     store.reload(startSnapshot());
@@ -108,7 +108,7 @@ describe("a fresh start (JAR-233)", () => {
   });
 });
 
-describe("push to talk with Space (JAR-168)", () => {
+describe("push to talk with Space", () => {
   it("sends pressed once, then released once", () => {
     const { sent } = fullscreen();
     press("keydown");

@@ -1,7 +1,7 @@
 <script lang="ts">
   // `?demo=settings_theme[_<section>]`: a settings section while the
   // `theme_switch` stream of `jarvis-protocol` turns the light theme on at
-  // 1 s and off at 4 s (JAR-154); « Fonctions » without a section in the
+  // 1 s and off at 4 s; « Fonctions » without a section in the
   // name. Dev only.
   import { DEFAULT_SECTION, SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import SettingsDemo from "./SettingsDemo.svelte";

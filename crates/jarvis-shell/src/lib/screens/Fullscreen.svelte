@@ -1,12 +1,12 @@
 <script lang="ts">
-  // The full screen (JAR-136): the header with the clock, the model's state
+  // The full screen: the header with the clock, the model's state
   // and the corner actions, the function chips, and the telemetry with the
-  // keyboard hints (JAR-145, JAR-194). At the bottom, the request and the
-  // answer word by word, the keyboard entry and « Arrêter » (JAR-143). The
-  // approval card (JAR-147) waits at the bottom right, as near the orb.
-  // Behind them, the central core and its panels (JAR-142, JAR-144), fed by
-  // the same store in the app as in the demo (JAR-180). The core's notices
-  // (JAR-148) pile up at the top right, with their buttons.
+  // keyboard hints. At the bottom, the request and the
+  // answer word by word, the keyboard entry and « Arrêter ». The
+  // approval card waits at the bottom right, as near the orb.
+  // Behind them, the central core and its panels, fed by
+  // the same store in the app as in the demo. The core's notices
+  // pile up at the top right, with their buttons.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -38,11 +38,11 @@
     wallClock = machineClock,
   }: {
     nav: Navigator;
-    /** The core's state; `null` until the bridge feeds one (JAR-137). */
+    /** The core's state; `null` until the bridge feeds one. */
     store?: HudStore | null;
     /**
      * Sends the card's answer, and the keyboard entry's commands. The card
-     * shows only when it is given (JAR-147); the entry uses the core's
+     * shows only when it is given; the entry uses the core's
      * `send` without it.
      */
     send?: Send;
@@ -60,7 +60,7 @@
   const system = currentKeySystem();
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 
-  /** Whether Space is held for push to talk: one press per hold (JAR-168). */
+  /** Whether Space is held for push to talk: one press per hold. */
   let talking = false;
 
   /** Space starts a request: once, and never on a control it operates. */
@@ -113,7 +113,7 @@
   });
 
   const hud = $derived(store?.state ?? null);
-  // A fresh store reads the recorded settings in its first snapshot (JAR-233):
+  // A fresh store reads the recorded settings in its first snapshot:
   // before it comes, nothing is shown from a setting we do not know.
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
@@ -130,8 +130,7 @@
   const offset = $derived(stageOffset(height));
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
-  // Shown only when the core says so: a setting we do not know yet is not
-  // « not false » (JAR-233: `showTelemetry = false` was read as true).
+  // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
 </script>
 
@@ -188,12 +187,12 @@
       <span></span>
     {/if}
     {#if store !== null}
-      <!-- Typing waits for the bridge to show what it starts (JAR-137). -->
+      <!-- Typing waits for the bridge to show what it starts. -->
       <Composer {turn} send={send ?? coreSend} {draft} />
     {:else}
       <span></span>
     {/if}
-    <!-- The keys are in the header's help, not written here (JAR-221). -->
+    <!-- Keeps the footer's grid column. -->
     <span></span>
   </footer>
 </div>
@@ -226,7 +225,7 @@
 
   /* The chips `CHIPS_FROM_BOTTOM` above the bottom whatever the window's
      height, so the request's box and the answer's, each of a fixed number
-     of lines, never reach the footer (JAR-221, JAR-237). */
+     of lines, never reach the footer. */
   .bottom {
     position: absolute;
     left: max(var(--space-56), calc(50% - 420px));
@@ -260,7 +259,7 @@
     position: absolute;
     left: var(--space-56);
     right: var(--space-56);
-    /* Low enough that the two lines of telemetry (JAR-195) stay under the
+    /* Low enough that the two lines of telemetry stay under the
        longest answer's box. */
     bottom: var(--space-12);
     display: grid;

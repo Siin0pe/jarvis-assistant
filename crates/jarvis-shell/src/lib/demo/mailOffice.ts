@@ -1,7 +1,6 @@
-// The e-mail template and Office demos' data (JAR-163), taken from the
+// The e-mail template and Office demos' data, taken from the
 // mockups `PopupEmail.dc.html` and `PopupOffice.dc.html`: what jarvis.mail
-// (JAR-30) and jarvis.office (JAR-26, JAR-27) will send once the core's
-// popup surfaces exist (JAR-169). Dev only.
+// and jarvis.office send through the core's popup surfaces. Dev only.
 
 import type { FieldValues, MailTemplate } from "../popups/mail/template";
 import type { OfficeChanges, SlideRendered } from "../popups/office/changes";

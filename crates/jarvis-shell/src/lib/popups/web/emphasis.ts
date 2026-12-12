@@ -1,4 +1,4 @@
-// What puts a source forward (JAR-161): the pointer on a citation or a
+// What puts a source forward: the pointer on a citation or a
 // source, or the keyboard focus on one. The two are kept apart, so the
 // pointer crossing another citation does not take the emphasis away from
 // the one the focus is on.

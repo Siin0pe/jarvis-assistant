@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The orb's right-click menu (JAR-188): an HTML menu in the orb's window,
+  // The orb's right-click menu: an HTML menu in the orb's window,
   // not a native `Menu::popup` (ADR-0051). It takes the focus when it opens,
   // the arrows, Home and End move between its items, Enter chooses, Escape
   // or Tab closes it and gives the focus back to the orb (`OrbWindow`).
@@ -105,7 +105,7 @@
 
 <style>
   /* The bubble's dark glass (mockup 02), above the orb; the window grows to
-     hold it (`fit.ts`, JAR-148) and shrinks back when it closes. */
+     hold it (`fit.ts`) and shrinks back when it closes. */
   .menu {
     box-sizing: border-box;
     min-width: 210px;

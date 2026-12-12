@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // The central core at rest draws 30 frames a second, as in every state that
-// moves (JAR-226: 10 a second made its slow rings step), and draws nothing
-// while its frame does not change, as on a demo stopped at `&t=`.
+// moves, and draws nothing while its frame does not change, as on a demo stopped at `&t=`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HudStore } from "../../stores/hud.svelte";

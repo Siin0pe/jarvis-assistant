@@ -1,4 +1,4 @@
-// The HUD's one way to send a command to the core (JAR-138): every screen
+// The HUD's one way to send a command to the core: every screen
 // calls `send`, and nothing else in the HUD calls Tauri's `invoke`.
 //
 // The core answers every command it can read with a `CommandOutcome`, a

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Regarder l'écran » (JAR-162): the area and its scan line, the toolbar's
+// « Regarder l'écran »: the area and its scan line, the toolbar's
 // modes and « Regarder », and the answer card with its actions.
 import { describe, expect, it, vi } from "vitest";
 import { find, render } from "../../ui/test/mount";

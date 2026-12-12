@@ -1,4 +1,4 @@
-// The memory section's texts (JAR-153): the date of an item as the mockup
+// The memory section's texts: the date of an item as the mockup
 // writes it (« Retenu le 28 novembre »), and the page's count against the
 // core's total (« 5 souvenirs affichés sur 38 »).
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// The main window's navigation (JAR-136): the screen shown, moved by the
+// The main window's navigation: the screen shown, moved by the
 // user (buttons, Escape) and by the core (`ui.show`). A plain state: the
 // four screens need no routing library.
 

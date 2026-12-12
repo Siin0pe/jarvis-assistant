@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The approval card (JAR-147, mockup 02): what Jarvis waits for the
+  // The approval card (mockup 02): what Jarvis waits for the
   // user's answer on, the exact value, the folder, the text from outside the
   // step may come from (ADR-0030), and the answers the core takes
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
@@ -41,7 +41,7 @@
    * The card takes the focus on arrival (a non-modal dialog, ENF-07) and
    * gives it back where it was when it leaves. A focus the user moved
    * elsewhere stays: only one still inside the card, or lost to the page,
-   * goes back (the rule of `PopupFrame`, JAR-246).
+   * goes back (the rule of `PopupFrame`).
    */
   function present(node: HTMLElement) {
     const before = document.activeElement;
@@ -102,7 +102,7 @@
 
   <div class="answers">
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
-         so a second answer or Escape still reaches the card (JAR-246). -->
+         so a second answer or Escape still reaches the card. -->
     <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
       {texts.approval.run}
     </Button>

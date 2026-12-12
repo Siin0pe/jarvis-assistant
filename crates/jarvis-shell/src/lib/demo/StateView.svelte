@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Dev only: the store's state as text, until the screens exist (JAR-142
-  // onwards), so a replay can be checked by eye and captured.
+  // Dev only: the store's state as text, so a replay can be checked by eye
+  // and captured.
   import type { HudStore } from "../stores/hud.svelte";
 
   let { store }: { store: HudStore } = $props();

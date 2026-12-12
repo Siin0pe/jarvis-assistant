@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The left of the web search popup (JAR-161, `PopupWeb.dc.html`): the
+  // The left of the web search popup (`PopupWeb.dc.html`): the
   // answer with its citations in superscript, under the question its frame
   // shows as the heading. A citation
   // is a button: pointing at it or focusing it puts its source forward, and

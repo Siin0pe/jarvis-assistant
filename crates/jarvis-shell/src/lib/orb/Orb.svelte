@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The reduced mode's core (JAR-146): six states drawn from the store, 30
+  // The reduced mode's core: six states drawn from the store, 30
   // frames a second at most, frozen while hidden, still with less motion.
-  // Not a control itself: the reduced window wraps it in its button (JAR-136).
+  // Not a control itself: the reduced window wraps it in its button.
   import { untrack } from "svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
@@ -48,12 +48,12 @@
   // before the first frame, drawn from the time alone, as a capture.
   let spin: Spin | undefined;
   // The frame the orb fades from, as drawn when the state changed (a fade
-  // cut short included), and the orb's time then (`Spin.ms`, JAR-182).
+  // cut short included), and the orb's time then (`Spin.ms`).
   let fadeFrom: { frame: OrbFrame; ms: number } | null = $state(null);
   let previous = untrack(() => shown);
   let drawn: OrbFrame | undefined;
 
-  // A wake (JAR-183) is drawn at once, even on a still orb, and drawn
+  // A wake is drawn at once, even on a still orb, and drawn
   // again when its ring ends; a moving orb's loop draws it meanwhile.
   $effect(() => {
     const woke = wokeAt(store.state);
@@ -77,7 +77,7 @@
   });
 
   // Nothing to draw anew: hidden, or neither moving nor fading. Otherwise
-  // 30 frames a second on the repaints (`runFrames`), at rest too (JAR-226).
+  // 30 frames a second on the repaints (`runFrames`), at rest too.
   const fading = $derived(fadeFrom !== null);
   $effect(() => {
     if (!visible || (!moves(shown, still) && !fading && (still || !ringing))) return;
@@ -101,7 +101,7 @@
     return fadeFrom === null || spin === undefined ? to : fade(fadeFrom.frame, to, (spin.ms - fadeFrom.ms) / FADE_MS);
   });
 
-  // Each wake sends a ring out of the heart (JAR-183).
+  // Each wake sends a ring out of the heart.
   const ripple = $derived(wakeRipple(now, wokeAt(store.state), still));
   // Changes twice per wake, so the frame loop restarts only then.
   const ringing = $derived(ripple !== null);

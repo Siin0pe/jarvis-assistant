@@ -1,9 +1,9 @@
-// The theme in use (JAR-154), as the core last said it: `status` when the
+// The theme in use, as the core last said it: `status` when the
 // window opens, then each `theme.select` it accepted and each
 // `theme.changed`, the latest winning. The core records the theme and
-// publishes `theme.changed` at once (JAR-149); this only remembers what it
-// said, so the window keeps its colors until the events reach the HUD
-// (JAR-137). It decides nothing: a refused choice changes nothing.
+// publishes `theme.changed` at once; this only remembers what it
+// said, so the window keeps its colors until the events reach the HUD.
+// It decides nothing: a refused choice changes nothing.
 
 import type { Send } from "../bridge/send";
 import type { Appearance } from "../protocol/Appearance";

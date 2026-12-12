@@ -5,7 +5,7 @@
   // the GIF's script: the list scrolls down, loading the older pages, then
   // « build » is typed in the search. On `history_resume`, « Reprendre la
   // conversation » is pressed and the full screen follows; on
-  // `history_delete`, « Supprimer » then « Supprimer définitivement » (JAR-157).
+  // `history_delete`, « Supprimer » then « Supprimer définitivement ».
   // Each instant is rebuilt from the start, so a capture at `t` always shows
   // the same thing. Dev only.
   import { onMount } from "svelte";

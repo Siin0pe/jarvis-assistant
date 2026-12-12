@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-// The voice section against a fake core (JAR-151): each setting is sent as
+// The voice section against a fake core: each setting is sent as
 // the core expects it, follows `settings.changed` and `voice.output`, and
 // goes back to the core's value when the core refuses it. The voices come
-// from `voice.list` and are tested with `voice.test` (JAR-171).
+// from `voice.list` and are tested with `voice.test`.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -71,7 +71,7 @@ function core(answer: CommandOutcome | Error = { status: "accepted" }): { send: 
 /**
  * A core that reads `SETTINGS`, `DEVICES` and `VOICES`, applies an accepted
  * `settings.update` and raises the settings' revision as the core does; a
- * change sent at an older revision is refused as a conflict (JAR-235).
+ * change sent at an older revision is refused as a conflict.
  */
 function advancingCore(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];

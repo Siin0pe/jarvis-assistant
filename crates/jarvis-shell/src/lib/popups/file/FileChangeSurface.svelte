@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The changed-file popup a plugin shows (JAR-22, the content of JAR-162):
+  // The changed-file popup a plugin shows:
   // the file, where and when, the diff the plugin computed, and the actions
   // it offers as its tools. The HUD compares nothing and runs nothing
   // itself: « Annuler la modification » is the plugin's tool, sent as any

@@ -1,6 +1,6 @@
 // The HUD's single store: the state of `hud.ts` behind Svelte runes, fed by
 // one event source, read by every screen. The same store serves the core
-// (JAR-17) and the demo replay (JAR-133).
+// and the demo replay.
 
 import type { Clock } from "../clock";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
@@ -24,7 +24,7 @@ export class HudStore {
     apply(this.state, envelope);
   }
 
-  /** Rebuilds the state from a snapshot of the core (JAR-137). */
+  /** Rebuilds the state from a snapshot of the core. */
   reload(snapshot: Snapshot): void {
     reload(this.state, snapshot);
   }

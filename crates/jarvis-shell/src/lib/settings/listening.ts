@@ -1,5 +1,5 @@
 // What the listening section shows, read from the core's answers and events,
-// and the keys a press gives (JAR-152). Pure: the section only renders these.
+// and the keys a press gives. Pure: the section only renders these.
 // The core decides which keys a shortcut may have: the HUD sends what was
 // pressed and shows the core's answer.
 
@@ -31,7 +31,7 @@ export function shortcutOf(
 
 /**
  * The Super key's name, as the system's keyboard shows it: Command on macOS,
- * the Windows key there, Super on Linux (JAR-228). One reading for the whole
+ * the Windows key there, Super on Linux. One reading for the whole
  * HUD, so the settings and the help never name the same key differently.
  */
 export const SUPER_KEY = texts.keys.superKey[currentKeySystem()];
@@ -171,7 +171,7 @@ export function settingsRefusal(error: CommandError): string {
 
 /**
  * The choices of the automatic pause, in ms: 1 min is the default (EF-28);
- * 10 s and 15 s were asked by the human (JAR-236). The mockup's « Jamais »
+ * 10 s and 15 s give a short pause. The mockup's « Jamais »
  * is left out: the core refuses 0 (`NoDelay`) and EF-28 asks for the pause.
  */
 export const AUTO_PAUSE_CHOICES_MS: readonly number[] = [10_000, 15_000, 30_000, 60_000, 120_000, 300_000, 600_000];

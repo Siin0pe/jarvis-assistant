@@ -1,4 +1,4 @@
-// The keyboard in a side menu (JAR-150): the arrows move the focus from
+// The keyboard in a side menu: the arrows move the focus from
 // entry to entry, wrapping at the ends, Home and End go to the first and
 // the last. Enter or Space then opens the entry, as any button.
 

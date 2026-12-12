@@ -1,4 +1,4 @@
-// The « Langue et voix » step's view logic (JAR-266): the languages offered,
+// The « Langue et voix » step's view logic: the languages offered,
 // the voices of the chosen one, and the settings change each choice sends.
 import { describe, expect, it } from "vitest";
 import type { VoiceInfo } from "../protocol/VoiceInfo";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The curve of one indicator's last minute (JAR-195), beside its figure,
+  // The curve of one indicator's last minute, beside its figure,
   // which says the value: the curve is hidden from a screen reader. Drawn
   // again at each tick only, once a second: nothing animates (§6.5).
   import { SPARK } from "./telemetry";

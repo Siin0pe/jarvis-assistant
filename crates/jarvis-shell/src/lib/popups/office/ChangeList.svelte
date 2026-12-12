@@ -1,13 +1,13 @@
 <script lang="ts">
-  // The Office changes surface (JAR-163, mockup `PopupOffice.dc.html`), the
+  // The Office changes surface (mockup `PopupOffice.dc.html`), the
   // content of a side `PopupFrame` beside Word: the numbered changes, which
   // come in one after another as the mockup writes them into the document,
   // then « Accepter tout », « Voir dans Word » and « Annuler ». The document
   // itself stays in Word.
   //
-  // The actions are the plugin's (JAR-26): without them no button is drawn.
+  // The actions are the plugin's: without them no button is drawn.
   // A plugin's popup gives its own `actions` snippet
-  // instead (JAR-22), the tools the surface declares. Each row's entry is a
+  // instead, the tools the surface declares. Each row's entry is a
   // pure function of the HUD's clock, so the capture bench steps it.
   import type { Snippet } from "svelte";
   import Button from "../../ui/Button.svelte";

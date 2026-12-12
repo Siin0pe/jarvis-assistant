@@ -1,4 +1,4 @@
-// What the HUD reads of `autostart.get` and `autostart.set` (JAR-189). The
+// What the HUD reads of `autostart.get` and `autostart.set`. The
 // core says whether Jarvis starts with the computer, and whether to ask.
 
 import type { Send } from "../bridge/send";

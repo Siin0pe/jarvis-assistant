@@ -1,5 +1,5 @@
 // What the central core says in each of its states, and the full screen's
-// panels. Part of `texts` (JAR-284).
+// panels. Part of `texts`.
 
 export const coreTexts = {
   rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
@@ -10,11 +10,11 @@ export const coreTexts = {
   waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
-  /** Under the core when less motion is asked, by the system or the setting (ENF-07, JAR-180, JAR-246). */
+  /** Under the core when less motion is asked, by the system or the setting (ENF-07). */
   stillMotion: "Animations figées : moins de mouvement demandé",
 } as const;
 
-/** The full screen's panels (JAR-144). */
+/** The full screen's panels. */
 
 export const panelTexts = {
   activity: {

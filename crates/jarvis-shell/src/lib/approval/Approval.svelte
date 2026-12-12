@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The approval card in place (JAR-147): it opens on `permission.request`
+  // The approval card in place: it opens on `permission.request`
   // and closes on `permission.decision`, never by itself; a click only sends
   // `permission.decide`, and the card waits for the core's decision to
   // leave. Its entrance and exit run on the store's clock (`Ticker`), so a

@@ -1,4 +1,4 @@
-// The machine step's view (JAR-264): what the core read of the card, its
+// The machine step's view: what the core read of the card, its
 // memory and its driver, and what to do when one of them is not enough
 // (ADR-0072). Pure: the step only renders these. Every value comes from
 // `OnboardingState.machine`; the HUD guesses none of it.

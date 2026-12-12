@@ -1,7 +1,7 @@
-// « Regarder l'écran » (`PopupEcran`, JAR-162): what the HUD draws while
+// « Regarder l'écran » (`PopupEcran`): what the HUD draws while
 // the user chooses an area and Jarvis looks at it, as pure functions of the
 // HUD's clock, so the capture bench steps them frame by frame. What Jarvis
-// saw and answered comes from the screen plugin (JAR-25); the HUD only shows it.
+// saw and answered comes from the screen plugin; the HUD only shows it.
 
 import type { LookMode } from "../../protocol/LookMode";
 import { cubicBezier } from "../motion";

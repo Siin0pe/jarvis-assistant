@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Confidentialité » against a fake core (JAR-155): the model's address,
+// « Confidentialité » against a fake core: the model's address,
 // the data folder, each plugin's right once the core lists them, and the
 // ways to the screens that erase.
 import { flushSync } from "svelte";

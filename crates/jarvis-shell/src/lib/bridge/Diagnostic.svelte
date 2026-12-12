@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Diagnostic page of the commands' bridge (JAR-138): sends `status` and
+  // Diagnostic page of the commands' bridge: sends `status` and
   // `profile.list` when it opens, and again on demand, and shows each
   // answer as the core gave it, a refusal included. It takes its `send`, so
   // the demo gives it answers written by Rust and the app the core's.

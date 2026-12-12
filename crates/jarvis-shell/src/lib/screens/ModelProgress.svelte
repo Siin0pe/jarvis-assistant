@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The models' progress (JAR-158), shared by the first-launch screen and the
-  // journey's « Le téléchargement » step (JAR-268): the whole's bytes and the
+  // The models' progress, shared by the first-launch screen and the
+  // journey's « Le téléchargement » step: the whole's bytes and the
   // core's time left, one row per part with its own bytes and state, a pause,
   // a resume, and « Réessayer » under the row that failed. It shows what
   // `models.state` carries and sends `models.pause` / `models.download`; it

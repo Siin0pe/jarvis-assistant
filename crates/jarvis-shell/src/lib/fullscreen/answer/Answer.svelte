@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The bottom of the full screen (JAR-143, mockup `01-plein-ecran.png`):
+  // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
   // word fading in, and how it ended
   // when it was stopped or failed. Each has its own box with a height of
   // whole lines (`size.ts`), so a long request never runs into the answer
-  // and a long answer never falls under the footer (JAR-237): the request
+  // and a long answer never falls under the footer: the request
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
   // (`follow.ts`). The model's text is shown as plain text, Markdown marks
@@ -198,7 +198,7 @@
   }
 
   /* The request and the answer each scroll in a box of whole lines, the
-     heights `stage.ts` keeps room for (JAR-237), so neither runs into the
+     heights `stage.ts` keeps room for, so neither runs into the
      other nor under the footer. No scroll bar: a short fade at the edge
      says there is more, and the wheel and the keyboard still scroll. */
   .scroll {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The popups a plugin showed (JAR-22, ADR-0067), read from the core's
+  // The popups a plugin showed (ADR-0067), read from the core's
   // `popup.shown` and `popup.closed`: the newest open one is drawn in its
   // place, and the one before it once its leave has ended. The frame's
   // motion is a pure function of the HUD's clock, drawn at most 30 frames a

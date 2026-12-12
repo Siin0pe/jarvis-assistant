@@ -1,6 +1,6 @@
 // Which demo stream shows each state of the orb, and from when after its
 // first event: the frame `?demo=orbs` draws, and what `orb/state.test.ts`
-// checks it draws (JAR-146).
+// checks it draws.
 
 import type { OrbState } from "../../orb/state";
 

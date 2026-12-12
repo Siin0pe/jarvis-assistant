@@ -1,6 +1,6 @@
-// « Fichier modifié » (`PopupFichier`, JAR-162): a change Jarvis made to a
+// « Fichier modifié » (`PopupFichier`): a change Jarvis made to a
 // file, its lines, and its undo. The diff is computed by the files plugin or
-// the core (JAR-23), never by the HUD: the HUD shows the lines it is given.
+// the core, never by the HUD: the HUD shows the lines it is given.
 // Its motion is a pure function of the HUD's clock, as the frame's.
 
 import type { DiffLine } from "../../protocol/DiffLine";

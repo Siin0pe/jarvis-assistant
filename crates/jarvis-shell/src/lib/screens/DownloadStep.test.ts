@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The journey's download step (JAR-268, ADR-0072): the progress of every
+// The journey's download step (ADR-0072): the progress of every
 // model as `models.state` carries it, the pause and the resume, a failed
 // model's words and its own « Réessayer », and the core's refusals.
 import { flushSync } from "svelte";

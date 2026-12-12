@@ -1,5 +1,5 @@
-// The first journey's commands and what the HUD says of the core's answers
-// (JAR-141). It decides nothing: a typed « oui » or « non » goes to the core
+// The first journey's commands and what the HUD says of the core's answers.
+// It decides nothing: a typed « oui » or « non » goes to the core
 // as any request, and the core answers the open card with it (`turn.submit`).
 
 import type { Command } from "../protocol/Command";

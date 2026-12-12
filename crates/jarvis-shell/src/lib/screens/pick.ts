@@ -1,4 +1,4 @@
-// The system's file picker for « Utiliser ton propre modèle » (JAR-265): the HUD
+// The system's file picker for « Utiliser ton propre modèle »: the HUD
 // asks Tauri's dialog for one GGUF file and sends its path to the core. It
 // never reads the file itself: the core checks it and reads it where it is.
 

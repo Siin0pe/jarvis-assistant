@@ -1,4 +1,4 @@
-// The orb's demo pages (JAR-146): a fixture replayed into a store up to the
+// The orb's demo pages: a fixture replayed into a store up to the
 // instant that shows its state, on a clock that may keep running so the orb
 // still moves. Dev only.
 

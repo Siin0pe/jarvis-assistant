@@ -1,5 +1,5 @@
-// How large the full screen writes an answer (JAR-185), and how many lines
-// the request and the answer each show before they scroll (JAR-237). The
+// How large the full screen writes an answer, and how many lines
+// the request and the answer each show before they scroll. The
 // mockup writes the answer at 25 px on lines of 820 px, and its box holds
 // `ANSWER_LINES` of them; a longer answer is written smaller, so more of it
 // reads without scrolling, and the box never grows over the footer. The

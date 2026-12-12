@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The full screen's chips (JAR-145, mockup `Main`): one per plugin the core
+  // The full screen's chips (mockup `Main`): one per plugin the core
   // lists with something to show, the one in use filled. The settings and the
-  // history are two icons in the header's corner, not chips (JAR-194). A
+  // history are two icons in the header's corner, not chips. A
   // chip opens the functions page of the settings.
   import type { PluginId } from "../../protocol/PluginId";
   import { texts } from "../../texts";

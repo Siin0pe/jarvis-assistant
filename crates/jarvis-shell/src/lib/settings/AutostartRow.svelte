@@ -1,9 +1,9 @@
 <script lang="ts">
-  // « Lancer au démarrage » (JAR-189): one switch, whose position is what
+  // « Lancer au démarrage »: one switch, whose position is what
   // the system says (`autostart.get`), moved by `autostart.set`. Nothing is
   // kept here: opening the section reads the system again. A start entry
   // the system will not read shows no switch at all, never one announced
-  // off, and « Réessayer » reads it again (JAR-247).
+  // off, and « Réessayer » reads it again.
   import type { Send } from "../bridge/send";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";

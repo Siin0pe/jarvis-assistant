@@ -1,10 +1,9 @@
 <script lang="ts">
   // The full screen (`01-plein-ecran.png`): the backdrop, the central core,
-  // and the Sources and Activity panels linked to it (JAR-144). A panel with
+  // and the Sources and Activity panels linked to it. A panel with
   // nothing to show is not drawn, nor is its link: the core stays at the
   // centre with one panel or none. The entry plays once (`entry.ts`); then
-  // only the core's rings move. The header and the answer come with JAR-143
-  // and JAR-145.
+  // only the core's rings move.
   import { untrack } from "svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
@@ -26,7 +25,7 @@
     /** When the screen opened, on the store's clock; now when not given. */
     openedAtMs?: number;
     /**
-     * Inside the main window's frame (JAR-180): no backdrop of its own, the
+     * Inside the main window's frame: no backdrop of its own, the
      * frame has one, and no entry, so the core shows at once whatever the
      * clock (a stopped demo clock, the core's clock aligned on its snapshot).
      */

@@ -1,10 +1,10 @@
 <script lang="ts">
-  // « Regarder l'écran » (`PopupEcran`, JAR-162): the area chosen, the
-  // toolbar under it, and Jarvis's answer in a card above the orb. Each
-  // part reads the HUD's clock through its owner's times; the owner holds
-  // the state the core reports (JAR-25 will) and acts on the callbacks.
-  // Over the real screen this needs a transparent shell window above every
-  // other (JAR-25); here it fills the window it is given.
+  // « Regarder l'écran » (`PopupEcran`): the area chosen, the toolbar under
+  // it, and Jarvis's answer in a card above the orb. Each part reads the
+  // HUD's clock through its owner's times; the owner holds the state the
+  // core reports and acts on the callbacks. Over the real screen this needs
+  // a transparent shell window above every other; here it fills the window
+  // it is given.
   import PopupFrame from "../PopupFrame.svelte";
   import { frameMotion, type PopupTimes } from "../motion";
   import { texts } from "../../texts";

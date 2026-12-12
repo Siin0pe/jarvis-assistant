@@ -1,4 +1,4 @@
-// The first launch's screen (JAR-158): the models' progress, a failure and
+// The first launch's screen: the models' progress, a failure and
 // its retry, and « Continuer » once every model is ready.
 // @vitest-environment happy-dom
 import { flushSync } from "svelte";

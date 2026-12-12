@@ -1,6 +1,5 @@
 // Assembles an animation's frames into a GIF with `gifenc` (MIT, pure
-// JavaScript, no dependency), narrowing it until it fits the budget
-// (JAR-134).
+// JavaScript, no dependency), narrowing it until it fits the budget.
 
 import gifenc from "gifenc";
 
