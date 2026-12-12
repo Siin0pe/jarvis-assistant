@@ -63,11 +63,11 @@ fn assess_in_lang(
 }
 
 /// A summary template, in English and in French.
-fn summary(en: &str, fr: &str) -> Option<Localized> {
-    Some(Localized {
+fn summary(en: &str, fr: &str) -> Localized {
+    Localized {
         en: en.to_owned(),
         fr: fr.to_owned(),
-    })
+    }
 }
 
 fn delete(path: &str) -> ToolCall {
@@ -89,7 +89,7 @@ fn delete_policy() -> ToolPolicy {
         confirm_when: None,
         read_only: false,
         shallow: false,
-        summary: summary("Delete {/path}", "Supprimer {/path}"),
+        summary: Some(summary("Delete {/path}", "Supprimer {/path}")),
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
         untrusted_output: false,
@@ -335,7 +335,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         confirm_when: Some("/attendees".to_owned()),
         read_only: false,
         shallow: false,
-        summary: summary("Create {/title}", "Créer {/title}"),
+        summary: Some(summary("Create {/title}", "Créer {/title}")),
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
@@ -366,7 +366,7 @@ fn reads_policy(shallow: bool) -> ToolPolicy {
         name: "files.list".to_owned(),
         read_only: true,
         shallow,
-        summary: summary("Read {/path}", "Lire {/path}"),
+        summary: Some(summary("Read {/path}", "Lire {/path}")),
         confirm: None,
         ..delete_policy()
     }

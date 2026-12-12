@@ -79,7 +79,10 @@ fn a_protected_folder_held_by_two_paths_is_named_once() {
     let protected = [PathBuf::from("/home/me/.ssh")];
     let policy = ToolPolicy {
         name: "files.move".to_owned(),
-        summary: summary("Move {/from} to {/to}", "Déplacer {/from} vers {/to}"),
+        summary: Some(summary(
+            "Move {/from} to {/to}",
+            "Déplacer {/from} vers {/to}",
+        )),
         paths: vec!["/from".to_owned(), "/to".to_owned()],
         ..delete_policy()
     };

@@ -96,7 +96,7 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
         let relay = NoticeRelay::new(
-            bus.clone(),
+            bus,
             HashSet::from([PluginId::new("jarvis.mail")]),
             Arc::new(|| true),
             lang,
