@@ -302,6 +302,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/llama-server.test.mjs
 
+      - name: Test the plugins the installers ship (JAR-296)
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/plugins-bundle.test.mjs
+
       - name: Test the module cycle checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-module-cycles.test.mjs
@@ -428,9 +432,35 @@ jobs:
         if: steps.changes.outputs.tauriBuild == 'true'
         uses: ./.github/actions/sherpa-onnx
 
+      # The plugins the installer ships, built, staged and checked in the
+      # built installer as the release does (JAR-296): a pull request that
+      # drops one fails here, before any tag.
+      - name: Build and stage the shipped plugins
+        if: steps.changes.outputs.tauriBuild == 'true'
+        shell: bash
+        run: |
+          read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
+          cargo build --release --locked "${packages[@]}"
+          config="$RUNNER_TEMP/plugins.conf.json"
+          echo '{}' > "$config"
+          node .github/scripts/plugins-bundle.mjs stage crates/jarvis-shell/src-tauri target/release "$(rustc --print host-tuple)" "$config"
+          echo "PLUGINS_CONFIG=$config" >> "$GITHUB_ENV"
+
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuild == 'true'
-        run: npm run tauri build
+        run: npm run tauri build -- --config "$env:PLUGINS_CONFIG"
+
+      - name: Check that the installer holds the shipped plugins
+        if: steps.changes.outputs.tauriBuild == 'true'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          installers=(target/release/bundle/nsis/*-setup.exe)
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "::error::expected one NSIS installer, found ${installers[*]}"
+            exit 1
+          fi
+          node .github/scripts/plugins-bundle.mjs check nsis "${installers[0]}"
 
   # The Linux jobs are required checks on `main` like the Windows
   # jobs (ADR-0014, promoted by JAR-50 once green on every run). macOS is no
@@ -586,11 +616,35 @@ jobs:
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         uses: ./.github/actions/sherpa-onnx
 
+      # The plugins the installers ship (JAR-296), as on Windows.
+      - name: Build and stage the shipped plugins
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        shell: bash
+        run: |
+          read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
+          cargo build --release --locked "${packages[@]}"
+          config="$RUNNER_TEMP/plugins.conf.json"
+          echo '{}' > "$config"
+          node .github/scripts/plugins-bundle.mjs stage crates/jarvis-shell/src-tauri target/release "$(rustc --print host-tuple)" "$config"
+          echo "PLUGINS_CONFIG=$config" >> "$GITHUB_ENV"
+
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         # The configured bundle target is NSIS (Windows only); the Linux
         # development package is the deb bundle (tauri CLI --bundles option).
-        run: npm run tauri build -- --bundles deb
+        run: npm run tauri build -- --bundles deb --config "$env:PLUGINS_CONFIG"
+
+      - name: Check that the package holds the shipped plugins
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          packages=(target/release/bundle/deb/*.deb)
+          if [ "${#packages[@]}" -ne 1 ]; then
+            echo "::error::expected one deb package, found ${packages[*]}"
+            exit 1
+          fi
+          node .github/scripts/plugins-bundle.mjs check deb "${packages[0]}"
 
       - name: Upload the development package
         if: steps.changes.outputs.tauriBuildLinux == 'true'

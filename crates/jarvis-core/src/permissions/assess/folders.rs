@@ -1,6 +1,6 @@
 //! Rule 1's folders (ADR-0028): whether a canonical path is in Jarvis's
-//! data folder or a folder the user forbids, refused, or in a protected
-//! folder, asked. A call that changes something is judged the same way on a
+//! data folder, its installation folder (ADR-0077) or a folder the user
+//! forbids, refused, or in a protected folder, asked. A call that changes something is judged the same way on a
 //! folder that holds one of them, as deleting or moving it takes them along
 //! (ADR-0054).
 //!
@@ -54,6 +54,10 @@ impl FolderKey {
 pub(in crate::permissions) struct Folders<'a> {
     /// Jarvis's data folder: a path in it is refused, whatever the answer.
     pub(in crate::permissions) data: &'a FolderKey,
+    /// The installation's folders, where the programs and the plugins'
+    /// manifests read at the next start are: refused like the data folder
+    /// (ADR-0077).
+    pub(in crate::permissions) installation: &'a [FolderKey],
     /// The folders the user forbids: a path in one is refused, never asked.
     pub(in crate::permissions) forbidden: &'a [FolderKey],
     /// The protected folders: a path in one is asked, every time.
@@ -65,10 +69,14 @@ pub(in crate::permissions) struct Folders<'a> {
 pub(super) enum Place {
     /// In Jarvis's data folder: refused.
     Data,
+    /// In Jarvis's installation folder: refused (ADR-0077).
+    Installation,
     /// In a folder the user forbids: refused.
     Forbidden,
     /// A change to a folder that holds Jarvis's data folder: refused.
     HoldsData,
+    /// A change to a folder that holds Jarvis's installation folder: refused.
+    HoldsInstallation,
     /// A change to a folder that holds a forbidden one: refused.
     HoldsForbidden,
     /// In a protected folder: asked.
@@ -82,8 +90,8 @@ pub(super) enum Place {
 
 impl Folders<'_> {
     /// Where `path` is, for a call that `changes` something or only reads.
-    /// What is refused is checked first: the data folder, then the forbidden
-    /// folders, so a protected folder that holds one of them, or is held with
+    /// What is refused is checked first: the data folder, the installation
+    /// folders, then the forbidden folders, so a protected folder that holds one of them, or is held with
     /// one of them, does not turn its refusal into a question.
     pub(super) fn place(&self, path: &Path, changes: bool) -> Place {
         let names = names(path);
@@ -91,10 +99,14 @@ impl Folders<'_> {
         let takes = |folder: &FolderKey| changes && folder.is_under(&names);
         if contains(self.data) {
             Place::Data
+        } else if self.installation.iter().any(contains) {
+            Place::Installation
         } else if self.forbidden.iter().any(contains) {
             Place::Forbidden
         } else if takes(self.data) {
             Place::HoldsData
+        } else if self.installation.iter().any(takes) {
+            Place::HoldsInstallation
         } else if self.forbidden.iter().any(takes) {
             Place::HoldsForbidden
         } else if self.protected.iter().any(contains) {
@@ -147,6 +159,7 @@ mod tests {
     fn place(path: &str) -> Place {
         Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/real/secret/vault"]),
             protected: &keys(&["/real/secret", "/data"]),
         }
@@ -157,6 +170,7 @@ mod tests {
     fn change(path: &str) -> Place {
         Folders {
             data: &FolderKey::new(Path::new("/home/me/app/jarvis")),
+            installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/home/me/docs/vault"]),
             protected: &keys(&["/home/me/.ssh", "/home/me/docs"]),
         }
@@ -177,6 +191,7 @@ mod tests {
         // acute accent (U+0301): macOS takes both for one name.
         let folders = Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}"]),
         };
@@ -251,6 +266,7 @@ mod tests {
     fn a_change_to_a_folder_that_holds_only_a_protected_one_is_asked() {
         let folders = Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
         };
@@ -258,6 +274,23 @@ mod tests {
         assert_eq!(folders.place(parent, true), Place::HoldsProtected);
         assert_eq!(folders.place(parent, false), Place::Elsewhere);
         assert_eq!(folders.held_protected(parent), ["/home/me/Caf\u{e9}/keys"]);
+    }
+
+    #[test]
+    fn the_installation_folder_is_refused_like_the_data_folder() {
+        // A manifest there is read at the next start: whoever writes it
+        // chooses what runs without a card (ADR-0060, ADR-0077).
+        assert_eq!(
+            place("/Apps/JARVIS/plugins/files/jarvis-plugin.toml"),
+            Place::Installation
+        );
+        assert_eq!(place("/apps/jarvis"), Place::Installation);
+        assert_eq!(change("/apps"), Place::HoldsInstallation);
+        assert_eq!(change("/"), Place::HoldsData);
+        // A sibling whose name only starts the same is elsewhere.
+        assert_eq!(place("/apps/jarvis-old/notes.txt"), Place::Elsewhere);
+        // Reading the folder that holds it stays allowed.
+        assert_eq!(place("/apps"), Place::Elsewhere);
     }
 
     #[test]

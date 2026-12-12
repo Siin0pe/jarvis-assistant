@@ -10,8 +10,8 @@
 use std::sync::Arc;
 
 use jarvis_core::{
-    AgentLoop, EventBus, Memory, MemoryLink, Orchestrator, OrchestratorPorts, PermissionGate,
-    Profiles, SessionManager, SettingsLink,
+    AgentLoop, EventBus, Memory, MemoryLink, Orchestrator, OrchestratorPorts, OwnFolders,
+    PermissionGate, Profiles, SessionManager, SettingsLink,
 };
 use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
@@ -62,7 +62,10 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
         bus.clone(),
         Arc::new(Paths),
         saved.clone(),
-        DATA,
+        OwnFolders {
+            data: DATA,
+            installation: &[],
+        },
         permissions,
     )
     .unwrap();

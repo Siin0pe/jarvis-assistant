@@ -1,11 +1,12 @@
 //! The gate with the real resolver, on the parents of the guarded folders
-//! (JAR-198, ADR-0054): deleting or moving one takes the folder along.
+//! (JAR-198, ADR-0054): deleting or moving one takes the folder along. The
+//! installation folder is refused like the data folder (JAR-296, ADR-0077).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
+use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
     AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
     ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision, ValidationMode,
@@ -15,7 +16,8 @@ use tokio_util::sync::CancellationToken;
 use super::SystemPaths;
 use super::tests::NoStore;
 
-/// `app/data` is Jarvis's, `work/vault` forbidden, `home/.ssh` protected.
+/// `app/data` is Jarvis's, `programs/jarvis` its installation, `work/vault`
+/// forbidden, `home/.ssh` protected.
 struct Machine {
     _temp: tempfile::TempDir,
     dir: PathBuf,
@@ -46,7 +48,13 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
 fn machine() -> Machine {
     let temp = tempfile::tempdir().unwrap();
     let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
-    for folder in ["app/data", "work/vault", "home/.ssh", "music"] {
+    for folder in [
+        "app/data",
+        "programs/jarvis/plugins/files",
+        "work/vault",
+        "home/.ssh",
+        "music",
+    ] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
     }
     let bus = EventBus::new();
@@ -54,7 +62,10 @@ fn machine() -> Machine {
         bus.clone(),
         Arc::new(SystemPaths),
         Arc::new(NoStore),
-        &text(&dir.join("app").join("data")),
+        OwnFolders {
+            data: &text(&dir.join("app").join("data")),
+            installation: &[&text(&dir.join("programs").join("jarvis"))],
+        },
         PermissionSettings {
             revision: 0,
             validation: ValidationMode::Off,
@@ -172,6 +183,35 @@ async fn deleting_a_parent_of_the_data_or_a_forbidden_folder_is_refused() {
             assert!(card.is_none(), "{path:?} {card:?}");
             assert!(refusal(&reviewed).contains(why), "{path:?} {reviewed:?}");
         }
+    }
+}
+
+#[tokio::test]
+async fn a_plugin_manifest_of_the_installation_is_refused_however_it_is_spelled() {
+    // Whoever writes a manifest chooses what runs without a card at the next
+    // start (ADR-0060): refused like the data folder, never asked.
+    let machine = machine();
+    // One spelling list: on Unix it makes a link, once.
+    for programs in machine.spellings("programs") {
+        let manifest = programs
+            .join("jarvis")
+            .join("plugins")
+            .join("files")
+            .join("jarvis-plugin.toml");
+        for tool in ["files.delete", "files.tree"] {
+            let (card, reviewed) = machine.review(tool, &manifest).await;
+            assert!(card.is_none(), "{manifest:?} {card:?}");
+            assert!(
+                refusal(&reviewed).contains("is in Jarvis's installation folder"),
+                "{manifest:?} {reviewed:?}"
+            );
+        }
+        let (card, reviewed) = machine.review("files.delete", &programs).await;
+        assert!(card.is_none(), "{programs:?} {card:?}");
+        assert!(
+            refusal(&reviewed).contains("holds Jarvis's installation folder"),
+            "{programs:?} {reviewed:?}"
+        );
     }
 }
 

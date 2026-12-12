@@ -198,7 +198,10 @@ mod tests {
             bus,
             std::sync::Arc::new(SystemPaths),
             std::sync::Arc::new(NoStore),
-            dir.join("data").to_str().unwrap(),
+            jarvis_core::OwnFolders {
+                data: dir.join("data").to_str().unwrap(),
+                installation: &[],
+            },
             PermissionSettings {
                 revision: 0,
                 validation: ValidationMode::Off,

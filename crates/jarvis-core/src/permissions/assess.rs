@@ -1,5 +1,5 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
-//! checked against Jarvis's data folder, refused, and the protected folders,
+//! checked against Jarvis's data and installation folders, refused, and the protected folders,
 //! asked (rule 1, ADR-0028, ADR-0054), the rules applied, and whether the user
 //! validates it, given the validation mode (rule 2, ADR-0010). Nothing here
 //! waits or publishes.
@@ -34,14 +34,33 @@ use summary::fill;
 pub(super) enum Assessed {
     /// It may run, after the user's validation when `needs_validation`.
     Planned(PlannedCall),
-    /// It never runs: Jarvis's data folder, a folder the user forbids, a
-    /// rule, a bad path.
+    /// It never runs: Jarvis's data or installation folder, a folder the
+    /// user forbids, a rule, a bad path.
     Refused {
         /// The call, as the model sent it.
         call: ToolCall,
         /// Why, for the model.
         reason: String,
     },
+}
+
+/// Why a path at `place` is refused with no question, `None` when it is not.
+fn refusal(place: Place, canonical: &str) -> Option<String> {
+    match place {
+        // Jarvis's own settings: a « oui » obtained by a text the model read
+        // would let it rewrite its own permissions.
+        Place::Data => Some(format!("{canonical} is in Jarvis's data folder")),
+        // Its programs and the manifests read at the next start: a write
+        // there changes what runs without a card (ADR-0077).
+        Place::Installation => Some(format!("{canonical} is in Jarvis's installation folder")),
+        // The user's own choice, made in the settings: no question.
+        Place::Forbidden => Some(format!("{canonical} is in a folder the user forbids")),
+        // Deleting or moving the folder takes what it holds along.
+        Place::HoldsData => Some(format!("{canonical} holds Jarvis's data folder")),
+        Place::HoldsInstallation => Some(format!("{canonical} holds Jarvis's installation folder")),
+        Place::HoldsForbidden => Some(format!("{canonical} holds a folder the user forbids")),
+        Place::Protected | Place::HoldsProtected | Place::Elsewhere => None,
+    }
 }
 
 /// Assesses `call` under `policy`, the validation `mode`, the `rules` and
@@ -82,23 +101,11 @@ pub(super) fn assess(
                 return refused(call, reason);
             }
         };
-        match folders.place(Path::new(&canonical), changes) {
-            // Jarvis's own settings: a « oui » obtained by a text the model
-            // read would let it rewrite its own permissions.
-            Place::Data => {
-                return refused(call, format!("{canonical} is in Jarvis's data folder"));
-            }
-            // The user's own choice, made in the settings: no question.
-            Place::Forbidden => {
-                return refused(call, format!("{canonical} is in a folder the user forbids"));
-            }
-            // Deleting or moving the folder takes what it holds along.
-            Place::HoldsData => {
-                return refused(call, format!("{canonical} holds Jarvis's data folder"));
-            }
-            Place::HoldsForbidden => {
-                return refused(call, format!("{canonical} holds a folder the user forbids"));
-            }
+        let place = folders.place(Path::new(&canonical), changes);
+        if let Some(reason) = refusal(place, &canonical) {
+            return refused(call, reason);
+        }
+        match place {
             Place::Protected => in_protected = true,
             Place::HoldsProtected => {
                 in_protected = true;
@@ -108,7 +115,13 @@ pub(super) fn assess(
                     }
                 }
             }
-            Place::Elsewhere => {}
+            Place::Data
+            | Place::Installation
+            | Place::Forbidden
+            | Place::HoldsData
+            | Place::HoldsInstallation
+            | Place::HoldsForbidden
+            | Place::Elsewhere => {}
         }
         canonical_paths.push((pointer, canonical));
     }
