@@ -62,7 +62,7 @@ pub(super) fn permission_gate(
 /// where its programs and the plugins' servers are, the plugins' programs
 /// folder when it is another one, and the folder of the plugins' manifests,
 /// read at the next start. On Windows the resources are beside the
-/// executable; in the Linux AppImage they are under `usr/lib`, so the
+/// executable; in the Linux `AppImage` they are under `usr/lib`, so the
 /// manifests' folder is named on its own.
 pub(super) fn installation_folders(exe_dir: &Path, plugins: &PluginSources) -> Vec<PathBuf> {
     let mut folders = vec![exe_dir.to_path_buf()];
