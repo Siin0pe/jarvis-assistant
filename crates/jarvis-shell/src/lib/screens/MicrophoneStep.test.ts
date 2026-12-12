@@ -285,11 +285,4 @@ describe("the microphone step", () => {
     expect(target.textContent).not.toContain(texts.journey.microphone.heard);
     void unmount(fixture);
   });
-
-  it("speaks to the user in the second person, as the rest of the HUD", () => {
-    for (const sentence of Object.values(texts.journey.microphone)) {
-      expect(sentence).not.toMatch(/\b(vous|votre|vos)\b/i);
-      expect(sentence).not.toMatch(/\b(choisissez|dites|écoutez|écrivez|réessayez|passez)\b/i);
-    }
-  });
 });

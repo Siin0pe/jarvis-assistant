@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { currentKeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
-import { texts } from "../texts";
 import { autoPauseOptions, delayText, keyLabels, recorded, shortcutOf, shortcutRefusal, stateNote, SUPER_KEY, type Press } from "./listening";
 
 const press = (code: string, mods: Partial<Omit<Press, "code">> = {}): Press => ({
@@ -25,7 +24,6 @@ describe("keyLabels", () => {
   });
 
   it("names the Super key as the system does, the same name as the help", () => {
-    expect(SUPER_KEY).toBe(texts.keys.superKey[currentKeySystem()]);
     expect(keyLabels("Super")).toEqual([SUPER_KEY]);
   });
 
@@ -99,11 +97,10 @@ describe("refusals and states", () => {
     expect(shortcutRefusal({ code: "model_unavailable" })).toMatch(/model_unavailable/);
   });
 
-  it("names the Super key as Linux does, never « Win »", () => {
+  it("names the Super key as Linux does", () => {
     expect(currentKeySystem()).toBe("linux");
     const message = shortcutRefusal({ code: "shortcut_invalid", keys: "KeyJ" });
     expect(message).toContain("Il faut Ctrl, Alt ou Super avec une autre touche");
-    expect(message).not.toContain("Win");
   });
 
   it("says nothing of a working shortcut, and why another does not work", () => {

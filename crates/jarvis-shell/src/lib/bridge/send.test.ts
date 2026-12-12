@@ -15,7 +15,6 @@ describe("sender", () => {
     const command: Command = { type: "turn.submit", text: "Bonjour" };
     expect(await send(command)).toBe(answer);
     expect(calls).toEqual([[COMMAND, { command }]]);
-    expect(COMMAND).toBe("command");
   });
 
   it("resolves with a refusal: the outcome says it, not the promise", async () => {

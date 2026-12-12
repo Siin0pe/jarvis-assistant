@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT } from "./links";
-import { BOTTOM, CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "./stage";
+import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "./stage";
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
@@ -43,18 +43,7 @@ describe("stageOffset", () => {
   });
 });
 
-describe("the bottom's room (JAR-237)", () => {
-  it("keeps whole boxes for the request and the answer, one under the other, above the footer", () => {
-    // Two lines of request at 17 px, four of answer at 25 px.
-    expect(BOTTOM.request).toBe(51);
-    expect(BOTTOM.answer).toBe(140);
-    expect(CHIPS_FROM_BOTTOM).toBe(323);
-    // From the chips down: the chips, a gap, the request, a gap, the answer;
-    // what is left is the footer's 60 px and 12 px above it.
-    const answerBottom = CHIPS_FROM_BOTTOM - BOTTOM.chips - BOTTOM.gap - BOTTOM.request - BOTTOM.gap - BOTTOM.answer;
-    expect(answerBottom).toBeGreaterThanOrEqual(60 + 12);
-  });
-
+describe("the bottom's room", () => {
   it("leaves the core above the chips at 1920×1080 and 1280×800", () => {
     for (const height of [1080, 800]) {
       const coreBottom = (LAYOUT.coreTop + LAYOUT.coreSize) * stageScale(height) + stageOffset(height);

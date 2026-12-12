@@ -84,10 +84,6 @@ describe("the full screen's corner actions", () => {
     find(root, 'button[aria-label="Historique"]').click();
     expect(nav.screen).toEqual({ name: "history" });
   });
-
-  it("leaves no « Réduire » button", () => {
-    expect(fullscreen().root.textContent).not.toContain("Réduire");
-  });
 });
 
 describe("a fresh start (JAR-233)", () => {

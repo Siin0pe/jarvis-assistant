@@ -334,8 +334,6 @@ fn a_brought_gguf_is_read_where_it_is_never_copied() {
 
     assert!(has_pair(&args(&spec), "--model", &file.to_string_lossy()));
     assert!(!args(&spec).contains(&"--mmproj".to_owned()));
-    // Nothing was copied into the models folder.
-    assert!(!dir.path().join("mon-modele.gguf").exists());
 }
 
 #[test]

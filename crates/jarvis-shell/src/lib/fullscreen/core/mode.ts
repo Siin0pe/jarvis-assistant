@@ -34,8 +34,7 @@ export function coreMode(state: HudState): CoreMode {
 /**
  * The state in words (JAR-184). While Jarvis thinks for a turn, or speaks
  * that turn's words, the caption names the step the core runs, as the
- * Activity panel names it (`tool.call`); else the state's own caption. The
- * first word's latency is no longer shown here: it meant nothing to the user.
+ * Activity panel names it (`tool.call`); else the state's own caption.
  */
 export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
   const phrase = coreTexts[mode];

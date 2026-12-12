@@ -25,8 +25,10 @@ pub(super) const CAPTURE_BUFFER: Duration = Duration::from_secs(4);
 
 /// Nemotron's chunk (`nemotron-3.5-asr-streaming-1120ms-int8`): the audio
 /// one decoding step of the listening thread reads.
-#[cfg(test)]
 const RECOGNIZER_CHUNK: Duration = Duration::from_millis(1_120);
+
+/// The ring holds three chunks the recognizer decodes late under load.
+const _: () = assert!(CAPTURE_BUFFER.as_millis() >= 3 * RECOGNIZER_CHUNK.as_millis());
 
 /// Audio kept before a detected start (ADR-0033).
 pub(super) const PRE_SPEECH: Duration = Duration::from_millis(1_200);
@@ -87,14 +89,6 @@ mod tests {
             settings.history,
             Duration::from_millis(1_200 + 20_000 + 500 + 4_000)
         );
-    }
-
-    /// Under load, a chunk took about a second of CPU to decode, and the
-    /// recette saw the thread fall up to 4.6 s behind: the ring holds
-    /// three chunks decoded late, where 1 s did not hold one (JAR-164).
-    #[test]
-    fn the_ring_holds_three_chunks_the_recognizer_decodes_late() {
-        assert!(CAPTURE_BUFFER >= 3 * RECOGNIZER_CHUNK);
     }
 
     #[test]

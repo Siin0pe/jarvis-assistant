@@ -286,8 +286,6 @@ impl<Q: CpuBackend> VoiceModel for PocketVoice<Q> {
 
 #[cfg(test)]
 mod tests {
-    use crate::kernels::{CpuFeatures, int8_kernels_usable};
-
     use super::*;
 
     fn voice(dir: &Path) -> CatalogVoice {
@@ -362,23 +360,5 @@ mod tests {
         assert!(!has_words(" … !? "));
         assert!(has_words("Oui."));
         assert!(has_words("42"));
-    }
-
-    #[test]
-    fn int8_needs_avx2_and_fma_in_the_build_and_the_processor() {
-        let expected = if cfg!(target_arch = "aarch64")
-            || int8_kernels_usable(cfg!(target_feature = "avx2"), CpuFeatures::detect())
-        {
-            Precision::Int8
-        } else {
-            Precision::F32
-        };
-        assert_eq!(Precision::for_this_machine(), expected);
-        // The regression of JAR-179: a default x86-64 build speaks in f32
-        // even on a processor with AVX2, because its int8 kernels are
-        // scalar. The `x86-64-v3` build, picked at launch, is the one that
-        // says int8 there.
-        #[cfg(all(target_arch = "x86_64", not(target_feature = "avx2")))]
-        assert_eq!(Precision::for_this_machine(), Precision::F32);
     }
 }

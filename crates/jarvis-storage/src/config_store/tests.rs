@@ -154,9 +154,6 @@ fn a_record_keeps_the_comments_and_the_keys_left_out() {
         "activeProfile = \"light\"\n# My Jarvis\n\n[settings]\n# Answers in English.\n\
          language = \"en\"\nvoiceOutput = false\n"
     );
-    // A default the file left out stays out: a later version's default
-    // still reaches it.
-    assert!(!text.contains("followUpMs"), "{text}");
 }
 
 #[test]

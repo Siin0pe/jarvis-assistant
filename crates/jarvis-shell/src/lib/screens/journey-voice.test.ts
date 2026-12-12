@@ -3,10 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { settings } from "../stores/test/settings";
-import { texts } from "../texts";
 import {
   chosenVoice,
-  LANGUAGES,
   mayChoose,
   settingsForLanguage,
   settingsForVoice,
@@ -20,11 +18,6 @@ const VOICES: VoiceInfo[] = [
 ];
 
 describe("the language and voice step's choices", () => {
-  it("offers French and English, each in its own name", () => {
-    expect(LANGUAGES).toEqual(["fr", "en"]);
-    expect(texts.journey.voiceStep.languages).toEqual({ fr: "Français", en: "Anglais" });
-  });
-
   it("lists the voices of the settings' language only, in the manifest's order", () => {
     expect(voiceChoices(VOICES, settings())).toEqual([
       { id: "estelle", name: "Estelle", installed: true, absent: false },

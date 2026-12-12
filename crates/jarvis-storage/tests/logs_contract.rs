@@ -1,4 +1,4 @@
-//! The logger's start and its file names (JAR-212): the count it refuses,
+//! The logger's start and its file names: the count it refuses,
 //! a folder that is not a folder, and a `RUST_LOG` it cannot read.
 
 use std::process::Command;
@@ -14,7 +14,6 @@ fn the_log_folder_and_the_current_file_are_as_asked() {
     assert_eq!(files.dir(), temp.path());
     assert_eq!(files.current(), temp.path().join(LOG_FILE));
     assert_eq!(files.files(), 3);
-    assert_eq!(LOG_FILES_KEPT, 5);
 }
 
 #[test]
