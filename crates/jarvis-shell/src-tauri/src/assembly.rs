@@ -200,7 +200,7 @@ impl Jarvis {
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(ConfigStore::new(&config_file));
-        let permissions = permission_gate(data, plugins, &bus)?;
+        let permissions = permission_gate(data, &exe_dir()?, plugins, &bus)?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
             Arc::clone(&store) as Arc<dyn ProfileStore>,

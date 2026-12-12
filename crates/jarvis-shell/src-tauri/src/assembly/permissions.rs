@@ -10,16 +10,17 @@ use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{PermissionSettings, ValidationMode};
 use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
 
-use super::exe_dir;
 use crate::builtin_plugins::PluginSources;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// The permission gate, on `permissions.toml` or, before it exists, the
 /// spec's defaults: confirmations for the sensitive actions, this system's
 /// protected folders (JAR-8, ADR-0024). The data folder and the
-/// installation's folders are refused whatever they say (ADR-0077).
+/// installation's folders, `exe_dir` the folder of Jarvis's executable, are
+/// refused whatever they say (ADR-0077).
 pub(super) fn permission_gate(
     data: &DataDir,
+    exe_dir: &Path,
     plugins: &PluginSources,
     bus: &EventBus,
 ) -> anyhow::Result<PermissionGate> {
@@ -33,7 +34,7 @@ pub(super) fn permission_gate(
             protected_folders: default_protected_folders(),
             forbidden_folders: Vec::new(),
         });
-    let installation = installation_folders(&exe_dir()?, plugins);
+    let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation
         .iter()
         .map(|folder| folder.to_string_lossy().into_owned())
