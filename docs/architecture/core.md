@@ -268,7 +268,7 @@ saying a plugin's spoken notice as a turn of its own is still planned above.
 
 The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself.
 The core's tools are `ui.show`, `load_skill`, `settings.get` and `settings.set` (`CORE_TOOLS`, see « Settings »); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }` (JAR-47).
-The core also gives the model `memory.remember` (JAR-177) and, when the build has a plugin, `plugins.enable` (JAR-176).
+The core also gives the model `memory.remember` (JAR-177) and, when the build has a plugin, `plugins.enable` (JAR-176). It always gives it `listen.pause` (JAR-297, [ADR-0077](../decisions/ADR-0077-listening-paused-by-the-model.md)): a request to stop worded freely pauses listening as « pause » does, from the turn's relay, with no card; the answer is still said, and its end opens no follow-up window.
 
 ## Settings
 

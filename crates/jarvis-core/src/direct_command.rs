@@ -14,7 +14,9 @@ pub enum DirectCommand {
     /// « merci », « c'est bon », « thanks »: close the follow-up window; the
     /// conversation stays open.
     CloseFollowUp,
-    /// « pause »: pause listening and keep the session (EF-26).
+    /// « pause », « arrête de me répondre »: pause listening and keep the
+    /// session (EF-26). A request to stop worded otherwise goes to the
+    /// model, which calls `listen.pause` (JAR-297).
     Pause,
     /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
     /// close the session (EF-27).
@@ -77,7 +79,21 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "never mind",
         ],
     ),
-    (DirectCommand::Pause, &["pause"]),
+    // The requests to stop answering of the beta's history (JAR-297), said
+    // alone: any longer wording goes to the model and its `listen.pause`.
+    (
+        DirectCommand::Pause,
+        &[
+            "pause",
+            "arrête de me répondre",
+            "arrête de répondre",
+            "ne me réponds plus",
+            "ne réponds plus",
+            "stop answering",
+            "stop answering me",
+            "stop responding",
+        ],
+    ),
     (
         DirectCommand::EndSession,
         &["arrête d'écouter", "au revoir", "stop listening", "goodbye"],

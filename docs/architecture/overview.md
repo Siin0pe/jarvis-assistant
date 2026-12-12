@@ -122,7 +122,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-protocol`** (30 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
 
-**`jarvis-core`** (22 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
+**`jarvis-core`** (23 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `listen_tool`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 
 **`jarvis-voice`** (18 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `tts`, `vad`, `wake`, `words`.
 

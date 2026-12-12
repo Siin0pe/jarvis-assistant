@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
+use crate::listen_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::settings_tool;
@@ -126,7 +127,7 @@ pub(super) fn assess(
     };
     // A preference the model may not remember (blank, too long, an unknown
     // field) is refused with no question, like a setting it may not change.
-    if let Err(reason) = memory_tool::check(&call).and_then(|()| plugins_tool::check(&call)) {
+    if let Err(reason) = check_core_arguments(&call) {
         return refused(call, reason);
     }
 
@@ -218,6 +219,14 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
         Some(_) => true,
     };
     present.then_some(reason)
+}
+
+/// Whether the arguments of a core step can be read: `memory.remember`,
+/// `plugins.enable` and `listen.pause` check their own; any other call passes.
+fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
+    memory_tool::check(call)
+        .and_then(|()| plugins_tool::check(call))
+        .and_then(|()| listen_tool::check(call))
 }
 
 #[cfg(test)]

@@ -128,6 +128,18 @@ fn tells_the_model_to_keep_a_lasting_preference() {
 }
 
 #[test]
+fn tells_the_model_to_pause_listening_when_asked_in_any_words() {
+    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    assert!(
+        prompt.contains(
+            "When the user asks you, in any words, to be quiet, to stop answering or to stop \
+             listening, call listen.pause, then say a short goodbye."
+        ),
+        "{prompt}"
+    );
+}
+
+#[test]
 fn lists_the_skills_by_name_with_their_one_line_summary() {
     let skills = [
         SkillEntry {
