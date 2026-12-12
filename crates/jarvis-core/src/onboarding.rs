@@ -3,7 +3,7 @@
 //! one key, `onboarding`. The core decides, the HUD draws what
 //! `onboarding.state` says (ADR-0005).
 //!
-//! The rules the human decided are in [`policy`], one function each.
+//! The rules of the journey are in [`policy`], one function each.
 //!
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 

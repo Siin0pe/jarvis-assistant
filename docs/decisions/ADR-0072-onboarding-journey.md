@@ -1,12 +1,12 @@
 # ADR-0072: The first-launch journey: seven steps, one `config.toml` key, four commands, the core decides
 
-- Status: Accepted (accepted by the human, 2026-12-09)
+- Status: Accepted
 - Date: 2026-12-09
 - Tickets: JAR-260 (this ADR), JAR-255 (the journey); builds on JAR-261 to JAR-270
 
 ## Context
 
-On 2026-12-09 the human decided that a first launch configures Jarvis through a guided journey instead of choosing everything in silence: the graphics card, the language model, the language and the voice, the microphone and the wake word, the downloads. The mockups are validated as a whole (a Claude Artifact, never in the repository). This ADR fixes what the code of JAR-261 (core and protocol) and JAR-263 to JAR-269 (HUD) must build. It adds no code.
+A first launch configures Jarvis through a guided journey instead of choosing everything in silence: the graphics card, the language model, the language and the voice, the microphone and the wake word, the downloads. The mockups are validated as a whole, outside the repository. This ADR fixes what the code of JAR-261 (core and protocol) and JAR-263 to JAR-269 (HUD) must build. It adds no code.
 
 What exists, and is reused:
 
@@ -35,7 +35,7 @@ The order is the core's: `OnboardingStep` is a closed enum of `jarvis-protocol` 
 
 - **Back**: to any earlier step, at any time. Nothing a step recorded is undone by going back: the choices live in their own keys (point 4) and the step shows them preselected.
 - **Forward**: only to the next step, and only when the core accepts the step being left (rules below). No jump over steps: the core refuses `ready` from `model`, whatever the HUD sends.
-- **Which steps may be passed** (the human's rule: the wake word must work for everyone, so it is not passed in silence):
+- **Which steps may be passed** (the wake word must work for everyone, so it is not passed in silence):
   - Not passed, nothing to pass either: *Welcome*, *The machine* (it informs; no result blocks it: with no NVIDIA card, a driver older than 580 or too little video memory, the step says what to do and the journey goes on, with the smallest profile or the CPU build the release also ships ([ADR-0070](ADR-0070-llama-server-cuda-sidecar.md))), *Ready*.
   - Accepts what is preselected: *The model* (the tier of the card, JAR-262) and *Language and voice* (the system's language, its first voice in `models.lock`). Leaving *The model* requires `activeProfile` to be written in `config.toml`: the HUD sends `profile.select` for the preselected profile when the user changed nothing, so a default is never taken for a choice.
   - May be passed: *Microphone and wake word*, by « Passer ». The microphone stays the system default and the wake word stays on its default sensitivity; *Ready* says that the wake word was not tested and that the shortcut and typing still work.
@@ -107,7 +107,7 @@ The model choice's own screen and the user's own GGUF (JAR-265), the texts, the 
 - The language model's download moves to the end of step 3 on a first run. A user who never leaves step 3 downloads nothing big, which is the point.
 - The wake word may be passed, so a Jarvis can finish the journey without ever having heard « Jarvis » work. *Ready* says so rather than hide it; JAR-270 tests it on a clean machine.
 
-## Decided by the human, 2026-12-09
+## Further decisions
 
 1. **No migration case.** Nobody has Jarvis yet, so there is no install to carry over: a missing `onboarding` key means the journey was never started, and nothing infers « done » from other keys.
 2. **The microphone and wake word step may be passed** (point 2), by « Passer ».

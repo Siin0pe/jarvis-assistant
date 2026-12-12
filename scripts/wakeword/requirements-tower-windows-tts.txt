@@ -1,4 +1,4 @@
-# The human's NVIDIA tower under Windows (JAR-124): the synthesis environment (`venv-tts`),
+# The NVIDIA tower under Windows (JAR-124): the synthesis environment (`venv-tts`),
 # installed by tower.ps1. sherpa-onnx 2.0.1, CUDA 12 + cuDNN 9 build: no Windows CUDA wheel exists
 # for 2.0.2 or 2.0.3 (https://k2-fsa.github.io/sherpa/onnx/cuda.html, read 2026-12-06), and
 # sherpa-onnx's CHANGELOG lists no change to its speech synthesis in 2.0.2 and 2.0.3. SHA-256 from

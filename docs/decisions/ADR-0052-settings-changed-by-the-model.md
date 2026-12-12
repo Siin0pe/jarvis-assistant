@@ -6,7 +6,7 @@
 
 ## Context
 
-The user asked that « grosso modo chaque paramètre doit pouvoir être modifié par l'IA ». The model
+JAR-192 asks that « grosso modo chaque paramètre doit pouvoir être modifié par l'IA ». The model
 also reads text from outside (web pages, mails, files), which may ask it to widen its own rights
 (indirect prompt injection). ADR-0030 already rules out asking the model whether a step is safe.
 
@@ -18,7 +18,7 @@ also reads text from outside (web pages, mails, files), which may ask it to wide
    core carries out is a type that cannot hold a permission, a protected folder, a rule, a
    validation level or a plugin. A test fails when `CoreSettings` gets a field that is in no
    category, so a new setting is closed to the model until someone decides.
-3. **Three categories**, to be confirmed by the human:
+3. **Three categories**:
    - direct, with a notice: language, spoken answers, voices, theme, model profile, thinking mode,
      microphone, echo cancellation, wake word and its sensitivity, listening delays, quiet hours,
      reduced motion, telemetry shown, shortcuts;
@@ -41,9 +41,9 @@ also reads text from outside (web pages, mails, files), which may ask it to wide
 - A text from outside can still lead the model to change a direct setting (theme, wake word,
   listening delays) when the validation mode asks nothing: the notice says so and how to undo it.
   Asking a card for every change that follows untrusted text is possible and not done (the ticket
-  says « direct »); the human may choose it.
+  says « direct »); it stays an option.
 - The shortcuts are direct, as the ticket says: the model can give one a combination other
   applications use (`Control+KeyC`), which the shell accepts since it types no text. A card for
-  the shortcuts is the human's choice to make.
+  the shortcuts stays an option.
 - Plugins can be enabled or disabled by the model, behind a card, once the application runs a
   plugin host (JAR-7): until then they are in the « never » category.

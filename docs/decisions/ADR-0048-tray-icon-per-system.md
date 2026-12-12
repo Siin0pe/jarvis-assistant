@@ -8,8 +8,8 @@
 
 ## Context
 
-Once its window was closed or hidden, Jarvis offered no way back (the human, on the Windows
-tower). JAR-186 asks for an icon in the notification area: a left click opens the main window, the
+Once its window was closed or hidden, Jarvis offered no way back (seen on a Windows
+computer). JAR-186 asks for an icon in the notification area: a left click opens the main window, the
 right click's menu opens it, reduces Jarvis to the orb, pauses or resumes listening, opens the
 settings and quits. Tauri 2 has a tray (`tauri::tray`, feature `tray-icon`, crate `tray-icon`
 0.27 under tauri 2.13), implemented differently per system. The HUD only displays and acts through

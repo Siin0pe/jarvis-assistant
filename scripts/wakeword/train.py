@@ -9,7 +9,7 @@ with warm-up, hold and cosine decay; the weight of negatives grows linearly up t
 the examples the model still gets wrong count (negatives scored ≥ 0.001, positives < 0.999), and a
 batch with fewer than 128 of them is carried over.
 
-The human's recordings, once prepared (`personal.py`), join every batch (`PERSONAL_BATCH`).
+A speaker's own recordings, once prepared (`personal.py`), join every batch (`PERSONAL_BATCH`).
 
 One difference in the loss: the negative weight multiplies the negatives' mean loss against the
 positives' mean (`class_weights`), not each negative example. openWakeWord's per-example weight
@@ -42,7 +42,7 @@ BATCH = {"positive": 50, "negative": 50, "background": 1024}
 """Examples per class and step, as `custom_model.yml`'s `batch_n_per_class` (close words are its
 `adversarial_negative`)."""
 PERSONAL_BATCH = {"personal_positive": 10, "personal_negative": 10}
-"""Added to each batch when the human's recordings are prepared (`personal.py`): about 40 training takes
+"""Added to each batch when a speaker's own recordings are prepared (`personal.py`): about 40 training takes
 against 1,634 synthetic clips, so each real take is drawn about eight times as often as a synthetic one."""
 LR = 1e-4
 MAX_NEGATIVE_WEIGHT = 100

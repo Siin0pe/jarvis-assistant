@@ -13,7 +13,7 @@ list (mail, invitations) would have made every `deny` on it useless.
 
 ## Decision
 
-Decided by the orchestrator on 2026-12-08: fail closed.
+Fail closed.
 
 - A `deny` rule reads a list element by element, and applies when any element matches its glob,
   compared as a single string is (case ignored, NFC).

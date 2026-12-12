@@ -43,7 +43,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 
 ## Crates of crates.io without `paste`: `pulp/`, `xn-gemm/`, `tokenizers/`
 
-`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The human chose to update them ourselves (ADR-0042). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
+`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The project patches them itself (ADR-0042). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
 
 | Folder | Crate and version | Upstream commit (`.cargo_vcs_info.json`) | License |
 |---|---|---|---|
@@ -60,7 +60,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
 
 ## `rolling-file/`: the log rotation, without `chrono`
 
-`chrono` is unmaintained ([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543)), with no safe upgrade. On 2026-12-07 `rolling-file` 0.2.0, the latest, was the only crate that pulled it, and the human refuses an advisory exception. `jarvis-storage` rotates its logs by size only and never reads a date from the crate.
+`chrono` is unmaintained ([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543)), with no safe upgrade. On 2026-12-07 `rolling-file` 0.2.0, the latest, was the only crate that pulled it, and no advisory exception is taken. `jarvis-storage` rotates its logs by size only and never reads a date from the crate.
 
 - **Source**: the crates.io package `rolling-file` 0.2.0, upstream [Axcient/rolling-file-rs](https://github.com/Axcient/rolling-file-rs) at commit `39110315616248dc290edcc5ea05c213a92c35f5` (`.cargo_vcs_info.json`).
 - **License**: MIT OR Apache-2.0 (`LICENSE`, copied from the package).

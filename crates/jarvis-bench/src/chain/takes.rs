@@ -1,4 +1,4 @@
-//! The wake word on the human's held-out takes (JAR-130): the clips that
+//! The wake word on held-out takes of one speaker (JAR-130): the clips that
 //! `scripts/wakeword` `personal` cut and set aside (`takes.jsonl`, split
 //! `eval`), scored by Jarvis's [`OpenWakeWord`] as `verifier.evaluate`
 //! scores them in Python, so the app's chain, its verifier included, can be

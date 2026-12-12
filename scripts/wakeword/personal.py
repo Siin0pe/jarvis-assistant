@@ -1,4 +1,4 @@
-"""The human's own recordings: cut, checked, split, then used to train and judge (JAR-90).
+"""A speaker's own recordings: cut, checked, split, then used to train and judge (JAR-90).
 
 The recording kit (`recording-kit/record.py`, outside the repository) writes an `out/` folder:
 `labels.jsonl`, the series of « Jarvis » said on cue (`<speaker>/serie/blocNN__*.wav`, with each
@@ -26,7 +26,7 @@ room (`ambient/*.wav`). From it:
    is left out, since it sounds the same as a call.
 5. **Verifier and judgment**: `verifier.py`.
 
-Everything stays under `<data>/personal/` and `<data>/model/`: the human's voice never goes into the
+Everything stays under `<data>/personal/` and `<data>/model/`: the speaker's voice never goes into the
 repository, and the verifier, trained on it, is not published.
 """
 
@@ -67,10 +67,10 @@ PAD_SECONDS = 0.25
 start or end within it."""
 SERIE_START_SECONDS = (-0.1, 1.2)
 """Where a series take's speech may start, from its cue. The VAD dates a start up to a few tens of ms
-early; the human's first tower takes started 0.0 to 1.1 s after the cue (`rec-moi-1949`, JAR-90)."""
+early; the speaker's first tower takes started 0.0 to 1.1 s after the cue (`rec-moi-1949`, JAR-90)."""
 SERIE_SPEECH_SECONDS = (0.3, 1.2)
 """How long a « Jarvis » said alone lasts, as the VAD measures it: 0.31 s whispered to 1.17 s drawn
-out in the human's takes. Longer is another sentence, a television or two words run together."""
+out in the speaker's takes. Longer is another sentence, a television or two words run together."""
 CLIPPED = 0.99
 """A take whose speech reaches 99 % of full scale is clipped (saturated)."""
 FAINT = 0.01

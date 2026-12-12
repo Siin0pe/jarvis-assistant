@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-06
 - Ticket: JAR-90
-- Decided by: the human, through the orchestrator, 2026-12-06 (option 2 of JAR-90's licence report)
+- Source: option 2 of JAR-90's licence report
 
 ## Context
 
@@ -30,7 +30,7 @@ The licence of the two shared files is unclear. Checked on 2026-12-06:
 - `models.lock` records the v0.5.1 files as « CC-BY-NC-SA-4.0 (pre-trained models;
   non-commercial) ».
 
-A non-commercial licence is refused, and the human does not want to run on an unclear one.
+A non-commercial licence is refused, and so is an unclear one.
 
 ## Decision
 

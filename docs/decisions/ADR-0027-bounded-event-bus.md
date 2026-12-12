@@ -13,7 +13,7 @@ The specification gives no buffer size. Published practice for an event stream t
 
 ## Decision
 
-1. **`EventBus` publishes on one `tokio::sync::broadcast` channel of 1,024 events** (`EVENTS_KEPT`, decided by the user on 2026-12-05 from NATS's .NET default). An event is stored once, whatever the number of subscribers, and the memory of the bus is bounded by that size.
+1. **`EventBus` publishes on one `tokio::sync::broadcast` channel of 1,024 events** (`EVENTS_KEPT`, NATS's .NET default). An event is stored once, whatever the number of subscribers, and the memory of the bus is bounded by that size.
 2. **A subscriber 1,024 events behind gets `Lagged(n)`**, the number of events it missed, then goes on from the oldest event kept. It never misses an event silently: it treats `Lagged` as a reconnection and asks for the state again (`core.status`, and the session for a turn in progress). At about 30 events a second while the model answers, that takes more than 30 s without reading: a frozen subscriber, not a slow one.
 3. **Numbering stays under one short lock**: `seq` is given and the event sent in one step, so `seq` order is delivery order (ADR-0016). Sending never waits.
 

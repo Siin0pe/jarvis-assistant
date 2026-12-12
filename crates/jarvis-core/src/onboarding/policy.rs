@@ -1,7 +1,6 @@
-//! The rules of the first-launch journey that the human decided, and may
-//! decide again (JAR-261, [ADR-0072]): every one is a function of this file,
-//! so changing a decision is changing one function and its test, never the
-//! service around them.
+//! The rules of the first-launch journey (JAR-261, [ADR-0072]): every one
+//! is a function of this file, so changing a rule is changing one function
+//! and its test, never the service around them.
 //!
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 

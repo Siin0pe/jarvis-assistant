@@ -15,7 +15,7 @@
 //!     cargo nextest run -p jarvis-voice --run-ignored only -E 'binary(short_words_model)'
 //! ```
 //!
-//! The human's recordings of 6 December 2026 replay the same way: name them
+//! The recordings of 6 December 2026 replay the same way: name them
 //! `<speaker>-<n>-stop.wav` and so on.
 
 use std::path::{Path, PathBuf};

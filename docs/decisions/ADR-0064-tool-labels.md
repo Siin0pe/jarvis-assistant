@@ -6,7 +6,7 @@
 
 ## Context
 
-The activity showed a tool's technical name (`settings.set`) when it had no summary, and the summaries of the manifests are in French only. The human asks for a short description in Jarvis's language, French or English, English by default. The HUD guesses nothing: the words must come with the call.
+The activity showed a tool's technical name (`settings.set`) when it had no summary, and the summaries of the manifests are in French only. A call needs a short description in Jarvis's language, French or English, English by default. The HUD guesses nothing: the words must come with the call.
 
 ## Decision
 

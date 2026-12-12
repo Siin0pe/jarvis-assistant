@@ -4,7 +4,7 @@
 //!
 //! Ignored by default, and left out of CI's run of the ignored tests until
 //! the « Jarvis » classifier is published in `models.lock` (JAR-90): it is
-//! trained on the human's machine. They run on the bench machine:
+//! trained outside CI. They run on the bench machine:
 //!
 //! ```text
 //! ORT_DYLIB_PATH=<libonnxruntime.so, 1.31 or later> \

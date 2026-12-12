@@ -1,4 +1,4 @@
-"""One command for the human's NVIDIA tower: the synthetic wake word set, on the GPU (JAR-124).
+"""One command for the NVIDIA tower: the synthetic wake word set, on the GPU (JAR-124).
 
     python scripts/wakeword/tower.py [--positives 12000] [--negatives 12000] [--provider auto]
 

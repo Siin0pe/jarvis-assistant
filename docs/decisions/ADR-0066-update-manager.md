@@ -6,7 +6,7 @@
 
 ## Context
 
-The spec (§6.8, EF-17) asks for an update that is downloaded in the background, verified, and installed with no loss of settings or history, and lists a `jarvis-update` crate. The human chose, on 2026-12-09 and from a design note, the approach Tauri already supports: GitHub Releases and a static `latest.json`, read by `tauri-plugin-updater`, with no server to run. `docs/architecture.md` left open where `UpdateManager` lives.
+The spec (§6.8, EF-17) asks for an update that is downloaded in the background, verified, and installed with no loss of settings or history, and lists a `jarvis-update` crate. Jarvis takes the approach Tauri already supports: GitHub Releases and a static `latest.json`, read by `tauri-plugin-updater`, with no server to run. `docs/architecture.md` left open where `UpdateManager` lives.
 
 ## Decision
 

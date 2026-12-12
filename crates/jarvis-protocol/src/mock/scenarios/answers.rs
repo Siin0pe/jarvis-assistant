@@ -144,7 +144,7 @@ pub fn long_answer() -> Vec<EventEnvelope> {
 }
 
 /// A long spoken request and a long answer still being written: the
-/// human's case of JAR-237, where the request ran into the answer and the
+/// case of JAR-237, where the request ran into the answer and the
 /// answer's last lines fell below the window.
 #[must_use]
 pub fn long_request() -> Vec<EventEnvelope> {

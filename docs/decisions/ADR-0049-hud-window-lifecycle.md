@@ -8,9 +8,9 @@
 
 ## Context
 
-On the Windows tower, the human found that closing the window left Jarvis with no visible way back,
-and asked that closing hide it to the notification area while it goes on listening, that
-minimizing be an ordinary minimize, and that the orb stay a mode the user chooses. The telemetry
+On Windows, closing the window left Jarvis with no visible way back. Closing must hide it to the
+notification area while it goes on listening, minimizing must be an ordinary minimize, and the orb
+stays a mode the user chooses. The telemetry
 and sound levels of § 6.7 must still run only while the HUD is seen (ENF-02).
 
 A page cannot be trusted to know its window is gone: Microsoft documents that WebView2 « does not

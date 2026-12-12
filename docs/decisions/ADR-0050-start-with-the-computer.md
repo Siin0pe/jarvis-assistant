@@ -6,8 +6,8 @@
 
 ## Context
 
-The human asked that Jarvis start with the computer, and had put a shortcut to a demo build in
-the Windows Startup folder meanwhile. JAR-189 asks for a setting read from the system, a question
+Jarvis should start with the computer; until now that took a shortcut put by hand in the
+Windows Startup folder. JAR-189 asks for a setting read from the system, a question
 at the first launch whose refusal is remembered, a start with no window, and no more permissions
 than needed. It proposes `tauri-plugin-autostart`.
 

@@ -1,14 +1,14 @@
-"""The personal verifier and the judgment on the human's held-out takes (JAR-90).
+"""The personal verifier and the judgment on the speaker's held-out takes (JAR-90).
 
 5. **Verifier** (`train_verifier`): openWakeWord's custom verifier, a logistic regression on
-   standardized windows, trained on the human's training takes against their other speech and the
+   standardized windows, trained on the speaker's training takes against their other speech and the
    background. Where the main model scores 0.1 or more, its score replaces the main one.
 6. **Judge** (`evaluate`): the held-out takes stream through the features as Jarvis computes them
    (`OwwFeatures.streaming_embeddings`); a take is a wake if one window reaches 0.5. Recall comes
    from the held-out « Jarvis » takes, close words accepted from the held-out `near` and `mention`,
    false wakes per hour from the room's hour; each with the main model alone and with the verifier.
 
-The verifier holds the human's voice: it stays where it is trained and is never published.
+The verifier holds the speaker's voice: it stays where it is trained and is never published.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def verifier_network(mean, std):
 
 
 def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int = 1, device: str = "cpu") -> dict:
-    """Trains the verifier on the human's training windows and exports `out` (input (batch, 16, 96) → score)."""
+    """Trains the verifier on the speaker's training windows and exports `out` (input (batch, 16, 96) → score)."""
     import torch
 
     from features import EMB, FRAMES
@@ -120,7 +120,7 @@ def wakes(main: np.ndarray, verifier: np.ndarray | None) -> list[int]:
 
 
 def take_sweep(peaks: dict[str, list[float]], ambient: list[np.ndarray], hours: float) -> list[dict]:
-    """`train.sweep` on the human's takes: a take wakes at a threshold its best window reaches; the
+    """`train.sweep` on the speaker's takes: a take wakes at a threshold its best window reaches; the
     room's files count their wakes one by one (a wake never straddles two files)."""
     from train import THRESHOLDS, activations, sweep
 

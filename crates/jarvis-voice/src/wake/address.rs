@@ -29,12 +29,10 @@ use crate::words::fold;
 /// Longest request, in characters, of a call whose name does not open the
 /// sentence: past it, the text is a flow of speech (a group conversation, a
 /// video call), not a request to Jarvis, and it is a doubt.
-/// Proposed, to be confirmed.
 pub const REQUEST_CHARS: usize = 200;
 
 /// Longest request, in characters, of a call whose name opens the sentence
 /// (« Jarvis, … »): a request dictated at length passes, about 70 words.
-/// Proposed, to be confirmed.
 pub const REQUEST_CHARS_AT_HEAD: usize = 400;
 
 /// Who a transcript that the wake word fired on speaks to.

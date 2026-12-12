@@ -6,7 +6,7 @@
 
 ## Context
 
-[ADR-0022](ADR-0022-composition-root.md) point 4 says Jarvis starts `llama-server` from beside its executable, where Tauri puts a sidecar, and leaves the shipping to the release. Neither `tauri.conf.json` nor `release.yml` did it: an installed Jarvis found no model server and could not answer. The human decided on 2026-12-09 for the build to ship: **CUDA**, with NVIDIA's runtime files next to it if NVIDIA's terms allow it, a clear message on a computer with no NVIDIA card or an old driver, and Vulkan later.
+[ADR-0022](ADR-0022-composition-root.md) point 4 says Jarvis starts `llama-server` from beside its executable, where Tauri puts a sidecar, and leaves the shipping to the release. Neither `tauri.conf.json` nor `release.yml` did it: an installed Jarvis found no model server and could not answer. The build shipped is **CUDA**, with NVIDIA's runtime files next to it if NVIDIA's terms allow it, a clear message on a computer with no NVIDIA card or an old driver, and Vulkan later.
 
 ## Decision
 
@@ -24,13 +24,13 @@
 
 - **The installer is large, but smaller than with 12.4.** The staged files are 831 MB unpacked (`cublasLt64_13.dll` 499 MB, `ggml-cuda.dll` 226 MB, `cublas64_13.dll` 55 MB, the rest 51 MB); the 12.4 build was 1.45 GB. The installer and the update artifact the updater downloads will be a few hundred MB compressed, and every update carries them again. The NSIS installer is limited to 2 GB and a GitHub release asset to 2 GiB. Not measured here: the first release build gives the figure. If it is too big, the levers are the CPU or Vulkan build for the first beta, or a download at first start like the models (ADR-0047).
 - A card older than Turing (before the RTX 20 series) cannot run this build, and a driver older than 580 reaches the HUD with a sentence rather than a silent crash; a CPU fallback with no exit is not detected and is only slow. A check of the devices before the first start (`llama-server --list-devices`) is a follow-up.
-- Jarvis's own terms must stay consistent with NVIDIA's Agreement (section 1.1.2): the human reads them before a release goes public (JAR-35's draft Release stays a draft until then).
+- Jarvis's own terms must stay consistent with NVIDIA's Agreement (section 1.1.2): they are read before a release goes public (JAR-35's draft Release stays a draft until then).
 - The pin moves by changing `RELEASE` in the script and its test, with the new digests measured on the downloaded files.
 - Nothing here installed the release on a clean machine: the criterion « an installer starts llama-server on a computer that never had Jarvis » is verified by running the first release, not by this change.
 
 ## Considered and rejected
 
-- **Vulkan or the CPU build first.** Smaller and more portable, but the human chose CUDA for the machine the beta runs on; Vulkan stays for later.
+- **Vulkan or the CPU build first.** Smaller and more portable, but CUDA suits the machine the beta runs on; Vulkan stays for later.
 - **CUDA 12.4** (the first choice). Older GPU generations and driver 551.61, but no native Blackwell code: see above.
 - **Not shipping the CUDA runtime** and asking for a CUDA Toolkit install: a clean machine would fail to start.
 - **Naming the sidecar in `tauri.conf.json`**: every CI Tauri build would then need the 770 MB download, or fail without it.

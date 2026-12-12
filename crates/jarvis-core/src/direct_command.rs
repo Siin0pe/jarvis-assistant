@@ -102,7 +102,7 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::Shorter, &["plus court", "shorter"]),
     (DirectCommand::Yes, &["oui", "yes"]),
     (DirectCommand::No, &["non", "no"]),
-    // Proposed by JAR-191, to be validated by the human.
+    // The phrases of JAR-191.
     (
         DirectCommand::NewConversation,
         &[

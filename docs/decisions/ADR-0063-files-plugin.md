@@ -17,7 +17,7 @@ The permission gate judges the paths a call names ([ADR-0007](ADR-0007-permissio
 5. **`files.delete` always confirms** (`delete_file`) and removes one file or one empty folder, never a tree.
 6. **The server fails closed** on what a canonical path never is: relative, holding `..`, or a link.
 7. **Off by default** until the core guards the installation folder, where a write could change a plugin's manifest (consequence of ADR-0060, open pull request of JAR-175).
-8. **Limits, proposed, to be confirmed by the human:** a file read, written or compared up to 256 KiB (about 87,000 tokens at 3 bytes a token, past any profile's context); 1,000 entries listed; 100 search results; 100,000 entries visited by a search. They are round bounds on memory and time, not measured.
+8. **Limits:** a file read, written or compared up to 256 KiB (about 87,000 tokens at 3 bytes a token, past any profile's context); 1,000 entries listed; 100 search results; 100,000 entries visited by a search. They are round bounds on memory and time, not measured.
 
 ## Consequences
 

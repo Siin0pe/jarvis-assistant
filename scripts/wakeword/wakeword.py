@@ -6,9 +6,9 @@
     python scripts/wakeword/wakeword.py check                 # Parakeet transcripts of a sample per engine
     python scripts/wakeword/wakeword.py feature-models --weights google.npz  # see extract_google.py
     python scripts/wakeword/wakeword.py train                 # the classifier, on CPU
-    python scripts/wakeword/wakeword.py personal --recordings out.zip  # the human's takes (then train)
+    python scripts/wakeword/wakeword.py personal --recordings out.zip  # a speaker's own takes (then train)
     python scripts/wakeword/wakeword.py verifier              # the personal verifier
-    python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the human's takes
+    python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the speaker's takes
     python scripts/wakeword/wakeword.py build --synthetic s.zip --recordings out.zip --out run1  # all, on the tower
     python scripts/wakeword/wakeword.py negatives --out negatives  # ~100 h of real speech, music, noise
     python scripts/wakeword/wakeword.py status
@@ -246,7 +246,7 @@ def cmd_check(args: argparse.Namespace) -> None:
 
 
 def cmd_personal(args: argparse.Namespace) -> None:
-    """The human's recordings: cut, checked, split, and their training features."""
+    """A speaker's own recordings: cut, checked, split, and their training features."""
     import personal
 
     rows, features = personal.run(args.data, args.recordings, args.threads, args.rounds, args.seed_features)
@@ -432,7 +432,7 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--per-engine", type=int, default=40)
     c.add_argument("--threads", type=int, default=2)
     c.set_defaults(run=cmd_check)
-    pr = sub.add_parser("personal", help="cut, check and split the human's recordings, then their features")
+    pr = sub.add_parser("personal", help="cut, check and split a speaker's own recordings, then their features")
     pr.add_argument(
         "--recordings", type=Path, nargs="+", required=True, help="the kit's zip(s), one per person, or folders"
     )
@@ -440,9 +440,9 @@ def parser() -> argparse.ArgumentParser:
     pr.add_argument("--threads", type=int, default=2)
     pr.add_argument("--seed-features", type=int, default=1)
     pr.set_defaults(run=cmd_personal)
-    v = sub.add_parser("verifier", help="train the personal verifier on the human's takes")
+    v = sub.add_parser("verifier", help="train the personal verifier on the speaker's takes")
     v.set_defaults(run=cmd_verifier)
-    e = sub.add_parser("evaluate", help="recall and false wakes on the human's held-out takes and room hour")
+    e = sub.add_parser("evaluate", help="recall and false wakes on the speaker's held-out takes and room hour")
     e.add_argument("--threads", type=int, default=2)
     e.set_defaults(run=cmd_evaluate)
     b = sub.add_parser("build", help="the whole training in one command (the tower): zips in, .onnx and report out")

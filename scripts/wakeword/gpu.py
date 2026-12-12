@@ -1,4 +1,4 @@
-"""The CUDA provider of sherpa-onnx and onnxruntime, for the human's NVIDIA tower (JAR-124).
+"""The CUDA provider of sherpa-onnx and onnxruntime, for the NVIDIA tower (JAR-124).
 
 Neither wheel ships CUDA itself: the CUDA and cuDNN libraries come from NVIDIA's pip packages
 (`nvidia-*`, `requirements-tower-*.txt`), which install them under `site-packages/nvidia/`, a folder

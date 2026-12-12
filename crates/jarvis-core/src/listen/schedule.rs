@@ -27,11 +27,10 @@ pub(super) struct Timers {
 }
 
 /// How many requests in a row Jarvis hears without the wake word, after the
-/// one that followed it, before « Jarvis » must be said again: 3,
-/// **proposed** in JAR-240 and chosen by the human on 2026-12-12. A
-/// television that talks in each follow-up window starts 3 turns at most,
-/// then the conversation pauses by itself (EF-28), where it kept answering
-/// it without end.
+/// one that followed it, before « Jarvis » must be said again: 3
+/// (JAR-240). A television that talks in each follow-up window starts 3
+/// turns at most, then the conversation pauses by itself (EF-28), where it
+/// kept answering it without end.
 pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
 
 impl Timers {

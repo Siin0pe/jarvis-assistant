@@ -1,4 +1,4 @@
-# The human's NVIDIA tower under Linux (JAR-124), installed by tower.sh before
+# The NVIDIA tower under Linux (JAR-124), installed by tower.sh before
 # requirements-tower-torch.txt (torch last: its exact NVIDIA pins win). The pins of requirements.txt, with CUDA builds:
 # - sherpa-onnx 2.0.3, CUDA 13 + cuDNN 9 build (bundles onnxruntime 1.28.2), from
 #   https://k2-fsa.github.io/sherpa/onnx/cuda.html (read 2026-12-06); SHA-256 from Hugging Face.

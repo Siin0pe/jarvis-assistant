@@ -1,11 +1,11 @@
 # ADR-0076: Business types: the lints tried, the typestate candidates judged
 
-- Status: Proposed (JAR-307; nothing here is enabled or adopted until the human agrees)
+- Status: Proposed (JAR-307; nothing here is enabled or adopted yet)
 - Date: 2026-12-11
 
 ## Context
 
-The human wants finite business values to be enums and illegal states to be impossible to build (JAR-307, 2026-12-10). The review checklist of the refactor stated the rules (it has since left the repository, JAR-325). This ADR records the two investigations the ticket asks for: which lints can check them, tried on the workspace, and which typestate candidates are worth their cost. A change of approach is for the human to decide.
+Finite business values should be enums and illegal states impossible to build (JAR-307). The review checklist of the refactor stated the rules (it has since left the repository, JAR-325). This ADR records the two investigations the ticket asks for: which lints can check them, tried on the workspace, and which typestate candidates are worth their cost. A change of approach stays a proposal.
 
 ## Lints tried on 2026-12-11
 
@@ -26,11 +26,11 @@ The lints are on the official list (clippy's `lint_configuration` and `clippy_li
 
 ### The finding behind eight of the alerts
 
-`Command` is routed by trying each handler in turn: `try_handle(command) -> Result<CommandOutcome, Command>` ends in `other => return Err(other)` in `model_install.rs`, `onboarding.rs`, `orchestrator/commands.rs`, `permissions.rs`, `plugins.rs`, `status.rs`, `telemetry.rs` and `update.rs` (all `jarvis-core`). A new `Command` variant compiles without any handler claiming it, and the failure is found at run time. The remedy is one exhaustive `match` that names, for each variant, the handler that owns it (a `Command::handler()` returning an enum), and handlers that match only their own variants. This is a change of approach: **proposal for the human**, not done.
+`Command` is routed by trying each handler in turn: `try_handle(command) -> Result<CommandOutcome, Command>` ends in `other => return Err(other)` in `model_install.rs`, `onboarding.rs`, `orchestrator/commands.rs`, `permissions.rs`, `plugins.rs`, `status.rs`, `telemetry.rs` and `update.rs` (all `jarvis-core`). A new `Command` variant compiles without any handler claiming it, and the failure is found at run time. The remedy is one exhaustive `match` that names, for each variant, the handler that owns it (a `Command::handler()` returning an enum), and handlers that match only their own variants. This is a change of approach: **proposal**, not done.
 
 ## The HUD
 
-The HUD has no ESLint (`crates/jarvis-shell/package.json`: `svelte-check`, `vitest`; `tsconfig.json` is `strict`, with `noFallthroughCasesInSwitch`). `svelte-check` already refuses a comparison with a literal outside a union. What it does not refuse is a `switch` that has a `default:` over a union: 22 sites (`grep -rn "default:" crates/jarvis-shell/src`). The equivalent rule is typescript-eslint's `switch-exhaustiveness-check` (needs type information: `parserOptions.projectService`), whose option `considerDefaultExhaustiveForUnions` is `false` by default, so a `default:` does not count as exhaustive. Linting `.svelte` files with types is documented by `eslint-plugin-svelte` (`projectService`, `extraFileExtensions`), which calls itself experimental for imported `.svelte` types. Adding ESLint, `typescript-eslint` and `eslint-plugin-svelte` is three new dependencies of the supply chain and a new CI step: **proposal for the human**, not done.
+The HUD has no ESLint (`crates/jarvis-shell/package.json`: `svelte-check`, `vitest`; `tsconfig.json` is `strict`, with `noFallthroughCasesInSwitch`). `svelte-check` already refuses a comparison with a literal outside a union. What it does not refuse is a `switch` that has a `default:` over a union: 22 sites (`grep -rn "default:" crates/jarvis-shell/src`). The equivalent rule is typescript-eslint's `switch-exhaustiveness-check` (needs type information: `parserOptions.projectService`), whose option `considerDefaultExhaustiveForUnions` is `false` by default, so a `default:` does not count as exhaustive. Linting `.svelte` files with types is documented by `eslint-plugin-svelte` (`projectService`, `extraFileExtensions`), which calls itself experimental for imported `.svelte` types. Adding ESLint, `typescript-eslint` and `eslint-plugin-svelte` is three new dependencies of the supply chain and a new CI step: **proposal**, not done.
 
 ## Typestate candidates
 
@@ -38,7 +38,7 @@ A typestate costs a generic parameter, heavier signatures, and a state that is h
 
 | Candidate | Read | Decision |
 |---|---|---|
-| A tool call runs only once approved (ADR-0007) | `agent/run.rs:285-380`: the gate returns `Reviewed { call, verdict }` and `execute(call: &ToolCall)` takes any call, whose `decision: Option<Decision>` can be `None`. Today the code matches `Verdict::Allow` before calling it. | **Retained, as a sum type and not as a generic typestate**: `enum Reviewed { Allowed(AllowedCall), Refused { call, reason } }` with a private constructor, and `execute(&AllowedCall)`. The bug is plausible (the call that executes is the one the user approved, ADR-0007 § 5) and the cost is one wrapper in `jarvis-core`. Proposal for the human; no wire change |
+| A tool call runs only once approved (ADR-0007) | `agent/run.rs:285-380`: the gate returns `Reviewed { call, verdict }` and `execute(call: &ToolCall)` takes any call, whose `decision: Option<Decision>` can be `None`. Today the code matches `Verdict::Allow` before calling it. | **Retained, as a sum type and not as a generic typestate**: `enum Reviewed { Allowed(AllowedCall), Refused { call, reason } }` with a private constructor, and `execute(&AllowedCall)`. The bug is plausible (the call that executes is the one the user approved, ADR-0007 § 5) and the cost is one wrapper in `jarvis-core`. Proposal; no wire change |
 | The life of a turn | `TurnStatus` is serialized and stored in the history and published by events | **Rejected**: the state crosses the wire and is stored, a type parameter would not survive it; the enum is the right form |
 | The health of the model server | `ModelHealth` (`jarvis-model`) is published as events and changes from outside (a crash, a health check), not by a call that consumes `self` | **Rejected**: transitions are not driven by one owner |
 | A model installation (downloaded, verified, installed) | `InstallPhase` is shared under a lock, observed by the HUD and resumed after a pause | **Rejected**: shared mutable state in a collection; the enum with exhaustive matches is enough |
@@ -47,7 +47,7 @@ A typestate costs a generic parameter, heavier signatures, and a state that is h
 
 ## Consequences
 
-- The review checklist gave the reviewer the questions; this ADR gives the numbers and the decisions that remain with the human.
+- The review checklist gave the reviewer the questions; this ADR gives the numbers and the decisions that remain open.
 - Nothing is enabled: the `wildcard_enum_match_arm` lint waits for the `Command` routing decision, and the HUD rule waits for the dependency decision.
 
 ## Sources

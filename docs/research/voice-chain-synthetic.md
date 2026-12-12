@@ -96,7 +96,7 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
   | 1 s, run 2 | 46.5 s, 96 drops, 3.64 s at most | 17 of 20 | 8.6 % | 2 of 17 | 18 of 20 | 11.6 % | 4 of 5 |
   | 4 s | 1.7 s, 4 drops, 0.77 s at most | 15 of 20 | 12.6 % | 5 of 15 | 17 of 20 | 2.3 % | 4 of 6 |
 
-  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). JAR-164 proposes the 4 s ring in the numbers table, to be confirmed by the maintainers.
+  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). JAR-164 puts the 4 s ring in the numbers table.
 
 ### A short French « stop » over Jarvis gives no text (open)
 

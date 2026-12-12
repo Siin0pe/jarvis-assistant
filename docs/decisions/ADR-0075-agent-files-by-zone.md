@@ -1,6 +1,6 @@
 # ADR-0075: The rules agents read are split by zone, with a short root
 
-- Status: Accepted (JAR-309, asked by the human)
+- Status: Accepted (JAR-309)
 - Date: 2026-12-11
 
 ## Context

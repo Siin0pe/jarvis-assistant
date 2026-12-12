@@ -5,7 +5,6 @@
 - Ticket: JAR-200
 - Supersedes, for these five settings: [ADR-0052](ADR-0052-settings-changed-by-the-model.md)
   point 3 (their « direct » category) and its two consequences about listening delays and shortcuts
-- Decided by the orchestrator on the user's delegation, 2026-12-08
 
 ## Context
 

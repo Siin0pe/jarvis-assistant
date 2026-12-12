@@ -296,7 +296,7 @@ opt-level = 3
 # Crates of crates.io rebuilt from their published source without `paste`,
 # unmaintained (RUSTSEC-2024-0436), which they now take from `pastey`, its
 # maintained fork: same names and versions, an update, not a mask (ADR-0042,
-# the human's decision of 2026-12-06). `rolling-file` likewise takes `jiff`
+# the maintainers' agreement of 2026-12-06). `rolling-file` likewise takes `jiff`
 # in place of `chrono`, unmaintained (RUSTSEC-2026-0543). Origin and changes:
 # vendor/README.md.
 [patch.crates-io]

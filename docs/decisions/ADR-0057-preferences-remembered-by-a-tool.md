@@ -1,6 +1,6 @@
 # ADR-0057: The model keeps a preference with a tool, asked after text from outside
 
-- Status: Proposed (built in JAR-177; the human has not chosen yet between the tool and a model call at the close)
+- Status: Proposed (built in JAR-177; the choice between the tool and a model call at the close is open)
 - Date: 2026-12-08
 - Tickets: JAR-177
 
