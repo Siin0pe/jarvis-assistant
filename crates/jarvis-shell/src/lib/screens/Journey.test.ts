@@ -484,7 +484,7 @@ describe("the journey's frame", () => {
     expect(controls.map((one) => one.textContent?.trim())).toEqual([
       "Bienvenue",
       "La machine",
-      "Apporter mon modèle",
+      "Utiliser ton propre modèle",
       "Précédent",
       "Suivant",
     ]);

@@ -1,10 +1,10 @@
 <script lang="ts">
   // « Le modèle » (JAR-265, ADR-0072): the catalogue as one clear list, the
   // card's proposed model preselected and marked, a model larger than the
-  // card shown with the reason it does not fit, and « Apporter mon modèle »
-  // for a GGUF file on the user's disk. The step decides no rule: the core
-  // judged what fits and checks the file; the choice is view state until the
-  // frame sends `profile.select` when the step is left (ADR-0072 point 3).
+  // card shown with the reason it does not fit, and « Utiliser ton propre
+  // modèle » for a GGUF file on the user's disk. The step decides no rule:
+  // the core judged what fits and checks the file; the choice is view state
+  // until the frame sends `profile.select` when the step is left (ADR-0072 point 3).
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { ModelProfile } from "../../protocol/ModelProfile";
   import type { ModelProfileId } from "../../protocol/ModelProfileId";

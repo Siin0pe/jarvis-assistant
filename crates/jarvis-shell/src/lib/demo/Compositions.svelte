@@ -118,7 +118,7 @@
     <ProgressBar label="Téléchargement des modèles" value={0.6} valueText="8,1 Go sur 13,4 Go" />
     <ul class="items">
       <li><span>Modèle de langage</span><StatusBadge badge="working" /></li>
-      <li><span>Partie vision du modèle</span><StatusBadge badge="waiting" /></li>
+      <li><span>Vision (pour regarder l'écran)</span><StatusBadge badge="waiting" /></li>
       <li><span>Voix française</span><StatusBadge badge="ready" /></li>
     </ul>
     <ProgressBar label="Vérification" />

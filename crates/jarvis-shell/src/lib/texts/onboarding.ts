@@ -105,24 +105,24 @@ export const onboardingTexts = {
     tooBig: (gib: number) => `Il demande une carte de ${gib} Go.`,
     /** What each model does best, in the research note's words. */
     strengths: {
-      toolUse: "Le meilleur des petits modèles pour les outils.",
-      balanced: "Un bon équilibre entre rapidité et qualité, avec la vision.",
-      precision: "Le même modèle en précision supérieure, avec la vision.",
-      largeDense: "Le plus grand modèle dense qui tient sur une carte de 16 Go.",
-      mostCapable: "Le plus capable de la liste, avec la vision.",
+      toolUse: "Le plus léger, pour une petite carte.",
+      balanced: "Rapide, pour l'usage courant.",
+      precision: "Le même, plus précis mais plus lourd.",
+      largeDense: "Des réponses plus fines, pour une carte de 16 Go.",
+      mostCapable: "Les réponses les plus fines, sur une grosse carte.",
     } satisfies Record<ModelStrength, string>,
-    /** « Apporter mon modèle » : a GGUF file of the user's own. */
-    bring: "Apporter mon modèle",
+    /** A GGUF file of the user's own. */
+    bring: "Utiliser ton propre modèle",
     /** The file picker's title. */
-    pickTitle: "Choisis un modèle GGUF",
+    pickTitle: "Choisis un fichier de modèle (.gguf)",
     /** The file picker's filter. */
-    pickFilter: "Modèle GGUF",
+    pickFilter: "Fichier de modèle (.gguf)",
     /** The brought model's name before the user picks a file. */
     custom: "Ton modèle",
     /** A brought model sits on the disk, nothing to download. */
     customOnDisk: "Sur ton disque, rien à télécharger.",
     /** The core refused the file: its header is not a GGUF one. */
-    notGguf: (file: string) => `${file} n'est pas un fichier GGUF : choisis-en un autre.`,
+    notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */
     unreadable: "Jarvis n'a pas pu lire ce fichier : choisis-en un autre.",
     /** `profile.list` could not be read (its reason is in the log). */
@@ -221,6 +221,6 @@ export const onboardingTexts = {
      * The microphone step was passed without one « Jarvis » (ADR-0072
      * point 2): the step says so instead of hiding it.
      */
-    notTested: "Le réveil par « Jarvis » n'a pas été essayé.",
+    notTested: "Jarvis ne t'a pas encore entendu dire son nom.",
   },
 } as const;

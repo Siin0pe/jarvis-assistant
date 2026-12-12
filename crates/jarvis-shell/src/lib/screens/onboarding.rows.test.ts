@@ -44,7 +44,7 @@ describe("installRows", () => {
   it("names the four parts of the mockup, a voice by its language", () => {
     expect(installRows(mockup).map((row) => [row.label, row.state])).toEqual([
       ["Modèle de langage", "working"],
-      ["Partie vision du modèle (même Qwen3 8)", "waiting"],
+      ["Vision (pour regarder l'écran)", "waiting"],
       ["Écoute et reconnaissance vocale", "ready"],
       ["Voix française", "ready"],
     ]);

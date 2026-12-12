@@ -75,7 +75,7 @@ describe("the first launch's screen", () => {
     expect(root.textContent).toContain("8,1 Go sur 13,4 Go");
     expect(root.textContent).toContain("environ 3 minutes");
     expect(root.textContent).toContain("Modèle de langage");
-    expect(root.textContent).toContain("Partie vision du modèle (même Qwen3 8)");
+    expect(root.textContent).toContain("Vision (pour regarder l'écran)");
     expect(root.textContent).toContain("Écoute et reconnaissance vocale");
     expect(root.textContent).toContain("Voix française");
     expect(root.textContent).toContain("En cours");

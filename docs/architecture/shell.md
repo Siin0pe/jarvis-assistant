@@ -94,7 +94,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   `policy::fits` sets `fits` from the card the core found, the proposed profile always fitting (it runs partly on the processor below the smallest tier).
   The step lists them as native radios with the name, « Téléchargement 6,6 Go · 6,7 Go de mémoire vidéo » and what it does best, marks the proposal soberly, and leaves a too-large model visible and disabled with « Il demande une carte de 32 Go ».
   It preselects the recorded choice when `profileChosen` is true, else the card's proposal: the first start's seeded profile is not a choice. The choice is the frame's view state; `profile.select` is sent when the step is left.
-  « Apporter mon modèle » uses `tauri-plugin-dialog` (`dialog:allow-open`) for one `.gguf` file and sends only its path in `profile.add`;
+  « Utiliser ton propre modèle » uses `tauri-plugin-dialog` (`dialog:allow-open`) for one `.gguf` file and sends only its path in `profile.add`;
   the core reads the file's first bytes through the `ModelFiles` port, which `jarvis-models`' `DiskModelFiles` implements (the core never touches the disk, JAR-312), refuses anything but `GGUF` with `not_a_gguf`, and records the path under `customModel` for the `custom` profile (`ModelProfile::custom`), which `LaunchSpec` reads where it is, never copied.
   The catalogue stays beside it.
   Tests: `tests/profile_add.rs` (a GGUF, a text file, a relative or missing path, a replacement), the catalogue's own metadata, `LaunchSpec`'s brought path, the config key alone, and the HUD's `model-step.test.ts` / `ModelStep.test.ts`.
