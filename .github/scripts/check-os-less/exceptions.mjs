@@ -1,11 +1,6 @@
 // The exceptions of check-os-less.mjs, each with its reason (AGENTS.md,
-// « Checks are never bypassed »; ADR-0041): a new entry needs the human's
-// agreement and names it, and an entry that no longer matches a system cfg
-// fails the check.
-//
-// `ALLOWED` holds a file where a system `cfg` is legitimate outside a
-// per-system file. `PENDING` holds a gap the audit of JAR-290 found, owned by
-// a refactor ticket: the entry goes with the ticket's fix.
+// « Checks are never bypassed »; ADR-0041): an entry that no longer matches a
+// system cfg fails the check.
 
 /**
  * Files where a system `cfg` is legitimate outside a per-system file, each
@@ -24,9 +19,3 @@ export const ALLOWED = [
   },
 ];
 
-/**
- * Gaps the audit of JAR-290 found, each owned by a refactor ticket: a system
- * `cfg` still sits in a module that is not per-system. The entry goes with
- * the ticket's fix, and this check fails while it stays without a match.
- */
-export const PENDING = [];

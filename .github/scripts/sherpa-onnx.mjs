@@ -1,5 +1,5 @@
-// Downloads the sherpa-onnx static libraries and the models of the voice tests
-// (JAR-81), each checked by SHA-256 before use. CI builds with
+// Downloads the sherpa-onnx static libraries and the models of the voice tests,
+// each checked by SHA-256 before use. CI builds with
 // `SHERPA_ONNX_LIB_DIR` set to the libraries it extracts: why, in ADR-0025.
 //
 // Usage: node .github/scripts/sherpa-onnx.mjs <folder>

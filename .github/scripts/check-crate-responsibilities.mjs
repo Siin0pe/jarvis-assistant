@@ -1,8 +1,7 @@
 // Fails when a module uses an outside crate that is not its responsibility
 // (docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`,
 // `sherpa-onnx` in the voice's engine modules, `tauri` in the shell's plugin
-// modules), and when an entry of `RESPONSIBILITIES` or `PENDING` no longer
-// applies: an exception that no longer applies is removed, as `#[expect]`
+// modules), and when an entry of `RESPONSIBILITIES` no longer applies: an exception that no longer applies is removed, as `#[expect]`
 // reports a lint that no longer fires (ADR-0041).
 //
 // The graph comes from cargo-modules 0.28.0, already installed for
@@ -18,46 +17,19 @@
 // a module's scope (its `use` imports and declarations) and the types of a
 // function's parameters and return, a struct's fields and an enum's variants.
 // It does not read a path inside a function body. A crate named only by a
-// fully qualified path in a body is therefore invisible: `dbus` was missed
-// this way in `priority/linux.rs`, so that module imports `Connection` and the
-// check sees it. A crate used that way again would pass unseen; the map's
-// entries are checked for use, and a new module is expected to import what it
-// uses (the project's style). Code behind `#[cfg(test)]` is not read either,
-// as the tests are not the library's edges. `libc` is not resolved at all by
-// cargo-modules 0.28.0 on this workspace, even when a module imports it (its
-// `jarvis-process` use left no edge), and `windows-sys` was not resolved in a
-// Windows-target analysis either, so neither is in the map.
+// fully qualified path in a body is therefore invisible, so a module imports
+// what it uses (the project's style) and the check sees it; the map's entries
+// are checked for use. Code behind `#[cfg(test)]` is not read either,
+// as the tests are not the library's edges. cargo-modules 0.28.0 resolves
+// neither `libc` nor `windows-sys` on this workspace, even when a module
+// imports it, so neither is in the map.
 //
 // Linux and Windows run this check in CI (`rust-linux` and `rust`); macOS is
-// out of CI (ADR-0069, JAR-256), so an entry that names macOS is checked only
+// out of CI (ADR-0069), so an entry that names macOS is checked only
 // when someone runs the script there.
 //
-// The other tools were read before writing this script, and none answered:
-// - clippy's `disallowed_types` and `disallowed_methods` are configured by a
-//   type or method path and apply to the whole crate, with no module
-//   condition (Clippy's lint list, `disallowed_types`: « Checks for any
-//   reference to the given types in the code »; `clippy.toml` also has no
-//   per-module setting).
-// - `cargo deny`'s `bans` check denies a crate for the whole dependency
-//   graph, not a module (cargo-deny, « bans »: « deny (or allow) specific
-//   crates »).
-// - `archunit` 0.0.6 (2026-12-07) can restrict the external crates a file
-//   depends on (`depend_on_external_modules`, its README), but its subject is
-//   a file, not a module: the map would name file globs, and the module each
-//   file holds would have to be kept in step by hand. It runs as a
-//   `cargo test` in each package (a dev-dependency and a test file per crate),
-//   and it reports an empty selector, not an allowed crate that no longer
-//   appears in the file; this check needs the latter (ADR-0041). Its
-//   `#[path]` handling, which this workspace uses, was not checked further.
-// - `cargo-layers` 0.1.0 (2026-11-12, 33 downloads) is the closest: its
-//   `[package.metadata.layers] restrict` lists paths only some modules may
-//   name. It was not taken: 0.1.0 of a three-week-old crate, one package's
-//   library or its only binary (README, « What the check reads ») where this
-//   workspace has packages with a library and a binary, rules only for
-//   modules the crate root declares, no report for a rule that no longer
-//   applies (ADR-0041 requires one), and it refuses a module declared with
-//   `#[path]` (`Error::PathAttribute` in its `src/lib.rs`), which
-//   `jarvis-voice`'s `priority` uses for its per-system file.
+// clippy's `disallowed_*` lints and `cargo deny`'s bans apply per crate, not
+// per module; this script reads the module graph (ADR-0074).
 //
 // The map is not every dependency: `serde`, `tokio` and the other vocabulary
 // and format crates name no outside world and are free everywhere (AGENTS.md,
@@ -65,18 +37,17 @@
 // database, sound, GPU, OS, window) is listed with the modules that own it;
 // the first use of one anywhere else fails this check, in every package.
 //
-// The map itself (`RESPONSIBILITIES`, `PENDING`) is in
-// `check-crate-responsibilities/responsibilities.mjs`, a leaf; it moved there
-// when this file passed 500 lines (JAR-288).
+// The map itself (`RESPONSIBILITIES`) is in
+// `check-crate-responsibilities/responsibilities.mjs`, a leaf.
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
 import { graphGap, moduleTargets, versionGap } from "./module-graph.mjs";
-import { PENDING, RESPONSIBILITIES } from "./check-crate-responsibilities/responsibilities.mjs";
+import { RESPONSIBILITIES } from "./check-crate-responsibilities/responsibilities.mjs";
 
-export { PENDING, RESPONSIBILITIES };
+export { RESPONSIBILITIES };
 
 const NODE = /^\s*"([^"]+)"\s*\[label="([^"]*)"/;
 const EXTERNAL = /label="external [^|]*\|([^"]+)"/;
@@ -142,18 +113,17 @@ export function parseExternalUses(dot, pkg, workspaceCrates = []) {
 }
 
 /**
- * The uses of `uses` that no entry of `responsibilities` allows and no entry
- * of `pending` excuses, as messages. An allowed module covers the modules
+ * The uses of `uses` that no entry of `responsibilities` allows, as messages. An allowed module covers the modules
  * under it; a use of a crate the package may not use at all is refused too.
  */
-export function violations(uses, responsibilities = RESPONSIBILITIES, pending = PENDING) {
+export function violations(uses, responsibilities = RESPONSIBILITIES) {
   const found = [];
-  const mapped = new Set([...responsibilities, ...pending].map((entry) => entry.crate));
+  const mapped = new Set(responsibilities.map((entry) => entry.crate));
   for (const use of uses) {
     if (!mapped.has(use.crate)) continue;
     const matches = (entry) =>
       entry.pkg === use.pkg && entry.crate === use.crate && covered(use.module, entry);
-    if (responsibilities.some(matches) || pending.some(matches)) continue;
+    if (responsibilities.some(matches)) continue;
     const owners = responsibilities
       .filter((entry) => entry.pkg === use.pkg && entry.crate === use.crate)
       .map((entry) => entry.module);
@@ -183,7 +153,7 @@ export function nodePlatform(platform = process.platform) {
 }
 
 /**
- * The `responsibilities` and `pending` entries that do not apply here, as
+ * The `responsibilities` entries that do not apply here, as
  * messages: an unknown package, a module the package does not declare on this
  * system, or an entry no use matches. `platforms` on an entry limits it to
  * the systems where its module is built.
@@ -192,7 +162,6 @@ export function staleEntries(
   uses,
   modulesByPkg,
   responsibilities = RESPONSIBILITIES,
-  pending = PENDING,
   here = nodePlatform(),
 ) {
   const found = [];
@@ -219,7 +188,6 @@ export function staleEntries(
     }
   };
   for (const entry of responsibilities) check(entry, "in RESPONSIBILITIES");
-  for (const entry of pending) check(entry, "in PENDING");
   return found;
 }
 
@@ -311,7 +279,7 @@ function main() {
       RESPONSIBILITIES.some((entry) => entry.crate === use.crate),
     );
     console.log(
-      `${mapped.length} uses of an outside crate, ${RESPONSIBILITIES.length} responsibilities, ${PENDING.length} pending`,
+      `${mapped.length} uses of an outside crate, ${RESPONSIBILITIES.length} responsibilities`,
     );
   }
   if (failed) {

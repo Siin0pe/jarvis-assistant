@@ -51,12 +51,12 @@ test("an allowed module and the modules under it may use the crate", () => {
     { pkg: "app", module: "app::db", crate: "rusqlite" },
     { pkg: "app", module: "app::db::queries", crate: "rusqlite" },
   ];
-  assert.deepEqual(violations(uses, RESPONSIBILITIES, []), []);
+  assert.deepEqual(violations(uses, RESPONSIBILITIES), []);
 });
 
 test("a module outside the responsibility is a violation", () => {
   const uses = [{ pkg: "app", module: "app::api", crate: "rusqlite" }];
-  const found = violations(uses, RESPONSIBILITIES, []);
+  const found = violations(uses, RESPONSIBILITIES);
   assert.equal(found.length, 1);
   assert.match(found[0], /app::api uses rusqlite/);
   assert.match(found[0], /app::db/);
@@ -65,48 +65,34 @@ test("a module outside the responsibility is a violation", () => {
 test("a crate no entry allows in this package is a violation", () => {
   const responsibilities = [{ pkg: "other", crate: "rusqlite", module: "other::db", reason: "its database" }];
   const uses = [{ pkg: "app", module: "app::db", crate: "rusqlite" }];
-  const found = violations(uses, responsibilities, []);
+  const found = violations(uses, responsibilities);
   assert.equal(found.length, 1);
   assert.match(found[0], /uses rusqlite.*no module of this crate may use:/s);
 });
 
 test("a crate no entry maps is free", () => {
   const uses = [{ pkg: "app", module: "app::api", crate: "serde" }];
-  assert.deepEqual(violations(uses, RESPONSIBILITIES, []), []);
+  assert.deepEqual(violations(uses, RESPONSIBILITIES), []);
 });
 
 test("an exact entry covers its own module only", () => {
   const entry = { pkg: "app", crate: "rusqlite", module: "app", exact: true, reason: "the root wires it" };
-  assert.deepEqual(violations([{ pkg: "app", module: "app", crate: "rusqlite" }], [entry], []), []);
-  const found = violations([{ pkg: "app", module: "app::api", crate: "rusqlite" }], [entry], []);
+  assert.deepEqual(violations([{ pkg: "app", module: "app", crate: "rusqlite" }], [entry]), []);
+  const found = violations([{ pkg: "app", module: "app::api", crate: "rusqlite" }], [entry]);
   assert.equal(found.length, 1);
   assert.match(found[0], /belongs to app/);
 });
 
 test("a crate one package owns is refused in another package", () => {
   const uses = [{ pkg: "other", module: "other::api", crate: "rusqlite" }];
-  const found = violations(uses, RESPONSIBILITIES, []);
+  const found = violations(uses, RESPONSIBILITIES);
   assert.equal(found.length, 1);
   assert.match(found[0], /no module of this crate may use/);
 });
 
-test("a pending violation is tolerated only in the module it names", () => {
-  const pending = [{ pkg: "app", crate: "rusqlite", module: "app::api", reason: "JAR-1, to refactor" }];
-  assert.deepEqual(
-    violations([{ pkg: "app", module: "app::api", crate: "rusqlite" }], RESPONSIBILITIES, pending),
-    [],
-  );
-  const found = violations(
-    [{ pkg: "app", module: "app::elsewhere", crate: "rusqlite" }],
-    RESPONSIBILITIES,
-    pending,
-  );
-  assert.equal(found.length, 1);
-});
-
 test("a responsibility whose module exists but no longer uses the crate is reported", () => {
   const modules = new Map([["app", new Set(["app", "app::api", "app::db"])]]);
-  const found = staleEntries([], modules, RESPONSIBILITIES, []);
+  const found = staleEntries([], modules, RESPONSIBILITIES);
   assert.equal(found.length, 1);
   assert.match(found[0], /app::db.*rusqlite/);
   assert.match(found[0], /remove the entry/);
@@ -115,28 +101,14 @@ test("a responsibility whose module exists but no longer uses the crate is repor
 test("a responsibility whose systems do not include this one is not reported", () => {
   const modules = new Map([["app", new Set(["app", "app::api"])]]);
   const entry = { ...RESPONSIBILITIES[0], platforms: ["macos"] };
-  assert.deepEqual(staleEntries([], modules, [entry], [], "linux"), []);
+  assert.deepEqual(staleEntries([], modules, [entry], "linux"), []);
 });
 
 test("a responsibility that names a module the package does not declare is reported", () => {
   const modules = new Map([["app", new Set(["app", "app::api"])]]);
-  const found = staleEntries([], modules, RESPONSIBILITIES, [], "linux");
+  const found = staleEntries([], modules, RESPONSIBILITIES, "linux");
   assert.equal(found.length, 1);
   assert.match(found[0], /no module app::db.*fix or remove the entry/);
-});
-
-test("a pending violation that is gone is reported", () => {
-  const pending = [{ pkg: "app", crate: "rusqlite", module: "app::api", reason: "JAR-1, to refactor" }];
-  const modules = new Map([["app", new Set(["app", "app::api", "app::db"])]]);
-  const found = staleEntries(
-    [{ pkg: "app", module: "app::db", crate: "rusqlite" }],
-    modules,
-    RESPONSIBILITIES,
-    pending,
-  );
-  assert.equal(found.length, 1);
-  assert.match(found[0], /PENDING/);
-  assert.match(found[0], /remove the entry/);
 });
 
 test("a graph with no module is refused, never read as nothing to check", () => {
@@ -150,7 +122,6 @@ test("an entry that names no workspace package is reported", () => {
     [],
     modules,
     [{ pkg: "missing", crate: "rusqlite", module: "missing::db", reason: "typo" }],
-    [],
   );
   assert.equal(found.length, 1);
   assert.match(found[0], /missing.*no workspace package/);

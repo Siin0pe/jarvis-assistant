@@ -10,7 +10,7 @@
 //!    that refuse a field they do not know (ADR-0007).
 //! 3. **No `#[serde(default)]` outside the plugin manifest.** A default
 //!    filled by serde lets a message that leaves a field out reset it
-//!    silently (`settings.update`, JAR-105): the defaults of a file are
+//!    silently: the defaults of a file are
 //!    filled where it is read. The few fields where a missing key can only
 //!    mean « nothing » are listed in [`DEFAULTS_ALLOWED`], each with its
 //!    reason, and an entry that no longer matches a field fails the build.
@@ -56,7 +56,7 @@ struct Findings {
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed=src");
     println!("cargo::rerun-if-changed=build.rs");
-    // The release workflow compiles the update channel in (JAR-254).
+    // The release workflow compiles the update channel in.
     println!("cargo::rerun-if-env-changed=JARVIS_UPDATE_CHANNEL");
     let mut findings = Findings::default();
     visit(Path::new("src"), &mut findings)?;

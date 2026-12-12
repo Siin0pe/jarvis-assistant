@@ -110,11 +110,11 @@ test("a reference by file and title must name a heading or a rule", () => {
   const files = new Map([
     ["AGENTS.md", "## Checks are never bypassed\n"],
     ["docs/rules/code.md", "## Module layout\n- **Split by dependency too, not only by domain**, as the course does\n"],
-    ["docs/rules/README.md", "## Where each rule went\n"],
+    ["docs/rules/README.md", "## Adding a rule\n"],
   ]);
   const known = knownTitles(files);
   assert.equal(known.has("checks are never bypassed"), true);
-  assert.equal(known.has("where each rule went"), true, "the index of the rules is read too");
+  assert.equal(known.has("adding a rule"), true, "the index of the rules is read too");
   assert.equal(known.has("gone"), false);
   const text = [
     "AGENTS.md, « Checks are never bypassed »",

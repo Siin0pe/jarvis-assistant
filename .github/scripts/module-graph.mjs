@@ -1,11 +1,8 @@
 // The cargo-modules graph both module checks read: its pinned version, the
 // DOT parser, the targets it is asked for, and what makes a graph unreadable.
 //
-// A leaf: it imports no sibling (JAR-288, the `squares` model: vocabulary two
-// modules share goes in a leaf both import). `check-module-cycles.mjs` and
-// `check-crate-responsibilities.mjs` each carried a copy of the target list
-// and the version rule before; the `cargo modules` call itself stays at each
-// check's edge, since their options differ.
+// A leaf: it imports no sibling, and both module checks read it; the
+// `cargo modules` call stays at each check's edge, since their options differ.
 
 const USES = /^\s*"([^"]+)"\s*->\s*"([^"]+)"\s*\[label="uses"/;
 const NODE = /^\s*"([^"]+)"\s*\[/;

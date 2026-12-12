@@ -1,7 +1,7 @@
 // The rules of the plugins' staging and of the installer check, as pure
 // functions: what a manifest names, where each file goes in the bundle, and
 // which shipped file a built installer lacks. They import nothing and touch
-// no disk, so a test judges them alone (JAR-288, the `squares` model).
+// no disk, so a test judges them alone.
 
 /**
  * What the bundle needs from a plugin's `jarvis-plugin.toml`: the programs of

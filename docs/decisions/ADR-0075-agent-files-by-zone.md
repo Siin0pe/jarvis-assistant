@@ -18,9 +18,9 @@ What the tools do with these files:
 1. **The root `AGENTS.md` stays under 200 lines** (118 and 12.7 KB, about 3,500 tokens, at this change). It keeps what applies to every change: « Checks are never bypassed » (unchanged), the commands, the checklist, the git workflow, how to add a rule, and an index « Where the rules are » that says which file to open for which work.
 2. **The rules go where they apply.** A zone has an `AGENTS.md` in its folder (`crates/jarvis-shell`, `-voice`, `-core`, `-model`, `-models`, `-storage`, `-process`, `-bench`, `plugins/`) with a `CLAUDE.md` of one line (`@AGENTS.md`) beside it, so a tool that loads nested files reads it when it works there. A rule that several zones share, or none, goes in a theme file of `docs/rules/` (concurrency, tests, security, data and config, build and docs, code and layout, numbers, references). `.claude/rules/` is not used: it is read by Claude Code only, and the rules are for every agent and for people.
 3. **A rule is written once.** A rule that concerns two zones, or that holds for any crate, lives in a theme file and the zones link to it; a zone file keeps only what someone working elsewhere cannot break. Duplicates were merged only when the merged rule kept every case; this change moved every rule without merging any.
-4. **No rule is lost, and a script proves it.** `.github/scripts/check-agent-docs/compare-rules.mjs <ref>` finds every line of the former `AGENTS.md` in the files that hold the rules now, once each; the ten lines edited on purpose are listed in the script with their reason. The map « old rule → new place » is in `docs/rules/README.md`.
+4. **A rule keeps its title wherever it lives**, so a search by title finds it in the file that holds it; `docs/rules/README.md` lists the files and what each holds.
 5. **A check keeps it so**, in the local CI and the CI (`.github/scripts/check-agent-docs.mjs`, its tests in the scripts' job): the root has fewer than 200 lines, every folder's `AGENTS.md` has a `CLAUDE.md` of one line beside it, no rule title is written twice (a bullet without a bold title is caught only when copied whole), every link and every reference by file and title resolves. It has no list of exceptions.
-6. **`docs/architecture.md` is an index** of one file per part in `docs/architecture/` (overview and crates, core, voice, model, storage, shell and HUD, plugins, distribution), with long lines cut at the end of a sentence; no word changed. The review checklist stays a reference for reviews: nothing imports it and no `AGENTS.md` loads it (it has since left the repository, JAR-325).
+6. **`docs/architecture.md` is an index** of one file per part in `docs/architecture/` (overview and crates, core, voice, model, storage, shell and HUD, plugins, distribution), with long lines cut at the end of a sentence; no word changed. No `AGENTS.md` imports a review checklist.
 7. The numbers table is `docs/rules/numbers.md`.
 
 ## Consequences
@@ -29,7 +29,7 @@ What the tools do with these files:
 - The sections of the former file are cited by name in scripts, workflows and comments; those references now name the file that holds the section, and the check fails on one that points at nothing.
 - Nested `AGENTS.md` files under `crates/` are changes to Rust paths for the CI, so editing one runs the Rust jobs.
 - The check cannot tell that two rules with different titles say the same thing. That stays a review job, and `docs/rules/README.md` asks to search before adding.
-- Accepted ADRs still cite `AGENTS.md` for rules that moved; they are records and are not edited, `docs/rules/README.md` says where each rule went.
+- Accepted ADRs cite `AGENTS.md` for rules that live in a zone or theme file; they are records and are not edited, and a search by the rule's title finds its file.
 
 ## Sources
 

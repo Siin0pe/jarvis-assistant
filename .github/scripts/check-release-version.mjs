@@ -1,5 +1,5 @@
 // Checks the app version at the source: `[workspace.package] version` in
-// `Cargo.toml`, `X.Y.Z` or `X.Y.Z-beta.N` (JAR-254), and no second `version`
+// `Cargo.toml`, `X.Y.Z` or `X.Y.Z-beta.N` (ADR-0066), and no second `version`
 // in `tauri.conf.json` (two numbers would drift). With a tag, the tag must be
 // that version exactly, and a tag the beta channel cannot carry is refused.
 //
@@ -15,7 +15,7 @@ import { channelForTag, isAppVersion } from "./release-channel.mjs";
  * The version of `[workspace.package]`, the one source of the app's version:
  * every crate inherits it and Tauri reads it when `tauri.conf.json` has none.
  * It is stable (`X.Y.Z`) on the live channel, or `X.Y.Z-beta.N` on the beta
- * one (JAR-254).
+ * one (ADR-0066).
  */
 export function workspaceVersion(cargoToml) {
   const section = cargoToml.match(/^\[workspace\.package\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m);
@@ -48,7 +48,7 @@ export function checkRelease({ tag, cargoToml, tauriConfig }) {
   if (tag === undefined) {
     return version;
   }
-  // A tag the beta channel cannot carry is refused here too (JAR-254).
+  // A tag the beta channel cannot carry is refused here too.
   const tagged = channelForTag(tag).version;
   if (tagged !== version) {
     throw new Error(

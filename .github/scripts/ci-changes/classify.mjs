@@ -1,4 +1,4 @@
-// Path classification for the CI change detector (JAR-40, increment B).
+// Path classification for the CI change detector.
 //
 // The classification is deliberately conservative: a path that no rule covers
 // requests every job, and the rules add up when several of them match a path.
@@ -10,11 +10,10 @@ export const JOB_KEYS = [
   "msrv",
   "supplyChain",
   "tauriBuild",
-  // Linux jobs, required checks like the Windows ones (ADR-0014, JAR-50);
-  // macOS is no longer built nor tested (ADR-0069, JAR-256).
+  // Linux jobs, required checks like the Windows ones (ADR-0014).
   "rustLinux",
   "tauriBuildLinux",
-  // Code coverage is informative and never blocks a merge (JAR-57).
+  // Code coverage is informative and never blocks a merge.
   "coverage",
 ];
 

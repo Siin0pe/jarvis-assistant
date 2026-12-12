@@ -6,7 +6,7 @@
 // the exception at another version, and on an exception no longer locked
 // (the crate left, or moved to a stable release): ADR-0040 then ends, and
 // its entry here goes. The workspace's own packages are not dependencies:
-// their version is the app's, `X.Y.Z-beta.N` on the beta channel (JAR-254),
+// their version is the app's, `X.Y.Z-beta.N` on the beta channel (ADR-0066),
 // and this check leaves them alone.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,7 +18,7 @@ export const ALLOWED = new Map([
   ["ort", "2.0.0-rc.15"],
   ["ort-sys", "2.0.0-rc.15"],
   // ADR-0042: the xn-ptts fork vendored in `vendor/xn-ptts/` for Pocket TTS,
-  // at the version its commit carries (the human's agreement of 2026-12-06).
+  // at the version its commit carries.
   ["ptts", "0.4.0-rc.3"],
 ]);
 
@@ -30,7 +30,7 @@ export function isPrerelease(version) {
 /**
  * The pre-releases ADR-0040 does not allow among `packages`, `cargo metadata`'s,
  * leaving out the workspace's own packages (their version is the app's, and a
- * beta tag makes it a pre-release; JAR-254).
+ * beta tag makes it a pre-release).
  */
 export function refusedPrereleases(packages, workspaceMembers = []) {
   const own = new Set(workspaceMembers);

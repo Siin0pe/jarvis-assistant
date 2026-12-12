@@ -1,6 +1,6 @@
 // Downloads Microsoft's ONNX Runtime DLL the wake word loads at run time
-// (JAR-178) with the license and third-party notices the MIT license requires
-// the bundle to carry (JAR-219), each checked by SHA-256.
+// with the license and third-party notices the MIT license requires the
+// bundle to carry, each checked by SHA-256.
 //
 // Usage: node .github/scripts/onnxruntime.mjs <folder>
 //

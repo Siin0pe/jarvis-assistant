@@ -12,16 +12,15 @@ import { fileURLToPath } from "node:url";
 export const MAX_LINES = 500;
 
 /**
- * Files allowed past `MAX_LINES`, each with its reason and the human's
- * agreement (AGENTS.md, « Checks are never bypassed »):
+ * Files allowed past `MAX_LINES`, each with its reason (AGENTS.md, « Checks
+ * are never bypassed »):
  * `{ path: "crates/x/src/y.rs", reason: "…" }`. None today.
  */
 export const ALLOWED = [];
 
 /**
  * Folders whose files are not checked: vendored code stays as upstream wrote
- * it, so its diff with upstream stays readable (ADR-0042, the human's
- * agreement of 2026-12-06).
+ * it, so its diff with upstream stays readable (ADR-0042).
  */
 export const EXCLUDED = ["vendor/"];
 

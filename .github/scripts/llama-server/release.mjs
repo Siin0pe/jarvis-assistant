@@ -1,17 +1,17 @@
-// Data leaf: the llama.cpp release the Windows installer ships (JAR-252,
-// ADR-0070), with the files of each archive the application needs and the
+// Data leaf: the llama.cpp release the Windows installer ships (ADR-0070),
+// with the files of each archive the application needs and the
 // notice the bundle must carry.
 //
 // It imports nothing: the fetch and the staging (`../llama-server.mjs`) read
-// it, and a test can judge it on its own (JAR-288, the `squares` model).
+// it, and a test can judge it on its own.
 
 /** The Rust target the sidecar is named for (`llama-server-<triple>.exe`). */
 export const TRIPLE = "x86_64-pc-windows-msvc";
 
 /**
  * llama.cpp build b13098 (2026-12-09), CUDA 13.5, and the cudart bundle its
- * releases publish for it. CUDA 13.5 rather than 12.4 for Blackwell (the RTX
- * 5080 of the first beta, sm_120): the release workflow's default architecture
+ * releases publish for it. CUDA 13.5 for Blackwell cards (sm_120): the
+ * release workflow's default architecture
  * list holds `120a-real` only from CUDA 12.8 on, and the 12.4 build stops at
  * `90-virtual`, a PTX the driver would have to compile for the card at its
  * first start (`ggml/src/ggml-cuda/CMakeLists.txt` at b13098; ADR-0070). A

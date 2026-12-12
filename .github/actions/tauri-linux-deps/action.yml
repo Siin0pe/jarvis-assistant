@@ -4,7 +4,7 @@ description: >-
   (https://v2.tauri.app/start/prerequisites/), plus `pkg-config` and the D-Bus
   headers that `libdbus-sys` builds against for the Secret Service store, for
   the Linux Rust and Tauri build jobs, and the ALSA headers `cpal` builds
-  against for the microphone (JAR-92).
+  against for the microphone (ADR-0038).
 runs:
   using: composite
   steps:

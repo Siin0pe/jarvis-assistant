@@ -29,7 +29,7 @@ test("refuses another pre-release", () => {
 });
 
 test("the workspace's own beta version is not a dependency pre-release", () => {
-  // JAR-254: an app version of `X.Y.Z-beta.N` is our version, not a crate we
+  // An app version of `X.Y.Z-beta.N` is our version, not a crate we
   // depend on; `cargo metadata` lists it among the packages.
   const own = { id: "path+file:///repo#jarvis-core@0.1.0-beta.1", name: "jarvis-core", version: "0.1.0-beta.1" };
   const packages = [...PACKAGES, own];
