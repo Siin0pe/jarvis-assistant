@@ -28,6 +28,7 @@ Spec §6.8.
 
 - `tauri-plugin-updater`, checking `latest.json` from the GitHub release marked "Latest" on the live channel, and `latest-beta.json` from a fixed `beta` Release first on the beta channel (the beta file is copied there by the release workflow after both systems have built; `releases/latest` only sees Releases that are not pre-releases).
   A beta build also reads `latest.json`, so the stable releases reach it too (JAR-254).
+- The NSIS installer speaks French, or English on a system in another language, and names « Jarvis » as its publisher in the system's list of applications.
 - The installer carries the shipped plugins (JAR-296, [ADR-0077](../decisions/ADR-0077-plugins-shipped-and-installation-guarded.md)): `.github/scripts/plugins-bundle.mjs` builds the list's servers in release, stages them with their manifests through the release's `--config` file, and lists the built installer, failing the run when one is missing; the Tauri build jobs of the CI do the same on every pull request.
 - A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer as a live release (a draft until the human publishes it); a `vX.Y.Z-beta.N` tag publishes it at once as a prerelease, and the app's compiled channel is beta (JAR-254).
 - Progress is published as `update.state` (checking, downloading, ready with its size and release notes, installed, failed, unavailable); `update.install` restarts now or right after the running turn, never during one. The release notes are shown once at the first start of a new version.

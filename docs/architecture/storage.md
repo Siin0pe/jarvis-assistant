@@ -28,7 +28,7 @@ The level comes from `RUST_LOG` (`EnvFilter` syntax), `info` when unset;
 a filter that cannot be read stops the start instead of being ignored, and so does a bare word that is not a level (`debg`), which `EnvFilter` would read as a target and which would turn off the `info` default: a target takes its level explicitly (`jarvis_core=trace`).
 Right after the logger, a panic hook logs every panic (message, location, thread) and then runs the previous hook; Tauri panics when it cannot create the window of its configuration (`Failed to setup app`), so that failure is logged too.
 An error of the start is logged once the logger exists;
-the shell's `main` also shows any start error in a native message box (`rfd`) in a release build on Windows, which has no console, so an error before the logs exist (data folder, logs folder, `RUST_LOG`) is visible too.
+the shell's `main` also shows any start error in a native message box (`rfd`) in a release build on Windows, which has no console: a French title, what to do (fix the line quoted for a TOML file, else start again then reinstall), then the error itself, so an error before the logs exist (data folder, logs folder, `RUST_LOG`) is visible too.
 The filter never drops the `turn` span (`jarvis_protocol::TURN_SPAN`, JAR-66): the orchestrator opens it at the `error` level, so a level filter (`RUST_LOG=warn`) keeps it, and the logger enables it whatever the filter, so a filter naming only another crate (`jarvis_model=debug`, which adds no default level) keeps it too.
 Guaranteed: every line of a turn that the filter lets through, at any level and from any crate, carries the turn's `turn_id`.
 Not guaranteed: the other spans follow the filter, so a tool's `info` span is missing from the lines of a `warn` filter.

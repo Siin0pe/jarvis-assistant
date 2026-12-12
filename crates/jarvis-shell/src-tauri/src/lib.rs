@@ -19,7 +19,7 @@ mod launch;
 mod presence;
 mod routing;
 mod shortcuts;
-mod start_failure;
+pub mod start_failure;
 mod system_paths;
 mod tray;
 mod updates;

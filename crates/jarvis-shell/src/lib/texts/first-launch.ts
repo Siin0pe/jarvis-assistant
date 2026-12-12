@@ -83,7 +83,7 @@ export const firstLaunch = {
     commandRefused: (code: string) => `Jarvis n'a pas pu changer le téléchargement (${code}).`,
     parts: {
       language: "Modèle de langage",
-      vision: "Partie vision du modèle (même Qwen3 8)",
+      vision: "Vision (pour regarder l'écran)",
       listening: "Écoute et reconnaissance vocale",
       voice: "Voix",
       voiceFr: "Voix française",
