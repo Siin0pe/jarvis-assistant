@@ -51,7 +51,6 @@
       {#if model !== null}
         <ul>
           <li class="row"><span class:network={model.remote}>{model.text}</span></li>
-          <li class="row"><span>{texts.privacy.voice}</span></li>
           {#if plugins === null}
             <li class="row"><span class="muted">{texts.privacy.pluginsMissing}</span></li>
           {:else}
@@ -68,20 +67,13 @@
 
     <section aria-labelledby="erase-title">
       <h2 id="erase-title" class="text-title">{texts.privacy.eraseTitle}</h2>
-      <p class="lead">{texts.privacy.eraseLead}</p>
-      <ul>
+      <ul class="after-title">
         <li class="row pair">
-          <span>
-            <span class="name">{texts.privacy.memories}</span>
-            <span class="muted small">{texts.privacy.memoriesHelp}</span>
-          </span>
+          <span class="name">{texts.privacy.memories}</span>
           <Button size="compact" onclick={() => nav.open({ name: "settings", section: "listening" })}>{texts.privacy.memoriesOpen}</Button>
         </li>
         <li class="row pair">
-          <span>
-            <span class="name">{texts.privacy.conversations}</span>
-            <span class="muted small">{texts.privacy.conversationsHelp}</span>
-          </span>
+          <span class="name">{texts.privacy.conversations}</span>
           <Button size="compact" onclick={() => nav.open({ name: "history" })}>{texts.privacy.conversationsOpen}</Button>
         </li>
       </ul>
@@ -177,12 +169,6 @@
 
   .muted {
     color: var(--color-text-muted);
-  }
-
-  .small {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--text-caption);
   }
 
   .network {

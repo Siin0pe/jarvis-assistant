@@ -66,7 +66,7 @@ describe("Popups", () => {
     expect(find(root, "h2").textContent).toBe("Jarvis a trouvé quatre sources");
     expect(root.textContent).toContain("L'API de Brave a une offre gratuite");
     expect(root.textContent).toContain("Brave Search API, offres et quotas");
-    expect(find(root, ".privacy").textContent).toContain("Seule la recherche est sortie de cet ordinateur");
+    expect(find(root, ".privacy").textContent).toBe("Seule la recherche est sortie, vers le service de recherche.");
   });
 
   it("draws a look at the screen: the area, the question and the answer", async () => {
@@ -76,7 +76,8 @@ describe("Popups", () => {
     expect(area).toContain("width: 728px");
     expect(find(root, "h2").textContent).toBe("Qu'est-ce qui cloche sur ce graphique ?");
     expect(find(root, ".answer").textContent).toContain("La dernière barre chute nettement");
-    expect(find(root, ".privacy").textContent).toBe("Image analysée sur cet ordinateur, non enregistrée.");
+    // Nothing left the computer: no line says so (JAR-333).
+    expect(root.querySelector(".privacy")).toBeNull();
   });
 
   it("draws a changed file and runs its undo and open actions as tools", async () => {
@@ -108,7 +109,9 @@ describe("Popups", () => {
     expect(root.textContent).toContain("Retard de livraison");
     expect(root.textContent).toContain("Commande n° à compléter : nouvelle date de livraison");
     expect(root.textContent).toContain("Numéro de commande");
-    expect(find(root, ".privacy").textContent).toBe("Rien n'est sorti de cet ordinateur.");
+    // Nothing left the computer: no line says so (JAR-333).
+    expect(root.querySelector(".privacy")).toBeNull();
+    expect(find<HTMLDialogElement>(root, "dialog").hasAttribute("aria-describedby")).toBe(false);
     button(root, "Ouvrir dans la messagerie").click();
     expect(sent).toEqual([
       {

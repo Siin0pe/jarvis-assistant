@@ -25,11 +25,12 @@ describe("coreMode", () => {
 
 describe("coreCenter", () => {
   it("says each state in words, with its own caption", async () => {
-    const cases: [string, number, string, string][] = [
+    const cases: [string, number, string, string | null][] = [
       ["rest", Infinity, "Au repos", "Dis « Jarvis » pour commencer"],
       ["paused", Infinity, "En pause", "La conversation est gardée"],
-      ["listening", 1_000, "Je t'écoute", "Parle, je suis là"],
-      ["thinking", Infinity, "Je réfléchis", "La réponse arrive"],
+      ["listening", 1_000, "Je t'écoute", "Parle"],
+      // The title says it: no filler under it (JAR-333).
+      ["thinking", Infinity, "Je réfléchis", null],
       ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
       ["permission_ask", 1_000, "Jarvis attend ta réponse", "Dis « oui » ou « non »"],
     ];
@@ -57,7 +58,7 @@ describe("coreCenter", () => {
 
   it("goes back to the state's caption once the step ended", async () => {
     const state = await stateAt("tool_turn", 3_000);
-    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je réfléchis", caption: "La réponse arrive" });
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je réfléchis", caption: null });
   });
 
   it("finds a running step past the Activity panel's last rows", async () => {
@@ -79,7 +80,7 @@ describe("coreCenter", () => {
     const state = await stateAt("tool_turn", 1_500);
     const step = state.turn!.steps.find((s) => s.call !== null && s.result === null)!;
     step.summary = step.call!.tool;
-    expect(coreCenter(state, "thinking").caption).toBe("La réponse arrive");
+    expect(coreCenter(state, "thinking").caption).toBeNull();
   });
 
   it("names no step at rest after a turn", async () => {

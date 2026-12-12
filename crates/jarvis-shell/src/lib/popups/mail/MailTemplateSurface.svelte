@@ -19,7 +19,7 @@
     pluginId: PluginId;
     send: Send;
     motion: FrameMotion;
-    privacy: string;
+    privacy: string | null;
     onclose: () => void;
   }
 

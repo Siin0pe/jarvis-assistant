@@ -87,8 +87,6 @@
   void load();
 </script>
 
-<p class="lead">{texts.functions.lead}</p>
-
 {#if listed.kind === "loading"}
   <p class="note" role="status">{texts.functions.loading}</p>
 {:else if listed.kind === "missing"}
@@ -117,7 +115,6 @@
   {/each}
   <FunctionRow
     title={texts.theme.title}
-    description={texts.theme.help}
     status={theme.problem}
     problem={theme.problem !== null}
     checked={theme.appearance === "light"}
@@ -129,12 +126,6 @@
 </div>
 
 <style>
-  .lead {
-    max-width: 560px;
-    margin: var(--space-8) 0 var(--space-20);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
-  }
 
   .rows {
     display: flex;

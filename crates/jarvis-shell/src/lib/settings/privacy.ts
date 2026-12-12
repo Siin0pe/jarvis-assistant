@@ -36,20 +36,20 @@ export interface PluginLine {
 }
 
 /**
- * Each plugin and whether it may go online: its manifest's rights (the
- * « Accès » column of spec §6.4), `network`, `mail` or `agenda`. `null`
- * while the core does not list the plugins (`plugin.list` answered
+ * Each plugin that may go online: its manifest's rights (the « Accès »
+ * column of spec §6.4), `network`, `mail` or `agenda`. One that stays on
+ * this computer is not listed: the page says only what goes out (JAR-333).
+ * `null` while the core does not list the plugins (`plugin.list` answered
  * otherwise).
  */
 export function pluginLines(outcome: CommandOutcome): PluginLine[] | null {
   if (outcome.status !== "plugins") return null;
-  return outcome.plugins.map((info: PluginInfo) => {
-    const network = goesOnline(info.manifest.plugin.permissions);
-    return {
+  return outcome.plugins
+    .filter((info: PluginInfo) => goesOnline(info.manifest.plugin.permissions))
+    .map((info: PluginInfo) => ({
       id: info.manifest.plugin.id,
       name: info.manifest.plugin.name,
-      network,
-      text: network ? texts.privacy.pluginNetwork : texts.privacy.pluginLocal,
-    };
-  });
+      network: true,
+      text: texts.privacy.pluginNetwork,
+    }));
 }

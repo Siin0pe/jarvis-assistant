@@ -24,7 +24,7 @@
     /** When the popup was shown, on the same clock. */
     shownAtMs: number;
     reducedMotion: boolean;
-    privacy: string;
+    privacy: string | null;
     onclose: () => void;
   }
 

@@ -6,9 +6,8 @@ import type { ActionOutcome, TurnEnd } from "./vocabulary";
 export const history = {
   history: {
     search: "Chercher",
-    searchPlaceholder: "Chercher dans l'historique",
     /** What the search covers: `history.list`'s preview, nothing more. */
-    searchScope: "Cherche dans le début de la première demande de chaque conversation.",
+    searchPlaceholder: "Chercher dans les premières demandes",
     today: "Aujourd'hui",
     yesterday: "Hier",
     /** A day of the month as French writes it: « 1er », then « 2 ». */
@@ -23,7 +22,7 @@ export const history = {
     namedModel: (name: string) => `modèle « ${name} »`,
     loading: "Chargement de l'historique…",
     loadingMore: "Chargement des conversations plus anciennes…",
-    empty: "Aucune conversation pour l'instant. Elles s'afficheront ici après ta première demande.",
+    empty: "Aucune conversation pour l'instant.",
     noMatch: (query: string) => `Aucune première demande ne contient « ${query} ».`,
     unavailable: "L'historique ne peut pas être lu pour l'instant.",
     failed: "L'historique n'a pas pu être chargé.",
@@ -33,7 +32,7 @@ export const history = {
     sessionUnknown: "Cette conversation n'existe plus.",
     sessionFailed: "Cette conversation n'a pas pu être chargée.",
     /** Shown beside the list when no conversation is open. */
-    pick: "Choisis une conversation à gauche pour la relire.",
+    pick: "Choisis une conversation.",
     /** The heading of a conversation whose first request is empty. */
     untitled: "Conversation sans demande",
     /** A call whose tool has no summary template: never its raw arguments. */
@@ -57,7 +56,7 @@ export const history = {
     export: "Exporter",
     delete: "Supprimer",
     /** Why « Exporter » is off: its format and place wait for the human's answer (JAR-157). */
-    exportMissing: "L'export n'est pas encore disponible : son format reste à décider.",
+    exportMissing: "L'export n'est pas encore disponible.",
     /** Asked before a conversation is deleted, with its number of exchanges. */
     deleteConfirm: (turns: number) =>
       `Supprimer cette conversation et ${turns === 1 ? "son échange" : `ses ${turns} échanges`} ? Ce n'est pas réversible.`,

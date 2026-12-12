@@ -208,7 +208,6 @@
   {:else if update.phase === "checking"}
     <div class="state-card">
       <p class="state-title">{texts.updates.checking}</p>
-      <p class="meta">{texts.updates.checkingHelp}</p>
       <ProgressBar label={texts.updates.checking} />
     </div>
   {:else if update.phase === "downloading" && progress !== null}

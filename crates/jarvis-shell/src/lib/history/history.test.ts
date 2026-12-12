@@ -86,9 +86,9 @@ describe("History", () => {
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
-    expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-      "Cherche dans le début de la première demande de chaque conversation.",
-    );
+    // The placeholder says it; no help line repeats it under the field (JAR-333).
+    expect(input.placeholder).toBe("Chercher dans les premières demandes");
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
     await type(root, "build");
     expect(sent.at(-1)).toMatchObject({ type: "history.list", query: "build", after: null });
     const previews = [...root.querySelectorAll("[data-history-list] .preview")].map((p) => p.textContent);
@@ -199,7 +199,7 @@ describe("History", () => {
     const exporter = button(root, "Exporter");
     expect(exporter.disabled).toBe(true);
     const reason = document.getElementById(exporter.getAttribute("aria-describedby") ?? "");
-    expect(reason?.textContent).toBe("L'export n'est pas encore disponible : son format reste à décider.");
+    expect(reason?.textContent).toBe("L'export n'est pas encore disponible.");
     expect(button(root, "Reprendre la conversation").disabled).toBe(false);
     expect(button(root, "Supprimer").disabled).toBe(false);
   });

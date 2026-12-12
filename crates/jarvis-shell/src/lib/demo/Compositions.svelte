@@ -82,7 +82,7 @@
       <SettingRow label="Recherche web" help="Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.">
         {#snippet control(id, helpId)}<Switch {id} aria-describedby={helpId} bind:checked={web} />{/snippet}
       </SettingRow>
-      <SettingRow label="Thème clair" help="Passe l'interface en tons clairs, pour les bureaux lumineux.">
+      <SettingRow label="Thème clair">
         {#snippet control(id, helpId)}<Switch {id} aria-describedby={helpId} bind:checked={lightTheme} />{/snippet}
       </SettingRow>
     </div>

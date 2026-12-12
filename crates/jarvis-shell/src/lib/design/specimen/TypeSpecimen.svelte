@@ -9,7 +9,7 @@
     { name: "text-body", sample: "Passe l'interface en tons clairs, pour les bureaux lumineux." },
     { name: "text-small", sample: "Lecture de logs/test.log" },
     { name: "text-label", sample: "Réduire" },
-    { name: "text-caption", sample: "Modèle local, rien ne quitte cet ordinateur" },
+    { name: "text-caption", sample: "Téléchargement des modèles" },
     { name: "text-brand", sample: "JARVIS" },
   ];
 

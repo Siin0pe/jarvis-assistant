@@ -44,7 +44,6 @@
 
 <section aria-labelledby="folders-title">
   <h2 id="folders-title" class="text-title">{texts.permissions.foldersTitle}</h2>
-  <p class="lead">{texts.permissions.foldersLead}</p>
 
   <div class="group" bind:this={forbiddenList}>
     <h3>{texts.permissions.forbiddenTitle}</h3>
@@ -105,11 +104,6 @@
     margin: 0;
   }
 
-  .lead {
-    margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
-  }
 
   .group + .group {
     margin-top: var(--space-24);

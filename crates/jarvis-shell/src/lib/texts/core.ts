@@ -4,8 +4,8 @@
 export const coreTexts = {
   rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
   paused: { title: "En pause", caption: "La conversation est gardée" },
-  listening: { title: "Je t'écoute", caption: "Parle, je suis là" },
-  thinking: { title: "Je réfléchis", caption: "La réponse arrive" },
+  listening: { title: "Je t'écoute", caption: "Parle" },
+  thinking: { title: "Je réfléchis", caption: null },
   speaking: { title: "Je parle", caption: "Dis « stop » pour m'arrêter" },
   waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
   /** The core's name for assistive technologies. */

@@ -20,7 +20,7 @@
     /** The HUD's clock, in ms. */
     nowMs: number;
     reducedMotion: boolean;
-    privacy: string;
+    privacy: string | null;
     onclose: () => void;
   }
 

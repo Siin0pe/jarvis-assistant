@@ -11,8 +11,8 @@ import { ONLINE, goesOnline } from "./rights";
 
 /** Where a plugin's work goes, as its manifest declares it (EF-11). */
 export interface Reach {
-  /** The line under the description. */
-  text: string;
+  /** The line under the description; none for a plugin that reaches nothing here. */
+  text: string | null;
   /** `true` when it leaves the computer: the line is amber. */
   outside: boolean;
 }
@@ -21,7 +21,7 @@ export interface Reach {
  * « Se connecte à api.search.brave.com » for a plugin with a right that
  * reaches the internet (`network`, `mail` or `agenda`, spec §5 principle 5),
  * its hosts named when the manifest lists them; otherwise « Reste sur cet
- * ordinateur », with what it reaches there.
+ * ordinateur »: only what it reaches there, or nothing (JAR-333).
  */
 export function reach(meta: PluginMeta): Reach {
   const local = meta.permissions.filter((p) => !ONLINE.includes(p)).map((p) => texts.functions.rights[p]);
@@ -29,7 +29,7 @@ export function reach(meta: PluginMeta): Reach {
     const hosts = meta.hosts.length > 0 ? meta.hosts.join(", ") : texts.functions.anyHost;
     return { text: texts.functions.connects(hosts, local), outside: true };
   }
-  return { text: texts.functions.stays(local), outside: false };
+  return { text: texts.functions.reaches(local), outside: false };
 }
 
 /** Whether the plugin is on: running, or on its way there. */
