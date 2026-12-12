@@ -378,23 +378,28 @@ fn a_call_whose_whole_speech_comes_in_one_long_block_is_still_heard() {
 
 #[test]
 fn talk_without_the_name_then_a_call_wakes_once() {
-    let utterance = |text: &str| ScriptedUtterance {
+    let utterance = |text: &str, silence_before_ms: u64| ScriptedUtterance {
         text: text.to_owned(),
         lang: Some(Lang::Fr),
-        silence_before: Duration::from_millis(1_300),
+        silence_before: Duration::from_millis(silence_before_ms),
     };
+    // The call's words come after more audio than the silence fed after the
+    // first utterance (about 3 s), so they are said in its own speech.
     let mut rig = rig_of(ScriptedStt::new(
         vec![
-            utterance("On mange à quelle heure ce soir ?"),
-            utterance("Jarvis, mets de la musique."),
+            utterance("On mange à quelle heure ce soir ?", 1_300),
+            utterance("Jarvis, musique.", 4_000),
         ],
         Duration::from_millis(200),
         Duration::from_secs(30),
     ));
     rig.names = true;
     let mut events = rig.utterance(false);
-    events.extend(rig.utterance(false));
-    assert_eq!(texts(&events), ["Wake", "final: mets de la musique."]);
+    assert_eq!(texts(&events), Vec::<String>::new());
+    events.extend(rig.read(2_000, false, false));
+    events.extend(rig.read(5_000, true, false));
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(texts(&events), ["Wake", "final: musique"]);
 }
 
 #[test]
