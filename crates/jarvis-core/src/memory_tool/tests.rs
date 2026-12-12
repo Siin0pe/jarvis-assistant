@@ -102,8 +102,8 @@ fn bound() -> (MemoryLink, Arc<FakeControl>) {
 async fn run_reaches_the_answerer_with_the_read_text() {
     let (link, control) = bound();
     assert_eq!(
-        run(&link, &call(json!({ "text": "  appelle-moi Armand " }))).await,
-        Ok("kept appelle-moi Armand".to_owned())
+        run(&link, &call(json!({ "text": "  appelle-moi Alex " }))).await,
+        Ok("kept appelle-moi Alex".to_owned())
     );
     assert_eq!(control.remembers.load(Ordering::SeqCst), 1);
 }

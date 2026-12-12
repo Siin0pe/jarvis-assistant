@@ -1,7 +1,7 @@
 //! The machine step of the first-launch journey (JAR-262, ADR-0072): what
 //! the core finds of the graphics card, whether its driver can run the CUDA
 //! build, and the catalogue tier it proposes. A fake NVML answers for the
-//! cards the human named: none, 6 GB, 16 GB (an RTX 5080), 32 GB, and a
+//! representative cards: none, 6 GB, 16 GB (an RTX 5080), 32 GB, and a
 //! driver older than 580.
 
 #![expect(

@@ -35,20 +35,20 @@ fn page(size: u32) -> PageSize {
 #[test]
 fn a_request_remembered_as_a_preference_takes_its_kind_and_keeps_it() {
     let mut db = with_session();
-    db.remember(&[item("m1", "appelle-moi Armand", 1)]).unwrap();
+    db.remember(&[item("m1", "appelle-moi Alex", 1)]).unwrap();
     let preference = MemoryItem {
         kind: MemoryKind::Preference,
-        ..item("m2", "appelle-moi Armand", 2)
+        ..item("m2", "appelle-moi Alex", 2)
     };
     db.remember(std::slice::from_ref(&preference)).unwrap();
     // The same words said again, then kept at a close.
-    db.remember(&[item("m3", "appelle-moi Armand", 3)]).unwrap();
+    db.remember(&[item("m3", "appelle-moi Alex", 3)]).unwrap();
     let all = db.list_memory(None, page(10)).unwrap();
     assert_eq!(
         all.items,
         [MemoryItem {
             kind: MemoryKind::Preference,
-            ..item("m1", "appelle-moi Armand", 3)
+            ..item("m1", "appelle-moi Alex", 3)
         }]
     );
 }

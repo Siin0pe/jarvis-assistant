@@ -130,12 +130,12 @@
     { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false },
   ];
 
-  const broughtPath = "/home/armand/Modeles/mon-modele.gguf";
+  const broughtPath = "/home/user/Models/my-model.gguf";
   const customProfile: ModelProfile = {
     name: "custom",
     kind: "standard",
     baseUrl: "http://127.0.0.1:8080",
-    model: "mon-modele.gguf",
+    model: "my-model.gguf",
     mmproj: null,
     modelPath: broughtPath,
     ctxSize: 32_768,
@@ -239,7 +239,7 @@
 
   const bad = query.get("gguf") === "bad";
   const pick: PickFile = async () =>
-    bad ? "/home/armand/Modeles/notes.txt" : broughtPath;
+    bad ? "/home/user/Models/notes.txt" : broughtPath;
 
   const send: Send = async (command) => {
     switch (command.type) {

@@ -67,6 +67,6 @@ started the child, not to the process. macOS has no equivalent.
 - [prctl(2)], `PR_SET_PDEATHSIG`.
 - [`process-wrap` 11.0.0 on docs.rs](https://docs.rs/process-wrap/11.0.0/process_wrap/), its
   `ProcessGroup`, `KillOnDrop` and `PropagateThreadDeath` wrappers.
-- [JAR-49](https://linear.app/siin0pe/issue/JAR-49), pull request #23.
+- JAR-49, pull request #23.
 
 [prctl(2)]: https://man7.org/linux/man-pages/man2/prctl.2.html

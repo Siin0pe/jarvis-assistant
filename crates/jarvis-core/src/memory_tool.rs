@@ -1,6 +1,6 @@
 //! The core tool `memory.remember` (JAR-177, EF-29): the model keeps a
 //! lasting preference the user states during a turn (« je préfère les
-//! réponses courtes », « appelle-moi Armand »), so that later conversations
+//! réponses courtes », « appelle-moi Alex »), so that later conversations
 //! know it. The agent loop offers and runs it, the permission gate refuses
 //! what it cannot read and asks a card after text from outside (ADR-0030),
 //! the orchestrator stores it and says what it kept.
