@@ -1,25 +1,39 @@
 //! Linux: a process group (Unix), and a start from Jarvis's starter thread so
 //! `PR_SET_PDEATHSIG` fires only when Jarvis ends (`linux.rs`).
 
+use std::future::Future;
 use std::io;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
-pub(super) use crate::unix::{Group, on_drop};
+use super::contract::System;
 
-/// Puts the child in its own group, dying with Jarvis.
-pub(super) fn wrap(command: &mut CommandWrap) -> io::Result<()> {
-    crate::unix::wrap(command);
-    crate::linux::wrap(command)
-}
+/// Linux's adapter.
+pub(crate) struct Linux;
 
-/// Starts the child from the starter thread.
-pub(super) async fn spawn(command: CommandWrap) -> io::Result<Box<dyn ChildWrapper>> {
-    crate::linux::spawn(command).await
-}
+impl System for Linux {
+    type Group = crate::unix::Group;
 
-/// Kills the child's whole group. A group already ending is not an error:
-/// it is still waited for.
-pub(super) fn kill(child: &mut dyn ChildWrapper) -> io::Result<()> {
-    crate::unix::kill_group(child)
+    /// Puts the child in its own group, dying with Jarvis.
+    fn wrap(command: &mut CommandWrap) -> io::Result<()> {
+        crate::unix::wrap(command);
+        crate::linux::wrap(command)
+    }
+
+    /// Starts the child from the starter thread.
+    fn spawn(
+        command: CommandWrap,
+    ) -> impl Future<Output = io::Result<Box<dyn ChildWrapper>>> + Send {
+        crate::linux::spawn(command)
+    }
+
+    /// Kills the child's whole group.
+    fn kill(child: &mut dyn ChildWrapper) -> io::Result<()> {
+        crate::unix::kill_group(child)
+    }
+
+    /// Kills the child's whole group.
+    fn on_drop(child: &mut dyn ChildWrapper) {
+        crate::unix::on_drop(child);
+    }
 }

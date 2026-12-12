@@ -54,14 +54,6 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(target_os = "linux")]
-#[path = "system/linux.rs"]
-mod system;
-#[cfg(target_os = "macos")]
-#[path = "system/macos.rs"]
-mod system;
-#[cfg(windows)]
-#[path = "system/windows.rs"]
 mod system;
 
 mod output;
@@ -69,6 +61,7 @@ mod program;
 
 use output::{ErrorOutput, drain};
 pub use program::{Pipes, Program};
+use system::{Current, Group as _, System};
 
 /// A running child process.
 pub struct Child {
@@ -77,7 +70,7 @@ pub struct Child {
     stderr: ErrorOutput,
     /// What is left to kill once the leader is reaped (on Unix, the rest of
     /// its group, once).
-    group: system::Group,
+    group: <Current as System>::Group,
 }
 
 impl Child {
@@ -98,8 +91,8 @@ impl Child {
                 .stderr(Stdio::piped());
         });
         command.wrap(KillOnDrop);
-        system::wrap(&mut command)?;
-        let mut child = system::spawn(command).await?;
+        Current::wrap(&mut command)?;
+        let mut child = Current::spawn(command).await?;
         let stderr = match child.stderr().take() {
             Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr))),
             None => ErrorOutput::Read(None),
@@ -107,7 +100,7 @@ impl Child {
         Ok(Self {
             process: child,
             stderr,
-            group: system::Group::new(),
+            group: <Current as System>::Group::new(),
         })
     }
 
@@ -159,7 +152,7 @@ impl Child {
     ///
     /// The [`io::Error`] when the process cannot be killed.
     pub async fn kill(&mut self) -> io::Result<()> {
-        system::kill(self.process.as_mut())?;
+        Current::kill(self.process.as_mut())?;
         self.reap().await.map(drop)
     }
 
@@ -187,7 +180,7 @@ impl Drop for Child {
     /// tokio's `kill_on_drop` only kills the process: on Unix, kill its whole
     /// group too (Windows closes the job, which kills every process in it).
     fn drop(&mut self) {
-        system::on_drop(self.process.as_mut());
+        Current::on_drop(self.process.as_mut());
     }
 }
 

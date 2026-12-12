@@ -64,20 +64,20 @@ pub(super) fn kill_group_after_exit(child: &mut dyn ChildWrapper) -> io::Result<
 /// What is left to kill once the leader is reaped: the rest of its group,
 /// killed once, as the group id may be reused later.
 #[derive(Debug)]
-pub(super) struct Group {
+pub(crate) struct Group {
     /// Whether the rest of the group was killed after the leader was reaped.
     killed: bool,
 }
 
-impl Group {
+impl crate::system::contract::Group for Group {
     /// A group not killed yet.
-    pub(super) fn new() -> Self {
+    fn new() -> Self {
         Self { killed: false }
     }
 
     /// Kills what is left of `child`'s group, the first time it is called
     /// after the leader was reaped; a failure is logged.
-    pub(super) fn after_exit(&mut self, child: &mut dyn ChildWrapper) {
+    fn after_exit(&mut self, child: &mut dyn ChildWrapper) {
         if self.killed {
             return;
         }
