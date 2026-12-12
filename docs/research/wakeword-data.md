@@ -1,6 +1,6 @@
 # Training data for the « Jarvis » wake word (JAR-89)
 
-Prepared on 2026-12-06 for the openWakeWord model of JAR-90, trained on CPU on the reference machine (i5-3470, no GPU): the human chose openWakeWord for the MVP on 2026-12-06. The script is [`scripts/wakeword/`](../../scripts/wakeword/); no audio is committed. Every source below was checked at its source on 2026-12-06. A non-commercial license is refused, and so is a file with no stated license.
+Prepared on 2026-12-06 for the openWakeWord model of JAR-90, trained on CPU on the reference machine (i5-3470, no GPU) (openWakeWord was chosen for the MVP on 2026-12-06, [ADR-0040](../decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md)). The script is [`scripts/wakeword/`](../../scripts/wakeword/); no audio is committed. Every source below was checked at its source on 2026-12-06. A non-commercial license is refused, and so is a file with no stated license.
 
 ## Running it
 
@@ -74,7 +74,7 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 | Coqui VITS CSS10 (French) | 1 reader | Weights BSD-3-Clause, corpus Apache-2.0 | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), [model card](https://huggingface.co/neongeckocom/tts-vits-css10-fr) |
 | Supertonic 3 (French and English) | 10 built-in (M1-M5, F1-F5) | Weights OpenRAIL-M (use restrictions, commercial use allowed), code MIT | the model's README and LICENSE, [Supertone/supertonic-3](https://huggingface.co/Supertone/supertonic-3) |
 | Pocket TTS (English) | Cloned from references: `alba` (CC BY 4.0), `marius` (CC0), `estelle` (CC0, French speaker), and 24 speakers of Mini LibriSpeech and FLEURS fr (CC BY 4.0), the French ones giving an English « Jarvis » with a French accent | Weights CC BY 4.0 | the model's README; [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices) for the references |
-| VITS LJSpeech (English) | 1 reader | LJSpeech is public domain; **the weights' source repository states no license** (ADR-0032); the sherpa-onnx card says Apache-2.0 | ⚠️ the human decides before a model trained on it ships; `--engines` leaves it out |
+| VITS LJSpeech (English) | 1 reader | LJSpeech is public domain; **the weights' source repository states no license** (ADR-0032); the sherpa-onnx card says Apache-2.0 | Caution: the maintainers decide before a model trained on it ships; `--engines` leaves it out |
 | espeak-ng (optional, `--engines espeak`) | 30 voices and variants | GPL-3.0: run as an external program when installed, never a dependency | not used by default |
 
 ### Refused
@@ -87,9 +87,9 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 | Kyutai's `expresso` and `ears` references, Meta's MMS voices | CC BY-NC (ADR-0032) |
 | DEMAND noise (CC BY-SA 3.0) | Allowed, but Zenodo refused this machine (HTTP 403); left for later |
 
-## The human's recordings and the tower (JAR-90)
+## Real recordings and the tower (JAR-90)
 
-The final training runs on the human's tower, which has an NVIDIA GPU (decided 2026-12-06); this machine only runs small trials. One command does it all (`scripts/wakeword/LISEZMOI.md`, in French for the human):
+The final training runs on the tower, a maintainer's machine with an NVIDIA GPU; this machine only runs small trials. The real takes are that maintainer's recordings, called the speaker's below. One command does it all (`scripts/wakeword/LISEZMOI.md`, in French):
 
 ```sh
 python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings out.zip --out run1
@@ -109,20 +109,20 @@ python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings
     Each zip unzips into its own folder. With several zips, ids and split groups carry the zip's rank, so two people who both left the default name « moi » do not collide.
 - **The real takes** (`personal.py`):
   - **Cut and keep the series.** Silero VAD v6 finds the speech in each series block. The cues are known, so the VAD alone decides (`serie_take`): a take is kept when exactly one speech segment starts between 0.1 s before its cue and 1.2 s after, lasts 0.3 to 1.2 s, has no other speech within 0.25 s, and peaks between 1 % (-40 dBFS) and 99 % of full scale. Its end is the end of « Jarvis », and a positive training clip ends 0.2 s after it. Parakeet's transcript stays in the row as a hint (`heard`, `parakeet_jarvis`).
-    - Why: the first tower run filtered the series on Parakeet's transcript, and dropped 73 takes of 84. A lone « Jarvis », said by the human, is heard « Ciao », « Charlie », « J'arrive », « Paris »… On the same recordings (`rec-moi-1949`), the VAD rule keeps 74 of 84: 9 cues with no speech (the whispered block) and one 1.2 s utterance are dropped. The bounds come from those takes: they start 0.0 to 1.1 s after the cue and last 0.31 s (whispered) to 1.17 s (drawn out).
+    - Why: the first tower run filtered the series on Parakeet's transcript, and dropped 73 takes of 84. A lone « Jarvis », said by the speaker, is heard « Ciao », « Charlie », « J'arrive », « Paris »… On the same recordings (`rec-moi-1949`), the VAD rule keeps 74 of 84: 9 cues with no speech (the whispered block) and one 1.2 s utterance are dropped. The bounds come from those takes: they start 0.0 to 1.1 s after the cue and last 0.31 s (whispered) to 1.17 s (drawn out).
   - **Check the prompts.** Parakeet transcribes the other takes. A `wake` or `call` take is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it, and Parakeet's timestamps give its end.
-  - **Split.** One kept take in two trains and the next is held out, in each series block and in each prompt section and condition. The ambient hour only judges, as the kit's README promises the human.
+  - **Split.** One kept take in two trains and the next is held out, in each series block and in each prompt section and condition. The ambient hour only judges, as the kit's README promises.
 - **Training.**
   - The real training takes go through the synthetic clips' augmentations, 10 windows each (`--rounds`).
   - Every batch draws 10 real positives and 10 real negatives on top of openWakeWord's 50 + 50 + 1,024. About 40 real takes against 1,634 synthetic clips: each real take is drawn about eight times as often.
   - `near` and `mention` are hard negatives, as 2 s crops every second. A crop ending in the 0.5 s after a mentioned « Jarvis » is left out: it sounds exactly like a call, and would teach the model to miss calls.
-- **Verifier.** openWakeWord's custom verifier: a logistic regression on standardized 16 × 96 windows. It learns the human's training takes against their `near` and `mention` crops and background windows (four per positive). Where the main score reaches 0.1 (openWakeWord's `custom_verifier_threshold`), the verifier's score replaces it. It holds the human's voice: it stays on the tower and is not published. Running it on the user's machine is JAR-125.
+- **Verifier.** openWakeWord's custom verifier: a logistic regression on standardized 16 × 96 windows. It learns the speaker's training takes against their `near` and `mention` crops and background windows (four per positive). Where the main score reaches 0.1 (openWakeWord's `custom_verifier_threshold`), the verifier's score replaces it. It holds the speaker's voice: it stays on the tower and is not published. Running it on the user's machine is JAR-125.
 - **Judgment.** Each held-out take streams through the features, with 1 s of noise at its own floor before it. A take wakes Jarvis if one window reaches 0.5. `report.json` gives:
   - recall per series condition and prompt section;
   - close words accepted on the held-out `near` and `mention`;
   - false wakes per hour on the ambient hour, with the time of each;
   - each figure with the main model alone and with the verifier.
-- **Outputs.** `jarvis.onnx`, `jarvis-verifier.onnx`, `SHA256SUMS` and `report.json`; `run1/data/` keeps the human's takes and never leaves the tower.
+- **Outputs.** `jarvis.onnx`, `jarvis-verifier.onnx`, `SHA256SUMS` and `report.json`; `run1/data/` keeps the speaker's takes and never leaves the tower.
 - **Device.** `--device auto` trains on CUDA when torch sees a GPU, otherwise on the CPU. The export and the final measures always run on the CPU, where Jarvis runs the model.
 
 ### The training loss (found 2026-12-06)
@@ -145,7 +145,7 @@ A full CPU run of 50,000 steps was stopped after 52 min, before the end of its f
 
 ## Real negatives and the threshold (JAR-90, after the first tower run)
 
-The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min of the human's room, 106 with the verifier; on its synthetic validation, recall 0.64, close words accepted 0.14, about 355 false wakes an hour. It had trained on 9,400 windows of close words and 36,000 of background (3.4 h of speech and music).
+The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min of the speaker's room, 106 with the verifier; on its synthetic validation, recall 0.64, close words accepted 0.14, about 355 false wakes an hour. It had trained on 9,400 windows of close words and 36,000 of background (3.4 h of speech and music).
 
 **Real negatives** (`negatives.py`, `wakeword.py negatives --out <folder>`, or `build --negatives <folder>`). About 126 h, downloaded once with resume and turned into features in `--jobs` processes, then reused by every build. Licenses checked at each source on 2026-12-06:
 
@@ -173,18 +173,18 @@ The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min 
 | Batch | 50 positives, 50 close words, 1,024 ACAV100M | same, the background pool holding the real negatives |
 | Negative weight | up to 1,500 per example | up to 100 on the class mean (see above) |
 | False positives per hour | every 80 ms window ≥ 0.5 counted, on an 11 h validation set (CC BY-NC-SA) | one wake per 1.28 s refractory time, as Jarvis counts them, on the held-out real negatives |
-| Threshold | trains and reports at 0.5; « determine the best threshold for your environment » (README); targets under 0.5 false accept per hour and under 5 % false rejects | `report.json` gives recall, close words accepted and false wakes per hour at 10 thresholds (0.3 to 0.999), on the synthetic test positives and the held-out real negatives, then on the human's held-out takes and room with and without the verifier, and the lowest threshold under 1 and 0.2 false wakes per hour |
+| Threshold | trains and reports at 0.5; « determine the best threshold for your environment » (README); targets under 0.5 false accept per hour and under 5 % false rejects | `report.json` gives recall, close words accepted and false wakes per hour at 10 thresholds (0.3 to 0.999), on the synthetic test positives and the held-out real negatives, then on the speaker's held-out takes and room with and without the verifier, and the lowest threshold under 1 and 0.2 false wakes per hour |
 
-§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold on a logarithmic scale (« The app's default sensitivity », below).
+§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the speaker's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold on a logarithmic scale (« The app's default sensitivity », below).
 
 ## The published model (essai2, JAR-90)
 
 The tower's second run (2026-12-06, `report.json` of essai2) published `jarvis.onnx` under the release `models-wakeword-v1`. It has 205,385 bytes, SHA-256 `2a75a827…c686`, and is `jarvis-wakeword` in `models.lock`.
 - **Model.** Two runs with the same start, averaged by weight interpolation: `0.5 × (personal batch 10, negative weight 100) + 0.5 × (25, 150)`. Each ran 30,000 steps on 110 h of background.
-- **Verifier.** The run `bg-r10-w100` trained it on 36 of the human's series takes. It is personal, so it is not published.
-- **Tower scripts.** The tower ran with local changes that are not in git yet: the series window (one VAD segment of 0.25 to 1.6 s after the cue), FLEURS French train in the negatives, `JARVIS_WAKEWORD_BUDGET_BYTES` set above the tower's 200 GB default, the sweep and the interpolation. They follow once the human sends them. Until they land, the repository's scripts cannot rebuild this model: today they cut the series with a different window.
+- **Verifier.** The run `bg-r10-w100` trained it on 36 of the speaker's series takes. It is personal, so it is not published.
+- **Tower scripts.** The tower ran with local changes that are not in git yet: the series window (one VAD segment of 0.25 to 1.6 s after the cue), FLEURS French train in the negatives, `JARVIS_WAKEWORD_BUDGET_BYTES` set above the tower's 200 GB default, the sweep and the interpolation. They follow once they are sent from the tower. Until they land, the repository's scripts cannot rebuild this model: today they cut the series with a different window.
 
-**Chosen threshold: 0.995, with the verifier.** Measured on the human's held-out takes and room, and on the held-out real negatives:
+**Chosen threshold: 0.995, with the verifier.** Measured on the speaker's held-out takes and room, and on the held-out real negatives:
 
 | Threshold | Recall, with the verifier | Close words accepted | Room, false wakes/h | Real speech, false wakes/h |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ The tower's second run (2026-12-06, `report.json` of essai2) published `jarvis.o
 | 0.99 | 0.806 | 0 | 0 | 0.87 |
 | 0.995 | 0.806 | 0 | 0 | 0.39 |
 
-**The model alone, without the verifier.** Measured here on 2026-12-06. The human's recordings (`rec-moi-1949`) were cut with an approximation of the tower's series window: one VAD segment of 0.25 to 1.6 s, starting 0 to 1.6 s after the cue. That keeps 36 held-out series takes, the tower's number. Then `verifier.evaluate` ran with essai2's two models.
+**The model alone, without the verifier.** Measured here on 2026-12-06. The speaker's recordings (`rec-moi-1949`) were cut with an approximation of the tower's series window: one VAD segment of 0.25 to 1.6 s, starting 0 to 1.6 s after the cue. That keeps 36 held-out series takes, the tower's number. Then `verifier.evaluate` ran with essai2's two models.
 
 The cut is close to the tower's but not the same. With the verifier, it matches the tower at 0.995 (0.806), but it is one take higher at the other thresholds: 0.861 against 0.833 at 0.5 and 0.9, and 0.833 against 0.806 at 0.98 and 0.99. The model-alone recalls are therefore within about one take of 36 (0.03).
 
@@ -210,17 +210,17 @@ The cut is close to the tower's but not the same. With the verifier, it matches 
 The model alone has not been measured on the held-out real speech: those features stay on the tower.
 
 **Known defects.**
-- **One voice.** The model is tuned on the human's voice. With the verifier at 0.995, held-out synthetic voices are woken 0.13 of the time and their close words 0.003. The model and its verifier are made for the human; anyone else needs their own takes.
+- **One voice.** The model is tuned on the speaker's voice. With the verifier at 0.995, held-out synthetic voices are woken 0.13 of the time and their close words 0.003. The model and its verifier are made for that speaker; anyone else needs their own takes.
 - **The verifier is the user's own.** The app loads it from `<data>/wakeword/jarvis-verifier.onnx` when it is there (JAR-130); JAR-125 trains it on the user's machine. Without it, the model runs alone: recall 0.22 at 0.995.
-- **VITS LJSpeech in the training data.** The synthetic set of the tower (`tower-report.json`) holds 1,198 positive and 1,178 negative LJSpeech clips. The source repository of that voice's weights states no license, and the table above says the human decides before a model trained on it ships. The model's `license` field in `models.lock` names it.
+- **VITS LJSpeech in the training data.** The synthetic set of the tower (`tower-report.json`) holds 1,198 positive and 1,178 negative LJSpeech clips. The source repository of that voice's weights states no license, and the table above says the maintainers decide before a model trained on it ships. The model's `license` field in `models.lock` names it.
 
 **The app's default sensitivity: 50, a score of 0.995 with the verifier and 0.98 without (JAR-130).**
 - **The scale.** JAR-94 compared the score in hundredths: setting `s` woke at `1 - s/100`, setting 1 gave 0.99, and no setting gave 0.995. `WakeSensitivity` is now logarithmic in the margin below 1: setting `s` wakes at `1 - margin * 10^((s - 50) / 20)`, where the margin is the stage's: 0.005 when the verifier judges, 0.02 for the model alone. Next to the default a step moves the verified threshold by less than 0.001; 30 gives 0.9995 and 0.998, 70 gives 0.95 and 0.8; 0 still turns waking off, and 100 wakes on any speech.
 - **Why one setting, two thresholds.** The verifier sharpens the scores near 1: the same threshold does not mean the same thing with and without it. The user sets how readily Jarvis wakes; the stage in use says which score that asks for.
 - **With the verifier, 0.995**: essai2's chosen threshold, recall 0.81, no close word, no room false wake and 0.39 false wakes per hour of held-out real speech (the table above).
-- **The model alone, 0.98**: JAR-90's proposal. At the old default, 0.5, the model alone wakes 56 times an hour in the human's room and accepts 0.18 of the close words; at 0.98 it keeps 0.58 recall, accepts 0.09 of the close words and has no false wake on 0.16 h of room. At rest, a wake also needs the transcript to call Jarvis (JAR-95), which drops the close words a transcript tells apart. The model alone has not been measured on real speech at 0.98.
+- **The model alone, 0.98**: JAR-90's proposal. At the old default, 0.5, the model alone wakes 56 times an hour in the speaker's room and accepts 0.18 of the close words; at 0.98 it keeps 0.58 recall, accepts 0.09 of the close words and has no false wake on 0.16 h of room. At rest, a wake also needs the transcript to call Jarvis (JAR-95), which drops the close words a transcript tells apart. The model alone has not been measured on real speech at 0.98.
 - **Saved settings.** A config saved earlier keeps its `wakeThreshold`, now read on the new scale. Only a value the user changed is saved (ADR-0026), so a config that kept the default takes 50.
-- **The 20 steps per decade and both margins are proposed**, in docs/rules/numbers.md's table, to be confirmed by the human.
+- **The 20 steps per decade and both margins are proposed**, in docs/rules/numbers.md's table, to be confirmed by the maintainers.
 
 **The app's chain on the held-out takes (JAR-130).** `jarvis-bench chain takes` streams each held-out take of `takes.jsonl` through Jarvis's `OpenWakeWord`, as `verifier.evaluate` does in Python, with or without `--wake-verifier`. On the takes cut here (above), with essai2's two models, it gives the Python figures exactly:
 
@@ -242,7 +242,7 @@ ORT_DYLIB_PATH=<libonnxruntime.so> jarvis-bench chain takes --takes <data>/perso
 
 ## The synthetic set on the tower's GPU (JAR-124)
 
-On the reference machine a synthesis takes 2 to 7 s under load: 20,000 clips would take a night. The human's tower runs the same scripts on its NVIDIA GPU, in one command (`scripts/wakeword/LISEZMOI-TOUR.md`, in French for the human):
+On the reference machine a synthesis takes 2 to 7 s under load: 20,000 clips would take a night. The tower runs the same scripts on its NVIDIA GPU, in one command (`scripts/wakeword/LISEZMOI-TOUR.md`, in French):
 
 ```sh
 bash scripts/wakeword/tower.sh                                        # Linux
@@ -261,11 +261,11 @@ powershell -ExecutionPolicy Bypass -File scripts\wakeword\tower.ps1   # Windows
 - **Models**: `models.lock`'s voices, `jarvis-wakeword-features`, Parakeet and Silero VAD v6 (for `build`; `--install-only` installs the models and stops, for a tower that only trains), plus VITS LJSpeech and the bench's three Pocket TTS references, pinned in `tower.py` with SHA-256 (the references are byte for byte the bench's files, at `kyutai/tts-voices` commit `323332d`).
 - **Trial here** (CPU, 20 + 20 clips, `--provider cpu`): see Measures.
 
-## Questions settled in JAR-90
+## The first generation's test split
 
-- **openWakeWord's own feature models**: rebuilt from Google's Apache-2.0 `speech_embedding` weights and torchaudio (BSD-2-Clause), decided by the human ([ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md)).
-- **ONNX Runtime from Rust**: `ort` `=2.0.0-rc.15`, an exception to ADR-0008 ([ADR-0040](../decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md)).
-- **First generation's test split**: the 2,000 + 2,000 clips of 2026-12-06 were rendered before the review moved the held-out Pocket TTS references to LibriSpeech speakers only, so a few FLEURS references are in `test`: two FLEURS files may be one person, and the test recall may be slightly optimistic.
+openWakeWord's feature models and the ONNX Runtime used from Rust are decided by [ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md) and [ADR-0040](../decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md).
+
+- **Test split**: the 2,000 + 2,000 clips of 2026-12-06 were rendered before the review moved the held-out Pocket TTS references to LibriSpeech speakers only, so a few FLEURS references are in `test`: two FLEURS files may be one person, and the test recall may be slightly optimistic.
 
 ## Measures
 
@@ -281,7 +281,7 @@ i5-3470, 4 cores without AVX2, shared with other workers: the load average was 1
 | Mel spectrogram + embeddings (onnxruntime 1.32) | 63.6 to 65.4 ms |
 | Background audio, as a stream | 171 CPU s per audio hour (19 windows of 2 s per CPU second) |
 
-The reverberation was a direct convolution first: up to 1.1 s for one clip, more than the features; `scipy.signal.oaconvolve` brought it to a few ms (found by `/simplify`).
+The reverberation was a direct convolution first: up to 1.1 s for one clip, more than the features; `scipy.signal.oaconvolve` brought it to a few ms.
 
 ### Estimate of a full training on CPU (JAR-90)
 

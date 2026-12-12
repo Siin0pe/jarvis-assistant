@@ -1,27 +1,21 @@
 # Pocket TTS for Jarvis's voices (JAR-123)
 
-On 6 December 2026 the human listened to the voices measured by JAR-86 and JAR-123 and rejected Coqui VITS CSS10, Supertonic 3 and Kokoro. He chose Kyutai's Pocket TTS, as Kyutai publishes it:
+The voices measured here are Kyutai's Pocket TTS as Kyutai publishes it: model `french` with the predefined voice `estelle`, model `english` with `azelma` (the voice whose pitch is closest to estelle's, 219 Hz against 229 Hz), in int8 (`quantize=True`) and fp32. The choice of these voices, and the measures that led to it, are [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md).
 
-- French: model `french`, predefined voice `estelle`.
-- English: model `english`, predefined voice `azelma`, the voice whose pitch is closest to estelle's (219 Hz against 229 Hz).
-- int8 (`quantize=True`).
-
-His measures on his tower (Ryzen 5 5500X3D, 4 threads): WER 3.1 % in int8 against 4.7 % in fp32 (Parakeet, 12 sentences × 2), real-time factor about 0.27.
-
-This note reads the sources, looks for a way to run it from Rust without Python, and measures it on the reference machine. [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md) records the decision.
+This note reads the sources, looks for a way to run the model from Rust without Python, and measures it on the reference machine.
 
 ## Sources and licenses
 
 | Part | License | Source |
 |---|---|---|
-| Code (`kyutai-labs/pocket-tts`, Python package and its Rust port) | MIT ✅ | [LICENSE](https://github.com/kyutai-labs/pocket-tts/blob/main/LICENSE) |
-| Weights of `french`, `english` and the other languages | CC-BY-4.0 ✅ | [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) (not gated) |
-| Voice `estelle` | CC0 ✅: Kyutai's own recording `unmute-prod-website/developpeuse-3.wav` | [kyutai/tts-voices README](https://huggingface.co/kyutai/tts-voices/blob/main/README.md), section « unmute-prod-website »: « The others are our own recordings and you may use them as CC0 » |
+| Code (`kyutai-labs/pocket-tts`, Python package and its Rust port) | MIT | [LICENSE](https://github.com/kyutai-labs/pocket-tts/blob/main/LICENSE) |
+| Weights of `french`, `english` and the other languages | CC-BY-4.0 | [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) (not gated) |
+| Voice `estelle` | CC0: Kyutai's own recording `unmute-prod-website/developpeuse-3.wav` | [kyutai/tts-voices README](https://huggingface.co/kyutai/tts-voices/blob/main/README.md), section « unmute-prod-website »: « The others are our own recordings and you may use them as CC0 » |
 | Voice `azelma` | CC BY 4.0: VCTK speaker p303 (`vctk/p303_023_enhanced.wav`) | VCTK corpus, CSTR, University of Edinburgh |
 
 - **Voice cloning is gated.** `kyutai/pocket-tts` holds the weights that can clone a voice from a recording. Its terms must be accepted on Hugging Face, and they forbid « voice impersonation or cloning without explicit and lawful consent ». The repository without voice cloning carries the same CC-BY-4.0 weights and the same prohibited uses, without the gate. The package tries the gated weights first, then falls back to the open ones.
-- **Predefined voices need neither.** A predefined voice is a file, `languages/<language>/embeddings/<voice>.safetensors`. It holds the state of the language model's attention (its KV cache and offsets) after Kyutai read the voice's recording, so no recording is read again. ✅ (`get_predefined_voice`, `_import_model_state` in `pocket_tts/utils/utils.py` and `models/tts_model.py`). A state works only with the weights it was computed with.
-- **No phonemizer.** Text goes through a 4,000-token tokenizer (`tokenizer.json`, Hugging Face `tokenizers`), after a table replaces characters absent from training (quotes, « », `:` into `,`). Neither espeak-ng nor `piper-phonemize` is involved. ✅
+- **Predefined voices need neither.** A predefined voice is a file, `languages/<language>/embeddings/<voice>.safetensors`. It holds the state of the language model's attention (its KV cache and offsets) after Kyutai read the voice's recording, so no recording is read again (confirmed in `get_predefined_voice`, `_import_model_state` in `pocket_tts/utils/utils.py` and `models/tts_model.py`). A state works only with the weights it was computed with.
+- **No phonemizer.** Text goes through a 4,000-token tokenizer (`tokenizer.json`, Hugging Face `tokenizers`), after a table replaces characters absent from training (quotes, « », `:` into `,`). Neither espeak-ng nor `piper-phonemize` is involved (confirmed).
 
 ## The model
 
@@ -47,9 +41,9 @@ Read in `sherpa-onnx/csrc/offline-tts-pocket-impl.h` (v2.0.3, the version the wo
   - Community exports of French are `french_24l` (KevinAHM, stephvax, thewh1teagle).
   - [Alias-Alias/pocket-3-3-0-tts-onnx](https://huggingface.co/Alias-Alias/pocket-3-3-0-tts-onnx) has the 6-layer `french` in int8, but with weights older than Kyutai's French retraining of 1 October 2026, and its own voice format.
 
-To run the chosen voices through sherpa-onnx, the following would have to change:
+To run these voices through sherpa-onnx, the following would have to change:
 
-1. Export `french` and `english` (2026-10) to ONNX ourselves, with the start token, and publish the archive as a release asset.
+1. Export `french` and `english` (2026-10) to ONNX, with the start token, and publish the archive as a release asset.
 2. Patch sherpa-onnx's C++:
    - the language model takes a state as input, or the state after the voice is kept and copied for every sentence;
    - the start token is added;
@@ -113,11 +107,11 @@ For comparison, from ADR-0032 (JAR-86, at rest): Coqui VITS CSS10, French, 102/5
   - « courriel à Marc » heard « courrier à la marque ».
 
   English loses one word in 205.
-- **int8 is slower on this machine.** Without AVX2, xn's int8 kernels lose to f32: the real-time factor goes from 1.11 to 1.51 at ambient load. int8 halves the memory (about 370 against 770 MiB) and does not change the WER. The human's tower has AVX2, where Kyutai measures int8 faster (PR #430: 8.6 against 4.8 times real time on its machine).
+- **int8 is slower on this machine.** Without AVX2, xn's int8 kernels lose to f32: the real-time factor goes from 1.11 to 1.51 at ambient load. int8 halves the memory (about 370 against 770 MiB) and does not change the WER. On a processor with AVX2, Kyutai measures int8 faster (PR #430: 8.6 against 4.8 times real time on its machine).
 - **French is near real time, not under it.**
   - At ambient load: fp32 has a real-time factor of 1.11. The first sound is quick (316 ms median), but a long sentence then has gaps: the speaker waits for frames.
   - Under load, with the voice above it: fp32 holds 407/613 ms and a factor of 1.25.
-  - The tower's 0.27 says a modern CPU has four times the margin (estimate, per the decision of 2026-12-06 that the i5 is the floor, not a judge of latency).
+  - A modern CPU measured a real-time factor of about 0.27, four times the margin (ADR-0042; the i5 is the floor Jarvis must run on, not a judge of latency).
 - **The Rust port beats the official Python package** at the same load: 1.11 against 1.23, with a quicker first sound.
 - **English runs faster than French** in fp32 (0.87 against 1.11), with a model of the same size: under real time at ambient load.
 
@@ -131,11 +125,6 @@ Its timings are not a measure: other builds held the machine at a load average o
 
 Through the queue, a sentence is spoken once it is wholly generated: the `TtsEngine` port takes a whole sentence. The frame-by-frame streaming above would need a port that streams.
 
-## What Jarvis needs next
+## What follows
 
-- **An engine `pocket` in `jarvis-voice`**, the ticket after JAR-123: an adapter of the `VoiceLoader` port over the vendored code, as `jarvis-bench`'s `kyutai` module does. It then lists the Pocket voices first in `models.lock` and removes VITS from the voices.
-- **Until then**, `models.lock` lists the two Pocket voices after Coqui VITS:
-  - French keeps a voice the build runs;
-  - English gets « voice unavailable » at start (`VoiceSetupError::Engine`), as it got « no voice » before.
-- **int8 on machines with AVX2** needs a release built for `x86-64-v3`, since xn chooses its int8 kernels at compile time (ADR-0042, point 4): the default build hands over at launch to the v3 one on a processor that has that level's instructions (JAR-179), once the packaging builds it and puts it beside; the i5-3470, with AVX but no AVX2, keeps the default build and speaks in f32.
-- **`paste`** (RUSTSEC-2024-0436, unmaintained) came in through `pulp`, `xn-gemm` and `tokenizers`; no stable release of them drops it. The human refused an exception, so these crates are vendored with `pastey` instead (ADR-0042, `vendor/README.md`). Their copies go when upstream releases drop `paste`.
+The engine in `jarvis-voice`, int8 only where the processor has AVX2, and the vendored crates that replace `paste` are decided by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md).

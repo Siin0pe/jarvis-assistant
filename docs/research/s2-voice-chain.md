@@ -1,19 +1,12 @@
 # Spike S2: the voice chain on the reference machine (JAR-42)
 
-Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The models it proposes are fixed by [ADR-0034](../decisions/ADR-0034-voice-models.md), once the human accepts it.
+Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The decisions it led to are listed in [The chain measured](#the-chain-measured).
 
 The wake word and the end-to-end first word are not answered yet: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
 
-## Proposed chain
+## The chain measured
 
-| Stage | Model | Settings | Source |
-|---|---|---|---|
-| Speech detection | Silero VAD v6.3 (MIT) | threshold 0.5, `min_speech` 250 ms, `min_silence` 500 ms, `max_speech` 20 s, 1 thread, `pre_speech` 1.2 s | [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), accepted |
-| Wake word | not chosen | openWakeWord stays the spec's model until JAR-91 measures it against sherpa-onnx's `KeywordSpotter` and continuous transcription | JAR-91 |
-| Speech recognition | Nemotron 3.5 ASR Streaming, 1.12 s chunks, int8 (OpenMDW-1.1), one model for French and English | 3 threads, end of utterance after 800 ms of silence (`end_silence`), 2.4 s without text (`silence_without_text`), 20 s at most (`max_utterance`), 1 s of audio replayed after an end with text and 1 s after an end without; language found in the text | [stt-bench.md](stt-bench.md), proposed by [ADR-0034](../decisions/ADR-0034-voice-models.md) |
-| Speech synthesis, French | Coqui VITS CSS10 (weights BSD-3-Clause) | 2 threads, `min_sentence_chars` 0 | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), proposed |
-| Speech synthesis, English | **the human's decision**: see [the English voice](#the-english-voice) | | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) |
-| All voice threads | above the other applications | capture, detection, recognition, synthesis and playback | required by JAR-85 and JAR-86 |
+The models this spike measured are now decided: speech detection by [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), speech recognition and the voice threads' priority by [ADR-0034](../decisions/ADR-0034-voice-models.md), the voices by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md) (which replaces the French voice measured here, Coqui VITS CSS10). The wake word and its training data are in [wakeword-data.md](wakeword-data.md).
 
 Every stage measured runs through sherpa-onnx 2.0.3 (openWakeWord, if JAR-91 keeps it, runs through `ort`), linked statically ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
 
@@ -121,13 +114,13 @@ Each lead is for JAR-96 (the recognition wiring) to measure; none is decided her
 2. **End the utterance on the detector, and flush the last chunk** (estimated, not measured). Silero v6 reports the end of speech 0.6 s after it (median), sooner than the transducer's endpoint. Telling the stream its input is finished (`OnlineStream::input_finished` in sherpa-onnx 2.0.3's Rust API), after some silence as tail padding, decodes the last partial chunk at once instead of waiting for it to fill; a finished stream takes no more audio, so the next utterance opens a new one, and the left context the replay gives must then be fed again: one 1.12 s chunk costs about 0.8 s of compute at RTF 0.71. Estimated final text: about 1.4 s median at rest, a gain of about 0.6 s, to be measured with the cost of a padded chunk and under load (RTF 0.82 gives about 0.9 s per chunk, so about 1.5 s). **Its cost is lead 1's**: the detector ends speech after `min_silence`, 500 ms, the same pause that cut 25 of 54 meeting utterances with the transducer's 500 ms rule, so every hesitation of that length would end the request early. The detector's cuts at 500 ms are not summarized in vad-bench.md; a longer `min_silence` for this use takes back part of the gain (about 0.1 s per 100 ms).
 3. **Start the language model on a provisional text** (bounded by the numbers). When the detector reports the end, the orchestrator starts the turn on the partial text, and starts it again (or keeps it) once the final text arrives: if they are equal, the model's prompt processing and first tokens overlap the recognizer's last step. With 1.12 s chunks the last partial is only 0.2 s ahead of the final text (1.8 s against 2.0 s median), because the last words appear only when the last chunk is decoded: on its own this lead saves about 0.2 s plus whatever of the model's time overlaps. Combined with lead 2 the partial and the final text converge, and the saving can reach the model's time to its first sentence, at most the 0.8 s of the last decode. The cost is a wasted model start each time the final text differs, to count on JAR-76's commands.
 4. **Smaller chunks** (measured, not viable here). Nemotron 560 ms gives the last partial at 1.2 s and the final text at 1.9 s at rest (3 threads, no replay after silence), but falls behind under load (RTF 1.15 with the voice above). It may fit a newer target PC.
-5. **The reference machine** (a question for the human). The i5-3470 is a worst case; ENF-01 does not name a machine. Whether ENF-01 is judged on the reference machine or on a target PC changes what leads 1 to 4 must reach.
+5. **The reference machine** (an open question). The i5-3470 is a worst case; ENF-01 does not name a machine. Whether ENF-01 is judged on the reference machine or on a target PC changes what leads 1 to 4 must reach.
 
-Even with leads 1 to 3 together, the chain leaves about 0 to 0.2 s for the language model at the median on the reference machine. JAR-118 measures the real first word; if it misses ENF-01, the spec's number or its machine needs the human's decision.
+Even with leads 1 to 3 together, the chain leaves about 0 to 0.2 s for the language model at the median on the reference machine. JAR-118 measures the real first word; if it misses ENF-01, the maintainers decide between the spec's number and its machine.
 
 ## The English voice
 
-No English voice measured is fast, intelligible and free of a GPL phonemizer on this machine. The options, for the human to choose (ADR-0032 keeps it open):
+No English voice measured by this spike is fast, intelligible and free of a GPL phonemizer on this machine. The options it left open (ADR-0032):
 
 | Option | First sound, rest / voice above | WER | License | Cost |
 |---|---|---|---|---|
@@ -137,7 +130,7 @@ No English voice measured is fast, intelligible and free of a GPL phonemizer on 
 
 Supertonic at 2 or 4 steps is faster but loses half or a sixth of the words (WER 52 % and 11 to 17 %).
 
-On 6 December 2026 the human set Supertonic aside; JAR-123 found and measured another voice, Kokoro-7M-Distill with Misaki's lexicon (Apache-2.0, WER 0.5 %, first sound close to the French voice's): [english-voice.md](english-voice.md).
+Supertonic 3 was then set aside after listening. JAR-123 measured another voice, Kokoro-7M-Distill with Misaki's lexicon (Apache-2.0, WER 0.5 %, first sound close to the French voice's): [english-voice.md](english-voice.md). Jarvis speaks English with Kyutai's Pocket TTS ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)).
 
 ## Left out
 
@@ -147,7 +140,7 @@ On 6 December 2026 the human set Supertonic aside; JAR-123 found and measured an
 
 ## The chain at rest and the voice stop (JAR-87, measured 6 December 2026)
 
-Measured by JAR-87 on the reference machine, after this report was first written: questions 4 and 5 of JAR-42, on a prototype that links capture, speech detection, the wake word and playback (`jarvis-bench chain`). Per the human's decision of 6 December 2026, Jarvis must work on the i5-3470 but is judged on larger machines: the numbers below are **estimates on the reference machine**, never a verdict on ENF-02 or §6.1.
+Measured by JAR-87 on the reference machine, after this report was first written: questions 4 and 5 of JAR-42, on a prototype that links capture, speech detection, the wake word and playback (`jarvis-bench chain`). Jarvis must work on the i5-3470 but is judged on larger machines ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)): the numbers below are **estimates on the reference machine**, never a verdict on ENF-02 or §6.1.
 
 ### Method
 
@@ -189,7 +182,7 @@ The same bench, 6 December 2026, with Jarvis's wake word: `WakeListener` running
 | Meeting speech, 3 min | 5.66 % / 12.4 % | 1.42 % | 0.10 % | 1.60 % | 4.07 % | 36 / 5 |
 | Keyboard noise, 3 min | 1.83 % / 3.1 % | 0.46 % | 0.10 % | 1.49 % | 0 | 0 / 0 |
 
-An estimate on the reference machine, as above. Without speech the chain costs the detector's share; on continuous meeting speech the wake word adds about 4 % of one core. The 5 wakes on 3 min of meeting are the test classifier's false wakes, in line with its rate; the classifier trained on the human's machine replaces it.
+An estimate on the reference machine, as above. Without speech the chain costs the detector's share; on continuous meeting speech the wake word adds about 4 % of one core. The 5 wakes on 3 min of meeting are the test classifier's false wakes, in line with its rate; the classifier trained for Jarvis by JAR-90 replaces it.
 
 ### The voice stop (§6.1)
 

@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins (`jarvis.files`, `jarvis.websearch`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.mail`, `jarvis.screen`…).
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped (JAR-7, JAR-173).
@@ -36,7 +36,7 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 
 ## How Jarvis finds a plugin
 
-[ADR-0060](../docs/decisions/ADR-0060-where-the-builds-plugins-are-read.md): a release reads `plugins/<folder>/` (the manifest and the skills) from the application's resources, and runs each server's program from the folder of Jarvis's executable. A plugin ships by adding both to the bundle (`bundle.resources`, `bundle.externalBin` in `tauri.conf.json`); none ships yet.
+[ADR-0060](../docs/decisions/ADR-0060-where-the-builds-plugins-are-read.md): a release reads `plugins/<folder>/` (the manifest and the skills) from the application's resources, and runs each server's program from the folder of Jarvis's executable. A plugin ships by adding both to the bundle (`bundle.resources`, `bundle.externalBin`); which plugins ship, and how the release adds them, is [ADR-0077](../docs/decisions/ADR-0077-plugins-shipped-and-installation-guarded.md).
 
 In a development build, try the test plugin with:
 

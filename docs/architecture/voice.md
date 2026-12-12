@@ -25,6 +25,6 @@ Sound levels for the orb are sent only while the HUD is visible.
 
 Constraints: no audio written to disk; everything on CPU; at rest only capture, VAD and wake word run; speech stops within 100 ms of `tts.stop()` or a barge-in.
 
-The S2 spike's summary is [research/s2-voice-chain.md](../research/s2-voice-chain.md) (JAR-88), and its models are listed in [research/voice.md](../research/voice.md#the-chain-after-s2) ([ADR-0034](../decisions/ADR-0034-voice-models.md), proposed).
+The S2 spike's summary is [research/s2-voice-chain.md](../research/s2-voice-chain.md) (JAR-88), and its models are listed in [research/voice.md](../research/voice.md#the-chain-after-s2) ([ADR-0034](../decisions/ADR-0034-voice-models.md)).
 The models are chosen on benches run by `jarvis-bench` on the reference machine, at rest and under `stress-ng --cpu 4` (JAR-42, JAR-83): the crate replays WAV files into an engine through its `Recognizer` port and measures it, speaks answers through the `Speaker` with a voice behind `TtsEngine` (JAR-86), reads a speech detection model through `jarvis-voice`'s `Vad` port (JAR-84), and runs capture, detection and wake word at rest and the voice stop as a prototype of the chain (JAR-87);
 it is a development tool, not part of the application.
