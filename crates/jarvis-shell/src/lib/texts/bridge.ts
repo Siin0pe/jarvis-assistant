@@ -1,6 +1,5 @@
-// The bridge's first journey (JAR-141): write, read the answer, interrupt,
-// answer the card, and why the core refused a request. Part of `texts`
-// (JAR-284).
+// The bridge's first journey: write, read the answer, interrupt,
+// answer the card, and why the core refused a request. Part of `texts`.
 
 export const journeyTexts = {
   title: "Parler à Jarvis",

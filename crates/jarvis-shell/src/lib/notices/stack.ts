@@ -1,4 +1,4 @@
-// How the core's notices pile up (JAR-148): a few at most, the newest by
+// How the core's notices pile up: a few at most, the newest by
 // the orb, the oldest of them folded to one line, and a count of those past
 // them. The core decides which notices are open (`notice`, `notice.closed`);
 // this only lays out the list it gave.

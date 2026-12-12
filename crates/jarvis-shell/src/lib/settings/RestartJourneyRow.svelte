@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Relancer l'accueil » (JAR-269, ADR-0072 point 6): `onboarding.restart`
+  // « Relancer l'accueil » (ADR-0072 point 6): `onboarding.restart`
   // only. The core opens the journey again and publishes `onboarding.state`;
   // the main window follows it. Nothing is written and the models already
   // installed stay, so the relaunch is held in memory until it ends.

@@ -1,6 +1,6 @@
 // The time an animation draws with, read from the store's clock (never from
 // a frame timestamp), so a demo capture at `&t=` shows the exact frame of
-// that instant (JAR-133). It moves only while an animation runs, at 30
+// that instant. It moves only while an animation runs, at 30
 // frames per second at most (§ 6.5), and not at all while the window is
 // hidden: the browser pauses `requestAnimationFrame` there.
 

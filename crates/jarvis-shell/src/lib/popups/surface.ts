@@ -1,5 +1,5 @@
-// The protocol's popup surfaces (JAR-169, ADR-0067) in the shapes the HUD's
-// components already draw (JAR-161 to JAR-163): typed text and numbers only,
+// The protocol's popup surfaces (ADR-0067) in the shapes the HUD's
+// components already draw: typed text and numbers only,
 // never HTML. Two shapes differ on purpose, and are mapped here: an answer's
 // parts are untagged, and a file change carries its status, with the instant
 // an undo finished.

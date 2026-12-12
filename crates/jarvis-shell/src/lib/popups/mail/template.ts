@@ -1,6 +1,6 @@
-// The e-mail template surface's data (JAR-163), as the `mail_template`
-// surface the core sends (JAR-169, ADR-0067): text only, never HTML. The
-// plugin (jarvis.mail, JAR-30) writes the template and names the fields left
+// The e-mail template surface's data, as the `mail_template`
+// surface the core sends (ADR-0067): text only, never HTML. The
+// plugin (jarvis.mail) writes the template and names the fields left
 // to complete; the HUD shows it and puts what the user types where each field
 // goes. The protocol's type is mapped by `surface.ts`; the HUD adds the `id`
 // its list keys on, which is the template's name.

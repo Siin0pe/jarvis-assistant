@@ -40,7 +40,7 @@ type Payload<T extends Event["type"]> = Omit<Extract<Event, { type: T }>, "type"
 /** The last `telemetry.tick`. */
 export type Telemetry = Payload<"telemetry.tick">;
 
-/** The span the indicators' curves draw (JAR-195), in milliseconds. */
+/** The span the indicators' curves draw, in milliseconds. */
 export const HISTORY_MS = 60_000;
 
 /** What the curves draw of one tick, at its `tsMs`. */
@@ -55,7 +55,7 @@ export interface ToolStep {
   id: ToolCallId;
   /** What it does, in the user's words. */
   summary: string;
-  /** The tool's label, in each language, when it declares one (JAR-238). */
+  /** The tool's label, in each language, when it declares one. */
   label?: ToolLabel;
   /** The call once it runs; `null` while it is only planned. */
   call: ToolCall | null;
@@ -118,7 +118,7 @@ export interface TurnView {
 }
 
 /**
- * A popup a plugin showed (JAR-22, ADR-0067): its typed surface, the
+ * A popup a plugin showed (ADR-0067): its typed surface, the
  * privacy note the HUD words, and when the core opened and closed it.
  */
 export interface PopupView {
@@ -157,14 +157,14 @@ export interface HudState {
   seq: number | null;
   /** Events missed: the sum of the gaps between `seq` values, and the events a snapshot replaced. */
   lostEvents: number;
-  /** The last snapshot that replaced lost events (JAR-137); `null` while none was lost. */
+  /** The last snapshot that replaced lost events; `null` while none was lost. */
   reloaded: { missed: number; atMs: number } | null;
   /** Listening state. */
   listen: Since<ListenState> | null;
   /**
    * The last wake (`listen.woke`): the wake word or the shortcut. Sent at
    * every wake, also in a conversation already listening, so the orb and
-   * the core show at once that Jarvis heard its name (JAR-183).
+   * the core show at once that Jarvis heard its name.
    */
   woke: Since<WakeSource> | null;
   /** Whether Jarvis's voice plays. */
@@ -212,10 +212,10 @@ export interface HudState {
   view: Since<HudView> | null;
   /** Global shortcuts. */
   shortcuts: ShortcutStatus[] | null;
-  /** The models' installation, for the first start screen (JAR-37). */
+  /** The models' installation, for the first start screen. */
   models: ModelInstall | null;
   /**
-   * The first-launch journey (`onboarding.state`, JAR-263); `null` until the
+   * The first-launch journey (`onboarding.state`); `null` until the
    * core says where it stands.
    */
   onboarding: OnboardingState | null;

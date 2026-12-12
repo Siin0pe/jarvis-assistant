@@ -3,13 +3,13 @@
   // while the `profile_switch` stream of `jarvis-protocol` replays a switch
   // from the standard profile to the light one; commands are answered by
   // `demoSend`. `?demo=settings_missing` opens « Fonctions » with a core
-  // that lists none, `?demo=settings_theme` the light theme (JAR-154);
+  // that lists none, `?demo=settings_theme` the light theme;
   // `?demo=settings_voice` replays `voice_settings`, the voice column's
-  // settings changing (JAR-151). `?demo=settings_listening` opens « Écoute et
+  // settings changing. `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
-  // the session cannot have (JAR-152). A `stream` replays another fixture, and
+  // the session cannot have. A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
-  // refuses them. Dev only (JAR-150).
+  // refuses them. Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -33,7 +33,7 @@
     without?: Command["type"][];
     /**
      * A selector of a row to bring into view once the settings are drawn
-     * (`settings_restart`, JAR-269): the capture bench cannot scroll.
+     * (`settings_restart`): the capture bench cannot scroll.
      */
     scrollTo?: string | null;
   } = $props();
@@ -47,8 +47,7 @@
   let stop = () => {};
 
   // The mockup's Tuesday, 1 December 2026, 09:42: the memory's dates depend
-  // on the day the screen opened, never on the machine running the capture
-  // (JAR-247).
+  // on the day the screen opened, never on the machine running the capture.
   const MOCKUP_TIME = new Date(2026, 11, 1, 9, 42).getTime();
   const clock: Clock = { now: () => MOCKUP_TIME };
 
@@ -66,7 +65,7 @@
 
   onDestroy(() => stop());
 
-  // The row a demo asks for, once the page has drawn it (JAR-269). The
+  // The row a demo asks for, once the page has drawn it. The
   // section's rows load after the store (the plugins' list), so the row
   // moves down as they arrive: the loop scrolls again until it stays in
   // view, and gives up after 2 s.

@@ -51,7 +51,7 @@ describe("the approval card", () => {
     expect(find(root, ".folder").textContent).toContain("C:\\Users\\me\\projets\\api");
   });
 
-  it("opens at once when the core asks for less motion (JAR-246)", async () => {
+  it("opens at once when the core asks for less motion", async () => {
     const { store, advance } = await replayed("permission_command", 1_000);
     store.state.settings = settings({ reducedMotion: true });
     const root = render(Approval, { store, send: sender().send });
@@ -161,7 +161,7 @@ describe("the approval card", () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
-  it("leaves the focus where the user moved it while the card was open (JAR-246)", async () => {
+  it("leaves the focus where the user moved it while the card was open", async () => {
     const { store, advance } = await replayed("permission_command", 1_000);
     const root = render(Approval, { store, send: sender().send });
     advance(3_000);

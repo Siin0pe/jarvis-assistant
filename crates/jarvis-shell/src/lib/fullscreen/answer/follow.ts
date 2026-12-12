@@ -1,4 +1,4 @@
-// The answer follows its last word (JAR-237): as words arrive, its box
+// The answer follows its last word: as words arrive, its box
 // scrolls so the last line sits at the bottom of what is visible. A scroll
 // up by the user suspends that until they come back to the bottom. Only a
 // move up counts: the box's own scrolling goes down, smooth and so seen in

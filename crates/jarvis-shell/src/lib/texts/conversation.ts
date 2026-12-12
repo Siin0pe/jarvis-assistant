@@ -1,5 +1,5 @@
 // What a conversation shows: the approval card, the answer, the keyboard
-// entry, and the popups a plugin shows. Part of `texts` (JAR-284).
+// entry, and the popups a plugin shows. Part of `texts`.
 
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
@@ -76,10 +76,10 @@ export const conversation = {
       noLink: "adresse non ouvrable",
       /** The answer cites a source the list does not have. */
       unknownCite: (number: number) => `Source ${number} introuvable`,
-      /** JAR-169's `only_query_sent`. */
+      /** What leaves the computer for a web search: the query only. */
       privacy: PRIVACY.only_query_sent,
     },
-    /** « Regarder l'écran » (`PopupEcran`, JAR-162). */
+    /** « Regarder l'écran » (`PopupEcran`). */
     screen: {
       /** The card's heading before the plugin sends the question. */
       title: "Regard sur l'écran",
@@ -99,7 +99,7 @@ export const conversation = {
       save: "Enregistrer l'image",
       lookElsewhere: "Regarder ailleurs",
     },
-    /** « Fichier modifié » (`PopupFichier`, JAR-162). */
+    /** « Fichier modifié » (`PopupFichier`). */
     file: {
       title: (file: string) => `Jarvis a modifié ${file}`,
       /** Where and when: « Dans ~/projets/api, il y a quelques secondes ». */
@@ -126,7 +126,7 @@ export const conversation = {
       open: "Ouvrir le fichier",
       privacy: PRIVACY.kept_undoable,
     },
-    /** The e-mail template surface (JAR-163). */
+    /** The e-mail template surface. */
     mail: {
       title: "Modèles d'e-mails",
       list: "Modèles",
@@ -148,7 +148,7 @@ export const conversation = {
       copied: "Texte copié.",
       copyFailed: "Le texte n'a pas pu être copié.",
     },
-    /** The Office surfaces (JAR-163). */
+    /** The Office surfaces. */
     office: {
       changes: (count: number, document: string) =>
         `${count} modification${count > 1 ? "s" : ""} dans ${document}`,

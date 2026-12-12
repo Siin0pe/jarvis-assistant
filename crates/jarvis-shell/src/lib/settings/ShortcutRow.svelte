@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One listening command (JAR-152, mockup `EcouteMemoire`): what saying it
+  // One listening command (mockup `EcouteMemoire`): what saying it
   // does, its keys, and « Modifier », which records the next keys pressed.
   // The row holds no rule: it hands the keys to `onkeys` and shows what
   // the core answered.

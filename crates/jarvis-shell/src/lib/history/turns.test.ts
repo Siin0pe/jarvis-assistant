@@ -44,7 +44,7 @@ describe("actionsOf", () => {
       ["Faire d", "notDone"],
       ["Faire e", "pending"],
       // The result says it, whatever the call's decision: the core keeps a
-      // refused call in its turn (JAR-216).
+      // refused call in its turn.
       ["Faire f", "refused"],
     ]);
   });

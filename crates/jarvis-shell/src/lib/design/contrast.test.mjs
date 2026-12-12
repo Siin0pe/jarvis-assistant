@@ -1,4 +1,4 @@
-// Checks the text colors and the full screen's corner icons (JAR-194) of both
+// Checks the text colors and the full screen's corner icons of both
 // themes of tokens.css against WCAG 2.2's contrast minimum (1.4.3, 4.5:1 for
 // normal text; 1.4.11, 3:1 for an icon at rest; ENF-07), on every surface.
 // Run: node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs
@@ -64,7 +64,7 @@ const THEMES = {
   light: '[data-theme="light"]',
 };
 
-/** The accent's opacity for the full screen's corner actions at rest (JAR-194). */
+/** The accent's opacity for the full screen's corner actions at rest. */
 const iconRest = /--icon-rest-alpha:\s*([0-9.]+)\s*;/.exec(css);
 
 for (const [theme, selector] of Object.entries(THEMES)) {

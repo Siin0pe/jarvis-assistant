@@ -1,4 +1,4 @@
-// What « Fonctions » reads from a plugin's manifest and state (JAR-154).
+// What « Fonctions » reads from a plugin's manifest and state.
 import { describe, expect, it } from "vitest";
 import type { PluginMeta } from "../protocol/PluginMeta";
 import { isOn, pluginRefusal, reach, stateLine } from "./functions";

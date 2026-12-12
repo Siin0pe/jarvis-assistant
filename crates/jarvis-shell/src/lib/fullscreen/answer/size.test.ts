@@ -1,4 +1,4 @@
-// How large the full screen writes an answer (JAR-185).
+// How large the full screen writes an answer.
 import { describe, expect, it } from "vitest";
 import { addDelta, emptyAnswer } from "../../stores/answer";
 import { ANSWER_LINES, FULL_SIZE_CHARS, answerSize } from "./size";
@@ -19,7 +19,7 @@ describe("answerSize", () => {
     expect(answerSize(words("a".repeat(FULL_SIZE_CHARS)))).toBe("full");
     const line = FULL_SIZE_CHARS / ANSWER_LINES;
     expect(answerSize(words(`${"a".repeat(line - 1)} ${"b".repeat(FULL_SIZE_CHARS - line)}`))).toBe("full");
-    // An answer of two and a half lines, which the mockup's box cut.
+    // An answer of two and a half lines keeps the full size.
     expect(answerSize(words(Array.from({ length: 40 }, () => "mot").join(" ")))).toBe("full");
   });
 

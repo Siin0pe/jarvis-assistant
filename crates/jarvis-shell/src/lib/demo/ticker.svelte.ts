@@ -1,4 +1,4 @@
-// The time a popup demo draws at (JAR-163): stopped at `&t=`, the demo
+// The time a popup demo draws at: stopped at `&t=`, the demo
 // clock's instant, for the capture bench; running, the clock read at 30
 // frames a second at most (§ 6.5), only while something moves, so a demo at
 // rest draws nothing. Dev only.

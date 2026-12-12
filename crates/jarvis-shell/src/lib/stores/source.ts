@@ -1,5 +1,4 @@
-// Where the store's events come from: the core through Tauri (JAR-17,
-// JAR-137) or a demo replay (`?demo=`, dev only). Only the source changes.
+// Where the store's events come from: the core through Tauri or a demo replay (`?demo=`, dev only). Only the source changes.
 
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { Feed } from "../protocol/Feed";
@@ -7,7 +6,7 @@ import type { Feed } from "../protocol/Feed";
 /** Receives each event, in order. */
 export type EventSink = (envelope: EventEnvelope) => void;
 
-/** The core's state, to rebuild the store's from (JAR-137). */
+/** The core's state, to rebuild the store's from. */
 export type Snapshot = Extract<Feed, { kind: "snapshot" }>;
 
 /** Receives a snapshot: when the stream starts, and after it fell behind. */

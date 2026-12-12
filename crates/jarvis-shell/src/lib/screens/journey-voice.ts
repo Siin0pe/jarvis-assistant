@@ -1,4 +1,4 @@
-// The « Langue et voix » step's view logic (JAR-266, ADR-0072): the languages
+// The « Langue et voix » step's view logic (ADR-0072): the languages
 // the journey offers, the voices `models.lock` lists for the chosen one, the
 // voice the core speaks it with, and the settings change each choice sends.
 // Pure: the step only renders these (ADR-0005).

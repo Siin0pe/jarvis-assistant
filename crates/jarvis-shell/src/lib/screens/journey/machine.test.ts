@@ -1,4 +1,4 @@
-// The machine step's view (JAR-264): what the core found of the card, its
+// The machine step's view: what the core found of the card, its
 // memory and the driver, never guessed by the HUD, and what to do when one of
 // them is not enough.
 import { describe, expect, it } from "vitest";

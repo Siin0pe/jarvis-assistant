@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The plugin popups (JAR-22, ADR-0067): each surface of the protocol drawn
+// The plugin popups (ADR-0067): each surface of the protocol drawn
 // from the stream the core publishes, its privacy sentence from the HUD's
 // text module, its buttons sent as `tool.run`, and its close as
 // `popup.close`. The fixtures are the ones `jarvis-protocol` writes.

@@ -1,9 +1,9 @@
 <script lang="ts">
   // `?demo=popup_<surface>[&t=<ms>]`: the popup frame of one surface, as
-  // its mockup places it (JAR-160). Stopped at `&t=`, it opens at 0.3 s and
+  // its mockup places it. Stopped at `&t=`, it opens at 0.3 s and
   // closes at 3 s (`POPUP_TIMELINE`), so the bench draws both in one GIF;
   // running, it opens once and the close button or Escape closes it, and
-  // « Rouvrir » opens it again. The web search (JAR-161) shows its content
+  // « Rouvrir » opens it again. The web search shows its content
   // and follows a longer timeline (`WEB_TIMELINE`): stopped, it points at
   // each citation in turn before closing. Dev only.
   import { onDestroy } from "svelte";

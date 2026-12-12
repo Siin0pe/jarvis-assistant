@@ -1,4 +1,4 @@
-// The history's words, its days and its actions. Part of `texts` (JAR-284).
+// The history's words, its days and its actions. Part of `texts`.
 
 import type { SessionFailure } from "../history/session.svelte";
 import type { ActionOutcome, TurnEnd } from "./vocabulary";

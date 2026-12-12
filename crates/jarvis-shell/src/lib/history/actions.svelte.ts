@@ -1,8 +1,7 @@
-// What can be done to the conversation open in the history (JAR-157):
+// What can be done to the conversation open in the history:
 // continue it (`history.resume`) or delete it (`history.delete`), the
 // delete asked for again first. The core decides; this only sends the
-// command and says how it went. Export waits for the human's decision on
-// its format (JAR-157): its button stays off.
+// command and says how it went.
 
 import type { Send } from "../bridge/send";
 import type { SessionId } from "../protocol/SessionId";

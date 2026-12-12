@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The e-mail template surface (JAR-163): the templates, the text with its
+// The e-mail template surface: the templates, the text with its
 // fields highlighted, one input per field that fills the text, and the
 // actions, off when the plugin is not there to do them.
 import { flushSync } from "svelte";

@@ -1,8 +1,8 @@
 <script lang="ts">
   // HUD root. In the app, the window's label picks its root: the main
-  // window's screens or the reduced window's orb (JAR-136). Each window's
-  // store is fed by the core through its own feed from the shell (JAR-137,
-  // JAR-182), which brings the core's `ui.show`; in dev, `?demo=` (JAR-133) replaces
+  // window's screens or the reduced window's orb. Each window's
+  // store is fed by the core through its own feed from the shell, which
+  // brings the core's `ui.show`; in dev, `?demo=` replaces
   // both windows.
   // A replay shows the full screen; `&state` shows the store as text.
   import { tick, type Component } from "svelte";
@@ -27,7 +27,7 @@
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
   const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
-  // Once the windows have moved, the shell looks at them again (JAR-187).
+  // Once the windows have moved, the shell looks at them again.
   const windows = tauriWindowSwitch(() => visibility.report());
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
@@ -63,7 +63,7 @@
     // Each window follows the core's events, through the shell: the shell
     // keeps one feed per window (`feed.rs`). The store exists from the
     // start, so the orb moves from the window's first frame, at rest until
-    // the core's snapshot says otherwise (JAR-182).
+    // the core's snapshot says otherwise.
     const clock = new CoreClock();
     const store = new HudStore(clock);
     live = store;
@@ -86,7 +86,7 @@
       if (started.kind === "replay") stop = started.stop;
       if (closed) return stop();
       view = started.kind === "page" ? started : { kind: "replay", store: started.store, props: started.props, Screen };
-      // The capture bench (JAR-134) waits for this before it captures.
+      // The capture bench waits for this before it captures.
       await tick();
       document.documentElement.dataset.demo = "ready";
     })().catch((e: unknown) => {

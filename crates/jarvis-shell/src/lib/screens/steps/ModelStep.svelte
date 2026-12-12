@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Le modèle » (JAR-265, ADR-0072): the catalogue as one clear list, the
+  // « Le modèle » (ADR-0072): the catalogue as one clear list, the
   // card's proposed model preselected and marked, a model larger than the
   // card shown with the reason it does not fit, and « Utiliser ton propre
   // modèle » for a GGUF file on the user's disk. The step decides no rule:

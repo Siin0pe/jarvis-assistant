@@ -1,5 +1,5 @@
-// What the model section shows, read from the core's answers and events
-// (JAR-150). Pure: the section only renders these.
+// What the model section shows, read from the core's answers and events.
+// Pure: the section only renders these.
 
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelHealth } from "../protocol/ModelHealth";
@@ -25,7 +25,7 @@ function modelName(file: string): string {
  * when it is not the kind's, then the model it runs and the kind's help.
  */
 export function profileCard(profile: ModelProfile): ProfileCard {
-  // A GGUF file the user brought (JAR-265): its own name, not a kind.
+  // A GGUF file the user brought: its own name, not a kind.
   if (profile.modelPath !== undefined) {
     return {
       value: profile.name,

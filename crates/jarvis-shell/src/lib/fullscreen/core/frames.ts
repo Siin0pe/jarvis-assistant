@@ -1,11 +1,11 @@
 // The loop that draws the central core and the orb: 30 frames a second, the
-// most §6.5 allows, in every state that moves (JAR-226: 10 a second at rest
-// looked choppy), none while the window is hidden. Each frame reads the
+// most §6.5 allows, in every state that moves, so the slow rings at rest
+// turn smoothly; none while the window is hidden. Each frame reads the
 // store's clock, never a frame timestamp, so a demo stopped at `&t=` draws
 // the same frame.
 //
 // Frames are drawn on the screen's repaints (`requestAnimationFrame`), on
-// an even cadence (JAR-193): the next frame is due one interval after the
+// an even cadence: the next frame is due one interval after the
 // previous one was *due*, not after it was drawn, and it is drawn on the
 // first repaint within half a repaint of that time, so frames never fall
 // two then three repaints apart (stutter). Between two frames far apart (a

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The journey's sixth step (JAR-268, ADR-0072): the progress screen of the
-  // first launch (JAR-158) inside the frame. It draws the same
+  // The journey's sixth step (ADR-0072): the progress screen of the
+  // first launch inside the frame. It draws the same
   // `ModelProgress` block as `Onboarding.svelte`, so the rows, the pause, the
   // resume and a failed row's retry cannot drift from that screen; the frame's
   // « Suivant » waits for `models.state`'s `ready`, and the core verifies each

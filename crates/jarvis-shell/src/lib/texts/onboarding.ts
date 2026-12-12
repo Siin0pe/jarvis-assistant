@@ -1,4 +1,4 @@
-// The first-launch journey's texts (JAR-263, JAR-264, JAR-269; ADR-0072): the
+// The first-launch journey's texts (ADR-0072): the
 // seven steps' names, a short lead where one is needed, the welcome step's
 // line and what goes online, the machine step's facts and
 // advice, the ready step's shortcuts and example, and the frame's way
@@ -37,7 +37,7 @@ export const onboardingTexts = {
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
   /**
-   * The welcome step (JAR-264): what Jarvis does in one line, and
+   * The welcome step: what Jarvis does in one line, and
    * what goes online. The second line is the privacy page's own lead, so
    * the list of online rights is written once: the update is checked at
    * each start and every 6 hours by default, without the user opening
@@ -47,7 +47,7 @@ export const onboardingTexts = {
     what: "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
     privacy: privacyTexts.outLead,
   },
-  /** The machine step, drawn from `OnboardingState.machine`, never guessed (JAR-264). */
+  /** The machine step, drawn from `OnboardingState.machine`, never guessed. */
   machine: {
     reading: "Lecture de ta machine…",
     /** A value the driver did not give: shown, never replaced by a zero. */
@@ -72,7 +72,7 @@ export const onboardingTexts = {
   next: "Suivant",
   /**
    * The microphone step may be passed (ADR-0072 point 2): its primary
-   * button says so until Jarvis heard its name (JAR-267).
+   * button says so until Jarvis heard its name.
    */
   pass: "Passer",
   /** The last step ends the journey (`onboarding.finish`). */
@@ -87,7 +87,7 @@ export const onboardingTexts = {
   /** The preselected profile could not be written when the model step was left. */
   profileRefused: "Jarvis n'a pas pu enregistrer le modèle présélectionné.",
   /**
-   * « Le modèle » (JAR-265): the catalogue as a list, the model the card
+   * « Le modèle »: the catalogue as a list, the model the card
    * proposes, and the user's own GGUF file. The core decides what fits;
    * the step only shows it and reports the choice.
    */
@@ -133,7 +133,7 @@ export const onboardingTexts = {
     refused: "Jarvis n'a pas pu choisir ce modèle pour le moment.",
   },
   /**
-   * The « Langue et voix » step (JAR-266): the language of the voice and of
+   * The « Langue et voix » step: the language of the voice and of
    * the answers, the voice of that language among `models.lock`'s, and the
    * test listen.
    */
@@ -183,7 +183,7 @@ export const onboardingTexts = {
     /** « 7,4 Go sur 11,6 Go »; each size already carries its unit. */
     size: (done: string, total: string) => `${done} sur ${total}`,
   },
-  /** The microphone and wake-word step (JAR-267). */
+  /** The microphone and wake-word step. */
   microphone: {
     /** The microphone list's label. */
     choose: "Ton micro",
@@ -193,7 +193,7 @@ export const onboardingTexts = {
     waiting: "Dis « Jarvis ».",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
-    /** Nothing was heard within the step's wait (JAR-267's 8 s). */
+    /** Nothing was heard within the step's wait (`WAKE_WAIT_MS`). */
     timeout: "Rien entendu. Vérifie le micro choisi, puis réessaie.",
     retry: "Réessayer",
     /** `audio.devices` listed nothing. */
@@ -204,7 +204,7 @@ export const onboardingTexts = {
     settingsFailed: "Le micro choisi n'a pas pu être lu.",
     loading: "Lecture du micro…",
   },
-  /** The last step: the user's own shortcuts, an example, the end (JAR-269). */
+  /** The last step: the user's own shortcuts, an example, the end. */
   ready: {
     /** Above the shortcuts, each with the keys the core reports. */
     shortcuts: "Tes raccourcis",

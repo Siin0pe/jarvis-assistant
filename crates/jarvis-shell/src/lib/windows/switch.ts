@@ -1,7 +1,7 @@
-// Switching between the main window and the reduced one (JAR-136): the
+// Switching between the main window and the reduced one: the
 // orb's window shows before the main one hides, so the HUD never vanishes
-// in between. The main window comes back full screen (JAR-181), as it
-// opens, from the task bar if it was minimized (JAR-187). Through Tauri's
+// in between. The main window comes back full screen, as it
+// opens, from the task bar if it was minimized. Through Tauri's
 // window API, with exactly the permissions of `capabilities/`
 // (`get-all-windows`, `show`, `hide`, `unminimize`, `set-focus`,
 // `set-simple-fullscreen`).
@@ -47,7 +47,7 @@ export interface Windows {
 /**
  * A switch over `windows`. `moved` is called once a switch is over, failed or
  * not: no event tells the shell a window was shown or hidden, so the page
- * reports again and the shell looks at both (JAR-187).
+ * reports again and the shell looks at both.
  */
 export function windowSwitch(windows: Windows, moved: () => void = () => {}): WindowSwitch {
   const get = async (label: string): Promise<WindowHandle> => {

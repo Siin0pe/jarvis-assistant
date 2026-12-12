@@ -119,7 +119,7 @@ describe("NoticeStack", () => {
     button.click();
     flushSync();
     // The button waits with `aria-disabled`, never `disabled`: a button
-    // disabled as it is pressed throws its focus to `<body>` (JAR-162).
+    // disabled as it is pressed throws its focus to `<body>`.
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(false);
     find(root, ".actions button").click();

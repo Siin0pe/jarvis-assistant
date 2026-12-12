@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Autorisations » against a fake core (JAR-155): a rule taken off, a
+// « Autorisations » against a fake core: a rule taken off, a
 // folder forbidden, each sent whole on the core's revision; a conflict, a
 // refusal, and validation turned off only once confirmed.
 import { flushSync } from "svelte";

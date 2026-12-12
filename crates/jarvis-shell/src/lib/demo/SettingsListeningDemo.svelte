@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=settings_listening`: « Écoute et mémoire » at rest, its commands
-  // answered by `demoSend` (JAR-152).
+  // answered by `demoSend`.
   import SettingsDemo from "./SettingsDemo.svelte";
 </script>
 

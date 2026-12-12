@@ -52,7 +52,7 @@ describe("paint", () => {
     expect(calls.filter((c) => c.startsWith("moveTo"))).toHaveLength(1 + 180 + BAR_COUNT);
   });
 
-  it("draws a wake's ring last, from the centre's edge outwards, at its opacity (JAR-183)", () => {
+  it("draws a wake's ring last, from the centre's edge outwards, at its opacity", () => {
     const frame = frameOf(startMotion("listening", 0), "listening");
     const at = (spread: number, opacity: number) => {
       const { g, calls, alphas } = recorder();

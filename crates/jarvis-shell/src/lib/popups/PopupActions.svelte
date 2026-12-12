@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The buttons of a popup surface (JAR-22, ADR-0067): each is the plugin's
+  // The buttons of a popup surface (ADR-0067): each is the plugin's
   // tool, sent as `tool.run`, announced and validated like any call. A
   // button pressed keeps the focus and waits for the core's answer
   // (`aria-disabled`, not `disabled`); a refusal is said under them.

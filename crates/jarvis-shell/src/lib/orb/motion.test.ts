@@ -82,7 +82,7 @@ describe("the orb's frame", () => {
   });
 });
 
-describe("the orb's angles from frame to frame (JAR-182)", () => {
+describe("the orb's angles from frame to frame", () => {
   it("start where a capture at the same instant draws them", () => {
     const spin = startSpin(12_345, "thinking");
     const frame = frameAt(12_345, input("thinking"));
@@ -123,7 +123,7 @@ describe("the orb's angles from frame to frame (JAR-182)", () => {
   });
 });
 
-describe("the fade from one state to the next (JAR-182)", () => {
+describe("the fade from one state to the next", () => {
   const rest = frameAt(600, input("rest"));
   const listening = frameAt(600, input("listening", { level: 100 }));
 

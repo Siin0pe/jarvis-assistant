@@ -1,6 +1,6 @@
-// What the web search popup shows (JAR-161): the question, the answer with
+// What the web search popup shows: the question, the answer with
 // its numbered citations, and the sources. The core sends the `sources`
-// surface (`SourcesPopup`, JAR-169, ADR-0067); `surface.ts` maps its tagged
+// surface (`SourcesPopup`, ADR-0067); `surface.ts` maps its tagged
 // parts to the untagged runs drawn here. Text and numbers only, never HTML.
 
 import type { WebSource } from "../../protocol/WebSource";

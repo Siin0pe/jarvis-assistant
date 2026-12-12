@@ -1,4 +1,4 @@
-// The newer of two readings of the settings (JAR-150, JAR-152, JAR-247):
+// The newer of two readings of the settings:
 // an answer to `settings.get` and a `settings.changed` may come in either
 // order.
 import { describe, expect, it } from "vitest";

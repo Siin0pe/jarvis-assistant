@@ -1,6 +1,6 @@
 <script lang="ts">
-  // `?demo=settings_rule_removal&t=<ms>`: a rule taken off « Autorisations »
-  // (JAR-155), the way the capture bench steps a GIF: each frame is a fresh
+  // `?demo=settings_rule_removal&t=<ms>`: a rule taken off « Autorisations »,
+  // the way the capture bench steps a GIF: each frame is a fresh
   // page at its own `t`, and the page plays the user's moves up to that
   // instant. Before `FOCUS_MS` the list is at rest; then the first rule's
   // « Retirer » has the keyboard focus; at `PRESS_MS` it is pressed, the

@@ -1,4 +1,4 @@
-// Whether this window is seen (JAR-136): it freezes the animations of a
+// Whether this window is seen: it freezes the animations of a
 // hidden window (§ 6.5) and tells the core, which sends telemetry and sound
 // levels only while the HUD is visible (§ 6.7). Each window reports itself:
 // the shell counts the HUD visible while one of its windows is.

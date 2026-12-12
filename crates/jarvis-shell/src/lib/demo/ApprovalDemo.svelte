@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=card_*[&t=<ms>]`: the approval card (JAR-147) replayed from a
+  // `?demo=card_*[&t=<ms>]`: the approval card replayed from a
   // card stream of `jarvis-protocol`, by the reduced window on a desktop
   // like mockup 02, or in the full screen. The demo's `send` takes the
   // answer as the core would; the stream's own `permission.decision` closes

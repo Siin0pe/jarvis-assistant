@@ -1,4 +1,4 @@
-// The buttons a popup surface carries (JAR-169, ADR-0067): each says what it
+// The buttons a popup surface carries (ADR-0067): each says what it
 // does from its closed role, and runs the plugin's tool through `tool.run`,
 // announced and validated like any call. A plugin words nothing here.
 

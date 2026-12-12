@@ -1,11 +1,11 @@
 <script lang="ts">
-  // « Confidentialité » (JAR-155, no mockup: drawn like « Écoute et
+  // « Confidentialité » (no mockup: drawn like « Écoute et
   // mémoire »). What leaves this computer, where the data is, the logs and
   // where to erase, from the spec (§5 principle 5, §6.6) and the core's
   // answers: the model's address from `profile.list`, the data folder from
   // `permission.settings`, each plugin's right from `plugin.list` once the
-  // core lists them (JAR-154). It changes nothing: what the spec leaves open
-  // (erasing everything at once) waits for the human's answer on JAR-155.
+  // core lists them. It changes nothing: erasing everything at
+  // once is not offered, the spec leaves it open.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";

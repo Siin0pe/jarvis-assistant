@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The « Sources » panel's list (JAR-161, `PopupWeb.dc.html`): numbered,
+  // The « Sources » panel's list (`PopupWeb.dc.html`): numbered,
   // each with its title and its site; a page found but not read is greyed
   // and says so. A source's link opens the page in the system's browser
   // (`externalClick`), never in the webview; one whose address is not a web

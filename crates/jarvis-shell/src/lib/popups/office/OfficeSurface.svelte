@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Office changes a plugin shows (JAR-22, the content of JAR-163): the
+  // The Office changes a plugin shows: the
   // document's changes in a side card, the render of the slide it added and
   // its check under it, and the plugin's own button to open the document.
   // The document itself stays in Word, Excel or PowerPoint.

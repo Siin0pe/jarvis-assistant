@@ -1,4 +1,4 @@
-// The conversation open in the history (JAR-156), read by `history.get`,
+// The conversation open in the history, read by `history.get`,
 // and whether its model ran on this computer, read from `profile.list`.
 // Opening another conversation drops the late answer of the previous one.
 

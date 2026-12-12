@@ -1,6 +1,6 @@
 <script lang="ts">
   // Demo page `?demo=tokens` (dev only): the design tokens, the text styles and
-  // the fonts, so a capture can be compared with the mockups (JAR-132).
+  // the fonts, so a capture can be compared with the mockups.
   import Palette from "../design/specimen/Palette.svelte";
   import ShapeSpecimen from "../design/specimen/ShapeSpecimen.svelte";
   import TypeSpecimen from "../design/specimen/TypeSpecimen.svelte";

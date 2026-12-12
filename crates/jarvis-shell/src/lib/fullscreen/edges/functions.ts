@@ -1,7 +1,7 @@
-// The full screen's function chips (JAR-145).
-// The chips come from the plugins the core lists (`plugin.list`, JAR-7):
+// The full screen's function chips.
+// The chips come from the plugins the core lists (`plugin.list`):
 // none is made up here. A core that lists no plugin gives no chip; the
-// settings and the history are icons in the header's corner (JAR-194).
+// settings and the history are icons in the header's corner.
 
 import type { Send } from "../../bridge/send";
 import type { PluginId } from "../../protocol/PluginId";
@@ -56,7 +56,7 @@ export function unlisted(plugins: PluginInfo[], states: Record<PluginId, PluginS
 }
 
 /**
- * Asks the core for its plugins. A core with no plugin host yet refuses
+ * Asks the core for its plugins. A core with no service for them refuses
  * with `unavailable`: no plugin runs, so none. Any other refusal, or a core
  * out of reach, gives `null`, unknown: the screen then shows no function
  * chip, and claims nothing about what leaves the computer.

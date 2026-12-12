@@ -1,13 +1,11 @@
 <script lang="ts">
-  // The full screen's discreet actions (JAR-194): the settings, the history
-  // and the help, in the header's top left corner (JAR-221). The help lists
-  // the keys that work, which the screen no longer writes: shown on a click,
-  // closed by a second click, Escape, or the focus leaving the corner. Real buttons,
-  // named for a screen reader by their `aria-label` and their tooltip; the
-  // icons are inline SVG, drawn in the accent colour dimmed at rest and lit on
-  // hover or focus. They replace the framed text chips « Réglages » and
-  // « Historique » the mockup put among the plugins.
-  // The help is a panel titled « Raccourcis » (JAR-228): each line draws its
+  // The full screen's discreet actions: the settings, the history and the
+  // help, in the header's top left corner. The help lists the keys that
+  // work: shown on a click, closed by a second click, Escape, or the focus
+  // leaving the corner. Real buttons, named for a screen reader by their
+  // `aria-label` and their tooltip; the icons are inline SVG, drawn in the
+  // accent colour dimmed at rest and lit on hover or focus.
+  // The help is a panel titled « Raccourcis »: each line draws its
   // keys as keys and names the action beside them, in a chamfered frame
   // lined with the accent, as the cards. It fades in and out, still under
   // `prefers-reduced-motion`.
@@ -147,7 +145,7 @@
     position: absolute;
     /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
     top: 100%;
-    /* In the top left corner (JAR-221): it opens toward the screen. */
+    /* In the top left corner: it opens toward the screen. */
     left: 0;
     z-index: 1;
     padding: var(--space-2) var(--space-8);

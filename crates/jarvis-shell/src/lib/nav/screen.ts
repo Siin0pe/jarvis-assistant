@@ -1,5 +1,5 @@
-// The main window's screens and how the user and the core move between them
-// (JAR-136). Pure: `Navigator` applies these moves, the windows carry them.
+// The main window's screens and how the user and the core move between them.
+// Pure: `Navigator` applies these moves, the windows carry them.
 
 import type { HudView } from "../protocol/HudView";
 
@@ -46,7 +46,7 @@ export function section(page: string | null): SettingsSection {
 /**
  * The move a `ui.show` of the core asks for on `screen`. The journey is not
  * left for it: the core ends it through `onboarding.state` (ADR-0072). The
- * full screen asked then (« Ouvrir Jarvis » in the tray, JAR-186) still
+ * full screen asked then (« Ouvrir Jarvis » in the tray) still
  * brings the main window back, on the journey.
  */
 export function fromView(screen: Screen, view: HudView): Move {
@@ -63,7 +63,7 @@ export function fromView(screen: Screen, view: HudView): Move {
     case "history":
       return { kind: "show", screen: { name: "history" } };
     case "widget":
-      // A plugin's widget sits in the full screen's slots (JAR-145): the
+      // A plugin's widget sits in the full screen's slots: the
       // core never asks for one through `ui.show` today.
       return { kind: "stay" };
   }
@@ -73,7 +73,7 @@ export function fromView(screen: Screen, view: HudView): Move {
  * The move a key asks for on `screen`. Escape reduces the full screen and the
  * journey to the orb (the mockup's « Échap pour réduire »), and goes back to
  * the full screen from settings and history. A reduced journey stays open at
- * the step it shows: bringing the window back returns to it (JAR-263).
+ * the step it shows: bringing the window back returns to it.
  */
 export function fromKey(screen: Screen, key: string): Move {
   if (key !== "Escape") return { kind: "stay" };

@@ -18,7 +18,7 @@ async function turnOf(name: string, atMs = Infinity): Promise<TurnView | null> {
 /** `permission_ask` while its card is open. */
 const CARD_OPEN_MS = 1_000;
 
-describe("the first journey's commands (JAR-141)", () => {
+describe("the first journey's commands", () => {
   it("sends what was typed, « oui » included: the core decides what it answers", () => {
     expect(submitCommand("  Bonjour  ")).toEqual({ type: "turn.submit", text: "Bonjour" });
     expect(submitCommand("oui")).toEqual({ type: "turn.submit", text: "oui" });

@@ -1,4 +1,4 @@
-// The demo's recorded exchanges (JAR-156): each command the history sends
+// The demo's recorded exchanges: each command the history sends
 // while it is scrolled and searched, with the answer `jarvis-protocol`'s
 // mock store gave to it (`mock::history`), written by `cargo test` under
 // `fixtures/exchanges/`. A command is answered by the exchange recorded

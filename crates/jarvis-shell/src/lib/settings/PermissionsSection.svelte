@@ -1,5 +1,5 @@
 <script lang="ts">
-  // « Autorisations » (JAR-155, no mockup: drawn like « Écoute et mémoire »,
+  // « Autorisations » (no mockup: drawn like « Écoute et mémoire »,
   // two columns of rows with a button at their end). The settings come from
   // `permission.settings`; every change sends them whole with
   // `permission.update`, on the core's revision, and the core decides: a

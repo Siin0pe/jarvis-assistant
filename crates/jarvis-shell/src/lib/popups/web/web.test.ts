@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The web search popup (JAR-161): the answer's citations are buttons that
+// The web search popup: the answer's citations are buttons that
 // put their source forward and move the focus to it; the sources are
 // numbered links that open in the system's browser, a page not read is
 // greyed, an address that is not a web page gets no link; nothing renders
@@ -147,7 +147,7 @@ describe("WebSearchPopup", () => {
     expect(settled.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);
   });
 
-  it("brings every source in at once when the core asks for less motion (JAR-246)", () => {
+  it("brings every source in at once when the core asks for less motion", () => {
     const rows = [...popup({ elapsedMs: 600, reducedMotion: true }).querySelectorAll("li")];
     expect(rows.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);
     expect(rows.map((li) => li.inert)).toEqual([false, false, false]);

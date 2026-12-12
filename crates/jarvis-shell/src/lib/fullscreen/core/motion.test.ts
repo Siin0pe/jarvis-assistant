@@ -98,7 +98,7 @@ describe("motion", () => {
 });
 
 describe("pace", () => {
-  it("moves in every state but pause, at rest too (JAR-226)", async () => {
+  it("moves in every state but pause, at rest too", async () => {
     const { MODE_MOTION } = await import("./motion");
     expect(MODE_MOTION.listening.moves).toBe(true);
     expect(MODE_MOTION.rest.moves).toBe(true);

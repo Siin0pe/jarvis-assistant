@@ -110,7 +110,7 @@
     background: var(--color-danger-fill);
   }
 
-  /* The mockup's amber action, « Tout effacer » (JAR-153). */
+  /* The mockup's amber action, « Tout effacer ». */
   .warning {
     color: var(--color-warning);
   }

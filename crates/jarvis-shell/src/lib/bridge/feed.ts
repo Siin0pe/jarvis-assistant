@@ -1,4 +1,4 @@
-// The core's events in the HUD (JAR-137): the store's source in the app.
+// The core's events in the HUD: the store's source in the app.
 // The shell sends a snapshot of the core, then the bus's events, over a
 // Tauri channel the HUD opens with `subscribe`; the HUD acknowledges each
 // message once applied (`feed_ack`), so the shell never sends faster than
@@ -89,7 +89,7 @@ export class TauriSource implements EventSource {
             reload(feed);
           } else {
             // One event the store could not apply does not drop the rest of
-            // its batch (JAR-247): each is applied, and the first failure is
+            // its batch: each is applied, and the first failure is
             // reported once the batch went through.
             let failure: unknown = null;
             for (const envelope of feed.events) {

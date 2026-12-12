@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Fichier modifié » (JAR-162): the file, where and when, the diff as it
+// « Fichier modifié »: the file, where and when, the diff as it
 // is given, and the undo through its owner.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";

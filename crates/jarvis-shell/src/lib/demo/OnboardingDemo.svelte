@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=onboarding[&t=<ms>]` (JAR-158): the first launch's screen on the
+  // `?demo=onboarding[&t=<ms>]`: the first launch's screen on the
   // demo's install stream (`install.ts`). At `&t=` it shows that instant,
   // as a capture needs; left to run, it advances on the demo clock from
   // « Lecture des modèles… » to « Continuer ». Commands are answered as the

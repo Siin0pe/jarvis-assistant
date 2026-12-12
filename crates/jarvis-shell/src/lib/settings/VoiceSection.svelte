@@ -1,15 +1,14 @@
 <script lang="ts">
-  // The voice section (JAR-151, mockup `Reglages`, right column): waking on
+  // The voice section (mockup `Reglages`, right column): waking on
   // the name and its sensitivity (`settings.update`), the spoken answers on
   // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
   // screen follows the core: a change shows at once, then the next
   // `settings.changed` decides; a refusal puts back what the core holds, and
   // an accepted change reads the settings again so the next one is sent at
-  // the revision the core now holds (JAR-235).
-  // The spoken answers' switch is also changed by voice (« coupe ta voix »,
-  // JAR-191): it moves only when the core's value does.
-  // The voice of the settings' language is chosen among `voice.list`'s
-  // (JAR-171), sent as `settings.update`'s `voices`, and « Tester la voix »
+  // the revision the core now holds.
+  // The spoken answers' switch is also changed by voice (« coupe ta voix »): it moves only when the core's value does.
+  // The voice of the settings' language is chosen among `voice.list`'s,
+  // sent as `settings.update`'s `voices`, and « Tester la voix »
   // sends `voice.test`: the core says a sentence with it.
   import type { Send } from "../bridge/send";
   import type { AudioDevice } from "../protocol/AudioDevice";
@@ -41,7 +40,7 @@
   type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
 
   let loaded = $state<Loaded>({ kind: "loading" });
-  /** `audio.devices`'s answer, or why it could not be read (JAR-247). */
+  /** `audio.devices`'s answer, or why it could not be read. */
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
@@ -109,7 +108,7 @@
     await loadSettings();
   }
 
-  /** The microphones, or why they could not be read (JAR-247). */
+  /** The microphones, or why they could not be read. */
   async function loadDevices(): Promise<void> {
     devices = "loading";
     try {
@@ -161,7 +160,7 @@
     try {
       const outcome = await send({ type: "voice.output", enabled });
       if (outcome.status === "rejected") refusal = refusalText(outcome.error);
-      // `voice.output` raises the revision too (JAR-235).
+      // `voice.output` raises the revision too.
       else void loadSettings();
     } catch {
       refusal = texts.voice.refused.unreachable;

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Copier le texte » (JAR-163) says done only for the text still on screen:
+// « Copier le texte » says done only for the text still on screen:
 // a value typed while the clipboard write is pending makes it say nothing.
 // A `.svelte.test.ts` file, so the props are runes state the test changes.
 import { flushSync, mount, unmount } from "svelte";

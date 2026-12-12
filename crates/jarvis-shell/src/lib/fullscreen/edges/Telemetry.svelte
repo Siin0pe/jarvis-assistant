@@ -1,9 +1,7 @@
 <script lang="ts">
-  // The footer's telemetry (JAR-145, JAR-195, EF-13): the processor, the
+  // The footer's telemetry (EF-13): the processor, the
   // graphics card and the speed with the curve of their last minute, from
-  // `telemetry.tick`, in tabular figures. Only these three: the graphics
-  // memory, the first token and the context left the footer (decided by the
-  // user, 2026-12-08, JAR-221). A value the core does not know reads « — ».
+  // `telemetry.tick`, in tabular figures. Only these three. A value the core does not know reads « — ».
   import type { Lang } from "../../protocol/Lang";
   import type { Reading, Telemetry } from "../../stores/hud";
   import { texts } from "../../texts";

@@ -1,4 +1,4 @@
-// Where the keyboard focus goes once a row of a list is taken off (JAR-155):
+// Where the keyboard focus goes once a row of a list is taken off:
 // it stays in the list, so the user goes on from where they were.
 
 /**

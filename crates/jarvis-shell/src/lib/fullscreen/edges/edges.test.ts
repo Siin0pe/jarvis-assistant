@@ -1,4 +1,4 @@
-// The full screen's edges (JAR-145): the clock, the telemetry, the model's
+// The full screen's edges: the clock, the telemetry, the model's
 // line and the chips.
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../../protocol/PluginInfo";
@@ -61,7 +61,7 @@ describe("formatTelemetry", () => {
 
   it("knows nothing before the first tick", () => {
     const nothing = formatTelemetry(null, "fr");
-    // The three figures of the footer, and only them (JAR-221).
+    // The three figures of the footer, and only them.
     expect(nothing).toEqual({ cpu: UNKNOWN, gpu: UNKNOWN, speed: UNKNOWN });
   });
 
@@ -217,7 +217,7 @@ describe("loadPlugins", () => {
     await expect(loadPlugins(async () => ({ status: "plugins", plugins: [WEB] }))).resolves.toEqual([WEB]);
   });
 
-  it("gives none when the core has no plugin host", async () => {
+  it("gives none when no service of the core lists plugins", async () => {
     const refused = async () =>
       ({ status: "rejected", error: { code: "unavailable", command: "plugin.list" } }) as const;
     await expect(loadPlugins(refused)).resolves.toEqual([]);

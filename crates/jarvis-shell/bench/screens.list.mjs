@@ -10,7 +10,7 @@
 // - `animation` steps the demo clock frame by frame into a GIF.
 // - `tickets` lists where the images are posted (`npm run screens:publish`).
 
-/** The whole full screen board, for the screens that fill it (JAR-145). */
+/** The whole full screen board, for the screens that fill it. */
 const FULL_BOARD = Object.freeze({ board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 });
 /** The whole full screen board (`01-plein-ecran.png`). */
 const FULL_SCREEN = { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 };
@@ -42,7 +42,7 @@ export default [
     demo: "diag",
     t: 0,
   },
-  // The first launch (JAR-158): the mockup's instant, the failed model with
+  // The first launch: the mockup's instant, the failed model with
   // its retry, then the end where « Continuer » is enabled; the GIF runs the
   // stream from « Lecture des modèles… » to that end.
   {
@@ -68,13 +68,13 @@ export default [
     t: 5000,
     tickets: ["JAR-158"],
   },
-  // The first-launch journey's frame (JAR-263): its seven steps, still empty
+  // The first-launch journey's frame: its seven steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
   // « Prêt » is taken at the end of the demo stream, its models installed,
-  // with the user's shortcuts (JAR-269).
+  // with the user's shortcuts.
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
-    // The steps that carry their own content since JAR-264 to JAR-269.
+    // The steps that carry their own content.
     const tickets =
       step === "welcome" || step === "machine"
         ? ["JAR-263", "JAR-264"]
@@ -108,7 +108,7 @@ export default [
       },
     ];
   }),
-  // The machine step's three cases (JAR-264), each from the core's state:
+  // The machine step's three cases, each from the core's state:
   // no NVIDIA card, a memory under the smallest model, an old driver.
   ...[
     ["none", "sans carte NVIDIA"],
@@ -132,8 +132,8 @@ export default [
       tickets: ["JAR-264"],
     },
   ]),
-  // « Prêt » when the microphone step was passed without one « Jarvis »
-  // (JAR-269): the step says the wake word was not tried.
+  // « Prêt » when the microphone step was passed without one « Jarvis »:
+  // the step says the wake word was not tried.
   ...[
     ["", "le mot-clé non essayé"],
     ["&theme=light", "le mot-clé non essayé, en thème clair"],
@@ -145,7 +145,7 @@ export default [
     t: 5000,
     tickets: ["JAR-269"],
   })),
-  // The microphone step's own states (JAR-267), in both themes: the system
+  // The microphone step's own states, in both themes: the system
   // default with its level (« journey-microphone » above), a USB headset the
   // core recorded, one « Jarvis » heard, the 8 s wait elapsed, and a machine
   // with no microphone.
@@ -173,7 +173,7 @@ export default [
       tickets: ["JAR-267"],
     },
   ]),
-  // The download step's own states (JAR-268), in both themes: reading the
+  // The download step's own states, in both themes: reading the
   // models, a pause at the byte kept, a failed model with its own
   // « Réessayer », and the end where the frame's « Suivant » opens.
   ...[
@@ -199,7 +199,7 @@ export default [
       tickets: ["JAR-268"],
     },
   ]),
-  // « Le modèle » (JAR-265): the card's proposal, another recorded choice, a
+  // « Le modèle »: the card's proposal, another recorded choice, a
   // 4 GB card where every larger model says why it does not fit, a GGUF file
   // brought at an earlier launch, and a file the core refuses.
   ...[
@@ -228,7 +228,7 @@ export default [
       },
     ];
   }),
-  // « Langue et voix » (JAR-266): the English choice, a voice still to
+  // « Langue et voix »: the English choice, a voice still to
   // download and one the list no longer has.
   ...[
     { suffix: "voice-en", more: { lang: "en" }, what: "l'anglais choisi" },
@@ -265,10 +265,9 @@ export default [
     animation: { fromMs: 0, durationMs: 4000, fps: 15 },
     tickets: ["JAR-134"],
   },
-  // The popup frame of each surface (JAR-160), at rest (opened at 0.3 s,
-  // entered by 1 s), beside its mockup; the content comes with JAR-161 to
-  // JAR-163. Two GIFs show the open and the close, modal and not.
-  // The web search popup (JAR-161): at rest once its sources are in
+  // The popup frame of each surface, at rest (opened at 0.3 s,
+  // entered by 1 s), beside its mockup. Two GIFs show the open and the close, modal and not.
+  // The web search popup: at rest once its sources are in
   // (2.5 s), then with the second citation pointed at, its source put
   // forward; the GIF runs its whole timeline (`WEB_TIMELINE`): the entry,
   // the sources one after another, each citation pointed at, the close.
@@ -289,7 +288,7 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-161"],
   },
-  // « Regarder l'écran » (JAR-162): Jarvis looking (the scan line over the
+  // « Regarder l'écran »: Jarvis looking (the scan line over the
   // area, the toolbar busy), then the answer card at rest beside its
   // mockup; the GIF runs `SCREEN_TIMELINE`: the marching ants, « Regarder »,
   // one sweep of the scan line, the card's entry.
@@ -310,7 +309,7 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
     tickets: ["JAR-162"],
   },
-  // « Fichier modifié » (JAR-162): at rest once its lines are in, beside its
+  // « Fichier modifié »: at rest once its lines are in, beside its
   // mockup, then undone; the GIF runs `FILE_TIMELINE`: the entry, the lines'
   // flash, « Annuler la modification », the diff folding back, the close.
   {
@@ -330,7 +329,7 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
     tickets: ["JAR-162"],
   },
-  // The e-mail template (JAR-163): still at rest with its fields empty, as
+  // The e-mail template: still at rest with its fields empty, as
   // the mockup, then completed; the GIF types both fields and the text fills.
   {
     name: "popup-email",
@@ -349,7 +348,7 @@ export default [
     mockup: { board: "06-popups-mail-office.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-163"],
   },
-  // The Office cards (JAR-163), beside where Word stands: the changes come
+  // The Office cards, beside where Word stands: the changes come
   // in one after another, then the render's card.
   {
     name: "popup-office",
@@ -416,7 +415,7 @@ export default [
     tickets: ["JAR-143"],
   },
   {
-    // A spoken request of four lines and an answer still written (JAR-237):
+    // A spoken request of four lines and an answer still written:
     // each in its own box, the answer on its last line.
     name: "fullscreen-long-request",
     title: "Plein écran : une longue demande et une longue réponse, chacune dans sa zone (?demo=fullscreen&fixture=long_request)",
@@ -512,7 +511,7 @@ export default [
     tickets: ["JAR-195"],
   },
   {
-    // The longest answer box against the two lines of telemetry (JAR-195).
+    // The longest answer box against the two lines of telemetry.
     name: "edges-long-answer",
     title: "Plein écran 1280 × 800 : une réponse longue au-dessus de la télémétrie (?demo=fullscreen)",
     demo: "fullscreen",
@@ -574,7 +573,7 @@ export default [
     tickets: ["JAR-150"],
   },
   {
-    // The voice column (JAR-151): the sensitivity moves from 50 to 70, waking
+    // The voice column: the sensitivity moves from 50 to 70, waking
     // on the name goes off (the slider is disabled, kept at 70) and on, then
     // the voice is cut and given back, each from the core's events.
     name: "settings-voice",
@@ -602,7 +601,7 @@ export default [
   },
   {
     // The update of 0.2.0: `update.state` checks, carries the bytes, then
-    // makes it ready with its size and notes (JAR-159).
+    // makes it ready with its size and notes.
     name: "settings-updates",
     title: "Réglages · Mises à jour, 0.2.0 téléchargée et prête (?demo=settings_updates), face à la planche Mises à jour",
     demo: "settings_updates",
@@ -619,7 +618,7 @@ export default [
     tickets: ["JAR-159"],
   },
   {
-    // The shell under Wayland: each shortcut `unavailable` (JAR-108).
+    // The shell under Wayland: each shortcut `unavailable`.
     name: "settings-listening-wayland",
     title: "Réglages · Écoute, raccourcis indisponibles sous Wayland (?demo=settings_listening_wayland)",
     demo: "settings_listening_wayland",
@@ -662,7 +661,7 @@ export default [
   },
   {
     // « Relancer l'accueil » sits below the plugin rows: the demo scrolls to
-    // it, as the bench captures no scrolling (JAR-269).
+    // it, as the bench captures no scrolling.
     name: "settings-restart",
     title: "Réglages · Fonctions : « Relancer l'accueil » (?demo=settings_restart)",
     demo: "settings_restart",
@@ -795,7 +794,7 @@ export default [
     animation: { fromMs: 0, durationMs: 3500, fps: 15 },
     tickets: ["JAR-157"],
   },
-  // The start with the computer (JAR-189), with no mockup of its own: the
+  // The start with the computer, with no mockup of its own: the
   // question of the first launch, answered « Oui » at 1.6 s, and the switch
   // of « Fonctions », turned on at 1.6 s.
   {

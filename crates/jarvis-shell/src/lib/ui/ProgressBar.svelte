@@ -8,7 +8,7 @@
     value?: number;
     label: string;
     valueText?: string;
-    /** The core or the system asked for less motion (JAR-246): no slide, no fill transition. */
+    /** The core or the system asked for less motion: no slide, no fill transition. */
     still?: boolean;
   }
 
@@ -53,7 +53,7 @@
     animation: slide var(--duration-slide) var(--ease-slide) infinite;
   }
 
-  /* The core's `reducedMotion` setting (JAR-246): the bar steps to its value,
+  /* The core's `reducedMotion` setting: the bar steps to its value,
      and an unknown end stops sliding. */
   .still .fill {
     animation: none;

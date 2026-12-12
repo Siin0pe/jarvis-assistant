@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The bottom of the full screen (JAR-143): the answer written from the
+// The bottom of the full screen: the answer written from the
 // deltas, a stopped or failed turn, and the keyboard entry's commands.
 import { flushSync, tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
@@ -51,7 +51,7 @@ describe("the answer", () => {
     expect(words.map((w) => Number(w.style.opacity))).toEqual([230 / 250, 140 / 250, 50 / 250]);
   });
 
-  it("shows every word at once when the core asks for less motion (JAR-246)", async () => {
+  it("shows every word at once when the core asks for less motion", async () => {
     const { state, clock } = await replay("answer_stream", 1_300 + 2 * 90 + 50);
     const root = render(Answer, { turn: turnOf(state), clock, reducedMotion: true });
     const words = [...root.querySelectorAll<HTMLElement>(".word")];
@@ -92,7 +92,7 @@ describe("the answer", () => {
     expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
   });
 
-  it("keeps a status region mounted, empty, and fills it when the turn ends (JAR-246)", async () => {
+  it("keeps a status region mounted, empty, and fills it when the turn ends", async () => {
     const events = await loadFixture("typed_stop");
     if (events === null) throw new Error("no fixture typed_stop");
     const state = liveState();
@@ -161,7 +161,7 @@ describe("the answer", () => {
     expect(find(root, ".answer").classList.contains("compact")).toBe(true);
   });
 
-  it("follows the last line as words arrive, and stops following once the user scrolls up (JAR-237)", async () => {
+  it("follows the last line as words arrive, and stops following once the user scrolls up", async () => {
     const events = await loadFixture("long_request");
     if (events === null) throw new Error("no fixture long_request");
     const state = liveState();
@@ -217,7 +217,7 @@ describe("the answer", () => {
     expect(asked.at(-1)).toEqual({ top: bottom(), behavior: "smooth" });
   });
 
-  it("gives a long request a box of its own, above the answer's (JAR-237)", async () => {
+  it("gives a long request a box of its own, above the answer's", async () => {
     const { state, clock } = await replay("long_request", 4_000);
     const root = render(Answer, { turn: turnOf(state), clock });
     const request = find(root, ".request");

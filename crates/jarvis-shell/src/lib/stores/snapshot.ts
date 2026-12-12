@@ -1,4 +1,4 @@
-// Rebuilds the HUD's state from a snapshot of the core (JAR-137): when the
+// Rebuilds the HUD's state from a snapshot of the core: when the
 // feed opens, and after it fell behind the bus. Like `apply`, it records
 // what the core said and decides nothing.
 

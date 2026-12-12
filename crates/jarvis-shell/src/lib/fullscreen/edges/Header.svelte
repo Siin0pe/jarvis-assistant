@@ -1,9 +1,8 @@
 <script lang="ts">
-  // The full screen's header (JAR-145): the corner actions alone in the top
-  // left corner, and the clock in Jarvis's language in the top right one
-  // (JAR-194, JAR-221), the model's state under it, small, while it is not
-  // ready (JAR-239).
-  // No brand nor tagline on screen (decided by the user, 2026-12-08): the
+  // The full screen's header: the corner actions alone in the top
+  // left corner, and the clock in Jarvis's language in the top right one,
+  // the model's state under it, small, while it is not ready.
+  // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
   // reached by Escape and by the tray icon's « Mode orbe », so the header
   // has no « Réduire » button.
@@ -35,7 +34,7 @@
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
-    /** The keys that work, listed by the corner's help (JAR-221). */
+    /** The keys that work, listed by the corner's help. */
     hints?: readonly KeyHint[];
   } = $props();
 
@@ -121,7 +120,7 @@
   }
 
   /* Under the clock, small and to its right edge: the corner keeps only
-     its actions (JAR-239). */
+     its actions. */
   .model {
     display: flex;
     flex-wrap: wrap;

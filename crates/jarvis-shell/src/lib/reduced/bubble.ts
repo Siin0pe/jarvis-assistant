@@ -1,4 +1,4 @@
-// The reduced window's status bubble (JAR-148): a few words on what Jarvis
+// The reduced window's status bubble: a few words on what Jarvis
 // does, read from the core's state as the store kept it. Display only: each
 // state comes from an event of the core (`model.health`, `turn.working`,
 // `listen.state`, `speech.state`); nothing here decides what Jarvis does.

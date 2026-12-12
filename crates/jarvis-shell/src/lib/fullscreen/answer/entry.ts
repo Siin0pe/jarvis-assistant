@@ -1,4 +1,4 @@
-// The keyboard entry's rules (JAR-143): which key press opens the field,
+// The keyboard entry's rules: which key press opens the field,
 // and what a refusal of the core says to the user.
 
 import type { CommandOutcome } from "../../protocol/CommandOutcome";

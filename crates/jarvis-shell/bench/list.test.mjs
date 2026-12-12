@@ -1,4 +1,4 @@
-// Tests of the capture bench's list rules (JAR-134): `node --test`.
+// Tests of the capture bench's list rules: `node --test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

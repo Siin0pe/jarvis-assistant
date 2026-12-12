@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// JAR-183: a wake sends a ring out of the orb's heart, on the HUD's clock,
+// A wake sends a ring out of the orb's heart, on the HUD's clock,
 // even when Jarvis was already listening.
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The machine step (JAR-264, ADR-0072): the card, its video memory and
+  // The machine step (ADR-0072): the card, its video memory and
   // the driver, read from `OnboardingState.machine` and never guessed. A
   // missing card, a memory below the smallest model and an old driver each
   // get a sentence saying what the user can do; none of them blocks the

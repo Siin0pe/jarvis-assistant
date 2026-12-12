@@ -1,4 +1,4 @@
-// The history's list (JAR-156): the conversations `history.list` gives,
+// The history's list: the conversations `history.list` gives,
 // one page at a time, for the search typed. Only what the core answered is
 // shown: a search sent while another was on its way replaces it, and the
 // late answer of the older one is dropped.
@@ -11,7 +11,7 @@ import type { SessionSummary } from "../protocol/SessionSummary";
 
 /**
  * Sessions asked for per page: 30, GitHub's REST API default `per_page`
- * (docs/rules/numbers.md's table, proposed in JAR-156), within
+ * (**proposed**, docs/rules/numbers.md's table), within
  * `HISTORY_PAGE_MAX` (100). The demo's fixture pages by the same number
  * (`jarvis-protocol`'s `DEMO_PAGE_SIZE`, checked by a test).
  */

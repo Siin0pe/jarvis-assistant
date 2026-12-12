@@ -1,7 +1,7 @@
 // How the orb moves, as pure functions of the HUD's clock: a frame depends
 // only on the time, the state and the sound levels, so a demo capture at
-// `&t=` draws the same frame at every run (JAR-133), and a GIF is built one
-// frame at a time. Values from the mockup `Orbe.dc.html` (JAR-146).
+// `&t=` draws the same frame at every run, and a GIF is built one
+// frame at a time. Values from the mockup `Orbe.dc.html`.
 
 import { FRAME_MS } from "../fullscreen/core/frames";
 import type { OrbState } from "./state";
@@ -140,8 +140,7 @@ export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?:
  * The orb's angles and time, carried from one frame to the next: each state
  * turns at its own speed, so angles computed from the time alone would jump
  * at each change of state, and the pulses at the first message of the core,
- * which sets the clock from the machine's time to the core's (`CoreClock`,
- * JAR-182).
+ * which sets the clock from the machine's time to the core's (`CoreClock`).
  */
 export interface Spin {
   /** The clock's time of these angles. */

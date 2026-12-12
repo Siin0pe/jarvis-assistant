@@ -14,10 +14,10 @@
 </script>
 
 <script lang="ts">
-  // The frame every plugin popup shares (JAR-160): its place, its heading,
+  // The frame every plugin popup shares: its place, its heading,
   // the close button and Escape, the keyboard focus, and the privacy line at
   // the bottom that says where the data went. What it holds is a surface
-  // component that receives typed data only (JAR-161 to JAR-163); the frame
+  // component that receives typed data only; the frame
   // never renders HTML from a plugin or the model.
   //
   // The owner keeps it mounted while it opens and closes, and gives it its

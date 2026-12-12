@@ -1,12 +1,12 @@
 <script lang="ts">
   // `?demo=popup_screen[&t=<ms>]`: « Regarder l'écran » over a chart window,
-  // with `PopupEcran`'s data (JAR-162). Stopped at `&t=`, it follows
+  // with `PopupEcran`'s data. Stopped at `&t=`, it follows
   // `SCREEN_TIMELINE`: the area and its toolbar, « Regarder » at 0.8 s, the
   // scan line, the answer at 3.2 s, so the bench draws it in one GIF.
   // Running, the user chooses the mode and presses « Regarder »; the answer
   // comes after the same wait, « Regarder ailleurs » chooses again, and the
-  // close button ends the look. The screen plugin (JAR-25) will report the
-  // look and the answer; nothing here leaves the page. Dev only.
+  // close button ends the look. In the app, the screen plugin
+  // reports the look and the answer; nothing here leaves the page. Dev only.
   import { onDestroy } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import type { PopupTimes } from "../popups/motion";
@@ -128,7 +128,7 @@
         changed();
       }}
       onlook={look}
-      onsave={() => (note = "L'enregistrement de l'image arrive avec jarvis.screen.")}
+      onsave={() => (note = "Démo : l'image s'enregistrerait ici.")}
       onlookelsewhere={lookElsewhere}
       onclose={end}
     />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The folders of « Autorisations » (JAR-155, ADR-0028): the ones the user
+  // The folders of « Autorisations » (ADR-0028): the ones the user
   // forbids, added and taken off here; the protected ones, asked every time;
   // Jarvis's data folder, always refused. The section sends the changes.
   import { tick } from "svelte";

@@ -1,7 +1,7 @@
 // Draws one frame of the central core on a 2D canvas: the sweep, the
 // graduated ring, the arcs with their mark, the spectrum and the inner
 // circle. One canvas costs a machine without a GPU far less than five SVG
-// layers composited at every frame (ENF-02, measured in JAR-142). Geometry
+// layers composited at every frame (ENF-02, measured). Geometry
 // from `Main.dc.html`, on its 560 px square.
 import type { Ripple } from "../../wake";
 import { BAR_COUNT, BAR_PHASES, type Frame } from "./motion";
@@ -60,7 +60,7 @@ const ARCS = [230, 112, 60, 112, 300, 156, 40, 360];
 const MARK = [26, 1344];
 const MARK_OFFSET = -640;
 
-/** The wake's ring (JAR-183): from the centre's edge to the core's. */
+/** The wake's ring: from the centre's edge to the core's. */
 const RIPPLE_FROM = 130;
 const RIPPLE_TO = SIZE / 2 - 2;
 

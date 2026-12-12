@@ -1,10 +1,10 @@
 <script lang="ts">
-  // « Fonctions » (JAR-154, mockup `Plugins`): one switch per built-in plugin
+  // « Fonctions » (mockup `Plugins`): one switch per built-in plugin
   // of `plugin.list`, sending `plugin.enable` or `plugin.disable`, then the
   // light theme's switch (`theme.select`), the start with the computer
-  // (JAR-189) and « Relancer l'accueil » (JAR-269). Everything shown of a
-  // plugin comes from its manifest and its state; before the plugin host
-  // (JAR-7) the core lists none, and the section says so. The theme sits
+  // and « Relancer l'accueil ». Everything shown of a
+  // plugin comes from its manifest and its state; a core that lists none
+  // gets one line that says so. The theme sits
   // here as in the mockup: no other section is about how Jarvis looks.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -59,7 +59,7 @@
     try {
       const outcome = await send({ type: "plugin.list" });
       if (outcome.status === "plugins") listed = { kind: "ready", plugins: outcome.plugins };
-      // No service handles `plugin.list` before the plugin host (JAR-7).
+      // `unavailable`: no service of this core handles `plugin.list`.
       else if (outcome.status === "rejected" && outcome.error.code === "unavailable") listed = { kind: "missing" };
       else listed = { kind: "failed" };
     } catch {

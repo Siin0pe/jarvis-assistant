@@ -1,4 +1,4 @@
-// What the first launch shows of `models.state` (JAR-158): the rows per part
+// What the first launch shows of `models.state`: the rows per part
 // and the whole's progress.
 import { describe, expect, it } from "vitest";
 import type { InstallPhase } from "../protocol/InstallPhase";
@@ -86,7 +86,7 @@ describe("installRows", () => {
     ]);
   });
 
-  it("carries the bytes of each part, for the download step (JAR-268)", () => {
+  it("carries the bytes of each part, for the download step", () => {
     const rows = installRows(mockup);
     expect(rows.map((row) => [row.doneBytes, row.totalBytes])).toEqual([
       [7_400_000_000, 11_600_000_000],

@@ -1,6 +1,6 @@
 // The HUD's chrome: the badges and the model's state, the header's clock and
 // telemetry, the bridge's words, the navigation, the keys, the reduced
-// window's bubble and the core's notices and orb. Part of `texts` (JAR-284).
+// window's bubble and the core's notices and orb. Part of `texts`.
 
 import type { BubbleKey } from "../reduced/bubble";
 import type { OrbState } from "../orb/state";
@@ -23,7 +23,7 @@ export const chrome = {
   brand: {
     name: "JARVIS",
   },
-  /** The model's state in the full screen's header (JAR-145). */
+  /** The model's state in the full screen's header. */
   modelState: {
     starting: "Le modèle démarre",
     downloading: "Téléchargement du modèle",
@@ -48,7 +48,7 @@ export const chrome = {
     back: "Revenir à Jarvis",
     settings: "Réglages",
     history: "Historique",
-    /** The full screen's help: the keys, behind a small corner button (JAR-221). */
+    /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
@@ -56,9 +56,9 @@ export const chrome = {
     switchFailed: "La fenêtre n'a pas pu changer.",
   },
   keys: {
-    /** The full screen's help panel, above its keys (JAR-228). */
+    /** The full screen's help panel, above its keys. */
     title: "Raccourcis",
-    /** Held in the window to speak (JAR-168). */
+    /** Held in the window to speak. */
     ptt: { keys: ["Espace"], action: "Parler, touche maintenue" },
     /** Typing a letter opens the field (window key, always there). */
     type: { keys: ["A…Z"], action: "Écrire une demande" },
@@ -79,7 +79,7 @@ export const chrome = {
       Space: "Espace",
     } as Record<string, string>,
   },
-  /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */
+  /** The reduced window's status bubble: what Jarvis is doing. */
   bubble: {
     listening: "Je t'écoute",
     working: "Je m'en occupe",
@@ -89,7 +89,7 @@ export const chrome = {
     modelDegraded: "Le modèle répond mal",
     modelDown: "Le modèle est en panne",
   } satisfies Record<BubbleKey, string>,
-  /** The core's notices, by the orb and on the full screen (JAR-148). */
+  /** The core's notices, by the orb and on the full screen. */
   notices: {
     /** The live region's name, read by a screen reader. */
     region: "Notices de Jarvis",
@@ -128,9 +128,9 @@ export const chrome = {
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
-    /** Said by a screen reader at each wake (`listen.woke`, JAR-183). */
+    /** Said by a screen reader at each wake (`listen.woke`). */
     woke: "Jarvis t’a entendu",
-    /** The orb's right-click menu (JAR-188), the tray icon's actions too. */
+    /** The orb's right-click menu, the tray icon's actions too. */
     menu: {
       /** The menu's name, read by a screen reader. */
       label: "Menu de Jarvis",

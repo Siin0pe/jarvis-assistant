@@ -1,4 +1,4 @@
-// A size shown by the first launch and the journey (JAR-158, JAR-264):
+// A size shown by the first launch and the journey:
 // gigabytes with one decimal, as the mockup writes them (« 8,1 Go »).
 
 import { texts } from "../texts";

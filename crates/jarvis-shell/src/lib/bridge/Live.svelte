@@ -1,7 +1,6 @@
 <script lang="ts">
-  // The core's state as the HUD receives it (JAR-137), until the screens
-  // exist (JAR-142 onwards): the first journey (JAR-141), then the feed's
-  // position, what it lost, and the state each event changes. Real data
+  // Dev only: the core's state as the HUD receives it: the first journey,
+  // then the feed's position, what it lost, and the state each event changes. Real data
   // only: what the core sent.
   import type { HudStore } from "../stores/hud.svelte";
   import Journey from "./Journey.svelte";

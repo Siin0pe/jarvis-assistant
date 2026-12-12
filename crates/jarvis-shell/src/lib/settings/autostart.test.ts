@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Lancer au démarrage » against a fake core (JAR-189): the switch follows
+// « Lancer au démarrage » against a fake core: the switch follows
 // what the system says, and the first launch's question goes once answered.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";

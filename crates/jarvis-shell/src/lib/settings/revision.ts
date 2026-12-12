@@ -1,5 +1,4 @@
-// The newer of two readings of the settings, by revision (JAR-150, JAR-152,
-// JAR-247): an answer to `settings.get` and a `settings.changed` may come in
+// The newer of two readings of the settings, by revision: an answer to `settings.get` and a `settings.changed` may come in
 // either order. On equal revisions the second reading wins, as the two
 // readings then describe the same state.
 

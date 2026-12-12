@@ -1,4 +1,4 @@
-// The header's clock (JAR-145): the time and the date in Jarvis's language,
+// The header's clock: the time and the date in Jarvis's language,
 // formatted by `Intl`, never by hand.
 
 import type { Clock } from "../../clock";

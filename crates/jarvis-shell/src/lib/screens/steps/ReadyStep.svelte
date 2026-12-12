@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The journey's last step (JAR-269, ADR-0072): the user's own shortcuts, as
+  // The journey's last step (ADR-0072): the user's own shortcuts, as
   // the core reports them (`shortcuts.state`, never a key written here), a
   // sentence to try, and — when the microphone step was passed without a
   // « Jarvis » — the word that the wake word was not tried. The step has no

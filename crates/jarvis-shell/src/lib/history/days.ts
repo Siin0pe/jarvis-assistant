@@ -1,4 +1,4 @@
-// The history's dates (JAR-156): conversations grouped by the day of their
+// The history's dates: conversations grouped by the day of their
 // last activity, on the machine's calendar, and their times written as the
 // mockup writes them (« 9 h 42 »). Days and months come from `Intl`.
 

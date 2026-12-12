@@ -1,11 +1,11 @@
 <script lang="ts">
   // `?demo=popup_file[&t=<ms>]`: « Fichier modifié » beside an editor
-  // window, with `PopupFichier`'s data (JAR-162). Stopped at `&t=`, it
+  // window, with `PopupFichier`'s data. Stopped at `&t=`, it
   // follows `FILE_TIMELINE`: the popup opens, its lines flash in,
   // « Annuler la modification » at 3 s, the file restored at 3.6 s, the
   // close at 5.6 s, so the bench draws it in one GIF. Running, the undo is
-  // pressed by the user and the file comes back after the same wait. The
-  // files plugin (JAR-23) will report the change and restore the file;
+  // pressed by the user and the file comes back after the same wait. In the
+  // app, the files plugin reports the change and restores the file;
   // nothing here touches a file. Dev only.
   import { onDestroy } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
@@ -108,7 +108,7 @@
       openedAtMs={times.openedAtMs}
       {reducedMotion}
       onundo={undo}
-      onopen={() => (note = "L'ouverture du fichier arrive avec jarvis.files.")}
+      onopen={() => (note = "Démo : le fichier s'ouvrirait ici.")}
       onclose={close}
     />
   {:else if !frozen && times.closedAtMs !== null}

@@ -86,7 +86,7 @@ describe("runFrames", () => {
     expect(FRAME_MS).toBeCloseTo(33.3, 1);
   });
 
-  it("draws 30 frames a second by default, on every other repaint of a 60 Hz screen (JAR-226)", () => {
+  it("draws 30 frames a second by default, on every other repaint of a 60 Hz screen", () => {
     const f = fakeHost({ hz: 60, lateMs: 5 });
     const at: number[] = [];
     runFrames(() => void at.push(f.host.now()), undefined, f.host);
@@ -158,7 +158,7 @@ describe("runFrames", () => {
     return diffs(at.slice(1));
   }
 
-  it("draws on every other repaint of a 60 Hz screen, even when its timers wake late (JAR-193)", () => {
+  it("draws on every other repaint of a 60 Hz screen, even when its timers wake late", () => {
     for (const lateMs of [0, 5, 12]) {
       const g = gaps(fakeHost({ hz: 60, lateMs }), FRAME_MS, 60_000);
       expect(Math.max(...g), `timers ${lateMs} ms late`).toBeLessThanOrEqual(34);
@@ -166,7 +166,7 @@ describe("runFrames", () => {
     }
   });
 
-  it("keeps an even cadence on a 144 Hz screen: every 4 or 5 repaints, never fewer or more (JAR-193)", () => {
+  it("keeps an even cadence on a 144 Hz screen: every 4 or 5 repaints, never fewer or more", () => {
     const g = gaps(fakeHost({ hz: 144, lateMs: 5 }), FRAME_MS, 60_000);
     expect(Math.max(...g)).toBeLessThanOrEqual(35);
     expect(Math.min(...g)).toBeGreaterThanOrEqual(27);

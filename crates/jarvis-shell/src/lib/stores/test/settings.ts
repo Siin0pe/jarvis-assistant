@@ -1,4 +1,4 @@
-// The core's settings as a test sets them (JAR-246): the defaults a fresh
+// The core's settings as a test sets them: the defaults a fresh
 // `config.toml` gives, with the fields a test needs changed.
 
 import type { CoreSettings } from "../../protocol/CoreSettings";

@@ -1,6 +1,5 @@
-// The system the HUD runs on, for the name of its Super key (JAR-143,
-// JAR-228): the page's user agent, since the core's snapshot names no
-// system yet (proposal on JAR-284). One reading for every screen, so the
+// The system the HUD runs on, for the name of its Super key: the page's
+// user agent, since the core's snapshot names no system. One reading for every screen, so the
 // settings and the help never name the same key differently.
 
 import { texts } from "./texts";

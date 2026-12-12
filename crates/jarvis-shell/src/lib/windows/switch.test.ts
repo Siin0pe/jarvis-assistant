@@ -51,7 +51,7 @@ describe("windowSwitch", () => {
   });
 
   it("says when the windows have moved, so the shell looks at them again", async () => {
-    // No event says a window was shown or hidden (JAR-187).
+    // No event says a window was shown or hidden.
     const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW]);
     const moved = windowSwitch(windows, () => void log.push("moved"));
     await moved.reduce();
@@ -68,7 +68,7 @@ describe("windowSwitch", () => {
   });
 });
 
-describe("the main window's full screen (JAR-181)", () => {
+describe("the main window's full screen", () => {
   const windowOf = (windows: readonly { label: string }[], label: string) =>
     windows.find((w) => w.label === label);
 
@@ -90,7 +90,7 @@ describe("the main window's full screen (JAR-181)", () => {
   it("lets both windows ask for it, as the switch does", () => {
     for (const granted of [capabilities.permissions, orbCapabilities.permissions]) {
       expect(granted).toContain("core:window:allow-set-simple-fullscreen");
-      // Showing a minimized window leaves it in the task bar (JAR-187).
+      // Showing a minimized window leaves it in the task bar.
       expect(granted).toContain("core:window:allow-unminimize");
     }
   });

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The microphone step with values a test moves, as the frame passes them
-  // from `voice.level` and `listen.woke` (JAR-267).
+  // from `voice.level` and `listen.woke`.
   import type { Send } from "../../bridge/send";
   import type { WakeSource } from "../../protocol/WakeSource";
   import type { Since } from "../../stores/hud";

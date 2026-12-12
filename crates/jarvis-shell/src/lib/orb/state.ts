@@ -5,7 +5,7 @@
 // `jarvis-core`'s `orchestrator/voice.rs` and `orchestrator/turn.rs`):
 // 1. waiting: a permission card is open; the turn waits for the user, even
 //    while « Je continue ? » is read aloud, and whatever the listening state.
-// 2. thinking, when the turn works: `turn.working` (JAR-115) or a step of
+// 2. thinking, when the turn works: `turn.working` or a step of
 //    tools came after its last text. `speech.state` stays on from a turn's
 //    first sound to its last, tools included, so the voice alone cannot say
 //    whether Jarvis speaks or works.

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// « Fonctions » against a fake core (JAR-154): a plugin switched off and on,
-// a refusal, the section before the plugin host, and the light theme.
+// « Fonctions » against a fake core: a plugin switched off and on,
+// a refusal, the section when the core lists none, and the light theme.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -105,7 +105,7 @@ describe("FunctionsSection", () => {
   it("shows each plugin from its manifest, with its reach in amber", async () => {
     const { root } = mount({ "plugin.list": LIST });
     await settle();
-    // This core has no `autostart.get`: no switch is drawn for it (JAR-247).
+    // This core has no `autostart.get`: no switch is drawn for it.
     expect(switches(root)).toEqual({ "Recherche web": true, "Thème clair": false });
     expect(root.textContent).toContain("Recherche web fait une chose.");
     expect(find(root, ".note.outside").textContent).toBe("Se connecte à api.search.brave.com");

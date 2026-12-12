@@ -1,5 +1,5 @@
 // What the voice section shows, read from the core's settings, microphones
-// (JAR-151) and voices (JAR-171). Pure: the section only renders these and sends what
+// and voices. Pure: the section only renders these and sends what
 // they build.
 
 import type { SelectOption } from "../ui/Select.svelte";
@@ -21,7 +21,7 @@ export const SYSTEM_MICROPHONE = "";
  * no longer lists stays in the list, marked absent, so the list never shows
  * another choice than the one in use. Until the list comes (`null`), or when
  * it failed, only the chosen microphone is shown, as is: the core may well
- * have it (JAR-247).
+ * have it.
  */
 export function microphoneOptions(devices: readonly AudioDevice[] | null, chosen: string | null): SelectOption<string>[] {
   const options: SelectOption<string>[] = [{ value: SYSTEM_MICROPHONE, label: texts.voice.systemMicrophone }];

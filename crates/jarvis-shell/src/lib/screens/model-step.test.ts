@@ -1,4 +1,4 @@
-// The « Le modèle » step's view logic (JAR-265): the catalogue as rows, the
+// The « Le modèle » step's view logic: the catalogue as rows, the
 // card's proposed profile preselected, a model too large for the card, and
 // the GGUF file the user brings.
 import { describe, expect, it } from "vitest";

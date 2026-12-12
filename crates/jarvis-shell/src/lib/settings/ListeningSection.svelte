@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The listening section (JAR-152, mockup `EcouteMemoire`, left column):
+  // The listening section (mockup `EcouteMemoire`, left column):
   // the three spoken commands with their keys (`shortcut.list`, then
   // `shortcuts.state`), « Modifier » sending `shortcut.set`, and the
   // automatic pause (`autoPauseMs`, by `settings.update`). The screen

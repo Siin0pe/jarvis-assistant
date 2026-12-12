@@ -1,5 +1,5 @@
 // The first launch: its autostart question, its models, the journey's frame
-// and the steps' words. Part of `texts` (JAR-284).
+// and the steps' words. Part of `texts`.
 
 import { onboardingTexts } from "./onboarding";
 import { UNREACHABLE } from "./shared";
@@ -86,6 +86,6 @@ export const firstLaunch = {
       voiceEn: "Voix anglaise",
     },
   },
-  /** The first-launch journey's frame and its steps (JAR-263, JAR-264, JAR-269). */
+  /** The first-launch journey's frame and its steps. */
   journey: onboardingTexts,
 } as const;

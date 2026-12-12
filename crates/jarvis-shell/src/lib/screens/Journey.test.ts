@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The first-launch journey's frame (JAR-263, ADR-0072): the rail the core
+// The first-launch journey's frame (ADR-0072): the rail the core
 // sends, Previous and Next, the title each step lands on and the announcement
 // of the move, and the line of the language model's download.
 import { flushSync, mount, unmount } from "svelte";

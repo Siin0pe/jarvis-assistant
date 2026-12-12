@@ -1,5 +1,5 @@
 // A turn's answer as words, put together from its `turn.delta`s as they
-// arrive (JAR-143). The model streams tokens, not words: a delta may end in
+// arrive. The model streams tokens, not words: a delta may end in
 // the middle of a word, so the next one finishes it. Each word keeps the
 // time its first piece arrived, for the full screen to write it word by
 // word. Built once, added to at each delta: never split again from the

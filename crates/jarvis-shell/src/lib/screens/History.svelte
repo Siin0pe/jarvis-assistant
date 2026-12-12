@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The history (JAR-156, EF-15): the conversations listed and searched on
+  // The history (EF-15): the conversations listed and searched on
   // the left, the one open on the right. Everything comes from the core's
   // `history.list`, `history.get` and `profile.list`; the open one is
-  // continued or deleted by `history.resume` and `history.delete` (JAR-157).
+  // continued or deleted by `history.resume` and `history.delete`.
   import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";

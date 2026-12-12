@@ -1,4 +1,4 @@
-// The first launch's demo stream (JAR-158): the mockup's instant, the
+// The first launch's demo stream: the mockup's instant, the
 // failure, the resumed download and the end.
 import { describe, expect, it } from "vitest";
 import { installAt, ONBOARDING_END_MS, ONBOARDING_STILL_MS } from "./install";

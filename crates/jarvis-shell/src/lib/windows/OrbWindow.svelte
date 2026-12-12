@@ -1,12 +1,12 @@
 <script lang="ts">
-  // The reduced window (JAR-136): borderless and transparent, it holds the
-  // orb; a click on it brings the full screen back. The orb's six states
-  // come with JAR-146 and the approval card with JAR-147. By the orb, the
-  // status bubble and the core's notices (JAR-148); the window grows to hold
+  // The reduced window: borderless and transparent, it holds the
+  // orb; a click on it brings the full screen back: the orb's six states
+  // and the approval card. By the orb, the
+  // status bubble and the core's notices; the window grows to hold
   // them, then shrinks back to the orb (`fit.ts`).
   //
-  // A right click on the orb, the Menu key or Shift+F10 opens its menu
-  // (JAR-188): an HTML menu in this window, for the tray icon's actions
+  // A right click on the orb, the Menu key or Shift+F10 opens its menu:
+  // an HTML menu in this window, for the tray icon's actions
   // (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
   // the tray's « Quitter » does (`windows/quit.ts`); the menu decides
   // nothing (`reduced/orb_menu.ts`). The focus comes back to the orb when
@@ -35,7 +35,7 @@
   }: {
     /** Brings the main window back. */
     onopen: () => void;
-    /** The core's state; `null` until the bridge feeds one (JAR-137). */
+    /** The core's state; `null` until the bridge feeds one. */
     store?: HudStore | null;
     /** Sends the commands of what is shown by the orb (`notice.dismiss`). */
     send?: Send;
@@ -188,7 +188,7 @@
         onkeydown={onOrbKeydown}
       >
         {#if store !== null}
-          <!-- The six states, drawn from the core's events (JAR-146, JAR-182). -->
+          <!-- The six states, drawn from the core's events. -->
           <Orb {store} size={ORB_SIZE} {visible} />
         {:else}
           <span class="core" aria-hidden="true"></span>

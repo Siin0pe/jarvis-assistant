@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The « Langue et voix » step (JAR-266, ADR-0072): the language of the voice
+  // The « Langue et voix » step (ADR-0072): the language of the voice
   // and of the answers (`settings.update`'s `language`), the voice of that
   // language among `models.lock`'s (`settings.update`'s `voices`), and
   // « Écouter un essai » (`voice.test`). The choices are buttons, native and

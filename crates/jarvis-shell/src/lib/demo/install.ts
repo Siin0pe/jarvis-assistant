@@ -1,9 +1,9 @@
-// The first launch's demo stream (JAR-158): what `models.state` carries on
+// The first launch's demo stream: what `models.state` carries on
 // a machine that has nothing yet, from the mockup's language model and its
 // vision part down to the listening models and the French voice, with the
 // pause, a failure, the resumed download and the end when everything is
 // ready. Written here because the core's own `first_start` fixture lists
-// only the models `models.lock` names today (no language model, JAR-41);
+// only the models `models.lock` names today (no language model);
 // the screen groups either shape the same way. Dev only.
 
 import type { InstallPhase } from "../protocol/InstallPhase";

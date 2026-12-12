@@ -125,12 +125,12 @@ describe("Telemetry", () => {
     });
     expect(find(root, "dl").classList).toContain("num");
     expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent)).toEqual(["—", "—", "—"]);
-    // CPU, GPU and speed only: no graphics memory, first token nor context (JAR-221).
+    // The footer's three figures: CPU, GPU and speed.
     expect([...root.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["CPU", "GPU", "Débit"]);
   });
 });
 
-describe("Header's help (JAR-221)", () => {
+describe("Header's help", () => {
   const hints = [
     { keys: ["Ctrl", "Maj", "Espace"], action: "M'appeler" },
     { keys: ["A…Z"], action: "Écrire une demande" },
@@ -150,7 +150,7 @@ describe("Header's help (JAR-221)", () => {
     });
   });
 
-  it("titles the panel « Raccourcis » and draws each hint as keys beside its action (JAR-228)", async () => {
+  it("titles the panel « Raccourcis » and draws each hint as keys beside its action", async () => {
     const root = header({ hints });
     const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
     help.click();

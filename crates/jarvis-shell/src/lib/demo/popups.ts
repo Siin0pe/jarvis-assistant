@@ -27,14 +27,14 @@ export const popupSamples: Partial<Record<string, PopupSample>> = {};
 /**
  * A surface of the demo: one drawn by the frame alone from its sample, or
  * the web search (`?demo=popup_web`), drawn by `WebSearchPopup` from
- * `webSample` (JAR-161).
+ * `webSample`.
  */
 export type PopupSurface = keyof typeof popupSamples | "web";
 
 /** The demo's timeline, in ms on the demo clock: opens, then closes. */
 export const POPUP_TIMELINE = Object.freeze({ openAtMs: 300, closeAtMs: 3000 });
 
-/** `PopupWeb`'s search, its answer and its four sources (JAR-161). */
+/** `PopupWeb`'s search, its answer and its four sources. */
 export const webSample: WebAnswer = {
   question: "Quels serveurs MCP de recherche web gratuits peut-on brancher ?",
   query: "serveur MCP recherche web gratuit",
@@ -85,7 +85,7 @@ export function pointedAt(nowMs: number): number | null {
 }
 
 /**
- * `PopupEcran`'s look (JAR-162): the chart window behind, the area drawn
+ * `PopupEcran`'s look: the chart window behind, the area drawn
  * over it, and what Jarvis answered. The window and the whole screen are
  * the other modes' areas, on the demo's 1440 × 900 page.
  */
@@ -112,7 +112,7 @@ export const SCREEN_TIMELINE = Object.freeze({ lookAtMs: 800, answerAtMs: 3200 }
 /** How long the running demo takes to answer after « Regarder ». */
 export const SCREEN_LOOK_MS = SCREEN_TIMELINE.answerAtMs - SCREEN_TIMELINE.lookAtMs;
 
-/** `PopupFichier`'s change (JAR-162): lines 13 to 15 of jest.config.js, the timeout raised. */
+/** `PopupFichier`'s change: lines 13 to 15 of jest.config.js, the timeout raised. */
 export const fileSample: FileChange = {
   file: "jest.config.js",
   folder: "~/projets/api",

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Demo page `?demo=components` (dev only): every base component in each of
   // its states, then put together as the mockups use them, working with the
-  // keyboard (JAR-135). `&theme=light` shows the light theme.
+  // keyboard. `&theme=light` shows the light theme.
   import { onMount } from "svelte";
   import Compositions from "./Compositions.svelte";
   import { forcePseudoStates } from "./pseudoStates";

@@ -1,12 +1,12 @@
-// What leaves this computer (JAR-155, JAR-169; ADR-0067): the list of online
-// rights, shared by « Confidentialité », « Fonctions » (JAR-234) and the
-// welcome step (JAR-264), and the note a plugin picks for each popup.
+// What leaves this computer (ADR-0067): the list of online
+// rights, shared by « Confidentialité », « Fonctions » and the
+// welcome step, and the note a plugin picks for each popup.
 
 import type { PrivacyNote } from "../protocol/PrivacyNote";
 
 /**
  * What left the computer, one line per closed `PrivacyNote` of the protocol
- * (JAR-169, ADR-0067), or `null` when nothing did: the popup then shows no
+ * (ADR-0067), or `null` when nothing did: the popup then shows no
  * line. A plugin picks the note; the
  * HUD owns the words, so no plugin can say « nothing left » itself.
  */

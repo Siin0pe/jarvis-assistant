@@ -1,5 +1,5 @@
-// The Activity panel's rows (JAR-144): one per step of the turn shown,
-// named by the tool's label in the settings' language (JAR-238), else as the
+// The Activity panel's rows: one per step of the turn shown,
+// named by the tool's label in the settings' language, else as the
 // core named the step (`tool.plan`, `tool.call`), with how it stands.
 // Display only: each state is read from what the core said (ADR-0005).
 

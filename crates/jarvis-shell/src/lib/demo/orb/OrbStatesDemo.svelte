@@ -1,7 +1,7 @@
 <script lang="ts">
   // `?demo=orbs&t=<ms>` (dev only): the mockup's frame « Le noyau réduit,
-  // selon ce que fait Jarvis », each orb fed by the stream of its state
-  // (JAR-146). `t` stops their clocks for a capture.
+  // selon ce que fait Jarvis », each orb fed by the stream of its state.
+  // `t` stops their clocks for a capture.
   import Orb from "../../orb/Orb.svelte";
   import { ORB_STATES } from "../../orb/state";
   import type { HudStore } from "../../stores/hud.svelte";

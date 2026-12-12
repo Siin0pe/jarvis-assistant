@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The e-mail template a plugin shows (JAR-22, the content of JAR-163): one
+  // The e-mail template a plugin shows: one
   // template, its fields to complete in the HUD, and the plugin's own button
   // to open it in the mail application. What the user types stays here: the
   // HUD sends nothing itself, and « Copier le texte » is the only local

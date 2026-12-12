@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// « Le modèle » inside the journey (JAR-265): the catalogue as a list, the
+// « Le modèle » inside the journey: the catalogue as a list, the
 // proposed tier preselected, a model too large for the card, and a GGUF file
 // the core refuses. The step only reports the choice; the frame sends it.
 import { flushSync } from "svelte";

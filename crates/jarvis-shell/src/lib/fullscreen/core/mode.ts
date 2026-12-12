@@ -1,5 +1,5 @@
 // What the central core shows, read from the store's state: one of the six
-// states of the orb (JAR-19) and the text at its centre, both read from
+// states of the orb and the text at its centre, both read from
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
 import { coreTexts } from "../../texts";
@@ -32,7 +32,7 @@ export function coreMode(state: HudState): CoreMode {
 }
 
 /**
- * The state in words (JAR-184). While Jarvis thinks for a turn, or speaks
+ * The state in words. While Jarvis thinks for a turn, or speaks
  * that turn's words, the caption names the step the core runs, as the
  * Activity panel names it (`tool.call`); else the state's own caption.
  */
@@ -48,7 +48,7 @@ export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
 /**
  * The label of `turn`'s latest step that runs, as a sentence, or `null`.
  * Every step is read, not only the panel's last rows; the tool's label names
- * it (JAR-238), and a call with neither label nor summary (the step reads as
+ * it, and a call with neither label nor summary (the step reads as
  * the tool's id) names nothing.
  */
 function runningStep(turn: TurnView, language: Lang | null | undefined): string | null {

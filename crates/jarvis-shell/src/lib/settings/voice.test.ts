@@ -1,5 +1,5 @@
-// The voice section's pure rules (JAR-151): the microphone list and the
-// voices (JAR-171).
+// The voice section's pure rules: the microphone list and the
+// voices.
 import { describe, expect, it } from "vitest";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { VoiceInfo } from "../protocol/VoiceInfo";

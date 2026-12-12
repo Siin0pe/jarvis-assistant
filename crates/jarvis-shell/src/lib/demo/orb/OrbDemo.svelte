@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=orb&stream=<fixture>&t=<ms>&speed=<x>&size=<px>` (dev only): the
-  // orb alone, as in the reduced window, fed by a replayed stream (JAR-146).
+  // orb alone, as in the reduced window, fed by a replayed stream.
   import Orb from "../../orb/Orb.svelte";
   import type { HudStore } from "../../stores/hud.svelte";
   import { parseDemoParams } from "../params";

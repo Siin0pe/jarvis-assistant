@@ -1,4 +1,4 @@
-// The pure rules of « Mises à jour » (JAR-159): sizes, the download's
+// The pure rules of « Mises à jour »: sizes, the download's
 // words, the release notes as text, and the refusals.
 
 import { describe, expect, it } from "vitest";

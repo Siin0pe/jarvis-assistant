@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// A link outside Jarvis (JAR-161): in the app the webview never follows it
+// A link outside Jarvis: in the app the webview never follows it
 // and the system's browser opens it; in a browser it opens as usual. And
 // the shell's capability lets the opener open http(s) only.
 import { describe, expect, it, vi } from "vitest";

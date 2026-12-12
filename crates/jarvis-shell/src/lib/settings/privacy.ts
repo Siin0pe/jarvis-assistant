@@ -1,4 +1,4 @@
-// What « Confidentialité » says from the core's answers (JAR-155). Pure: the
+// What « Confidentialité » says from the core's answers. Pure: the
 // section only renders these. Only what the core answers is shown as a
 // fact of this computer; the rest is the spec's (§5 principle 5, §6.6).
 

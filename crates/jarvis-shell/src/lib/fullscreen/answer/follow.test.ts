@@ -1,4 +1,4 @@
-// The answer follows its last word, until the user scrolls up (JAR-237).
+// The answer follows its last word, until the user scrolls up.
 import { describe, expect, it } from "vitest";
 import { Follow, type ScrollBox } from "./follow";
 

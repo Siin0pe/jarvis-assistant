@@ -1,4 +1,4 @@
-// The side menu's keys (JAR-150).
+// The side menu's keys.
 import { describe, expect, it } from "vitest";
 import { menuTarget } from "./menu";
 

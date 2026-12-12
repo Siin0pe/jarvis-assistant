@@ -1,4 +1,4 @@
-// The footer's telemetry (JAR-145, JAR-195, EF-13): processor, graphics
+// The footer's telemetry (EF-13): processor, graphics
 // card and speed, read from the last
 // `telemetry.tick`, with the curves of its last minute. A value the core does
 // not know is « — », never 0, and leaves a hole in its curve.

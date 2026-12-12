@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=popup_office[&t=<ms>]`: the Office cards (JAR-163) at the top
+  // `?demo=popup_office[&t=<ms>]`: the Office cards at the top
   // right, beside where Word stands. The changes' card opens at 0.3 s and
   // lists its rows one after another; the render's card opens under it at
   // 2.8 s (`OFFICE_TIMELINE`). The document itself is not drawn: it is in

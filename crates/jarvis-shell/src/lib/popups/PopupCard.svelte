@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One popup a plugin showed (JAR-22): its frame's motion, the privacy note
+  // One popup a plugin showed: its frame's motion, the privacy note
   // in the HUD's words, and the surface's typed data. Nothing here reads
   // demo data or renders HTML; every button is the plugin's tool, and the
   // close asks the core (`popup.close`).
