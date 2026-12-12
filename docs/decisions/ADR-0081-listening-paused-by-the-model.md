@@ -1,4 +1,4 @@
-# ADR-0077: The model pauses listening when asked in any words
+# ADR-0081: The model pauses listening when asked in any words
 
 - Status: Proposed
 - Date: 2026-12-12
