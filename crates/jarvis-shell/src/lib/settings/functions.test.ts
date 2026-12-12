@@ -31,7 +31,6 @@ describe("reach", () => {
 
   it("marks only what a plugin without the network right reaches on the computer", () => {
     expect(reach(meta(["office"]))).toEqual({ text: "Accède à Word, PowerPoint et Excel", outside: false });
-    // Nothing goes out and nothing is reached: no line (JAR-333).
     expect(reach(meta([]))).toEqual({ text: null, outside: false });
   });
 

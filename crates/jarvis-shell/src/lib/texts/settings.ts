@@ -74,8 +74,7 @@ export const settings = {
     connects: (hosts: string, local: string[]) =>
       local.length === 0 ? `Se connecte à ${hosts}` : `Se connecte à ${hosts}, et accède à ${local.join(", ")}`,
     /**
-     * What a plugin that stays here reaches on the computer, or nothing:
-     * only what goes out is marked (JAR-333).
+     * What a plugin that stays here reaches on the computer, or nothing.
      */
     reaches: (local: string[]) => (local.length === 0 ? null : `Accède à ${local.join(", ")}`),
     rights: {

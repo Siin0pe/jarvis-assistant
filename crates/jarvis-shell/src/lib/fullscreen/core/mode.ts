@@ -13,7 +13,7 @@ export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking"
 /** The text at the core's centre: the state in words, and what goes on. */
 export interface CoreCenter {
   title: string;
-  /** None when the title says it all (« Je réfléchis », JAR-333). */
+  /** None when the title is enough (« Je réfléchis »). */
   caption: string | null;
 }
 

@@ -86,7 +86,6 @@ describe("History", () => {
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
-    // The placeholder says it; no help line repeats it under the field (JAR-333).
     expect(input.placeholder).toBe("Chercher dans les premières demandes");
     expect(input.hasAttribute("aria-describedby")).toBe(false);
     await type(root, "build");
