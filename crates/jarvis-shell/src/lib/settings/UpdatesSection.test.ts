@@ -112,13 +112,14 @@ describe("UpdatesSection", () => {
     expect(install?.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("says why a check failed, and offers another", async () => {
+  it("says a check failed and what to do, and offers another", async () => {
     const store = hud({ phase: "failed", reason: "HTTP status 404" });
     const { send, sent } = core();
     const root = render(UpdatesSection, { hud: store.state, send });
     await settle();
     expect(root.textContent).toContain("La mise à jour a échoué");
-    expect(root.textContent).toContain("HTTP status 404");
+    expect(root.textContent).toContain("Vérifie ta connexion, puis réessaie.");
+    expect(root.textContent).not.toContain("HTTP status 404");
     find(root, "button").click();
     await settle();
     expect(sent).toContainEqual({ type: "update.check" });
@@ -129,7 +130,7 @@ describe("UpdatesSection", () => {
     const root = render(UpdatesSection, { hud: store.state, send: core().send });
     await settle();
     expect(root.textContent).toContain("Cette version de Jarvis ne peut pas se mettre à jour");
-    expect(root.textContent).toContain("no update key");
+    expect(root.textContent).not.toContain("no update key");
     expect([...root.querySelectorAll("button")]).toHaveLength(0);
   });
 

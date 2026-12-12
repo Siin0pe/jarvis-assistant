@@ -120,7 +120,7 @@ describe("the language model's download line", () => {
   it("says a failure first, then the pause, the end and the wait", () => {
     const stateOf = (phase: InstallPhase, status: ModelItemStatus) =>
       languageDownload(install(phase, [item("language", status)]))?.state;
-    expect(stateOf("running", { state: "failed", reason: "no byte" })).toBe("failed");
+    expect(stateOf("running", { state: "failed", failure: "server" })).toBe("failed");
     expect(stateOf("paused", { state: "waiting" })).toBe("paused");
     expect(stateOf("ready", { state: "ready" })).toBe("ready");
     expect(stateOf("running", { state: "downloading" })).toBe("running");
@@ -140,7 +140,7 @@ describe("the language model's download line", () => {
     expect(figure("running", { state: "downloading" })).toBe("En cours");
     expect(figure("ready", { state: "ready" })).toBe("Prêt");
     expect(figure("paused", { state: "waiting" })).toBe("En pause");
-    expect(figure("running", { state: "failed", reason: "x" })).toBe("Interrompu");
+    expect(figure("running", { state: "failed", failure: "other" })).toBe("Interrompu");
     expect(figure("checking", { state: "waiting" })).toBe("En attente");
   });
 });

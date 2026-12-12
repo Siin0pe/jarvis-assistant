@@ -112,7 +112,8 @@ pub(crate) async fn command<R: Runtime>(
             tracing::debug!(error = %err, "the windows cannot be looked at: the application ends");
         }
     }
-    route(
+    let name = command.name();
+    let outcome = route(
         &[
             &presence,
             bridge.jarvis.as_ref(),
@@ -121,7 +122,34 @@ pub(crate) async fn command<R: Runtime>(
         ],
         command,
     )
-    .await
+    .await;
+    if let CommandOutcome::Rejected { error } = &outcome {
+        log_refusal(name, error);
+    }
+    outcome
+}
+
+/// Logs a refusal the HUD shows in the user's words: its code, and the
+/// core's reason where it gives one, never the values it carries (keys, a
+/// path), which may hold what the user wrote.
+fn log_refusal(command: &str, error: &CommandError) {
+    // `tracing` records an `Option` field only when it is `Some`.
+    tracing::info!(
+        command,
+        code = error.code(),
+        reason = core_reason(error),
+        "the core refused a command"
+    );
+}
+
+/// The reason the core wrote for a refusal, when it wrote one.
+fn core_reason(error: &CommandError) -> Option<&str> {
+    match error {
+        CommandError::InvalidArgument { reason }
+        | CommandError::OnboardingRefused { reason, .. }
+        | CommandError::VoiceUnavailable { reason } => Some(reason),
+        _ => None,
+    }
 }
 
 /// The HUD opens its event feed: the core's state, then the bus's events,
@@ -275,5 +303,24 @@ mod tests {
                 }
             }
         );
+    }
+
+    #[test]
+    fn a_refusal_logs_the_cores_reason_but_never_the_users_values() {
+        let invalid = CommandError::InvalidArgument {
+            reason: "a model switch is already running".into(),
+        };
+        assert_eq!(
+            core_reason(&invalid),
+            Some("a model switch is already running")
+        );
+        let keys = CommandError::ShortcutInvalid {
+            keys: "Control+A".into(),
+        };
+        assert_eq!(core_reason(&keys), None);
+        let path = CommandError::NotAGguf {
+            path: "C:/Users/me/model.bin".into(),
+        };
+        assert_eq!(core_reason(&path), None);
     }
 }

@@ -126,7 +126,7 @@
 
   function endingOf(shown: TurnView | null): { text: string; failed: boolean } | null {
     if (shown?.status === "interrupted") return { text: texts.answer.interrupted, failed: false };
-    if (shown?.status === "failed") return { text: shown.error ?? texts.answer.failed, failed: true };
+    if (shown?.status === "failed") return { text: texts.answer.failed, failed: true };
     return null;
   }
 </script>

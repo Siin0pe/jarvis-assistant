@@ -296,6 +296,7 @@ impl Shared {
                 }
             }
             Err(UpdaterError::Unavailable(reason)) => {
+                tracing::info!(%reason, "the updates are unavailable");
                 inner.unavailable = Some(reason.clone());
                 UpdateState::Unavailable { reason }
             }
@@ -378,6 +379,9 @@ impl Shared {
                 break None;
             }
         };
+        if let Some(Err(err)) = &result {
+            tracing::warn!(error = %err, "the update could not be installed");
+        }
         let mut inner = self.inner.lock();
         // The version stays downloaded unless its install failed.
         inner.phase = Phase::Ready;

@@ -1,6 +1,7 @@
 // The first launch: its autostart question, its models, the journey's frame
 // and the steps' words. Part of `texts` (JAR-284).
 
+import type { ModelFailure } from "../protocol/ModelFailure";
 import { onboardingTexts } from "./onboarding";
 import { UNREACHABLE } from "./shared";
 
@@ -71,12 +72,17 @@ export const firstLaunch = {
     light: "Installer plutôt le modèle léger",
     /** A command the core never received (the bridge is down). */
     unreachable: UNREACHABLE,
-    /** The models folder could not be read (a `failed` installation). */
-    installFailed: (reason: string) => `L'installation n'a pas pu être lue : ${reason}`,
-    /** One model's download failed. */
-    itemFailed: (reason: string) => `Échec du téléchargement : ${reason}`,
+    /** Why a model, or the whole installation, failed: what to do about it. */
+    failures: {
+      server: "Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.",
+      damaged: "Le fichier reçu est abîmé. Réessaie.",
+      disk_full: "Le disque est plein. Libère de la place, puis réessaie.",
+      busy: "Un autre téléchargement des modèles est en cours. Réessaie quand il sera fini.",
+      folder: "Jarvis ne peut pas écrire dans le dossier des modèles. Vérifie ses droits, puis réessaie.",
+      other: "Le téléchargement a échoué. Réessaie.",
+    } satisfies Record<ModelFailure, string>,
     /** A pause, a resume or a retry the core refused. */
-    commandRefused: (code: string) => `Jarvis n'a pas pu changer le téléchargement (${code}).`,
+    commandRefused: "Le téléchargement n'a pas changé. Réessaie dans un instant.",
     parts: {
       language: "Modèle de langage",
       vision: "Vision (pour regarder l'écran)",

@@ -39,9 +39,9 @@
         arguments: action.arguments,
         label: actionLabel(action, app),
       });
-      if (outcome.status === "rejected") refused = outcome.error.code;
+      if (outcome.status === "rejected") refused = texts.popups.refused;
     } catch {
-      refused = "unreachable";
+      refused = texts.popups.unreachable;
     } finally {
       pending.delete(index);
     }
@@ -59,7 +59,7 @@
   </div>
 {/if}
 {#if refused !== null}
-  <p class="refused" role="alert">{texts.popups.refused(refused)}</p>
+  <p class="refused" role="alert">{refused}</p>
 {/if}
 
 <style>

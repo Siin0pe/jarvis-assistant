@@ -2,6 +2,7 @@
 // and the whole's progress.
 import { describe, expect, it } from "vitest";
 import type { InstallPhase } from "../protocol/InstallPhase";
+import type { ModelFailure } from "../protocol/ModelFailure";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
@@ -14,7 +15,7 @@ function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100, l
   return { modelId: `${part}-${lang ?? "model"}`, part, lang, status, doneBytes: done, totalBytes: total };
 }
 
-function install(phase: InstallPhase, items: ModelItem[], remainingMs: number | null = null, error: string | null = null): ModelInstall {
+function install(phase: InstallPhase, items: ModelItem[], remainingMs: number | null = null, error: ModelFailure | null = null): ModelInstall {
   return {
     phase,
     items,
@@ -66,12 +67,11 @@ describe("installRows", () => {
     expect(rows[0].state).toBe("working");
   });
 
-  it("shows a failure with its reason, over the other models of its part", () => {
-    const reason = "no byte received for 60 s from https://huggingface.co";
+  it("shows a failure with what to do, over the other models of its part", () => {
     const rows = installRows(
       install("failed", [
         ready("listening", 10),
-        item("listening", { state: "failed", reason }, 5, 20),
+        item("listening", { state: "failed", failure: "server" }, 5, 20),
       ]),
     );
     expect(rows).toEqual([
@@ -79,7 +79,7 @@ describe("installRows", () => {
         key: "listening",
         label: "Écoute et reconnaissance vocale",
         state: "error",
-        reason,
+        reason: "Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.",
         doneBytes: 15,
         totalBytes: 30,
       },
@@ -144,7 +144,7 @@ describe("canContinue", () => {
   it("waits for every model ready", () => {
     expect(canContinue(null)).toBe(false);
     expect(canContinue(mockup)).toBe(false);
-    expect(canContinue(install("failed", [item("language", { state: "failed", reason: "x" })]))).toBe(false);
+    expect(canContinue(install("failed", [item("language", { state: "failed", failure: "other" })]))).toBe(false);
     expect(canContinue(install("ready", [ready("language")]))).toBe(true);
   });
 });

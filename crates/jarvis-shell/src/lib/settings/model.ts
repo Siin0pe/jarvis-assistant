@@ -77,9 +77,9 @@ export function modelStatus(health: ModelHealth | null): ModelStatus | null {
     case "stopped":
       return { kind: "problem", text: texts.model.stopped };
     case "degraded":
-      return { kind: "problem", text: texts.model.degraded(health.reason) };
+      return { kind: "problem", text: texts.model.degraded };
     case "down":
-      return { kind: "problem", text: texts.model.down(health.reason) };
+      return { kind: "problem", text: texts.model.down };
   }
 }
 
@@ -94,6 +94,6 @@ export function refusalText(error: CommandError): string {
     case "unknown_profile":
       return texts.model.refused.unknown(error.profile);
     default:
-      return texts.model.refused.other(error.code);
+      return texts.model.refused.other;
   }
 }

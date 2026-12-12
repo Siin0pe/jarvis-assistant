@@ -77,6 +77,7 @@ export class Navigator {
       await run();
       this.failure = null;
     } catch (e) {
+      console.error("the window could not be switched", e);
       this.failure = e instanceof Error ? e.message : String(e);
     }
   }

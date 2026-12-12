@@ -158,6 +158,6 @@ describe("NoticeStack", () => {
     await Promise.resolve();
     await Promise.resolve();
     flushSync();
-    expect(find(root, ".refused").textContent).toBe("Jarvis n'a pas pu le faire (unavailable).");
+    expect(find(root, ".refused").textContent).toBe("Jarvis n'a pas pu le faire. Réessaie dans un instant.");
   });
 });

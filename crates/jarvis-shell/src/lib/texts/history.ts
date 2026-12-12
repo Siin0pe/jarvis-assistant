@@ -35,8 +35,8 @@ export const history = {
     pick: "Choisis une conversation.",
     /** The heading of a conversation whose first request is empty. */
     untitled: "Conversation sans demande",
-    /** A call whose tool has no summary template: never its raw arguments. */
-    tool: (name: string) => `Outil « ${name} »`,
+    /** A call whose tool has neither summary nor label: never its raw arguments nor its identifier. */
+    tool: "Une action",
     action: {
       done: "",
       agreed: ", avec ton accord",

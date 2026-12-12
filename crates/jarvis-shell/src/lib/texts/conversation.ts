@@ -4,6 +4,7 @@
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
+import { UNREACHABLE } from "./shared";
 
 /** Small counts said in words (« Il manque deux informations »), from 0. */
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
@@ -27,8 +28,8 @@ export const conversation = {
     voiceNo: "Tu peux aussi répondre « non » à voix haute ; « oui » se donne ici.",
     keysRun: "Entrée pour lancer, Échap pour refuser",
     keysNo: "Échap pour refuser",
-    /** Shown when the core did not take the answer; its reason follows. */
-    refused: "La réponse n'a pas été prise :",
+    /** Shown when the core did not take the answer. */
+    refused: "La réponse n'a pas été prise. Réessaie dans un instant.",
     /** Shown when the answer could not reach the core. */
     unsent: "La réponse n'a pas pu être envoyée.",
   },
@@ -62,8 +63,10 @@ export const conversation = {
     close: "Fermer",
     /** The privacy line, by the note the plugin picked. */
     privacy: PRIVACY,
-    /** Shown on a popup whose command the core refused, with its code. */
-    refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+    /** Shown on a popup whose command the core refused. */
+    refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    /** Shown on a popup whose command never reached the core. */
+    unreachable: UNREACHABLE,
     web: {
       sources: "Sources",
       /** Under « Sources »: what was sent to the search service. */

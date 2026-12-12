@@ -153,7 +153,7 @@ export function shortcutRefusal(error: CommandError): string {
     case "shortcuts_unavailable":
       return texts.listening.refused.unavailable;
     default:
-      return texts.listening.refused.other(error.code);
+      return texts.listening.refused.other;
   }
 }
 
@@ -163,9 +163,9 @@ export function settingsRefusal(error: CommandError): string {
     case "conflict":
       return texts.listening.autoPause.conflict;
     case "invalid_argument":
-      return texts.listening.autoPause.invalid(error.reason);
+      return texts.listening.autoPause.invalid;
     default:
-      return texts.listening.autoPause.other(error.code);
+      return texts.listening.autoPause.other;
   }
 }
 

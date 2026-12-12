@@ -280,7 +280,7 @@ describe("the orb's menu", () => {
       [
         "Réglages",
         async () => ({ status: "rejected", error: { code: "unavailable", command: "hud.show" } }),
-        "Jarvis n'a pas pu le faire (unavailable).",
+        "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       ],
       ["Réglages", lost, "Jarvis ne répond pas : rien n'a changé."],
       ["Quitter Jarvis", fakeSend().send, "Jarvis ne répond pas : rien n'a changé."],

@@ -176,7 +176,7 @@ describe("FunctionsSection", () => {
     await settle();
     expect(theme.appearance).toBe("dark");
     expect(switches(root)["Thème clair"]).toBe(false);
-    expect(root.textContent).toContain("Le thème n'a pas changé (invalid_argument).");
+    expect(root.textContent).toContain("Le thème n'a pas changé. Réessaie dans un instant.");
   });
 
   /** « Relancer l'accueil », the row's own button. */

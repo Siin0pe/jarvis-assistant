@@ -214,14 +214,14 @@ describe("PermissionsSection", () => {
     expect(select.value).toBe("sensitive");
   });
 
-  it("keeps the rule the core refused to take off, and gives its reason", async () => {
+  it("keeps the rule the core refused to take off, and says it was refused", async () => {
     const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "a folder cannot be resolved" } }]);
     const root = render(PermissionsSection, { send });
     await settle();
     button(root, "Retirer la règle paul@exemple.fr").click();
     await settle();
     expect(texts(root, ".rules .title")).toHaveLength(3);
-    expect(find(root, "[role=status]").textContent).toContain("a folder cannot be resolved");
+    expect(find(root, "[role=status]").textContent).toContain("Jarvis refuse ce changement.");
   });
 
   it("turns validation off only once the warning is confirmed", async () => {

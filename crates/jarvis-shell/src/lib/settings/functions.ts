@@ -48,7 +48,7 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
     case "restarting":
       return { text: texts.functions.restarting(state.attempt), problem: false };
     case "failed":
-      return { text: texts.functions.failed(state.reason), problem: true };
+      return { text: texts.functions.failed, problem: true };
   }
 }
 
@@ -73,6 +73,6 @@ export function pluginRefusal(error: CommandError): string {
     case "unavailable":
       return texts.functions.refused.unavailable;
     default:
-      return texts.functions.refused.other(error.code);
+      return texts.functions.refused.other;
   }
 }

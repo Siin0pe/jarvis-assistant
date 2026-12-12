@@ -102,14 +102,17 @@ describe("modelLine", () => {
     expect(modelLine({ state: "ready" })).toBeNull();
   });
 
-  it("names a start, a download with its share, and a failure with its reason", () => {
+  it("names a start, a download with its share, and a failure with what to do", () => {
     expect(modelLine({ state: "starting" })).toMatchObject({ state: "starting", tone: "working" });
     expect(modelLine({ state: "downloading", file: "m.gguf", doneBytes: 1, totalBytes: 3 })).toMatchObject({
       percent: 33,
     });
     expect(modelLine({ state: "downloading", file: "m.gguf", doneBytes: 5, totalBytes: null })?.percent).toBeNull();
-    expect(modelLine({ state: "down", reason: "exited" })).toMatchObject({ tone: "danger", reason: "exited" });
-    expect(modelLine({ state: "degraded", reason: "slow" })).toMatchObject({ tone: "warning", reason: "slow" });
+    expect(modelLine({ state: "down", reason: "exited" })).toMatchObject({
+      tone: "danger",
+      hint: "Choisis un autre modèle dans les réglages, ou relance Jarvis.",
+    });
+    expect(modelLine({ state: "degraded", reason: "slow" })).toMatchObject({ tone: "warning", hint: null });
   });
 });
 

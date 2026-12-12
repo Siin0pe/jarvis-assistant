@@ -79,10 +79,10 @@ describe("modelStatus", () => {
     expect(modelStatus({ state: "downloading", file: "m.gguf", doneBytes: 1, totalBytes: null })).toMatchObject({ share: undefined });
   });
 
-  it("reports a server that is down, with the core's reason", () => {
-    expect(modelStatus({ state: "down", reason: "trois redémarrages" })).toEqual({
+  it("reports a server that is down, and what brings it back", () => {
+    expect(modelStatus({ state: "down", reason: "gave up after 3 restarts" })).toEqual({
       kind: "problem",
-      text: "Le modèle ne répond plus : trois redémarrages",
+      text: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
     });
   });
 });
@@ -93,6 +93,6 @@ describe("refusalText", () => {
       "Un changement de modèle est déjà en cours.",
     );
     expect(refusalText({ code: "unknown_profile", profile: "nuit" })).toBe("Le profil « nuit » n'existe plus.");
-    expect(refusalText({ code: "model_unavailable" })).toBe("Le changement a été refusé (model_unavailable).");
+    expect(refusalText({ code: "model_unavailable" })).toBe("Le changement n'a pas pu se faire. Réessaie dans un instant.");
   });
 });

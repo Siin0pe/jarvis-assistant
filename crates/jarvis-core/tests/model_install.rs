@@ -18,25 +18,34 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, ModelInstaller, PROGRESS_TICK};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, EventEnvelope, InstallOutcome, InstallPhase, InstallProgress,
-    Lang, ModelInstall, ModelItemStatus, ModelPart, ModelStore, ModelStoreError, NeededModel,
+    Lang, ModelFailure, ModelInstall, ModelItemStatus, ModelPart, ModelStore, ModelStoreError,
+    NeededModel,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
+
+/// The store's error for `failure`, its reason for the log only.
+fn held_error(failure: ModelFailure) -> ModelStoreError {
+    ModelStoreError {
+        failure,
+        reason: format!("held store: {failure:?}"),
+    }
+}
 
 /// What a held download does next.
 enum Step {
     /// Reports this many bytes on disk, and received by this call.
     Bytes { on_disk: u64, received: u64 },
     /// Ends the download.
-    End(Result<(), String>),
+    End(Result<(), ModelFailure>),
 }
 
 /// A store whose downloads wait for the test's steps. A download stops as
 /// soon as its token fires, as the port's contract says, unless it is
 /// `unpacking`: an archive downloaded is unpacked whatever the token says.
 struct HeldStore {
-    needed: Mutex<Result<Vec<NeededModel>, String>>,
+    needed: Mutex<Result<Vec<NeededModel>, ModelFailure>>,
     /// Each call to `install`, in order.
     calls: Mutex<Vec<String>>,
     /// Each call's token, to check a pause fired it.
@@ -75,10 +84,7 @@ impl HeldStore {
 #[async_trait]
 impl ModelStore for HeldStore {
     async fn needed(&self) -> Result<Vec<NeededModel>, ModelStoreError> {
-        self.needed
-            .lock()
-            .clone()
-            .map_err(|reason| ModelStoreError { reason })
+        self.needed.lock().clone().map_err(held_error)
     }
 
     async fn install(
@@ -108,7 +114,7 @@ impl ModelStore for HeldStore {
                     progress(InstallProgress { on_disk, received });
                 }
                 Some(Step::End(Ok(()))) => return Ok(InstallOutcome::Installed),
-                Some(Step::End(Err(reason))) => return Err(ModelStoreError { reason }),
+                Some(Step::End(Err(failure))) => return Err(held_error(failure)),
                 None => std::future::pending().await,
             }
         }
@@ -322,7 +328,7 @@ async fn a_failed_model_lets_the_others_install_and_is_tried_again_on_request() 
         .await
         .unwrap();
     steps
-        .send(Step::End(Err("no byte received for 60 s".to_owned())))
+        .send(Step::End(Err(ModelFailure::Server)))
         .await
         .unwrap();
     steps.send(Step::End(Ok(()))).await.unwrap();
@@ -331,7 +337,7 @@ async fn a_failed_model_lets_the_others_install_and_is_tried_again_on_request() 
         statuses(&failed),
         [
             ModelItemStatus::Failed {
-                reason: "no byte received for 60 s".to_owned()
+                failure: ModelFailure::Server
             },
             ModelItemStatus::Ready
         ]
@@ -350,17 +356,14 @@ async fn a_failed_model_lets_the_others_install_and_is_tried_again_on_request() 
 #[tokio::test]
 async fn an_unreadable_models_folder_fails_and_is_read_again_on_request() {
     let (store, _steps) = HeldStore::new(Vec::new());
-    *store.needed.lock() = Err("cannot access models: permission denied".to_owned());
+    *store.needed.lock() = Err(ModelFailure::Folder);
     let bus = EventBus::new();
     let mut events = bus.subscribe();
     let installer = ModelInstaller::new(bus, Arc::clone(&store) as Arc<dyn ModelStore>);
     installer.start().await;
 
     let failed = until_state(&mut events, |install| install.phase == InstallPhase::Failed).await;
-    assert_eq!(
-        failed.error.as_deref(),
-        Some("cannot access models: permission denied")
-    );
+    assert_eq!(failed.error, Some(ModelFailure::Folder));
 
     *store.needed.lock() = Ok(vec![NeededModel {
         lang: Some(Lang::Fr),
@@ -399,7 +402,7 @@ async fn the_time_left_counts_only_the_bytes_received_and_the_models_still_to_ge
     })
     .await;
     steps
-        .send(Step::End(Err("HTTP status 404".to_owned())))
+        .send(Step::End(Err(ModelFailure::Server)))
         .await
         .unwrap();
     until_state(&mut events, |install| {

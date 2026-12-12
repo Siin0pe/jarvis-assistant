@@ -58,7 +58,7 @@ export class ThemeChoice {
     this.problem = null;
     try {
       const outcome = await this.#send({ type: "theme.select", theme });
-      if (outcome.status === "rejected") this.problem = texts.theme.refused(outcome.error.code);
+      if (outcome.status === "rejected") this.problem = texts.theme.refused;
       else this.current = theme;
     } catch {
       this.problem = texts.theme.unreachable;

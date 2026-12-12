@@ -54,10 +54,10 @@
     refused.delete(notice.id);
     try {
       const outcome = await send(command);
-      if (outcome.status === "rejected") refused.set(notice.id, outcome.error.code);
+      if (outcome.status === "rejected") refused.set(notice.id, texts.notices.refused);
     } catch (e: unknown) {
       console.error(`${command.type} did not reach the core`, e);
-      refused.set(notice.id, "unreachable");
+      refused.set(notice.id, texts.notices.unreachable);
     } finally {
       pending.delete(notice.id);
     }
@@ -120,7 +120,7 @@
       {/if}
     {/if}
     {#if refused.has(notice.id)}
-      <p class="refused">{texts.notices.refused(refused.get(notice.id) ?? "")}</p>
+      <p class="refused">{refused.get(notice.id)}</p>
     {/if}
     {#if send !== undefined}
       <button

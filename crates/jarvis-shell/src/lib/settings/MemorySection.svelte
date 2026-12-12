@@ -139,7 +139,7 @@
     if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     asked = null;
     resets += 1;
-    announced = outcome.status === "rejected" ? settingRefusal(outcome.error) : texts.memory.refused.other(outcome.status);
+    announced = outcome.status === "rejected" ? settingRefusal(outcome.error) : texts.memory.refused.other;
   }
 
   async function forget(id: MemoryId): Promise<void> {
@@ -152,7 +152,7 @@
       return;
     }
     if (outcome.status !== "accepted") {
-      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other(outcome.status);
+      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
       // The core no longer has it: neither does the list.
       if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") drop(id);
       return;
@@ -183,7 +183,7 @@
     }
     clearing = false;
     if (outcome.status !== "accepted") {
-      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other(outcome.status);
+      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
       return;
     }
     confirming = false;

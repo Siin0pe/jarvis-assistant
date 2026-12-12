@@ -4,7 +4,7 @@
 
 use crate::event::{Event, EventEnvelope};
 use crate::mock::models::{NEEDED, install};
-use crate::model_install::{InstallPhase, ModelItemStatus};
+use crate::model_install::{InstallPhase, ModelFailure, ModelItemStatus};
 
 use super::script::Script;
 
@@ -34,7 +34,7 @@ pub fn first_start() -> Vec<EventEnvelope> {
     let failed = || {
         Some((
             ModelItemStatus::Failed {
-                reason: "no byte received for 60 s from https://huggingface.co".to_owned(),
+                failure: ModelFailure::Server,
             },
             160 * MB,
         ))

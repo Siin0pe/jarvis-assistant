@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The journey's download step (JAR-268, ADR-0072): the progress of every
 // model as `models.state` carries it, the pause and the resume, a failed
-// model's reason and its own « Réessayer », and the core's refusals.
+// model's words and its own « Réessayer », and the core's refusals.
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
@@ -59,7 +59,7 @@ const paused = () =>
 
 const failed = () =>
   install("failed", [
-    item("language", { state: "failed", reason: "no byte received for 60 s" }, 7_400_000_000, 11_600_000_000),
+    item("language", { state: "failed", failure: "server" }, 7_400_000_000, 11_600_000_000),
     item("vision", { state: "ready" }, 1_100_000_000, 1_100_000_000),
     item("listening", { state: "ready" }, 475_276_334, 475_276_334),
   ]);
@@ -140,11 +140,11 @@ describe("the journey's download step", () => {
     expect(held.sent).toEqual([{ type: "models.download" }]);
   });
 
-  it("shows a failed model's reason, with one retry under the list", async () => {
+  it("says what to do about a failed model, with one retry under the list", async () => {
     const { sent, send } = sink();
     const root = render(DownloadStep, { install: failed(), send });
 
-    expect(find(root, '[role="alert"]').textContent).toContain("no byte received for 60 s");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
     const retries = [...root.querySelectorAll("button")].filter((one) => one.textContent?.trim() === "Réessayer");
     expect(retries).toHaveLength(1);
     expect(retries[0].getAttribute("aria-label")).toBe("Réessayer le téléchargement des modèles qui ont échoué");
@@ -160,8 +160,8 @@ describe("the journey's download step", () => {
   it("offers one retry, not one per row, when two models failed", async () => {
     const { sent, send } = sink();
     const two = install("failed", [
-      item("language", { state: "failed", reason: "no byte received for 60 s" }, 7_400_000_000, 11_600_000_000),
-      item("vision", { state: "failed", reason: "HTTP 503" }, 0, 1_100_000_000),
+      item("language", { state: "failed", failure: "server" }, 7_400_000_000, 11_600_000_000),
+      item("vision", { state: "failed", failure: "damaged" }, 0, 1_100_000_000),
     ]);
     const root = render(DownloadStep, { install: two, send });
 
@@ -206,9 +206,7 @@ describe("the journey's download step", () => {
     button(root, "Mettre en pause").click();
     await settled();
 
-    expect(find(root, '[role="alert"]').textContent).toBe(
-      "Jarvis n'a pas pu changer le téléchargement (unavailable).",
-    );
+    expect(find(root, '[role="alert"]').textContent).toBe("Le téléchargement n'a pas changé. Réessaie dans un instant.");
   });
 
   it("keeps the focus in the step when the button pressed goes away", async () => {

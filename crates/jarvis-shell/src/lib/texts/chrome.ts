@@ -6,6 +6,7 @@ import type { BubbleKey } from "../reduced/bubble";
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
+import { UNREACHABLE } from "./shared";
 import type { BadgeState } from "./vocabulary";
 
 export const chrome = {
@@ -30,6 +31,8 @@ export const chrome = {
     stopped: "Modèle arrêté",
     degraded: "Le modèle répond mal",
     down: "Le modèle est en panne",
+    /** Under « en panne »: what brings the model back. */
+    downHint: "Choisis un autre modèle dans les réglages, ou relance Jarvis.",
   },
   telemetry: {
     /** The footer's telemetry, read by a screen reader as one group. */
@@ -40,8 +43,8 @@ export const chrome = {
     units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
   },
   bridge: {
-    /** Shown when the core's event feed does not open, before its reason. */
-    feedFailed: "Le flux d'événements du cœur ne s'ouvre pas :",
+    /** Shown when the core's event feed does not open; its reason goes to the log. */
+    feedFailed: "Jarvis ne répond pas. Ferme-le, puis relance-le.",
   },
   nav: {
     /** The way back to the full screen, from every other screen. */
@@ -100,8 +103,10 @@ export const chrome = {
     } satisfies Partial<Record<NoticeLevel, string>>,
     /** The close button, read with the notice's text. */
     dismiss: "Fermer",
-    /** Shown on a notice whose command the core refused, with its code. */
-    refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+    /** Shown on a notice whose command the core refused. */
+    refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    /** Shown on a notice whose command never reached the core. */
+    unreachable: UNREACHABLE,
     /** The folded oldest notice's button, to read it whole. */
     unfold: "Déplier",
     /** Notices past the ones shown: « 2 autres notices ». */
@@ -142,8 +147,8 @@ export const chrome = {
       stop: "Arrêter la voix",
       settings: "Réglages",
       quit: "Quitter Jarvis",
-      /** The core refused an item, with its code. */
-      refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+      /** The core refused an item. */
+      refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       /** The item never reached the core. */
       unsent: "Jarvis ne répond pas : rien n'a changé.",
     },

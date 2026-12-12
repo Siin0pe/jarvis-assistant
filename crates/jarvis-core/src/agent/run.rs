@@ -60,11 +60,16 @@ pub(crate) async fn run(
             error: None,
             usage,
         },
-        Err(Stop::Failed(error)) => EngineEvent::Done {
-            status: TurnStatus::Failed,
-            error: Some(error),
-            usage,
-        },
+        Err(Stop::Failed(error)) => {
+            // The HUD says the turn failed in the user's words; the reason
+            // is for the log.
+            tracing::warn!(reason = %error, "the turn failed");
+            EngineEvent::Done {
+                status: TurnStatus::Failed,
+                error: Some(error),
+                usage,
+            }
+        }
     };
     // Waited for, not raced with the cancel: the orchestrator reads a turn
     // until its `Done`, or drops the stream, which ends this send.

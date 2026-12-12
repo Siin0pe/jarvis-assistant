@@ -50,9 +50,9 @@ export function refusalText(error: CommandError): string {
       return texts.voice.refused.conflict;
     case "invalid_argument":
     case "voice_unavailable":
-      return texts.voice.refused.invalid(error.reason);
+      return texts.voice.refused.invalid;
     default:
-      return texts.voice.refused.other(error.code);
+      return texts.voice.refused.other;
   }
 }
 
@@ -98,7 +98,10 @@ export function withVoice(settings: CoreSettings, id: string): CoreSettings["voi
   return { ...settings.voices, [settings.language]: id };
 }
 
-/** Why `voice.test` was refused, for the user: the core's reason, in their language, else its code. */
+/**
+ * Why `voice.test` was refused, for the user. The core refuses it with
+ * `invalid_argument` only while it answers (`Refusal::StillAnswering`).
+ */
 export function testRefusalText(error: CommandError): string {
-  return texts.voice.testRefused("reason" in error ? error.reason : error.code);
+  return error.code === "invalid_argument" ? texts.voice.testBusy : texts.voice.testRefused;
 }

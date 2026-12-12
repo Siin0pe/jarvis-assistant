@@ -45,7 +45,7 @@ export function memoryRefusal(error: CommandError): string {
     case "unknown_memory_item":
       return texts.memory.refused.gone;
     default:
-      return texts.memory.refused.other(error.code);
+      return texts.memory.refused.other;
   }
 }
 
@@ -55,8 +55,8 @@ export function settingRefusal(error: CommandError): string {
     case "conflict":
       return texts.memory.conflict;
     case "invalid_argument":
-      return texts.memory.refused.invalid(error.reason);
+      return texts.memory.refused.invalid;
     default:
-      return texts.memory.refused.other(error.code);
+      return texts.memory.refused.other;
   }
 }

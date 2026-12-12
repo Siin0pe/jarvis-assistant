@@ -65,9 +65,33 @@ pub enum ModelItemStatus {
     /// Its download failed (« Erreur »); `models.download` tries it again
     /// from the bytes kept.
     Failed {
-        /// What went wrong, for the user.
-        reason: String,
+        /// What went wrong, which the HUD says in the user's words; the
+        /// reason itself is in the log.
+        failure: ModelFailure,
     },
+}
+
+/// Why a model could not be installed, or the installed ones read: one kind
+/// per thing the user can do about it. The reason in full goes to the log,
+/// never to the HUD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ModelFailure {
+    /// The download server did not answer, refused, or the connection
+    /// dropped.
+    Server,
+    /// A file arrived with the wrong size or content, or does not unpack.
+    Damaged,
+    /// The disk has not enough free space for the models.
+    DiskFull,
+    /// Another download runs in the same models folder.
+    Busy,
+    /// The models folder cannot be read or written.
+    Folder,
+    /// Anything else: the models list is invalid, the installation
+    /// stopped unexpectedly.
+    Other,
 }
 
 /// Where the installation as a whole stands.
@@ -107,7 +131,7 @@ pub struct ModelInstall {
     pub remaining_ms: Option<u64>,
     /// Why the installed models could not be read, when `phase` is
     /// `failed` for that reason; a model's own failure is in its item.
-    pub error: Option<String>,
+    pub error: Option<ModelFailure>,
 }
 
 impl ModelInstall {
@@ -159,12 +183,14 @@ pub enum InstallOutcome {
     Stopped,
 }
 
-/// Errors of a [`ModelStore`]: what went wrong, for the user and the log.
-/// Never holds a secret: an address of `models.lock`, a path, a status.
+/// Errors of a [`ModelStore`]: its kind for the user, its reason for the
+/// log. Never holds a secret: an address of `models.lock`, a path, a status.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{reason}")]
 pub struct ModelStoreError {
-    /// What went wrong.
+    /// What the user can do about it.
+    pub failure: ModelFailure,
+    /// What went wrong, for the log.
     pub reason: String,
 }
 
@@ -254,6 +280,7 @@ mod tests {
     #[test]
     fn a_store_error_shows_its_reason() {
         let error = ModelStoreError {
+            failure: ModelFailure::Server,
             reason: "HTTP status 404".into(),
         };
         assert_eq!(error.to_string(), "HTTP status 404");
