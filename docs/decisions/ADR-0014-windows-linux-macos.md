@@ -42,12 +42,11 @@ bundle, but some functions are still Windows-only (see Consequences). From now o
   `#[cfg(windows)]`, `#[cfg(target_os = "linux")]`, `#[cfg(target_os = "macos")]`:
 
   ```
-  crates/jarvis-core/src/ipc.rs          // trait used by the rest of the core
-  crates/jarvis-core/src/ipc/windows.rs  // #[cfg(windows)] named pipe
-  crates/jarvis-core/src/ipc/unix.rs     // #[cfg(unix)] Unix domain socket
+  crates/jarvis-process/src/system.rs              // selects the adapter of the system being built
+  crates/jarvis-process/src/system/contract.rs     // trait System, used by the rest of the crate
+  crates/jarvis-process/src/system/windows.rs      // #[cfg(windows)] job object
+  crates/jarvis-process/src/system/linux.rs        // #[cfg(target_os = "linux")] process group
   ```
-
-  (An illustration of the layout: the CLI transport is decided by JAR-11.)
 - Business code never names a system. When an existing trait already describes the capability
   (`keyring_core::CredentialStore` for secrets, `Launcher` and `ServerProcess` for llama-server),
   the adapter picks the system's implementation behind one constructor (`Secrets::system()`,

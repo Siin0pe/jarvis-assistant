@@ -1,6 +1,6 @@
 # The whole voice chain on synthetic speech (JAR-139)
 
-JAR-139, measured on 7 December 2026, the night before the human's own evaluation. Every number here is a **synthetic estimate**: speech made by Kyutai's Pocket TTS, played into a file microphone, on the reference machine under the load of other workers. JAR-117 (end-to-end first word with the human's voice), JAR-118 (barge-in and « stop » with the human's voice) and JAR-91 (wake word with the human's takes) replace them.
+JAR-139, measured on 7 December 2026. Every number here is a **synthetic estimate**: speech made by Kyutai's Pocket TTS, played into a file microphone, on the reference machine under the load of other workers. JAR-117 (end-to-end first word with a real voice), JAR-118 (barge-in and « stop » with a real voice) and JAR-91 (wake word with real takes) replace them.
 
 The reference machine (Intel i5-3470) is where Jarvis must work, not where the specification's figures are judged: every time below is an estimate for that machine, and none is a pass or a fail of a spec figure.
 
@@ -27,7 +27,7 @@ cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only \
 
 ## Speech
 
-- **Requests**: 20 French and 20 English (`scripts/voice-chain/requests-{fr,en}.jsonl`), each opened by the name: « Jarvis ! Quelle heure est-il ? », « Jarvis, what time is it? »; a follow-up per language and two « stop » each. Synthesized by `jarvis-bench tts --engine kyutai-pocket` with the voices estelle (French) and azelma (English), then turned to 16 kHz clips trimmed to their speech (`scripts/voice-chain/clips.py`). No recording of the human is used.
+- **Requests**: 20 French and 20 English (`scripts/voice-chain/requests-{fr,en}.jsonl`), each opened by the name: « Jarvis ! Quelle heure est-il ? », « Jarvis, what time is it? »; a follow-up per language and two « stop » each. Synthesized by `jarvis-bench tts --engine kyutai-pocket` with the voices estelle (French) and azelma (English), then turned to 16 kHz clips trimmed to their speech (`scripts/voice-chain/clips.py`). No recording of a real person is used.
 - **The scenario's take**: Pocket says « Jarvis » differently at each run. Of 15 takes of the scenario's request, `scripts/voice-chain/score.py` (the wake word model offline) and `jarvis-bench stt` (Nemotron alone) both heard the name in a few only; the scenario uses one that both hear, so it tests the chain and not one take's recall. Written « Jarvisse » (the wake word data's French spelling, JAR-89), estelle's takes scored 0.01 to 0.98 and Nemotron wrote « Javis », « J'avais », « Gervi Skeller »; « Jarvis ! » first in the sentence did best.
 - **Background**: 30.1 min of read speech without « Jarvis » (FLEURS French dev and mini-LibriSpeech, `clips.py background`).
 
@@ -87,7 +87,7 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
 
 - **Why**: the capture ring holds 1 s (`CAPTURE_BUFFER`, JAR-110, proposed), less than one Nemotron chunk (1.12 s), and decoding a chunk took about one second of CPU under load (real-time factor 0.94 on this machine with other workers, `jarvis-bench stt` the same night). The listening thread decodes on the thread that reads the microphone (JAR-126 bounds each step to one chunk, but not its time), while the synthesis of the answer takes two more cores: sampled per thread, `jarvis-listen` and its ONNX Runtime threads took 170 % of a core and the synthesis 95 % in the second after a request.
 - **The machine**: 4 cores; a headless Chromium (`--type=gpu-process`, running for 20 h) took a whole core during every measure, other workers compiled, and the container gives no voice priority (no `CAP_SYS_NICE`, no rtkit: `the system kept the voice thread's priority after=Nice(0)`). The product raises its voice threads (ADR-0035); here they ran at the load's priority.
-- **Proposal, for the human**: a capture ring that covers a chunk's decoding under load, not one second.
+- **Proposal**: a capture ring that covers a chunk's decoding under load, not one second.
 
   The same corpus with a 4 s ring, the value JAR-164 proposes (`CAPTURE_BUFFER`, 03:44 to 04:03, machine 37 % idle, load 3.5, as in run 2):
 
@@ -96,16 +96,16 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
   | 1 s, run 2 | 46.5 s, 96 drops, 3.64 s at most | 17 of 20 | 8.6 % | 2 of 17 | 18 of 20 | 11.6 % | 4 of 5 |
   | 4 s | 1.7 s, 4 drops, 0.77 s at most | 15 of 20 | 12.6 % | 5 of 15 | 17 of 20 | 2.3 % | 4 of 6 |
 
-  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). JAR-164 proposes the 4 s ring in the numbers table, for the human to confirm.
+  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). JAR-164 proposes the 4 s ring in the numbers table, to be confirmed by the maintainers.
 
 ### A short French « stop » over Jarvis gives no text (open)
 
-« Stop, stop that. » (1.24 s) cut the voice in 7 of 9 runs where it was said over French; « Stop, arrête. » (0.68 s) in 3 of 28, and never in the scenario. `Hearing` saw the user speak over Jarvis (`the user speaks over Jarvis`), but Nemotron gave no text for the short word under the echo's residue, so no barge-in: a barge-in comes from words, never from detected speech alone (ADR-0043). Offline, Nemotron hears the same clip alone as « Top arrêt ». JAR-118 measures « stop » with the human's voice; this is the case to look at first.
+« Stop, stop that. » (1.24 s) cut the voice in 7 of 9 runs where it was said over French; « Stop, arrête. » (0.68 s) in 3 of 28, and never in the scenario. `Hearing` saw the user speak over Jarvis (`the user speaks over Jarvis`), but Nemotron gave no text for the short word under the echo's residue, so no barge-in: a barge-in comes from words, never from detected speech alone (ADR-0043). Offline, Nemotron hears the same clip alone as « Top arrêt ». JAR-118 measures « stop » with a real voice; this is the case to look at first.
 
 ## To replace
 
 | Number here | Replaced by |
 |---|---|
-| Final text, first sound, the wake word's delay | JAR-117: the human's voice, on the tower and the i5 |
-| « stop » and barge-in | JAR-118: the human's voice |
-| Wake rate and false wakes | JAR-91: the human's takes and hours of real background |
+| Final text, first sound, the wake word's delay | JAR-117: a real voice, on a recent machine and the i5 |
+| « stop » and barge-in | JAR-118: a real voice |
+| Wake rate and false wakes | JAR-91: real takes and hours of real background |

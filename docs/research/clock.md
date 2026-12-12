@@ -2,7 +2,7 @@
 
 JAR-129, checked on 2026-12-09. Stage 1: what exists, what a manual clock
 must do here, and the prototype that proves it. The decision is
-[ADR-0068](../decisions/ADR-0068-stepped-clock.md), accepted by the human on 2026-12-09.
+[ADR-0068](../decisions/ADR-0068-stepped-clock.md).
 
 ## What the tests need
 
@@ -44,57 +44,26 @@ threads, and its README recommends it for multi-threaded tests. But
 wake at the same instant. The same holds for `fake_instant`, the `clock`
 crate's `FakeClock` and `quanta`'s `Mock`.
 
-## What was built, and why not a crate
+## What was built
 
-`SteppedClock` (in `jarvis-bench` for this stage, on `parking_lot`, which
-the workspace already depends on) adds the missing half:
+The decision, `SteppedClock` and its rules, is
+[ADR-0068](../decisions/ADR-0068-stepped-clock.md). The prototype moves one
+bench output (`tts/playback.rs`'s `RealTime`) onto the clock and adds one
+test to it: a 0.5 s playback on a worker thread, the test advancing 10 ms at
+a time. The test asserts the playback's exact end (`0.500 s`) and the log's
+`(started, ended)` pair, with no real sleep. On the system clock the test
+would take about half a second of wall time, and a loaded machine would move
+its result; on the stepped clock it is 50 condition-variable round trips,
+and the result is the same at any load.
 
-- Every thread that sleeps on it holds a `WorkerGuard` for its whole life.
-  Dropping the guard says the thread is done.
-- `sleep_until(deadline)` registers the deadline and blocks; it refuses a
-  thread without a guard, so a test cannot silently fall back to real time.
-- `advance(step)` moves time to the next deadline that is due, at most the
-  step's target, wakes that one worker, and waits until it sleeps again or
-  finishes; it repeats until the step has no deadline left, then sets the
-  clock to the target. Two workers due at the same instant wake in the
-  order their guards were taken, so a run repeats exactly.
-- A worker woken by a step that neither sleeps again nor finishes within
-  the hang timeout (5 s, below nextest's 30 s) fails the step with the
-  worker's id, the clock's position and a hint: the test did not advance
-  the clock, or a thread waits for something no step provides. A test that
-  drives the clock in a loop also carries a virtual deadline, so it fails
-  in virtual time rather than at nextest's limit.
+## The calls left for stage 2
 
-The prototype moves one bench output (`tts/playback.rs`'s `RealTime`) onto
-the clock and adds one test to it: a 0.5 s playback on a worker thread,
-the test advancing 10 ms at a time. The test asserts the playback's exact
-end (`0.500 s`) and the log's `(started, ended)` pair, with no real sleep.
-On the system clock the test would take about half a second of wall time,
-and a loaded machine would move its result; on the stepped clock it is 50
-condition-variable round trips, and the result is the same at any load.
-
-## What remains for stage 2
-
-The other ~80 calls: `chain/device.rs` (`PacedDevice`), `chain/stop.rs`,
+About 80 calls: `chain/device.rs` (`PacedDevice`), `chain/stop.rs`,
 `chain/listen.rs`, `chain/microphone.rs`, `tts/measure.rs`, `tts/fake.rs`,
 `tts/playback.rs` in the bench; `tts/output/ring.rs`,
-`service/listening.rs` and `levels.rs` in `jarvis-voice`. The port has to
-move into `jarvis-voice`, and the composition root and the bench pass a
-`SystemClock`. `tts/engine.rs`'s `Instant::now()` is the load's duration
-in a log, not a wait: it stays real.
-
-One wait does not fit a clock as it stands: `listening.rs` blocks in
-`recv_timeout(READ_EVERY)` and a command cuts the wait short. A stepped
-clock can only wake on time, so stage 2 replaces it with `try_recv` then a
-clock sleep, and gives the clock a way to re-check a condition when a
-command arrives (a `wake` that shortens the current sleep without moving
-time). The ADR records this as an open point.
-
-Tests that check real-time behaviour stay real and move to a separate
-job: the 100 ms stop budget (`speaker_stop.rs`, `speaker.rs`), the paced
-device's real rendering, and the real-model benches. They are run on the
-reference machine or in a job that does not block the merge, as the ADR
-describes.
+`service/listening.rs` and `levels.rs` in `jarvis-voice`. The open points
+(the wait a command cuts short, where the port lives, how the real-time
+tests run) are listed in the ADR.
 
 ## References
 

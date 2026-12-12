@@ -234,14 +234,15 @@ fn migrations_are_valid() {
 *Sketch.* Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable but no longer checked ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md), [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)):
 
 ```rust
-// crates/jarvis-core/src/ipc.rs
-/// Receives commands from the `jarvis` CLI.
-pub trait CliTransport { /* … */ }
+// crates/jarvis-process/src/system.rs
+pub(crate) mod contract; // trait System: start, kill and drop a process with all it started
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
-mod windows; // named pipe
-#[cfg(unix)]
-mod unix; // Unix domain socket, Linux and macOS
+mod windows; // job object
 ```
 
 When a library already describes the capability, pick its implementation behind one constructor instead of adding a trait: `Secrets::system()` chooses the credential store with one `#[cfg]` function per system.

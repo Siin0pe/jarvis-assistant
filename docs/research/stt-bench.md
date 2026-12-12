@@ -143,7 +143,7 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 | sherpa-onnx 1.13.8 (Python), Jarvis's replay | 1.11 |
 | `jarvis-bench`, sherpa-onnx 2.0.3, Jarvis's replay | 1.14 |
 
-**The replay explains the gap**: it fed the model 51 % more audio than the recording holds. The sherpa-onnx version is not the cause (1.11 against 1.14 with the same replay). Kobi's own 0.82 was a 10 s indicative run; his full bench gave 1.5 to 1.6 with two streams at once (one per meeting track), about 0.8 per stream, consistent with these numbers. Reading the result only after a decoded chunk, rather than after each 20 ms frame, changed nothing measurable.
+**The replay explains the gap**: it fed the model 51 % more audio than the recording holds. The sherpa-onnx version is not the cause (1.11 against 1.14 with the same replay). Kobi's own 0.82 was a 10 s indicative run; its full bench gave 1.5 to 1.6 with two streams at once (one per meeting track), about 0.8 per stream, consistent with these numbers. Reading the result only after a decoded chunk, rather than after each 20 ms frame, changed nothing measurable.
 
 ## A short take's recovery off the listening thread (JAR-126)
 
@@ -159,7 +159,7 @@ JAR-98 transcribes a short word the stream gave no text for (« oui », « stop 
 
 No measure is at rest: other workers kept the load at 9 to 17 throughout, so every number is an estimate for this machine only (AGENTS.md, reference machine).
 
-**Chosen: chunked.** A chunk of the take costs what a chunk of the stream costs, so the listening thread never holds a block longer than the stream itself does, and it reads the microphone between them; a recovery takes about as long as inline. A second recognizer doubles the model in memory and competes for the same 4 cores: its recoveries took twice as long and the stream fell behind as much. Batching gave the same recovery time at ambient load and a shorter longest block under `stress-ng` in a single run; it needs the stream and the take decoded together inside `accept`, and stays a lead to measure again at rest. Since JAR-165, while Jarvis speaks, the first 3 chunks of a take are decoded at once: the text of his echo would otherwise drop it.
+**Chosen: chunked.** A chunk of the take costs what a chunk of the stream costs, so the listening thread never holds a block longer than the stream itself does, and it reads the microphone between them; a recovery takes about as long as inline. A second recognizer doubles the model in memory and competes for the same 4 cores: its recoveries took twice as long and the stream fell behind as much. Batching gave the same recovery time at ambient load and a shorter longest block under `stress-ng` in a single run; it needs the stream and the take decoded together inside `accept`, and stays a lead to measure again at rest. Since JAR-165, while Jarvis speaks, the first 3 chunks of a take are decoded at once: the text of its echo would otherwise drop it.
 
 ## Left out
 

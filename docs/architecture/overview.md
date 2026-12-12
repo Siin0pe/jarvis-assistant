@@ -5,7 +5,7 @@ The detailed requirements live in the project specification ("Jarvis — Cahier 
 
 Last updated: 2026-12-10, after JAR-305.
 
-The other parts are listed in the [index](../README.md).
+The other parts are listed in the [index](../architecture.md).
 
 ## Overview
 
