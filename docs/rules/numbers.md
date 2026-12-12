@@ -22,6 +22,7 @@ The values the specification and the human decided, and how a measure is judged.
 | Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1; decided 2026-12-05 (JAR-15) |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | decided 2026-12-05 (JAR-15) |
 | The journey's « Dis Jarvis » wait before it offers to retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | JAR-267, **proposed**: `idleTimeoutMs`, the silence after « Jarvis » alone (§6.1); to be confirmed by the human |
+| Requests in a row heard without the wake word, after the one said with it | 3, then the answer opens no follow-up window and « Jarvis » is needed again (`FOLLOW_UPS_WITHOUT_WAKE`) | JAR-240, **proposed** with no published source (a bound on the turns a television starts, not measured); chosen by the human 2026-12-12 until the measure of JAR-240 |
 | Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
 | Longest listening delay the model may ask for | 80 s (`idleTimeoutMs`), 200 s (`followUpMs`), 600 s (`autoPauseMs`), each asked on a card; no ceiling on the settings screen | decided by the orchestrator on the user's delegation, 2026-12-08 (« décidé par l'orchestrateur sur délégation de l'utilisateur »), [ADR-0055](../decisions/ADR-0055-listening-settings-asked.md): ten times each default |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |

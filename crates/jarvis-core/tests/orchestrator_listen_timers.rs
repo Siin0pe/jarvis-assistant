@@ -6,7 +6,8 @@
 //! room without a request (JAR-236); a voice test from the settings is no
 //! answer and opens no window (JAR-171); a request to stop worded freely
 //! pauses through the model's `listen.pause`, and what is said next opens
-//! no turn (JAR-297).
+//! no turn (JAR-297); after three requests in a row without the wake word,
+//! an answer opens no window (JAR-240).
 
 #![expect(
     clippy::unwrap_used,
@@ -287,4 +288,68 @@ async fn a_request_to_stop_in_any_words_pauses_and_what_is_said_next_opens_no_tu
         2,
         "the conversation is kept"
     );
+}
+
+/// One answer per item of `answers`, the voice's events listened to,
+/// Jarvis woken.
+async fn woken_for(answers: &[&str]) -> (Setup, tokio::task::JoinHandle<()>) {
+    let answers = answers.iter().map(|answer| says(&[answer])).collect();
+    let mut s = setup(answers, FakeTools::new(&[]), true);
+    let listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    (s, listener)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_television_answered_in_each_window_stops_after_three_turns_then_pauses() {
+    // JAR-240: after one « Jarvis », a television talks in each follow-up
+    // window. Each sentence was a request, each answer opened 20 s more,
+    // and Jarvis answered it without end.
+    let (mut s, _listener) = woken_for(&["Un.", "Deux.", "Trois.", "Quatre.", "Cinq."]).await;
+    s.voice.emit(said("Allume la lumière.", Lang::Fr));
+    turn_for(&mut s, "Allume la lumière.").await;
+    for line in [
+        "Et voici la météo.",
+        "Il pleuvra demain.",
+        "Restez avec nous.",
+    ] {
+        after(1_000).await;
+        s.voice.emit(VoiceEvent::SpeechStart);
+        s.voice.emit(said(line, Lang::Fr));
+        turn_for(&mut s, line).await;
+    }
+    // The third request without « Jarvis » closed the window: the
+    // television goes on talking, no turn starts.
+    for _ in 0..29 {
+        s.voice.emit(VoiceEvent::SpeechStart);
+        s.voice.emit(said("Et maintenant, le sport.", Lang::Fr));
+        after(2_000).await;
+    }
+    // 3 s of turns, then 29 sentences 2 s apart: the clock is at 61 s.
+    assert_eq!(s.model.requests().len(), 4);
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
+    // A minute after the last answer, the conversation pauses (EF-28).
+    after(2_001).await;
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    assert_eq!(s.model.requests().len(), 4);
+    assert_eq!(s.orchestrator.session().turns.len(), 4);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wake_lets_jarvis_hear_three_requests_without_it_again() {
+    let (mut s, _listener) = woken_for(&["1", "2", "3", "4", "5", "6"]).await;
+    for line in ["Un.", "Deux.", "Trois.", "Quatre."] {
+        s.voice.emit(said(line, Lang::Fr));
+        turn_for(&mut s, line).await;
+    }
+    // The third request without « Jarvis » closed the window.
+    s.voice.emit(said("Cinq ?", Lang::Fr));
+    // « Jarvis » again: the request said with it is heard, and the count
+    // starts again, so the next one without it is heard too.
+    s.voice.emit(VoiceEvent::Wake);
+    s.voice.emit(said("Cinq.", Lang::Fr));
+    turn_for(&mut s, "Cinq.").await;
+    s.voice.emit(said("Six.", Lang::Fr));
+    turn_for(&mut s, "Six.").await;
+    assert_eq!(s.model.requests().len(), 6);
 }
