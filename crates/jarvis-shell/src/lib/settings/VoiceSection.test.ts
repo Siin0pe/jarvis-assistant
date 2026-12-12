@@ -155,7 +155,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(core().send);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
     expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
-    // No sensitivity since the name is read in the transcript (ADR-0080).
+    // No sensitivity: the name is read in the transcript (ADR-0080).
     expect(root.querySelector('input[type="range"]')).toBeNull();
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
   });

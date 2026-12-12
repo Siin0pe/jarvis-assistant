@@ -43,7 +43,7 @@ export function isNewWakeWord(woke: Since<WakeSource> | null, seen: Since<WakeSo
  * Whether Jarvis can hear his name yet: he finds it in the recognizer's
  * transcript (ADR-0080), so every listening model `models.state` lists (the
  * speech detector, the recognizer) must be installed; the voice opens its
- * listening once they are (JAR-91). Before the first `models.state`, the
+ * listening once they are. Before the first `models.state`, the
  * step waits as it always did.
  */
 export function hearsName(install: ModelInstall | null): boolean {

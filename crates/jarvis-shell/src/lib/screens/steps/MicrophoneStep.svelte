@@ -78,7 +78,7 @@
   const percent = $derived(levelPercent(level));
   /** The microphone's level shows while the system lists a microphone. */
   const hasMicrophone = $derived(listed !== null && listed.length > 0);
-  /** The name can be heard: the listening models are installed (JAR-91). */
+  /** The name can be heard: the listening models are installed. */
   const nameReady = $derived(hearsName(install));
   /** A wake can be tested only with a microphone and the listening models. */
   const canWake = $derived(hasMicrophone && nameReady);
