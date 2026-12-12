@@ -93,7 +93,7 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
         "{told:?}"
     );
     assert!(told[0].contains("remettre « sombre »"), "{told:?}");
-    assert!(told[1].contains("activé → désactivé"), "{told:?}");
+    assert!(told[1].contains("d'activé à désactivé"), "{told:?}");
 }
 
 #[tokio::test]
