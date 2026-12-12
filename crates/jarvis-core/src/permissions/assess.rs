@@ -193,7 +193,12 @@ pub(super) fn assess(
 }
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.
-fn sentences(lang: Lang, call: &ToolCall, policy: &ToolPolicy, held: &[String]) -> (String, String) {
+fn sentences(
+    lang: Lang,
+    call: &ToolCall,
+    policy: &ToolPolicy,
+    held: &[String],
+) -> (String, String) {
     let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),
