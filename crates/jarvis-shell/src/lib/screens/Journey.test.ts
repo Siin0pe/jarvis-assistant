@@ -186,6 +186,7 @@ async function settled(): Promise<void> {
 describe("the journey's frame", () => {
   it("speaks to the user in the second person, as the rest of the HUD", () => {
     for (const [step, lead] of Object.entries(texts.journey.leads)) {
+      if (lead === null) continue;
       expect(lead, step).not.toMatch(/\b(vous|votre|vos)\b/i);
       expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
     }
@@ -227,15 +228,15 @@ describe("the journey's frame", () => {
     }
   });
 
-  it("says what Jarvis does and what stays on the computer, in the second person", () => {
+  it("says what Jarvis does and what goes online, in the second person", () => {
     const root = render(Journey, { journey: journey("welcome") });
 
     expect(root.textContent).toContain(
-      "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
+      "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
     );
-    expect(root.textContent).toContain(
-      "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
-    );
+    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
+    // The title says the step: no lead of reassurance above it (JAR-333).
+    expect(root.querySelector(".lead")).toBeNull();
     expect(root.textContent).not.toMatch(/\b(vous|votre|vos)\b/i);
   });
 
@@ -267,7 +268,7 @@ describe("the journey's frame", () => {
 
     expect(root.querySelector("dl")).toBeNull();
     expect(find(root, ".advice").textContent).toBe(
-      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
+      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement.",
     );
   });
 
@@ -275,7 +276,7 @@ describe("the journey's frame", () => {
     const root = render(Journey, { journey: machineStep(machine({ belowSmallestTier: true })) });
 
     expect(find(root, ".advice").textContent).toBe(
-      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
+      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement.",
     );
   });
 
@@ -312,7 +313,7 @@ describe("the journey's frame", () => {
     ]);
     expect(find(root, '[aria-current="step"]').textContent).toContain("Langue et voix");
     expect(find(root, "h1").textContent).toBe("Langue et voix");
-    expect(root.textContent).toContain("Choisis la langue de Jarvis");
+    expect(root.textContent).toContain("Choisis la langue et la voix de Jarvis.");
   });
 
   it("mounts the language and voice step inside the frame, on the core's settings", async () => {

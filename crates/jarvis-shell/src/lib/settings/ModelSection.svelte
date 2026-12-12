@@ -110,7 +110,6 @@
 
 <section aria-labelledby="model-title">
   <h2 id="model-title" class="text-title">{texts.model.title}</h2>
-  <p class="lead">{texts.model.lead}</p>
 
   {#if listed.kind === "loading"}
     <p class="note" role="status">{texts.model.loading}</p>
@@ -169,11 +168,6 @@
     margin: 0;
   }
 
-  .lead {
-    margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
-  }
 
   fieldset {
     display: flex;

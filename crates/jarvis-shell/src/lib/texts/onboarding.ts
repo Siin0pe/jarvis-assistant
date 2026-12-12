@@ -1,6 +1,6 @@
 // The first-launch journey's texts (JAR-263, JAR-264, JAR-269; ADR-0072): the
-// seven steps' names, one plain sentence each, the welcome step's two sober
-// sentences and what stays on this computer, the machine step's facts and
+// seven steps' names, a short lead where one is needed, the welcome step's
+// line and what goes online, the machine step's facts and
 // advice, the ready step's shortcuts and example, and the frame's way
 // through. The core sends the list and the current step; these are the words
 // it is shown with.
@@ -23,25 +23,30 @@ export const onboardingTexts = {
     download: "Le téléchargement",
     ready: "Prêt",
   } satisfies Record<OnboardingStep, string>,
-  /** What each step settles, in the second person, as the rest of the HUD. */
-  leads: {
-    welcome: "Nous allons préparer Jarvis ensemble, en quelques étapes. Rien n'est choisi à ta place.",
-    machine: "Jarvis regarde la carte graphique de ton ordinateur et sa mémoire vidéo, pour proposer un modèle qui tourne bien.",
-    model: "Choisis le modèle de langage qui répondra, selon ce que ta machine peut faire.",
-    voice: "Choisis la langue de Jarvis et écoute sa voix avant de continuer.",
-    microphone: "Choisis ton micro et dis « Jarvis » une fois. Tu peux passer cette étape.",
-    download: "Jarvis installe le modèle choisi. Tu peux fermer Jarvis : il reprendra où il s'est arrêté.",
-    ready: "Tout est en place. Dis « Jarvis » pour lui parler, ou écris-lui.",
-  } satisfies Record<OnboardingStep, string>,
   /**
-   * The welcome step (JAR-264): what Jarvis does, and what stays on this
-   * computer. The second sentence is the privacy page's own lead, so the
-   * list of online rights is written once: the update is checked at each
-   * start and every 6 hours by default, without the user opening anything.
+   * What the user does on each step, in the second person, as the rest of
+   * the HUD; `null` where the step's title and content say it already
+   * (JAR-333: no reassurance, no obvious instruction).
+   */
+  leads: {
+    welcome: null,
+    machine: null,
+    model: "Choisis le modèle de langage.",
+    voice: "Choisis la langue et la voix de Jarvis.",
+    microphone: "Choisis ton micro, puis dis « Jarvis ».",
+    download: "Tu peux fermer Jarvis : le téléchargement reprendra où il s'est arrêté.",
+    ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
+  } satisfies Record<OnboardingStep, string | null>,
+  /**
+   * The welcome step (JAR-264, JAR-333): what Jarvis does in one line, and
+   * what goes online. The second line is the privacy page's own lead, so
+   * the list of online rights is written once: the update is checked at
+   * each start and every 6 hours by default, without the user opening
+   * anything.
    */
   welcome: {
-    what: "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
-    privacy: `Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. ${privacyTexts.outLead}`,
+    what: "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
+    privacy: privacyTexts.outLead,
   },
   /** The machine step, drawn from `OnboardingState.machine`, never guessed (JAR-264). */
   machine: {
@@ -55,9 +60,9 @@ export const onboardingTexts = {
     },
     advice: {
       noCard:
-        "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
+        "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement.",
       belowSmallest:
-        "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
+        "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement.",
       driverTooOld: (minimum: number) =>
         `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
     },
@@ -152,12 +157,12 @@ export const onboardingTexts = {
      * nothing, so the core is never asked for a voice it cannot speak.
      */
     notDownloaded: (name: string) =>
-      `La voix ${name} n'est pas encore téléchargée : l'écoute d'essai arrivera après son téléchargement.`,
+      `La voix ${name} n'est pas encore téléchargée.`,
     /** The settings name a voice the core no longer lists. */
     absentVoice: (name: string) =>
       `La voix ${name} n'est plus disponible : choisis-en une autre.`,
     /** `voice.list` has no voice for this language: nothing to test. */
-    noVoice: "Aucune voix pour cette langue : l'écoute d'essai n'est pas possible.",
+    noVoice: "Aucune voix pour cette langue.",
     /** `voice.list` while it is read. */
     loading: "Lecture des voix…",
     /** `voice.list` could not be read (its reason is in the log). */
@@ -186,12 +191,11 @@ export const onboardingTexts = {
     /** The level meter's visible and accessible name. */
     level: "Niveau du micro",
     /** The step waits for one « Jarvis ». */
-    waiting: "Dis « Jarvis » une fois, pour vérifier que le réveil marche.",
+    waiting: "Dis « Jarvis ».",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
     /** Nothing was heard within the step's wait (JAR-267's 8 s). */
-    timeout:
-      "Toujours rien entendu. Vérifie que le micro choisi est le bon, puis réessaie. Tu peux aussi passer cette étape.",
+    timeout: "Rien entendu. Vérifie le micro choisi, puis réessaie.",
     retry: "Réessayer",
     /** `audio.devices` listed nothing. */
     noMicrophone: "Aucun micro trouvé. Branche un micro, puis réessaie.",
@@ -208,7 +212,7 @@ export const onboardingTexts = {
     /** While the first snapshot's shortcuts have not arrived. */
     loading: "Lecture de tes raccourcis…",
     /** The core knows no working shortcut: the voice and typing remain. */
-    none: "Aucun raccourci global n'est actif. Tu peux appeler Jarvis en lui parlant ou en lui écrivant.",
+    none: "Aucun raccourci global n'est actif.",
     /** Above the sentence to try, said by the user. */
     exampleLabel: "Essaie, par exemple",
     /** The sentence the user says or types. */
@@ -217,6 +221,6 @@ export const onboardingTexts = {
      * The microphone step was passed without one « Jarvis » (ADR-0072
      * point 2): the step says so instead of hiding it.
      */
-    notTested: "Le mot-clé n'a pas été essayé. Tu peux appeler Jarvis par un raccourci ou en lui écrivant.",
+    notTested: "Le réveil par « Jarvis » n'a pas été essayé.",
   },
 } as const;

@@ -66,7 +66,7 @@ describe("PrivacySection", () => {
     expect(root.textContent).toContain("arrive avec la liste des fonctions.");
   });
 
-  it("names each plugin that may go online once the core lists them", async () => {
+  it("names only the plugins that may go online once the core lists them", async () => {
     const listed: CommandOutcome = {
       status: "plugins",
       plugins: [plugin("Recherche web", ["network"]), plugin("Mail", ["mail"]), plugin("Fichiers", ["files"])],
@@ -76,7 +76,9 @@ describe("PrivacySection", () => {
     const rows = [...root.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
     expect(rows).toContain("Recherche web Passe par internet, sur demande");
     expect(rows).toContain("Mail Passe par internet, sur demande");
-    expect(rows).toContain("Fichiers Reste sur cet ordinateur");
+    // A plugin that stays here is not listed (JAR-333).
+    expect(root.textContent).not.toContain("Fichiers");
+    expect(root.textContent).not.toContain("Reste sur cet ordinateur");
   });
 
   it("names a model off this computer, in the lead too", async () => {
@@ -87,8 +89,8 @@ describe("PrivacySection", () => {
     };
     const root = render(PrivacySection, { send: core(null, remote), nav: nav() });
     await settle();
-    expect(root.textContent).toContain("hors de cet ordinateur, à l'adresse llm.exemple.fr");
-    expect(find(root, ".lead").textContent).toContain("Tes demandes partent au modèle");
+    expect(root.textContent).toContain("hors de cet ordinateur, à llm.exemple.fr");
+    expect(find(root, ".lead").textContent).toContain("tes demandes, vers le modèle ci-dessous");
   });
 
   it("opens the screens that erase memories and conversations", async () => {

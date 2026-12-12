@@ -283,7 +283,7 @@ describe("MainWindow outside the demo", () => {
     });
     flushSync();
 
-    expect(root.textContent).toContain("Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici.");
+    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
   });
 
   it("shows the machine the core read in the app window", () => {

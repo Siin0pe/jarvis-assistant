@@ -7,11 +7,10 @@ import { UNREACHABLE } from "./shared";
 export const firstLaunch = {
   autostart: {
     title: "Lancer au démarrage",
-    help: "Jarvis démarre avec l'ordinateur et attend dans la zone de notification, sans ouvrir de fenêtre.",
+    help: "Sans fenêtre, dans la zone de notification.",
     /** The first launch's question. */
     question: "Lancer Jarvis au démarrage ?",
-    questionHelp:
-      "Il attendra dans la zone de notification, sans ouvrir de fenêtre. Tu pourras changer d'avis dans Réglages, Fonctions.",
+    questionHelp: "Tu pourras le changer dans Réglages, Fonctions.",
     yes: "Oui, au démarrage",
     no: "Non merci",
     accepted: "Jarvis se lancera au démarrage de l'ordinateur.",
@@ -32,7 +31,7 @@ export const firstLaunch = {
   onboarding: {
     /** The first launch's heading and lead (mockup 04, top board). */
     title: "Jarvis s'installe",
-    lead: "Il télécharge une seule fois ce qu'il faut pour comprendre, réfléchir et parler sur cet ordinateur. Ensuite, il fonctionne sans connexion.",
+    lead: "Téléchargement des modèles.",
     /** The progress bar's accessible name. */
     download: "Téléchargement des modèles",
     /** « 8,1 Go sur 13,4 Go »; each size already carries its unit. */

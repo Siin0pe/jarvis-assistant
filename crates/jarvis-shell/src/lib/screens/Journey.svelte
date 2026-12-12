@@ -246,7 +246,9 @@
 
   <section class="content" aria-labelledby="journey-title">
     <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
-    <p class="lead">{texts.journey.leads[journey.step]}</p>
+    {#if texts.journey.leads[journey.step] !== null}
+      <p class="lead">{texts.journey.leads[journey.step]}</p>
+    {/if}
     {#if journey.step === "welcome"}
       <Welcome />
     {:else if journey.step === "machine"}

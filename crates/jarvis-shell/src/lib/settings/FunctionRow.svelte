@@ -7,7 +7,7 @@
 
   let {
     title,
-    description,
+    description = null,
     note = null,
     outside = false,
     status = null,
@@ -18,7 +18,8 @@
     onchange,
   }: {
     title: string;
-    description: string;
+    /** Under the title; none when the title says it all (JAR-333). */
+    description?: string | null;
     /** The line under the description. */
     note?: string | null;
     /** The note says the work leaves the computer. */
@@ -54,7 +55,9 @@
     {:else}
       <span class="label">{title}</span>
     {/if}
-    <p id="{id}-description" class="description">{description}</p>
+    {#if description !== null}
+      <p id="{id}-description" class="description">{description}</p>
+    {/if}
     {#if note !== null}
       <p class="note" class:outside>{note}</p>
     {/if}
@@ -65,7 +68,7 @@
       {id}
       bind:checked={shown}
       {disabled}
-      aria-describedby="{id}-description"
+      aria-describedby={description === null ? undefined : `${id}-description`}
       onchange={() => {
         const on = shown;
         shown = checked;

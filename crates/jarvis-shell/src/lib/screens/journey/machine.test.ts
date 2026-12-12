@@ -58,7 +58,7 @@ describe("the machine the core found", () => {
 
     expect(view?.facts).toEqual([]);
     expect(view?.advice).toEqual([
-      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
+      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement.",
     ]);
   });
 
@@ -77,7 +77,7 @@ describe("the machine the core found", () => {
     );
 
     expect(view?.advice).toEqual([
-      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
+      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement.",
     ]);
   });
 

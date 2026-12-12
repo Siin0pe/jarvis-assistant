@@ -20,7 +20,6 @@
     onselect: (id: SessionId) => void;
   } = $props();
 
-  const scopeId = $props.id();
   let text = $state("");
   let scroller: HTMLElement | undefined = $state();
   let end: HTMLElement | undefined = $state();
@@ -58,14 +57,12 @@
     type="search"
     label={texts.history.search}
     placeholder={texts.history.searchPlaceholder}
-    aria-describedby={scopeId}
     autocomplete="off"
     spellcheck="false"
     bind:value={text}
     oninput={() => void list.search(text)}
     {@attach focusOnMount}
   />
-  <p id={scopeId} class="scope">{texts.history.searchScope}</p>
 </div>
 
 <div class="conversations" bind:this={scroller} aria-busy={busy} data-history-list>
@@ -117,13 +114,6 @@
     flex-direction: column;
     gap: var(--space-6);
     margin-bottom: var(--space-12);
-  }
-
-  .scope {
-    margin: 0;
-    padding: 0 var(--space-2);
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 
   .conversations {

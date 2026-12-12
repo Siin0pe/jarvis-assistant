@@ -9,6 +9,7 @@ Rules for work on the HUD (Svelte 5, TypeScript), Tauri and the shell of the app
 - The HUD only displays: state comes from core events, actions go back as commands. No business logic in Svelte ([ADR-0005](../../docs/decisions/ADR-0005-hud-svelte-vite.md)).
 - Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them.
 - Accessibility (ENF-07): real `<button>` / `<a href>` / labelled `<input>`, everything reachable with the keyboard, text contrast ≥ 4.5:1, `prefers-reduced-motion` respected.
+- **No reassurance and no obvious instructions; a sentence is kept only if it says what to do or tells the user something new.** Tutoiement, plain short French, no exclamation mark, no code, id or English reason in front of the user. A privacy line says only what left the computer; a text that would say nothing left is `null` and the screen draws no line. A help line that repeats its label is removed (`description` of `FunctionRow` is optional). `src/lib/texts/filler.test.ts` reads every text, templates included, and refuses the reassurance the human removed (« Rien n'est sorti… », « Tout reste sur cet ordinateur ») and any `!` (JAR-333).
 
 ## Rules that were broken before
 

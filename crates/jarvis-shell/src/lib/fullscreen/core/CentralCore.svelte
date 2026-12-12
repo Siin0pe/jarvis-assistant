@@ -103,7 +103,7 @@
       <!-- The state is read out; the step under way is not, the Activity
            panel lists it already. -->
       <span class="title" aria-live="polite">{center.title}</span>
-      <span class="caption">{center.caption}</span>
+      {#if center.caption !== null}<span class="caption">{center.caption}</span>{/if}
     </p>
     {#if still}
       <!-- Frozen on purpose (ENF-07): say why, or the user thinks it hangs (JAR-180). -->

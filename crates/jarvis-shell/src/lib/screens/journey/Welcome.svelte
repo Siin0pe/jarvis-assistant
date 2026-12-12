@@ -1,7 +1,6 @@
 <script lang="ts">
-  // The welcome step (JAR-264, ADR-0072): what Jarvis does in two sober
-  // sentences, then what stays on this computer. The frame draws the title
-  // and the lead; these are the step's own words, plain text on the same
+  // The welcome step (JAR-264, ADR-0072): what Jarvis does in one line,
+  // then what goes online (JAR-333). The frame draws the title; these are the step's own words, plain text on the same
   // plane, with no card and no decoration. « Suivant » in the frame starts
   // the journey.
   import { texts } from "../../texts";

@@ -38,12 +38,12 @@ function openCenter(): () => void {
 
 describe("PopupFrame", () => {
   it("is a dialog named by its heading and described by its privacy line", () => {
-    const root = frame({ privacy: "Image analysée sur cet ordinateur, non enregistrée." });
+    const root = frame({ privacy: "Seule la recherche est sortie, vers le service de recherche." });
     const dialog = find<HTMLDialogElement>(root, "dialog");
     const heading = find(root, "h2");
     expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
     const privacy = find(root, `#${CSS.escape(dialog.getAttribute("aria-describedby") ?? "")}`);
-    expect(privacy.textContent).toBe("Image analysée sur cet ordinateur, non enregistrée.");
+    expect(privacy.textContent).toBe("Seule la recherche est sortie, vers le service de recherche.");
     // The privacy line comes last, under the content.
     expect(dialog.lastElementChild).toBe(privacy);
   });

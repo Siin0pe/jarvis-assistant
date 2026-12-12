@@ -29,7 +29,6 @@ export const settings = {
     unknown: "L'état des mises à jour n'est pas encore connu.",
     check: "Vérifier les mises à jour",
     checking: "Recherche de mises à jour…",
-    checkingHelp: "Jarvis interroge les publications GitHub du projet.",
     downloading: (version: string) => `Téléchargement de la version ${version}…`,
     downloadedOf: (done: string, total: string) => `${done} sur ${total}`,
     downloaded: (done: string) => `${done} téléchargés`,
@@ -63,7 +62,6 @@ export const settings = {
   functions: {
     /** The full screen's chips' landmark. */
     label: "Fonctions",
-    lead: "Livrées avec Jarvis et mises à jour avec lui. Désactive celles dont tu n'as pas besoin.",
     loading: "Lecture des fonctions…",
     loadFailed: "Les fonctions n'ont pas pu être lues.",
     retry: "Réessayer",
@@ -75,9 +73,11 @@ export const settings = {
     /** « Se connecte à api.search.brave.com », and what it reaches on the computer. */
     connects: (hosts: string, local: string[]) =>
       local.length === 0 ? `Se connecte à ${hosts}` : `Se connecte à ${hosts}, et accède à ${local.join(", ")}`,
-    /** « Reste sur cet ordinateur : … ». */
-    stays: (local: string[]) =>
-      local.length === 0 ? "Reste sur cet ordinateur" : `Reste sur cet ordinateur : ${local.join(", ")}`,
+    /**
+     * What a plugin that stays here reaches on the computer, or nothing:
+     * only what goes out is marked (JAR-333).
+     */
+    reaches: (local: string[]) => (local.length === 0 ? null : `Accède à ${local.join(", ")}`),
     rights: {
       network: "internet",
       files: "tes fichiers, hors dossiers protégés",
@@ -102,7 +102,7 @@ export const settings = {
     /** The journey opened again from the settings (JAR-269, ADR-0072 point 6). */
     restart: {
       title: "Relancer l'accueil",
-      help: "Reprends le parcours du premier lancement. Tes modèles restent installés et tes choix sont déjà là.",
+      help: "Reprends le parcours du premier lancement.",
       action: "Relancer l'accueil",
       opening: "Ouverture de l'accueil…",
       refused: "L'accueil n'a pas pu être rouvert.",
@@ -112,7 +112,6 @@ export const settings = {
   },
   theme: {
     title: "Thème clair",
-    help: "Passe l'interface en tons clairs, pour les bureaux lumineux.",
     /** The core's theme could not be read: the switch waits for it. */
     unknown: "Le thème en cours n'a pas pu être lu.",
     refused: (code: string) => `Le thème n'a pas changé (${code}).`,
@@ -120,7 +119,6 @@ export const settings = {
   },
   model: {
     title: "Modèle",
-    lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
     legend: "Choix du modèle",
     kinds: {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
@@ -191,7 +189,7 @@ export const settings = {
   },
   listening: {
     title: "Écoute",
-    lead: "Jarvis n'écoute que quand tu l'appelles. Les personnes qui parlent autour de toi sont ignorées.",
+    lead: "Jarvis n'écoute que quand tu l'appelles.",
     commands: {
       wake: { say: "« Jarvis »", help: "Ouvre une conversation, ou reprend celle en pause." },
       pause: { say: "« Jarvis, pause »", help: "Arrête d'écouter et garde la conversation en cours." },
@@ -238,7 +236,7 @@ export const settings = {
   },
   memory: {
     title: "Mémoire",
-    lead: "Ce que Jarvis retient d'une conversation à l'autre. Tout reste sur cet ordinateur.",
+    lead: "Ce que Jarvis retient d'une conversation à l'autre.",
     /** « Se souvenir de mes demandes » (`CoreSettings::memory`, EF-29). */
     remember: "Se souvenir de mes demandes",
     turnedOn: "Jarvis se souviendra de tes demandes.",
@@ -257,7 +255,7 @@ export const settings = {
     loadFailed: "Les souvenirs n'ont pas pu être lus.",
     moreFailed: "Les souvenirs plus anciens n'ont pas pu être chargés.",
     retry: "Réessayer",
-    empty: "Aucun souvenir pour l'instant. Jarvis garde les demandes de tes conversations passées quand « Se souvenir de mes demandes » est activé.",
+    empty: "Aucun souvenir pour l'instant.",
     forgotten: "Souvenir oublié.",
     cleared: "Tous les souvenirs sont effacés.",
     clearAll: "Tout effacer",
@@ -289,7 +287,7 @@ export const settings = {
     offConfirm: "Couper les validations",
     offCancel: "Garder les validations",
     rulesListTitle: "Règles enregistrées",
-    rulesEmpty: "Aucune règle : Jarvis demande à chaque fois que la validation le prévoit.",
+    rulesEmpty: "Aucune règle.",
     effects: {
       allow: "Toujours autorisé",
       deny: "Toujours refusé",
@@ -305,7 +303,6 @@ export const settings = {
     removeFolder: (folder: string) => `Retirer le dossier ${folder}`,
     removed: (what: string) => `Règle retirée : ${what}.`,
     foldersTitle: "Dossiers",
-    foldersLead: "Jarvis ne touche à ces dossiers qu'avec ton accord, ou jamais.",
     forbiddenTitle: "Interdits",
     forbiddenHelp: "Refusés sans question, quoi que disent les règles et la validation.",
     forbiddenEmpty: "Aucun dossier interdit.",
@@ -319,7 +316,7 @@ export const settings = {
     protectedHelp: "Jarvis demande à chaque fois, pour cet accès seulement, même sans validation.",
     protectedEmpty: "Aucun dossier protégé.",
     dataTitle: "Données de Jarvis",
-    dataHelp: "Toujours refusé : ses réglages et ses autorisations y sont. Aucune réponse ne l'ouvre.",
+    dataHelp: "Toujours refusé : ses réglages et ses autorisations y sont.",
     loading: "Lecture des autorisations…",
     loadFailed: "Les autorisations n'ont pas pu être lues.",
     retry: "Réessayer",

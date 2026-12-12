@@ -26,7 +26,7 @@
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
     /** The sentence about what left the computer, from the popup's `PrivacyNote`. */
-    privacy?: string;
+    privacy?: string | null;
     onclose: () => void;
   }
 

@@ -49,8 +49,8 @@
     tone?: "title" | "question";
     /** A line under the heading: where, when, what was asked. */
     subtitle?: string;
-    /** Where the data went, said at the bottom (« Image analysée sur cet ordinateur, non enregistrée. »). */
-    privacy?: string;
+    /** What left the computer, said at the bottom (« Seule la recherche est sortie, vers le service de recherche. »); none when nothing did. */
+    privacy?: string | null;
     motion: FrameMotion;
     /** The close button or Escape: the owner plays the leave, then unmounts. */
     onclose: () => void;
