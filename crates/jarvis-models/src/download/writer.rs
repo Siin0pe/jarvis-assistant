@@ -1,15 +1,7 @@
 //! The disk side of a download: a blocking thread that hashes and writes
 //! the blocks the network side hands it, so the next bytes are received
-//! while the last ones are written (JAR-295).
-//!
-//! Before, each chunk was hashed then written through `tokio::fs::File`
-//! between two reads of the body: the network waited for the disk, and the
-//! disk for the network. Measured on the human's machine (918 MB from
-//! Hugging Face, release build): 101 MB/s for the body alone, 28 MB/s
-//! hashed and written that way, the hash itself costing 0.6 s. Tokio's
-//! documentation advises `std::fs` inside `spawn_blocking` for this
-//! (« Tokio's file uses `spawn_blocking` behind the scenes, and this has
-//! serious performance consequences », module `tokio::fs`).
+//! while the last ones are written. `std::fs` inside `spawn_blocking`, as
+//! tokio advises for heavy file I/O (module `tokio::fs`).
 
 use std::fs::File;
 use std::io::{self, Seek as _, SeekFrom, Write as _};
@@ -25,9 +17,8 @@ pub(super) const BLOCK: usize = 1 << 20;
 
 /// Blocks waiting for the disk at most: the network side waits beyond, so
 /// a download holds at most `(QUEUE + 2) × BLOCK` in memory (the queue,
-/// the block being filled, the block being written). 8 MiB is 80 ms of the
-/// human's 100 MB/s line, room for a disk that stalls under
-/// load (JAR-295, proposed).
+/// the block being filled, the block being written). 8 MiB is 80 ms of a
+/// 100 MB/s line, room for a disk that stalls under load (proposed).
 pub(super) const QUEUE: usize = 8;
 
 /// What the thread hands back: the hash of every byte before and of every
