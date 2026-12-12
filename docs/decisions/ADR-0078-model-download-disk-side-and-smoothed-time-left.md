@@ -30,7 +30,7 @@ What the measures say:
 - **The bottleneck was the code**: the body was read, hashed, then written through `tokio::fs::File` before the next read, so the network waited for the disk and the disk for the network. Tokio warns of it: « Tokio's file uses `spawn_blocking` behind the scenes, and this has serious performance consequences », and advises `std::fs` inside `spawn_blocking` ([`tokio::fs`](https://docs.rs/tokio/latest/tokio/fs/index.html)).
 - **The time left was the run's average**: the bytes received since the run started, over its whole time, which counts the short files, each connection, and the unpacking of an archive (tens of seconds with no byte received) before the big model, so early in a run it said far longer than the big model would take.
 
-The 2.4 MB/s of 2026-12-10 is not reproduced here: this machine's line gives about 100 MB/s. A slower line, a debug build or the run's average early on would each lower what the HUD said; none is measured on that run.
+The 2.4 MB/s of 2026-12-10 is not reproduced here; the slowest step measured here is the disk (see Consequences): this machine's line gives about 100 MB/s. A slower line, a debug build or the run's average early on would each lower what the HUD said; none is measured on that run.
 
 ## Decision
 
@@ -41,7 +41,15 @@ The 2.4 MB/s of 2026-12-10 is not reproduced here: this machine's line gives abo
 
 ## Consequences
 
-- The download of a file is bounded by the slower of the line and the disk, no longer by their sum. The same downloads measured after the change: see the table below once measured (JAR-295).
+- **No gain was measured on the human's machine.** The same downloads after the change, alternated with the binary before it, on the same line (2026-12-12, disk `E:` shared with four other builds):
+
+  | Download | Before | After |
+  |---|---|---|
+  | Projector, 918 MB, three runs | 37.5 / 25.5 / 27.0 s | 45.6 / 33.7 / 26.1 s |
+  | Qwen3.5-9B Q4, 5.68 GB | 162.1 s (35.0 MB/s) | 161.9 s (35.1 MB/s) |
+  | Raw write of 2 GiB with `fsync` on the same disk, at that time | 26 and 17 MB/s | |
+
+  On that disk under that load, the download is bound by the disk, before as after: the measure cannot tell the change's effect. Whether the thread of its own makes the first launch faster is still to be measured on a machine whose disk writes faster than its line (the data folder's own disk, not loaded), before this ADR is accepted.
 - `models.state`'s `remainingMs` keeps its meaning and its type; no protocol change.
 - A file's progress counts the bytes received, at most the queue's 8 MiB ahead of the disk; all of them are on disk when the download returns.
 - Not done, to be measured on another line first: several models at once, ranges in parallel, another host for the GitHub Releases archives, voice and listening before the rest (already the manifest's order for the small models; the language model is added by the journey).
