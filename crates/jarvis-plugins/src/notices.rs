@@ -129,7 +129,7 @@ mod tests {
         notices.forward(&notice("un"));
         notices.forward(&notice("deux"));
         let (_, kept) = received.try_recv().unwrap();
-        assert!(matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text == "un"));
+        assert!(matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text.fr == "un"));
         assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
     }
 }
