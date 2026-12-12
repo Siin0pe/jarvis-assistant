@@ -16,7 +16,7 @@ use crate::traits::StoreError;
 ///
 /// **Proposed** (JAR-10), to be confirmed by the human: the call rule's
 /// longest request when « Jarvis » opens the sentence (400 characters,
-/// Kobi's `QUESTION_CARACTERES_APPEL`, JAR-95), about 380 characters of
+/// JAR-95), about 380 characters of
 /// French; a longer typed text (a pasted document) is not a request to
 /// recall.
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;

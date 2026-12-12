@@ -5,8 +5,7 @@
 //! what is left can still be transcribed. The [`EchoFilter`] compares a
 //! transcript with what Jarvis says or has just said: when most of its
 //! words come from there, it is Jarvis's echo, ignored, so it neither cuts
-//! the voice nor opens a turn. The original Kobi filtered its echo the same
-//! way (`kobi-app/src/voix.rs`, `est_echo`, KOB-374).
+//! the voice nor opens a turn.
 //!
 //! The rules, decided on 5 December 2026 with JAR-98:
 //!
@@ -56,9 +55,8 @@ pub struct EchoSettings {
 impl Default for EchoSettings {
     /// The proposed values (JAR-104): a share of 0.7, the middle of the
     /// range that classifies the corpus of `tests/echo.rs` (0.65 to 0.8;
-    /// Kobi's 0.6 took « et demain il fera beau », said over « il fait beau
-    /// », for echo); a tail of 6 s and 600 characters kept, Kobi's values on
-    /// the same reference machine (`ECHO_APRES`, `ECHO_GARDE`).
+    /// 0.6 took « et demain il fera beau », said over « il fait beau »,
+    /// for echo); a tail of 6 s and 600 characters kept.
     fn default() -> Self {
         Self {
             echo_share: 0.7,

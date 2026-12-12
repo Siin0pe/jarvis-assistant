@@ -1,6 +1,5 @@
 //! A model that only transcribes whole audio, passed over a stream in a
-//! sliding window. Ported from Kobi's `kobi-stt` (`window.rs`, same author)
-//! with a speech detector for the end of utterance.
+//! sliding window, with a speech detector for the end of utterance.
 //!
 //! While speech goes on, the audio of the utterance so far is transcribed
 //! again every `step`; the words on which two transcriptions in a row agree

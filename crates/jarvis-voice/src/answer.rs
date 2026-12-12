@@ -16,7 +16,7 @@ use jarvis_protocol::Lang;
 use crate::words::normalize_words;
 
 /// Spellings of « oui », as [`normalize_words`] writes them, French and English. A
-/// recognizer writes the casual forms too (Kobi's `oui_ou_non`, KOB-197).
+/// recognizer writes the casual forms too.
 const YES: [&str; 10] = [
     "oui", "ouais", "ouai", "ouaip", "ouii", "yes", "yeah", "yep", "yup", "yea",
 ];

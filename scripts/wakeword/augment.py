@@ -29,10 +29,7 @@ TAIL_SECONDS = (0.0, 0.2)
 
 
 def synthetic_rir(rng: np.random.Generator) -> np.ndarray:
-    """A room: direct path, a few early reflections, an exponential tail of RT60 0.15 to 0.8 s.
-
-    Ported from Kobi's `bench/wake/train_oww.py` (Apache-2.0, same author).
-    """
+    """A room: direct path, a few early reflections, an exponential tail of RT60 0.15 to 0.8 s."""
     rt60 = rng.uniform(0.15, 0.8)
     n = int(rt60 * SAMPLE_RATE)
     t = np.arange(n) / SAMPLE_RATE

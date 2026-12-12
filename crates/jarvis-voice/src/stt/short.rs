@@ -8,8 +8,7 @@
 //! keeps the last seconds of audio in a [`ShortTake`]; when speech ended
 //! with no text, the speech is transcribed on its own
 //! ([`SttEngine::start_short`]) and read as a [`ShortAnswer`], which
-//! counts as the rule says ([`short_answer`]). Ported from Kobi
-//! (`kobi-app/src/ecoute.rs`, `Rattrapage`, KOB-197 and KOB-248).
+//! counts as the rule says ([`short_answer`]).
 
 use std::collections::VecDeque;
 use std::ops::{Range, RangeInclusive};
@@ -22,21 +21,21 @@ use crate::answer::{JarvisVoice, ShortAnswer};
 use crate::vad::{SAMPLE_RATE, samples_in};
 
 /// The last audio kept: a short word, its margins and the wait for the end
-/// of an utterance after it (1.05 s) fit (Kobi's `RATTRAPAGE_MAX`).
+/// of an utterance after it (1.05 s) fit.
 const SHORT_TAKE_KEPT: Duration = Duration::from_secs(3);
 
-/// How long the loud part of a take lasts when it is a short word (Kobi's
-/// `MOT_COURT`): shorter is a click, longer is no short word.
+/// How long the loud part of a take lasts when it is a short word: shorter
+/// is a click, longer is no short word.
 const SHORT_WORD: RangeInclusive<Duration> =
     Duration::from_millis(100)..=Duration::from_millis(1_500);
 
 /// Amplitude, linear, above which a sample belongs to the word: about
-/// -34 dBFS (Kobi's `mot_court`). The silence around the word is cut, so
+/// -34 dBFS. The silence around the word is cut, so
 /// the model hears the word and not the detector's margins.
 const LOUD: f32 = 0.02;
 
 /// Audio kept on each side of the loud part: its soft start and end (the
-/// « s » of « stop », a nasal « n »). Cut at the loud part, as Kobi did,
+/// « s » of « stop », a nasal « n »). Cut at the loud part alone,
 /// Nemotron gave no text for most French words of the clips of JAR-98;
 /// with 100 ms it heard 21 Supertonic clips of 24 instead of 8.
 const MARGIN: Duration = Duration::from_millis(100);

@@ -39,7 +39,7 @@ MAX_SECONDS = 3.0
 SHORT_RATIO, LONG_RATIO = 0.6, 2.5
 """A clip whose length per letter, brought back to speed and pitch 1, is under 0.6 or over 2.5 times
 the median of its engine and language is dropped: Pocket TTS sometimes stops early (« Hey, Jarvis! »
-in 0.5 s, heard « Just »), and a voice may trail or babble (Kobi's 2.5 bound)."""
+in 0.5 s, heard « Just »), and a voice may trail or babble."""
 SILENCE_DB = -40.0
 """Leading and trailing audio 40 dB under the clip's peak is trimmed."""
 

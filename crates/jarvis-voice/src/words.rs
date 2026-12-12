@@ -4,9 +4,9 @@
 //!
 //! The speech recognition bench (`jarvis-bench`, JAR-85) scores transcripts
 //! on these words, and the echo filter compares Jarvis's text with what the
-//! recognizer heard of it (JAR-104, with accents left out too). Ported from
-//! Kobi's bench (`kobi-bench`, same author). The numbers are spelled by
-//! [`num2words`]; only the tokenization of digit groups is ours.
+//! recognizer heard of it (JAR-104, with accents left out too). The numbers
+//! are spelled by [`num2words`]; only the tokenization of digit groups is
+//! ours.
 
 use caseless::Caseless;
 use jarvis_protocol::Lang;
