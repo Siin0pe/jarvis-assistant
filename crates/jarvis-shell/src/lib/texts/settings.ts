@@ -65,8 +65,8 @@ export const settings = {
     loading: "Lecture des fonctions…",
     loadFailed: "Les fonctions n'ont pas pu être lues.",
     retry: "Réessayer",
-    /** Before the plugin host: the core lists no plugin and cannot switch one. */
-    missing: "Les fonctions (recherche web, fichiers, documents Office, e-mails) arrivent avec le plugin hôte.",
+    /** The core lists no plugin and cannot switch one. */
+    missing: "Les fonctions ne sont pas disponibles.",
     /** The host runs, with no plugin installed. */
     none: "Aucune fonction n'est installée.",
     anyHost: "internet",
@@ -94,7 +94,7 @@ export const settings = {
     failed: (reason: string) => `Coupée après trois plantages : ${reason}`,
     refused: {
       unknown: "Cette fonction n'existe plus.",
-      unavailable: "Jarvis ne sait pas encore couper une fonction : cela arrive avec le plugin hôte.",
+      unavailable: "Cette fonction ne peut pas être coupée.",
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
@@ -329,6 +329,4 @@ export const settings = {
     },
   },
   privacy: privacyTexts,
-  /** A settings section whose core does not exist yet: what is missing. */
-  missingTitle: "Pas encore disponible",
 } as const;

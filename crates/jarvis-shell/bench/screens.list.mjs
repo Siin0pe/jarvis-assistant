@@ -586,7 +586,7 @@ export default [
   },
   {
     name: "settings-missing",
-    title: "Réglages · Fonctions avant le plugin hôte JAR-7, comme l'application aujourd'hui (?demo=settings_missing)",
+    title: "Réglages · Fonctions quand le cœur ne les liste pas (?demo=settings_missing)",
     demo: "settings_missing",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },

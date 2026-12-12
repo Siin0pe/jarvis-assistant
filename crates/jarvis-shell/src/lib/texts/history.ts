@@ -53,10 +53,7 @@ export const history = {
     /** A notice Jarvis or a plugin said, recorded as the turn's input. */
     notice: "Annonce",
     resume: "Reprendre la conversation",
-    export: "Exporter",
     delete: "Supprimer",
-    /** Why « Exporter » is off: its format and place wait for the human's answer (JAR-157). */
-    exportMissing: "L'export n'est pas encore disponible.",
     /** Asked before a conversation is deleted, with its number of exchanges. */
     deleteConfirm: (turns: number) =>
       `Supprimer cette conversation et ${turns === 1 ? "son échange" : `ses ${turns} échanges`} ? Ce n'est pas réversible.`,

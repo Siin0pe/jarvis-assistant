@@ -1,6 +1,7 @@
 <script lang="ts">
   // The left of the web search popup (JAR-161, `PopupWeb.dc.html`): the
-  // question, then the answer with its citations in superscript. A citation
+  // answer with its citations in superscript, under the question its frame
+  // shows as the heading. A citation
   // is a button: pointing at it or focusing it puts its source forward, and
   // pressing it moves the focus to the source, whose link opens the page.
   import { texts } from "../../texts";
@@ -9,7 +10,6 @@
   import { citedSource, type AnswerPart } from "./sources";
 
   interface Props {
-    question: string;
     answer: AnswerPart[][];
     sources: readonly WebSource[];
     /** The source put forward, by its number, or `null`. */
@@ -20,7 +20,7 @@
     onfollow: (cite: number) => void;
   }
 
-  let { question, answer, sources, emphasized, report, onfollow }: Props = $props();
+  let { answer, sources, emphasized, report, onfollow }: Props = $props();
 </script>
 
 {#snippet cite(number: number)}
@@ -38,7 +38,6 @@
   >
 {/snippet}
 
-<p class="question">{question}</p>
 <div class="answer">
   {#each answer as paragraph, p (p)}
     <!-- One line: a newline between the parts would add a space before « . ». -->
@@ -47,16 +46,6 @@
 </div>
 
 <style>
-  .question {
-    margin: 0 0 var(--space-28);
-    max-width: 560px;
-    font-size: 28px;
-    font-weight: var(--weight-medium);
-    line-height: 1.25;
-    letter-spacing: var(--tracking-title);
-    color: var(--color-text-muted);
-  }
-
   .answer {
     display: flex;
     flex-direction: column;

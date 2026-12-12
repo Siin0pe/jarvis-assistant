@@ -206,12 +206,12 @@
   {#if update === null}
     <p class="state-line">{texts.updates.unknown}</p>
   {:else if update.phase === "checking"}
-    <div class="state-card">
+    <div class="state-row">
       <p class="state-title">{texts.updates.checking}</p>
       <ProgressBar label={texts.updates.checking} />
     </div>
   {:else if update.phase === "downloading" && progress !== null}
-    <div class="state-card">
+    <div class="state-row">
       <p class="state-title">{texts.updates.downloading(update.version)}</p>
       <ProgressBar
         label={texts.updates.downloading(update.version)}
@@ -221,15 +221,15 @@
       <p class="meta">{progress.valueText}</p>
     </div>
   {:else if update.phase === "up_to_date"}
-    <div class="state-card">
+    <div class="state-row">
       <p class="state-title">{texts.updates.upToDate}</p>
       {#if update.checkedAtMs !== null}
         <p class="meta">{texts.updates.checkedAt(checkedAtText(update.checkedAtMs))}</p>
       {/if}
     </div>
   {:else if update.phase === "ready"}
-    <div class="card">
-      <div class="card-head">
+    <div class="release">
+      <div class="release-head">
         <div>
           <h3>{texts.updates.readyTitle(update.version)}</h3>
           <p class="meta">
@@ -243,18 +243,18 @@
       {@render notesOf(notes)}
     </div>
   {:else if update.phase === "installed"}
-    <div class="card">
+    <div class="release">
       <h3>{texts.updates.installedTitle(update.version)}</h3>
       <p class="meta">{texts.updates.installedLine}</p>
       {@render notesOf(notes)}
     </div>
   {:else if update.phase === "failed"}
-    <div class="state-card problem-card">
+    <div class="state-row problem-row">
       <p class="state-title">{texts.updates.failedTitle}</p>
       <p class="reason">{update.reason}</p>
     </div>
   {:else if update.phase === "unavailable"}
-    <div class="state-card">
+    <div class="state-row">
       <p class="state-title">{texts.updates.unavailableTitle}</p>
       <p class="reason">{update.reason}</p>
     </div>
@@ -325,21 +325,21 @@
     color: var(--color-text-muted);
   }
 
-  .state-card,
-  .card {
-    padding: var(--space-20) var(--space-24);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
+  /* Lines between hairlines, as `SettingRow` draws them. */
+  .state-row,
+  .release {
+    padding: var(--space-14) 0;
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .state-card {
+  .state-row {
     display: flex;
     flex-direction: column;
     gap: var(--space-12);
   }
 
-  .problem-card {
+  .problem-row {
     border-color: var(--color-danger-line);
   }
 
@@ -354,14 +354,14 @@
     color: var(--color-text-muted);
   }
 
-  .card-head {
+  .release-head {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: var(--space-24);
   }
 
-  .card h3 {
+  .release h3 {
     margin: 0;
     font-size: var(--text-section);
     font-weight: var(--weight-semibold);

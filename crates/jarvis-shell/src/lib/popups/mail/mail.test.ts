@@ -68,11 +68,10 @@ describe("MailTemplatePopup", () => {
     expect(onselect).toHaveBeenCalledWith("invoice");
   });
 
-  it("keeps « Ouvrir dans la messagerie » and « Nouveau modèle » off, and says so, without the plugin", () => {
+  it("draws no « Ouvrir dans la messagerie » and keeps « Nouveau modèle » off without the plugin", () => {
     const root = popup();
     const open = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Ouvrir dans la messagerie");
-    expect(open?.disabled).toBe(true);
-    expect(root.textContent).toContain("L'ouverture dans la messagerie n'est pas encore reliée.");
+    expect(open).toBeUndefined();
     expect(find<HTMLButtonElement>(root, "nav > button").disabled).toBe(true);
   });
 

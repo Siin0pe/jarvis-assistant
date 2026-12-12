@@ -2,8 +2,8 @@
   // `?demo=settings[&t=<ms>]`: the settings' « Modèle et voix » section
   // while the `profile_switch` stream of `jarvis-protocol` replays a switch
   // from the standard profile to the light one; commands are answered by
-  // `demoSend`. `?demo=settings_missing` opens « Fonctions » before the
-  // plugin host, `?demo=settings_theme` the light theme (JAR-154);
+  // `demoSend`. `?demo=settings_missing` opens « Fonctions » with a core
+  // that lists none, `?demo=settings_theme` the light theme (JAR-154);
   // `?demo=settings_voice` replays `voice_settings`, the voice column's
   // settings changing (JAR-151). `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts

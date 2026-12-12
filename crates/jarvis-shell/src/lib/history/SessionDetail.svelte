@@ -3,8 +3,7 @@
   // title, when and with which model, then each turn: the request in a
   // bubble, the actions done, the answer as text (never `{@html}`).
   // « Reprendre » continues it and « Supprimer » deletes it, after a
-  // second press (JAR-157); « Exporter » waits for the human's decision on
-  // its format, shown off with the reason.
+  // second press (JAR-157).
   import { tick } from "svelte";
   import type { Session } from "../protocol/Session";
   import { texts } from "../texts";
@@ -27,7 +26,7 @@
     listed: boolean;
   } = $props();
 
-  const missingId = $props.id();
+  const detailId = $props.id();
 
   function title(session: Session): string {
     return session.turns[0]?.input.text || texts.history.untitled;
@@ -80,9 +79,9 @@
     <p class="note" role="alert">{failures[reader.failure]}</p>
   {:else if reader.session !== null}
     {@const session = reader.session}
-    <article aria-labelledby="{missingId}-title">
+    <article aria-labelledby="{detailId}-title">
       <header>
-        <h1 id="{missingId}-title" class="text-title">{title(session)}</h1>
+        <h1 id="{detailId}-title" class="text-title">{title(session)}</h1>
         <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}, {model(session)}</p>
       </header>
       {#each session.turns as turn (turn.id)}
@@ -118,8 +117,8 @@
     {@const session = reader.session}
     <footer aria-busy={actions.busy}>
       {#if actions.confirming === session.id}
-        <div class="confirm" role="group" aria-labelledby="{missingId}-confirm">
-          <p id="{missingId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
+        <div class="confirm" role="group" aria-labelledby="{detailId}-confirm">
+          <p id="{detailId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
           <div class="buttons">
             <Button variant="danger" disabled={actions.busy} onclick={() => void confirmDelete()}>
               {texts.history.deleteConfirmed}
@@ -134,7 +133,6 @@
           <Button variant="primary" disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
             {texts.history.resume}
           </Button>
-          <Button disabled aria-describedby={missingId}>{texts.history.export}</Button>
           <Button
             variant="danger"
             bind:ref={deleteButton}
@@ -142,7 +140,6 @@
             onclick={() => void askDelete(session)}>{texts.history.delete}</Button
           >
         </div>
-        <p id={missingId} class="missing">{texts.history.exportMissing}</p>
       {/if}
       {#if actions.failure !== null}
         <p class="failure" role="alert">{texts.history.actionFailed[actions.failure]}</p>
@@ -251,12 +248,6 @@
   .buttons {
     display: flex;
     gap: var(--space-8);
-  }
-
-  .missing {
-    margin: 0;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 
   .confirm {

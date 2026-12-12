@@ -93,13 +93,11 @@ export const chrome = {
   notices: {
     /** The live region's name, read by a screen reader. */
     region: "Notices de Jarvis",
-    /** Each level's word, so it is not told by its color alone. */
+    /** The word of a level that asks for attention, so it is not told by its color alone. */
     level: {
-      info: "Info",
-      success: "Fait",
       warning: "Attention",
       error: "Erreur",
-    } satisfies Record<NoticeLevel, string>,
+    } satisfies Partial<Record<NoticeLevel, string>>,
     /** The close button, read with the notice's text. */
     dismiss: "Fermer",
     /** Shown on a notice whose command the core refused, with its code. */

@@ -10,6 +10,7 @@
   import type { Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { Notice } from "../protocol/Notice";
+  import type { NoticeLevel } from "../protocol/NoticeLevel";
   import type { NoticeAction } from "../protocol/NoticeAction";
   import Button from "../ui/Button.svelte";
   import { texts } from "../texts";
@@ -29,6 +30,11 @@
   } = $props();
 
   const stack = $derived(stackOf(notices));
+
+  /** The level's word, for a warning or an error only. */
+  function levelWord(level: NoticeLevel): string | undefined {
+    return level === "warning" || level === "error" ? texts.notices.level[level] : undefined;
+  }
   /** The folded notice the user opened, by id. */
   let unfolded: string | null = $state(null);
 
@@ -88,8 +94,9 @@
 </section>
 
 {#snippet item(notice: Notice, folded: boolean)}
+  {@const word = levelWord(notice.level)}
   <article class="notice {notice.level}" class:folded>
-    <p class="level">{texts.notices.level[notice.level]}</p>
+    {#if word !== undefined}<p class="level">{word}</p>{/if}
     {#if folded}
       <button
         type="button"
@@ -143,7 +150,7 @@
     color: var(--color-text-muted);
   }
 
-  /* The card's ground (mockup 02), a line in the level's color on the left. */
+  /* The card's ground (mockup 02). */
   .notice {
     --level: var(--color-accent);
     position: relative;
@@ -151,12 +158,7 @@
     padding: var(--space-12) calc(var(--space-12) + var(--target-compact)) var(--space-12) var(--space-16);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
-    border-left: 2px solid var(--level);
-    animation: up var(--duration-enter) var(--ease-out) both;
-  }
-
-  .success {
-    --level: var(--color-success);
+    animation: appear var(--duration-enter) var(--ease-out) both;
   }
 
   .warning {
@@ -246,10 +248,9 @@
     transform: translateY(-50%);
   }
 
-  @keyframes up {
+  @keyframes appear {
     from {
       opacity: 0;
-      transform: translateY(14px);
     }
   }
 

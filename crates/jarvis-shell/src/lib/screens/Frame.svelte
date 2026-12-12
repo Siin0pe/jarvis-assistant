@@ -34,8 +34,8 @@
     sideWidth?: string;
     /** The side navigation's entries. */
     side?: Snippet;
-    /** The screen's content; without it, a line saying the screen is not there yet. */
-    children?: Snippet;
+    /** The screen's content. */
+    children: Snippet;
   } = $props();
 
   // The arrows move between the menu's entries, « Revenir à Jarvis » included.
@@ -61,11 +61,7 @@
       {#if title !== undefined}
         <h1 class="text-title" class:visually-hidden={titleHidden} tabindex="-1" use:focusOnMount>{title}</h1>
       {/if}
-      {#if children}
-        {@render children()}
-      {:else}
-        <p class="not-yet">{texts.screens.notYet}</p>
-      {/if}
+      {@render children()}
     </main>
   </div>
 </div>
@@ -143,12 +139,6 @@
 
   h1 {
     margin: 0;
-  }
-
-  .not-yet {
-    margin: var(--space-8) 0 0;
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
   }
 
   .side-title {

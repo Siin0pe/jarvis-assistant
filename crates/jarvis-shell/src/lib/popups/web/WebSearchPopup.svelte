@@ -7,7 +7,6 @@
   // (`sources.ts`); nothing here renders HTML.
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
-  import MiniCore from "../MiniCore.svelte";
   import PopupFrame from "../PopupFrame.svelte";
   import { rowMotion, type FrameMotion } from "../motion";
   import Answer from "./Answer.svelte";
@@ -58,10 +57,6 @@
   }
 </script>
 
-{#snippet badge()}
-  <MiniCore />
-{/snippet}
-
 {#snippet sourceList()}
   <SourceList
     sources={data.sources}
@@ -74,15 +69,13 @@
 
 <PopupFrame
   placement="center"
-  title={texts.popups.web.found(data.sources.length)}
+  title={data.question}
   {privacy}
   {motion}
   {onclose}
-  {badge}
   aside={{ title: texts.popups.web.sources, subtitle: texts.popups.web.query(data.query), content: sourceList }}
 >
   <Answer
-    question={data.question}
     answer={data.answer}
     sources={data.sources}
     {emphasized}

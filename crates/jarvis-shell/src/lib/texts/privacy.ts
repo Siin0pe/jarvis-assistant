@@ -20,13 +20,15 @@ export const PRIVACY: Record<PrivacyNote, string | null> = {
 /** The settings' « Confidentialité » page, and the welcome step's lead. */
 export const privacyTexts = {
   outTitle: "Ce qui sort de cet ordinateur",
+  /** Until the core answered. */
+  loading: "Lecture…",
   outLead: "Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.",
   /** The lead when the active profile's model is not on this computer. */
   outLeadRemote: "Passent par internet : tes demandes, vers le modèle ci-dessous, puis la recherche web, la mise à jour, le mail et l'agenda.",
   modelLocal: (address: string) => `Le modèle tourne ici (${address}).`,
   modelRemote: (address: string) => `Le modèle tourne hors de cet ordinateur, à ${address} : tes demandes y partent.`,
   modelUnknown: "Le profil du modèle n'a pas pu être lu.",
-  pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions.",
+  pluginsUnknown: "La liste des fonctions n'a pas pu être lue.",
   /** Beside a plugin that may go online; one that stays here is not listed. */
   pluginNetwork: "Passe par internet, sur demande",
   whereTitle: "Où sont tes données",

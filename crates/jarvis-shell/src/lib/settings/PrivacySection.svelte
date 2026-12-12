@@ -52,7 +52,7 @@
         <ul>
           <li class="row"><span class:network={model.remote}>{model.text}</span></li>
           {#if plugins === null}
-            <li class="row"><span class="muted">{texts.privacy.pluginsMissing}</span></li>
+            <li class="row"><span class="problem">{texts.privacy.pluginsUnknown}</span></li>
           {:else}
             {#each plugins as plugin (plugin.id)}
               <li class="row pair">
@@ -62,6 +62,8 @@
             {/each}
           {/if}
         </ul>
+      {:else}
+        <p class="note" role="status">{texts.privacy.loading}</p>
       {/if}
     </section>
 
@@ -90,6 +92,8 @@
           <p class="lead">{texts.privacy.whereLead}</p>
           <p class="folder">{dataFolder}</p>
         {/if}
+      {:else}
+        <p class="lead">{texts.privacy.loading}</p>
       {/if}
       <ul>
         {#each texts.privacy.files as [file, what] (file)}

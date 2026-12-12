@@ -148,10 +148,10 @@ describe("FunctionsSection", () => {
     expect(root.textContent).toContain("Cette fonction n'existe plus.");
   });
 
-  it("says the functions come with the plugin host while the core lists none", async () => {
+  it("says in one line that the functions are not there while the core lists none", async () => {
     const { root } = mount({});
     await settle();
-    expect(root.textContent).toContain("arrivent avec le plugin hôte.");
+    expect(find(root, "p.note").textContent).toBe("Les fonctions ne sont pas disponibles.");
     expect(Object.keys(switches(root))).toEqual(["Thème clair"]);
   });
 

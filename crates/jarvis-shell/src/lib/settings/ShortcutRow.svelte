@@ -1,7 +1,7 @@
 <script lang="ts">
   // One listening command (JAR-152, mockup `EcouteMemoire`): what saying it
   // does, its keys, and « Modifier », which records the next keys pressed.
-  // The card holds no rule: it hands the keys to `onkeys` and shows what
+  // The row holds no rule: it hands the keys to `onkeys` and shows what
   // the core answered.
   import type { ShortcutAction } from "../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
@@ -72,7 +72,7 @@
     } finally {
       sending = false;
     }
-    // Refused: the card keeps recording, for other keys at once, unless the
+    // Refused: the row keeps recording, for other keys at once, unless the
     // focus left it meanwhile.
     if (refusal === null || document.activeElement !== target) stop();
     else holding = "";
@@ -133,19 +133,21 @@
 </div>
 
 <style>
-  /* The mockup's `.cmd` card. */
+  /* A row between hairlines, as `SettingRow` draws them. */
   .command {
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
-    padding: var(--space-16) var(--space-18);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
+    padding: var(--space-14) 0;
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .command.recording {
-    border-color: var(--color-accent);
+  .command:last-child {
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .recording .say {
+    color: var(--color-accent);
   }
 
   .head {

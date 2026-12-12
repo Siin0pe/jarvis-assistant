@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Office surfaces (JAR-163): the numbered changes that come in one after
-// another on the HUD's clock, the actions off without the plugin, and the
+// another on the HUD's clock, no action without the plugin, and the
 // slide's render shown as an image with its check.
 import { describe, expect, it, vi } from "vitest";
 import { officeChanges, slideRendered } from "../../demo/mailOffice";
@@ -50,10 +50,9 @@ describe("ChangeList", () => {
     expect(opacities(list({ nowMs: 0, reducedMotion: true }))).toEqual([1, 1, 1]);
   });
 
-  it("keeps the actions off, and says so, without the plugin", () => {
+  it("draws no action without the plugin", () => {
     const root = list();
-    expect([...root.querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
-    expect(root.textContent).toContain(texts.popups.office.actionsUnavailable);
+    expect(root.querySelectorAll("button")).toHaveLength(0);
   });
 
   it("calls the plugin's actions once they are all there", () => {
@@ -66,7 +65,6 @@ describe("ChangeList", () => {
     byText("Voir dans Word")?.click();
     byText("Annuler")?.click();
     expect([onaccept, onshow, oncancel].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
-    expect(root.textContent).not.toContain(texts.popups.office.actionsUnavailable);
   });
 
   it("names the count and the document in the heading's text", () => {

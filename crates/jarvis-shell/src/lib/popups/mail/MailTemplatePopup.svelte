@@ -8,7 +8,7 @@
   // It holds no state but the copy's outcome: the owner keeps the template
   // shown and the values, so the demo can type them on its clock. Jarvis
   // sends nothing: opening the message is the plugin's (`onopen`, JAR-30),
-  // and without it the button is off and says so. A popup shown by a plugin
+  // and without it the button is not drawn. A popup shown by a plugin
   // gives its own `actions` snippet instead (`tool.run`, JAR-22), and hides
   // the list of templates: it shows the one the plugin sent.
   import type { Snippet } from "svelte";
@@ -27,7 +27,7 @@
     onfill: (fieldId: string, value: string) => void;
     /** « Nouveau modèle »; absent, the entry is off. */
     oncreate?: () => void;
-    /** « Ouvrir dans la messagerie »; absent, the button is off and says why. */
+    /** « Ouvrir dans la messagerie »; absent, the button is not drawn. */
     onopen?: (text: string) => void;
     /** The buttons a plugin's popup offers, instead of `onopen`. */
     actions?: Snippet;
@@ -136,9 +136,8 @@
         {#if actions !== undefined}
           {@render actions()}
         {:else}
-          <Button variant="primary" disabled={onopen === undefined} onclick={() => onopen?.(text)}>{t.open}</Button>
-          {#if onopen === undefined}
-            <p class="note">{t.openUnavailable}</p>
+          {#if onopen !== undefined}
+            <Button variant="primary" onclick={() => onopen(text)}>{t.open}</Button>
           {/if}
         {/if}
         <Button onclick={copyText}>{t.copy}</Button>
