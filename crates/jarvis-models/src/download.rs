@@ -9,8 +9,6 @@ use http_content_range::{ContentRange, ContentRangeBytes, ContentRangeUnbound};
 use reqwest::StatusCode;
 use reqwest::header::{CONTENT_RANGE, HeaderMap, RANGE};
 use sha2::{Digest, Sha256};
-use tokio::fs::{File, OpenOptions};
-use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
@@ -19,9 +17,7 @@ use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::ModelFile;
 
 pub(crate) mod http_error;
-
-/// Bytes gathered before a write: the body arrives in chunks of a few KiB.
-const WRITE_BUFFER: usize = 1 << 20;
+mod writer;
 
 /// Who follows a download: told the bytes of the file on disk, counting
 /// the bytes received, and able to stop it.
@@ -187,9 +183,10 @@ async fn attempt(
 }
 
 /// The partial file of one download: open, its first `len` bytes hashed.
+/// A `std` file, used only on blocking threads ([`writer`]).
 struct PartialFile<'a> {
     path: &'a Path,
-    out: File,
+    out: std::fs::File,
     hasher: Sha256,
     len: u64,
 }
@@ -198,27 +195,23 @@ impl<'a> PartialFile<'a> {
     /// Opens `path`, created when missing, emptied when longer than `size`,
     /// and hashes the bytes it holds (on a blocking thread).
     async fn open(path: &'a Path, size: u64) -> Result<Self> {
-        let out = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(path)
-            .await
-            .map_err(io_error(path))?;
-        let mut len = out.metadata().await.map_err(io_error(path))?.len();
-        if len > size {
-            len = 0;
-            out.set_len(0).await.map_err(io_error(path))?;
-        }
         let owned = path.to_owned();
-        let hasher = tokio::task::spawn_blocking(move || hash_prefix(&owned, len))
-            .await
-            .map_err(|err| ModelsError::Io {
-                path: path.to_owned(),
-                source: std::io::Error::other(err),
-            })?
-            .map_err(io_error(path))?;
+        let (out, hasher, len) = blocking(path, move || {
+            let out = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&owned)?;
+            let mut len = out.metadata()?.len();
+            if len > size {
+                len = 0;
+                out.set_len(0)?;
+            }
+            let hasher = hash_prefix(&owned, len)?;
+            Ok((out, hasher, len))
+        })
+        .await?;
         Ok(Self {
             path,
             out,
@@ -229,68 +222,81 @@ impl<'a> PartialFile<'a> {
 
     /// Empties the file: the server sends it whole.
     async fn truncate(&mut self) -> Result<()> {
+        let out = self.out.try_clone().map_err(io_error(self.path))?;
+        blocking(self.path, move || out.set_len(0)).await?;
         self.len = 0;
         self.hasher = Sha256::new();
-        self.out.set_len(0).await.map_err(io_error(self.path))?;
-        self.out.rewind().await.map_err(io_error(self.path))?;
         Ok(())
     }
 
-    /// Writes the body after the bytes already there. Stops with
-    /// [`ModelsError::SizeMismatch`] as soon as the file gets longer than
-    /// `file`'s size; on a broken connection or a cancel, keeps what was
-    /// received, so the next run resumes from there.
+    /// Writes the body after the bytes already there, on a blocking thread
+    /// fed through a bounded queue ([`writer`]), so the network is read
+    /// while the disk writes. Stops with [`ModelsError::SizeMismatch`] as
+    /// soon as the file gets longer than `file`'s size; on a broken
+    /// connection or a cancel, writes what was received, so the next run
+    /// resumes from there. `progress` is told the bytes received, at most
+    /// the queue's few MiB ahead of the disk, all of them written before
+    /// this returns.
     async fn receive(
         &mut self,
         response: reqwest::Response,
         file: &ModelFile,
         watch: Watch<'_>,
     ) -> Result<Fetched> {
-        let path = self.path;
-        self.out
-            .seek(std::io::SeekFrom::Start(self.len))
-            .await
-            .map_err(io_error(path))?;
+        let out = self.out.try_clone().map_err(io_error(self.path))?;
+        let (mut blocks, thread) = writer::start(out, self.hasher.clone(), self.len);
         let mut body = response.bytes_stream();
-        let mut out = BufWriter::with_capacity(WRITE_BUFFER, &mut self.out);
-        loop {
+        let mut len = self.len;
+        let ended = loop {
             let next = tokio::select! {
                 biased;
-                () = watch.cancel.cancelled() => {
-                    out.flush().await.map_err(io_error(path))?;
-                    return Ok(Fetched::Stopped);
-                }
+                () = watch.cancel.cancelled() => break Ok(Fetched::Stopped),
                 next = body.next() => next,
             };
-            let Some(chunk) = next else { break };
+            let Some(chunk) = next else {
+                break Ok(Fetched::Done);
+            };
             let chunk = match chunk {
                 Ok(chunk) => chunk,
                 Err(source) => {
-                    out.flush().await.map_err(io_error(path))?;
-                    return Err(ModelsError::Http {
+                    break Err(ModelsError::Http {
                         url: file.url.clone(),
                         source: source.into(),
                     });
                 }
             };
-            let len = self.len + chunk.len() as u64;
-            if len > file.size {
-                return Err(ModelsError::SizeMismatch {
+            let longer = len + chunk.len() as u64;
+            if longer > file.size {
+                break Err(ModelsError::SizeMismatch {
                     name: file.name.clone(),
                     expected: file.size,
-                    actual: len,
+                    actual: longer,
                 });
             }
-            out.write_all(&chunk).await.map_err(io_error(path))?;
-            self.hasher.update(&chunk);
-            self.len = len;
+            if !blocks.push(&chunk).await {
+                // The thread stopped on an error, read below.
+                break Ok(Fetched::Done);
+            }
+            len = longer;
             watch
                 .received
                 .fetch_add(chunk.len() as u64, Ordering::Relaxed);
             (watch.progress)(len);
+        };
+        blocks.close().await;
+        let written = thread.await.map_err(|err| ModelsError::Io {
+            path: self.path.to_owned(),
+            source: std::io::Error::other(err),
+        })?;
+        if let Some(source) = written.error {
+            return Err(ModelsError::Io {
+                path: self.path.to_owned(),
+                source,
+            });
         }
-        out.flush().await.map_err(io_error(path))?;
-        Ok(Fetched::Done)
+        self.hasher = written.hasher;
+        self.len = len;
+        ended
     }
 
     /// Checks the size and the SHA-256, then flushes the file to the disk
@@ -313,7 +319,8 @@ impl<'a> PartialFile<'a> {
                 actual,
             });
         }
-        self.out.sync_all().await.map_err(io_error(self.path))
+        let out = self.out;
+        blocking(self.path, move || out.sync_all()).await
     }
 
     /// Closes and deletes the file.
@@ -322,9 +329,23 @@ impl<'a> PartialFile<'a> {
     }
 }
 
+/// Runs blocking file I/O about `path` on a blocking thread.
+async fn blocking<T: Send + 'static>(
+    path: &Path,
+    work: impl FnOnce() -> std::io::Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|err| ModelsError::Io {
+            path: path.to_owned(),
+            source: std::io::Error::other(err),
+        })?
+        .map_err(io_error(path))
+}
+
 /// Closes `out`, then deletes `path`: Windows refuses to delete an open
 /// file.
-async fn remove_closed(out: File, path: &Path) -> Result<()> {
+async fn remove_closed(out: std::fs::File, path: &Path) -> Result<()> {
     drop(out);
     remove(path).await
 }

@@ -235,8 +235,9 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     let kept = until_state(&mut events, |install| install.done_bytes == 2_000).await;
     assert_eq!(kept.remaining_ms, None, "nothing received yet");
 
-    // 2,000 more bytes in the second tick: 2,000 bytes in 2 s, so the
-    // 6,000 left take 6 s.
+    // 2,000 more bytes in the second tick: 2,000 bytes a second (the
+    // first tick, before any byte, is no speed, JAR-295), so the 6,000
+    // left take 3 s.
     steps
         .send(Step::Bytes {
             on_disk: 4_000,
@@ -248,7 +249,7 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     tokio::time::advance(PROGRESS_TICK).await;
     let moving = until_state(&mut events, |install| install.done_bytes == 4_000).await;
     assert_eq!(moving.items[0].done_bytes, 4_000);
-    assert_eq!(moving.remaining_ms, Some(6_000));
+    assert_eq!(moving.remaining_ms, Some(3_000));
 }
 
 #[tokio::test]
@@ -407,8 +408,21 @@ async fn the_time_left_counts_only_the_bytes_received_and_the_models_still_to_ge
     .await;
 
     // A file of 4,000 bytes found on disk, then 2,000 bytes received in
-    // 2 s: 1,000 bytes a second, and only `voice`'s 4,000 left (the
-    // failed `stt` is not tried again in this run).
+    // the next second: 2,000 bytes a second, and only `voice`'s 4,000
+    // left (the failed `stt` is not tried again in this run), so 2 s.
+    // Counting the bytes found on disk would say 0.7 s, counting `stt`
+    // 500 s.
+    steps
+        .send(Step::Bytes {
+            on_disk: 4_000,
+            received: 0,
+        })
+        .await
+        .unwrap();
+    tokio::task::yield_now().await;
+    tokio::time::advance(PROGRESS_TICK).await;
+    let found = until_state(&mut events, |install| install.items[1].done_bytes == 4_000).await;
+    assert_eq!(found.remaining_ms, None, "nothing received yet");
     steps
         .send(Step::Bytes {
             on_disk: 6_000,
@@ -417,9 +431,9 @@ async fn the_time_left_counts_only_the_bytes_received_and_the_models_still_to_ge
         .await
         .unwrap();
     tokio::task::yield_now().await;
-    tokio::time::advance(PROGRESS_TICK * 2).await;
+    tokio::time::advance(PROGRESS_TICK).await;
     let moving = until_state(&mut events, |install| install.items[1].done_bytes == 6_000).await;
-    assert_eq!(moving.remaining_ms, Some(4_000));
+    assert_eq!(moving.remaining_ms, Some(2_000));
 }
 
 #[tokio::test]
