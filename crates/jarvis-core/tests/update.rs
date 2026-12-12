@@ -124,7 +124,9 @@ async fn a_signature_refused_is_failed_and_the_next_check_tries_again() {
     );
     assert!(rig.notes.kept.lock().is_empty(), "nothing is kept");
     tokio::time::advance(CHECK_EVERY + Duration::from_secs(1)).await;
-    settle().await;
+    // The notes of the version found are kept on the blocking pool: wait
+    // for `Ready`, never for a count of yields (JAR-312).
+    until_ready(&rig).await;
     assert_eq!(rig.states().last(), Some(&ready("0.1.1")));
 }
 
