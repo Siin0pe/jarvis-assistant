@@ -12,14 +12,14 @@ use crate::speech::SpeechDetectorSettings;
 /// [`FRAME_SAMPLES`](crate::FRAME_SAMPLES) at [`SAMPLE_RATE`](crate::SAMPLE_RATE).
 pub(super) const READ_EVERY: Duration = Duration::from_millis(32);
 
-/// Audio the capture ring holds while the thread is busy (a transcription,
-/// JAR-96): past it, the newest audio is dropped and counted.
+/// Audio the capture ring holds while the thread is busy (a transcription):
+/// past it, the newest audio is dropped and counted.
 ///
-/// 4 s, proposed (JAR-164): the thread decodes Nemotron's 1.12 s chunks
+/// 4 s, proposed: the thread decodes Nemotron's 1.12 s chunks
 /// itself, and under load, with the voice speaking on the other cores, it
-/// fell behind by up to 4.6 s. With 1 s (JAR-110), the recette of the
-/// whole chain lost 27 to 47 s of microphone audio in 20 min of requests,
-/// up to 3.6 s at once; with 4 s, 1.7 s, 0.77 s at most
+/// falls behind by up to 4.6 s. On 20 min of requests through the whole
+/// chain, a 1 s ring loses 27 to 47 s of microphone audio, up to 3.6 s at
+/// once; a 4 s ring loses 1.7 s, 0.77 s at most
 /// (`docs/research/voice-chain-synthetic.md`). 256 KB of samples.
 pub(super) const CAPTURE_BUFFER: Duration = Duration::from_secs(4);
 
@@ -38,7 +38,7 @@ pub(super) const PRE_SPEECH: Duration = Duration::from_millis(1_200);
 /// reverberation, `docs/rules/numbers.md`'s table).
 pub(super) const ECHO_TAIL: Duration = Duration::from_millis(1_100);
 
-/// Silero VAD's settings (ADR-0033, the bench of JAR-84): the detector's,
+/// Silero VAD's settings (ADR-0033, from the speech detection bench): the detector's,
 /// and the delays the end of an utterance accounts for.
 pub(super) fn vad_settings() -> SileroVadSettings {
     SileroVadSettings {
