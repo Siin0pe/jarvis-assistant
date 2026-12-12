@@ -174,8 +174,16 @@ A file that must never be left half written (`config.toml`, `permissions.toml`) 
 let mut file = NamedTempFile::new_in(folder)?; // unique name, same volume
 file.write_all(bytes)?;
 file.as_file().sync_all()?; // FlushFileBuffers on Windows
-file.persist(path).map_err(|err| err.error)?; // MoveFileExW, replaces the old file
+// Then: `file.persist(path)`, `MoveFileExW` on Windows, refused while a
+// reader held the file (JAR-259). `keep` clears the temporary attribute
+// first; std's rename replaces a file another std handle reads.
+let kept = file.into_temp_path().keep().map_err(|err| err.error)?;
+if let Err(error) = fs::rename(&kept, path) {
+    if fs::remove_file(&kept).is_err() { /* a leftover temporary file */ }
+    return Err(error);
+}
 ```
+(From `plugins/reminders/src/store/file.rs`; the other atomic writes still use `persist`.)
 
 - A temporary file that is not persisted is deleted by `NamedTempFile`.
 - Windows refuses (access denied) a rename while another one replaces the same file: the owner of the file serializes its saves.
