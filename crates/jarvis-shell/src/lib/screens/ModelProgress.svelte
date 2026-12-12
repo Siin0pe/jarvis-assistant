@@ -58,7 +58,7 @@
     try {
       const outcome = await send(command);
       if (outcome.status === "rejected") {
-        problem = texts.onboarding.commandRefused(outcome.error.code);
+        problem = texts.onboarding.commandRefused;
       } else {
         block?.focus();
       }
@@ -95,7 +95,7 @@
   {/if}
 
   {#if install?.error != null}
-    <p class="problem" role="alert">{texts.onboarding.installFailed(install.error)}</p>
+    <p class="problem" role="alert">{texts.onboarding.failures[install.error]}</p>
   {/if}
 
   <ul class="items">
@@ -107,7 +107,7 @@
           <StatusBadge badge={row.state} />
         </div>
         {#if row.reason !== null}
-          <p class="reason" role="alert">{texts.onboarding.itemFailed(row.reason)}</p>
+          <p class="reason" role="alert">{row.reason}</p>
         {/if}
       </li>
     {/each}

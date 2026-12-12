@@ -77,8 +77,9 @@ describe("the refusals", () => {
     );
   });
 
-  it("keeps the core's code for another refusal", () => {
+  it("says what to do about another refusal", () => {
     expect(settingsRefusal({ code: "conflict", current: 2 })).toContain("changé entre-temps");
-    expect(settingsRefusal({ code: "invalid_argument", reason: "non" })).toContain("non");
+    expect(settingsRefusal({ code: "invalid_argument", reason: "non" })).toBe("Jarvis refuse ce réglage.");
+    expect(settingsRefusal({ code: "model_unavailable" })).toBe("Jarvis n'a pas pu le faire. Réessaie dans un instant.");
   });
 });

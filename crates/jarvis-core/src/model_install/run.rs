@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
-    NeededModel,
+    InstallOutcome, InstallPhase, InstallProgress, ModelFailure, ModelInstall, ModelItem,
+    ModelItemStatus, NeededModel,
 };
 use parking_lot::Mutex;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -29,7 +29,7 @@ pub(super) async fn supervise(shared: Arc<Shared>, token: CancellationToken) {
     if let Err(err) = worker.await {
         tracing::error!(error = %err, "the models' installation stopped");
         end(&shared, &token, |install| {
-            install.error = Some("the installation stopped unexpectedly".to_owned());
+            install.error = Some(ModelFailure::Other);
         });
     }
 }
@@ -75,7 +75,7 @@ async fn run(shared: Arc<Shared>, token: CancellationToken) {
             }
             Err(err) => {
                 tracing::warn!(error = %err, "the models folder cannot be read");
-                end(&shared, &token, |install| install.error = Some(err.reason));
+                end(&shared, &token, |install| install.error = Some(err.failure));
                 return;
             }
         }
@@ -161,7 +161,9 @@ async fn install_one(
                 bytes.write_to(install, n);
                 install.remaining_ms = None;
                 if let Some(item) = install.items.get_mut(n) {
-                    item.status = ModelItemStatus::Failed { reason: err.reason };
+                    item.status = ModelItemStatus::Failed {
+                        failure: err.failure,
+                    };
                 }
             })
         }

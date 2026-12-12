@@ -16,7 +16,7 @@ export interface InstallRow {
   label: string;
   /** The part's state, the worst of its models. */
   state: BadgeState;
-  /** Why it failed, when `state` is `error`. */
+  /** Why it failed and what to do, when `state` is `error`. */
   reason: string | null;
   /** Bytes on disk of the part's models, those an earlier run kept included. */
   doneBytes: number;
@@ -49,15 +49,16 @@ export function installRows(install: ModelInstall | null): InstallRow[] {
 }
 
 /**
- * One row from the models of a part: a failure wins (its reason is the
- * first), then every model ready, then one downloading, else waiting.
+ * One row from the models of a part: a failure wins (the first one's
+ * words), then every model ready, then one downloading, else waiting.
  */
 function groupRow(key: string, label: string, items: ModelItem[]): InstallRow {
   const doneBytes = items.reduce((sum, item) => sum + item.doneBytes, 0);
   const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
   for (const item of items) {
     if (item.status.state === "failed") {
-      return { key, label, state: "error", reason: item.status.reason, doneBytes, totalBytes };
+      const reason = texts.onboarding.failures[item.status.failure];
+      return { key, label, state: "error", reason, doneBytes, totalBytes };
     }
   }
   if (items.every((item) => item.status.state === "ready")) {

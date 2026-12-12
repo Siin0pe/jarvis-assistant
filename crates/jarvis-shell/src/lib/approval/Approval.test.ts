@@ -10,6 +10,7 @@ import type { Command } from "../protocol/Command";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Approval from "./Approval.svelte";
 
@@ -179,7 +180,7 @@ describe("the approval card", () => {
     const send: Send = async () => ({ status: "rejected", error: { code: "unknown_plan", planId: "plan-6" } });
     const root = render(Approval, { store, send });
     find(root, "button").click();
-    await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toContain("unknown_plan"));
+    await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toBe(texts.approval.refused));
     expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).not.toBe("true");
   });
 });

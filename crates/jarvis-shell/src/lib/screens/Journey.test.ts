@@ -475,7 +475,7 @@ describe("the journey's frame", () => {
     const root = render(Journey, {
       journey: journey("download"),
       install: install("failed", [
-        item("language", { state: "failed", reason: "no byte received for 60 s" }, 7_400_000_000, 11_600_000_000),
+        item("language", { state: "failed", failure: "server" }, 7_400_000_000, 11_600_000_000),
         item("listening", { state: "ready" }, 10, 10),
       ]),
       send,
@@ -483,7 +483,7 @@ describe("the journey's frame", () => {
 
     expect(find(root, "h1").textContent).toBe("Le téléchargement");
     expect(root.textContent).toContain("7,4 Go sur 11,6 Go");
-    expect(find(root, '[role="alert"]').textContent).toContain("no byte received for 60 s");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
     expect(button(root, "Suivant").disabled).toBe(true);
 
     button(root, "Réessayer").click();

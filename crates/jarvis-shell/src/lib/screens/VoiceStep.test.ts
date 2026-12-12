@@ -292,9 +292,7 @@ describe("the language and voice step", () => {
     named<HTMLButtonElement>(root, ".language", "Anglais").click();
     await settled();
 
-    expect(find(root, '[role="alert"]').textContent).toBe(
-      texts.voice.refused.invalid("voice is not downloaded"),
-    );
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.voice.refused.invalid);
     expect(pressed(root, ".language")).toEqual(["Français"]);
   });
 
@@ -453,7 +451,7 @@ describe("the language and voice step", () => {
     find(root, ".listen button").click();
     await settled();
 
-    expect(find(root, ".live").textContent).toContain(texts.voice.testRefused("no voice"));
+    expect(find(root, ".live").textContent).toBe(texts.voice.testRefused);
   });
 
   it("waits without asking a core that published no settings", () => {

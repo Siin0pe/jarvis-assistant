@@ -86,7 +86,7 @@ export function commandRefusal(error: CommandError): string {
     case "unavailable":
       return texts.updates.refused.unavailable;
     default:
-      return texts.updates.refused.other(error.code);
+      return texts.updates.refused.other;
   }
 }
 
@@ -96,8 +96,8 @@ export function settingsRefusal(error: CommandError): string {
     case "conflict":
       return texts.updates.refused.conflict;
     case "invalid_argument":
-      return texts.updates.refused.invalid(error.reason);
+      return texts.updates.refused.invalid;
     default:
-      return texts.updates.refused.other(error.code);
+      return texts.updates.refused.other;
   }
 }

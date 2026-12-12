@@ -5,6 +5,7 @@ import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { find, render } from "../../ui/test/mount";
 import FunctionChips from "./FunctionChips.svelte";
+import { texts } from "../../texts";
 import Header from "./Header.svelte";
 import Telemetry from "./Telemetry.svelte";
 
@@ -40,14 +41,14 @@ describe("Header", () => {
     expect(find(root, ".date").textContent).toBe("Mardi 1 décembre");
   });
 
-  it("shows the model starting, and a failure with its reason", () => {
+  it("shows the model starting, and a failure with what to do", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
     // Under the clock.
     expect(find(starting, "time + [role=status] .model")).toBeDefined();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
-    expect(find(down, ".reason").textContent).toBe("llama-server exited");
+    expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
   });
 
   it("holds exactly the settings and history actions", () => {

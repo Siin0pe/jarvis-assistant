@@ -43,7 +43,7 @@ const downloading = () =>
 
 const failed = () =>
   install("failed", [
-    item("language", { state: "failed", reason: "no byte received for 60 s from https://huggingface.co" }, 7_400_000_000, 11_600_000_000),
+    item("language", { state: "failed", failure: "server" }, 7_400_000_000, 11_600_000_000),
     item("listening", { state: "ready" }, 10, 10),
   ]);
 
@@ -95,10 +95,10 @@ describe("the first launch's screen", () => {
   });
 
   it("stops saying it reads the models once they could not be read", () => {
-    const root = render(Onboarding, { install: { ...install("failed", []), error: "permission denied" } });
+    const root = render(Onboarding, { install: { ...install("failed", []), error: "folder" } });
     expect(root.textContent).not.toContain("Lecture des modèles…");
     expect(root.querySelector('[role="progressbar"]')).toBeNull();
-    expect(find(root, '[role="alert"]').textContent).toContain("permission denied");
+    expect(find(root, '[role="alert"]').textContent).toBe("Jarvis ne peut pas écrire dans le dossier des modèles. Vérifie ses droits, puis réessaie.");
     expect(button(root, "Réessayer").disabled).toBe(false);
   });
 
@@ -106,7 +106,7 @@ describe("the first launch's screen", () => {
     const { sent, send } = sink();
     const root = render(Onboarding, { install: failed(), send });
     expect(root.textContent).toContain("Erreur");
-    expect(find(root, '[role="alert"]').textContent).toContain("no byte received for 60 s");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
 
     button(root, "Réessayer").click();
     await new Promise((done) => setTimeout(done, 0));

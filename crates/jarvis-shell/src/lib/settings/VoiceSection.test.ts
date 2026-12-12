@@ -249,7 +249,7 @@ describe("VoiceSection", () => {
     choose(control(root, MICROPHONE), "mic-b");
     await settle();
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
-    expect(find(root, "[role=status].live").textContent).toContain("Réglage refusé : no microphone mic-b");
+    expect(find(root, "[role=status].live").textContent).toContain("Jarvis refuse ce réglage.");
   });
 
   it("reads the settings again after a conflict", async () => {
@@ -335,7 +335,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Test impossible : Je n'ai pas fini de répondre.");
+    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : teste la voix après sa réponse.");
   });
 
   it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {

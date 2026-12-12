@@ -84,7 +84,7 @@
           {texts.modelState[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
               >&nbsp;{line.percent}&nbsp;%</span
             >{/if}
-          {#if line.reason !== null}<span class="reason">{line.reason}</span>{/if}
+          {#if line.hint !== null}<span class="reason">{line.hint}</span>{/if}
         </p>
       {/if}
     </div>

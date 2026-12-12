@@ -67,7 +67,12 @@
     const clock = new CoreClock();
     const store = new HudStore(clock);
     live = store;
-    return store.connect(new TauriSource(clock, (message) => (feedError = message)));
+    return store.connect(
+      new TauriSource(clock, (message) => {
+        console.error("the core's event feed failed", message);
+        feedError = message;
+      }),
+    );
   });
 
   $effect(() => {
@@ -125,7 +130,7 @@
   {:else}
     <MainWindow store={live} {send} {windows} />
     {#if feedError !== null}
-      <p class="feed-error" role="alert">{texts.bridge.feedFailed} {feedError}</p>
+      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
     {/if}
   {/if}
 {/if}

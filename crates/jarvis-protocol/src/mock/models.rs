@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use crate::model_install::{
-    InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
-    ModelPart, ModelStore, ModelStoreError, NeededModel,
+    InstallOutcome, InstallPhase, InstallProgress, ModelFailure, ModelInstall, ModelItem,
+    ModelItemStatus, ModelPart, ModelStore, ModelStoreError, NeededModel,
 };
 use crate::voice::Lang;
 
@@ -112,6 +112,7 @@ impl ModelStore for MockModelStore {
             .iter()
             .find(|model| model.model_id == model_id)
             .ok_or_else(|| ModelStoreError {
+                failure: ModelFailure::Other,
                 reason: format!("unknown model {model_id}"),
             })?;
         progress(InstallProgress {

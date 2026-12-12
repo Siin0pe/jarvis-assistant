@@ -94,7 +94,7 @@ describe("refusals and states", () => {
     );
     expect(shortcutRefusal({ code: "shortcut_refused", keys: "Alt+F4" })).toMatch(/^Alt \+ F4 : une autre application/);
     expect(shortcutRefusal({ code: "shortcuts_unavailable" })).toMatch(/raccourcis globaux/);
-    expect(shortcutRefusal({ code: "model_unavailable" })).toMatch(/model_unavailable/);
+    expect(shortcutRefusal({ code: "model_unavailable" })).toBe("Le changement n'a pas pu se faire. Réessaie dans un instant.");
   });
 
   it("names the Super key as Linux does", () => {

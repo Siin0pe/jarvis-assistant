@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use jarvis_models::{FreeSpace, Manifest, ModelsFolder};
-use jarvis_protocol::{ModelPart, ModelStore};
+use jarvis_protocol::{ModelFailure, ModelPart, ModelStore};
 use tokio_util::sync::CancellationToken;
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -90,6 +90,7 @@ async fn a_full_disk_is_refused_with_a_reason_the_user_can_read() {
         .await
         .unwrap_err();
 
+    assert_eq!(err.failure, ModelFailure::DiskFull);
     assert!(
         err.reason.contains("not enough free disk space"),
         "{}",

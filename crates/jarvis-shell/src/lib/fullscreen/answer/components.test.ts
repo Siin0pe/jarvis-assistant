@@ -107,10 +107,10 @@ describe("the answer", () => {
     expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
   });
 
-  it("says why the turn failed", async () => {
+  it("says the turn failed, in the user's words", async () => {
     const { state, clock } = await replay("failed_turn", 1_500);
     const status = find(render(Answer, { turn: turnOf(state), clock }), "[role=status]");
-    expect(status.textContent).toBe("Le modèle s'est arrêté. Redémarrage en cours.");
+    expect(status.textContent).toBe("La réponse a échoué.");
     expect(status.classList.contains("failed")).toBe(true);
   });
 

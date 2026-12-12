@@ -2,7 +2,8 @@
 //! first start screen reads in `models.state`, and its two commands.
 
 use jarvis_protocol::{
-    Command, Event, InstallPhase, Lang, ModelInstall, ModelItem, ModelItemStatus, ModelPart,
+    Command, Event, InstallPhase, Lang, ModelFailure, ModelInstall, ModelItem, ModelItemStatus,
+    ModelPart,
 };
 use serde_json::json;
 
@@ -25,7 +26,7 @@ fn models_state_carries_each_model_and_the_whole() {
                     part: ModelPart::Listening,
                     lang: None,
                     status: ModelItemStatus::Failed {
-                        reason: "HTTP status 404".into(),
+                        failure: ModelFailure::Server,
                     },
                     done_bytes: 0,
                     total_bytes: 2_000,
@@ -57,7 +58,7 @@ fn models_state_carries_each_model_and_the_whole() {
                         "modelId": "silero-vad-v6",
                         "part": "listening",
                         "lang": null,
-                        "status": { "state": "failed", "reason": "HTTP status 404" },
+                        "status": { "state": "failed", "failure": "server" },
                         "doneBytes": 0,
                         "totalBytes": 2000
                     }

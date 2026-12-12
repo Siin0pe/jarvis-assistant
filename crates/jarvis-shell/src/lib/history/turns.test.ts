@@ -1,6 +1,7 @@
 // What a past turn shows: its actions by outcome, never raw arguments.
 import { describe, expect, it } from "vitest";
 import type { Turn } from "../protocol/Turn";
+import { texts } from "../texts";
 import { actionsOf, endOf } from "./turns";
 
 const turn = (over: Partial<Turn>): Turn => ({
@@ -49,9 +50,12 @@ describe("actionsOf", () => {
     ]);
   });
 
-  it("names a call without a summary by its tool, never by its arguments", () => {
-    const [action] = actionsOf(turn({ toolCalls: [call("a", "allow", null)], toolResults: [result("a")] }));
-    expect(action.text).toBe("Outil « files.read »");
+  it("names a call without a summary by its tool's label, never by its arguments nor its identifier", () => {
+    const labelled = { ...call("a", "allow", null), label: { en: "Read a file", fr: "Lire un fichier" } };
+    const [named] = actionsOf(turn({ toolCalls: [labelled], toolResults: [result("a")] }));
+    expect(named.text).toBe("Lire un fichier");
+    const [bare] = actionsOf(turn({ toolCalls: [call("a", "allow", null)], toolResults: [result("a")] }));
+    expect(bare.text).toBe(texts.history.tool);
   });
 });
 

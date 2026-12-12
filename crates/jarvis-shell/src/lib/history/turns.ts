@@ -10,7 +10,7 @@ import { texts } from "../texts";
 export interface Action {
   /** The call's identifier, unique in the turn. */
   id: string;
-  /** The summary, or the tool's name when its plugin gave no template. */
+  /** The summary, else the tool's label, never its identifier. */
   text: string;
   outcome: ActionOutcome;
 }
@@ -24,7 +24,7 @@ export function actionsOf(turn: Turn): Action[] {
     else if (result === undefined) outcome = "pending";
     else if (result.outcome === "failed") outcome = "notDone";
     else outcome = call.decision === "ask" ? "agreed" : "done";
-    return { id: call.id, text: call.summary ?? texts.history.tool(call.tool), outcome };
+    return { id: call.id, text: call.summary ?? call.label?.fr ?? texts.history.tool, outcome };
   });
 }
 

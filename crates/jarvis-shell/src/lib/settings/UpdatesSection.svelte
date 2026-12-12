@@ -82,9 +82,9 @@
       case "installed":
         return texts.updates.installedTitle(update.version);
       case "failed":
-        return `${texts.updates.failedTitle} ${update.reason}`;
+        return `${texts.updates.failedTitle}. ${texts.updates.failedLine}`;
       case "unavailable":
-        return `${texts.updates.unavailableTitle} ${update.reason}`;
+        return texts.updates.unavailableTitle;
     }
   });
 
@@ -251,12 +251,11 @@
   {:else if update.phase === "failed"}
     <div class="state-row problem-row">
       <p class="state-title">{texts.updates.failedTitle}</p>
-      <p class="reason">{update.reason}</p>
+      <p class="reason">{texts.updates.failedLine}</p>
     </div>
   {:else if update.phase === "unavailable"}
     <div class="state-row">
       <p class="state-title">{texts.updates.unavailableTitle}</p>
-      <p class="reason">{update.reason}</p>
     </div>
   {/if}
 

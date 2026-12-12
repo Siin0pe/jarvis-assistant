@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{InstallOutcome, InstallProgress, ModelStore, ModelStoreError, NeededModel};
+use jarvis_protocol::{
+    InstallOutcome, InstallProgress, ModelFailure, ModelStore, ModelStoreError, NeededModel,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::ModelsError;
@@ -60,12 +62,33 @@ impl ModelsFolder {
 
 fn store_error(error: &ModelsError) -> ModelStoreError {
     ModelStoreError {
+        failure: failure(error),
         reason: error.to_string(),
+    }
+}
+
+/// What the user can do about `error`: the HUD says it in their words, the
+/// reason goes to the log.
+fn failure(error: &ModelsError) -> ModelFailure {
+    match error {
+        #[cfg(feature = "download")]
+        ModelsError::Http { .. } => ModelFailure::Server,
+        ModelsError::HttpStatus { .. } => ModelFailure::Server,
+        ModelsError::SizeMismatch { .. }
+        | ModelsError::ChecksumMismatch { .. }
+        | ModelsError::Archive { .. } => ModelFailure::Damaged,
+        ModelsError::NotEnoughSpace { .. } => ModelFailure::DiskFull,
+        ModelsError::Busy(_) => ModelFailure::Busy,
+        ModelsError::Io { .. } => ModelFailure::Folder,
+        ModelsError::Parse(_) | ModelsError::Invalid(_) | ModelsError::UnknownModel(_) => {
+            ModelFailure::Other
+        }
     }
 }
 
 fn join_error(error: &tokio::task::JoinError) -> ModelStoreError {
     ModelStoreError {
+        failure: ModelFailure::Folder,
         reason: format!("the models folder could not be read: {error}"),
     }
 }
@@ -124,6 +147,66 @@ impl ModelStore for ModelsFolder {
             Ok(Outcome::Stopped) => Ok(InstallOutcome::Stopped),
             Ok(Outcome::Installed | Outcome::AlreadyPresent) => Ok(InstallOutcome::Installed),
             Err(err) => Err(store_error(&err)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    #[test]
+    fn each_failure_says_what_the_user_can_do_about_it() {
+        let cases = [
+            (
+                ModelsError::HttpStatus {
+                    url: "https://example.invalid/m.gguf".into(),
+                    status: 404,
+                },
+                ModelFailure::Server,
+            ),
+            (
+                ModelsError::SizeMismatch {
+                    name: "m.gguf".into(),
+                    expected: 2,
+                    actual: 1,
+                },
+                ModelFailure::Damaged,
+            ),
+            (
+                ModelsError::Archive {
+                    name: "voice.tar.bz2".into(),
+                    reason: "truncated".into(),
+                },
+                ModelFailure::Damaged,
+            ),
+            (
+                ModelsError::NotEnoughSpace {
+                    folder: PathBuf::from("models"),
+                    needed: 2,
+                    available: 1,
+                },
+                ModelFailure::DiskFull,
+            ),
+            (
+                ModelsError::Busy(PathBuf::from("models")),
+                ModelFailure::Busy,
+            ),
+            (
+                ModelsError::Io {
+                    path: PathBuf::from("models"),
+                    source: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                },
+                ModelFailure::Folder,
+            ),
+            (ModelsError::UnknownModel("m".into()), ModelFailure::Other),
+        ];
+        for (error, expected) in cases {
+            let store = store_error(&error);
+            assert_eq!(store.failure, expected, "{error}");
+            assert_eq!(store.reason, error.to_string());
         }
     }
 }

@@ -69,7 +69,7 @@
     error = null;
     try {
       const outcome = await send({ type: "permission.decide", planId: open.plan.id, decision, rejected: [] });
-      if (outcome.status === "rejected") error = `${texts.approval.refused} ${outcome.error.code}`;
+      if (outcome.status === "rejected") error = texts.approval.refused;
     } catch {
       error = texts.approval.unsent;
     }

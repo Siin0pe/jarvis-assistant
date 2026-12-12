@@ -19,7 +19,7 @@
   function refusal(error: CommandError): string {
     return error.code === "onboarding_refused"
       ? texts.functions.restart.refused
-      : texts.functions.restart.other(error.code);
+      : texts.functions.restart.other;
   }
 
   async function restart(): Promise<void> {

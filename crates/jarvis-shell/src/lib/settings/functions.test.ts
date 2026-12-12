@@ -62,7 +62,7 @@ describe("plugin state", () => {
     expect(stateLine({ status: "disabled" })).toBeNull();
     expect(stateLine({ status: "restarting", attempt: 2 })).toEqual({ text: "Redémarrage, essai 2 sur 3", problem: false });
     expect(stateLine({ status: "failed", reason: "crash" })).toEqual({
-      text: "Coupée après trois plantages : crash",
+      text: "Coupée après trois plantages.",
       problem: true,
     });
   });

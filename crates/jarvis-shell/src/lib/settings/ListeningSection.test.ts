@@ -233,7 +233,8 @@ describe("ListeningSection", () => {
     select.dispatchEvent(new window.Event("change", { bubbles: true }));
     await settle();
     expect(find<HTMLSelectElement>(root, "select").value).toBe("60000");
-    expect(root.textContent).toContain("La valeur a été refusée : autoPauseMs cannot be 0");
+    expect(root.textContent).toContain("Jarvis refuse cette durée : choisis-en une autre.");
+    expect(root.textContent).not.toContain("autoPauseMs");
   });
 
   it("sends a second change at the revision the first one made, with no event", async () => {

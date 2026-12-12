@@ -8,6 +8,7 @@
 
 import type { InstallPhase } from "../protocol/InstallPhase";
 import type { Lang } from "../protocol/Lang";
+import type { ModelFailure } from "../protocol/ModelFailure";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
@@ -41,8 +42,8 @@ const WAITING: ModelItemStatus = { state: "waiting" };
 const DOWNLOADING: ModelItemStatus = { state: "downloading" };
 const READY: ModelItemStatus = { state: "ready" };
 
-function failed(reason: string): ModelItemStatus {
-  return { state: "failed", reason };
+function failed(failure: ModelFailure): ModelItemStatus {
+  return { state: "failed", failure };
 }
 
 /** The installation in `phase`, one cell per model (its state and bytes on disk). */
@@ -80,7 +81,7 @@ const STEPS: readonly { at: number; install: ModelInstall }[] = [
     at: 3_000,
     install: state(
       "failed",
-      [[failed("Aucun octet reçu pendant 60 s depuis huggingface.co"), 7_400_000_000], [WAITING, 0], [READY, 0], [READY, 0]],
+      [[failed("server"), 7_400_000_000], [WAITING, 0], [READY, 0], [READY, 0]],
       null,
     ),
   },

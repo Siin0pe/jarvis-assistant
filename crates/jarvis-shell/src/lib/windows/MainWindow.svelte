@@ -125,7 +125,7 @@
 />
 
 {#if nav.failure !== null}
-  <p class="failure" role="alert">{texts.nav.switchFailed} {nav.failure}</p>
+  <p class="failure" role="alert">{texts.nav.switchFailed}</p>
 {/if}
 
 <style>

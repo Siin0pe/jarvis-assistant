@@ -47,8 +47,8 @@ describe("permissions", () => {
     expect(folderProblem(SETTINGS, "  ")).toBeNull();
   });
 
-  it("names a conflict and gives the core's reason", () => {
+  it("names a conflict and a refused change", () => {
     expect(refusalText({ code: "conflict", current: 3 })).toContain("entre-temps");
-    expect(refusalText({ code: "invalid_argument", reason: "bad" })).toContain("bad");
+    expect(refusalText({ code: "invalid_argument", reason: "bad" })).toBe("Jarvis refuse ce changement.");
   });
 });

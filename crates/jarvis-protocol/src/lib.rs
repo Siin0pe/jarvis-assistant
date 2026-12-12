@@ -89,8 +89,8 @@ pub use model::{
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
-    InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
-    ModelPart, ModelStore, ModelStoreError, NeededModel,
+    InstallOutcome, InstallPhase, InstallProgress, ModelFailure, ModelInstall, ModelItem,
+    ModelItemStatus, ModelPart, ModelStore, ModelStoreError, NeededModel,
 };
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
@@ -144,4 +144,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 36;
+pub const PROTOCOL_VERSION: u32 = 37;

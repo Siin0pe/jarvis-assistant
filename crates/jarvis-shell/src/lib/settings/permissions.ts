@@ -98,8 +98,8 @@ export function refusalText(error: CommandError): string {
       // Reached only when the newer settings could not be read again.
       return texts.permissions.refused.stale;
     case "invalid_argument":
-      return texts.permissions.refused.invalid(error.reason);
+      return texts.permissions.refused.invalid;
     default:
-      return texts.permissions.refused.other(error.code);
+      return texts.permissions.refused.other;
   }
 }

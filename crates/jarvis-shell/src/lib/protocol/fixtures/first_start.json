@@ -640,7 +640,7 @@
             "lang": null,
             "status": {
               "state": "failed",
-              "reason": "no byte received for 60 s from https://huggingface.co"
+              "failure": "server"
             },
             "doneBytes": 160000000,
             "totalBytes": 475276334
@@ -718,7 +718,7 @@
             "lang": null,
             "status": {
               "state": "failed",
-              "reason": "no byte received for 60 s from https://huggingface.co"
+              "failure": "server"
             },
             "doneBytes": 160000000,
             "totalBytes": 475276334
