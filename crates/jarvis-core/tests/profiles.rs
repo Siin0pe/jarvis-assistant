@@ -1,4 +1,4 @@
-//! The `ProfileManager` (JAR-43, EF-12) with the protocol's mock server and
+//! The `ProfileManager` (EF-12) with the protocol's mock server and
 //! store: start on the saved profile, switch, fall back on failure, keep
 //! the choice across restarts.
 
@@ -143,8 +143,8 @@ impl Cards for NoCards {
     }
 }
 
-/// An orchestrator over `manager` that relays `server`'s health on `bus`
-/// (JAR-202): the model states and the notice a `down` one publishes.
+/// An orchestrator over `manager` that relays `server`'s health on `bus`:
+/// the model states and the notice a `down` one publishes.
 fn relay_over(
     manager: &ProfileManager,
     server: &dyn ModelServer,
@@ -291,7 +291,7 @@ async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
     // The relay tells the HUD the server's state.
     assert_eq!(next_health(&mut s.events).await, ModelHealth::Stopped);
 
-    // The server gave up: one notice says so, aloud (JAR-202).
+    // The server gave up: one notice says so, aloud.
     s.server.set_health(ModelHealth::Down {
         reason: "gave up after 3 restarts".into(),
     });

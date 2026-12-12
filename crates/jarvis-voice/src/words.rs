@@ -2,9 +2,9 @@
 //! punctuation, apostrophes and hyphens as separators, numbers spelled out
 //! in French or English.
 //!
-//! The speech recognition bench (`jarvis-bench`, JAR-85) scores transcripts
+//! The speech recognition bench (`jarvis-bench`) scores transcripts
 //! on these words, and the echo filter compares Jarvis's text with what the
-//! recognizer heard of it (JAR-104, with accents left out too). The numbers
+//! recognizer heard of it (with accents left out too). The numbers
 //! are spelled by [`num2words`]; only the tokenization of digit groups is
 //! ours.
 
@@ -16,8 +16,8 @@ use unicode_normalization::char::is_combining_mark;
 
 /// `text` case folded and without accents: the Unicode canonical caseless
 /// match (`caseless` for the case folding, `unicode-normalization` for
-/// NFD), then without its combining marks. The echo filter (JAR-104) and the
-/// wake word's call rule (JAR-95) compare words folded this way.
+/// NFD), then without its combining marks. The echo filter and the
+/// wake word's call rule compare words folded this way.
 pub(crate) fn fold(text: &str) -> String {
     text.nfd()
         .default_case_fold()

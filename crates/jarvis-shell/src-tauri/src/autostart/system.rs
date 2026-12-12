@@ -37,7 +37,7 @@ impl SystemLoginItem {
         } else {
             let running = std::env::current_exe().context("cannot locate the Jarvis executable")?;
             // The start entry runs the default build, which picks the
-            // `x86-64-v3` one again at each start (JAR-179).
+            // `x86-64-v3` one again at each start.
             crate::launch::entry_program(&running)
         };
         let program = program

@@ -13,7 +13,7 @@ fn core_settings_refuse_unknown_fields() {
 
 #[test]
 fn core_settings_listening_delays() {
-    // Decided on 2026-12-05 (JAR-105): 8 s after « Jarvis » alone (§6.1),
+    // 8 s after « Jarvis » alone (§6.1),
     // pause after 1 min without speech (EF-28), 20 s of follow-up.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["idleTimeoutMs"], 8_000);
@@ -24,7 +24,7 @@ fn core_settings_listening_delays() {
 
 #[test]
 fn core_settings_wake_on_the_name_by_default() {
-    // JAR-151: « Jarvis » wakes him unless the user turns it off.
+    // « Jarvis » wakes him unless the user turns it off.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["wakeWord"], true);
     let mut value = value;
@@ -34,7 +34,7 @@ fn core_settings_wake_on_the_name_by_default() {
 
 #[test]
 fn core_settings_cancel_echo_by_default() {
-    // JAR-103: on unless the user turns it off for their hardware.
+    // On unless the user turns it off for their hardware.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["echoCancellation"], true);
     let mut value = value;

@@ -1,12 +1,12 @@
 //! The HUD's theme (`theme.select`, `theme.changed`): a plugin's colors
-//! over the Jarvis ones, and dark or light (JAR-132, JAR-149).
+//! over the Jarvis ones, and dark or light.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::PluginId;
 
-/// Dark or light: which of the HUD's two sets of colors applies (JAR-132).
+/// Dark or light: which of the HUD's two sets of colors applies.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS,
 )]

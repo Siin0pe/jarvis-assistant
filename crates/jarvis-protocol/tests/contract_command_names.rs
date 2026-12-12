@@ -1,7 +1,6 @@
 //! The wire name of every command (CDC §6.7): the `type` the core parses and
 //! the name an error or a log line gives, which `Command::name()` repeats.
-//! One case per variant, so a rename or a `name()` arm that drifts fails here
-//! (JAR-275).
+//! One case per variant, so a rename or a `name()` arm that drifts fails here.
 
 use jarvis_protocol::{
     Command, HudScreen, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize,
@@ -226,8 +225,8 @@ fn commands_use_spec_names() {
 /// Which command `command` is, as a number: a `match` with no wildcard, so a
 /// command added to the protocol does not compile here until it is listed,
 /// and `every_command_has_a_case` then fails until it has a case above
-/// (JAR-312: the names are written in serde, in `name()` and here, and only
-/// this test ties all three for every command).
+/// (the names are written in serde, in `name()` and here, and only this
+/// test ties all three for every command).
 const fn variant(command: &Command) -> usize {
     match command {
         Command::Status => 0,

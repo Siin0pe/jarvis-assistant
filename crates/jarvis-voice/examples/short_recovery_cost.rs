@@ -1,8 +1,8 @@
-//! The cost of a short take's recovery (JAR-126) on the listening thread,
+//! The cost of a short take's recovery on the listening thread,
 //! measured for four ways of running it while the stream goes on, and the
 //! stream alone (`none`):
 //!
-//! - `inline`: decoded at once on the listening thread (JAR-98);
+//! - `inline`: decoded at once on the listening thread;
 //! - `chunked`: one chunk of the take decoded per block of the stream, on
 //!   the listening thread (kept);
 //! - `batched`: as `chunked`, a chunk of the take decoded with the stream's
@@ -16,7 +16,7 @@
 //! asked at 10 s, then every 15 s. Measured: the recovery's time from
 //! request to text, and the listening thread's lag behind the microphone.
 //!
-//! On the bench machine, built in release (JAR-126's numbers are in
+//! On the bench machine, built in release (the numbers are in
 //! `docs/research/stt-bench.md`):
 //!
 //! ```text

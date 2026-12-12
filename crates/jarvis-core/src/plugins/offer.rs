@@ -1,5 +1,5 @@
-//! The question a plugin given up asks, « Tu veux que je le relance ? »
-//! (JAR-176): which plugin it is about, and how the notice reaches the user.
+//! The question a plugin given up asks, « Tu veux que je le relance ? »:
+//! which plugin it is about, and how the notice reaches the user.
 
 use std::sync::{Arc, OnceLock};
 

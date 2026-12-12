@@ -18,7 +18,7 @@ pub use self::model::{Course, Kind, Page};
 
 /// The most text one `study.read_course` call returns: 256 KiB, the file
 /// read limit proposed in ADR-0063, which a course of 20 pages stays far
-/// below (JAR-33, proposed).
+/// below (proposed).
 pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 
 /// Reads a course file, page by page.

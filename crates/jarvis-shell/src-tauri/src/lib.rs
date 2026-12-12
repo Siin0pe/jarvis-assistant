@@ -1,10 +1,10 @@
-//! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
+//! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`]) and runs
 //! the HUD. The HUD's commands reach the service that owns them through one
-//! Tauri command, `command` (JAR-138); the core's events reach it through
-//! the feed it opens with `subscribe` ([`Feeds`], JAR-137). It has two
-//! windows, the main one and the reduced orb (JAR-136). Started with the
-//! computer, it opens neither (JAR-189). A second launch brings the first
-//! one's window back and exits (JAR-196).
+//! Tauri command, `command`; the core's events reach it through
+//! the feed it opens with `subscribe` ([`Feeds`]). It has two
+//! windows, the main one and the reduced orb. Started with the
+//! computer, it opens neither. A second launch brings the first
+//! one's window back and exits.
 
 mod assembly;
 mod autostart;
@@ -52,13 +52,13 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         // First among the plugins: a second launch must be detected before
         // the application sets anything up; it only brings this instance's
-        // window back, then exits (JAR-196).
+        // window back, then exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
         .manage(feeds)
         // The main window is created hidden and appears once its page has
-        // loaded, never as WebView2's white background (JAR-308).
+        // loaded, never as WebView2's white background.
         .manage(hud_windows::Reveal::default())
         .on_page_load(|webview, payload| {
             if webview.label() == hud_windows::MAIN_WINDOW
@@ -73,7 +73,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::subscribe,
             bridge::feed_ack
         ])
-        // Opens a popup's links in the system's browser (JAR-161); the main
+        // Opens a popup's links in the system's browser; the main
         // window's capability scopes it to http(s) away from this machine.
         // Without its page script, which would hand every `_blank` or
         // Ctrl-clicked link to the opener: the HUD opens only the links it
@@ -83,7 +83,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        // The system's file picker (JAR-265): the HUD asks it for the GGUF
+        // The system's file picker: the HUD asks it for the GGUF
         // file the user brings, then sends that path to the core.
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
@@ -128,11 +128,11 @@ fn system_plugins(resources: Option<PathBuf>) -> anyhow::Result<PluginSources> {
 /// main window closed with no icon: closing it otherwise hides it), the model
 /// server stopped and the last log lines written. The model starts in the
 /// background: the window opens at once, unless the program was given
-/// `--hidden`, as the system's start entry does (JAR-189).
+/// `--hidden`, as the system's start entry does.
 ///
 /// Before anything else, this process hands over to the `x86-64-v3` build
 /// when it sits beside this one and the processor runs its Pocket TTS int8
-/// kernels faster (`launch`, JAR-179): no thread runs yet, so the handover
+/// kernels faster (`launch`): no thread runs yet, so the handover
 /// costs nothing and a machine with AVX but no AVX2 keeps this build.
 ///
 /// Once the logs are started, an error of the start is logged, and so is a
@@ -201,9 +201,9 @@ pub fn run() -> anyhow::Result<i32> {
                 settings_follow(Arc::clone(starting.orchestrator())),
                 starting.bus().clone(),
             );
-            // The model's `settings.set` changes the keys too (JAR-192).
+            // The model's `settings.set` changes the keys too.
             starting.orchestrator().bind_shortcuts(&shortcuts);
-            // Jarvis's icon in the notification area (JAR-186): without
+            // Jarvis's icon in the notification area: without
             // it, Jarvis still runs, its windows being the way back.
             let way_back = match tray::install(app.handle(), &starting, settings.language) {
                 Ok(()) => hud_windows::WayBack::Tray,
@@ -219,7 +219,7 @@ pub fn run() -> anyhow::Result<i32> {
                 show_main(app.handle());
             }
             // The HUD's commands reach the core and the shortcuts through
-            // this state (JAR-138).
+            // this state.
             let presence = Arc::new(HudPresence::new());
             // The telemetry and the sound levels follow what is seen of the
             // windows (§ 6.7); the task ends with `presence`.
@@ -230,8 +230,8 @@ pub fn run() -> anyhow::Result<i32> {
             // The window events read it too (`hud_windows`).
             app.manage(Arc::clone(&presence));
             // A window made hidden is not seen, whatever its page says, and
-            // a hidden window's page stops drawing (the orb starts hidden,
-            // JAR-196).
+            // a hidden window's page stops drawing (the orb starts
+            // hidden).
             hud_windows::refresh(app.handle());
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
@@ -281,7 +281,7 @@ fn hide_windows_if_asked(context: &mut tauri::Context) -> bool {
 /// Gives the updater the application, which exists only once Tauri is built.
 /// With the update key a release injects
 /// the plugin is registered; without it there is none and `update.state` says
-/// `unavailable` (JAR-36, ADR-0066).
+/// `unavailable` (ADR-0066).
 fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
     if let Err(err) = updater.bind(app) {
         tracing::warn!(error = %err, "the updater could not start");
@@ -289,7 +289,7 @@ fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
 }
 
 /// Brings the main window back: what a second launch of Jarvis does before
-/// it exits (JAR-196), and what a start with no visible window does.
+/// it exits, and what a start with no visible window does.
 fn show_main(app: &tauri::AppHandle) {
     hud_windows::restore(
         app.get_webview_window(hud_windows::MAIN_WINDOW).as_ref(),
@@ -298,7 +298,7 @@ fn show_main(app: &tauri::AppHandle) {
 }
 
 /// Keys the system accepted for a shortcut reach the core's settings
-/// (`settings.get`, JAR-149): the shell owns the shortcuts, the core the
+/// (`settings.get`): the shell owns the shortcuts, the core the
 /// settings.
 fn settings_follow(orchestrator: Arc<jarvis_core::Orchestrator>) -> shortcuts::KeysChanged {
     Arc::new(move |action, keys| orchestrator.shortcut_changed(action, keys))

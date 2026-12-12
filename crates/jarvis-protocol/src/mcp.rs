@@ -1,5 +1,5 @@
-//! The plugins' MCP servers, as the core's tool registry sees them (JAR-7,
-//! ADR-0004): a port the adapter crate `jarvis-plugins` implements with
+//! The plugins' MCP servers, as the core's tool registry sees them
+//! (ADR-0004): a port the adapter crate `jarvis-plugins` implements with
 //! `rmcp`, each server a child process reached over its standard input and
 //! output.
 //!

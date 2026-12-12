@@ -1,14 +1,14 @@
 //! The HUD's Tauri commands: `command` for its commands to the core, and
-//! `subscribe` and `feed_ack` for the core's events (JAR-137, [`Feeds`]).
+//! `subscribe` and `feed_ack` for the core's events ([`Feeds`]).
 //!
-//! The HUD's commands (JAR-138): one Tauri command, `command`, takes a
+//! The HUD's commands: one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
 //! then the [`ShortcutService`] and the start with the computer
-//! (`autostart`, JAR-189). `hud.visibility` goes first through the
+//! (`autostart`). `hud.visibility` goes first through the
 //! shell's [`HudPresence`], which records it under the label of the window
-//! that sent it (JAR-136); the core hears whether any window is seen from
-//! [`crate::presence::tell_core`] (JAR-140, JAR-187). The orb's window sends
+//! that sent it; the core hears whether any window is seen from
+//! [`crate::presence::tell_core`]. The orb's window sends
 //! only what `hud_windows::may_send` allows (its visibility, a notice, a
 //! card, its menu's items); any other from it is refused as `unavailable`. A
 //! command that no service handles yet is
@@ -64,10 +64,7 @@ pub(crate) async fn route(services: &[&dyn Handler], command: Command) -> Comman
     match try_route(services, command).await {
         Ok(outcome) => outcome,
         Err(command) => {
-            tracing::debug!(
-                command = command.name(),
-                "no service handles this command yet"
-            );
+            tracing::debug!(command = command.name(), "no service handles this command");
             CommandOutcome::Rejected {
                 error: CommandError::Unavailable {
                     command: command.name().to_owned(),

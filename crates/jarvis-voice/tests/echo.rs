@@ -1,4 +1,4 @@
-//! The echo filter on a corpus of phrases (JAR-104): Jarvis's echo ignored,
+//! The echo filter on a corpus of phrases: Jarvis's echo ignored,
 //! a real interruption kept, « stop » always kept.
 //!
 //! Each echo below is what a recognizer may write of Jarvis's sentence once

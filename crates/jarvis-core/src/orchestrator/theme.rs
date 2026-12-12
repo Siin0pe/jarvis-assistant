@@ -1,4 +1,4 @@
-//! The HUD's theme (`theme.select`, JAR-149): applied by the HUD, kept by
+//! The HUD's theme (`theme.select`): applied by the HUD, kept by
 //! the bus for `status`, recorded in `config.toml` for the next start.
 
 use jarvis_protocol::{CommandError, Event, Lang, NoticeLevel, Theme};

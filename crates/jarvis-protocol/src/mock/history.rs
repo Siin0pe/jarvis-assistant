@@ -1,4 +1,4 @@
-//! A history to browse in the HUD's demo mode (JAR-156): past
+//! A history to browse in the HUD's demo mode: past
 //! conversations recorded in a [`MockSessionStore`], and the answers the
 //! store gives to every `history.list`, `history.get`, `history.resume` and
 //! `history.delete` the history screen sends while it is scrolled, searched

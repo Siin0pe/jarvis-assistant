@@ -1,4 +1,4 @@
-//! The first start (JAR-37, for JAR-158): Jarvis finds no model, downloads
+//! The first start: Jarvis finds no model, downloads
 //! them one at a time, the user pauses and resumes, one download fails and
 //! is tried again, then every model is ready.
 

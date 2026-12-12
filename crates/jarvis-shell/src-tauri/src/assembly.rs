@@ -1,4 +1,4 @@
-//! The composition root (JAR-62, ADR-0022): the shell reads the
+//! The composition root (ADR-0022): the shell reads the
 //! configuration and the storage, builds the model server, and plugs the
 //! adapters into the core's ports to make one [`Jarvis`].
 //!
@@ -6,11 +6,11 @@
 //! missing: the data folder, `config.toml`, `jarvis.db`, the llama-server
 //! program, a model profile with its files, and the system time zone.
 //! Installed in the background: the models of `models.lock` the
-//! application needs ([`ModelInstaller`], JAR-37), whose progress shows as
-//! `models.state`, and the updates of Jarvis ([`UpdateManager`], JAR-36),
-//! shown as `update.state`. Optional: the voice ([`VoiceServiceClient`], JAR-110),
+//! application needs ([`ModelInstaller`]), whose progress shows as
+//! `models.state`, and the updates of Jarvis ([`UpdateManager`]),
+//! shown as `update.state`. Optional: the voice ([`VoiceServiceClient`]),
 //! started in the background, whose failure shows as `voice.health` and leaves typed
-//! requests working; the build's plugins ([`PluginHost`], JAR-175), a
+//! requests working; the build's plugins ([`PluginHost`]), a
 //! broken one refused with a notice; and, off until a feature needs them,
 //! the secrets. None of them is replaced by a fake: each stand-in says what
 //! is missing.
@@ -84,7 +84,7 @@ pub struct Jarvis {
     /// The settings of `config.toml`, as read at start.
     settings: CoreSettings,
     /// Whether `config.toml` said, at start, that the user answered about
-    /// the start with the computer (JAR-189).
+    /// the start with the computer.
     autostart_asked: bool,
     /// Every record in `config.toml`.
     store: Arc<ConfigStore>,
@@ -94,7 +94,7 @@ pub struct Jarvis {
     permissions: PermissionGate,
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
-    /// The long-term memory, flushed at the end (JAR-10).
+    /// The long-term memory, flushed at the end.
     memory: Arc<Memory>,
     voice: Arc<VoiceServiceClient>,
     /// Answers `status`.
@@ -103,10 +103,10 @@ pub struct Jarvis {
     telemetry: Telemetry,
     /// The models' installation (`models.download`, `models.pause`).
     models: Arc<ModelInstaller>,
-    /// The first-launch journey (`onboarding.*`, JAR-261).
+    /// The first-launch journey (`onboarding.*`).
     onboarding: Arc<Onboarding>,
     /// The graphics card's probe, also read once by the journey's machine
-    /// step (JAR-262).
+    /// step.
     gpu: Arc<dyn GpuProbe>,
     /// What links the journey to the profiles and the installer.
     journey_host: Arc<JourneyHost>,
@@ -168,10 +168,10 @@ impl Jarvis {
         let (settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
-        // (JAR-261, ADR-0072).
+        // (ADR-0072).
         let profile_chosen = saved_profiles.active.is_some();
         // A first start has no profile: the catalogue, one per card size,
-        // and the GGUF file the user brought beside it (JAR-265).
+        // and the GGUF file the user brought beside it.
         let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
         let saved_profiles = jarvis_models::catalogue::or_catalogue(
             saved_profiles,
@@ -210,10 +210,10 @@ impl Jarvis {
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
         // The model file the user brings is read by the models' adapter,
-        // never by the core (JAR-312).
+        // never by the core.
         profiles.model_files(Arc::new(jarvis_models::DiskModelFiles));
         // A first start seeds the catalogue: its active profile is not a
-        // choice, and the journey's `profile.select` records one (JAR-261).
+        // choice, and the journey's `profile.select` records one.
         if !profile_chosen {
             profiles.forget_choice();
         }
@@ -330,7 +330,7 @@ impl Jarvis {
     }
 
     /// The permission gate: `permission.decide`, `permission.settings` and
-    /// `permission.update` go to it (JAR-17).
+    /// `permission.update` go to it.
     #[must_use]
     pub fn permissions(&self) -> &PermissionGate {
         &self.permissions
@@ -345,12 +345,12 @@ impl Jarvis {
 
     /// Handles `command` if a service of the core owns it, in this order:
     /// `status` and `notice.dismiss`, then the orchestrator's commands (the
-    /// settings, the microphones and the theme among them, JAR-149), then
+    /// settings, the microphones and the theme among them), then
     /// the permission gate's (`permission.*`), then `hud.visibility`, then
     /// `models.download` and `models.pause`, then `update.check` and
     /// `update.install`, then `plugin.list`, `enable` and
     /// `disable`; otherwise gives it back, for the shell's own services (the
-    /// shortcuts, JAR-138).
+    /// shortcuts).
     ///
     /// # Errors
     ///
@@ -378,7 +378,7 @@ impl Jarvis {
         self.status.status()
     }
 
-    /// The event bus: the HUD subscribes to it (JAR-17).
+    /// The event bus: the HUD subscribes to it.
     #[must_use]
     pub fn bus(&self) -> &EventBus {
         &self.bus
@@ -399,7 +399,7 @@ impl Jarvis {
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
         // The card, once: the journey's machine step and the tier it
-        // proposes (JAR-262).
+        // proposes.
         self.onboarding.detect_machine(self.gpu.as_ref()).await;
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
@@ -413,7 +413,7 @@ impl Jarvis {
             &self.bus,
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
-        // Checks now and every 6 hours, on its own task (JAR-36).
+        // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")

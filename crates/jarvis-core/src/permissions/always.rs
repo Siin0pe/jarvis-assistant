@@ -14,11 +14,11 @@ use crate::settings_tool;
 /// string (ADR-0007, ADR-0028). `None` when the tool names no such argument,
 /// and for a system command: the answer then counts once, never for the
 /// whole tool. For a tool asked only by the validation mode, the whole tool,
-/// except `settings.set`, which keeps one setting (JAR-192): « toujours »
+/// except `settings.set`, which keeps one setting: « toujours »
 /// for the theme must not allow the microphone or the shortcuts. Nothing for
-/// `memory.remember` (JAR-177): each preference is the user's words, and a
+/// `memory.remember`: each preference is the user's words, and a
 /// card asked after text from outside (ADR-0030) is asked again next time.
-/// Nothing for `plugins.enable` either (JAR-176): « toujours » would let the
+/// Nothing for `plugins.enable` either: « toujours » would let the
 /// model turn any plugin on.
 pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
     if policy.confirm == Some(PermissionReason::SystemCommand) {
@@ -57,7 +57,7 @@ pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<Permi
 /// The glob that matches `value` and nothing else (on Windows, where `\` and
 /// `/` are one separator, either spelling of it). `globset::escape` leaves
 /// `\` alone, which the glob reads as an escape wherever it is not a
-/// separator (JAR-209): there it goes in a class of its own, as `escape`
+/// separator: there it goes in a class of its own, as `escape`
 /// writes the other glob characters, so the settings screen reads it back.
 fn literal(value: &str) -> String {
     let escaped = globset::escape(value);
@@ -121,8 +121,8 @@ mod tests {
 
     #[test]
     fn always_allow_keeps_a_backslash_as_part_of_the_value() {
-        // JAR-209: outside Windows a bare `\` escapes what follows, so the
-        // rule matched `ab` and not the file approved.
+        // Outside Windows a bare `\` escapes what follows, so the
+        // rule would match `ab` and not the file approved.
         for (value, other) in [
             (r"/home/me/a\b", "/home/me/ab"),
             (r"/home/me/a\*", "/home/me/ax"),

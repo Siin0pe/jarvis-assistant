@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
-/// Which releases a build follows (JAR-254). The build's channel is compiled
+/// Which releases a build follows. The build's channel is compiled
 /// in from the release tag (`JARVIS_UPDATE_CHANNEL`), and the user may change
 /// it in the settings. A beta build also receives the stable releases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -24,7 +24,7 @@ pub enum UpdateChannel {
 
 /// The channel this build follows unless the user changes it: the release
 /// workflow compiles `JARVIS_UPDATE_CHANNEL` in, `beta` for a
-/// `vX.Y.Z-beta.N` tag and `live` otherwise (JAR-254).
+/// `vX.Y.Z-beta.N` tag and `live` otherwise.
 pub(crate) const COMPILED_CHANNEL: UpdateChannel =
     channel_named(option_env!("JARVIS_UPDATE_CHANNEL"));
 
@@ -94,7 +94,7 @@ pub enum UpdateState {
         version: String,
         /// Release notes, Markdown.
         notes: String,
-        /// Size of the package, when the download reported it (JAR-159).
+        /// Size of the package, when the download reported it.
         size_bytes: Option<u64>,
     },
     /// Just installed: sent once, at the first start of the new version,
@@ -150,7 +150,7 @@ pub enum DownloadOutcome {
     Stopped,
 }
 
-/// The update mechanism of the build, behind the core (JAR-36, ADR-0066):
+/// The update mechanism of the build, behind the core (ADR-0066):
 /// implemented by the shell around `tauri-plugin-updater`, faked in tests.
 /// It holds what [`check`](Self::check) found until it is installed.
 #[async_trait]
@@ -198,8 +198,8 @@ pub trait Updater: Send + Sync {
 
 /// What the previous run left for the first start of a new version: the
 /// release notes of the version it downloaded, kept on disk until that
-/// version runs (JAR-36). Blocking: an async caller runs it on the blocking
-/// pool, never on an async thread or under a lock (JAR-312).
+/// version runs. Blocking: an async caller runs it on the blocking
+/// pool, never on an async thread or under a lock.
 pub trait UpdateNotes: Send + Sync {
     /// Keeps the notes of `version`, which is about to be installed.
     ///
@@ -216,7 +216,7 @@ pub trait UpdateNotes: Send + Sync {
     /// # Errors
     ///
     /// The reason the notes kept could not be read or forgotten: a stored
-    /// value Jarvis cannot read is an error, never « no notes » (JAR-312).
+    /// value Jarvis cannot read is an error, never « no notes ».
     fn take(&self, running: &str) -> Result<Option<String>, String>;
 }
 

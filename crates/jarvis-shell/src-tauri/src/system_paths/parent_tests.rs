@@ -1,6 +1,6 @@
 //! The gate with the real resolver, on the parents of the guarded folders
-//! (JAR-198, ADR-0054): deleting or moving one takes the folder along. The
-//! installation folder is refused like the data folder (JAR-296, ADR-0077).
+//! (ADR-0054): deleting or moving one takes the folder along. The
+//! installation folder is refused like the data folder (ADR-0077).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

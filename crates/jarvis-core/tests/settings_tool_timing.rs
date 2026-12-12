@@ -1,4 +1,4 @@
-//! What a `settings.set` may not break (JAR-192): an answer, the request
+//! What a `settings.set` may not break: an answer, the request
 //! that follows it, and a change already under way.
 
 #![expect(
@@ -177,7 +177,7 @@ fn warned(events: &[EventEnvelope]) -> bool {
 }
 
 /// The last profile asked for in one answer wins: `light` then `standard`,
-/// the profile in use, leaves it in use and asks for no switch (JAR-208).
+/// the profile in use, leaves it in use and asks for no switch.
 #[tokio::test]
 async fn the_last_profile_asked_in_one_answer_wins() {
     let mut s = setup_with_profiles(
@@ -210,8 +210,8 @@ async fn the_last_profile_asked_in_one_answer_wins() {
     assert!(!warned(&seen), "a false failure warning was said");
 }
 
-/// Twice the same profile in one answer asks for one switch, not two: the
-/// second used to be refused with a warning (JAR-208).
+/// Twice the same profile in one answer asks for one switch, not two, and
+/// says no warning.
 #[tokio::test]
 async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
     let mut s = setup_with_profiles(
@@ -234,7 +234,7 @@ async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
     let mut seen = until_ended(&mut s.events, &turn).await;
     let profiles = s.profiles.clone();
     eventually(|| !profiles.selected().is_empty()).await;
-    // Let a second request, if the fix lost it, reach `select` too.
+    // Leaves time for a second request, if one is sent, to reach `select`.
     tokio::time::sleep(Duration::from_millis(100)).await;
     seen.extend(drain(&mut s.events));
 
@@ -276,7 +276,7 @@ async fn a_switch_under_way_blocks_no_request() {
 }
 
 /// A request made while the change still waits follows the same rule: an
-/// interrupted answer leaves the profile (JAR-208).
+/// interrupted answer leaves the profile.
 #[tokio::test]
 async fn an_interrupted_later_request_leaves_the_profile() {
     let mut s = setup(

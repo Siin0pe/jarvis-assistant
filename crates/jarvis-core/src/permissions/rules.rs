@@ -21,8 +21,7 @@ impl Rules {
     /// Why, for the first rule that could never match (its argument not a
     /// JSON pointer, only one of argument and pattern, a blank pattern),
     /// that names no tool, that asks, or whose pattern is not a valid glob:
-    /// it is refused, not kept as a rule that silently matches nothing
-    /// (JAR-197).
+    /// it is refused, not kept as a rule that silently matches nothing.
     pub(super) fn compile(rules: &[PermissionRule]) -> Result<Self, String> {
         rules
             .iter()
@@ -65,7 +64,7 @@ impl Rules {
 /// stays within one folder; `**` crosses folders. A `deny` rule ignores
 /// case, as Windows and macOS do, so `C:\SECRET` does not escape a rule on
 /// `C:\Secret`, and compares in NFC, as macOS takes an accent composed or
-/// not for one name (JAR-122); an `allow` rule keeps both, so a spelling it
+/// not for one name; an `allow` rule keeps both, so a spelling it
 /// does not match is asked rather than allowed.
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
     // These messages are logged and shown at start: the tool alone names the
@@ -118,10 +117,10 @@ fn applies_to(rule: &PermissionRule, glob: &GlobMatcher, pointer: &str, argument
 
 /// Whether a `deny` rule applies to what is left of its `pointer` in `value`
 /// (ADR-0058). At the argument it names, it reads a list element by element,
-/// and applies unless everything it reads is a string it does not name
-/// (JAR-215). On the way there, it follows a list by index, or by name
+/// and applies unless everything it reads is a string it does not name.
+/// On the way there, it follows a list by index, or by name
 /// through each of its elements, and applies to what it cannot follow: a
-/// value that is no object, or a list in a list (JAR-241). An argument left
+/// value that is no object, or a list in a list. An argument left
 /// out holds nothing to read.
 fn denies(value: &Value, pointer: &str, named: &impl Fn(&str) -> bool) -> bool {
     let Some(rest) = pointer.strip_prefix('/') else {

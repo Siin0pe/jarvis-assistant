@@ -55,16 +55,16 @@ pub struct Memory {
     /// [`clear`](Self::clear) that succeeds. A write records the generation
     /// it was asked under, and its write to the store is dropped when it
     /// reaches it under a newer one, so a write a clear did not await cannot
-    /// bring an item back (JAR-222).
+    /// bring an item back.
     generation: AtomicU64,
     /// Held around each change of the store, a write or a clear: the one
     /// never interleaves with the other, so a write checks its generation
     /// against the store it is about to change. A `tokio` lock, because it
-    /// is held across the blocking call it orders (JAR-222).
+    /// is held across the blocking call it orders.
     changing: AsyncMutex<()>,
     /// Held by one [`flush`](Self::flush) at a time: a caller that arrives
     /// while another awaits the same keeps waits for them too, instead of
-    /// clearing or listing behind them (JAR-203).
+    /// clearing or listing behind them.
     flushing: AsyncMutex<()>,
 }
 
@@ -121,12 +121,12 @@ impl Memory {
             return;
         }
         // The generation this keep is asked under: a clear that runs after
-        // this point drops its write (JAR-222).
+        // this point drops its write.
         let generation = self.generation.load(Ordering::SeqCst);
         let memory = Arc::clone(self);
         // Spawn and record the keep under the lock `flush` takes, so a keep
         // that starts before a flush is in the list it awaits, never between
-        // its take and its record (JAR-203).
+        // its take and its record.
         let mut pending = self.pending.lock();
         pending.retain(|task| !task.is_finished());
         let task = tokio::spawn(async move {
@@ -138,7 +138,7 @@ impl Memory {
 
     /// Writes `items`, after those whose write failed before, unless the
     /// memory was cleared since they were asked (their `generation` is
-    /// older): they must not come back (JAR-222). A failure is logged and
+    /// older): they must not come back. A failure is logged and
     /// keeps them all for the next try.
     async fn keep(&self, items: Vec<MemoryItem>, generation: u64) {
         // Serialized with a clear: the generation is checked against the
@@ -147,7 +147,7 @@ impl Memory {
         let _changing = self.changing.lock().await;
         if self.generation.load(Ordering::SeqCst) != generation {
             // A clear erased these requests: written now, they would come
-            // back after it (JAR-222).
+            // back after it.
             return;
         }
         let mut all = std::mem::take(&mut *self.failed.lock());
@@ -181,8 +181,8 @@ impl Memory {
     /// commands call it, and so does the end of Jarvis, so the last
     /// conversation is kept. Callers that arrive together wait for the same
     /// keeps: one flush at a time, and each drains the keeps recorded before
-    /// it, so no caller clears or lists behind a write another is awaiting
-    /// (JAR-203). Must be called inside the tokio runtime.
+    /// it, so no caller clears or lists behind a write another is awaiting.
+    /// Must be called inside the tokio runtime.
     pub async fn flush(&self) {
         let _flushing = self.flushing.lock().await;
         self.drain().await;
@@ -223,7 +223,7 @@ impl Memory {
     }
 
     /// Keeps one preference the model remembered during a turn
-    /// (`memory.remember`, JAR-177): `false` when the memory is off, so the
+    /// (`memory.remember`): `false` when the memory is off, so the
     /// caller says nothing was kept. A failed write is an error, never a
     /// silent loss.
     ///
@@ -246,7 +246,7 @@ impl Memory {
             created_at_ms: now_ms,
         };
         // The generation this preference is asked under: a clear that runs
-        // after this point drops the write (JAR-222). Serialized with the
+        // after this point drops the write. Serialized with the
         // clear so the check and the write see the same store.
         let generation = self.generation.load(Ordering::SeqCst);
         let _changing = self.changing.lock().await;
@@ -295,7 +295,7 @@ impl Memory {
     /// those still on their way included: nothing kept before the command
     /// comes back after it. The serialization is held from the drain through
     /// the erasure, and the generation it leaves drops every write that was
-    /// asked before it but reaches the store afterwards (JAR-203, JAR-222).
+    /// asked before it but reaches the store afterwards.
     pub async fn clear(&self) -> CommandOutcome {
         let _flushing = self.flushing.lock().await;
         self.drain().await;
@@ -305,7 +305,7 @@ impl Memory {
             Ok(()) => {
                 // The store is erased: every write asked under an older
                 // generation is dropped rather than landing after it, and
-                // what failed before is erased with it (JAR-222).
+                // what failed before is erased with it.
                 self.generation.fetch_add(1, Ordering::SeqCst);
                 *self.failed.lock() = Vec::new();
                 CommandOutcome::Accepted

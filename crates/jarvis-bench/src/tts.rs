@@ -1,4 +1,4 @@
-//! Speech synthesis bench (JAR-86): answers of several sentences go through
+//! Speech synthesis bench: answers of several sentences go through
 //! the real sentence queue ([`jarvis_voice::Speaker`]) to an output that
 //! plays in real time.
 //!

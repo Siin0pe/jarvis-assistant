@@ -18,7 +18,7 @@ pub enum WakeError {
         path: PathBuf,
     },
     /// ONNX Runtime's library could not be loaded: missing, or older than
-    /// 1.31, the first release the wake word's models run on (JAR-178).
+    /// 1.31, the first release the wake word's models run on.
     #[error("ONNX Runtime library {}: {reason}", path.display())]
     Runtime {
         /// The library looked for.

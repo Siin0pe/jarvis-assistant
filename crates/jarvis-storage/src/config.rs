@@ -36,19 +36,19 @@ pub struct Config {
     /// Model profiles (EF-12).
     #[serde(default)]
     pub profiles: Vec<ModelProfile>,
-    /// The HUD's theme (`theme.select`, JAR-149); the Jarvis colors, dark,
+    /// The HUD's theme (`theme.select`); the Jarvis colors, dark,
     /// when missing, and a key the table lacks takes its default.
     #[serde(default, deserialize_with = "with_defaults")]
     pub theme: Theme,
     /// The user answered whether Jarvis starts with the computer
-    /// (`autostart.set`, JAR-189): they are not asked again. Not whether it
+    /// (`autostart.set`): they are not asked again. Not whether it
     /// does, which the system alone says.
     #[serde(default)]
     pub autostart_asked: bool,
-    /// Where the first-launch journey stands (JAR-261, ADR-0072).
+    /// Where the first-launch journey stands (ADR-0072).
     #[serde(default)]
     pub onboarding: Option<OnboardingProgress>,
-    /// The GGUF file the user brought (`profile.add`, JAR-265), as an
+    /// The GGUF file the user brought (`profile.add`), as an
     /// absolute path: the profile `custom` is built from it at start. Not
     /// one of `profiles`: the catalogue stays available beside it.
     #[serde(default)]

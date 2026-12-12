@@ -96,7 +96,7 @@ secretsSet: Array<string>, } | { "status": "permission_settings",
 settings: PermissionSettings, 
 /**
  * Jarvis's data folder, canonical: always refused (ADR-0028), so not
- * one of `settings`' folders; shown by the settings (JAR-155).
+ * one of `settings`' folders; shown by the settings.
  */
 dataFolder: string, } | { "status": "shortcuts", 
 /**

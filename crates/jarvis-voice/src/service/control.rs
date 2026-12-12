@@ -108,8 +108,7 @@ pub(super) fn commands(clock: Arc<dyn Clock>) -> (CommandSender, Receiver<Comman
 }
 
 /// The sending end of the listening thread's queue, and the clock whose
-/// sleeper it wakes so the command is applied before the next frame
-/// (JAR-129).
+/// sleeper it wakes so the command is applied before the next frame.
 #[derive(Clone)]
 pub(super) struct CommandSender {
     commands: Sender<Command>,
@@ -165,7 +164,7 @@ mod tests {
     use crate::clock::SteppedClock;
 
     /// A command ends the listening thread's sleep without moving the
-    /// clock, so it is applied before the next frame (JAR-129).
+    /// clock, so it is applied before the next frame.
     #[test]
     fn a_command_wakes_the_listening_sleep_without_moving_the_clock() {
         let clock = Arc::new(SteppedClock::new());

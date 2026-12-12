@@ -36,7 +36,7 @@ pub(crate) fn system_prompt(
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
-    // to follow the language of a typed request (JAR-116).
+    // to follow the language of a typed request.
     let language = match context.turn.lang {
         Lang::Fr => "French. Say \"tu\" to the user",
         Lang::En => "English",

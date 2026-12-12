@@ -14,7 +14,7 @@ use crate::secrets::error::SecretError;
 ///
 /// The message of [`StorageError::TomlRead`] names the kind of error, never
 /// its text: a `permissions.toml` line can hold a path or an address, and
-/// the message goes to the log (JAR-217). The whole error stays in the
+/// the message goes to the log. The whole error stays in the
 /// variant's `details`, for the message box the user reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TomlErrorKind {
@@ -108,7 +108,7 @@ pub enum StorageError {
     ///
     /// The message names the file, the kind of error and its line and column,
     /// never the text of the line: a `permissions.toml` line can hold a path
-    /// or an address, and this message goes to the log (JAR-217). The whole
+    /// or an address, and this message goes to the log. The whole
     /// error, which quotes the line, stays in `details` for the message box
     /// the user reads.
     #[error("invalid {}: {kind}{place}", .path.display())]
@@ -203,7 +203,7 @@ impl StorageError {
     }
 
     /// The whole `toml` error, which quotes the faulty line: for the message
-    /// box the user reads, never for a log (JAR-217).
+    /// box the user reads, never for a log.
     #[must_use]
     pub fn toml_details(&self) -> Option<&toml::de::Error> {
         match self {

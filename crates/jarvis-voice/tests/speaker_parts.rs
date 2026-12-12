@@ -1,4 +1,4 @@
-//! The speaker with a voice that streams (JAR-128): a sentence plays from
+//! The speaker with a voice that streams: a sentence plays from
 //! its first part while the rest is computed, a stop cuts it and ends its
 //! computation, and the output hears where each sentence ends.
 

@@ -1,5 +1,5 @@
 //! The listening timers' state: the window without the wake word and the
-//! automatic pause (JAR-107), armed and expired by the controller.
+//! automatic pause, armed and expired by the controller.
 
 use tokio_util::sync::DropGuard;
 
@@ -22,7 +22,7 @@ pub(super) struct Timers {
     pub(super) speaking: bool,
     /// Transcripts heard as requests since the last wake, the one that
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
-    /// an answer opens no follow-up window (JAR-240).
+    /// an answer opens no follow-up window.
     pub(super) heard_since_wake: u8,
 }
 

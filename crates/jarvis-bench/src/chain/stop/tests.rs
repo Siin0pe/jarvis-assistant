@@ -86,8 +86,8 @@ fn a_stop_silences_the_device_within_its_buffer() {
     for trial in &trials {
         assert!(trial.at.in_sentence(), "{trial:?}");
         // Without the stop the sound would go on for more than 1.4 s;
-        // with it, about 35 ms (buffer, a look, a period), 178 ms on a
-        // loaded macOS runner: the limit sits far from both.
+        // with it, about 35 ms (buffer, a look, a period), a few times
+        // that on a loaded machine: the limit sits far from both.
         assert!(trial.silence_ms < 700.0, "{trial:?}");
         assert!(trial.ended_ms < 700.0, "{trial:?}");
         // Planned between 0.2 and 0.6 s; a late sleep only adds.
@@ -121,11 +121,11 @@ impl AudioOutput for LateOutput {
 #[test]
 fn a_playback_thread_late_after_tts_started_still_stops_in_the_sentence() {
     // The first sentence reaches the device 500 ms after `tts.started`,
-    // past the stop's 200 ms: timed from `tts.started`, the stop fell
-    // before any sound (macOS CI). Timed from the device, it falls in
-    // the sentence. A loaded runner can leave the playback thread asleep
-    // past the 20 ms buffer, so the device may be starved at the stop
-    // (macOS CI): inside the sentence, but with no sound to cut
+    // past the stop's 200 ms: timed from `tts.started`, the stop would
+    // fall before any sound. Timed from the device, it falls in the
+    // sentence. A loaded machine can leave the playback thread asleep
+    // past the 20 ms buffer, so the device may be starved at the stop:
+    // inside the sentence, but with no sound to cut
     // (`StopAt::Starved`). Both are past the first sound; only a stop
     // timed from `tts.started` falls in a gap before it.
     let trial = one_stop(Duration::from_millis(200), |inner| {
@@ -197,9 +197,8 @@ fn a_stop_while_the_device_starves_mid_sentence_is_in_the_sentence() {
     // 1.2 s: the 20 ms buffer runs dry and the device is silent from
     // about 50 ms (0.2 s on a runner that plays it three times slower).
     // The stop falls at 0.45 s, inside the stall and a sentence still
-    // under way. Read from the device's sound alone, it
-    // fell in a gap (macOS CI, three times: stops 0.21 to 0.36 s into a
-    // sentence, `sounding: false`).
+    // under way. Read from the device's sound alone, it would fall in a
+    // gap (`sounding: false`).
     let trial = one_stop(
         Duration::from_millis(450),
         stalling(
@@ -216,11 +215,10 @@ fn the_sound_left_in_the_buffer_counts_even_when_the_device_plays_it_late() {
     // The render thread sleeps 1.2 s once 50 ms of the sentence is
     // written (about 30 ms into its sound, 0.1 s on a runner that plays
     // three times slower), so the 20 ms left in the buffer at the stop
-    // (0.45 s) plays from about 1.2 s, past the 220 ms the measure once
-    // slept after `tts.ended`: read then, the device's last sound was
-    // before the stop and the silence 0. The stall must start before
-    // the stop: triggered after 0.3 s of sound, it started after it on
-    // macOS CI, and the test failed on working code.
+    // (0.45 s) plays from about 1.2 s: read at `tts.ended` plus a fixed
+    // wait, the device's last sound would precede the stop and the
+    // silence would be 0. The stall starts on written samples, not on
+    // sound, so a loaded machine cannot move it past the stop.
     let trial = one_stop(
         Duration::from_millis(450),
         stalling(
@@ -229,8 +227,8 @@ fn the_sound_left_in_the_buffer_counts_even_when_the_device_plays_it_late() {
         ),
     );
     assert_eq!(trial.at, StopAt::Sound, "{trial:?}");
-    // The buffer's sound ends about 0.8 s after the stop, 0 with the
-    // bug; a bench thread 0.3 s late still leaves about 0.45 s, and the
+    // The buffer's sound ends about 0.8 s after the stop, 0 when read
+    // too early; a bench thread 0.3 s late still leaves about 0.45 s, and the
     // bound sits between.
     assert!(trial.silence_ms >= 200.0, "{trial:?}");
 }
@@ -239,10 +237,8 @@ fn the_sound_left_in_the_buffer_counts_even_when_the_device_plays_it_late() {
 fn a_stop_in_a_gap_is_not_counted_as_sounding() {
     // One character (0.1 s) per sentence, the next one 1.5 s later:
     // the gap runs from 0.1 to 1.5 s, and the stop falls at 0.8 s,
-    // 0.7 s from both ends. A loaded macOS runner plays the paced
-    // device up to three times slower than real time, and a stop
-    // 100 to 150 ms after the first sentence was still counted as
-    // sounding (JAR-123's CI).
+    // 0.7 s from both ends, a margin that holds when a loaded machine
+    // plays the paced device up to three times slower than real time.
     let answers = [answer(&["a", "b"])];
     let engine = tone(Duration::from_millis(1_500));
     let mut plan = plan(1);

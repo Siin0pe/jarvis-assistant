@@ -1,5 +1,5 @@
-//! The build's plugins, ready for the core's `PluginHost` (JAR-175,
-//! ADR-0060): their manifests and skills read by `jarvis-storage`, each MCP
+//! The build's plugins, ready for the core's `PluginHost`
+//! (ADR-0060): their manifests and skills read by `jarvis-storage`, each MCP
 //! server's program found beside Jarvis, and the user's choice applied.
 //!
 //! A server is a program of the build: the manifest names it, never a path,

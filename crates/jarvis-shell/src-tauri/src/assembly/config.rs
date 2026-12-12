@@ -1,5 +1,5 @@
 //! What `config.toml` gives the assembly: the system's time zone for the
-//! system prompt, and the theme the HUD starts on (JAR-149).
+//! system prompt, and the theme the HUD starts on.
 
 use anyhow::Context as _;
 use jarvis_protocol::Theme;

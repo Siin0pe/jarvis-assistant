@@ -1,5 +1,5 @@
 //! Handing the pressed shortcuts' commands to the core, in the order they
-//! were pressed; the tray icon's menu hands its own the same way (JAR-186),
+//! were pressed; the tray icon's menu hands its own the same way,
 //! in a queue of its own.
 
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! The direct commands that change something that lasts (JAR-191):
+//! The direct commands that change something that lasts:
 //! « nouvelle conversation » closes the session and goes on listening,
 //! « coupe ta voix » and « reparle » turn the spoken answers off and on as
 //! `voice.output` does. Each is confirmed by a notice, never said aloud once

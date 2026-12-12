@@ -1,5 +1,5 @@
 //! The permission gate does no blocking I/O on the async threads and holds
-//! no lock over the disk (JAR-8, ADR-0024): a slow save or a slow path
+//! no lock over the disk (ADR-0024): a slow save or a slow path
 //! leaves the settings free.
 
 #![expect(

@@ -11,7 +11,7 @@ pub use self::input::MAX_QUESTIONS;
 pub(crate) use self::input::Question;
 use self::input::{checked_id, checked_questions};
 
-/// The most quizzes kept at once: 16, proposed (JAR-34). A new quiz past the
+/// The most quizzes kept at once: 16, proposed. A new quiz past the
 /// bound evicts the least recently used one, which then answers as unknown.
 pub const MAX_QUIZZES: usize = 16;
 

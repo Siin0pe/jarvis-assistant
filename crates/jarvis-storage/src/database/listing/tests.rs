@@ -65,8 +65,8 @@ fn list_pages_and_filters() {
 
 #[test]
 fn sessions_of_the_same_instant_across_a_page_boundary_are_all_listed() {
-    // JAR-69: with a time alone as the boundary, "b" (same millisecond
-    // as "a", the last of page 1) was skipped.
+    // With a time alone as the boundary, "b" (same millisecond as "a",
+    // the last of page 1) would be skipped.
     let mut db = Database::open_in_memory().unwrap();
     for id in ["a", "b", "c"] {
         db.save_session(&session(id, &["même instant"], 2_000))

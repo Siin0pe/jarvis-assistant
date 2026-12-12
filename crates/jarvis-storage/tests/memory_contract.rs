@@ -1,4 +1,4 @@
-//! The long-term memory through the public API (JAR-212): the recall's
+//! The long-term memory through the public API: the recall's
 //! bound, the atomic batch, the re-remembered item, and the port's errors.
 
 use jarvis_protocol::{
@@ -108,7 +108,7 @@ fn a_renewed_item_takes_the_new_session_and_date() {
 #[test]
 fn a_renewed_item_of_a_session_no_longer_kept_loses_its_source() {
     // The documented branch of `remember`: a session that is not in the
-    // history is left out of the item, the renewal's path included (JAR-245).
+    // history is left out of the item, the renewal's path included.
     let mut db = Database::open_in_memory().unwrap();
     db.save_session(&session("s1")).unwrap();
     db.remember(&[item(

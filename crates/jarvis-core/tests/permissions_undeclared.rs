@@ -1,4 +1,4 @@
-//! A tool its plugin's manifest does not describe never runs (JAR-199): the
+//! A tool its plugin's manifest does not describe never runs: the
 //! gate knows neither what it does nor which of its arguments are paths.
 
 #![expect(
@@ -121,7 +121,7 @@ impl PathResolver for PanicsInBoom {
 #[tokio::test]
 async fn a_resolver_that_panics_runs_nothing_and_the_model_is_told() {
     // The gate assesses on a blocking thread: a panic there reviews nothing,
-    // and a call that was not reviewed never runs (JAR-216), in every mode.
+    // and a call that was not reviewed never runs, in every mode.
     for mode in [
         ValidationMode::Off,
         ValidationMode::Sensitive,

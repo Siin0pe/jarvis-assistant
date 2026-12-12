@@ -1,4 +1,4 @@
-//! A plugin given up, turned on again by voice (JAR-176): « oui, relance-le »
+//! A plugin given up, turned on again by voice: « oui, relance-le »
 //! answers its notice, `plugins.enable` serves « réactive le plugin Mail »,
 //! and a plugin that fails again right away is not asked about twice.
 

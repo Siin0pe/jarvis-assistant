@@ -1,6 +1,6 @@
 //! A session's preview as the history searches it (`history.list`, EF-15):
 //! NFC, then lowercase, so that a query finds its preview whatever the case
-//! of its letters. SQLite's `LIKE` folds A to Z alone (JAR-245).
+//! of its letters. SQLite's `LIKE` folds A to Z alone.
 
 use unicode_normalization::UnicodeNormalization;
 

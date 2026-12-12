@@ -1,7 +1,7 @@
 //! openWakeWord's three models through ONNX Runtime (`ort`, ADR-0040): the
 //! melspectrogram and embedding Jarvis rebuilt (ADR-0037), and the « Jarvis »
-//! classifier trained on their output (JAR-90), then the user's personal
-//! verifier when there is one (JAR-130). The only module that names `ort`
+//! classifier trained on their output, then the user's personal
+//! verifier when there is one. The only module that names `ort`
 //! with [`runtime`](super::runtime).
 
 use std::path::{Path, PathBuf};
@@ -22,10 +22,10 @@ use super::sensitivity::WakeStage;
 pub const WAKE_FEATURES_MODEL_ID: &str = "jarvis-wakeword-features";
 
 /// The model of `models.lock` that holds the « Jarvis » classifier,
-/// `jarvis.onnx`, in `<models>/<id>/` (JAR-90).
+/// `jarvis.onnx`, in `<models>/<id>/`.
 pub const WAKE_WORD_MODEL_ID: &str = "jarvis-wakeword";
 
-/// The personal verifier's file name, in the folder JAR-125 trains it into
+/// The personal verifier's file name, in the folder it is trained into
 /// (`<data>/wakeword/`). It holds the user's voice: it is never published
 /// and is not in `models.lock`.
 pub const WAKE_VERIFIER_FILE: &str = "jarvis-verifier.onnx";
@@ -105,7 +105,7 @@ impl OpenWakeWord {
     ///
     /// [`WakeError::ModelNotFound`] for a missing file (the verifier
     /// excepted), [`WakeError::Runtime`] when ONNX Runtime cannot be loaded
-    /// or is older than 1.31 (JAR-178), [`WakeError::Model`] when it refuses
+    /// or is older than 1.31, [`WakeError::Model`] when it refuses
     /// a model, the verifier included: a verifier Jarvis cannot read is an
     /// error, never a classifier left alone without a word.
     ///
@@ -115,7 +115,7 @@ impl OpenWakeWord {
     }
 
     /// The same, with the bundled ONNX Runtime also looked for in
-    /// `runtime_dir` (JAR-178): the folder the application puts its
+    /// `runtime_dir`: the folder the application puts its
     /// resources in, when it is not the executable's.
     ///
     /// # Errors

@@ -1,5 +1,5 @@
-//! The model file the user brings (`profile.add`, JAR-265), as the core reads
-//! it: a port, so the disk stays in an adapter (JAR-312, « Ports and
+//! The model file the user brings (`profile.add`), as the core reads
+//! it: a port, so the disk stays in an adapter (« Ports and
 //! adapters »). The core keeps the rules (an absolute path, a GGUF header of
 //! a version llama.cpp reads); the adapter only resolves and reads.
 

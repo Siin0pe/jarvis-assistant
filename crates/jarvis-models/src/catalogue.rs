@@ -1,5 +1,5 @@
 //! The profiles of the language catalogue, one per GPU memory size
-//! (JAR-253, ADR-0071): each names the `models.lock` entries of its model
+//! (ADR-0071): each names the `models.lock` entries of its model
 //! and of its vision projector, and the application installs those of the
 //! selected profile only.
 //!
@@ -12,7 +12,7 @@ use jarvis_protocol::{
 };
 
 /// The name of the profile a GGUF file the user brought is recorded as
-/// (`profile.add`, JAR-265). One such file at a time: bringing another
+/// (`profile.add`). One such file at a time: bringing another
 /// replaces it.
 pub use jarvis_protocol::CUSTOM_PROFILE;
 
@@ -24,7 +24,7 @@ const BASE_URL: &str = "http://127.0.0.1:8080";
 /// The context every profile of the catalogue is sized for.
 const CTX_SIZE: u32 = 32_768;
 
-/// The profile the first start selects until the onboarding (JAR-255) lets
+/// The profile the first start selects until the onboarding lets
 /// the user choose: the middle of the catalogue.
 pub const DEFAULT_PROFILE: &str = "8gb";
 
@@ -40,13 +40,13 @@ struct Tier {
     model_id: &'static str,
     mmproj_id: &'static str,
     size_gib: u32,
-    /// The model's name, as the research note gives it (JAR-265).
+    /// The model's name, as the research note gives it.
     model_name: &'static str,
     /// The video memory the model uses at a 32k context with vision, in
-    /// MiB: the research note's estimate (JAR-253), 4.2 GiB for the 4 GB
+    /// MiB: the research note's estimate, 4.2 GiB for the 4 GB
     /// tier, rounded to the MiB.
     vram_mib: u32,
-    /// What it does best, in the research note's words (JAR-265).
+    /// What it does best, in the research note's words.
     strength: ModelStrength,
 }
 
@@ -143,7 +143,7 @@ pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
 }
 
 /// The catalogue's tiers that `manifest` holds, for the onboarding's
-/// proposal (JAR-262): the profiles and the size of the card each is for. A
+/// proposal: the profiles and the size of the card each is for. A
 /// tier whose entries are not in `manifest` is left out.
 #[must_use]
 pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
@@ -166,7 +166,7 @@ fn download_bytes(manifest: &Manifest, id: &str) -> Option<u64> {
     Some(model.files.iter().map(|file| file.size).sum())
 }
 
-/// The language models the journey's « Le modèle » step offers (JAR-265),
+/// The language models the journey's « Le modèle » step offers,
 /// from `models.lock`: each tier's name, the bytes it downloads (its model
 /// and its vision projector), the video memory the research note estimates
 /// and what it does best. `fits` starts `true`; the core judges the card it
@@ -191,7 +191,7 @@ pub fn models(manifest: &Manifest) -> Vec<CatalogueModel> {
         .collect()
 }
 
-/// The profile of the GGUF file the user brought (JAR-265): read where it
+/// The profile of the GGUF file the user brought: read where it
 /// is, never copied, at an absolute path on their disk.
 #[must_use]
 pub fn custom_profile(path: &str) -> ModelProfile {
@@ -200,7 +200,7 @@ pub fn custom_profile(path: &str) -> ModelProfile {
 
 /// `saved` as read from `config.toml`, or, when it holds no profile (a
 /// first start), the catalogue with [`DEFAULT_PROFILE`] active. The user's
-/// own GGUF file (`custom`, JAR-265) is added beside them, unless a profile
+/// own GGUF file (`custom`) is added beside them, unless a profile
 /// already has its name. The catalogue is not written to the file: the
 /// user's own profiles replace it whole.
 #[must_use]

@@ -1,6 +1,6 @@
 //! [`MemoryBank`]: the long-term memory in `jarvis.db`, behind the
-//! protocol's [`MemoryStore`] port, for the core's `Memory` (JAR-10,
-//! EF-29).
+//! protocol's [`MemoryStore`] port, for the core's `Memory`
+//! (EF-29).
 
 use std::path::Path;
 

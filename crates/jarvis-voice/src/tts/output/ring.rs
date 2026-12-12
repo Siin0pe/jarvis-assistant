@@ -37,7 +37,7 @@ struct Shared {
 pub(super) struct Feed {
     producer: rtrb::Producer<f32>,
     shared: Arc<Shared>,
-    /// The time the wait for room is measured on (JAR-129).
+    /// The time the wait for room is measured on.
     clock: Arc<dyn Clock>,
 }
 

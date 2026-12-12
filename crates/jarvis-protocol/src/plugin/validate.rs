@@ -146,7 +146,7 @@ impl PluginManifest {
     }
 
     /// Nothing calls the turn hooks yet: a plugin must not believe it is
-    /// told about the turns (JAR-207, ADR-0062).
+    /// told about the turns (ADR-0062).
     fn refuse_hooks(&self) -> Result<(), ManifestError> {
         if self.engine.as_ref().is_some_and(|e| !e.hooks.is_empty()) {
             return Err(ManifestError::HooksNotCalled(self.plugin.id.to_string()));

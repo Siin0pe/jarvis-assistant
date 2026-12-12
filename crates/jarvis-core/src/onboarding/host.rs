@@ -1,6 +1,6 @@
 //! What the journey needs of the rest of the core: whether a model profile
 //! was chosen, whether the models are installed, and a way to start the
-//! language model's download once the journey lets it (JAR-261).
+//! language model's download once the journey lets it.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -91,7 +91,7 @@ impl OnboardingHost for JourneyHost {
 /// Whether the active profile's models are installed and ready, not only
 /// whether the installation's last run ended. The installer lists only the
 /// models the journey wants: after the small models alone, its phase is
-/// `ready` while the language model is not even listed yet (JAR-263).
+/// `ready` while the language model is not even listed yet.
 fn profile_models_ready(install: &ModelInstall, profile: &ModelProfile) -> bool {
     install.phase == InstallPhase::Ready
         && [profile.model_id.as_deref(), profile.mmproj_id.as_deref()]
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn a_ready_phase_without_the_profiles_language_model_is_not_ready() {
         // The small models alone: the run ended `ready`, the language model
-        // was never listed (JAR-263).
+        // was never listed.
         let install = ModelInstall::new(InstallPhase::Ready, vec![]);
 
         assert!(!profile_models_ready(

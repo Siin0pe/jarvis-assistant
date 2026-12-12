@@ -1,6 +1,6 @@
-//! The light theme switched on, then off, as the core publishes it
-//! (JAR-154): `theme.select` is recorded and `theme.changed` goes out at
-//! once (JAR-149).
+//! The light theme switched on, then off, as the core publishes it:
+//! `theme.select` is recorded and `theme.changed` goes out at
+//! once.
 
 use crate::event::{Event, EventEnvelope};
 use crate::ids::ModelProfileId;

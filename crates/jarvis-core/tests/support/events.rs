@@ -43,7 +43,7 @@ pub(crate) async fn wake(
 }
 
 /// Reads the events of a wake that opened or resumed the conversation:
-/// `listen.state` ACTIVE, then `listen.woke` from `source` (JAR-183).
+/// `listen.state` ACTIVE, then `listen.woke` from `source`.
 pub(crate) async fn woke(
     events: &mut broadcast::Receiver<EventEnvelope>,
     source: WakeSource,

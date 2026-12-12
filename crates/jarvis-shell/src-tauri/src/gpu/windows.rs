@@ -1,4 +1,4 @@
-//! Windows' graphics card reading (JAR-166): NVIDIA's NVML when its driver
+//! Windows' graphics card reading: NVIDIA's NVML when its driver
 //! is loaded.
 //!
 //! A card of another vendor gives `None`: its reading (DXGI's

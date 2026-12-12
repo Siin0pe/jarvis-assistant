@@ -106,7 +106,7 @@ impl Store {
         // `persist` calls `MoveFileExW`, refused (access denied) while anyone
         // reads `reminders.json`, and std renames with POSIX semantics since
         // Rust 1.85 (rust-lang/rust#131072), which replace a file open with
-        // `FILE_SHARE_DELETE`, as std opens every file (JAR-259).
+        // `FILE_SHARE_DELETE`, as std opens every file.
         // `keep` comes first: on Windows it clears the temporary attribute
         // `tempfile` set, which a rename would carry over to the file.
         let kept = temporary

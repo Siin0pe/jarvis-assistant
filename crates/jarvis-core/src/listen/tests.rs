@@ -1,4 +1,4 @@
-//! The listening controller's states and timers (JAR-107, JAR-183): a child
+//! The listening controller's states and timers: a child
 //! module of `listen`, so its tests reach the private timers.
 
 use jarvis_protocol::mock::MockVoiceLink;
@@ -72,7 +72,7 @@ async fn a_request_that_changes_nothing_publishes_nothing() {
     assert_eq!(voice.listen_state(), Idle);
 }
 
-/// JAR-183: the HUD shows every wake, a wake in a conversation already
+/// The HUD shows every wake, a wake in a conversation already
 /// listening included, though it changes no state.
 #[tokio::test]
 async fn every_wake_is_published_even_when_already_listening() {
@@ -161,7 +161,7 @@ async fn a_call_dropped_while_the_voice_is_told_records_nothing() {
     assert!(events.try_recv().is_err());
 }
 
-/// JAR-242: the timer of a window replaced by a new wake is cancelled under
+/// The timer of a window replaced by a new wake is cancelled under
 /// the timers' lock. Its expiry, due at the same instant as the new
 /// window, must not close the window the wake just opened: that would leave
 /// no request heard without the wake word until the next wake.

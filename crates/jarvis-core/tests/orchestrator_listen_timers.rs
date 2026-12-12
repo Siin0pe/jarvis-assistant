@@ -1,13 +1,13 @@
-//! The listening timers through the orchestrator's voice events (JAR-107),
+//! The listening timers through the orchestrator's voice events,
 //! on tokio's paused clock: a transcript counts without the wake word only
 //! inside a window (8 s after a wake, 20 s after Jarvis spoke) or when its
 //! speech started in one; « merci » closes the window; a minute without an
 //! exchange pauses the conversation (EF-28), whatever voice talks in the
-//! room without a request (JAR-236); a voice test from the settings is no
-//! answer and opens no window (JAR-171); a request to stop worded freely
+//! room without a request; a voice test from the settings is no
+//! answer and opens no window; a request to stop worded freely
 //! pauses through the model's `listen.pause`, and what is said next opens
-//! no turn (JAR-297); after three requests in a row without the wake word,
-//! an answer opens no window (JAR-240).
+//! no turn; after three requests in a row without the wake word,
+//! an answer opens no window.
 
 #![expect(
     clippy::unwrap_used,
@@ -193,7 +193,7 @@ async fn a_voice_test_opens_no_follow_up_window() {
 
 /// A test asked before the first one ended waits in the voice's queue.
 /// However many are asked, the end of the oldest is still a test's: it
-/// opens no follow-up window (JAR-225).
+/// opens no follow-up window.
 #[tokio::test(start_paused = true)]
 async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
     let (mut s, _listener) = woken().await;
@@ -232,7 +232,7 @@ async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
 
 #[tokio::test(start_paused = true)]
 async fn a_voice_talking_in_the_room_does_not_hold_the_automatic_pause() {
-    // JAR-236: a television after one « Jarvis ». Its speech starts inside
+    // A television after one « Jarvis ». Its speech starts inside
     // the window and after it, and its transcripts, out of the window, are
     // never requests: the conversation still pauses a minute after the wake.
     let (s, _listener) = woken().await;
@@ -302,9 +302,8 @@ async fn woken_for(answers: &[&str]) -> (Setup, tokio::task::JoinHandle<()>) {
 
 #[tokio::test(start_paused = true)]
 async fn a_television_answered_in_each_window_stops_after_three_turns_then_pauses() {
-    // JAR-240: after one « Jarvis », a television talks in each follow-up
-    // window. Each sentence was a request, each answer opened 20 s more,
-    // and Jarvis answered it without end.
+    // After one « Jarvis », a television talks in each follow-up window:
+    // Jarvis answers three of its sentences, then opens no more window.
     let (mut s, _listener) = woken_for(&["Un.", "Deux.", "Trois.", "Quatre.", "Cinq."]).await;
     s.voice.emit(said("Allume la lumière.", Lang::Fr));
     turn_for(&mut s, "Allume la lumière.").await;

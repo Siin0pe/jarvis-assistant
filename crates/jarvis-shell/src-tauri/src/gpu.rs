@@ -1,5 +1,5 @@
 //! The graphics card's reading for the HUD's telemetry
-//! ([`GpuProbe`](jarvis_protocol::GpuProbe), JAR-140, JAR-166): NVIDIA's
+//! ([`GpuProbe`](jarvis_protocol::GpuProbe)): NVIDIA's
 //! NVML on Windows and Linux, the kernel's
 //! counters under `/sys/class/drm` on Linux for AMD, and no reading on
 //! macOS yet.

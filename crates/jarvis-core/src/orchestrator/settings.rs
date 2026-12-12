@@ -1,4 +1,4 @@
-//! The settings of Jarvis while it runs (JAR-149): `settings.get` reads
+//! The settings of Jarvis while it runs: `settings.get` reads
 //! them, `settings.update` and `voice.output` (EF-14) change them, and each
 //! change is recorded through the
 //! [`SettingsStore`](jarvis_protocol::SettingsStore) port so that the next
@@ -110,7 +110,7 @@ impl Orchestrator {
         in_use.revision = in_use.revision.wrapping_add(1);
         // What the settings now in force imply, under the same lock as the
         // change: a later change applies its own effects after this one, so
-        // an older change never overwrites them (JAR-242).
+        // an older change never overwrites them.
         self.listen.set_timeouts(ListenTimeouts::from(&*in_use));
         self.memory.set_enabled(in_use.memory);
         let settings = in_use.clone();
@@ -449,7 +449,7 @@ mod tests {
         }
     }
 
-    /// JAR-242: the listening delays follow the settings in force, applied
+    /// The listening delays follow the settings in force, applied
     /// under the settings' lock with the change itself. Installed after the
     /// lock was released, they could overwrite those of a change applied
     /// meanwhile, and a longer automatic pause would stay in force than the

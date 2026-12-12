@@ -1,4 +1,4 @@
-//! Scripted streams for the reduced window (JAR-148): the states its status
+//! Scripted streams for the reduced window: the states its status
 //! bubble names, one after the other, and notices that pile up by the orb
 //! then close.
 

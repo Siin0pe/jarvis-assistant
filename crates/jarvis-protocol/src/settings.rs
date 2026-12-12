@@ -68,11 +68,10 @@ pub struct CoreSettings {
     /// only shown, `true` by default. Read at start; each `voice.output`
     /// records it.
     pub voice_output: bool,
-    /// Echo cancellation (JAR-103): Jarvis removes its own voice from the
+    /// Echo cancellation: Jarvis removes its own voice from the
     /// microphone while it speaks, `true` by default. Off for hardware it
     /// does not suit, such as a headset or a device that cancels echo
-    /// itself. Read by the listening thread, which runs the canceller
-    /// (JAR-111).
+    /// itself. Read by the listening thread, which runs the canceller.
     pub echo_cancellation: bool,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
@@ -85,7 +84,7 @@ pub struct CoreSettings {
     pub quiet_hours: Option<QuietHours>,
     /// Check for updates every 6 hours (§6.8).
     pub auto_update_check: bool,
-    /// Which releases Jarvis follows (JAR-254): the stable ones only, or the
+    /// Which releases Jarvis follows: the stable ones only, or the
     /// beta's first and then the stable ones. Compiled in from the release
     /// tag; a `config.toml` that leaves it out takes the build's channel, and
     /// a value the user changes is kept.
@@ -95,7 +94,7 @@ pub struct CoreSettings {
     /// The model's telemetry at the bottom of the full screen (EF-13):
     /// graphics memory, speed and context; `true` by default.
     pub show_telemetry: bool,
-    /// The keys of the global shortcuts (JAR-109). Read at start; only
+    /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
     pub shortcuts: Shortcuts,
@@ -130,7 +129,7 @@ impl Default for CoreSettings {
 /// Minutes in a day: [`QuietHours`] counts from 0 to this, excluded.
 const MINUTES_A_DAY: u16 = 24 * 60;
 
-/// Why `settings.update` refuses a value (JAR-149); the message is shown to
+/// Why `settings.update` refuses a value; the message is shown to
 /// the user, in the HUD's error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SettingsError {

@@ -1,4 +1,4 @@
-//! The popup surfaces (JAR-169): their wire shape, and what the core refuses
+//! The popup surfaces: their wire shape, and what the core refuses
 //! before it publishes a popup a plugin asked for.
 
 #![cfg(feature = "mock")]

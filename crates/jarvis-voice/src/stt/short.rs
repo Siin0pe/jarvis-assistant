@@ -1,9 +1,8 @@
-//! A short word said alone, recovered when the stream gave no text for it
-//! (JAR-98).
+//! A short word said alone, recovered when the stream gave no text for it.
 //!
 //! A word of one syllable said alone, « oui », « non » or « stop », often
 //! comes out of the streaming model with no text: too little audio for its
-//! chunk (Nemotron gave text for 4 of the 47 clips of JAR-98). While Jarvis
+//! chunk (Nemotron gives text for 4 of the 47 short-word clips). While Jarvis
 //! speaks or waits for an answer, the [`Endpointer`](super::Endpointer)
 //! keeps the last seconds of audio in a [`ShortTake`]; when speech ended
 //! with no text, the speech is transcribed on its own
@@ -36,8 +35,8 @@ const LOUD: f32 = 0.02;
 
 /// Audio kept on each side of the loud part: its soft start and end (the
 /// « s » of « stop », a nasal « n »). Cut at the loud part alone,
-/// Nemotron gave no text for most French words of the clips of JAR-98;
-/// with 100 ms it heard 21 Supertonic clips of 24 instead of 8.
+/// Nemotron gives no text for most French words of the short-word clips;
+/// with 100 ms it hears 21 Supertonic clips of 24 instead of 8.
 const MARGIN: Duration = Duration::from_millis(100);
 
 /// The last 3 s of the audio given to the stream, with
@@ -100,7 +99,7 @@ impl ShortTake {
 /// a short word's first try is 3 chunks of the model. His echo gives the
 /// stream text a moment later, which ends the utterance and drops a take
 /// still under way, and at a piece per block the « stop » came after the end
-/// of the answer (JAR-165). The microphone's ring holds 4 s meanwhile: a
+/// of the answer. The microphone's ring holds 4 s meanwhile: a
 /// take longer than a short word, or a loaded machine, can pass that and
 /// lose audio. A « oui » or « non » decoded while the voice ends is read as
 /// said over it, and does not count.
@@ -116,7 +115,7 @@ fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Opti
 
 /// Short answers recovered while the voice is as it says: the last audio,
 /// and the take being transcribed, a chunk per block of the stream, so the
-/// listening thread never waits for it (JAR-126), but for the first ones
+/// listening thread never waits for it, but for the first ones
 /// while Jarvis speaks ([`SPEAKING_PIECES`]).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ShortRecovery {
@@ -150,7 +149,7 @@ impl ShortRecovery {
     }
 
     /// Pieces to decode in the block that starts a take: one as the
-    /// stream's own (JAR-126), or [`SPEAKING_PIECES`] while Jarvis speaks.
+    /// stream's own, or [`SPEAKING_PIECES`] while Jarvis speaks.
     pub(super) const fn pieces_at_start(&self) -> usize {
         match self.voice {
             JarvisVoice::Speaking => SPEAKING_PIECES,

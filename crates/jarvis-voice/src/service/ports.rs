@@ -33,8 +33,8 @@ pub trait VoiceParts: Send + Sync {
     fn listening(&self) -> Result<ListeningParts, VoiceStartError>;
 
     /// The voices that [`speech`](Self::speech) chooses from, in their
-    /// order, each with whether its model is installed (`voice.list`,
-    /// JAR-171). Blocking: it reads the models' folders.
+    /// order, each with whether its model is installed (`voice.list`).
+    /// Blocking: it reads the models' folders.
     ///
     /// # Errors
     ///

@@ -64,7 +64,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             },
             ContentBlock::Audio(_) => unsupported("audio"),
             ContentBlock::Resource(_) => unsupported("an embedded resource"),
-            // Kept for the HUD's sources (JAR-170); the size, icons and
+            // Kept for the HUD's sources; the size, icons and
             // metadata are not.
             ContentBlock::ResourceLink(link) => ToolContent::ResourceLink {
                 uri: link.uri,

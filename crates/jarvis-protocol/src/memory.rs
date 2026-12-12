@@ -22,7 +22,7 @@ pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 /// What a memory item records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "snake_case")]
-// Its name as serialized, read from the serde attributes (JAR-312).
+// Its name as serialized, read from the serde attributes.
 #[wire_name(get = "as_str", from = "from_name")]
 #[ts(export)]
 pub enum MemoryKind {

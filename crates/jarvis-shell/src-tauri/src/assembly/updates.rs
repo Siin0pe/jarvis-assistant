@@ -1,4 +1,4 @@
-//! The updates of Jarvis, plugged into the core's ports (JAR-36).
+//! The updates of Jarvis, plugged into the core's ports.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use crate::clock::SystemClock;
 
 /// The updates of Jarvis: checked every 6 hours while `autoUpdateCheck` is
 /// on, and installed between two turns, after the sessions, the memory and
-/// the settings are written (JAR-36). Built before `Jarvis` takes the services
+/// the settings are written. Built before `Jarvis` takes the services
 /// it borrows.
 pub(super) fn update_manager(
     data: &DataDir,

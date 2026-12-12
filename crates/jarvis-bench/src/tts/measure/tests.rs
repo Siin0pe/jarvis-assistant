@@ -1,6 +1,6 @@
 //! The speech measure on real time: the voice's threads block on channels
-//! as well as on the clock, so a stepped clock cannot drive them yet
-//! (JAR-129, ADR-0068). These tests are in the `real-time` nextest group.
+//! as well as on the clock, so a stepped clock cannot drive them
+//! (ADR-0068). These tests are in the `real-time` nextest group.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -31,8 +31,8 @@ fn settings(min_sentence_chars: usize) -> SpeakerSettings {
 }
 
 /// Asserts `value` lies in `[low, low + slack]`: the measure includes
-/// the known cost, plus what a loaded test machine adds (151 ms seen on
-/// macOS CI, JAR-127). 250 ms keeps the one bug value near a bound out:
+/// the known cost, plus what a loaded test machine adds (up to about
+/// 150 ms). 250 ms keeps the one bug value near a bound out:
 /// a short sentence joined when alone comes at 0.325 s, past 0.270 s.
 fn assert_near(value: f64, low: f64, what: &str) {
     let slack = 0.25;
@@ -101,9 +101,8 @@ fn a_short_sentence_alone_leaves_a_gap_that_joining_it_removes() {
     assert_eq!(alone.gaps_seconds.len(), 1);
     // The gap shrinks by as much as the playback of « Oui. » ends
     // late, and grows with the late end of the long synthesis. It is
-    // a difference of two sleeps, so only its order of size is
-    // checked: 0.411 s was measured against a 0.410 s upper bound on
-    // macOS CI (JAR-211).
+    // a difference of two sleeps, which a loaded machine stretches, so
+    // only its order of size is checked.
     let gap = alone.gaps_seconds[0];
     assert!(
         (0.150..=1.0).contains(&gap),
@@ -117,8 +116,7 @@ fn a_short_sentence_alone_leaves_a_gap_that_joining_it_removes() {
     assert_eq!(joined.syntheses[0].chars, 65);
     // Not joined, the first sound would come at 0.020 s: only the lower
     // bound tells the two apart. Above it, a sleep ending late on a
-    // loaded runner adds time (0.476 s on macOS CI, JAR-127), so only
-    // the order of size is checked.
+    // loaded machine adds time, so only the order of size is checked.
     let first = joined.first_sound_seconds;
     assert!(
         (0.325..1.0).contains(&first),
@@ -156,8 +154,8 @@ fn answers_are_measured_one_by_one() {
 fn warming_up_speaks_once_per_language() {
     let mut voice = FakeVoice::new(Duration::from_millis(30), Duration::ZERO, Duration::ZERO);
     let took = warm_up(&mut voice, &[Lang::Fr, Lang::En], &SystemClock::start()).unwrap();
-    // A sleep never ends early, but a busy runner makes it end late
-    // (macOS CI: 251 ms for 2 × 30 ms): the time holds both sentences.
+    // A sleep never ends early, but a busy machine makes it end several
+    // times late: the time holds both sentences.
     assert!(
         (Duration::from_millis(60)..Duration::from_secs(1)).contains(&took),
         "{took:?}"

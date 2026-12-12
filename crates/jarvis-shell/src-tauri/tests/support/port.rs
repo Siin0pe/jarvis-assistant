@@ -1,5 +1,5 @@
-//! A free TCP port for a test's fake llama-server, claimed for this process
-//! (JAR-263). The kernel's ephemeral choice alone is not enough: two test
+//! A free TCP port for a test's fake llama-server, claimed for this process.
+//! The kernel's ephemeral choice alone is not enough: two test
 //! processes can be handed the same port one after the other, and then race
 //! to bind it. A port is therefore claimed by an exclusive lock on a file
 //! under the system's temporary folder, shared by every test helper that

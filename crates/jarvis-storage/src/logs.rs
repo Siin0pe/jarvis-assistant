@@ -5,8 +5,8 @@
 //!
 //! Every line written inside a span carries the fields of all its spans, so
 //! a line written during a turn carries the `turn_id` of the orchestrator's
-//! `turn` span (JAR-47). That span ([`TURN_SPAN`](jarvis_protocol::TURN_SPAN)) is kept whatever
-//! [`LEVEL_ENV`] says (JAR-66): every line of a turn that the filter lets
+//! `turn` span. That span ([`TURN_SPAN`](jarvis_protocol::TURN_SPAN)) is kept whatever
+//! [`LEVEL_ENV`] says: every line of a turn that the filter lets
 //! through carries its `turn_id`, at any level and from any crate, also
 //! under `RUST_LOG=warn` or a filter that names only another crate
 //! (`jarvis_model=debug`). The other spans follow the filter: a span a

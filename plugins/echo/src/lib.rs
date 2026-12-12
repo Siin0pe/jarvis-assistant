@@ -1,4 +1,4 @@
-//! `jarvis-echo`, Jarvis's test plugin (JAR-7): a minimal MCP server on
+//! `jarvis-echo`, Jarvis's test plugin: a minimal MCP server on
 //! stdio that the plugin host's tests start as a real child process. Never
 //! shipped.
 //!
@@ -14,7 +14,7 @@
 //!   exits with code 3.
 //!
 //! A library besides its binary, so that the application's tests build it
-//! as their own program (JAR-175).
+//! as their own program.
 //!
 //! # Example
 //!
@@ -40,7 +40,7 @@ use rmcp::{ServerHandler, ServiceExt};
 use serde_json::Value;
 
 /// The test tools' names, each written once: read by the list and the
-/// dispatch (JAR-312).
+/// dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name")]
 enum EchoTool {

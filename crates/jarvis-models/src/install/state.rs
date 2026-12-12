@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-/// How long a download waits before it fails (decided 2026-12-05,
-/// JAR-82). There is no limit on the whole download: a large model may
+/// How long a download waits before it fails
+/// (docs/rules/numbers.md). There is no limit on the whole download: a large model may
 /// take long. A download that times out is not tried again by itself: the
 /// error names the file, and the next run resumes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

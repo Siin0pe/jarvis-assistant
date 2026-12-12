@@ -1,4 +1,4 @@
-//! The core tool `memory.remember` (JAR-177, EF-29): the model keeps a
+//! The core tool `memory.remember` (EF-29): the model keeps a
 //! lasting preference the user states during a turn (« je préfère les
 //! réponses courtes », « appelle-moi Alex »), so that later conversations
 //! know it. The agent loop offers and runs it, the permission gate refuses

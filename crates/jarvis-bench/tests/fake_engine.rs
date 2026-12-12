@@ -1,5 +1,5 @@
 //! A fake engine through the whole bench: corpus on disk, replay, metrics,
-//! resources and report, with numbers known in advance (JAR-83).
+//! resources and report, with numbers known in advance.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -90,8 +90,8 @@ pub enum Event {
     /// The turn takes time: no answer text for 1.5 s, or a tool called. The
     /// orb shows « je m'en occupe », silently, until the next `turn.delta`
     /// or `turn.ended`. If the wait goes on, a spoken `notice` follows once,
-    /// closed (`notice.closed`) when the answer comes or the turn ends
-    /// (JAR-115). An open `permission.request` card comes first: the turn
+    /// closed (`notice.closed`) when the answer comes or the turn ends.
+    /// An open `permission.request` card comes first: the turn
     /// then waits for the user.
     #[serde(rename = "turn.working")]
     TurnWorking,
@@ -183,7 +183,7 @@ pub enum Event {
     /// the listening state changed (a wake in a conversation already
     /// listening opens a new listening window and changes no state). Sent at
     /// each wake, after the `listen.state` it caused, so the HUD shows at
-    /// once that Jarvis heard its name (JAR-183).
+    /// once that Jarvis heard its name.
     #[serde(rename = "listen.woke")]
     ListenWoke {
         /// What woke it.
@@ -268,7 +268,7 @@ pub enum Event {
         state: UpdateState,
     },
     /// The first-launch journey moved: published at each change and when a
-    /// HUD connects (JAR-261, ADR-0072).
+    /// HUD connects (ADR-0072).
     #[serde(rename = "onboarding.state")]
     OnboardingState {
         /// Where the journey stands.
@@ -304,14 +304,14 @@ pub enum Event {
         enabled: bool,
     },
     /// The global shortcuts were registered at start, or one changed
-    /// (`shortcut.set`): their keys and whether they work (JAR-109).
+    /// (`shortcut.set`): their keys and whether they work.
     #[serde(rename = "shortcuts.state")]
     ShortcutsState {
         /// Each global shortcut, in
         /// [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
         shortcuts: Vec<ShortcutStatus>,
     },
-    /// The installation of the models moved on (JAR-37): a model started,
+    /// The installation of the models moved on: a model started,
     /// progressed, ended or failed, or the whole was paused or resumed.
     /// Progress is sent at most once per second, each state change at once;
     /// the last one is kept for `status`.
@@ -320,7 +320,7 @@ pub enum Event {
         /// The installation, whole.
         install: ModelInstall,
     },
-    /// A plugin shows a popup (JAR-169, ADR-0067): a surface it declares in
+    /// A plugin shows a popup (ADR-0067): a surface it declares in
     /// `[[front.popups]]`, its data checked by the core. It stays open until
     /// `popup.closed`.
     #[serde(rename = "popup.shown")]

@@ -50,7 +50,7 @@ impl LaunchFailure {
 /// `reason`, followed by the last error line of llama-server when there is
 /// one. Only for the `down` state, never for a log (ADR-0013).
 pub(super) fn down_reason(reason: &str, last_error_line: Option<&str>) -> String {
-    // A missing or old NVIDIA driver is said in words (JAR-252): the status
+    // A missing or old NVIDIA driver is said in words: the status
     // is in `reason`, and the sentence holds none of the line.
     let hint = driver_hint(reason, last_error_line);
     let reason = match last_error_line {
@@ -84,7 +84,7 @@ pub(super) async fn launch_until_ready(
     // The model files' stats and the port's bind are blocking: on a slow
     // network share they would freeze a worker of the runtime, at each launch
     // and each restart. They run on the blocking pool, and `stop` cuts the
-    // wait (JAR-120, JAR-243).
+    // wait.
     let checking = tokio::task::spawn_blocking({
         let profile = profile.clone();
         let program = inner.config.binary.clone();

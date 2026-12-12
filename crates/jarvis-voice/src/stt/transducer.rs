@@ -61,7 +61,7 @@ pub struct StreamingTransducer {
 }
 
 /// A short take transcribed on its own, a chunk per
-/// [`step_short`](SttEngine::step_short) (JAR-126).
+/// [`step_short`](SttEngine::step_short).
 struct ShortTranscription {
     /// The take, for the next try.
     take: Vec<f32>,
@@ -99,7 +99,7 @@ impl StreamingTransducer {
     /// Loads Jarvis's model, [`STT_MODEL_ID`] in `models_dir`, with the
     /// settings of the bench ([`TransducerSettings::NEMOTRON`]). Blocks
     /// while the model loads: 17.5 s on the reference machine under the
-    /// load of other builds (JAR-96).
+    /// load of other builds.
     ///
     /// Call it on the listening thread, which reads the microphone
     /// ([`AudioCapture::read`](crate::AudioCapture::read) resamples there),
@@ -119,7 +119,7 @@ impl StreamingTransducer {
     ///
     /// No warm-up follows: 3 s of silence decoded after loading gained 0.06
     /// to 0.1 s on the first partial text at rest, and nothing on the
-    /// sentence, for 3.3 s of processor time at each load (JAR-96).
+    /// sentence, for 3.3 s of processor time at each load.
     ///
     /// # Errors
     ///
@@ -309,7 +309,7 @@ impl SttEngine for StreamingTransducer {
             return Ok(ShortStep::Done(None));
         };
         // One chunk at most: the listening thread decodes one of the
-        // stream's at the same pace (JAR-126). The text is read in the step
+        // stream's at the same pace. The text is read in the step
         // that decodes the last one.
         if self.recognizer.is_ready(&short.stream) {
             self.recognizer.decode(&short.stream);

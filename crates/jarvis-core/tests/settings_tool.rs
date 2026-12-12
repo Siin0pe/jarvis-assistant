@@ -1,4 +1,4 @@
-//! The model's `settings.get` and `settings.set` (JAR-192), over the real
+//! The model's `settings.get` and `settings.set`, over the real
 //! agent loop, permission gate and orchestrator: a direct change, a card
 //! each time for privacy, online data, listening and stopping, a ceiling on
 //! the delays the model asks for, and the permissions never, even when a
@@ -342,8 +342,7 @@ async fn always_covers_one_setting_not_the_whole_tool() {
     assert_eq!(rules[0].pattern.as_deref(), Some("theme"));
 }
 
-/// What can keep the microphone listening, or take the way to stop Jarvis
-/// (JAR-200).
+/// What can keep the microphone listening, or take the way to stop Jarvis.
 const LISTENING: [(&str, &str); 5] = [
     ("idleTimeoutMs", "80000"),
     ("followUpMs", "200000"),

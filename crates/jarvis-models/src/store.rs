@@ -1,4 +1,4 @@
-//! The models the application installs itself (JAR-37), behind the core's
+//! The models the application installs itself, behind the core's
 //! [`ModelStore`] port: those of the manifest with an `app` part, in the
 //! models folder (`<data>/models/`).
 
@@ -23,7 +23,7 @@ pub struct ModelsFolder {
     manifest: Arc<Manifest>,
     dest: PathBuf,
     timeouts: Timeouts,
-    /// The system's when `None` (JAR-253).
+    /// The system's when `None`.
     free_space: Option<FreeSpace>,
 }
 
@@ -38,7 +38,7 @@ impl std::fmt::Debug for ModelsFolder {
 impl ModelsFolder {
     /// The models of `manifest` that have an `app` part, in `dest`,
     /// downloaded with the default [`Timeouts`] (30 s to connect, 60 s
-    /// without a byte, JAR-82).
+    /// without a byte).
     #[must_use]
     pub fn new(manifest: Manifest, dest: impl Into<PathBuf>) -> Self {
         Self {
@@ -50,7 +50,7 @@ impl ModelsFolder {
     }
 
     /// The same, the disk's free space read through `free_space` instead of
-    /// the system (a test with a full disk, JAR-253).
+    /// the system (a test with a full disk).
     #[must_use]
     pub fn with_free_space(self, free_space: FreeSpace) -> Self {
         Self {

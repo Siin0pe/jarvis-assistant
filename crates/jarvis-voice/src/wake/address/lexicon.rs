@@ -2,7 +2,7 @@
 //! together, case folded and without accents (`crate::words::fold`).
 //!
 //! The two languages share one list each: a transcript's language comes
-//! from the recognizer, which can be wrong on a short phrase (JAR-98), and
+//! from the recognizer, which can be wrong on a short phrase, and
 //! no word of one list changes meaning in the other at the place the rule
 //! reads it. The French lists were written against Nemotron's transcripts
 //! on the reference machine; the English lists follow the same roles.

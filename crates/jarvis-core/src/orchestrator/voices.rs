@@ -1,4 +1,4 @@
-//! The settings' voices (JAR-171): `voice.list`, the voices `models.lock`
+//! The settings' voices: `voice.list`, the voices `models.lock`
 //! lists as the voice chain reads them, and `voice.test`, a short sentence
 //! said with the voice chosen for a language.
 //!
@@ -43,7 +43,7 @@ impl Orchestrator {
             return self.refuse(Refusal::StillAnswering);
         }
         // Its own id, marked as a test's: the core tells its speech from an
-        // answer's by that id alone, however many tests are queued (JAR-225).
+        // answer's by that id alone, however many tests are queued.
         let speech_id = test_speech_id();
         let spoken = self
             .voice

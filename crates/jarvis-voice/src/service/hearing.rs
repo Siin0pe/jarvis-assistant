@@ -1,4 +1,4 @@
-//! What the listening thread makes of an utterance (JAR-111): the
+//! What the listening thread makes of an utterance: the
 //! recognizer's text, judged by the [`EchoFilter`], becomes `voice.final`
 //! and, while Jarvis speaks, `voice.bargein`.
 //!
@@ -78,7 +78,7 @@ pub(super) struct Hearing {
     barged: bool,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
-    /// What the endpointer was last told for the short answers (JAR-98):
+    /// What the endpointer was last told for the short answers:
     /// none at first, as the endpointer starts.
     short_answers: Option<JarvisVoice>,
     /// The audio read back from the history at a speech start.
@@ -242,7 +242,7 @@ impl Hearing {
                 Some(SpeechEvent::End { at }) => end.saturating_sub(*at),
                 _ => self.quiet + read.samples.len() as u64,
             };
-            // A short take decodes a chunk per block (JAR-126): it may end
+            // A short take decodes a chunk per block: it may end
             // long after the silence that would end any utterance.
             if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
                 self.drop_utterance();
@@ -316,7 +316,7 @@ impl Hearing {
         }
     }
 
-    /// Short answers said alone are recovered (JAR-98): « stop » while
+    /// Short answers said alone are recovered: « stop » while
     /// Jarvis's voice sounds, « oui », « non » and « stop » once it has
     /// finished, while a transcript is a request.
     fn short_answers(&mut self, requests: bool) {

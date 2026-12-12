@@ -85,7 +85,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, message: &str) -> ToolResult {
     }
 }
 
-/// The result of a call that never ran, refused for `reason` (JAR-172).
+/// The result of a call that never ran, refused for `reason`.
 pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
     ToolResult {
         outcome: ToolOutcome::Refused,

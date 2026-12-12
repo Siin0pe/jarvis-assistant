@@ -8,9 +8,9 @@
 //! §3.13): two names match when `NFD(casefold(NFD(name)))` is the same.
 //! Windows and macOS ignore case, and a resolver may keep the case it was
 //! given for a path to create (`soft-canonicalize` does for
-//! `C:\WINDOWS\new.txt`, JAR-8): comparing case-sensitively let `.SSH`
+//! `C:\WINDOWS\new.txt`): a case-sensitive comparison would let `.SSH`
 //! escape `.ssh`. macOS also takes an accent written as one character or as
-//! a letter and a combining mark for the same name (JAR-122). On a system
+//! a letter and a combining mark for the same name. On a system
 //! that tells them apart, this protects a little more, never less.
 
 use std::path::Path;

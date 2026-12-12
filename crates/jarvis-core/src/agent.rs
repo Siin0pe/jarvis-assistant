@@ -38,7 +38,7 @@ pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Ver
 /// Guards (spec §6.2): 12 tool steps at most, then the model says what it
 /// did and what is left, without tools; 30 s per tool call; an answer cut by
 /// the model's length limit keeps its text, is said incomplete and runs none
-/// of its tool calls (JAR-204); one new try per turn after a malformed call
+/// of its tool calls; one new try per turn after a malformed call
 /// (unknown tool, arguments that are not a JSON object), then the turn
 /// fails; the calls of one answer are reviewed together and run in order.
 /// Cancelling stops the model request, the gate and the running tool, and
@@ -76,7 +76,7 @@ impl AgentLoop {
     }
 
     /// The same loop, giving the model `settings.get` and `settings.set`
-    /// once `link` is bound to what answers them (JAR-192).
+    /// once `link` is bound to what answers them.
     #[must_use]
     pub fn with_settings_tools(mut self, link: SettingsLink) -> Self {
         self.parts.settings = link;
@@ -93,7 +93,7 @@ impl AgentLoop {
     }
 
     /// The same loop, giving the model `memory.remember` once `link` is
-    /// bound to what keeps the preference (JAR-177).
+    /// bound to what keeps the preference.
     #[must_use]
     pub fn with_memory_tool(mut self, link: MemoryLink) -> Self {
         self.parts.memory_tool = link;
@@ -101,7 +101,7 @@ impl AgentLoop {
     }
 
     /// The same loop, giving the model `plugins.enable` once `link` is bound
-    /// to a host that has plugins (JAR-176).
+    /// to a host that has plugins.
     #[must_use]
     pub fn with_plugins_tool(mut self, link: PluginLink) -> Self {
         self.parts.plugins_tool = link;

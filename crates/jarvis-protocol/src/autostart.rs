@@ -1,4 +1,4 @@
-//! Whether Jarvis starts with the computer (JAR-189).
+//! Whether Jarvis starts with the computer.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

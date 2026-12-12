@@ -1,4 +1,4 @@
-//! Linux's graphics card reading (JAR-166): NVIDIA through NVML when its
+//! Linux's graphics card reading: NVIDIA through NVML when its
 //! driver is loaded, AMD's counters under `/sys/class/drm` otherwise.
 //!
 //! Another vendor's card, or a machine without one, gives `None`: the
@@ -61,7 +61,7 @@ impl GpuProbe for Probe {
     }
 
     /// The CUDA build runs on an NVIDIA card alone: AMD's counters are for
-    /// the telemetry, not a tier (JAR-262).
+    /// the telemetry, not a tier.
     async fn card(&self) -> Option<NvidiaCard> {
         match &self.nvml {
             Some(nvml) => nvml.card().await,

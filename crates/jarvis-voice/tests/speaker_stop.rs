@@ -1,4 +1,4 @@
-//! Stopping the sentence queue (`tts.stop`, JAR-101): the sound stops
+//! Stopping the sentence queue (`tts.stop`): the sound stops
 //! within 100 ms (§6.1), the queue is emptied, and a sentence that comes
 //! after the stop is spoken only if its turn started after it (EF-05).
 
@@ -63,7 +63,7 @@ fn stop_cuts_the_sound_within_100_ms_and_nothing_plays_after() {
 }
 
 /// The core ends its turn after its last sentence, then the user speaks
-/// over it (JAR-111): the stop still cuts the sentence playing.
+/// over it: the stop still cuts the sentence playing.
 #[test]
 fn stop_cuts_a_turn_already_ended_by_the_core() {
     let (speaker, log, woken) = speaker(0);
@@ -82,8 +82,8 @@ fn stop_cuts_a_turn_already_ended_by_the_core() {
     assert!(delay < STOP_BUDGET, "the sound stopped after {delay:?}");
 }
 
-/// The race of JAR-16: a sentence of the stopped turn that reaches the queue
-/// just after the stop (the core had started sending it) is never heard; the
+/// A sentence of the stopped turn that reaches the queue just after the
+/// stop (the core has started sending it) is never heard; the
 /// next turn's sentences are.
 #[test]
 fn a_sentence_of_a_stopped_turn_is_dropped_but_a_new_turn_speaks() {

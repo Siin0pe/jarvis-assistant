@@ -87,7 +87,7 @@ async fn a_turn_publishes_its_events_and_speaks_its_sentences() {
 #[tokio::test]
 async fn the_time_and_the_system_come_from_the_application() {
     // The clock of the tests is stopped at NOW_MS; the configuration says
-    // `freebsd` (JAR-61: the core reads neither the clock nor the system).
+    // `freebsd`: the core reads neither the clock nor the system.
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
     let turn_id = s.orchestrator.submit(ask("quelle heure est-il ?")).await;
     until_ended(&mut s.events, &turn_id).await;

@@ -1,6 +1,6 @@
 //! The global shortcuts (EF-01, EF-26, EF-27): the keys of each one, kept
 //! in [`CoreSettings`](crate::CoreSettings), and whether the system gave
-//! them to Jarvis (JAR-109).
+//! them to Jarvis.
 
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use ts_rs::TS;
 )]
 #[serde(rename_all = "snake_case")]
 // `as_str()`: its name on the wire and in `config.toml`, read from the serde
-// attributes (JAR-312).
+// attributes.
 #[wire_name(get = "as_str")]
 #[ts(export)]
 pub enum ShortcutAction {

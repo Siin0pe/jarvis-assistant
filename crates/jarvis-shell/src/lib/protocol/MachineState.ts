@@ -4,7 +4,7 @@ import type { NvidiaCard } from "./NvidiaCard";
 
 /**
  * What the core found of the machine, for the journey's « The machine »
- * step (JAR-262). The core decides it; the HUD only draws it.
+ * step. The core decides it; the HUD only draws it.
  */
 export type MachineState = { 
 /**

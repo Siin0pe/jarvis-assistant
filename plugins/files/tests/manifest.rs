@@ -1,5 +1,5 @@
 //! The manifest is what the permission gate reads: a mistake here opens a
-//! guarded folder (ADR-0028, ADR-0054, JAR-213).
+//! guarded folder (ADR-0028, ADR-0054).
 
 use jarvis_protocol::{PermissionReason, PluginManifest};
 

@@ -1,4 +1,4 @@
-//! What the permission gate tests share (JAR-8): a resolver and a store
+//! What the permission gate tests share: a resolver and a store
 //! that stand in for the file system, the settings, and the agent loop with
 //! the gate and fake tools.
 

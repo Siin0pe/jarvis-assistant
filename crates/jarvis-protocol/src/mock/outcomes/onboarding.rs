@@ -1,5 +1,5 @@
-//! The journey's demo state (JAR-261 to JAR-265): the model step on the
-//! card of the first beta, with the catalogue the model step lists.
+//! The journey's demo state: the model step on a 16 GB RTX 5080, with
+//! the catalogue the model step lists.
 
 use crate::command::CommandOutcome;
 use crate::ids::ModelProfileId;
@@ -24,8 +24,8 @@ pub fn onboarding_restarted() -> CommandOutcome {
 }
 
 /// `onboarding.get`, `.go`, and `.finish`: the journey open on
-/// the model step, as the first launch shows it (JAR-261), the machine read
-/// (JAR-262) on the card of the first beta.
+/// the model step, as the first launch shows it, the machine read on a
+/// 16 GB RTX 5080.
 #[must_use]
 pub fn onboarding() -> CommandOutcome {
     CommandOutcome::Onboarding {
@@ -98,7 +98,7 @@ pub fn onboarding() -> CommandOutcome {
     }
 }
 
-/// One model of the demo's catalogue (JAR-265).
+/// One model of the demo's catalogue.
 fn demo_model(
     profile: &str,
     name: &str,

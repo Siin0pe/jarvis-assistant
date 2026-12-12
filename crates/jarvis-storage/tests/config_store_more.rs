@@ -1,4 +1,4 @@
-//! More `ConfigStore` records (JAR-212): a record in a file that does not
+//! More `ConfigStore` records: a record in a file that does not
 //! exist yet, a file the start would refuse, and the keys a record leaves
 //! alone.
 

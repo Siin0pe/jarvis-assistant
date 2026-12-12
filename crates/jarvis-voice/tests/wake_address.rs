@@ -1,4 +1,4 @@
-//! The call rule on sentences (JAR-95): calls, mentions and doubts, in
+//! The call rule on sentences: calls, mentions and doubts, in
 //! French and English, written as a recognizer writes them (punctuated,
 //! capitalized, the name in its spellings). Someone who speaks of Jarvis in
 //! the room opens no turn (EF-25).
@@ -235,7 +235,7 @@ fn a_name_inside_a_sentence_without_commas_is_a_doubt() {
 #[test]
 fn a_text_without_the_name_is_a_doubt() {
     check(&[
-        // What the wake word must learn to ignore (JAR-89's close words).
+        // What the wake word must learn to ignore (the close words of the wake word data).
         ("J'arrive !", Addressing::Doubt),
         ("J'arrive, attends.", Addressing::Doubt),
         ("We sailed to Jervis Bay.", Addressing::Doubt),

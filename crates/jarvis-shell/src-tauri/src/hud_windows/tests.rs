@@ -186,7 +186,7 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         rejected: Vec::new(),
     };
     assert!(may_send(ORB_WINDOW, &decide));
-    // The orb's menu (JAR-188): its screens, its listening items, the voice.
+    // The orb's menu: its screens, its listening items, the voice.
     for command in [
         Command::HudShow {
             screen: jarvis_protocol::HudScreen::Fullscreen,
@@ -276,7 +276,7 @@ fn a_page_that_refused_its_state_is_told_again_at_the_next_look() {
     presence.set(ORB_WINDOW, true);
 
     // The hidden orb's page refuses its first tell (the startup case of
-    // `tauri.conf.json`'s `visible: false`, JAR-243).
+    // `tauri.conf.json`'s `visible: false`).
     look(ORB_WINDOW, &orb, &presence);
     assert_eq!(orb.tells.get(), 1);
     assert_eq!(orb.page.get(), None);

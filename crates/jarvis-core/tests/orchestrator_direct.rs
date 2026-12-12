@@ -1,4 +1,4 @@
-//! The direct commands said aloud, run by the orchestrator (JAR-114), with
+//! The direct commands said aloud, run by the orchestrator, with
 //! the mock voice and a scripted or driven engine: « répète » reads the last
 //! answer again without the model, « plus court » asks the model for a
 //! shorter one, « oui » and « non » answer the running turn's card, and a
@@ -96,7 +96,7 @@ async fn a_repeated_answer_ends_its_own_speech() {
     eventually(|| s.voice.spoken().len() == 2).await;
     let repeat_id = s.voice.spoken()[1].0.clone();
     assert_ne!(repeat_id, turn_id, "its own id, not the answer's");
-    // JAR-276: without this end the voice never sends `tts.ended`, so
+    // Without this end the voice never sends `tts.ended`, so
     // `speech.state` stays on and the automatic pause stays held.
     eventually(|| s.voice.ended().contains(&repeat_id)).await;
 }
@@ -323,7 +323,7 @@ async fn typed(orchestrator: &Orchestrator, text: &str) -> CommandOutcome {
 
 #[tokio::test]
 async fn a_typed_oui_or_non_answers_the_open_card_instead_of_starting_a_turn() {
-    // JAR-141: the protocol's `turn.submit` answers an open card with « oui »
+    // The protocol's `turn.submit` answers an open card with « oui »
     // or « non » (reply `accepted`), as when said aloud.
     let (orchestrator, mut events, _voice, engine, cards) = driven();
     for (word, decision) in [

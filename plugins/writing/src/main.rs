@@ -1,4 +1,4 @@
-//! `jarvis-writing`, the writing plugin's MCP server on stdio (JAR-32).
+//! `jarvis-writing`, the writing plugin's MCP server on stdio.
 
 use std::process::ExitCode;
 

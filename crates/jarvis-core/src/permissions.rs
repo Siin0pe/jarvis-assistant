@@ -332,7 +332,7 @@ impl PermissionGate {
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
             // access is taken off the list in the settings (ADR-0028). A
-            // sensitive setting is asked each time too (JAR-192).
+            // sensitive setting is asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {
@@ -401,8 +401,8 @@ impl PlanGate for PermissionGate {
                 }),
             }
         }
-        // A step that follows text from outside asks a card (ADR-0030,
-        // JAR-177, JAR-176): the model may be carrying out that text.
+        // A step that follows text from outside asks a card (ADR-0030): the
+        // model may be carrying out that text.
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
         settings_card::word(&mut planned, facts);
         let announced = planned

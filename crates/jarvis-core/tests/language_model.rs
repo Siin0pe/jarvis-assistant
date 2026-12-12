@@ -1,4 +1,4 @@
-//! The language model installed at first start (JAR-253, ADR-0071): when it
+//! The language model installed at first start (ADR-0071): when it
 //! goes from downloading to ready, the profile that names it starts the
 //! model server again; one that was already installed, another profile's
 //! model, a voice or a half-installed pair of model and projector start
@@ -266,7 +266,7 @@ async fn a_profile_with_no_id_lists_no_language_model() {
 }
 
 /// A selection the test turns on, as the journey does by leaving its model
-/// step (JAR-261).
+/// step.
 struct Switch(std::sync::atomic::AtomicBool, ModelProfile);
 
 impl jarvis_core::LanguageSelection for Switch {

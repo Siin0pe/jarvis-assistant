@@ -1,5 +1,5 @@
 //! What the agent loop needs from the core's other parts: the tools
-//! (implemented by JAR-7) and the permission gate (implemented by JAR-8).
+//! (implemented by the plugin host) and the permission gate.
 //! The model comes through `jarvis_protocol::ChatModel`, shared with the
 //! model crate. Each is a trait, so the loop is tested with doubles and the
 //! real parts plug in without changing it.
@@ -24,7 +24,7 @@ pub struct RegisteredTool {
     pub spec: ToolSpec,
 }
 
-/// Runs the plugins' tools (JAR-7: MCP servers through `rmcp`).
+/// Runs the plugins' tools (MCP servers through `rmcp`).
 #[async_trait]
 pub trait ToolExecutor: Send + Sync {
     /// The tools of the enabled plugins.
@@ -87,11 +87,11 @@ pub struct PlanFacts<'a> {
     /// come from that text (ADR-0030).
     pub untrusted_sources: &'a [String],
     /// For each `settings.set` of the plan, the value in use of its setting,
-    /// which the card shows next to the new one (JAR-214).
+    /// which the card shows next to the new one.
     pub settings_now: &'a HashMap<ToolCallId, Value>,
 }
 
-/// The permission gate (JAR-8, ADR-0007, ADR-0010).
+/// The permission gate (ADR-0007, ADR-0010).
 #[async_trait]
 pub trait PlanGate: Send + Sync {
     /// Reviews the tool calls of one model answer together, as one plan:

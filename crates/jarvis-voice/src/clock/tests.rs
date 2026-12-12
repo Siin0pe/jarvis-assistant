@@ -1,4 +1,4 @@
-//! The stepped clock and the system clock's wake (JAR-129, ADR-0068).
+//! The stepped clock and the system clock's wake (ADR-0068).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -118,7 +118,7 @@ fn a_system_clock_sleeps_at_least_its_duration_and_a_wake_cuts_it_short() {
 }
 
 /// A test that steps several threads waits for them to register before it
-/// moves time (`SteppedClock::wait_for_workers`, JAR-129).
+/// moves time (`SteppedClock::wait_for_workers`).
 #[test]
 fn a_step_waits_for_the_workers_a_test_expects() {
     let clock = Arc::new(SteppedClock::new());
@@ -139,7 +139,7 @@ fn a_step_waits_for_the_workers_a_test_expects() {
 }
 
 /// A thread behind `Arc<dyn Clock>` can register too: the speaker and the
-/// bench's devices hold the port, not the concrete clock (JAR-129).
+/// bench's devices hold the port, not the concrete clock.
 #[test]
 fn a_clock_behind_its_port_registers_a_worker() {
     let clock = Arc::new(SteppedClock::new());

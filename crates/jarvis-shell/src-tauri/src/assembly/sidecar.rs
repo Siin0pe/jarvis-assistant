@@ -1,4 +1,4 @@
-//! Where the llama-server program is (ADR-0022 point 4, JAR-252).
+//! Where the llama-server program is (ADR-0022 point 4).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

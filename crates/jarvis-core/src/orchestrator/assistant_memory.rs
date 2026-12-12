@@ -1,4 +1,4 @@
-//! The orchestrator answers the model's `memory.remember` (JAR-177): it
+//! The orchestrator answers the model's `memory.remember`: it
 //! keeps the preference through the [`Memory`](crate::memory::Memory)
 //! service, then says in a notice what was remembered and how to forget it.
 //! The turn's own flow and the permission gate's checks are elsewhere: this

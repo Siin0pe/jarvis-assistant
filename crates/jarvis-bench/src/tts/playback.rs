@@ -61,7 +61,7 @@ pub(crate) struct Timed {
     pub(crate) log: SharedLog,
     pub(crate) heard: mpsc::Sender<Heard>,
     /// The clock its synthesis time is measured on: the system's in the
-    /// bench, a stepped one in a test (JAR-129).
+    /// bench, a stepped one in a test.
     pub(crate) clock: Arc<dyn Clock>,
 }
 

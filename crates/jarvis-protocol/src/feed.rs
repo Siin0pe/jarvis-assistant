@@ -1,4 +1,4 @@
-//! The HUD's event feed (JAR-137): what the shell sends the webview over
+//! The HUD's event feed: what the shell sends the webview over
 //! the channel the HUD opens. The first message is a [`Feed::Snapshot`] of
 //! the core; then come the bus's events, in `seq` order, in batches. A feed
 //! that fell more than the bus keeps behind (1,024 events, ADR-0027) gets a

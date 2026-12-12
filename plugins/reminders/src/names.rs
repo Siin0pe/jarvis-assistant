@@ -1,5 +1,5 @@
 //! The tools' names, shared by the MCP face, the manifest's order and the
-//! notice's buttons: each written once, in the enum (JAR-312).
+//! notice's buttons: each written once, in the enum.
 
 use jarvis_protocol_derive::WireName;
 use serde::Deserialize;

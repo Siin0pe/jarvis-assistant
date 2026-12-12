@@ -3,7 +3,7 @@
 //! with [`rmcp`], the official Rust MCP SDK.
 //!
 //! [`StdioLauncher`] implements the [`McpLauncher`] port of
-//! `jarvis-protocol`; the core's tool registry (JAR-7) drives it. The server
+//! `jarvis-protocol`; the core's tool registry drives it. The server
 //! dies with Jarvis, with every process it starts (`jarvis-process`).
 //!
 //! # Example

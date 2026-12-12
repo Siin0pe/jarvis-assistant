@@ -1,6 +1,6 @@
 //! `#[derive(WireName)]`: an enum's variant names as serde writes them, read
-//! from the enum's own `#[serde]` attributes, so a name lives in one place
-//! (JAR-312). No crate does it: `serde_variant` serializes the value and
+//! from the enum's own `#[serde]` attributes, so a name lives in one place.
+//! No crate does it: `serde_variant` serializes the value and
 //! fails on an internally tagged enum, which serde writes as a struct
 //! (`serialize_struct`), and `strum` or `enuminfo` read attributes of their
 //! own, a second copy of each name.

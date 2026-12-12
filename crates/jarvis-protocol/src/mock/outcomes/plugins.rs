@@ -1,6 +1,6 @@
 //! `plugin.list`'s scripted answer: the first built-in plugins of spec §6.4,
-//! as the settings' « Fonctions » mockup shows them (JAR-154), and the full
-//! screen's function chips (JAR-145).
+//! as the settings' « Fonctions » mockup shows them, and the full
+//! screen's function chips.
 
 use crate::command::CommandOutcome;
 use crate::ids::PluginId;

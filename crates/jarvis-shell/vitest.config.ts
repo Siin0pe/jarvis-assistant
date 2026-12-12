@@ -1,4 +1,4 @@
-// Front tests (JAR-133, JAR-135): the store, the demo replay and the
+// Front tests: the store, the demo replay and the
 // components, run by `npm test`. Apart from `vite.config.ts`, so `npm run
 // dev` and `npm run build` never load vitest. Components mount in happy-dom
 // (a test file asks for it with `// @vitest-environment happy-dom`), with

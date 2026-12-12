@@ -1,8 +1,8 @@
 //! Voices that run through sherpa-onnx's offline TTS, behind the queue's
-//! [`TtsEngine`]: the bench's own adapter. The one Jarvis ships, with its
-//! warm-up and its voices, is JAR-99.
+//! [`TtsEngine`]: the bench's own adapter, apart from the one Jarvis ships
+//! with its warm-up and its voices.
 //!
-//! None of these voices needs a phonemizer (JAR-86: no GPL phonemizer):
+//! None of these voices needs a phonemizer (no GPL phonemizer):
 //!
 //! - Kyutai's Pocket TTS reads text through a `SentencePiece` vocabulary and
 //!   speaks with the voice of a short reference recording.
@@ -12,7 +12,7 @@
 //!   a pronunciation lexicon (`lexicon.txt`), never from espeak-ng.
 //! - A Kokoro voice reads phonemes from Misaki's pronunciation lexicon
 //!   (`lexicon-us-en.txt`): sherpa-onnx 2.0.3 skips a word it does not
-//!   find there, with no phonemizer behind it (JAR-123).
+//!   find there, with no phonemizer behind it.
 
 mod models;
 mod settings;

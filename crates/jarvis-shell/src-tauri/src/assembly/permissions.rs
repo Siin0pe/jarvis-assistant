@@ -1,5 +1,5 @@
 //! The permission gate, read from `permissions.toml` or, before it exists,
-//! from the spec's defaults (JAR-8, ADR-0024), guarding Jarvis's data and
+//! from the spec's defaults (ADR-0024), guarding Jarvis's data and
 //! installation folders (ADR-0077).
 
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// The permission gate, on `permissions.toml` or, before it exists, the
 /// spec's defaults: confirmations for the sensitive actions, this system's
-/// protected folders (JAR-8, ADR-0024). The data folder and the
+/// protected folders (ADR-0024). The data folder and the
 /// installation's folders, `exe_dir` the folder of Jarvis's executable, are
 /// refused whatever they say (ADR-0077).
 pub(super) fn permission_gate(

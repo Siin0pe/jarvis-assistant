@@ -1,4 +1,4 @@
-//! Tells a window's page whether its window is seen (JAR-196). Microsoft
+//! Tells a window's page whether its window is seen. Microsoft
 //! documents that `WebView2` « does not get window messages when the top
 //! window is minimized or restored » and asks the host to set
 //! `ICoreWebView2Controller::IsVisible` itself; wry 0.58.2 does not
@@ -19,7 +19,7 @@ pub(crate) const FILLS_AT_START: bool = false;
 ///
 /// `with_webview` runs its closure on the main thread: called from that
 /// thread, where the shell looks at its windows, it has run before this
-/// returns, so a refusal is known here (JAR-243). Called from another thread,
+/// returns, so a refusal is known here. Called from another thread,
 /// it is queued and its outcome cannot be known yet.
 ///
 /// # Errors

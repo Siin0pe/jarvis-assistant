@@ -1,4 +1,4 @@
-//! Jarvis's installation folder (JAR-296, ADR-0077): its programs and the
+//! Jarvis's installation folder (ADR-0077): its programs and the
 //! plugins' manifests read at the next start are refused like the data
 //! folder, with no question, whatever the mode and the rules say, and so is
 //! a change to a folder that holds it. The unit tests of `Folders::place`

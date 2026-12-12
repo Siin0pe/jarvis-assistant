@@ -1,11 +1,11 @@
-//! `jarvis-websearch`, the web search plugin of Jarvis (JAR-24): searches
+//! `jarvis-websearch`, the web search plugin of Jarvis: searches
 //! `DuckDuckGo` and reads a page, with no server to host and no API key.
 //!
 //! Its MCP server is started by the plugin host as a child process
 //! ([ADR-0004](../../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
 //! The two tools are `websearch.search` and `websearch.read`; a page read is
 //! returned as an MCP `resource_link` besides the text the model reads, so
-//! the HUD can show it as a source (JAR-170). Their output comes from outside
+//! the HUD can show it as a source. Their output comes from outside
 //! and the manifest says so (`untrustedOutput`, [ADR-0030]).
 //!
 //! Every request has the 30 s a tool gets (spec §6.2); a page is read up to

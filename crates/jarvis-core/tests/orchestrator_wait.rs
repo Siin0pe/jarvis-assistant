@@ -1,4 +1,4 @@
-//! The wait announcement of a slow turn (JAR-115), on tokio's paused clock:
+//! The wait announcement of a slow turn, on tokio's paused clock:
 //! `turn.working` at 1.5 s without text or at a tool call, one spoken notice
 //! at 6 s, nothing when the answer comes quickly, and no timer left once the
 //! turn ends, is interrupted or « stop » is said.

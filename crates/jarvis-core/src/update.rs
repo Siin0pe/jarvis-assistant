@@ -1,4 +1,4 @@
-//! The update of Jarvis (spec §6.8, EF-17; JAR-36, ADR-0066): at start, then
+//! The update of Jarvis (spec §6.8, EF-17, ADR-0066): at start, then
 //! every [`CHECK_EVERY`] while `autoUpdateCheck` is on, the [`Updater`] is
 //! asked for a newer version, which downloads in the background and is
 //! verified. It is installed when Jarvis quits, or at once when the user asks
@@ -164,7 +164,7 @@ impl UpdateManager {
     /// Shows the notes of the version just installed, if this start follows
     /// an update, then checks now and every [`CHECK_EVERY`] while the
     /// setting is on. Returns once the notes are read (on the blocking pool,
-    /// out of every lock, JAR-312); the checks run on their own task.
+    /// out of every lock); the checks run on their own task.
     pub async fn start(&self) {
         if self.periodic.lock().is_some() {
             return;
@@ -227,7 +227,7 @@ impl Shared {
     }
 
     /// `installed`, once, when the notes kept belong to the running version.
-    /// The file is read on the blocking pool, out of every lock (JAR-312).
+    /// The file is read on the blocking pool, out of every lock.
     async fn announce_installed(&self) {
         let version = self.ports.updater.current_version();
         let notes = Arc::clone(&self.ports.notes);

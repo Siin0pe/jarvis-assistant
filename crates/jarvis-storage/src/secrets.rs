@@ -69,8 +69,7 @@ impl Secrets {
     /// There is no file fallback. On Linux, the store connects to the
     /// Secret Service here, so a system without a session bus or a daemon
     /// fails now rather than keeping secrets somewhere less safe; a bus
-    /// that accepts the connection but never answers fails it after 5 s
-    /// (JAR-63). On macOS,
+    /// that accepts the connection but never answers fails it after 5 s. On macOS,
     /// the Keychain is only reached by [`set`](Self::set),
     /// [`get`](Self::get) and [`delete`](Self::delete), which then fail
     /// with the same error.

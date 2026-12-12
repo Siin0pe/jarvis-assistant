@@ -2,7 +2,7 @@
 //! the orchestrator and the real agent loop to a scripted model, the
 //! answer's first sentence reaches the voice, and its first sound
 //! (`tts.started`) is measured from the end of speech `voice.final`
-//! carries, on an injected clock, to the millisecond (JAR-112).
+//! carries, on an injected clock, to the millisecond.
 //!
 //! Each step of the way takes its own time on that clock: the transcript
 //! arrives, the model thinks before its first text, the voice synthesizes
@@ -187,7 +187,7 @@ async fn first_sound(s: &mut Setup, turn_id: &TurnId) {
         speaking.last().unwrap().event,
         Event::SpeechState { speaking: true }
     );
-    // The HUD shows the measure as soon as it is taken (JAR-142).
+    // The HUD shows the measure as soon as it is taken.
     let first_word: Vec<_> = speaking
         .iter()
         .filter(|envelope| matches!(envelope.event, Event::TurnFirstWord { .. }))

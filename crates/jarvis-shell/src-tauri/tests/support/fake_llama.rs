@@ -1,4 +1,4 @@
-//! A fake llama-server for the shell's tests (JAR-62, JAR-141): it answers
+//! A fake llama-server for the shell's tests: it answers
 //! `/health`, and streams on `/v1/chat/completions` an answer chosen from
 //! the request, as an OpenAI-compatible server does.
 //!
@@ -75,7 +75,7 @@ impl Launcher for FakeLlama {
         let answer = self.answer;
         let server = tokio::spawn(async move {
             // The connections belong to this task: aborting it drops them,
-            // and the port with them (JAR-263).
+            // and the port with them.
             let mut connections = JoinSet::new();
             while let Ok((stream, _)) = listener.accept().await {
                 connections.spawn(serve(stream, loading, answer));
@@ -256,7 +256,7 @@ impl ServerProcess for FakeProcess {
             server.abort();
             // Wait for the task to end: its listener and connections are
             // closed then, and a test starts Jarvis again at once on the
-            // same port (JAR-263).
+            // same port.
             if let Err(error) = server.await {
                 debug_assert!(error.is_cancelled(), "the fake server ended: {error}");
             }

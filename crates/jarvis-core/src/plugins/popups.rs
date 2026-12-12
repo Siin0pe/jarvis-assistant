@@ -1,4 +1,4 @@
-//! A plugin shows a popup (JAR-169, ADR-0067): only a surface it declares in
+//! A plugin shows a popup (ADR-0067): only a surface it declares in
 //! `[[front.popups]]`, only while it runs, and only data that passes the
 //! checks of its surface.
 

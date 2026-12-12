@@ -1,5 +1,5 @@
-//! JAR-224: an exchange and the automatic pause are applied one at a time
-//! (the listening timers, JAR-107), on tokio's paused clock.
+//! An exchange and the automatic pause are applied one at a time
+//! (the listening timers), on tokio's paused clock.
 
 #[path = "support/time.rs"]
 mod time;
@@ -68,7 +68,7 @@ impl VoiceLink for HeldPauseVoice {
     }
 }
 
-/// JAR-224: an exchange that comes while the automatic pause is being
+/// An exchange that comes while the automatic pause is being
 /// applied waits for it, instead of arming a follow-up window that the
 /// pause's own `timers.clear` then drops.
 #[tokio::test(start_paused = true)]

@@ -59,7 +59,7 @@ pub enum Lang {
     En,
 }
 
-/// A voice of speech synthesis Jarvis knows (`voice.list`, JAR-171): a
+/// A voice of speech synthesis Jarvis knows (`voice.list`): a
 /// model of `models.lock` with a `[models.voice]` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

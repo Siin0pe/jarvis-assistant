@@ -1,6 +1,6 @@
 //! A step that follows text from outside (ADR-0030): the model may have been
-//! steered by that text. `memory.remember` (JAR-177) and `plugins.enable`
-//! (JAR-176) then ask a card, never run direct, and the answer counts once:
+//! steered by that text. `memory.remember` and `plugins.enable`
+//! then ask a card, never run direct, and the answer counts once:
 //! the plan already names the sources, and a lasting rule would keep what
 //! that text may have chosen.
 

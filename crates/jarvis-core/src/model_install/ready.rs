@@ -4,7 +4,7 @@
 use jarvis_protocol::{ModelInstall, ModelItemStatus, ModelPart};
 
 /// What the installer tells when a language model or a vision projector it
-/// installed is ready (JAR-253): the profile that names it starts its
+/// installed is ready: the profile that names it starts its
 /// server again. The core's `ProfileManager` is the one; a test gives a
 /// fake.
 pub trait ModelReady: Send + Sync {

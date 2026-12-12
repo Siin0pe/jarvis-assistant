@@ -1,5 +1,5 @@
 //! Jarvis assembled on the real voice models and a [`Room`], with a fake
-//! llama-server, and a recorder of the bus (JAR-139).
+//! llama-server, and a recorder of the bus.
 //!
 //! Set before running: `JARVIS_TEST_MODELS`, a models folder as
 //! `jarvis-models fetch` fills it (Silero VAD v6, Nemotron, the voices of

@@ -1,6 +1,6 @@
 //! Direct commands: short utterances that the core handles itself instead of
-//! sending them to the model (JAR-113), in French and English, on the word
-//! families decided in JAR-15. Only an utterance that is nothing but the
+//! sending them to the model, in French and English, on fixed word
+//! families. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
 
 use std::sync::LazyLock;
@@ -16,7 +16,7 @@ pub enum DirectCommand {
     CloseFollowUp,
     /// « pause », « arrête de me répondre »: pause listening and keep the
     /// session (EF-26). A request to stop worded otherwise goes to the
-    /// model, which calls `listen.pause` (JAR-297).
+    /// model, which calls `listen.pause`.
     Pause,
     /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
     /// close the session (EF-27).
@@ -30,7 +30,7 @@ pub enum DirectCommand {
     /// « non »: refuse the pending card.
     No,
     /// « nouvelle conversation », « on recommence »: close the session, which
-    /// stays in the history, and go on listening (JAR-191).
+    /// stays in the history, and go on listening.
     NewConversation,
     /// « coupe ta voix », « réponds par écrit »: answer in text only, as
     /// `voice.output` off (EF-14).
@@ -39,7 +39,7 @@ pub enum DirectCommand {
     /// `voice.output` on.
     UnmuteVoice,
     /// « oui, relance-le »: turn on again the plugin whose notice asks for
-    /// it (JAR-176).
+    /// it.
     Relaunch,
 }
 
@@ -79,8 +79,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "never mind",
         ],
     ),
-    // The requests to stop answering of the beta's history (JAR-297), said
-    // alone: any longer wording goes to the model and its `listen.pause`.
+    // The requests to stop answering, said alone:
+    // any longer wording goes to the model and its `listen.pause`.
     (
         DirectCommand::Pause,
         &[

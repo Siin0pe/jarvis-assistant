@@ -1,5 +1,5 @@
 //! The tools' names: each written once, here, and read by the list the
-//! model sees (`tools.rs`) and by the dispatch (JAR-312).
+//! model sees (`tools.rs`) and by the dispatch.
 
 use jarvis_protocol_derive::WireName;
 use serde::Deserialize;

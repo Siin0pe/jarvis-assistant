@@ -16,7 +16,7 @@ pub(crate) type OnPress = Box<dyn Fn() + Send + Sync>;
 pub(crate) type CommandSink = Arc<dyn Fn(Command) + Send + Sync>;
 
 /// Told the new keys of a shortcut once the system accepted them, so that
-/// the core's settings follow (`settings.get`, JAR-149).
+/// the core's settings follow (`settings.get`).
 pub(crate) type KeysChanged = Arc<dyn Fn(ShortcutAction, String) + Send + Sync>;
 
 /// The system's global shortcuts.

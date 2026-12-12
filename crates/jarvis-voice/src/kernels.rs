@@ -1,5 +1,4 @@
-//! Which precision the voice's quantized kernels may use (ADR-0042,
-//! JAR-179).
+//! Which precision the voice's quantized kernels may use (ADR-0042).
 //!
 //! `xn` compiles its int8 kernels in for an AVX build, and those kernels use
 //! AVX2 and FMA instructions (`_mm256_maddubs_epi16`, `_mm256_fmadd_ps`). A
@@ -8,7 +7,7 @@
 //! die on the i5-3470 reference machine, whose first int8 sentence runs an
 //! instruction it has no right to.
 //!
-//! The application is meant to ship twice (JAR-179): the default `x86-64`
+//! The application is meant to ship twice: the default `x86-64`
 //! build, and an `x86-64-v3` build whose int8 kernels are compiled in. The
 //! app picks the second at launch when the processor runs it faster, and the
 //! rule here is the one it uses, kept pure so a test injects the features

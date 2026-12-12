@@ -1,5 +1,5 @@
-//! The language model through the core's port, `ModelsFolder` (JAR-253,
-//! ADR-0071): a manifest with a language model and its vision projector,
+//! The language model through the core's port, `ModelsFolder`
+//! (ADR-0071): a manifest with a language model and its vision projector,
 //! all of them fake (addresses under `example.invalid`, digests of zeros),
 //! lists them as the language and the vision part, and a full disk is
 //! refused with the reason `models.state` shows.

@@ -1,4 +1,4 @@
-//! The catalog of voices (JAR-99): the models of `models.lock` that are
+//! The catalog of voices: the models of `models.lock` that are
 //! voices, each with its language, and the choice of one voice per
 //! language from `CoreSettings.voices`.
 //!
@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn the_bundled_catalog_speaks_pocket_and_keeps_vits_to_choose() {
-        // ADR-0042, JAR-128: Pocket TTS is each language's default voice,
+        // ADR-0042: Pocket TTS is each language's default voice,
         // and VITS CSS10 a French voice to choose.
         let manifest = Manifest::bundled().unwrap();
         let catalog = VoiceCatalog::from_manifest(&manifest, Path::new("/models"));

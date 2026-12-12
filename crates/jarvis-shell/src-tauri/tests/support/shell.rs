@@ -33,7 +33,7 @@ pub(crate) struct Setup {
 
 /// `JARVIS_TEST_VOICE_FR_ID`, a French voice of `models.lock` for the run to
 /// speak with: on a machine where the default voice is far slower than real
-/// time, its synthesis starves the listening the recette measures (JAR-165).
+/// time, its synthesis starves the listening the test measures.
 fn voice_setting() -> String {
     std::env::var("JARVIS_TEST_VOICE_FR_ID").map_or_else(
         |_unset| String::new(),

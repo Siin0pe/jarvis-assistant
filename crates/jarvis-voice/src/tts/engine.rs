@@ -1,4 +1,4 @@
-//! The voice engine behind [`TtsEngine`] (JAR-99): one loaded voice per
+//! The voice engine behind [`TtsEngine`]: one loaded voice per
 //! language, chosen from the [`VoiceCatalog`], warmed up as it loads, and
 //! changed without a restart through its [`VoiceSwitch`].
 //!
@@ -277,7 +277,7 @@ impl VoiceSwitch {
     ) -> Vec<Result<Arc<LoadedVoice>, VoiceSetupError>> {
         std::thread::scope(|scope| {
             // Every thread starts before any is joined: the voices load at
-            // once, and the slowest sets the wait (JAR-129).
+            // once, and the slowest sets the wait.
             #[expect(
                 clippy::needless_collect,
                 reason = "every thread starts before any is joined, so the voices load at once"

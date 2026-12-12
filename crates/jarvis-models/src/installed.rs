@@ -1,6 +1,6 @@
-//! Whether a model is installed, without downloading or hashing anything
-//! (JAR-37): the installer skips such a model, and the settings show a
-//! voice that is not as one to download (`voice.list`, JAR-171). Built
+//! Whether a model is installed, without downloading or hashing anything:
+//! the installer skips such a model, and the settings show a
+//! voice that is not as one to download (`voice.list`). Built
 //! without the `download` feature, so a crate that only reads the manifest
 //! can ask.
 

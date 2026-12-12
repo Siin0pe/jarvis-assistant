@@ -1,4 +1,4 @@
-//! The listening states through the orchestrator (EF-25 to EF-27, JAR-106):
+//! The listening states through the orchestrator (EF-25 to EF-27):
 //! the wake word and the shortcut wake Jarvis, other voices are ignored out
 //! of a conversation that listens, « pause » keeps the conversation for the
 //! next wake, « au revoir » and `listen.stop` close it.
@@ -22,7 +22,7 @@ use jarvis_protocol::{
 use support::{Setup, ask, next, said, setup, spoken_turn, until_ended, wake};
 
 /// The events a push-to-talk press publishes: `listen.state` ACTIVE, then
-/// the wake that acknowledges the key (JAR-183).
+/// the wake that acknowledges the key.
 async fn woke_by_the_key(s: &mut Setup) {
     assert_eq!(
         next(&mut s.events).await.event,
@@ -48,8 +48,7 @@ async fn now(s: &mut Setup, state: ListenState) {
     }
     assert_eq!(event, Event::ListenState { state });
     if state == ListenState::Active {
-        // Every state is ACTIVE here after a wake: `listen.woke` follows it
-        // (JAR-183).
+        // Every state is ACTIVE here after a wake: `listen.woke` follows it.
         assert!(matches!(
             next(&mut s.events).await.event,
             Event::ListenWoke { .. }
@@ -79,8 +78,7 @@ async fn at_rest_only_the_wake_word_counts() {
 
 #[tokio::test]
 async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
-    // A pause keeps the conversation: « Jarvis » resumes the same one
-    // (JAR-15, JAR-106).
+    // A pause keeps the conversation: « Jarvis » resumes the same one.
     let mut s = setup(
         vec![says(&["Un."]), says(&["Deux."])],
         FakeTools::new(&[]),
@@ -224,7 +222,7 @@ async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
     ));
 }
 
-/// JAR-168: holding Space opens listening without the wake word, and
+/// Holding Space opens listening without the wake word, and
 /// releasing it makes the end of the speech the end of the request.
 #[tokio::test]
 async fn push_to_talk_opens_a_turn_without_the_wake_word() {
@@ -264,7 +262,7 @@ async fn push_to_talk_opens_a_turn_without_the_wake_word() {
     assert_eq!(s.orchestrator.session().turns.len(), 1);
 }
 
-/// JAR-168: a key pressed and released with nothing said opens no turn.
+/// A key pressed and released with nothing said opens no turn.
 #[tokio::test]
 async fn a_released_key_without_speech_opens_nothing() {
     let mut s = setup(vec![says(&["Inutile."])], FakeTools::new(&[]), true);

@@ -1,4 +1,4 @@
-//! A plugin's skills folder read through the public API (JAR-212): which
+//! A plugin's skills folder read through the public API: which
 //! files are skills, and what an unreadable one does.
 
 use std::fs;

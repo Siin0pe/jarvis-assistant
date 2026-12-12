@@ -1,6 +1,6 @@
 //! The manifest is what the permission gate reads: a replacement must ask on a
 //! card that shows the old and the new text, and the selected text is from
-//! outside (ADR-0007, ADR-0030, JAR-32).
+//! outside (ADR-0007, ADR-0030).
 
 use jarvis_protocol::{PermissionReason, PluginManifest, PluginPermission};
 

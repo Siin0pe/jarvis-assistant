@@ -1,5 +1,5 @@
 //! Pocket TTS's first sound and real-time factor, for the ticket's
-//! estimates on the reference machine (JAR-128, ADR-0042). Printed, never
+//! estimates on the reference machine (ADR-0042). Printed, never
 //! judged: the reference machine is the i5-3470, where a latency of the
 //! spec is reported as an estimate (ENF-01, AGENTS.md).
 //!

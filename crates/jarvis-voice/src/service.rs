@@ -17,7 +17,7 @@
 //! listening thread's [`EchoCanceller`](crate::EchoCanceller) removes from
 //! the microphone (ADR-0036). The speaker's `tts.started` and `tts.ended`
 //! and each sentence given to it also reach the listening thread, so its
-//! echo filter tells Jarvis's voice from the user's (JAR-111).
+//! echo filter tells Jarvis's voice from the user's.
 //!
 //! Nothing loads when it is built: [`VoiceServiceClient::start`] opens the
 //! parts on a blocking thread, so the window never waits for the voices.
@@ -84,7 +84,7 @@ struct State {
     listening: Option<Listening>,
     /// The listening thread's commands, from the moment its queue exists:
     /// what comes while it loads its recognizer waits there, in order, and
-    /// the thread applies it before it opens the microphone (JAR-139).
+    /// the thread applies it before it opens the microphone.
     commands: Option<CommandSender>,
     mode: VoiceMode,
     listen: ListenState,

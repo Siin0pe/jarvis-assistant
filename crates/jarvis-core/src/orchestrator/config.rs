@@ -8,10 +8,10 @@ use jarvis_protocol::CoreSettings;
 pub struct OrchestratorConfig {
     /// The settings of `config.toml`, as read at start. The orchestrator
     /// keeps them while Jarvis runs: `settings.get` reads them,
-    /// `settings.update` and `voice.output` change them (JAR-149). Among
+    /// `settings.update` and `voice.output` change them. Among
     /// them, the language of the answers to typed requests (EF-03), the
     /// thinking mode (§6.2), whether the answers are spoken (EF-14), and the
-    /// listening timers (JAR-107).
+    /// listening timers.
     pub settings: CoreSettings,
     /// The system's IANA time zone, for example `Europe/Paris`.
     pub time_zone: String,

@@ -1,6 +1,5 @@
 //! The local pipe between the CLI and the core: a Windows named pipe, and
-//! a Unix domain socket on Linux and macOS (ADR-0014 leaves the choice to
-//! JAR-11).
+//! a Unix domain socket on Linux and macOS (ADR-0014).
 //!
 //! The endpoint is `\\.\pipe\jarvis` on Windows and
 //! `<data folder>/jarvis.sock` elsewhere, the data folder being

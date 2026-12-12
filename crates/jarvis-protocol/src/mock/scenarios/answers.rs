@@ -1,5 +1,5 @@
 //! Answers streamed as the model writes them: a few characters per
-//! `turn.delta`, as llama-server's tokens arrive (JAR-143).
+//! `turn.delta`, as llama-server's tokens arrive.
 
 use crate::event::{Event, EventEnvelope};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus};

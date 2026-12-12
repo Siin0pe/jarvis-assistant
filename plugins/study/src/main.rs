@@ -1,4 +1,4 @@
-//! `jarvis-study`, the study plugin's MCP server on stdio (JAR-33).
+//! `jarvis-study`, the study plugin's MCP server on stdio.
 
 #![forbid(unsafe_code)]
 use std::process::ExitCode;

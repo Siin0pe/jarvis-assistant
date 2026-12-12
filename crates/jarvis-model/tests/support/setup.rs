@@ -74,7 +74,7 @@ pub(crate) fn profile(port: u16) -> ModelProfile {
 
 /// The ports claimed by this process, each by a file lock under the system's
 /// temporary folder, shared with the shell's test support: another test
-/// process cannot pick one meanwhile (JAR-263).
+/// process cannot pick one meanwhile.
 static CLAIMED: OnceLock<Mutex<Vec<File>>> = OnceLock::new();
 
 fn claim_port(port: u16) -> io::Result<bool> {

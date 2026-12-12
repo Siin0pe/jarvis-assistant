@@ -1,4 +1,4 @@
-//! The settings' voices (JAR-171): `voice.list` gives the voice chain's
+//! The settings' voices: `voice.list` gives the voice chain's
 //! voices, and `voice.test` says a short sentence in a language under an id
 //! of its own, never a turn's, with the voice cut too; it is refused while a
 //! turn runs, which goes on. `settings.update` takes only a voice the

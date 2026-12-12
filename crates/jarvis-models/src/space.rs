@@ -1,4 +1,4 @@
-//! The free space of the disk a download goes to (JAR-253, ADR-0071): the
+//! The free space of the disk a download goes to (ADR-0071): the
 //! installer refuses a model that cannot fit before it fetches a byte,
 //! rather than fail after gigabytes with a disk full.
 
@@ -9,7 +9,7 @@ use fs4::available_space;
 
 /// Bytes kept free beyond what a model still needs: the records, the
 /// partial folder's bookkeeping, and what the system and the other programs
-/// write meanwhile. Proposed (JAR-253); a download that leaves the disk
+/// write meanwhile. Proposed; a download that leaves the disk
 /// with less than this is refused.
 pub const RESERVE: u64 = 256 * 1024 * 1024;
 

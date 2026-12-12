@@ -93,8 +93,8 @@ pub struct InputMeter {
     levels: Levels,
     sum_of_squares: f64,
     count: usize,
-    /// When the last level was published, on the clock the caller reads
-    /// (JAR-129): the system's in the application, a stepped one in a test.
+    /// When the last level was published, on the clock the caller reads:
+    /// the system's in the application, a stepped one in a test.
     last_sent: Option<Duration>,
 }
 

@@ -11,7 +11,7 @@ use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
 /// Settings of a [`SpeechDetector`].
 ///
 /// No default on purpose: the values are chosen by the speech detection
-/// bench (JAR-84), not here.
+/// bench, not here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpeechDetectorSettings {
     /// Audio kept in memory: the last seconds, read back for the beginning
@@ -53,7 +53,7 @@ pub enum SpeechEvent {
 impl SpeechEvent {
     /// The event the core receives, if any: `voice.speech_start` for a
     /// start. The end of an utterance reaches the core as `voice.final`,
-    /// with its transcript (JAR-13).
+    /// with its transcript.
     #[must_use]
     pub fn voice_event(self) -> Option<VoiceEvent> {
         match self {

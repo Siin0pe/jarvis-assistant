@@ -1,4 +1,4 @@
-//! A plugin shows a popup (JAR-169): only a surface it declares, only while
+//! A plugin shows a popup: only a surface it declares, only while
 //! it runs, and the user's `popup.close` ends it for every client.
 
 #![expect(

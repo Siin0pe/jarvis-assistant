@@ -1,4 +1,4 @@
-//! Jarvis assembled by the shell (JAR-62): a typed request goes through the
+//! Jarvis assembled by the shell: a typed request goes through the
 //! real orchestrator, agent loop, model client and model server manager to
 //! a fake llama-server, and its answer comes back on the bus. A missing
 //! required service stops the start with a message that names it; a voice
@@ -52,7 +52,7 @@ async fn a_first_start_records_the_profile_the_catalogue_seeded() {
     // No `[[profiles]]` in the file: the catalogue seeds `8gb` active
     // without writing it. The journey sends `profile.select` for that
     // profile even when the user changed nothing (ADR-0072 point 2), and
-    // the choice must reach `config.toml` (JAR-261).
+    // the choice must reach `config.toml`.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();
     let jarvis = assemble(&setup).unwrap();
@@ -189,7 +189,7 @@ async fn the_voice_output_survives_a_restart() {
 
 #[tokio::test]
 async fn the_shortcuts_commands_reach_the_assembled_core() {
-    // What a shortcut sends (JAR-108): the orchestrator owns them, and the
+    // What a shortcut sends: the orchestrator owns them, and the
     // voice accepts them even when it did not start, so a press is never
     // refused.
     let setup = setup();
@@ -206,8 +206,8 @@ async fn the_shortcuts_commands_reach_the_assembled_core() {
 
 #[tokio::test]
 async fn each_command_of_the_core_reaches_the_service_that_owns_it() {
-    // JAR-138: `status`, then the orchestrator's, then the gate's; the
-    // shell's own and those no service handles yet come back.
+    // `status`, then the orchestrator's, then the gate's; the shell's own
+    // and those no service handles come back.
     let setup = setup();
     let jarvis = assemble(&setup).unwrap();
     let mut events = jarvis.bus().subscribe();
@@ -276,7 +276,7 @@ fn a_missing_llama_server_is_named() {
 
 #[test]
 fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() {
-    // A first start (JAR-253, ADR-0071): the model of the 8 GB profile is
+    // A first start (ADR-0071): the model of the 8 GB profile is
     // not installed yet, which does not stop the assembly.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();

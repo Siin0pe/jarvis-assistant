@@ -1,4 +1,4 @@
-//! Keeps `websearch.read` off this machine and the private network (JAR-24):
+//! Keeps `websearch.read` off this machine and the private network:
 //! a page from outside must not make the model reach a router or a local
 //! service. An address written as such is checked before the request and at
 //! each redirect, a host name where it is resolved, so nothing is sent first.

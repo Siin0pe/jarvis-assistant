@@ -3,7 +3,7 @@ import type { ModelProfileId } from "./ModelProfileId";
 import type { ModelStrength } from "./ModelStrength";
 
 /**
- * One language model the journey offers (JAR-265): its profile, its name,
+ * One language model the journey offers: its profile, its name,
  * what it costs to download, what it uses of the video memory and what it
  * does best.
  *

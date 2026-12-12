@@ -23,7 +23,7 @@ pub struct FakeVoice {
     level: f32,
     failing_on: Option<String>,
     /// The clock its cost is simulated on: the system's in the bench, a
-    /// stepped one in a test (JAR-129).
+    /// stepped one in a test.
     clock: Arc<dyn Clock>,
 }
 
@@ -45,7 +45,7 @@ impl FakeVoice {
     }
 
     /// Simulates its cost on `clock` instead of the system's: a test then
-    /// measures it exactly, whatever the machine's load (JAR-129).
+    /// measures it exactly, whatever the machine's load.
     #[must_use]
     pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = clock;
@@ -60,7 +60,7 @@ impl FakeVoice {
     }
 
     /// Fills the speech with `level` instead of silence: a device can then
-    /// tell when it stops sounding (the stop bench, JAR-87).
+    /// tell when it stops sounding (the stop bench).
     #[must_use]
     pub fn with_level(mut self, level: f32) -> Self {
         self.level = level;
@@ -104,8 +104,7 @@ mod tests {
 
     #[test]
     fn costs_and_speaks_what_it_is_told() {
-        // The cost on a manual clock: exact, whatever the machine's load
-        // (JAR-129).
+        // The cost on a manual clock: exact, whatever the machine's load.
         let clock = Arc::new(ManualClock::new());
         let mut voice = FakeVoice::new(
             Duration::from_millis(20),

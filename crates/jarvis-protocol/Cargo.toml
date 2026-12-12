@@ -15,7 +15,7 @@ mock = ["dep:parking_lot", "tokio/macros", "tokio/time"]
 [dependencies]
 async-trait.workspace = true
 futures.workspace = true
-# Wire names read from the serde attributes (JAR-312).
+# Wire names read from the serde attributes.
 jarvis-protocol-derive.workspace = true
 # Only for the mocks.
 parking_lot = { workspace = true, optional = true }

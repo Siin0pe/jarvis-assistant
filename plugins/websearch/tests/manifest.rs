@@ -1,5 +1,5 @@
 //! The plugin's manifest: the rights the settings show, and the tool
-//! policies the permission gate reads (ADR-0007, ADR-0030, JAR-24).
+//! policies the permission gate reads (ADR-0007, ADR-0030).
 
 use jarvis_protocol::{PluginManifest, PluginPermission};
 

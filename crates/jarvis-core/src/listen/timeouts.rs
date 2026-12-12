@@ -1,5 +1,5 @@
 //! [`ListenTimeouts`]: how long Jarvis listens without the wake word, and
-//! how long a conversation lasts without an exchange (§6.1, EF-28, JAR-15).
+//! how long a conversation lasts without an exchange (§6.1, EF-28).
 
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ pub struct ListenTimeouts {
     /// 8 s, §6.1).
     pub idle: Duration,
     /// After Jarvis spoke (`tts.ended`), how long it listens without the
-    /// wake word (`followUpMs`, 20 s, decided 2026-12-05).
+    /// wake word (`followUpMs`, 20 s).
     pub follow_up: Duration,
     /// Without an exchange, a request or an answer, an active conversation
     /// pauses by itself (`autoPauseMs`, 1 min, EF-28).

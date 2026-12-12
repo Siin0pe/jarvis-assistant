@@ -1,5 +1,5 @@
 //! Microphone capture through its public API, with a fake audio system: the
-//! test plays the audio callback (JAR-92).
+//! test plays the audio callback.
 
 #![expect(
     clippy::expect_used,

@@ -1,4 +1,4 @@
-//! « Toujours » only where the card offers it (JAR-147, ADR-0030): after
+//! « Toujours » only where the card offers it (ADR-0030): after
 //! text from outside the card offers none, and « always » sent anyway
 //! counts once, as the published decision says.
 

@@ -4,7 +4,7 @@
 //! tick's own fields.
 //!
 //! The card itself, its memory and its driver are read once, for the
-//! first-launch journey's « The machine » step (JAR-262): [`NvidiaCard`].
+//! first-launch journey's « The machine » step: [`NvidiaCard`].
 
 use async_trait::async_trait;
 
@@ -25,15 +25,15 @@ pub struct GpuSample {
 
 /// Reads the graphics card, once a second while the HUD is visible.
 /// Implemented per system, through each system's API, by an adapter crate
-/// the shell wires (JAR-166).
+/// the shell wires.
 #[async_trait]
 pub trait GpuProbe: Send + Sync {
     /// The card's state now. Runs off the async threads when the system's
     /// call blocks.
     async fn sample(&self) -> GpuSample;
 
-    /// The NVIDIA card, its memory and its driver, read once by the journey
-    /// (JAR-262); `None` on a machine without one. Runs off the async
+    /// The NVIDIA card, its memory and its driver, read once by the journey;
+    /// `None` on a machine without one. Runs off the async
     /// threads when the system's call blocks.
     async fn card(&self) -> Option<NvidiaCard>;
 }

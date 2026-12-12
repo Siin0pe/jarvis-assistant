@@ -42,7 +42,7 @@ pub trait TtsEngine: Send {
     fn synthesize(&mut self, text: &str, lang: Lang) -> Result<Speech, TtsError>;
 
     /// Synthesizes one sentence with the voice of `lang`, giving its speech
-    /// to `part` as it is computed, in order (JAR-128): the first part can
+    /// to `part` as it is computed, in order: the first part can
     /// play while the rest is generated. It returns once the sentence is
     /// whole, soon after `stop` is cancelled, or soon after `part` returns
     /// `false` (nobody listens any more).
@@ -93,7 +93,7 @@ pub trait AudioOutput: Send {
 
     /// Plays one part of a sentence, as [`play`](Self::play) does: the
     /// parts of a sentence follow each other, then
-    /// [`end_sentence`](Self::end_sentence) ends it (JAR-128). An output
+    /// [`end_sentence`](Self::end_sentence) ends it. An output
     /// that processes audio in blocks, such as a resampler, keeps its state
     /// from one part to the next, so the joins are not heard.
     ///

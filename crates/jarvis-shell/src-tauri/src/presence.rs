@@ -1,8 +1,8 @@
-//! Whether the user can see the HUD (JAR-136). A window is seen while its
+//! Whether the user can see the HUD. A window is seen while its
 //! page says so (`hud.visibility`) and the shell finds it on screen: neither
-//! hidden nor minimized (JAR-187), which a page may not know (ADR-0049).
+//! hidden nor minimized, which a page may not know (ADR-0049).
 //! The HUD is visible while one window is seen. The core's telemetry ticks
-//! and sound levels (§ 6.7, JAR-140) follow it ([`tell_core`]).
+//! and sound levels (§ 6.7) follow it ([`tell_core`]).
 
 use std::collections::BTreeMap;
 
@@ -105,7 +105,7 @@ impl HudPresence {
     }
 
     /// Follows whether the HUD is seen, for the telemetry and the sound
-    /// levels, which are to run only while it is (§ 6.7, JAR-140).
+    /// levels, which are to run only while it is (§ 6.7).
     #[must_use]
     pub fn subscribe(&self) -> watch::Receiver<bool> {
         self.visible.subscribe()

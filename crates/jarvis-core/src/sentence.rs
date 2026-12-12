@@ -75,7 +75,7 @@ impl SentenceSplitter {
 /// Byte offset where the first complete sentence of `text` ends, if any.
 ///
 /// Scans `text` in place: it runs once per text delta, so it collects
-/// nothing (`JAR-293`).
+/// nothing.
 fn boundary(text: &str) -> Option<usize> {
     let is_space = |c: char| c.is_whitespace() && c != '\n';
 

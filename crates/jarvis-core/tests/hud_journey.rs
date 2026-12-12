@@ -1,5 +1,5 @@
-//! What the HUD receives for a spoken exchange, from the core itself
-//! (JAR-183): the wake word, a request that calls a tool, its answer spoken,
+//! What the HUD receives for a spoken exchange, from the core itself: the
+//! wake word, a request that calls a tool, its answer spoken,
 //! then « Jarvis, pause ». The events are the ones the orchestrator
 //! publishes on the fake voice, in the order it publishes them; the HUD's
 //! test replays them through its store and checks the orb and the central

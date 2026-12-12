@@ -1,11 +1,11 @@
-//! The tray icon's menu (JAR-186): its items, their words, and what each
+//! The tray icon's menu: its items, their words, and what each
 //! one asks. A leaf: no Tauri, no core, so every action is tested alone.
 //!
 //! Every item but « Quitter » is a protocol command, never a move made by
 //! the shell itself: the views go through `hud.show`, which the core
 //! publishes as the `ui.show` the HUD already follows (« Jarvis, plein
 //! écran »), and listening through `listen.pause` and `listen.wake`, as the
-//! shortcuts do (JAR-108).
+//! shortcuts do.
 
 use jarvis_protocol::{Command, HudScreen, Lang, ListenState};
 

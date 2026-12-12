@@ -36,7 +36,7 @@ pub use error::CommandError;
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
 // `name()`: the command's `type` on the wire (`memory.list`), read from each
-// variant's `rename` (JAR-312); it names a command in an error or a log line
+// variant's `rename`; it names a command in an error or a log line
 // without its arguments, which may hold what the user typed.
 #[wire_name(get = "name")]
 // Unknown fields are refused (ADR-0007 §6). ts-rs does not read
@@ -97,8 +97,8 @@ pub enum Command {
         /// The profile to use.
         profile: ModelProfileId,
     },
-    /// Use a GGUF file the user chose on their disk as the language model
-    /// (JAR-265): the core checks it is a GGUF model, keeps it where it is
+    /// Use a GGUF file the user chose on their disk as the language model:
+    /// the core checks it is a GGUF model, keeps it where it is
     /// and records a profile for it, answered as `profile.list` would be.
     /// `profile.select` then chooses it; the journey never writes a choice
     /// here.
@@ -205,7 +205,7 @@ pub enum Command {
         /// The notice.
         id: NoticeId,
     },
-    /// The user closed a popup (JAR-169); `popup.closed` follows. A popup
+    /// The user closed a popup; `popup.closed` follows. A popup
     /// already closed changes nothing.
     #[serde(rename = "popup.close")]
     PopupClose {
@@ -226,11 +226,11 @@ pub enum Command {
     #[serde(rename = "audio.devices")]
     AudioDevices,
     /// The voices of speech synthesis `models.lock` lists, downloaded or
-    /// not, for the settings (JAR-171).
+    /// not, for the settings.
     #[serde(rename = "voice.list")]
     VoiceList,
     /// Says a short sentence, in `lang`, with the voice chosen for it: the
-    /// settings' « Tester la voix » (JAR-171). Under an id of its own, never
+    /// settings' « Tester la voix ». Under an id of its own, never
     /// a turn's; refused while a turn runs, which it would talk over. Said
     /// even with the voice cut (`voiceOutput` false): the user asked to
     /// hear it.
@@ -254,7 +254,7 @@ pub enum Command {
         visible: bool,
     },
     /// Open a screen of the HUD, as « Jarvis, plein écran » does: the core
-    /// publishes it as `ui.show`, which the HUD follows (JAR-186, the tray
+    /// publishes it as `ui.show`, which the HUD follows (the tray
     /// icon's menu). Flat fields, not a [`HudView`](crate::HudView): an
     /// internally tagged enum's unit variant takes any field, and a plugin's
     /// widget is not the user's to open from here.
@@ -320,7 +320,7 @@ pub enum Command {
         /// The new settings, validated by the core.
         settings: PermissionSettings,
     },
-    /// The global shortcuts, their keys and whether they work (JAR-109).
+    /// The global shortcuts, their keys and whether they work.
     #[serde(rename = "shortcut.list")]
     ShortcutList,
     /// Give a global shortcut new keys, at once, without a restart. The new
@@ -334,7 +334,7 @@ pub enum Command {
         /// Its new keys, as in [`Shortcuts`](crate::Shortcuts).
         keys: String,
     },
-    /// Download the models Jarvis still needs (`models.lock`, JAR-37):
+    /// Download the models Jarvis still needs (`models.lock`):
     /// starts the installation, resumes it after `models.pause`, or tries
     /// the failed models again, from the bytes kept. Accepted and ignored
     /// while it runs or once every model is installed; `models.state`
@@ -345,8 +345,7 @@ pub enum Command {
     /// received (`models.state` says `paused`); ignored when idle.
     #[serde(rename = "models.pause")]
     ModelsPause,
-    /// Whether Jarvis starts with the computer, and whether to ask the user
-    /// (JAR-189).
+    /// Whether Jarvis starts with the computer, and whether to ask the user.
     #[serde(rename = "autostart.get")]
     AutostartGet,
     /// Start Jarvis with the computer, hidden in the notification area, or
@@ -358,7 +357,7 @@ pub enum Command {
         /// `true` to start with the computer.
         enabled: bool,
     },
-    /// Where the first-launch journey stands (JAR-261, ADR-0072).
+    /// Where the first-launch journey stands (ADR-0072).
     #[serde(rename = "onboarding.get")]
     OnboardingGet,
     /// Moves the journey: back at any time, forward one step when accepted.
@@ -460,7 +459,7 @@ pub enum CommandOutcome {
         /// Current settings.
         settings: PermissionSettings,
         /// Jarvis's data folder, canonical: always refused (ADR-0028), so not
-        /// one of `settings`' folders; shown by the settings (JAR-155).
+        /// one of `settings`' folders; shown by the settings.
         data_folder: String,
     },
     /// Answer to `shortcut.list`.

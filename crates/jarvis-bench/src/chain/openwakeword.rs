@@ -1,6 +1,6 @@
 //! Jarvis's wake word in the prototype: `jarvis-voice`'s [`WakeListener`]
-//! running [`OpenWakeWord`] (JAR-94), openWakeWord's three models through
-//! ONNX Runtime, then the user's verifier when one is given (JAR-130), at the
+//! running [`OpenWakeWord`], openWakeWord's three models through
+//! ONNX Runtime, then the user's verifier when one is given, at the
 //! default sensitivity, gated by the speech detector as Jarvis gates it.
 
 use std::path::Path;

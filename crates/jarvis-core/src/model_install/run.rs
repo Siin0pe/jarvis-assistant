@@ -1,6 +1,6 @@
 //! One run of the models' installation: reads what is missing, downloads the
 //! models one at a time and reports their bytes every [`PROGRESS_TICK`], and
-//! reports a panic as a failure (spec §6.6, §6.8; JAR-37).
+//! reports a panic as a failure (spec §6.6, §6.8).
 
 use std::sync::Arc;
 
@@ -19,7 +19,7 @@ use crate::telemetry::TELEMETRY_TICK;
 /// Time between two progress reports of a download: the telemetry's tick
 /// (spec §6.7, 1 s), so a lagging HUD finds at most one report a second in
 /// the bus's 1,024 events. A model that starts, ends or fails is reported
-/// at once. Proposed (JAR-37).
+/// at once. A proposed value.
 pub const PROGRESS_TICK: std::time::Duration = TELEMETRY_TICK;
 
 /// Runs the installation in a task of its own and reports a panic as a

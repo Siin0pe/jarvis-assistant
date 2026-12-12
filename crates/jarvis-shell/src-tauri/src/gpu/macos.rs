@@ -1,4 +1,4 @@
-//! macOS' graphics card reading (JAR-166): not built yet. Metal's
+//! macOS' graphics card reading: not built yet. Metal's
 //! `MTLDevice.recommendedMaxWorkingSetSize` and `currentAllocatedSize`
 //! could report it; until then every value stays `None` and the HUD shows
 //! none. This is a follow-up, noted in `docs/architecture.md`.

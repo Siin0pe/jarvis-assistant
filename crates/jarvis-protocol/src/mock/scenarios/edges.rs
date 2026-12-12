@@ -1,6 +1,6 @@
-//! The full screen's edges (JAR-145): the model's state in the header, the
+//! The full screen's edges: the model's state in the header, the
 //! function in use among the chips, and the telemetry in the footer, with the
-//! minute of readings its curves draw (JAR-195).
+//! minute of readings its curves draw.
 
 use serde_json::json;
 
@@ -178,7 +178,7 @@ fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u32, context: u32) ->
     }
 }
 
-/// The indicators over time (JAR-195): a tick each second, 55 s at rest,
+/// The indicators over time: a tick each second, 55 s at rest,
 /// then a written answer during which the loads rise and the speed moves
 /// live, then at rest again with the answer's speed.
 #[must_use]

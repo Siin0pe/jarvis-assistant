@@ -64,7 +64,7 @@ fn index(seconds: f64) -> usize {
 
 /// Where the detector notices each sentence of `test_silero_vad.wav`
 /// (sherpa-onnx's `asr-models` release, 60 s) start and end, in seconds, with
-/// [`vad_settings`]. From sherpa-onnx's segments on Linux (JAR-81): it
+/// [`vad_settings`]. From sherpa-onnx's segments on Linux: it
 /// notices speech `min_speech` and two windows (314 ms) after a segment's
 /// start, and silence `min_silence` (500 ms) after its end; the last
 /// sentence runs to the end of the recording, where `finish` ends it.

@@ -30,7 +30,7 @@ mmproj: string | null,
 /**
  * The `models.lock` id the application installed `model` as: the file
  * is read from `<data>/models/<id>/`. `None` reads it from
- * `<data>/models/`, where a hand-placed file is (JAR-253, ADR-0071).
+ * `<data>/models/`, where a hand-placed file is (ADR-0071).
  */
 modelId?: string, 
 /**
@@ -40,7 +40,7 @@ modelId?: string,
  */
 mmprojId?: string, 
 /**
- * The GGUF file the user brought (JAR-265), as an absolute path on
+ * The GGUF file the user brought, as an absolute path on
  * their disk: it is read where it is, never copied, and takes the place
  * of `model` and `model_id`. `None` reads `model` as before.
  */

@@ -101,8 +101,8 @@ fn a_french_sentence_is_transcribed() {
     let mut engine = transducer();
     let transcripts = replay(&mut engine, &wav("fr-lights.wav"), FRAME);
     // « Éteins la lumière du salon, s'il te plaît. » (`fr-timer.wav` is
-    // heard « Jarvi, mais un minut heure de trois minutes »: JAR-76
-    // measures spoken commands.)
+    // heard « Jarvi, mais un minut heure de trois minutes »: spoken
+    // commands are measured apart.)
     assert_heard(&transcripts, &["éteins", "lumière", "salon"]);
 }
 

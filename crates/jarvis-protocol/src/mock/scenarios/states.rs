@@ -1,4 +1,4 @@
-//! One scripted stream per state the HUD draws (JAR-133): at rest, paused,
+//! One scripted stream per state the HUD draws: at rest, paused,
 //! listening, thinking, speaking, a turn with tools, telemetry. Each starts
 //! from what the core sends a HUD that has just connected, so a replay of
 //! one stream alone reaches the state it is named after.
@@ -123,7 +123,7 @@ pub(super) fn spoken_request(turn: &str, request: &str) -> Script {
 }
 
 /// A request heard, then a wait with no answer text: `turn.working` at
-/// 1.5 s (JAR-115), the orb's ring speeds up.
+/// 1.5 s, the orb's ring speeds up.
 #[must_use]
 pub fn thinking() -> Vec<EventEnvelope> {
     spoken_request("turn-8", "Prépare-moi un résumé de la semaine")
@@ -154,7 +154,7 @@ pub fn speaking() -> Vec<EventEnvelope> {
     levels(script, 90, 0, 70).done()
 }
 
-/// The central core's four states in a row (JAR-142): at rest, « Jarvis »
+/// The central core's four states in a row: at rest, « Jarvis »
 /// heard and a request said, a silent wait (`turn.working`), then the answer
 /// read aloud, its first word measured by the core.
 #[must_use]
@@ -316,7 +316,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// The orb's whole cycle (JAR-146): at rest, « Jarvis » heard, a request
+/// The orb's whole cycle: at rest, « Jarvis » heard, a request
 /// said, the wait, the answer read aloud, then « au revoir » and back to
 /// rest.
 #[must_use]

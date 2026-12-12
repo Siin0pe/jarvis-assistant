@@ -35,7 +35,7 @@ impl WakeWord for Spotter {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "camelCase")]
 pub enum WakeGate {
-    /// To every sample: what JAR-42's « mixed » approach describes.
+    /// To every sample: the « mixed » approach.
     Always,
     /// Only while the speech detector hears speech (and to the audio kept
     /// before it): a lead to lower the cost at rest, not a decision.
@@ -266,8 +266,8 @@ mod tests {
         assert_eq!(stats.dropped, 0);
         assert_eq!(stats.speech_starts, 0);
         // Each stage's time is its own: the wake word's is at least its
-        // known cost per call (a sleep never ends early, but ends late on a
-        // busy runner: 140 ms for 36 ms on macOS CI), and the stages hold
+        // known cost per call (a sleep never ends early, but can end several
+        // times late on a busy machine), and the stages hold
         // no time spent waiting for the next read.
         let cost = (WAKE_COST * wake.calls).as_secs_f64();
         assert!(
@@ -275,8 +275,8 @@ mod tests {
             "{stats:?}, {cost} s of wake word"
         );
         assert!(stats.capture_seconds > 0.0 && stats.detector_seconds > 0.0);
-        // The fake's sleeps run late on a loaded runner (285 ms for 0.6 s on
-        // macOS CI, JAR-94): the wake word's time is held to what the fake
+        // The fake's sleeps run late on a loaded machine: the wake word's
+        // time is held to what the fake
         // measured inside its calls, which no wait between reads is part
         // of, and the real stages to half the run.
         let inside = wake.inside.as_secs_f64();

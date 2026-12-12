@@ -1,4 +1,4 @@
-//! The card of a change the model asks for (JAR-214): the setting's name,
+//! The card of a change the model asks for: the setting's name,
 //! the new value and the one before with their unit, in the turn's language.
 
 #![expect(

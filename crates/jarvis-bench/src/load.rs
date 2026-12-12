@@ -1,5 +1,5 @@
 //! Background CPU load during a measure: `stress-ng --cpu N`, started before
-//! the measure and stopped after it (JAR-42: the models must stay usable on
+//! the measure and stopped after it (the models must stay usable on
 //! a loaded machine).
 
 mod group;
@@ -352,7 +352,7 @@ mod tests {
         .unwrap();
         let pid = load.child.as_ref().unwrap().id();
         // `nice` sets its priority, then becomes `sleep`: read the
-        // niceness once it has (it failed 1 run in 2 when read at once).
+        // niceness once it has, since read at once it may not be set yet.
         let started = std::time::Instant::now();
         while std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap() != "sleep\n" {
             assert!(
@@ -417,8 +417,7 @@ mod tests {
     #[test]
     fn a_load_that_ends_during_the_measure_fails_the_stop() {
         // The child stays alive until the test ends it, so no margin of
-        // wall-clock time decides whether it outlives the warm-up: a loaded
-        // runner ended `sleep 0.2` before the check (JAR-129).
+        // wall-clock time decides whether it outlives the warm-up.
         let dir = tempfile::tempdir().unwrap();
         let marker = dir.path().join("end");
         let script = format!(

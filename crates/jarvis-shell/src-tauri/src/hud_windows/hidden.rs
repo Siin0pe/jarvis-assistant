@@ -1,4 +1,4 @@
-//! A start with no window (JAR-189): the computer started Jarvis, which
+//! A start with no window: the computer started Jarvis, which
 //! waits in the notification area. The main window is made hidden and not
 //! full screen (a system may show a window that fills the screen);
 //! [`super::bring_back`] and the HUD's switch fill the screen when it comes
@@ -24,7 +24,7 @@ fn must_show(hidden: bool, way_back: WayBack) -> bool {
     hidden && way_back == WayBack::None
 }
 
-/// What a start does with the main window (JAR-308): shown, unless the
+/// What a start does with the main window: shown, unless the
 /// start asked `hidden` and an icon in the notification area can bring it
 /// back.
 pub(crate) fn at_start(hidden: bool, way_back: WayBack) -> AtStart {
@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn the_main_window_is_created_hidden_until_its_page_loads() {
-        // Shown at creation, WebView2 paints white before the HUD (JAR-308).
+        // Shown at creation, WebView2 paints white before the HUD.
         for text in [
             include_str!("../../tauri.conf.json"),
             // macOS's windows replace the common ones whole.

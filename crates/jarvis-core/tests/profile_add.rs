@@ -1,4 +1,4 @@
-//! A GGUF file the user brings (`profile.add`, JAR-265): checked by the
+//! A GGUF file the user brings (`profile.add`): checked by the
 //! core, kept where it is, recorded beside the catalogue, and choosable by
 //! `profile.select`. With the protocol's mock server and profile store.
 
@@ -21,7 +21,7 @@ use jarvis_protocol::{
 };
 
 /// Reads a model file from the disk, as the models' adapter does: the core
-/// reads it only through this port (JAR-312).
+/// reads it only through this port.
 #[derive(Debug)]
 struct Disk;
 

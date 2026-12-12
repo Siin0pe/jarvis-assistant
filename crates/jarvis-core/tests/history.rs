@@ -1,4 +1,4 @@
-//! The history read back (JAR-9, EF-15): `history.list` by page,
+//! The history read back (EF-15): `history.list` by page,
 //! `history.get` of the open or a recorded session, an unreadable history
 //! refused, and a failed record written before the history is read.
 
@@ -214,7 +214,7 @@ async fn a_session_closed_while_its_record_waits_is_in_the_history() {
 }
 
 /// The HUD's feed rebuilds a turn from `session_at`, then applies the
-/// deltas numbered after its `seq` (JAR-137): a delta in both would show
+/// deltas numbered after its `seq`: a delta in both would show
 /// twice, one in neither would be lost.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn session_at_holds_exactly_the_deltas_up_to_its_seq() {

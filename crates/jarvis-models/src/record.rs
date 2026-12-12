@@ -1,5 +1,5 @@
 //! The record of a file checked against the manifest: `.<name>.sha256`
-//! beside it, holding the SHA-256 it was checked with (JAR-37). A start of
+//! beside it, holding the SHA-256 it was checked with. A start of
 //! Jarvis reads it instead of hashing the file again (a language model is
 //! about 13 GB), so a model is downloaded again only when its SHA-256 in
 //! `models.lock` changes (spec §6.8).

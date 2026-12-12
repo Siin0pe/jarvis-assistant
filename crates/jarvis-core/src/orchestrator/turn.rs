@@ -1,7 +1,7 @@
 //! One running turn: relays the engine's events to the bus, keeps the turn
 //! up to date in the session, sends the answer to the voice sentence by
 //! sentence (spec §6.2, steps 3 to 7), says a plan's announcement before its
-//! step runs (JAR-205), and announces a wait that lasts (JAR-115). Every
+//! step runs, and announces a wait that lasts. Every
 //! turn ends with `turn.ended`, even when its task panics.
 
 use std::pin::Pin;
@@ -40,7 +40,7 @@ pub(super) struct TurnLog {
     pub(super) turn_id: TurnId,
     pub(super) started: Instant,
     /// Told of the turn's end: the automatic pause counts again, and the
-    /// follow-up window opens (JAR-107).
+    /// follow-up window opens.
     pub(super) listen: Arc<ListenController>,
 }
 
@@ -174,7 +174,7 @@ impl Relay {
                 EngineEvent::ToolUse(call) => self.on_tool_use(&mut wait, call).await,
                 EngineEvent::ToolRefused(call) => {
                     // Kept in the turn so the history and a snapshot show it
-                    // refused (JAR-216); it never started, so no `tool.call`.
+                    // refused; it never started, so no `tool.call`.
                     log.shared.lock().record_call(&log.turn_id, call);
                 }
                 EngineEvent::ToolProgress {
@@ -227,7 +227,7 @@ impl Relay {
 
     /// Shows and records a call the engine runs: `ui.show` opens its view,
     /// `listen.pause` pauses listening now, the turn left to end: its answer
-    /// is still said, and its end opens no follow-up window (JAR-297).
+    /// is still said, and its end opens no follow-up window.
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         self.show_working(wait);
@@ -345,7 +345,7 @@ impl Relay {
     /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
     /// filter of its own: the values it quotes are still read without their
     /// marks and addresses, and a code block the answer opened and never
-    /// closed cannot mute it (JAR-223).
+    /// closed cannot mute it.
     async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) {
         if !self.can_speak(speech) {
             return;

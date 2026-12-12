@@ -1,7 +1,7 @@
 //! The release notes of the version about to be installed, kept in a file
-//! of the data folder until that version runs (JAR-36): the disk side of
+//! of the data folder until that version runs: the disk side of
 //! the [`UpdateNotes`] port. In `jarvis-storage`, which owns the data folder,
-//! written atomically, and read with every field known (JAR-312).
+//! written atomically, and read with every field known.
 
 use std::fs;
 use std::io;

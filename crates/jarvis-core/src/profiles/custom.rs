@@ -1,7 +1,7 @@
-//! The GGUF file the user brings (`profile.add`, JAR-265): a path on their
+//! The GGUF file the user brings (`profile.add`): a path on their
 //! disk, resolved to its canonical form and checked to be a GGUF model by its
 //! header, then kept where it is. The disk is read through the
-//! [`ModelFiles`] port (JAR-312); the rules stay here. The reading blocks,
+//! [`ModelFiles`] port; the rules stay here. The reading blocks,
 //! so the caller runs it on the blocking pool.
 
 use std::path::Path;

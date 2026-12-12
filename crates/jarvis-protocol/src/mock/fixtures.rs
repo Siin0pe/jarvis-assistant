@@ -1,5 +1,5 @@
 //! The HUD's demo fixtures as files: the four `mock` modules that feed the
-//! demo write what the HUD replays, and every write is read back (JAR-303).
+//! demo write what the HUD replays, and every write is read back.
 //! A generator that writes no fixture, or one the HUD could not parse, fails
 //! here instead of leaving the demo on the previous files.
 

@@ -1,13 +1,12 @@
-//! Jarvis's own voice heard back in the microphone, recognized on the text
-//! (JAR-104).
+//! Jarvis's own voice heard back in the microphone, recognized on the text.
 //!
-//! Echo cancellation (JAR-103) removes most of the voice from the audio;
+//! Echo cancellation removes most of the voice from the audio;
 //! what is left can still be transcribed. The [`EchoFilter`] compares a
 //! transcript with what Jarvis says or has just said: when most of its
 //! words come from there, it is Jarvis's echo, ignored, so it neither cuts
 //! the voice nor opens a turn.
 //!
-//! The rules, decided on 5 December 2026 with JAR-98:
+//! The rules:
 //!
 //! - a [`ShortAnswer`] said alone in one word (« stop », « oui », « non »,
 //!   in any of their spellings) is the user's when it
@@ -34,8 +33,7 @@ use jarvis_protocol::{Lang, TurnId};
 use crate::answer::{JarvisVoice, ShortAnswer};
 
 /// Words a phrase has at most to be short: echo only when all its words
-/// come from what Jarvis said (JAR-104, proposed from the corpus of
-/// `tests/echo.rs`).
+/// come from what Jarvis said (proposed from the corpus of `tests/echo.rs`).
 pub const SHORT_PHRASE_WORDS: usize = 2;
 
 /// The settings of an [`EchoFilter`].
@@ -53,7 +51,7 @@ pub struct EchoSettings {
 }
 
 impl Default for EchoSettings {
-    /// The proposed values (JAR-104): a share of 0.7, the middle of the
+    /// The proposed values: a share of 0.7, the middle of the
     /// range that classifies the corpus of `tests/echo.rs` (0.65 to 0.8;
     /// 0.6 took « et demain il fera beau », said over « il fait beau »,
     /// for echo); a tail of 6 s and 600 characters kept.

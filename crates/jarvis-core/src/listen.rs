@@ -24,29 +24,29 @@ use transition::{Request, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
 /// shortcuts, the HUD's commands and the voice's direct commands, and their
-/// timers (JAR-107).
+/// timers.
 ///
 /// Each new state is published as `listen.state` and sent to the voice
 /// chain. A request that leaves the state as it is (a wake while active, a
 /// pause at rest) publishes no state and sends nothing; a wake is still
-/// published, as `listen.woke` (JAR-183).
+/// published, as `listen.woke`.
 ///
 /// Out of a conversation (`Idle`) and in a pause, only the wake word and the
 /// shortcut count (EF-25). In a conversation (`Active`), Jarvis hears a
-/// request without the wake word only inside a listening window (JAR-15,
-/// decided 2026-12-05): [`ListenTimeouts::idle`] after a wake, and
+/// request without the wake word only inside a listening window (§6.1):
+/// [`ListenTimeouts::idle`] after a wake, and
 /// [`ListenTimeouts::follow_up`] after Jarvis spoke. Outside of them the
 /// conversation stays open, but « Jarvis » must be said again. After
 /// 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without it, an
-/// answer opens no window: a television that talks in each window started
-/// a turn in each, and Jarvis answered it without end (JAR-240). Each wake
+/// answer opens no window: a television that talks in each window would
+/// start a turn in each, and Jarvis would answer it without end. Each wake
 /// starts the count again. Without an
 /// exchange for [`ListenTimeouts::auto_pause`], the conversation pauses
 /// (EF-28); never while a turn runs or Jarvis speaks. Only what addresses
 /// Jarvis counts as an exchange: a request accepted (its turn), an answer,
 /// a card answered. Speech alone holds neither the pause nor the window: a
-/// television or another voice in the room talks without end, and kept a
-/// conversation from ever pausing (JAR-236). A barge-in still cuts an
+/// television or another voice in the room talks without end, and would keep a
+/// conversation from ever pausing. A barge-in still cuts an
 /// answer being spoken, whatever the state (EF-05).
 ///
 /// The timers run on tokio's clock, each in a task that holds the
@@ -73,8 +73,8 @@ pub struct ListenController {
     /// at once reach the voice in order, each from the state the other left.
     /// Telling the voice is a short call (it sets a flag of the listening
     /// thread). The automatic pause takes it too, from checking its timer to
-    /// applying the pause, and so does every rearm an exchange causes
-    /// (JAR-224): an exchange and the pause are applied one at a time, never
+    /// applying the pause, and so does every rearm an exchange causes:
+    /// an exchange and the pause are applied one at a time, never
     /// with a window armed between the pause's check and its `timers.clear`.
     order: tokio::sync::Mutex<()>,
     /// The listening window and the automatic pause. Never held with
@@ -109,7 +109,7 @@ impl ListenController {
         })
     }
 
-    /// New timers (`settings.update`, JAR-149), for the next window or
+    /// New timers (`settings.update`), for the next window or
     /// pause armed: one already running keeps its end.
     pub fn set_timeouts(&self, timeouts: ListenTimeouts) {
         *self.timeouts.lock() = timeouts;
@@ -138,8 +138,7 @@ impl ListenController {
     ///
     /// Each wake is published as `listen.woke`, after the `listen.state` it
     /// caused if any: a wake in a conversation already listening changes no
-    /// state, and the HUD must still show at once that Jarvis heard its name
-    /// (JAR-183).
+    /// state, and the HUD must still show at once that Jarvis heard its name.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         tracing::debug!(?source, "wake");
         let state = {
@@ -174,7 +173,7 @@ impl ListenController {
     ///
     /// Speech is not an exchange (EF-28): it may be anyone's, and a voice
     /// that talks without end (a television) kept the conversation from
-    /// ever pausing (JAR-236). The pause counts from the last exchange, and
+    /// ever pausing. The pause counts from the last exchange, and
     /// a request heard holds it through its turn.
     pub fn on_speech_start(&self) {
         let active = self.state() == ListenState::Active;
@@ -189,7 +188,7 @@ impl ListenController {
     /// A request heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were
     /// heard without the wake word, the window closes at once, so a voice
     /// that talks over the answer is not heard either, and the answer opens
-    /// none (JAR-240).
+    /// none.
     pub fn hears_final(&self) -> bool {
         let active = self.state() == ListenState::Active;
         let mut timers = self.timers.lock();

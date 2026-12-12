@@ -1,6 +1,6 @@
 //! Edits a TOML document in place: a key, the fields of a table, or the
 //! elements of an array, each keeps the comments and the layout the user
-//! wrote around it (ADR-0026, JAR-245). A leaf: it knows `toml` and
+//! wrote around it (ADR-0026). A leaf: it knows `toml` and
 //! `toml_edit`, nothing of Jarvis.
 
 use toml_edit::{Array, InlineTable, Item, TableLike, Value};

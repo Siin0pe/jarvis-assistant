@@ -75,7 +75,7 @@ impl<O: AudioOutput> AudioOutput for EchoTap<O> {
         played
     }
 
-    /// A part of a sentence (JAR-128) goes to the reference as a sentence
+    /// A part of a sentence goes to the reference as a sentence
     /// does, just before it plays.
     fn play_part(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
         if !stop.is_cancelled() {

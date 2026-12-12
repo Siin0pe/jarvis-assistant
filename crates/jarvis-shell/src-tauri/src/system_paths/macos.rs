@@ -1,6 +1,6 @@
 //! macOS: the system, its shared libraries and configuration, the
-//! programs, the user's keychains, and their SSH and GnuPG keys (decided
-//! 2026-12-06, JAR-122). `/etc` is a link to `/private/etc`.
+//! programs, the user's keychains, and their SSH and GnuPG keys.
+//! `/etc` is a link to `/private/etc`.
 
 use std::path::{Path, PathBuf};
 

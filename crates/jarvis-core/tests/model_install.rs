@@ -1,4 +1,4 @@
-//! The installation of the models (JAR-37): what is installed is never
+//! The installation of the models: what is installed is never
 //! downloaded again, what is missing is downloaded one model at a time and
 //! reported as `models.state`, a pause stops at once and a download
 //! resumes, a failure ends the run `failed` without a retry by itself.

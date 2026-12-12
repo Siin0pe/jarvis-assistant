@@ -32,7 +32,7 @@ pub(super) const EMBEDDINGS: usize = 16;
 
 /// openWakeWord reads 16-bit samples as floats, unscaled: Jarvis's audio is
 /// in `[-1, 1]`, so it is brought back to that range, as the training
-/// features were (`scripts/wakeword/features.py`, JAR-90).
+/// features were (`scripts/wakeword/features.py`).
 const PCM_SCALE: f32 = 32_767.0;
 
 /// Cuts a stream into steps of [`CHUNK`] samples, each preceded by the

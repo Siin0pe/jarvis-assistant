@@ -55,9 +55,9 @@ const MIGRATION_LIST: &[M<'static>] = &[
     ) STRICT;",
     ),
     // A session's delete clears the source of its memory items
-    // (`ON DELETE SET NULL`): found by this index, not by a scan (JAR-157).
+    // (`ON DELETE SET NULL`): found by this index, not by a scan.
     M::up("CREATE INDEX memory_by_source ON memory_items (source_session);"),
-    // JAR-10: the memory listed newest first, an item found by its content
+    // The memory listed newest first, an item found by its content
     // (a request remembered again is not kept twice), and searched by
     // words for the recall. The search index copies the content: an
     // external-content FTS5 table would follow `memory_items`' rowid, which
@@ -82,7 +82,7 @@ const MIGRATION_LIST: &[M<'static>] = &[
         INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
     END;",
     ),
-    // JAR-172: a recorded turn is JSON, read back into `Turn`, which refuses
+    // A recorded turn is JSON, read back into `Turn`, which refuses
     // an unknown field: each tool result's `isError` becomes its `outcome`.
     // A refusal recorded before reads as a failure: the old shape did not
     // say which it was.
@@ -104,7 +104,7 @@ const MIGRATION_LIST: &[M<'static>] = &[
 /// hook that fills the sessions already stored.
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
     let mut migrations = MIGRATION_LIST.to_vec();
-    // JAR-245: `history.list` searches the preview folded by Rust, since
+    // `history.list` searches the preview folded by Rust, since
     // SQLite's `LIKE` folds ASCII alone. The column is written with the
     // preview from then on; the hook fills the sessions stored before.
     migrations.push(M::up_with_hook(
@@ -114,7 +114,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
     Migrations::new(migrations)
 });
 
-/// The JAR-245 migration's hook: the preview of every session stored before
+/// The folding migration's hook: the preview of every session stored before
 /// the folded column takes the form `history.list` searches it in.
 fn fill_folded_previews(tx: &Transaction<'_>) -> HookResult {
     let rows = {
@@ -207,7 +207,7 @@ mod tests {
         use jarvis_protocol::{ToolOutcome, Turn};
 
         let mut conn = Connection::open_in_memory().unwrap();
-        // The schema before JAR-172.
+        // Schema version 3: each tool result holds `isError`.
         MIGRATIONS.to_version(&mut conn, 3).unwrap();
         let old = r#"{"id":"t1","sessionId":"s1","input":{"source":"text","text":"x"},
             "lang":"fr","output":"y","status":"done","toolCalls":[],
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn a_preview_stored_before_the_folding_migration_is_folded_by_it() {
         let mut conn = Connection::open_in_memory().unwrap();
-        // The schema before JAR-245.
+        // Schema version 4: no folded preview.
         MIGRATIONS.to_version(&mut conn, 4).unwrap();
         conn.execute(
             "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)

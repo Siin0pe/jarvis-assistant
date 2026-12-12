@@ -88,7 +88,7 @@ mod tests {
 
     /// The manifest validates a plugin's keys on its own (`jarvis-protocol`
     /// cannot depend on the shell): over everything its grammar writes, it
-    /// accepts exactly what the shell reads (JAR-248).
+    /// accepts exactly what the shell reads.
     #[test]
     fn the_manifest_accepts_exactly_the_keys_the_shell_reads() {
         let keys: Vec<String> = ('A'..='Z')

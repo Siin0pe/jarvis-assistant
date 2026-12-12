@@ -1,4 +1,4 @@
-//! Sessions (JAR-9; EF-26, EF-27): each turn recorded once it ends, one
+//! Sessions (EF-26, EF-27): each turn recorded once it ends, one
 //! turn per write and in order, off the turn's way; a pause keeps the
 //! conversation and a stop closes it; the engine given the past turns
 //! without copying them. The history read back: `history.rs`.
@@ -307,7 +307,7 @@ async fn a_resumed_conversation_is_read_by_the_engine_without_a_copy() {
     ));
 }
 
-/// JAR-242: `push` dates the session at the start of a turn; its end dates
+/// `push` dates the session at the start of a turn; its end dates
 /// it again. Without that, a long turn leaves the conversation dated from
 /// its start, and `history.list` orders overlapping conversations wrongly.
 #[tokio::test]

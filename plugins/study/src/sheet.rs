@@ -5,14 +5,14 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::StudyError;
 
-/// The most a sheet's content may hold: 32 KiB, proposed (JAR-33). A one-page
+/// The most a sheet's content may hold: 32 KiB, proposed. A one-page
 /// sheet is far below, and the core bounds the model's whole answer by the
 /// profile's context.
 pub const MAX_SHEET_BYTES: usize = 32 * 1024;
 
 /// The longest title a sheet or an exercises document takes: 200 characters,
-/// proposed (JAR-33), the call rule's longest request when « Jarvis » does not
-/// open the sentence (JAR-95).
+/// proposed, the call rule's longest request when « Jarvis » does not
+/// open the sentence.
 pub const MAX_TITLE_CHARS: usize = 200;
 
 /// Writes the sheet at `path`: `title` and the blocks of `content`, one per

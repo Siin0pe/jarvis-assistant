@@ -46,7 +46,7 @@ impl std::fmt::Debug for OrchestratorPorts {
 }
 
 /// The model profiles (EF-12), owned by the
-/// [`ProfileManager`](crate::ProfileManager) (JAR-43):
+/// [`ProfileManager`](crate::ProfileManager):
 /// `Orchestrator → ProfileManager → ModelServer` in the design. The
 /// orchestrator reads the active profile at each turn and passes
 /// `profile.list` and `profile.select` on.
@@ -59,8 +59,8 @@ pub trait Profiles: Send + Sync {
     fn all(&self) -> Vec<ModelProfile>;
 
     /// Registers the GGUF file at `path` as the profile
-    /// [`CUSTOM_PROFILE`](jarvis_protocol::CUSTOM_PROFILE) (`profile.add`,
-    /// JAR-265): checked to be a GGUF model, recorded under `customModel`,
+    /// [`CUSTOM_PROFILE`](jarvis_protocol::CUSTOM_PROFILE) (`profile.add`):
+    /// checked to be a GGUF model, recorded under `customModel`,
     /// and added to the list. The file stays where it is; `select` then
     /// chooses it.
     ///
@@ -75,7 +75,7 @@ pub trait Profiles: Send + Sync {
     /// interrupted the running turn. Returns once the switch is accepted:
     /// `profile.changed` or a notice follows on the bus. The active profile
     /// starts its server again when it is `down`, and changes nothing
-    /// otherwise (JAR-202).
+    /// otherwise.
     ///
     /// # Errors
     ///
@@ -84,7 +84,7 @@ pub trait Profiles: Send + Sync {
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
 
     /// Whether a switch is under way: it says itself how it ends, so a
-    /// `down` it goes through is not announced (JAR-202).
+    /// `down` it goes through is not announced.
     fn switching(&self) -> bool {
         false
     }
@@ -92,7 +92,7 @@ pub trait Profiles: Send + Sync {
 
 /// The validation cards (ADR-0010), owned by the
 /// [`PermissionGate`](crate::PermissionGate): a spoken « oui » or « non »
-/// answers the card the running turn waits on (JAR-114).
+/// answers the card the running turn waits on.
 pub trait Cards: Send + Sync {
     /// Answers the open card of `turn_id` with `decision`, for every call it
     /// shows: the calls run exactly as the card showed them, none rejected.

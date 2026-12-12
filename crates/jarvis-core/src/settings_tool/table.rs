@@ -1,7 +1,7 @@
-//! The list of what the model can change (JAR-192), each setting with its
+//! The list of what the model can change, each setting with its
 //! category: direct, or asked on a card each time. What is not here, the
 //! model cannot change. The categories of ADR-0052 are a proposal for the
-//! user to confirm; the listening ones are decided (ADR-0055, JAR-200).
+//! user to confirm; the listening ones are decided (ADR-0055).
 
 use jarvis_protocol::ShortcutAction;
 

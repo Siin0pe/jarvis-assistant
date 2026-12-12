@@ -1,4 +1,4 @@
-//! The profile change the model asked for while its answer runs (JAR-208):
+//! The profile change the model asked for while its answer runs:
 //! one target, the last asked, applied by one waiting task.
 
 use jarvis_protocol::{ModelProfileId, TurnId};

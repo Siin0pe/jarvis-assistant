@@ -1,5 +1,5 @@
-//! A rule that could never match is refused when the settings are loaded
-//! (JAR-197): written by hand in `permissions.toml`, a `deny` rule kept as
+//! A rule that could never match is refused when the settings are loaded:
+//! written by hand in `permissions.toml`, a `deny` rule kept as
 //! it is would forbid nothing, and the user would not know.
 
 #![expect(

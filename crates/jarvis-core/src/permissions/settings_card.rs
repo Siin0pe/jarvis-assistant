@@ -1,4 +1,4 @@
-//! The words of a `settings.set` on the plan and its card (JAR-214): the
+//! The words of a `settings.set` on the plan and its card: the
 //! setting's name, the value in use and the new one, in the turn's language,
 //! where the tool's template could only show the key and the raw value. The
 //! sentence Jarvis says is written in `spoken`.

@@ -1,5 +1,5 @@
 //! Why a llama-server that exits while it loads often cannot use the
-//! graphics card it ships for (JAR-252, ADR-0070).
+//! graphics card it ships for (ADR-0070).
 //!
 //! The release carries the CUDA build of llama-server and the CUDA runtime
 //! DLLs it needs, so only the NVIDIA driver is the machine's. On a computer

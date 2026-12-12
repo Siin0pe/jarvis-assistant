@@ -1,5 +1,5 @@
-//! A change to a folder that holds a guarded one (JAR-198, ADR-0054,
-//! JAR-242): deleting the parent of a protected folder takes it along, so
+//! A change to a folder that holds a guarded one (ADR-0054):
+//! deleting the parent of a protected folder takes it along, so
 //! the call is asked like the protected folder itself; the parent of
 //! Jarvis's data folder is refused with no question. The unit tests of
 //! `Folders::place` pass the flag directly; these go through the gate.

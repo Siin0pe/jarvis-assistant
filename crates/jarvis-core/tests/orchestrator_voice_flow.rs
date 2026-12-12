@@ -1,4 +1,4 @@
-//! A spoken conversation from end to end, on the fake voice (JAR-111): the
+//! A spoken conversation from end to end, on the fake voice: the
 //! wake word, a request, its answer spoken, a follow-up without the wake
 //! word, and a barge-in that ends the turn within 200 ms (§6.2). Every
 //! event of a turn carries its id (ENF-10).

@@ -1,4 +1,4 @@
-//! Real engines under test, run by sherpa-onnx (JAR-85).
+//! Real engines under test, run by sherpa-onnx.
 //!
 //! - [`Streaming`]: a streaming transducer as the product runs it,
 //!   [`jarvis_voice::StreamingTransducer`] (Nemotron 3.5 ASR Streaming,

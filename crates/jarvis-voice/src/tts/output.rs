@@ -30,7 +30,7 @@ use ring::{Failures, Feed, Tap};
 /// sentence after the device went away.
 pub struct SystemOutput {
     stream: Option<Running>,
-    /// The time the wait for room in the ring is measured on (JAR-129).
+    /// The time the wait for room in the ring is measured on.
     clock: Arc<dyn Clock>,
 }
 

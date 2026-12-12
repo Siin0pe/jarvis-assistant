@@ -1,4 +1,4 @@
-//! The voices of speech synthesis the manifest lists (JAR-99): a model
+//! The voices of speech synthesis the manifest lists: a model
 //! Jarvis speaks with says so in a `[models.voice]` table, with its
 //! language. `jarvis-voice` builds its catalog of voices from them, so a
 //! new voice is a manifest entry, never code.
@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Voice {
-    /// The name the settings show, as « Estelle » (`voice.list`, JAR-171):
+    /// The name the settings show, as « Estelle » (`voice.list`):
     /// written in the manifest, never made from the model's id.
     pub name: String,
     /// The language the voice reads. A voice reads one language.
@@ -46,8 +46,7 @@ pub enum VoiceEngine {
     /// Kyutai's Pocket TTS, which reads text through its own tokenizer:
     /// its folder holds `model.safetensors`, `tokenizer.json` and one
     /// predefined voice state, `<voice>.safetensors` (ADR-0042). `jarvis-voice`
-    /// runs it through Kyutai's own model code, vendored in `vendor/`
-    /// (JAR-128).
+    /// runs it through Kyutai's own model code, vendored in `vendor/`.
     Pocket,
 }
 

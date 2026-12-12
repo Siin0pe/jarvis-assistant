@@ -1,5 +1,5 @@
 //! The processor's load for the HUD's telemetry
-//! ([`CpuProbe`](jarvis_protocol::CpuProbe), JAR-195), read with `sysinfo`
+//! ([`CpuProbe`](jarvis_protocol::CpuProbe)), read with `sysinfo`
 //! on every system. The shell plugs [`SystemCpu`] into the core's
 //! `Telemetry`.
 //!

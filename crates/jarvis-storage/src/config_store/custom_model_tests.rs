@@ -1,4 +1,4 @@
-//! The GGUF file the user brought (`profile.add`, JAR-265): its absolute
+//! The GGUF file the user brought (`profile.add`): its absolute
 //! path, written alone under `customModel` and read back beside the rest of
 //! the file.
 

@@ -1,5 +1,5 @@
 //! The first-launch journey and the language model's installation, wired
-//! together (JAR-261, ADR-0072): the journey decides when the language model
+//! together (ADR-0072): the journey decides when the language model
 //! may download, the installer lists what the journey and the active profile
 //! want, and the profiles adopt a model that is not installed yet.
 
@@ -24,7 +24,7 @@ pub(super) struct Journey {
 
 impl Journey {
     /// Wires the journey (as `config.toml` left it, `stored`, proposing
-    /// among the catalogue's tiers and listing its models, JAR-262/JAR-265)
+    /// among the catalogue's tiers and listing its models)
     /// to the profiles and the installer over `models`.
     #[expect(
         clippy::too_many_arguments,
@@ -85,7 +85,7 @@ impl Journey {
 /// Checks the active profile's files now rather than when the model starts
 /// in the background. A profile that names a `models.lock` id has its model
 /// installed by the first start: its file is not there yet, which is not an
-/// error (JAR-253, ADR-0071).
+/// error (ADR-0071).
 pub(super) fn check_active_profile(
     profiles: &ProfileManager,
     program: &Path,

@@ -1,4 +1,4 @@
-//! Acceptance test of echo cancellation (JAR-103): on a mix of files, the
+//! Acceptance test of echo cancellation: on a mix of files, the
 //! echo of Jarvis's voice is strongly reduced and a person's voice is kept.
 //!
 //! Jarvis's voice is three French sentences of the CI corpus (Piper's

@@ -1,11 +1,11 @@
 //! The wake word of the prototype: sherpa-onnx's `KeywordSpotter`, a small
-//! streaming transducer that listens for a list of keywords (JAR-87).
+//! streaming transducer that listens for a list of keywords.
 //!
 //! openWakeWord's « hey jarvis », the spec's model, runs through `ort`,
 //! which exists only as release candidates that ADR-0008 refuses; the
-//! keyword spotter ships with sherpa-onnx 2.0.3, already linked. JAR-91
-//! measures how well each hears « Jarvis »: this prototype measures what
-//! the spotter costs while it listens.
+//! keyword spotter ships with sherpa-onnx 2.0.3, already linked. This
+//! prototype measures what the spotter costs while it listens, not how
+//! well it hears « Jarvis ».
 
 use std::path::{Path, PathBuf};
 

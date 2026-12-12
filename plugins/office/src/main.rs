@@ -1,4 +1,4 @@
-//! `jarvis-office`, Jarvis's Office plugin (JAR-26, JAR-27): an `MCP` server
+//! `jarvis-office`, Jarvis's Office plugin: an `MCP` server
 //! on stdio that reads and edits the Word, `PowerPoint` and Excel documents
 //! the user has open, through `COM`. Word edits force Track Changes on and
 //! restore the document's setting afterwards; every edit keeps the existing
@@ -14,7 +14,7 @@
 //! « unavailable on this system ».
 //!
 //! A `.docx` file that is not open is read and edited by `docx.read_file`
-//! and `docx.edit_file` (JAR-28), as `OOXML` in `ooxml`, on every system and
+//! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
 //! with no Office. They take a `path`, declared in the manifest so that the
 //! permission gate canonicalizes it and applies the protected folders
 //! (ADR-0065); `docx.read` and `docx.edit` take a window name and are never

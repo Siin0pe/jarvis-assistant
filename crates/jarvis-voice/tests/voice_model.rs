@@ -1,5 +1,5 @@
 //! The speech engine with Coqui's VITS CSS10 French voice through the
-//! linked sherpa-onnx (JAR-99): speech per language, a voice change, and a
+//! linked sherpa-onnx: speech per language, a voice change, and a
 //! refused voice.
 //!
 //! Ignored by default: they need the voice, which CI downloads and checks

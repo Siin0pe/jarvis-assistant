@@ -1,5 +1,5 @@
 //! Scripted answers to commands, as the core would give them, for the HUD's
-//! demo mode (JAR-138): a demo page sends a command and reads one of these
+//! demo mode: a demo page sends a command and reads one of these
 //! instead of the core's answer. `cargo test` writes them as JSON fixtures
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
@@ -57,7 +57,7 @@ pub fn at_rest() -> CoreStatus {
     }
 }
 
-/// The settings the demo reads, at revision 4 (JAR-151).
+/// The settings the demo reads, at revision 4.
 fn demo_settings() -> CoreSettings {
     CoreSettings {
         revision: 4,
@@ -65,7 +65,7 @@ fn demo_settings() -> CoreSettings {
     }
 }
 
-/// The shortcuts of the specification, each one active (JAR-152).
+/// The shortcuts of the specification, each one active.
 fn demo_shortcuts() -> Vec<ShortcutStatus> {
     let keys = Shortcuts::default();
     ShortcutAction::ALL
@@ -79,7 +79,7 @@ fn demo_shortcuts() -> Vec<ShortcutStatus> {
 }
 
 /// `profile.list`: the standard profile of `docs/setup.md`'s example,
-/// active, and a light one beside it (the settings' two cards, JAR-150).
+/// active, and a light one beside it (the settings' two cards).
 #[must_use]
 pub fn profile_list() -> CommandOutcome {
     let profile = |name: &str, kind, model: &str| ModelProfile {
@@ -110,7 +110,7 @@ pub fn profile_select() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
-/// `settings.get`: the defaults, read at revision 4 (JAR-151).
+/// `settings.get`: the defaults, read at revision 4.
 #[must_use]
 pub fn settings_get() -> CommandOutcome {
     CommandOutcome::Settings {
@@ -135,7 +135,7 @@ pub fn audio_devices() -> CommandOutcome {
 }
 
 /// `autostart.get` and `autostart.set { enabled: true }`: Jarvis starts
-/// with the computer (JAR-189).
+/// with the computer.
 #[must_use]
 pub fn autostart_on() -> CommandOutcome {
     autostart(true, false)
@@ -155,7 +155,7 @@ fn autostart(enabled: bool, ask: bool) -> CommandOutcome {
     }
 }
 
-/// `shortcut.list`: the default keys, each one active (JAR-152).
+/// `shortcut.list`: the default keys, each one active.
 #[must_use]
 pub fn shortcut_list() -> CommandOutcome {
     CommandOutcome::Shortcuts {
@@ -164,7 +164,7 @@ pub fn shortcut_list() -> CommandOutcome {
 }
 
 /// `shortcut.set`, answered in order as the shell's `ShortcutService`
-/// answers « pause » given new keys three times (JAR-152): `J` alone types
+/// answers « pause » given new keys three times: `J` alone types
 /// text, so it is invalid; `Ctrl+Espace` is held by « Jarvis »; then
 /// `Ctrl+Maj+J` is accepted (the last answer stands for any later call).
 #[must_use]
@@ -185,7 +185,7 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
     ]
 }
 
-/// `permission.settings` on Windows, the reference system (JAR-155): two
+/// `permission.settings` on Windows, the reference system: two
 /// « always allow » of a confirmed tool, each on one exact value, one on a
 /// tool asked only by the validation mode, the spec's protected folders and
 /// one folder the user forbids.
@@ -243,7 +243,7 @@ pub fn accepted() -> CommandOutcome {
 }
 
 /// The voices of `models.lock`, as `voice.list` gives them on a machine
-/// that downloaded the default ones and not Coqui's (JAR-171).
+/// that downloaded the default ones and not Coqui's.
 #[must_use]
 pub fn voices() -> Vec<VoiceInfo> {
     let voice = |id: &str, lang, name: &str, installed| VoiceInfo {
@@ -274,7 +274,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
     let mut answers = vec![
         (Command::Status.name(), status()),
         (Command::ProfileList.name(), profile_list()),
-        // The card's answer (JAR-147): taken; `permission.decision` follows.
+        // The card's answer: taken; `permission.decision` follows.
         (
             Command::PermissionDecide {
                 plan_id: PlanId::new("plan-1"),
@@ -395,7 +395,7 @@ fn taken() -> Vec<(&'static str, CommandOutcome)> {
     ]
 }
 
-/// The memory's scripted answers (JAR-153): both erasures taken; the list
+/// The memory's scripted answers: both erasures taken; the list
 /// is a sequence, its first page then an empty last one.
 fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
     vec![

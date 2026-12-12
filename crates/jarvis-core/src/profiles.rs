@@ -1,5 +1,5 @@
 //! [`ProfileManager`]: which model profile runs, and switching to another
-//! one without losing the session (EF-12, JAR-43). The design has
+//! one without losing the session (EF-12). The design has
 //! `Orchestrator → ProfileManager → ModelServer`: the manager implements the
 //! orchestrator's [`Profiles`] port and drives the server through
 //! [`ModelServer`]. It gets the profiles read at start and records each
@@ -39,8 +39,8 @@ pub enum ProfileError {
 /// A switch runs in the background: `select` returns once it is accepted,
 /// then `profile.changed` follows when the new model is ready, or a notice
 /// when it fails and the previous model runs again. One switch at a time;
-/// choosing the active profile starts its server again when it is `down`
-/// (JAR-202), and does nothing otherwise.
+/// choosing the active profile starts its server again when it is `down`,
+/// and does nothing otherwise.
 #[derive(Debug, Clone)]
 pub struct ProfileManager {
     inner: Arc<Inner>,
@@ -55,12 +55,12 @@ struct Inner {
     state: Mutex<State>,
     switching: AtomicBool,
     /// The active profile was chosen by the user, or read from
-    /// `config.toml`: its name is written there (JAR-261).
+    /// `config.toml`: its name is written there.
     chosen: AtomicBool,
     /// Whether a profile's model files are not installed yet, set at
-    /// assembly (JAR-261): such a profile is adopted, not started.
+    /// assembly: such a profile is adopted, not started.
     awaiting_install: OnceLock<AwaitingInstall>,
-    /// Reads the model file the user brings, set at assembly (JAR-312):
+    /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
 }
@@ -86,8 +86,7 @@ struct State {
 impl ProfileManager {
     /// A manager of `saved`, the profiles read at start with the rest of
     /// `config.toml`, recording each switch through `store`. The active one
-    /// is the saved choice, or the first profile when none was made (JAR-43,
-    /// step 6).
+    /// is the saved choice, or the first profile when none was made.
     ///
     /// # Errors
     ///
@@ -141,7 +140,7 @@ impl ProfileManager {
 
     /// Whether the active profile is written in `config.toml`: read from
     /// it at start, or chosen since by `profile.select`. The first-launch
-    /// journey does not leave its model step before (JAR-261, ADR-0072).
+    /// journey does not leave its model step before (ADR-0072).
     #[must_use]
     pub fn chosen(&self) -> bool {
         self.inner.chosen.load(Ordering::Acquire)
@@ -149,14 +148,14 @@ impl ProfileManager {
 
     /// A first start seeds the catalogue with a profile active without
     /// writing it: that active profile is not a choice, so `profile.select`
-    /// for it must record one (JAR-261, ADR-0072 point 2).
+    /// for it must record one (ADR-0072 point 2).
     pub fn forget_choice(&self) {
         self.inner.chosen.store(false, Ordering::Release);
     }
 
     /// Gives the manager the reader of the model file the user brings
-    /// (`profile.add`): the disk is the adapter's, never the core's
-    /// (JAR-312). The first call's reader stays.
+    /// (`profile.add`): the disk is the adapter's, never the core's.
+    /// The first call's reader stays.
     pub fn model_files(&self, files: Arc<dyn ModelFiles>) {
         if self.inner.model_files.set(files).is_err() {
             tracing::warn!("the model file reader was given twice: the first one stays");
@@ -200,7 +199,7 @@ impl ProfileManager {
 }
 
 /// The active profile starts its server again when the language model it
-/// names has just been installed (JAR-253, ADR-0071): the server could not
+/// names has just been installed (ADR-0071): the server could not
 /// start before (its file was not there), or runs on the file that the
 /// install replaced.
 impl ModelReady for ProfileManager {
@@ -307,7 +306,7 @@ impl Profiles for ProfileManager {
                 self.inner.adopt(next.clone()).await?;
             }
             // The active profile does nothing, unless its server gave up:
-            // then choosing it starts the server again (JAR-202).
+            // then choosing it starts the server again.
             if !matches!(self.inner.server.health().await, ModelHealth::Down { .. }) {
                 return Ok(());
             }
@@ -351,7 +350,7 @@ impl Inner {
         Ok(())
     }
 
-    /// Starts the server again on the active profile after `down` (JAR-202):
+    /// Starts the server again on the active profile after `down`:
     /// the way back when there is no other profile to choose. A start that
     /// fails says so with a notice.
     async fn restart(&self, profile: ModelProfile) {

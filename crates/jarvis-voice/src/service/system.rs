@@ -1,7 +1,7 @@
 //! The real parts of the voice chain: the voices and the speech detector
 //! of `models.lock`, installed under `<data>/models/`, the system's
-//! loudspeaker and microphones, or other devices (a file, for the recette
-//! of the whole chain on a machine without sound, JAR-139).
+//! loudspeaker and microphones, or other devices (a file, for the end-to-end
+//! test of the whole chain on a machine without sound).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -64,8 +64,8 @@ impl SystemVoice {
     }
 
     /// The same models on other devices: `audio` for the microphones and
-    /// `output` for the loudspeaker. The recette of the whole chain plays a
-    /// file into a fake microphone and records the voice (JAR-139).
+    /// `output` for the loudspeaker. The end-to-end test of the whole chain
+    /// plays a file into a fake microphone and records the voice.
     #[must_use]
     pub fn with_devices(mut self, audio: Arc<dyn AudioBackend>, output: OpenOutput) -> Self {
         self.audio = audio;
@@ -178,9 +178,9 @@ mod tests {
 
     #[test]
     fn the_voices_are_the_manifests_with_the_ones_installed() {
-        // JAR-171: read from models.lock, never a list in code; a voice is
-        // installed once each of its files is there with its size and the
-        // record of its checked SHA-256 (JAR-37's rule).
+        // Read from models.lock, never a list in code; a voice is installed
+        // once each of its files is there with its size and the record of
+        // its checked SHA-256.
         let models = tempfile::tempdir().unwrap();
         let voice = SystemVoice::new(models.path());
         let listed = |voice: &SystemVoice| -> Vec<(String, Lang, String, bool)> {

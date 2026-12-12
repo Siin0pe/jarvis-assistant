@@ -171,8 +171,8 @@ fn run_stops(
         )?;
         // `tts.started` goes out just before the playback thread writes the
         // audio: on a loaded machine that thread can wait longer than the
-        // stop's delay, and the stop then fell before any sound (macOS CI,
-        // 0.35 s). The first sound is the device's.
+        // stop's delay, so a stop timed from it can fall before any sound.
+        // The first sound is the device's.
         let first_sound =
             wait_for_sound(device, sounded_before, trial, plan.timeout, clock.as_ref())?;
         let after = stop_after(trial, plan.earliest, plan.latest);

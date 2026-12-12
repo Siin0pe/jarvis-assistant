@@ -1,4 +1,4 @@
-//! The screens `hud.show` opens (JAR-186).
+//! The screens `hud.show` opens.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

@@ -13,7 +13,7 @@ use setup::{setup, timings};
 
 /// The launch's checks (the model files' stats and the port's bind) are
 /// blocking: they run on the blocking pool, never on a worker a slow network
-/// share would freeze (JAR-243). The only blocking thread is held here until
+/// share would freeze. The only blocking thread is held here until
 /// the test releases it, so a start that did the checks inline would reach
 /// the launcher before that, and one that waits for the pool cannot.
 #[test]

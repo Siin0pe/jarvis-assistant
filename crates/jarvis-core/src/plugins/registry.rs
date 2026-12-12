@@ -17,8 +17,8 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::{RegisteredTool, ToolExecutor, error_result};
 
 /// Plugin notices waiting for the core, at most; a notice past them is
-/// dropped and logged by the MCP client ([ADR-0029], proposed in JAR-7: the
-/// mock's 64, to confirm). A notice is a human-scale message: far fewer come
+/// dropped and logged by the MCP client ([ADR-0029]; the
+/// mock's 64, proposed). A notice is a human-scale message: far fewer come
 /// in the time the core takes to read one.
 ///
 /// [ADR-0029]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0029-bounded-engine-queues.md

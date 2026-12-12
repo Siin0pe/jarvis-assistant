@@ -1,4 +1,4 @@
-//! `jarvis.reminders` (JAR-38): the reminders plugin's MCP server, with the
+//! `jarvis.reminders`: the reminders plugin's MCP server, with the
 //! tools that create, list, change and answer reminders and the task that
 //! rings them.
 //!

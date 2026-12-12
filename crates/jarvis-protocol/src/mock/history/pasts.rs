@@ -1,4 +1,4 @@
-//! The demo history's conversations (JAR-156): when each happened, what was
+//! The demo history's conversations: when each happened, what was
 //! asked, what was done and answered.
 
 use crate::permission::Decision;

@@ -8,16 +8,16 @@ use crate::error::StudyError;
 /// acceptance criterion (spec §6.4.5, EF-24), one question per turn.
 pub const MAX_QUESTIONS: usize = 10;
 
-/// The longest quiz id: 64 characters, proposed (JAR-34).
+/// The longest quiz id: 64 characters, proposed.
 const MAX_QUIZ_ID_CHARS: usize = 64;
 
-/// The longest question: 1,000 characters, proposed (JAR-34).
+/// The longest question: 1,000 characters, proposed.
 const MAX_QUESTION_CHARS: usize = 1_000;
 
-/// The longest expected answer: 1,000 characters, proposed (JAR-34).
+/// The longest expected answer: 1,000 characters, proposed.
 const MAX_EXPECTED_CHARS: usize = 1_000;
 
-/// The longest explanation: 1,000 characters, proposed (JAR-34).
+/// The longest explanation: 1,000 characters, proposed.
 const MAX_EXPLANATION_CHARS: usize = 1_000;
 
 /// One question of a quiz, as the model composed it.

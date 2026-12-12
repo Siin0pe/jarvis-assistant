@@ -1,4 +1,4 @@
-//! What the card shows of one call besides its summary (JAR-147): the exact
+//! What the card shows of one call besides its summary: the exact
 //! value the user approves, the folder it acts in, and what « always allow »
 //! would keep, so the HUD offers it only when the gate would add a rule.
 

@@ -58,7 +58,7 @@ impl Database {
     /// was recorded before (`INSERT … ON CONFLICT (id) DO UPDATE`), else
     /// after the session's last recorded turn. The other turns are not
     /// written again, so a turn costs the same whatever the length of the
-    /// conversation (JAR-9). The session's preview is its first turn's
+    /// conversation. The session's preview is its first turn's
     /// request, set when the session is created.
     ///
     /// # Errors
