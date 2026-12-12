@@ -151,7 +151,7 @@ fn the_start_publishes_the_state_and_tells_a_conflict() {
     assert_eq!(notices[0].level, NoticeLevel::Warning);
     assert!(!notices[0].spoken);
     assert!(
-        notices[0].text.contains("Control+Space"),
+        notices[0].text.contains("Ctrl + Espace"),
         "{}",
         notices[0].text
     );
@@ -275,7 +275,7 @@ async fn a_failed_record_keeps_the_change_and_says_so() {
     assert_eq!(*started.sent.lock(), [Command::ListenStop]);
     let notices = notices(&drain(&mut started.events));
     assert_eq!(notices.len(), 1);
-    assert!(notices[0].text.contains("Alt+KeyS"));
+    assert!(notices[0].text.contains("Alt + S"), "{}", notices[0].text);
 }
 
 #[test]
