@@ -1,4 +1,5 @@
-//! An answer that says it acts and calls no tool (JAR-317).
+//! An answer that says it acts, or that it cannot, and calls no tool
+//! (JAR-317).
 //!
 //! Qwen3.5-9B without thinking knows which tool a request needs (its
 //! reasoning says « Je dois appeler listen.pause ») but sometimes writes the
@@ -9,9 +10,14 @@
 //! word stays at a median of 245 ms, as only 3.5 % of the requests are
 //! asked again (JAR-41).
 //!
+//! It also says it cannot when a tool does it (« Je ne peux pas déplacer un
+//! fichier PDF », « je n'ai pas accès aux paramètres »): on the default
+//! profile, Qwen3.5-9B `Q4_K_M`, asking those again too took the tools bench
+//! from 94 % to 96 %, the first token still at 169 ms median.
+//!
 //! A sentence that only looks like a claim (« Je vais te raconter une
-//! blague ») costs a second try and nothing else: the second answer is the
-//! model's own, with or without a tool.
+//! blague ») or a true refusal costs a second try and nothing else: the
+//! second answer is the model's own, with or without a tool.
 
 use jarvis_protocol::Thinking;
 
@@ -57,9 +63,15 @@ const CLAIMS: &[&str] = &[
     "i will ",
     "i'll ",
     "noted",
+    // It says it cannot, when a tool would.
+    "je ne peux pas",
+    "je n'ai pas accès",
+    "i can't",
+    "i cannot",
 ];
 
-/// Whether `text` says that something is or will be done.
+/// Whether `text` says that something is or will be done, or that it
+/// cannot be.
 pub(super) fn claims_an_action(text: &str) -> bool {
     let text = text
         .to_lowercase()
@@ -100,6 +112,9 @@ mod tests {
             "C’est noté. Je vais te répondre très brièvement dorénavant.",
             "Je le note : à partir de maintenant, je t'appellerai Umar.",
             "I'll pause listening now.",
+            "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
+            "Je n’ai pas accès aux paramètres de Jarvis.",
+            "I can't see your screen.",
         ] {
             assert!(claims_an_action(text), "{text}");
         }

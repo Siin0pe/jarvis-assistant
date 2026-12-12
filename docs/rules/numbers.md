@@ -26,7 +26,7 @@ The values the specification and the human decided, and how a measure is judged.
 | Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
 | Longest listening delay the model may ask for | 80 s (`idleTimeoutMs`), 200 s (`followUpMs`), 600 s (`autoPauseMs`), each asked on a card; no ceiling on the settings screen | decided by the orchestrator on the user's delegation, 2026-12-08 (« décidé par l'orchestrateur sur délégation de l'utilisateur »), [ADR-0055](../decisions/ADR-0055-listening-settings-asked.md): ten times each default |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
-| Second try of an answer that claimed an action and called no tool | once per turn, before any tool ran, thinking capped at 32 tokens (`thinking_budget_tokens`) | S1 on Qwen3.5-9B Q8_0, 2026-12-12: 96 % of the tools bench right at 32 tokens against 97 % at 64, first token 1.2 s against 1.3 s; with the second try, 98 % right and a first token at 245 ms median (JAR-41, JAR-317) |
+| Second try of an answer that claimed an action and called no tool | once per turn, before any tool ran, thinking capped at 32 tokens (`thinking_budget_tokens`) | S1 on Qwen3.5-9B Q8_0, 2026-12-12: 96 % of the tools bench right at 32 tokens against 97 % at 64, first token 1.2 s against 1.3 s; with the second try, 98 % right and a first token at 245 ms median; on the default 9B Q4_K_M, refusals asked again too, 96 % at 169 ms (JAR-41, JAR-317) |
 | System prompt | ≤ 2,000 tokens | §6.2 |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | decided 2026-12-05 (JAR-116) |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 |
