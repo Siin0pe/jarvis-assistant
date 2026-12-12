@@ -128,10 +128,18 @@ async fn a_typed_request_gets_its_answer_end_to_end_while_the_voice_failed() {
 async fn a_request_without_a_running_model_is_refused() {
     let setup = setup();
     let jarvis = assemble(&setup).unwrap();
-    let mut events = jarvis.bus().subscribe();
     jarvis.start().await.unwrap();
     jarvis.stop().await;
-    until_health(&mut events, &ModelHealth::Stopped).await;
+    // The orchestrator's own state, never the first `Stopped` on the bus:
+    // the relay also publishes the server's initial `Stopped` at start, and
+    // a test that took it ran its request while the model still read ready.
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while jarvis.status().model != ModelHealth::Stopped {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the orchestrator never saw the model stop");
 
     let outcome = jarvis
         .orchestrator()

@@ -238,6 +238,20 @@ async fn settle() {
     }
 }
 
+/// Waits, in real time, until the manager reaches a downloaded version: the
+/// release notes are kept on the blocking pool, which `yield_now` alone does
+/// not wait for, so a loaded runner left `Ready` unreached (JAR-312).
+async fn until_ready(rig: &Rig) {
+    for _ in 0..1000 {
+        if matches!(rig.manager.state(), UpdateState::Ready { .. }) {
+            return;
+        }
+        tokio::task::yield_now().await;
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("never ready: {:?}", rig.manager.state());
+}
+
 fn ready(version: &str) -> UpdateState {
     UpdateState::Ready {
         version: version.to_owned(),
@@ -259,7 +273,7 @@ async fn the_check_follows_the_channel_in_the_settings() {
 async fn a_newer_version_downloads_in_the_background_and_is_ready() {
     let mut rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
-    settle().await;
+    until_ready(&rig).await;
     let states = rig.states();
     assert_eq!(states.first(), Some(&UpdateState::Checking), "{states:?}");
     assert!(
@@ -379,7 +393,7 @@ async fn an_endpoint_that_fails_is_failed_not_unavailable() {
 async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
     let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
-    settle().await;
+    until_ready(&rig).await;
     rig.turns.busy.store(true, Ordering::SeqCst);
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
     settle().await;
@@ -406,7 +420,7 @@ async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
 async fn a_check_does_not_start_while_a_version_waits_to_be_installed() {
     let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
-    settle().await;
+    until_ready(&rig).await;
     assert_eq!(rig.manager.state(), ready("0.1.1"));
     assert_eq!(rig.updater.checks(), 1);
     rig.manager.try_handle(Command::UpdateCheck).unwrap();
@@ -419,7 +433,7 @@ async fn a_check_does_not_start_while_a_version_waits_to_be_installed() {
 async fn two_install_requests_while_one_waits_install_once() {
     let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
-    settle().await;
+    until_ready(&rig).await;
     rig.turns.busy.store(true, Ordering::SeqCst);
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
@@ -451,7 +465,7 @@ async fn an_install_with_nothing_downloaded_does_nothing() {
 async fn a_downloaded_version_is_installed_at_exit_without_a_restart() {
     let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
-    settle().await;
+    until_ready(&rig).await;
     rig.manager.install_on_exit().await;
     assert_eq!(*rig.log.lock(), ["install(false)"]);
 }
