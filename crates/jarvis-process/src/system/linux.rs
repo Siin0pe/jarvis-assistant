@@ -6,7 +6,7 @@ use std::io;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
-use super::System;
+use super::contract::System;
 
 /// Linux's adapter.
 pub(crate) struct Linux;

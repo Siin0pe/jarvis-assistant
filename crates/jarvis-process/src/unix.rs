@@ -69,7 +69,7 @@ pub(crate) struct Group {
     killed: bool,
 }
 
-impl crate::system::Group for Group {
+impl crate::system::contract::Group for Group {
     /// A group not killed yet.
     fn new() -> Self {
         Self { killed: false }

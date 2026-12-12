@@ -5,7 +5,7 @@ use std::io;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
-use super::System;
+use super::contract::System;
 
 /// macOS's adapter.
 pub(crate) struct MacOs;

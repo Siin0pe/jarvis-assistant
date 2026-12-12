@@ -5,13 +5,12 @@
 //! [`Current`]. Leaving out an operation fails that system's build, and a
 //! system with no adapter fails with the error of `unsupported.rs`.
 //!
+//! The trait sits in `contract.rs`, a leaf both this module and each adapter
+//! import, so no two modules import each other.
+//!
 //! [`Child`]: crate::Child
 
-use std::future::Future;
-use std::io;
-
-use process_wrap::tokio::{ChildWrapper, CommandWrap};
-
+pub(crate) mod contract;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -21,54 +20,10 @@ mod unsupported;
 #[cfg(windows)]
 mod windows;
 
+pub(crate) use contract::{Group, System};
 #[cfg(target_os = "linux")]
 pub(crate) use linux::Linux as Current;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::MacOs as Current;
 #[cfg(windows)]
 pub(crate) use windows::Windows as Current;
-
-/// What a system does to start, kill and drop a child with all it started.
-pub(crate) trait System {
-    /// What is left to kill once the child is reaped.
-    type Group: Group;
-
-    /// Adds the system's wrappers to `command`.
-    ///
-    /// # Errors
-    ///
-    /// The [`io::Error`] of a wrapper that cannot be set up.
-    fn wrap(command: &mut CommandWrap) -> io::Result<()>;
-
-    /// Starts `command`.
-    ///
-    /// Cancel safe: a start the caller stops waiting for is killed.
-    ///
-    /// # Errors
-    ///
-    /// The [`io::Error`] of the start.
-    fn spawn(
-        command: CommandWrap,
-    ) -> impl Future<Output = io::Result<Box<dyn ChildWrapper>>> + Send;
-
-    /// Kills the child and what it started, without waiting. A child
-    /// already ending is not an error: it is still waited for.
-    ///
-    /// # Errors
-    ///
-    /// The [`io::Error`] when the child cannot be killed.
-    fn kill(child: &mut dyn ChildWrapper) -> io::Result<()>;
-
-    /// Kills what `kill_on_drop` alone leaves when the child is dropped.
-    fn on_drop(child: &mut dyn ChildWrapper);
-}
-
-/// What is left to kill once the child is reaped.
-pub(crate) trait Group {
-    /// Nothing killed yet.
-    fn new() -> Self;
-
-    /// Kills what is left of `child`'s processes, right after the wait that
-    /// reaped it.
-    fn after_exit(&mut self, child: &mut dyn ChildWrapper);
-}

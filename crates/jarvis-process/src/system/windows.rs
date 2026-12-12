@@ -6,7 +6,7 @@ use std::io;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
-use super::{Group, System};
+use super::contract::{Group, System};
 
 /// Windows's adapter.
 pub(crate) struct Windows;

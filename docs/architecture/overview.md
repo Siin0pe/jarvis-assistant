@@ -130,7 +130,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-model`** (6 modules; `src/lib.rs`): `chat`, `driver`, `health`, `launch`, `manager`, `process`.
 
-**`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`, `system` (the `System` trait each system's adapter implements, `system/{linux,macos,windows}.rs`, selected as `Current`; any other system stops the build in `system/unsupported.rs`, JAR-314).
+**`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`, `system` (the `System` trait of `system/contract.rs`, a leaf each system's adapter implements in `system/{linux,macos,windows}.rs`, selected as `Current`; any other system stops the build in `system/unsupported.rs`, JAR-314).
 
 **`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`, `test_support`.
 
