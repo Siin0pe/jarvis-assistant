@@ -273,7 +273,7 @@ async fn the_name_in_the_transcript_wakes_jarvis_and_nothing_else_does() {
     if heard_run {
         return;
     }
-    // Proposed floors, to be confirmed by the human (ADR-0080).
+    // Proposed floors (ADR-0080).
     assert_eq!(
         tally.false_wakes, 0,
         "a sentence without a call woke Jarvis"

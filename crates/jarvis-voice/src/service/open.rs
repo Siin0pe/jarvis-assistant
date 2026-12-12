@@ -174,7 +174,7 @@ pub(super) fn open(
 }
 
 /// The listening models are installed: opens the listening thread when it
-/// did not start, or gives the running one the recognizer it lacked.
+/// did not start, or gives the running one the recognizer it lacks.
 /// Returns the health to send, `None` when there is nothing to report: the
 /// start has not run yet (it loads them itself), the thread was already
 /// whole, or it reports its recognizer's health itself. Blocking.
