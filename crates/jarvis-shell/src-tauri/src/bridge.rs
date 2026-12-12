@@ -133,17 +133,13 @@ pub(crate) async fn command<R: Runtime>(
 /// core's reason where it gives one, never the values it carries (keys, a
 /// path), which may hold what the user wrote.
 fn log_refusal(command: &str, error: &CommandError) {
-    match core_reason(error) {
-        Some(reason) => {
-            tracing::info!(
-                command,
-                code = error.code(),
-                reason,
-                "the core refused a command"
-            );
-        }
-        None => tracing::info!(command, code = error.code(), "the core refused a command"),
-    }
+    // `tracing` records an `Option` field only when it is `Some`.
+    tracing::info!(
+        command,
+        code = error.code(),
+        reason = core_reason(error),
+        "the core refused a command"
+    );
 }
 
 /// The reason the core wrote for a refusal, when it wrote one.
