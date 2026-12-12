@@ -288,6 +288,7 @@ async fn a_request_to_stop_in_any_words_pauses_and_what_is_said_next_opens_no_tu
         2,
         "the conversation is kept"
     );
+}
 
 /// One answer per item of `answers`, the voice's events listened to,
 /// Jarvis woken.
