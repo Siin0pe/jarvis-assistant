@@ -10,9 +10,8 @@
 //! (« Quelle heure est-il ? Jarvis. », « What do you think, Jarvis? ») is
 //! the call's request.
 //!
-//! A pure function on the text, French and English, ported from Kobi's
-//! `interpellation` (`kobi-app/src/mot_cle.rs`, KOB-168, KOB-237), which
-//! classified Nemotron's transcripts of its own name on this machine. It
+//! A pure function on the text, French and English, written against
+//! Nemotron's transcripts of a name on the reference machine. It
 //! reads the commas a recognizer writes around a name said to someone
 //! (Nemotron punctuates), and the words on each side of the name.
 
@@ -29,15 +28,13 @@ use crate::words::fold;
 
 /// Longest request, in characters, of a call whose name does not open the
 /// sentence: past it, the text is a flow of speech (a group conversation, a
-/// video call), not a request to Jarvis, and it is a doubt. Kobi's
-/// `QUESTION_CARACTERES` (KOB-237), measured on the same recognizer and
-/// machine; proposed, to be confirmed by the human.
+/// video call), not a request to Jarvis, and it is a doubt.
+/// Proposed, to be confirmed.
 pub const REQUEST_CHARS: usize = 200;
 
 /// Longest request, in characters, of a call whose name opens the sentence
 /// (« Jarvis, … »): a request dictated at length passes, about 70 words.
-/// Kobi's `QUESTION_CARACTERES_APPEL` (KOB-237); proposed, to be confirmed
-/// by the human.
+/// Proposed, to be confirmed.
 pub const REQUEST_CHARS_AT_HEAD: usize = 400;
 
 /// Who a transcript that the wake word fired on speaks to.
@@ -348,7 +345,7 @@ fn is_initial(before: &str) -> bool {
 }
 
 /// `part` without the spaces and punctuation around it, nor the quotes a
-/// recognizer leaves loose before it (Kobi's KOB-267); a final « ? » is
+/// recognizer leaves loose before it; a final « ? » is
 /// kept, it says the request is a question, but not one before it
 /// (« Jarvis? What time is it? »).
 fn clean(part: &str) -> &str {

@@ -46,7 +46,7 @@ Each synthesis draws a voice (each engine gets a fixed share: Pocket TTS 4, Supe
 
 ## Augmentation and features
 
-`features` follows openWakeWord's `augment_clips` (`openwakeword/data.py`, main branch read 2026-12-06): each clip is placed in a 2 s window (`total_length`: the median clip plus 750 ms, 2 s at least) ending 0 to 200 ms before its end, then tanh distortion (p = 0.25), reverberation (0.5), colored noise at 10 to 30 dB SNR (0.25), background audio at -10 to 15 dB SNR (0.75) and a gain of -18 to 0 dB. Its parametric equalizer and band-stop filter are left out, and its pitch shift is done at generation. The room responses are synthetic (an exponential tail of RT60 0.15 to 0.8 s with early reflections, ported from Kobi's `train_oww.py`), because the MIT survey openWakeWord uses states no license.
+`features` follows openWakeWord's `augment_clips` (`openwakeword/data.py`, main branch read 2026-12-06): each clip is placed in a 2 s window (`total_length`: the median clip plus 750 ms, 2 s at least) ending 0 to 200 ms before its end, then tanh distortion (p = 0.25), reverberation (0.5), colored noise at 10 to 30 dB SNR (0.25), background audio at -10 to 15 dB SNR (0.75) and a gain of -18 to 0 dB. Its parametric equalizer and band-stop filter are left out, and its pitch shift is done at generation. The room responses are synthetic (an exponential tail of RT60 0.15 to 0.8 s with early reflections, `scripts/wakeword/augment.py`), because the MIT survey openWakeWord uses states no license.
 
 Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx`, Jarvis's own build of v0.5.1's (`feature-models`, `jarvis-wakeword-features` in `models.lock`, [ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md); v0.5.1's files were used before JAR-90, with the same outputs within 2e-4), give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
 
@@ -292,6 +292,6 @@ openWakeWord's example asks for 20,000 positives at least, often 100,000, and as
 | Features, 20,000 positives + 20,000 close words, 2 augmentation rounds | 80,000 windows × 65 ms | 1.5 h | about 25 min |
 | Features, 100,000 + 100,000, 2 rounds | 400,000 windows | 7.2 h | about 2 h |
 | Background, 3.4 h (7.4 h with the two larger FLEURS subsets) | 171 s per hour | 10 to 21 min | a few minutes |
-| Model training: openWakeWord's DNN (32 units) on 16 × 96 inputs, 50,000 steps | small dense layers | not measured here (no torch in this venv); Kobi's similar MLP took about 15 min on this machine with 3 threads | — |
+| Model training: openWakeWord's DNN (32 units) on 16 × 96 inputs, 50,000 steps | small dense layers | not measured here (no torch in this venv) | — |
 
 The synthesis, not the features, sets the length of a run: see the generation measures below.

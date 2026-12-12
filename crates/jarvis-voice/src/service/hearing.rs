@@ -14,8 +14,7 @@
 //! key is held) and while Jarvis speaks, so a voice over his answer cuts
 //! it whatever the listening state (EF-05, §6.1).
 //!
-//! Barge-in comes from the text, as the original Kobi did
-//! (`kobi-app/src/voix.rs`, `entendu`): as soon as the text of an utterance
+//! Barge-in comes from the text: as soon as the text of an utterance
 //! heard over Jarvis's voice is not his own echo, Jarvis stops. Speech
 //! alone is not enough: what AEC3 leaves of his voice (ADR-0036) still
 //! reaches the speech detector.

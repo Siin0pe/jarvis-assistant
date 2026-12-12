@@ -11,7 +11,7 @@ JAR-110 left the listening thread with speech detection only: `SystemVoice` gave
 
 The recognizer streams: it is fed as the microphone is read and gives partial text, so the whole-utterance `Transcriber` of ADR-0038 did not fit it.
 
-ADR-0036 expected speech detected during Jarvis's voice to stop it. What AEC3 leaves of his voice still reaches the speech detector, all the more in the first seconds while the canceller converges (median ERLE 9.8 dB after 3 s at 300 ms of delay, [research/echo-bench.md](../research/echo-bench.md)): a barge-in on speech alone would let Jarvis cut himself. The original Kobi, on the same machine, stops its voice on a transcribed segment that is not its own echo (`kobi-app/src/voix.rs`, `entendu`, `est_echo`).
+ADR-0036 expected speech detected during Jarvis's voice to stop it. What AEC3 leaves of his voice still reaches the speech detector, all the more in the first seconds while the canceller converges (median ERLE 9.8 dB after 3 s at 300 ms of delay, [research/echo-bench.md](../research/echo-bench.md)): a barge-in on speech alone would let Jarvis cut himself.
 
 ## Decision
 
@@ -33,4 +33,3 @@ ADR-0036 expected speech detected during Jarvis's voice to stop it. What AEC3 le
 
 - JAR-111, JAR-16 (Linear); spec §6.1, §6.2, EF-05, EF-25, ENF-02, ENF-10.
 - [ADR-0034](ADR-0034-voice-models.md), [ADR-0035](ADR-0035-speech-engine-voices-and-priority.md), [ADR-0036](ADR-0036-echo-cancellation-aec3.md), [ADR-0038](ADR-0038-voice-service-client.md); [research/echo-bench.md](../research/echo-bench.md).
-- Kobi (`/workspace/kobi`, Apache-2.0, same author): `crates/kobi-app/src/voix.rs`.

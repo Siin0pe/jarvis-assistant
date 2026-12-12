@@ -24,7 +24,7 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 ## Proposed values, to be confirmed by the human
 
 - `RECALL_K = 4`: LangChain's retriever default (`VectorStore.as_retriever`, `search_kwargs` `k = 4`).
-- `MEMORY_ITEM_MAX_BYTES = 400`: the call rule's longest request when « Jarvis » opens the sentence (400 characters, JAR-95, Kobi's `QUESTION_CARACTERES_APPEL`), counted in bytes of UTF-8 so the prompt's share is bounded whatever the script (about 380 characters of French); a longer typed text (a pasted document) is not kept.
+- `MEMORY_ITEM_MAX_BYTES = 400`: the call rule's longest request when « Jarvis » opens the sentence (400 characters, JAR-95), counted in bytes of UTF-8 so the prompt's share is bounded whatever the script (about 380 characters of French); a longer typed text (a pasted document) is not kept.
 
 ## Consequences
 

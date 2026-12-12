@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds a one-voice bench corpus from two-track meeting corpora (JAR-85).
 
-Kobi's corpora (`~/Kobi-bench/corpus/{fr,en}`, synthetic, and
-`~/Kobi-bench/corpus-reel-fr/<meeting>`, from SUMM-RE, CC BY-SA 4.0) hold a
+The source corpora (`corpus/{fr,en}`, synthetic, and
+`corpus-reel-fr/<meeting>`, from SUMM-RE, CC BY-SA 4.0) hold a
 `moi.wav` track, an `eux.wav` track and a `reference.jsonl` with one line per
 segment. Jarvis hears one microphone, so this keeps the `moi` track only:
 

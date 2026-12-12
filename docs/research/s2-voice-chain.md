@@ -42,7 +42,7 @@ Utterances missed: 3 of 76 clean (single words of 0.12 to 0.39 s), 23 of 380 und
 
 WER: 17.4 % in French (2.9 % on the synthetic part, 19.6 % on real meetings), 3.1 % in English (synthetic). RAM about 790 MiB. The language read from the text was right 47 of 49 times in French and 20 of 22 in English.
 
-At equal priority under load no model measured keeps up with real time; with the voice above the load, Nemotron 1.12 s does. The alternatives were eliminated: Nemotron 560 ms (RTF 1.15 with the voice above the load), Zipformer FR (54.6 % WER on real speech, French only), Parakeet TDT v3 (switches to English and translates French speech), Canary 180M (must be told the language, RTF 2.29), Whisper, Kyutai and Voxtral (too slow on this processor, measured by Kobi).
+At equal priority under load no model measured keeps up with real time; with the voice above the load, Nemotron 1.12 s does. The alternatives were eliminated: Nemotron 560 ms (RTF 1.15 with the voice above the load), Zipformer FR (54.6 % WER on real speech, French only), Parakeet TDT v3 (switches to English and translates French speech), Canary 180M (must be told the language, RTF 2.29), Whisper, Kyutai and Voxtral (not measured).
 
 ### Speech synthesis (2 threads, first sound median / p90)
 
@@ -67,7 +67,7 @@ The priority of the voice threads above the other applications is what makes the
 | Synthesis, first sound median (Coqui, French) | 377 ms | 145 ms |
 | Detection, p99 per frame (Silero v6) | 3.27 ms | 0.90 ms |
 
-The bench's gap, nice 0 against nice 10, is a CFS weight ratio of about 9 to 1 (1,024 to 110); a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92, with Kobi's longer replay after silence): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0014).
+The bench's gap, nice 0 against nice 10, is a CFS weight ratio of about 9 to 1 (1,024 to 110); a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92, with a replay of 2.5 s after silence): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0014).
 
 What each system allows an ordinary user (not measured here, from the systems' documentation):
 

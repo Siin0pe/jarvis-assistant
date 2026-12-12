@@ -1,5 +1,5 @@
-//! The audio given again to a fresh stream after an end of utterance
-//! (Kobi's KOB-342 replay): the model's last chunk ends past the end it
+//! The audio given again to a fresh stream after an end of utterance:
+//! the model's last chunk ends past the end it
 //! found, so the start of the next sentence may sit in it. Pure
 //! bookkeeping, apart from sherpa-onnx.
 

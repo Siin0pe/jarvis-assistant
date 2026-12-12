@@ -25,10 +25,7 @@ shortcut that stops Jarvis.
 
 ## The ceiling's values
 
-The delays Kobi uses were looked up first: 6 s without a word after its name (`SANS_PAROLE`) and
-20 s of conversation (`CONVERSATION`), with no automatic pause. They are the delays in use, not
-ceilings, and the first is under Jarvis's own default (8 s): the fallback decided for that case, ten
-times the default, applies.
+Each ceiling is ten times the delay's default, the fallback decided for these delays.
 
 ## Consequences
 

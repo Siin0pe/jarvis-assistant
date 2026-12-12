@@ -126,7 +126,7 @@ pub struct TransducerSettings {
     /// Longest utterance: longer speech is cut (rule 3).
     pub max_utterance: Duration,
     /// Trailing silence that ends an utterance in which nothing was
-    /// recognized (rule 1). Kobi used 2.4 s; each end found this way can
+    /// recognized (rule 1). Each end found this way can
     /// replay `replay_without_text`.
     pub silence_without_text: Duration,
     /// Language to transcribe, for a model that takes one (Nemotron); `None`
@@ -137,12 +137,12 @@ pub struct TransducerSettings {
     /// (sherpa-onnx's `OnlineStream::Reset`, 2.0.3), so the next sentence
     /// begins without left context; the replay, appended after the audio
     /// still waiting, gives it back, at the price of decoding up to one
-    /// chunk twice. Kobi used 1 s (KOB-342); without it the bench lost words
+    /// chunk twice. Without it the bench lost words
     /// at sentence starts (JAR-85). At most 5 s.
     pub replay_after_text: Duration,
     /// Audio given again after an end of utterance without text (rule 1),
-    /// which can fire just as the next sentence starts; Kobi used 2.5 s, the
-    /// bench proposes 1 s (JAR-85). Each replay is decoded again. At most
+    /// which can fire just as the next sentence starts; the bench proposes
+    /// 1 s (JAR-85). Each replay is decoded again. At most
     /// 5 s.
     pub replay_without_text: Duration,
 }
@@ -153,11 +153,11 @@ impl TransducerSettings {
     ///
     /// - 3 threads: RTF 0.71 at rest, 0.82 under a load of 4 cores with the
     ///   voice above it (0.91 with 2 threads);
-    /// - 800 ms of silence end an utterance (Kobi's value, the bench's; a
+    /// - 800 ms of silence end an utterance (the bench's; a
     ///   longer one gave the final text later for little accuracy);
     /// - utterances cut at 20 s, the speech detector's longest speech
     ///   (ADR-0033);
-    /// - 2.4 s of silence end an utterance without text (Kobi's rule 1, the
+    /// - 2.4 s of silence end an utterance without text (rule 1, the
     ///   bench's);
     /// - 1 s replayed after an end with text and after one without: without
     ///   them the bench lost words at sentence starts (English WER 2.8 % →

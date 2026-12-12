@@ -1,6 +1,5 @@
 //! A streaming transducer (Nemotron 3.5 ASR Streaming, Zipformer) run by
-//! sherpa-onnx's online recognizer. Ported from Kobi's `kobi-stt` (same
-//! author), to one microphone stream.
+//! sherpa-onnx's online recognizer, on one microphone stream.
 //!
 //! Only this module calls sherpa-onnx; its children compute without it
 //! (docs/rules/code.md, « Split by dependency too »): `replay` keeps the audio to
@@ -33,15 +32,13 @@ const FEED_SAMPLES: usize = SAMPLE_RATE as usize / 50;
 
 /// Silence around a short take transcribed on its own: before it, between
 /// its copies, and after them, so the model's last chunk closes on silence.
-/// Kobi's values on the same model and machine (`transcrire_court`,
-/// KOB-197).
 const SHORT_LEAD: Duration = Duration::from_millis(300);
 const SHORT_GAP: Duration = Duration::from_millis(200);
 const SHORT_TAIL: Duration = Duration::from_millis(1_500);
 
 /// How many copies of a short take the model hears, one try each until a
 /// word comes out: a word said twice is heard where a single one gives
-/// nothing (Kobi, KOB-197).
+/// nothing.
 const SHORT_COPIES: [usize; 2] = [2, 3];
 
 /// A streaming transducer: partial transcripts as the audio comes, a final

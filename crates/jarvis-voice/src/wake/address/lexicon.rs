@@ -4,9 +4,8 @@
 //! The two languages share one list each: a transcript's language comes
 //! from the recognizer, which can be wrong on a short phrase (JAR-98), and
 //! no word of one list changes meaning in the other at the place the rule
-//! reads it. Ported from Kobi's `mot_cle.rs` (KOB-168, KOB-179, KOB-237),
-//! which wrote the French lists against Nemotron's transcripts on this
-//! machine; the English lists follow the same roles.
+//! reads it. The French lists were written against Nemotron's transcripts
+//! on the reference machine; the English lists follow the same roles.
 
 /// Spellings of the name a recognizer writes, once repeated letters are
 /// reduced (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
@@ -23,7 +22,7 @@ pub(super) const NAME_ENDINGS: &[&str] = &["i", "is", "ise", "iz", "y", "ys", "i
 pub(super) const HEARD: &[&str] = &["javis", "charvis", "tavis"];
 
 /// Short words a recognizer glues before the name (« Heyjarvis »,
-/// « Okjarvis », Kobi's KOB-179 for its own name).
+/// « Okjarvis »).
 pub(super) const GLUED: &[&str] = &[
     "hey", "he", "eh", "ok", "oke", "okay", "okei", "oui", "et", "dis", "di", "yo",
 ];
@@ -32,7 +31,7 @@ pub(super) const GLUED: &[&str] = &[
 /// « Euh, dis Jarvis… », « Hey Jarvis », « OK Jarvis ». Any spelling of
 /// « oui » or « non » (`ShortAnswer`) counts too (« Ouais Jarvis »).
 pub(super) const INTERJECTIONS: &[&str] = &[
-    // French (Kobi's list).
+    // French.
     "euh",
     "eh",
     "he",
@@ -116,7 +115,7 @@ pub(super) const GREETINGS: &[&str] = &[
 /// Words that, right before the name and without a comma, make it a
 /// mention: « à Jarvis », « que Jarvis », « to Jarvis », « ask Jarvis ».
 pub(super) const BEFORE_MENTION: &[&str] = &[
-    // French (Kobi's list), « dit » added: « j'ai dit Jarvis ».
+    // French, « dit » included: « j'ai dit Jarvis ».
     "a", "au", "aux", "de", "d", "du", "des", "que", "qu", "avec", "pour", "par", "sur", "chez",
     "le", "la", "les", "l", "comme", "sans", "contre", "entre", "vers", "selon", "dont", "ce",
     "cet", "mon", "ton", "son", "notre", "votre", "leur", "ou", "si", "dit", // English.
@@ -132,7 +131,7 @@ pub(super) const BEFORE_MENTION: &[&str] = &[
 /// (« Jarvis y a-t-il… », « Jarvis en quelle année… », « Jarvis never
 /// mind »).
 pub(super) const AFTER_MENTION: &[&str] = &[
-    // French (Kobi's list).
+    // French.
     "dit",
     "disait",
     "a",

@@ -23,8 +23,8 @@
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
-//! through every step without a model. Ported from Kobi's bench
-//! (`kobi-bench`, same author) to one microphone stream.
+//! through every step without a model. The bench hears one microphone
+//! stream.
 //!
 //! ```
 //! use std::time::Duration;

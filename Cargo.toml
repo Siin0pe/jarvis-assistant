@@ -248,8 +248,8 @@ opt-level = 3
 strip = true
 
 # Echo cancellation follows the microphone in real time (JAR-103): optimized
-# even in debug builds and tests, as Kobi does for its AEC3 (KOB-248), or a
-# debug build falls behind the microphone and the tests run for minutes.
+# even in debug builds and tests, or a debug build falls behind the
+# microphone and the tests run for minutes.
 [profile.dev.package.sonora]
 opt-level = 3
 

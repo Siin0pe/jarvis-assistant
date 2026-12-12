@@ -24,7 +24,7 @@ French accuracy stays far from §6.1's 12 % on this corpus (17.4 % WER), but mos
 
 ### Corpus
 
-Built locally with `crates/jarvis-bench/corpus/compact.py` from Kobi's corpora, never committed:
+Built locally with `crates/jarvis-bench/corpus/compact.py` from two-track meeting corpora (synthetic speech and SUMM-RE), never committed:
 
 | Corpus | Audio | Utterances | Words | Content |
 |---|--:|--:|--:|---|
@@ -37,7 +37,7 @@ Built locally with `crates/jarvis-bench/corpus/compact.py` from Kobi's corpora, 
 
 ### All models, at rest
 
-2 threads, end silence 800 ms. Nemotron rows here use the adapter's first replay (see [the gap with Kobi](#the-gap-with-kobis-numbers)).
+2 threads, end silence 800 ms. Nemotron rows here use the adapter's first replay (see [why the first measure was slow](#why-the-first-measure-was-slow)).
 
 | Model | Corpus | WER | RTF | Final text, median / p90 | CPU | RAM | Verdict |
 |---|---|--:|--:|--:|--:|--:|---|
@@ -96,16 +96,16 @@ The 1.12 s chunks cost less than the 560 ms ones (0.58 against 0.85 at 3 threads
 
 ### Replay after an end of utterance
 
-When sherpa-onnx finds an end of utterance, the adapter resets the stream. Kobi gave the fresh stream the last 1 s again after a text (KOB-342) and 2.5 s after an end without text (rule 1, 2.4 s of silence, which can fire just as speech starts), on the idea that the reset drops the audio not yet decoded. **It does not**: `OnlineStream::Reset` keeps that audio and only moves its counters, while the recognizer starts the encoder and decoder states afresh (sherpa-onnx's source, 1.13.8 and 2.0.3: « We only update counters. The underlying audio samples are not discarded »). What the replay does is give the fresh encoder left context for the next sentence; it is appended after the audio still waiting, so up to one chunk is decoded twice. Every replayed second costs a decode. Nemotron 1.12 s, 3 threads, French, at rest:
+When sherpa-onnx finds an end of utterance, the adapter resets the stream. It first gave the fresh stream the last 1 s again after a text and 2.5 s after an end without text (rule 1, 2.4 s of silence, which can fire just as speech starts), on the idea that the reset drops the audio not yet decoded. **It does not**: `OnlineStream::Reset` keeps that audio and only moves its counters, while the recognizer starts the encoder and decoder states afresh (sherpa-onnx's source, 1.13.8 and 2.0.3: « We only update counters. The underlying audio samples are not discarded »). What the replay does is give the fresh encoder left context for the next sentence; it is appended after the audio still waiting, so up to one chunk is decoded twice. Every replayed second costs a decode. Nemotron 1.12 s, 3 threads, French, at rest:
 
 | Replay after text / after silence | RTF | WER | Deletions |
 |---|--:|--:|--:|
-| 1 s / 2.5 s (Kobi's) | 0.72 | 17.3 % | 87 |
+| 1 s / 2.5 s (first) | 0.72 | 17.3 % | 87 |
 | 1 s / none | 0.58 | 19.8 % | 124 |
 | 0.5 s / none | 0.57 | 19.0 % | 97 |
 | 1 s / 1 s (proposed) | 0.71 | 17.4 % | 87 |
 
-Dropping the replay after silence saves a fifth of the compute but loses words at the start of sentences (deletions 87 → 124); English WER went from 2.8 % to 6.4 % (3.1 % with 1 s after silence). 1 s after silence keeps the accuracy of Kobi's 2.5 s for the same compute, because rule 1 fires every 2.4 s during a long silence and each fire replays: the cost grows with the replay. The settings are fields of `TransducerSettings` (`replay_after_text`, `replay_without_text`) so JAR-96 can tune them.
+Dropping the replay after silence saves a fifth of the compute but loses words at the start of sentences (deletions 87 → 124); English WER went from 2.8 % to 6.4 % (3.1 % with 1 s after silence). 1 s after silence keeps the accuracy of 2.5 s for the same compute, because rule 1 fires every 2.4 s during a long silence and each fire replays: the cost grows with the replay. The settings are fields of `TransducerSettings` (`replay_after_text`, `replay_without_text`) so JAR-96 can tune them.
 
 **Leads for JAR-96, not measured:** the left context could be kept without decoding audio twice by not resetting at all (keeping the text already given and sending only what follows), if sherpa-onnx's endpoint can be used that way; and a longer rule 1 (no end of utterance in silence without text) would remove these replays in silence; it needs a measure of the words lost when speech starts after a long silence.
 
@@ -121,19 +121,19 @@ Nemotron 1.12 s, 3 threads, French, first replay:
 
 **Recommended: 800 ms.** 500 ms cuts half the meeting utterances at a hesitation; 1,200 ms gains 2 points of WER but adds 0.4 s to every answer, against ENF-01's 1.5 s median for the first word heard. The final text arrives about 1.2 s after the silence ends: the 1.12 s chunk must fill before the end is seen. Real commands are shorter and have fewer pauses than meetings: JAR-76 can re-check 800 ms on them.
 
-## The gap with Kobi's numbers
+## Why the first measure was slow
 
-Kobi measured Nemotron 560 ms int8 at RTF 0.82 on one stream on this machine; this bench first measured 1.12 to 1.25. Every setting was compared:
+This bench first measured Nemotron 560 ms int8 at RTF 1.12 to 1.25 on one stream, where sherpa-onnx's own Python decoder ran the same files under 1. Every setting was compared:
 
-| Setting | Kobi (`kobi-stt`, `bench212`) | Jarvis |
+| Setting | Python run | Jarvis |
 |---|---|---|
 | Model | int8, package of 2026-06-11 | int8, same files at 3 threads (RTF 0.73 against 0.73) |
-| Library | sherpa-onnx 1.13.8 (Python and Rust) | sherpa-onnx 2.0.3 (Rust, static) |
+| Library | sherpa-onnx 1.13.8 (Python) | sherpa-onnx 2.0.3 (Rust, static) |
 | Provider, decoding | CPU, greedy search | CPU, greedy search |
 | Chunks fed | 20 ms frames | 20 ms frames |
 | RTF | compute time over audio length | the same |
 | Threads | 3 | 2 and 3 |
-| Replay after an end of utterance | none in `bench212` | 1 s after text, 2.5 s after silence |
+| Replay after an end of utterance | none | 1 s after text, 2.5 s after silence |
 
 An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 
@@ -143,7 +143,7 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 | sherpa-onnx 1.13.8 (Python), Jarvis's replay | 1.11 |
 | `jarvis-bench`, sherpa-onnx 2.0.3, Jarvis's replay | 1.14 |
 
-**The replay explains the gap**: it fed the model 51 % more audio than the recording holds. The sherpa-onnx version is not the cause (1.11 against 1.14 with the same replay). Kobi's own 0.82 was a 10 s indicative run; its full bench gave 1.5 to 1.6 with two streams at once (one per meeting track), about 0.8 per stream, consistent with these numbers. Reading the result only after a decoded chunk, rather than after each 20 ms frame, changed nothing measurable.
+**The replay explains the gap**: it fed the model 51 % more audio than the recording holds. The sherpa-onnx version is not the cause (1.11 against 1.14 with the same replay). Reading the result only after a decoded chunk, rather than after each 20 ms frame, changed nothing measurable.
 
 ## A short take's recovery off the listening thread (JAR-126)
 
@@ -163,7 +163,7 @@ No measure is at rest: other workers kept the load at 9 to 17 throughout, so eve
 
 ## Left out
 
-- Whisper, Kyutai and Voxtral: eliminated by Kobi on this machine as too slow; not measured again.
+- Whisper, Kyutai and Voxtral: not measured.
 - Real English speech, and short spoken commands: JAR-76.
 - 4 threads: the guideline for the bench is at most 3 of the 4 cores.
 - The 560 ms model with 2 threads under load at the same priority: the 1.12 s model already fails it.

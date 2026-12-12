@@ -41,9 +41,7 @@ Two facts about CI:
 1. **`jarvis-voice` links sherpa-onnx statically** (`sherpa-onnx = { version = "2.0.3",
    default-features = false, features = ["static"] }`). The ONNX Runtime that sherpa-onnx
    ships (1.28.2 in 2.0.3) is inside the executable: nothing to ship beside it, no library
-   search path to get wrong on any system, and the same build on the three systems. Kobi, a
-   project of the same author, builds this way on the three CI systems and on the reference
-   machine.
+   search path to get wrong on any system, and the same build on the three systems.
 2. **CI builds with `SHERPA_ONNX_LIB_DIR`**, never with the build script's download. The script
    `.github/scripts/sherpa-onnx.mjs` downloads the static archive of the running system (on
    Windows the `MD` one, whose C runtime is Rust's), checks its SHA-256 (the release's asset
