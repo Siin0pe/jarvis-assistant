@@ -36,7 +36,11 @@ use transition::{Request, next};
 /// request without the wake word only inside a listening window (JAR-15,
 /// decided 2026-12-05): [`ListenTimeouts::idle`] after a wake, and
 /// [`ListenTimeouts::follow_up`] after Jarvis spoke. Outside of them the
-/// conversation stays open, but « Jarvis » must be said again. Without an
+/// conversation stays open, but « Jarvis » must be said again. After
+/// 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without it, an
+/// answer opens no window: a television that talks in each window started
+/// a turn in each, and Jarvis answered it without end (JAR-240). Each wake
+/// starts the count again. Without an
 /// exchange for [`ListenTimeouts::auto_pause`], the conversation pauses
 /// (EF-28); never while a turn runs or Jarvis speaks. Only what addresses
 /// Jarvis counts as an exchange: a request accepted (its turn), an answer,
@@ -181,12 +185,24 @@ impl ListenController {
     /// Whether the transcript that just came (`voice.final`) is a request:
     /// in a conversation, said inside a window, or started in one. Consumes
     /// the utterance.
+    ///
+    /// A request heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were
+    /// heard without the wake word, the window closes at once, so a voice
+    /// that talks over the answer is not heard either, and the answer opens
+    /// none (JAR-240).
     pub fn hears_final(&self) -> bool {
         let active = self.state() == ListenState::Active;
         let mut timers = self.timers.lock();
-        let heard = timers.window.is_some() || timers.utterance_in_window;
+        let heard = active && (timers.window.is_some() || timers.utterance_in_window);
         timers.utterance_in_window = false;
-        active && heard
+        if heard {
+            timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
+            if !timers.follows_up() {
+                timers.window = None;
+                tracing::debug!("requests in a row without the wake word, window closed");
+            }
+        }
+        heard
     }
 
     /// An exchange that is not a turn happened now (a card answered by
@@ -237,8 +253,10 @@ impl ListenController {
         self.answered_in_order();
     }
 
-    /// An answer came (a turn's, or a command's confirmation), an exchange: in a conversation, the minute (EF-28)
-    /// starts again and the follow-up window opens.
+    /// An answer came (a turn's, or a command's confirmation), an exchange:
+    /// in a conversation, the minute (EF-28) starts again and the follow-up
+    /// window opens, unless 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) were heard
+    /// without the wake word since the last wake.
     pub(crate) async fn answered(&self) {
         let _order = self.order.lock().await;
         self.answered_in_order();
@@ -249,11 +267,13 @@ impl ListenController {
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
             self.arm_auto_pause(&mut timers);
-            self.arm(
-                &mut timers,
-                Deadline::Window,
-                self.timeouts.lock().follow_up,
-            );
+            if timers.follows_up() {
+                self.arm(
+                    &mut timers,
+                    Deadline::Window,
+                    self.timeouts.lock().follow_up,
+                );
+            }
         }
     }
 
@@ -288,6 +308,7 @@ impl ListenController {
         if after != ListenState::Active {
             timers.clear();
         } else if request == Request::Wake {
+            timers.heard_since_wake = 0;
             self.arm(&mut timers, Deadline::Window, self.timeouts.lock().idle);
             self.arm_auto_pause(&mut timers);
         }
