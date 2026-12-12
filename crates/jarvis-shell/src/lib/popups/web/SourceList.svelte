@@ -113,7 +113,7 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--radius);
-    background: var(--color-bg-glow-center);
+    background: var(--color-ground-raised);
     font-size: var(--text-micro);
     font-weight: var(--weight-semibold);
     transition:

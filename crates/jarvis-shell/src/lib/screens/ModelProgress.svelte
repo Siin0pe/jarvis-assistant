@@ -33,8 +33,8 @@
   const size = $derived(progressText(install));
   const left = $derived(remainingText(install));
   /**
-   * The bar sweeps only while the download runs (no glow on a paused or failed
-   * one); the core's `reducedMotion` and the system's stop it altogether.
+   * The bar moves only while the download runs; the core's
+   * `reducedMotion` and the system's stop it altogether.
    */
   const still = $derived(stillMotion(reducedMotion) || install?.phase !== "running");
   /** The models could not be listed: nothing is being read any more. */
@@ -104,7 +104,7 @@
         <div class="row">
           <span class="name">{row.label}</span>
           <span class="bytes num">{rowSize(row)}</span>
-          <StatusBadge badge={row.state} still={true} />
+          <StatusBadge badge={row.state} />
         </div>
         {#if row.reason !== null}
           <p class="reason" role="alert">{texts.onboarding.itemFailed(row.reason)}</p>

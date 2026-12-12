@@ -95,7 +95,6 @@
     {/each}
     {#if sources.length > 0}
       <p class="untrusted" role="note">
-        <span aria-hidden="true">⚠</span>
         {texts.approval.untrusted(sources.join(", "))}
       </p>
     {/if}

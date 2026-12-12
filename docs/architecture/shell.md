@@ -130,8 +130,8 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   its dates are Paris times, so the capture bench and the front tests run in that time zone.
 - Full screen, bottom (JAR-143, built): the request between quotes (`turn.started`'s input, a notice excepted), then the answer written word by word.
   The store puts each `turn.delta` together into words as it arrives (`stores/answer.ts`: a word cut across two deltas is joined, each word keeps the `tsMs` of its first piece);
-  the screen shows a word at the earliest when it arrived and 90 ms after the one before, fading in over 250 ms (the mockup's values), on the HUD's clock at most 30 times a second and only while a word is due or fading (the caret blinks in CSS, so a turn waiting on a card asks for no frame);
-  with `prefers-reduced-motion`, each word as it arrives, no fade, a steady caret. The model's Markdown is shown as plain text (no `{@html}`).
+  the screen shows a word at the earliest when it arrived and 90 ms after the one before, fading in over 250 ms (the mockup's values), on the HUD's clock at most 30 times a second and only while a word is due or fading (a turn waiting on a card asks for no frame);
+  with `prefers-reduced-motion`, each word as it arrives, no fade. The model's Markdown is shown as plain text (no `{@html}`).
   The request and the answer each have a box of their own, stacked, of a fixed number of lines (JAR-237, built, `answer/size.ts`): two lines of request, which shows its first lines and scrolls;
   four lines of answer at 25 px, the room `fullscreen/stage.ts` keeps above the footer (`CHIPS_FROM_BOTTOM`, 323 px), so neither runs into the other nor under the footer, and the core moves up or shrinks to leave it.
   An answer longer than its box's four lines hold (260 characters, a line break counting as the rest of its line) is written at 21 px in the same box (JAR-185): the size follows the words received, so it changes once, easing over 250 ms;

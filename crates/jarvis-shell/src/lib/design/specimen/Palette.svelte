@@ -7,7 +7,7 @@
   const groups: { name: string; tokens: string[] }[] = [
     {
       name: "Surfaces",
-      tokens: ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid", "panel-glass", "scrim"],
+      tokens: ["bg", "surface", "surface-raised", "ground", "ground-raised", "panel-glass", "scrim"],
     },
     { name: "Texte", tokens: ["text", "text-soft", "text-muted"] },
     {

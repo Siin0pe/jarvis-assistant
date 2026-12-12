@@ -203,12 +203,7 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: radial-gradient(
-      circle at 50% 45%,
-      var(--color-bg-glow-center),
-      var(--color-bg-glow-mid) 45%,
-      var(--color-bg) 80%
-    );
+    background: var(--color-bg);
   }
 
   /* Shrunk from the top centre on a window lower than the core needs, so

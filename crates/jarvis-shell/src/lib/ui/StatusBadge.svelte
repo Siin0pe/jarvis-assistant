@@ -1,16 +1,13 @@
 <script lang="ts">
   // A status word: « Actif », « Prêt » (success), « En attente » (muted),
-  // « En cours » (accent, with a beating mark). The core says the state; the
-  // badge only names it. The mockup beats the word itself down to 35 %
-  // opacity, below 4.5:1: here a mark beats and the word keeps its contrast.
-  // `still` keeps the mark from pulsing where the journey's rules ask for it
-  // (project 08, JAR-268).
+  // « En cours » (accent, after a square mark). The core says the state; the
+  // badge only names it.
   import { texts, type BadgeState } from "../texts";
 
-  let { badge, still = false }: { badge: BadgeState; still?: boolean } = $props();
+  let { badge }: { badge: BadgeState } = $props();
 </script>
 
-<span class="badge {badge}" class:still>{texts.badge[badge]}</span>
+<span class="badge {badge}">{texts.badge[badge]}</span>
 
 <style>
   .badge {
@@ -45,18 +42,5 @@
     width: var(--space-6);
     height: var(--space-6);
     background: currentColor;
-    animation: beat var(--duration-beat) var(--ease-pulse) infinite;
-  }
-
-  /* The journey's rules ask for no pulsing (project 08, JAR-268): the word
-     alone names the state, the mark stays a still square. */
-  .working.still::before {
-    animation: none;
-  }
-
-  @keyframes beat {
-    50% {
-      opacity: 0.35;
-    }
   }
 </style>

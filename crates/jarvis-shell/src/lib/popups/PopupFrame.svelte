@@ -375,7 +375,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--radius);
-    background: var(--color-bg-glow-mid);
+    background: var(--color-ground);
     color: var(--color-text);
     font: var(--weight-medium) var(--text-heading) var(--font-sans);
     cursor: pointer;

@@ -139,13 +139,12 @@
     color: var(--color-accent);
   }
 
-  /* A beating mark, never the words: they keep their contrast (StatusBadge). */
+  /* A square mark before the words, as `StatusBadge`'s. */
   .working::before {
     content: "";
     width: var(--space-6);
     height: var(--space-6);
     background: currentColor;
-    animation: beat var(--duration-beat) var(--ease-pulse) infinite;
   }
 
   .muted {
@@ -164,12 +163,6 @@
     flex-basis: 100%;
     font-weight: var(--weight-regular);
     color: var(--color-text-muted);
-  }
-
-  @keyframes beat {
-    50% {
-      opacity: 0.35;
-    }
   }
 
   .clock {

@@ -220,7 +220,7 @@ The map below was produced by `node .github/scripts/check-agent-docs/compare-rul
 | 233 | A screen another ticket reuses becomes a component, never a copy | crates/jarvis-shell/AGENTS.md:31 |
 | 234 | Draw a control that follows the core from a writable `$derived` of the core's value, never from a `$bindable` prop passed one way | crates/jarvis-shell/AGENTS.md:32 |
 | 235 | Write a run of inline parts on one template line in Svelte | crates/jarvis-shell/AGENTS.md:33 |
-| 236 | A bar glows only while the thing it measures moves, and a button promises only what its command does | crates/jarvis-shell/AGENTS.md:34 |
+| 236 | A bar moves only while the thing it measures moves, and a button promises only what its command does | crates/jarvis-shell/AGENTS.md:34 |
 | 237 | Mark a pending action with `aria-disabled` and its label, never `aria-busy` on a button | crates/jarvis-shell/AGENTS.md:35 |
 | 238 | A setting the core publishes only for the HUD is read by the HUD | crates/jarvis-shell/AGENTS.md:36 |
 | 239 | Bound a popup's content by the screen, never by `height: 100%` inside the frame | crates/jarvis-shell/AGENTS.md:37 |
