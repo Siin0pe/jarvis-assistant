@@ -159,7 +159,7 @@ export const settings = {
     noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
     voicesFailed: "Jarvis n'a pas pu lire les voix.",
     testing: "Jarvis dit une phrase avec cette voix.",
-    testRefused: "La voix n'a pas pu être testée.",
+    testRefused: "Jarvis n'a pas pu tester la voix.",
     /** `voice.test` while Jarvis answers. */
     testBusy: "Jarvis répond encore : teste la voix après sa réponse.",
     testUnreachable: "Jarvis ne répond pas : la voix n'a pas été testée.",
