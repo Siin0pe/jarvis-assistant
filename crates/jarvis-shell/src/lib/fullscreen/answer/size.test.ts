@@ -11,8 +11,7 @@ function words(text: string) {
 }
 
 describe("answerSize", () => {
-  it("keeps the mockup's size for what the box's lines hold (JAR-221, JAR-237)", () => {
-    expect(ANSWER_LINES).toBe(4);
+  it("keeps the mockup's size for what the box's lines hold", () => {
     expect(answerSize([])).toBe("full");
     expect(answerSize(words("Deux tests d'intégration échouent, tous deux sur le délai de connexion à la base."))).toBe(
       "full",

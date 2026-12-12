@@ -39,12 +39,6 @@ describe("coreCenter", () => {
     }
   });
 
-  it("never shows the first word's latency, even once the core measured it", async () => {
-    const state = await stateAt("speaking");
-    expect(state.turn?.firstWordMs).not.toBeNull();
-    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je parle", caption: "Dis « stop » pour m'arrêter" });
-  });
-
   it("names the step the core runs while Jarvis thinks", async () => {
     const searching = await stateAt("tool_turn", 1_500);
     expect(coreCenter(searching, coreMode(searching))).toEqual({

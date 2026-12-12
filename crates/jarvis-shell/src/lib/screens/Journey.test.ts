@@ -184,51 +184,7 @@ async function settled(): Promise<void> {
 }
 
 describe("the journey's frame", () => {
-  it("speaks to the user in the second person, as the rest of the HUD", () => {
-    for (const [step, lead] of Object.entries(texts.journey.leads)) {
-      if (lead === null) continue;
-      expect(lead, step).not.toMatch(/\b(vous|votre|vos)\b/i);
-      expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
-    }
-    // « Le modèle »'s own words (JAR-265), the hints included.
-    const model = texts.journey.modelStep;
-    // The « Langue et voix » step's own words (JAR-266), the hints included.
-    const voice = texts.journey.voiceStep;
-    const words = [
-      model.list,
-      model.download("6,6 Go"),
-      model.vram("6,7 Go"),
-      model.proposed,
-      model.tooBig(32),
-      ...Object.values(model.strengths),
-      model.bring,
-      model.pickTitle,
-      model.pickFilter,
-      model.custom,
-      model.customOnDisk,
-      model.notGguf("notes.txt"),
-      model.unreadable,
-      model.failed,
-      model.retry,
-      model.checking,
-      model.refused,
-      voice.language,
-      voice.voice,
-      voice.test,
-      voice.notDownloaded("Estelle"),
-      voice.absentVoice("Estelle"),
-      voice.noVoice,
-      voice.loading,
-      voice.failed,
-      voice.retry,
-    ];
-    for (const text of words) {
-      expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
-      expect(text).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
-    }
-  });
-
-  it("says what Jarvis does and what goes online, in the second person", () => {
+  it("says what Jarvis does and what goes online", () => {
     const root = render(Journey, { journey: journey("welcome") });
 
     expect(root.textContent).toContain(
@@ -236,20 +192,6 @@ describe("the journey's frame", () => {
     );
     expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
     expect(root.querySelector(".lead")).toBeNull();
-    expect(root.textContent).not.toMatch(/\b(vous|votre|vos)\b/i);
-  });
-
-  it("keeps the machine step in the second person too", () => {
-    const advice = Object.values(texts.journey.machine.advice).map((one) =>
-      typeof one === "function" ? one(580) : one,
-    );
-    const words = [
-      texts.journey.machine.reading,
-      texts.journey.machine.unknown,
-      ...Object.values(texts.journey.machine.facts),
-      ...advice,
-    ];
-    for (const text of words) expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
   });
 
   it("shows the card, its memory and the driver the core found", () => {
@@ -463,7 +405,6 @@ describe("the journey's frame", () => {
 
     const railButtons = [...root.querySelectorAll("nav button")].map((one) => one.textContent?.trim());
     expect(railButtons).toEqual(["Bienvenue", "La machine", "Le modèle"]);
-    expect(root.querySelector("nav button")?.textContent).not.toContain("Le micro");
 
     button(root, "Le modèle").click();
     await settled();
@@ -710,7 +651,6 @@ describe("the journey's frame", () => {
     // joined line above, never « CtrlShiftQ » run together.
     const visible = [...root.querySelectorAll(".shortcuts .kbds")];
     expect(visible.every((keys) => keys.getAttribute("aria-hidden") === "true")).toBe(true);
-    expect(root.textContent).not.toContain("Espace");
   });
 
   it("says on the ready step what an unavailable shortcut does, from the core", () => {

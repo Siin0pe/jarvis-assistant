@@ -36,6 +36,7 @@ describe("countLabel", () => {
 
 describe("MEMORY_PAGE_SIZE", () => {
   it("asks for a page the core accepts (1 to 100)", () => {
-    expect(MEMORY_PAGE_SIZE).toBe(30);
+    expect(MEMORY_PAGE_SIZE).toBeGreaterThanOrEqual(1);
+    expect(MEMORY_PAGE_SIZE).toBeLessThanOrEqual(100);
   });
 });

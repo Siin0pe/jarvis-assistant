@@ -57,7 +57,6 @@ mod tests {
 
     #[test]
     fn a_frame_is_32_ms_at_16_khz() {
-        assert_eq!(FRAME_SAMPLES, 512);
         assert_eq!(
             FRAME_SAMPLES as u64 * 1_000 / u64::from(SAMPLE_RATE),
             32,

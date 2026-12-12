@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The main window outside the demo (JAR-180): the full screen shows the
-// central core fed by the core's store, never the bridge's diagnostic page.
+// The main window outside the demo: the full screen shows the central core
+// fed by the core's store.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import App from "../../App.svelte";
@@ -87,7 +87,6 @@ describe("MainWindow outside the demo", () => {
     const root = render(MainWindow, { store, send: refuse, windows });
     const core = find(root, `section[aria-label="${coreTexts.label}"]`);
     expect(core.textContent).toContain(coreTexts.rest.title);
-    expect(root.textContent).not.toContain("Diagnostic du pont");
   });
 
   it("shows the core at once, with no entry, whatever the store's clock", () => {

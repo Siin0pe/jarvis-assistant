@@ -1,5 +1,5 @@
-//! Tests of the configuration file: defaults, round trips and the keys
-//! saved before a later version added more.
+//! Tests of the configuration file: defaults, round trips and the keys a
+//! file leaves out.
 
 use std::fs;
 use std::io;
@@ -148,14 +148,8 @@ fn concurrent_saves_never_corrupt_the_file() {
 }
 
 #[test]
-fn reads_a_config_saved_before_the_split_delays() {
-    // A file saved before JAR-105: no `autoPauseMs` nor `voiceOutput`.
-    // A missing key takes its default; a present one is kept as is.
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("config.toml");
-    fs::write(
-        &path,
-        r#"
+fn a_missing_key_reads_as_its_default_and_a_present_one_is_kept() {
+    let full = r#"
 [settings]
 revision = 3
 language = "fr"
@@ -167,86 +161,76 @@ autoUpdateCheck = true
 reducedMotion = false
 
 [settings.voices]
-"#,
-    )
-    .unwrap();
-    let settings = Config::load(&path).unwrap().settings;
-    assert_eq!(
-        settings,
-        CoreSettings {
-            revision: 3,
-            follow_up_ms: 6_000,
-            wake_threshold: 35, // saved: kept, whatever the default
-            thinking: true,
-            ..CoreSettings::default()
-        }
-    );
+"#;
+    let cases = [
+        (
+            full,
+            CoreSettings {
+                revision: 3,
+                follow_up_ms: 6_000,
+                wake_threshold: 35,
+                thinking: true,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings]\nlanguage = \"en\"\n",
+            CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings]\nvoiceOutput = false\n",
+            CoreSettings {
+                voice_output: false,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings]\nechoCancellation = false\n",
+            CoreSettings {
+                echo_cancellation: false,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings]\nwakeWord = false\n",
+            CoreSettings {
+                wake_word: false,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings]\nmemory = false\n",
+            CoreSettings {
+                memory: false,
+                ..CoreSettings::default()
+            },
+        ),
+        (
+            "[settings.shortcuts]\nwake = \"Alt+Space\"\n",
+            CoreSettings {
+                shortcuts: Shortcuts {
+                    wake: "Alt+Space".into(),
+                    ..Shortcuts::default()
+                },
+                ..CoreSettings::default()
+            },
+        ),
+    ];
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    for (text, expected) in cases {
+        fs::write(&path, text).unwrap();
+        assert_eq!(Config::load(&path).unwrap().settings, expected, "{text}");
+    }
 }
 
 #[test]
-fn reads_a_config_saved_before_echo_cancellation() {
-    // A file saved before JAR-103 has no `echoCancellation`: it is on.
-    // One that turns it off keeps it off.
+fn unknown_shortcut_is_refused() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");
-    fs::write(
-        &path,
-        "[settings]\nlanguage = \"en\"\nvoiceOutput = false\n",
-    )
-    .unwrap();
-    let settings = Config::load(&path).unwrap().settings;
-    assert!(settings.echo_cancellation);
-    assert!(!settings.voice_output);
-
-    fs::write(&path, "[settings]\nechoCancellation = false\n").unwrap();
-    assert!(!Config::load(&path).unwrap().settings.echo_cancellation);
-}
-
-#[test]
-fn reads_a_config_saved_before_the_wake_word_switch() {
-    // A file saved before JAR-151 has no `wakeWord`: the name wakes
-    // Jarvis. One that turns it off keeps it off.
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("config.toml");
-    fs::write(&path, "[settings]\nwakeThreshold = 35\n").unwrap();
-    assert!(Config::load(&path).unwrap().settings.wake_word);
-
-    fs::write(&path, "[settings]\nwakeWord = false\n").unwrap();
-    assert!(!Config::load(&path).unwrap().settings.wake_word);
-}
-
-#[test]
-fn reads_a_config_saved_before_the_memory_switch() {
-    // A file saved before JAR-10 has no `memory`: Jarvis remembers.
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("config.toml");
-    fs::write(&path, "[settings]\nlanguage = \"en\"\n").unwrap();
-    assert!(Config::load(&path).unwrap().settings.memory);
-    fs::write(&path, "[settings]\nmemory = false\n").unwrap();
-    assert!(!Config::load(&path).unwrap().settings.memory);
-}
-
-#[test]
-fn reads_a_config_saved_before_the_shortcuts() {
-    // A file saved before JAR-109 has no `shortcuts`; one edited by
-    // hand may hold some of them only.
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("config.toml");
-    fs::write(&path, "[settings]\nlanguage = \"en\"\n").unwrap();
-    let settings = Config::load(&path).unwrap().settings;
-    assert_eq!(settings.shortcuts, Shortcuts::default());
-    assert_eq!(settings.language, Lang::En);
-
-    fs::write(&path, "[settings.shortcuts]\nwake = \"Alt+Space\"\n").unwrap();
-    assert_eq!(
-        Config::load(&path).unwrap().settings.shortcuts,
-        Shortcuts {
-            wake: "Alt+Space".into(),
-            ..Shortcuts::default()
-        }
-    );
-
-    // An unknown shortcut is still refused.
     fs::write(&path, "[settings.shortcuts]\nmute = \"Alt+KeyM\"\n").unwrap();
     assert!(matches!(
         Config::load(&path),

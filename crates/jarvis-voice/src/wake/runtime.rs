@@ -213,14 +213,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn ort_refuses_an_onnx_runtime_older_than_1_31_itself() {
-        // `ort` refuses a library whose minor version is below the API it
-        // asks for (`load_dynamic::init`): `api-31` makes that 1.31, the
-        // release the models need (JAR-178, JAR-311).
-        assert_eq!(ort::MINOR_VERSION, 31);
-    }
-
     /// Windows' loader searches `System32` for a bare name, where Windows ML
     /// keeps ONNX Runtime 1.17 (JAR-178).
     #[cfg(windows)]

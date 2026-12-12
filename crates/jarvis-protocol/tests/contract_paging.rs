@@ -33,9 +33,7 @@ fn history_pages_with_a_cursor() {
         let wrong = json!({ "type": "history.list", "query": null, "after": null, "limit": limit });
         assert!(serde_json::from_value::<Command>(wrong).is_err(), "{limit}");
     }
-    // The old paging field and unknown cursor fields are refused.
-    let old = json!({ "type": "history.list", "query": null, "beforeMs": 2000, "limit": 20 });
-    assert!(serde_json::from_value::<Command>(old).is_err());
+    // An unknown cursor field is refused.
     let typo = json!({
         "type": "history.list",
         "query": null,

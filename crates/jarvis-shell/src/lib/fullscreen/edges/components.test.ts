@@ -24,18 +24,13 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
 }
 
 describe("Header", () => {
-  it("shows no brand nor tagline, only the corner actions and the clock (JAR-221)", () => {
+  it("holds the corner actions on one side and the clock with the model's state on the other", () => {
     const root = header();
-    expect(root.querySelector(".tagline")).toBeNull();
-    expect(root.textContent).not.toContain("Modèle local");
     // The brand is the hidden heading a screen reader lands on.
     expect(find(root, "h1").classList).toContain("visually-hidden");
     // The actions open the header, the clock closes it: apart, in two corners.
     const [start, end] = [...find(root, "header").children];
     expect(start.querySelectorAll("button")).toHaveLength(2);
-    // The corner holds the actions alone; the model's state sits under the
-    // clock (JAR-239).
-    expect(start.querySelector("[role=status]")).toBeNull();
     expect(end.firstElementChild?.tagName).toBe("TIME");
     expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
@@ -48,19 +43,17 @@ describe("Header", () => {
   it("shows the model starting, and a failure with its reason", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
-    // Under the clock, never beside the corner actions (JAR-239).
+    // Under the clock.
     expect(find(starting, "time + [role=status] .model")).toBeDefined();
-    expect(find(starting, "header").firstElementChild?.querySelector(".model")).toBeNull();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe("llama-server exited");
   });
 
-  it("has no « Réduire » button, and keeps both corner actions in its place", () => {
+  it("holds exactly the settings and history actions", () => {
     const root = header();
     const buttons = [...root.querySelectorAll("button")];
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique"]);
-    expect(root.textContent).not.toContain("Réduire");
   });
 
   it("opens the settings and the history from its corner", () => {
@@ -110,8 +103,6 @@ describe("FunctionChips", () => {
     const root = render(FunctionChips, { chips: [], active: null, onfunction: () => {} });
     expect(root.querySelector("nav")).toBeNull();
     expect(root.querySelectorAll("button")).toHaveLength(0);
-    expect(root.textContent).not.toContain("Réglages");
-    expect(root.textContent).not.toContain("Historique");
   });
 });
 

@@ -440,12 +440,14 @@ fn validation_settings_and_rules() {
     assert_eq!(settings.validation, ValidationMode::Actions);
     assert_eq!(settings.rules[1].argument, None);
     assert_eq!(ValidationMode::default(), ValidationMode::Sensitive);
-    // The old boolean is refused: a stale HUD cannot silently drop the mode.
-    let old = json!({
+    // An unknown key is refused.
+    let unknown = json!({
         "revision": 2,
-        "confirmationsEnabled": true,
+        "validation": "actions",
         "rules": [],
-        "protectedFolders": []
+        "protectedFolders": [],
+        "forbiddenFolders": [],
+        "unknown": true
     });
-    assert!(serde_json::from_value::<PermissionSettings>(old).is_err());
+    assert!(serde_json::from_value::<PermissionSettings>(unknown).is_err());
 }
