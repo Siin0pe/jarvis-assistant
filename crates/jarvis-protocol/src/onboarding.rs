@@ -5,6 +5,7 @@
 
 use std::fmt;
 
+use jarvis_protocol_derive::WireName;
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
@@ -15,8 +16,11 @@ use crate::model::CatalogueModel;
 
 /// A step of the journey. The order is the core's: the HUD draws its rail
 /// from [`OnboardingState::steps`], never from a list of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "camelCase")]
+// `id()`, as written on the wire and in `config.toml`, and `from_id()`, read
+// from the serde attributes (JAR-312).
+#[wire_name(get = "id", from = "from_id")]
 #[ts(export)]
 pub enum OnboardingStep {
     /// What Jarvis does, what stays on the computer.
@@ -46,26 +50,6 @@ impl OnboardingStep {
         Self::Download,
         Self::Ready,
     ];
-
-    /// The step's id, as it is written on the wire and in `config.toml`.
-    #[must_use]
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::Welcome => "welcome",
-            Self::Machine => "machine",
-            Self::Model => "model",
-            Self::Voice => "voice",
-            Self::Microphone => "microphone",
-            Self::Download => "download",
-            Self::Ready => "ready",
-        }
-    }
-
-    /// The step at `id`, or `None` when no step has that id.
-    #[must_use]
-    pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|step| step.id() == id)
-    }
 
     /// The position of the step in the journey, from 0.
     ///
@@ -226,7 +210,7 @@ mod tests {
 
     #[test]
     fn the_steps_are_in_the_order_of_the_journey_and_each_knows_the_next() {
-        let ids: Vec<_> = OnboardingStep::ALL.iter().map(|step| step.id()).collect();
+        let ids: Vec<_> = OnboardingStep::ALL.iter().map(OnboardingStep::id).collect();
         assert_eq!(
             ids,
             [

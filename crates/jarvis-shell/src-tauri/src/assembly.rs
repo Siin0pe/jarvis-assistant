@@ -209,6 +209,9 @@ impl Jarvis {
             settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // The model file the user brings is read by the models' adapter,
+        // never by the core (JAR-312).
+        profiles.model_files(Arc::new(jarvis_models::DiskModelFiles));
         // A first start seeds the catalogue: its active profile is not a
         // choice, and the journey's `profile.select` records one (JAR-261).
         if !profile_chosen {
@@ -406,7 +409,7 @@ impl Jarvis {
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
         // Checks now and every 6 hours, on its own task (JAR-36).
-        self.updates.start();
+        self.updates.start().await;
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")
     }

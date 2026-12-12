@@ -41,6 +41,7 @@ pub mod ids;
 pub mod mcp;
 pub mod memory;
 pub mod model;
+pub mod model_file;
 pub mod model_install;
 pub mod notice;
 pub mod onboarding;
@@ -86,6 +87,7 @@ pub use model::{
     CUSTOM_PROFILE, CatalogueModel, CatalogueTier, ModelHealth, ModelProfile, ModelStrength,
     ProfileKind, SavedProfiles,
 };
+pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
     InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
     ModelPart, ModelStore, ModelStoreError, NeededModel,

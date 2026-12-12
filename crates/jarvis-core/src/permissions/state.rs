@@ -30,7 +30,7 @@ impl State {
     /// (ADR-0053).
     pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolPolicy>> {
         if assess::is_core(call) {
-            return Some(Cow::Owned(assess::core_policy(&call.tool)));
+            return assess::core_policy(&call.tool).map(Cow::Owned);
         }
         self.policies
             .get(&(call.plugin_id.clone(), call.tool.clone()))
@@ -117,7 +117,7 @@ mod tests {
             ToolPolicy {
                 untrusted_output: true,
                 always_allow_by: None,
-                ..assess::core_policy("settings.set")
+                ..assess::core_policy("settings.set").expect("a core tool")
             },
         );
         let policy = state.policy(&call(CORE_PLUGIN, "settings.set")).unwrap();
@@ -126,6 +126,16 @@ mod tests {
             "the core's own policy, not the plugin's"
         );
         assert_eq!(policy.always_allow_by.as_deref(), Some("/key"));
+    }
+
+    #[test]
+    fn an_unknown_core_tool_has_no_policy_and_never_runs() {
+        // As a plugin's tool with no manifest (ADR-0053): the gate refuses
+        // a call it has no policy for, and reads its result as untrusted.
+        let state = state();
+        let unknown = call(CORE_PLUGIN, "files.wipe");
+        assert_eq!(state.policy(&unknown), None);
+        assert!(state.untrusted_output(&unknown));
     }
 
     #[test]
@@ -160,6 +170,8 @@ mod tests {
     fn a_result_with_no_policy_is_taken_for_text_from_outside() {
         let state = state();
         assert!(state.untrusted_output(&call("jarvis.web", "web.fetch")));
-        assert!(!state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
+        // A core tool is trusted; a name that is none has no policy either.
+        assert!(!state.untrusted_output(&call(CORE_PLUGIN, "ui.show")));
+        assert!(state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
     }
 }

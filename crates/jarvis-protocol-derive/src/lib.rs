@@ -6,13 +6,16 @@
 //! own, a second copy of each name.
 //!
 //! The derive reads `#[serde(rename = "…")]` on a variant and
-//! `#[serde(rename_all = "snake_case")]` on the enum, the one rule the
-//! protocol uses; any other rule, or a `rename` split into `serialize` and
+//! `#[serde(rename_all = "snake_case")]` or `"camelCase"` on the enum, the
+//! rules the protocol uses; any other rule, or a `rename` split into `serialize` and
 //! `deserialize`, fails the build rather than guess. It writes, on the enum:
 //!
 //! - `#[wire_name(get = "name")]`: `pub const fn name(&self) -> &'static str`;
 //! - `#[wire_name(from = "from_name")]`, for an enum whose variants carry no
-//!   data: `pub fn from_name(name: &str) -> Option<Self>`.
+//!   data: `pub fn from_name(name: &str) -> Option<Self>`;
+//! - `#[wire_name(all = "ALL")]`, for the same kind of enum: `pub const ALL:
+//!   [Self; N]`, every variant in the order written, so no list of them is
+//!   written by hand.
 //!
 //! # Example
 //!
@@ -22,7 +25,7 @@
 //!
 //! #[derive(Clone, Copy, Debug, PartialEq, Serialize, WireName)]
 //! #[serde(rename_all = "snake_case")]
-//! #[wire_name(get = "as_str", from = "from_name")]
+//! #[wire_name(get = "as_str", from = "from_name", all = "ALL")]
 //! enum Kind {
 //!     LongRequest,
 //!     #[serde(rename = "pref")]
@@ -31,6 +34,7 @@
 //!
 //! assert_eq!(Kind::LongRequest.as_str(), "long_request");
 //! assert_eq!(Kind::from_name("pref"), Some(Kind::Preference));
+//! assert_eq!(Kind::ALL, [Kind::LongRequest, Kind::Preference]);
 //! assert_eq!(serde_json::to_value(Kind::Preference).unwrap(), "pref");
 //! ```
 
@@ -58,6 +62,7 @@ pub fn derive_wire_name(input: TokenStream) -> TokenStream {
 struct Wanted {
     get: Option<Ident>,
     from: Option<Ident>,
+    all: Option<Ident>,
 }
 
 fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
@@ -68,19 +73,18 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
         ));
     };
     let wanted = wanted(&input.attrs)?;
-    if wanted.get.is_none() && wanted.from.is_none() {
+    if wanted.get.is_none() && wanted.from.is_none() && wanted.all.is_none() {
         return Err(Error::new_spanned(
             input,
-            "name the methods to write: #[wire_name(get = \"…\")] and/or from = \"…\"",
+            "name what to write: #[wire_name(get = \"…\")], from = \"…\" or all = \"…\"",
         ));
     }
-    let snake_case = rename_all(&input.attrs)?;
+    let rule = rename_all(&input.attrs)?;
     let mut variants = Vec::with_capacity(data.variants.len());
     for variant in &data.variants {
         let name = match rename(&variant.attrs)? {
             Some(name) => name,
-            None if snake_case => snake(&variant.ident.to_string()),
-            None => variant.ident.to_string(),
+            None => rule.apply(&variant.ident.to_string()),
         };
         variants.push((
             &variant.ident,
@@ -103,15 +107,31 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
             }
         }
     });
+    let unit_only = |what: &str| -> Result<()> {
+        match variants.iter().find(|(_, fields, _)| !fields.is_empty()) {
+            Some((ident, ..)) => Err(Error::new_spanned(
+                ident,
+                format!("`{what}` needs variants without data: this one has fields"),
+            )),
+            None => Ok(()),
+        }
+    };
+    let all = match wanted.all {
+        None => None,
+        Some(all) => {
+            unit_only("all")?;
+            let count = variants.len();
+            let each = variants.iter().map(|(ident, ..)| quote! { Self::#ident });
+            Some(quote! {
+                /// Every variant, in the order the enum writes them.
+                pub const #all: [Self; #count] = [#(#each),*];
+            })
+        }
+    };
     let from = match wanted.from {
         None => None,
         Some(from) => {
-            if let Some((ident, ..)) = variants.iter().find(|(_, fields, _)| !fields.is_empty()) {
-                return Err(Error::new_spanned(
-                    ident,
-                    "`from` needs variants without data: this one has fields",
-                ));
-            }
+            unit_only("from")?;
             let arms = variants
                 .iter()
                 .map(|(ident, _, name)| quote! { #name => Some(Self::#ident), });
@@ -126,6 +146,7 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
     };
     Ok(quote! {
         impl #impl_generics #ty #ty_generics #where_clause {
+            #all
             #get
             #from
         }
@@ -137,6 +158,7 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
     let mut wanted = Wanted {
         get: None,
         from: None,
+        all: None,
     };
     for attr in attrs
         .iter()
@@ -149,8 +171,10 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
                 wanted.get = Some(ident);
             } else if meta.path.is_ident("from") {
                 wanted.from = Some(ident);
+            } else if meta.path.is_ident("all") {
+                wanted.all = Some(ident);
             } else {
-                return Err(meta.error("expected `get` or `from`"));
+                return Err(meta.error("expected `get`, `from` or `all`"));
             }
             Ok(())
         })?;
@@ -158,22 +182,47 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
     Ok(wanted)
 }
 
-/// Whether the enum's serde attributes ask for `snake_case`; any other
-/// `rename_all` is refused, as this derive would not write the same names.
-fn rename_all(attrs: &[Attribute]) -> Result<bool> {
-    let mut snake_case = false;
-    for (path, value) in serde_pairs(attrs)? {
-        if path == "rename_all" {
-            if value.value() != "snake_case" {
-                return Err(Error::new_spanned(
-                    value,
-                    "WireName knows rename_all = \"snake_case\" only",
-                ));
-            }
-            snake_case = true;
+/// How the enum's `rename_all` turns a variant's name into its wire name.
+#[derive(Clone, Copy)]
+enum Rule {
+    /// No `rename_all`: the name as written.
+    Unchanged,
+    /// `snake_case`.
+    Snake,
+    /// `camelCase`.
+    Camel,
+}
+
+impl Rule {
+    /// `name`, a variant's identifier, as serde writes it under this rule.
+    fn apply(self, name: &str) -> String {
+        match self {
+            Self::Unchanged => name.to_owned(),
+            Self::Snake => snake(name),
+            Self::Camel => camel(name),
         }
     }
-    Ok(snake_case)
+}
+
+/// The enum's `rename_all`; any rule but `snake_case` and `camelCase` is
+/// refused, as this derive would not write the same names.
+fn rename_all(attrs: &[Attribute]) -> Result<Rule> {
+    let mut rule = Rule::Unchanged;
+    for (path, value) in serde_pairs(attrs)? {
+        if path == "rename_all" {
+            rule = match value.value().as_str() {
+                "snake_case" => Rule::Snake,
+                "camelCase" => Rule::Camel,
+                _ => {
+                    return Err(Error::new_spanned(
+                        value,
+                        "WireName knows rename_all = \"snake_case\" and \"camelCase\" only",
+                    ));
+                }
+            };
+        }
+    }
+    Ok(rule)
 }
 
 /// A variant's `#[serde(rename = "…")]`.
@@ -235,9 +284,25 @@ fn snake(name: &str) -> String {
     snake
 }
 
+/// `name` in `camelCase`, as serde's `RenameRule::CamelCase` writes a
+/// variant (`serde_derive` 1.0.230, `internals/case.rs`): its first letter in
+/// lower case.
+fn camel(name: &str) -> String {
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_ascii_lowercase().to_string() + chars.as_str()
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::snake;
+    use super::{camel, snake};
+
+    #[test]
+    fn camel_case_follows_serde() {
+        assert_eq!(camel("Welcome"), "welcome");
+        assert_eq!(camel("LongRequest"), "longRequest");
+    }
 
     #[test]
     fn snake_case_follows_serde() {

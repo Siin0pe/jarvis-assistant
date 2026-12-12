@@ -10,8 +10,8 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CommandError, Event, Lang, ModelError, ModelHealth, ModelPart, ModelProfile,
-    ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
+    CUSTOM_PROFILE, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth, ModelPart,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
@@ -60,6 +60,9 @@ struct Inner {
     /// Whether a profile's model files are not installed yet, set at
     /// assembly (JAR-261): such a profile is adopted, not started.
     awaiting_install: OnceLock<AwaitingInstall>,
+    /// Reads the model file the user brings, set at assembly (JAR-312):
+    /// without it, `profile.add` is refused.
+    model_files: OnceLock<Arc<dyn ModelFiles>>,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -120,6 +123,7 @@ impl ProfileManager {
                 switching: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
                 awaiting_install: OnceLock::new(),
+                model_files: OnceLock::new(),
             }),
         })
     }
@@ -148,6 +152,15 @@ impl ProfileManager {
     /// for it must record one (JAR-261, ADR-0072 point 2).
     pub fn forget_choice(&self) {
         self.inner.chosen.store(false, Ordering::Release);
+    }
+
+    /// Gives the manager the reader of the model file the user brings
+    /// (`profile.add`): the disk is the adapter's, never the core's
+    /// (JAR-312). The first call's reader stays.
+    pub fn model_files(&self, files: Arc<dyn ModelFiles>) {
+        if self.inner.model_files.set(files).is_err() {
+            tracing::warn!("the model file reader was given twice: the first one stays");
+        }
     }
 
     /// Tells the manager how to know that a profile's model is not
@@ -233,15 +246,23 @@ impl Profiles for ProfileManager {
     }
 
     async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+        // No reader, no check: the file is refused, never read by the core.
+        let Some(files) = self.inner.model_files.get().map(Arc::clone) else {
+            tracing::error!("no model file reader: profile.add is refused");
+            return Err(CommandError::InvalidArgument {
+                reason: "the model could not be checked".to_owned(),
+            });
+        };
         let checked = path.to_owned();
-        let profile = tokio::task::spawn_blocking(move || custom::checked(&checked))
-            .await
-            .map_err(|err| {
-                tracing::error!(error = %err, "the model check task failed");
-                CommandError::InvalidArgument {
-                    reason: "the model could not be checked".to_owned(),
-                }
-            })??;
+        let profile =
+            tokio::task::spawn_blocking(move || custom::checked(files.as_ref(), &checked))
+                .await
+                .map_err(|err| {
+                    tracing::error!(error = %err, "the model check task failed");
+                    CommandError::InvalidArgument {
+                        reason: "the model could not be checked".to_owned(),
+                    }
+                })??;
         // Recorded before the answer, so a restart reads it back; a failed
         // record adds nothing.
         // The canonical path the check resolved, never the one typed.

@@ -15,9 +15,7 @@ use crate::quiz::{Question, QuizStore};
 use crate::sheet;
 
 use super::answers::{cancelled, course_text, quiz_response, task_failed, tool_error};
-use super::tools::{
-    QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START, READ_COURSE, WRITE_EXERCISES, WRITE_SHEET,
-};
+use super::tools::StudyTool;
 
 /// One parsed request, so the blocking work takes only typed values.
 enum Job {
@@ -90,20 +88,30 @@ pub(super) async fn dispatch(
     quizzes: &Mutex<QuizStore>,
     cancel: CancellationToken,
 ) -> Result<CallToolResponse, ErrorData> {
-    let job = match request.name.as_ref() {
-        READ_COURSE => Job::Read(parse_json_object(request.arguments.unwrap_or_default())?),
-        WRITE_SHEET => Job::Write(parse_json_object(request.arguments.unwrap_or_default())?),
-        WRITE_EXERCISES => {
+    let Some(tool) = StudyTool::from_name(request.name.as_ref()) else {
+        return Err(ErrorData::invalid_params(
+            format!("unknown tool {}", request.name),
+            None,
+        ));
+    };
+    let job = match tool {
+        StudyTool::ReadCourse => {
+            Job::Read(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::WriteSheet => {
+            Job::Write(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::WriteExercises => {
             Job::WriteExercises(parse_json_object(request.arguments.unwrap_or_default())?)
         }
-        QUIZ_START => Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?),
-        QUIZ_ANSWER => Job::QuizAnswer(parse_json_object(request.arguments.unwrap_or_default())?),
-        QUIZ_SCORE => Job::QuizScore(parse_json_object(request.arguments.unwrap_or_default())?),
-        other => {
-            return Err(ErrorData::invalid_params(
-                format!("unknown tool {other}"),
-                None,
-            ));
+        StudyTool::QuizStart => {
+            Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::QuizAnswer => {
+            Job::QuizAnswer(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::QuizScore => {
+            Job::QuizScore(parse_json_object(request.arguments.unwrap_or_default())?)
         }
     };
     if cancel.is_cancelled() {

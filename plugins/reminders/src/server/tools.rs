@@ -134,3 +134,16 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
     ]
 }
+
+#[cfg(test)]
+mod order_tests {
+    use super::list;
+    use crate::names::RemindersTool;
+
+    #[test]
+    fn the_tools_served_are_every_name_in_order() {
+        let served: Vec<String> = list().into_iter().map(|tool| tool.name.into()).collect();
+        let named: Vec<&str> = RemindersTool::ALL.iter().map(RemindersTool::name).collect();
+        assert_eq!(served, named);
+    }
+}

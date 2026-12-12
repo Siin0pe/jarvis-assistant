@@ -16,8 +16,33 @@ use std::time::Duration;
 use jarvis_core::{EventBus, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CommandError, Lang, ModelProfile, ModelProfileId, ProfileKind,
+    CUSTOM_PROFILE, CommandError, Lang, ModelFileError, ModelFileHead, ModelFiles, ModelProfile,
+    ModelProfileId, ProfileKind,
 };
+
+/// Reads a model file from the disk, as the models' adapter does: the core
+/// reads it only through this port (JAR-312).
+#[derive(Debug)]
+struct Disk;
+
+impl ModelFiles for Disk {
+    fn head(&self, path: &str, len: usize) -> Result<ModelFileHead, ModelFileError> {
+        use std::io::Read as _;
+        let file = soft_canonicalize::soft_canonicalize(path)
+            .map_err(|_unresolved| ModelFileError::Unresolved)?;
+        if !file.is_file() {
+            return Err(ModelFileError::NotAFile);
+        }
+        let mut bytes = Vec::new();
+        fs::File::open(&file)
+            .and_then(|open| open.take(len as u64).read_to_end(&mut bytes))
+            .map_err(|_unreadable| ModelFileError::Unreadable)?;
+        Ok(ModelFileHead {
+            canonical: file.to_string_lossy().into_owned(),
+            bytes,
+        })
+    }
+}
 
 struct Setup {
     manager: ProfileManager,
@@ -26,6 +51,13 @@ struct Setup {
 }
 
 fn manager() -> Setup {
+    let setup = without_reader();
+    setup.manager.model_files(Arc::new(Disk));
+    setup
+}
+
+/// The manager before the assembly gives it a reader of model files.
+fn without_reader() -> Setup {
     let server = Arc::new(MockModelServer::default());
     let store = Arc::new(MockProfileStore::new(
         vec![ModelProfile {
@@ -243,4 +275,17 @@ async fn the_recorded_path_is_canonical_through_dots_and_links() {
         );
         assert_eq!(profile.model, "real.gguf");
     }
+}
+
+#[tokio::test]
+async fn without_a_file_reader_a_brought_model_is_refused() {
+    let s = without_reader();
+    let path = file(s.dir.path(), "m.gguf", b"GGUF\x03\x00\x00\x00");
+    // No reader given: nothing is read, nothing recorded, the call refused.
+    let refused = s.manager.add(&text(&path)).await;
+    assert!(
+        matches!(refused, Err(CommandError::InvalidArgument { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(s.manager.all().len(), 1, "no custom profile was added");
 }

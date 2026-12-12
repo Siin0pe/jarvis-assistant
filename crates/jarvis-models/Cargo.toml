@@ -58,8 +58,11 @@ download = [
 ]
 
 [dependencies]
-# `Lang` of a voice (JAR-99).
+# `Lang` of a voice (JAR-99); the `ModelFiles` port (JAR-312).
 jarvis-protocol.workspace = true
+# The model file the user brings, resolved through links and `..` to its
+# canonical form, case as the disk has it (JAR-265, JAR-312).
+soft-canonicalize = { workspace = true, features = ["dunce"] }
 jarvis-storage = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 # `ModelStore`, the core's port to the models folder (JAR-37).

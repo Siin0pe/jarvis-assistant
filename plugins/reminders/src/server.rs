@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use crate::error::RemindersError;
 use crate::model::system_zone;
-use crate::names::{CANCEL, CREATE, DONE, LIST, SNOOZE, UPDATE};
+use crate::names::RemindersTool;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::store::{Change, NewReminder};
 
@@ -242,17 +242,19 @@ impl ServerHandler for RemindersServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.unwrap_or_default();
         let cancel = context.ct.clone();
-        match request.name.as_ref() {
-            CREATE => self.create(arguments, &cancel).await,
-            LIST => self.list(arguments, &cancel).await,
-            UPDATE => self.update(arguments, &cancel).await,
-            DONE => self.done(arguments, &cancel).await,
-            SNOOZE => self.snooze(arguments, &cancel).await,
-            CANCEL => self.cancel(arguments, &cancel).await,
-            other => Err(ErrorData::invalid_params(
-                format!("unknown tool {other}"),
+        let Some(tool) = RemindersTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name.as_ref()),
                 None,
-            )),
+            ));
+        };
+        match tool {
+            RemindersTool::Create => self.create(arguments, &cancel).await,
+            RemindersTool::List => self.list(arguments, &cancel).await,
+            RemindersTool::Update => self.update(arguments, &cancel).await,
+            RemindersTool::Done => self.done(arguments, &cancel).await,
+            RemindersTool::Snooze => self.snooze(arguments, &cancel).await,
+            RemindersTool::Cancel => self.cancel(arguments, &cancel).await,
         }
     }
 

@@ -28,6 +28,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+mod atomic;
 pub mod config;
 pub mod config_store;
 mod confined;
@@ -42,6 +43,7 @@ pub mod plugins;
 pub mod secrets;
 pub mod skills;
 mod toml_file;
+pub mod update_notes;
 
 pub use config::Config;
 pub use config_store::ConfigStore;
@@ -54,3 +56,4 @@ pub use paths::{DATA_DIR_ENV, DataDir};
 pub use permissions::{ConfigPermissions, load_permissions};
 pub use plugins::{PluginFolder, Plugins, RefusedFolder};
 pub use secrets::{SERVICE, Secrets};
+pub use update_notes::{UPDATE_NOTES_FILE, UpdateNotesFile};

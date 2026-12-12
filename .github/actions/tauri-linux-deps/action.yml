@@ -10,5 +10,20 @@ runs:
   steps:
     - shell: bash
       run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libdbus-1-dev libasound2-dev
+        set -euo pipefail
+        # Microsoft's apt repository comes preinstalled on GitHub's images
+        # and serves none of the packages below, which are all Ubuntu's: its
+        # 403 failed the whole step (#346, 2026-12-11), so it is not read.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+        # A mirror that fails for a moment is tried again: each download up
+        # to three times, and the whole update up to three times (#303).
+        for attempt in 1 2 3; do
+          if sudo apt-get -o Acquire::Retries=3 update; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            exit 1
+          fi
+          sleep 15
+        done
+        sudo apt-get install -y -o Acquire::Retries=3 --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libdbus-1-dev libasound2-dev

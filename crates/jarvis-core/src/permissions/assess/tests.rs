@@ -163,7 +163,11 @@ fn a_rule_that_allows_does_not_skip_the_question_and_one_that_denies_refuses() {
 
 #[test]
 fn the_core_s_own_results_are_not_text_from_outside() {
-    assert!(!core_policy("ui.show").untrusted_output);
+    assert!(
+        !core_policy("ui.show")
+            .expect("a core tool")
+            .untrusted_output
+    );
 }
 
 #[test]
@@ -237,10 +241,10 @@ fn a_path_that_cannot_be_resolved_is_refused() {
 #[test]
 fn each_mode_asks_for_what_the_spec_says() {
     // Neither confirms: one only reads, one changes something.
-    let read = core_policy("files.read");
+    let read = plain("files.read");
     let write = ToolPolicy {
         read_only: false,
-        ..core_policy("files.write")
+        ..plain("files.write")
     };
     let cases = [
         (ValidationMode::Off, [false, false, false]),
@@ -460,4 +464,20 @@ fn a_protected_folder_held_by_two_paths_is_named_once() {
         planned.summary,
         "Déplacer /home vers /home/me (contient le dossier protégé /home/me/.ssh)"
     );
+}
+
+/// A plugin's tool that only reads, with nothing to confirm.
+fn plain(name: &str) -> ToolPolicy {
+    ToolPolicy {
+        name: name.to_owned(),
+        confirm: None,
+        confirm_when: None,
+        read_only: true,
+        shallow: false,
+        summary: None,
+        paths: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: false,
+        label: None,
+    }
 }

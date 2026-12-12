@@ -18,6 +18,8 @@ jiff.workspace = true
 jarvis-protocol.workspace = true
 parking_lot.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
+# Each tool's name written once (JAR-312).
+jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

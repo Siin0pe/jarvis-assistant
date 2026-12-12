@@ -7,7 +7,6 @@ use jarvis_protocol::{UpdateNotes, Updater};
 use jarvis_storage::DataDir;
 
 use crate::clock::SystemClock;
-use crate::updates::UpdateNotesFile;
 
 /// The updates of Jarvis: checked every 6 hours while `autoUpdateCheck` is
 /// on, and installed between two turns, after the sessions, the memory and
@@ -32,8 +31,9 @@ pub(super) fn update_manager(
         bus.clone(),
         UpdatePorts {
             updater,
-            notes: Arc::new(UpdateNotesFile::new(data.root().join("update-notes.json")))
-                as Arc<dyn UpdateNotes>,
+            notes: Arc::new(jarvis_storage::UpdateNotesFile::new(
+                data.root().join(jarvis_storage::UPDATE_NOTES_FILE),
+            )) as Arc<dyn UpdateNotes>,
             turns: Arc::clone(orchestrator) as _,
             clock: Arc::new(SystemClock),
             auto_check: Arc::new(move || settings_orchestrator.settings().auto_update_check),
