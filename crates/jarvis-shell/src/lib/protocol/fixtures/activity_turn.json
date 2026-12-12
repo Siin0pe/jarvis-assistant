@@ -225,7 +225,7 @@
             "always": "never"
           }
         ],
-        "announcement": "Je vais lancer npm test.",
+        "announcement": "Je vais lancer npm test, d'accord ?",
         "untrustedSources": []
       }
     }
@@ -263,7 +263,7 @@
               "always": "never"
             }
           ],
-          "announcement": "Je vais lancer npm test.",
+          "announcement": "Je vais lancer npm test, d'accord ?",
           "untrustedSources": []
         },
         "always": "never"

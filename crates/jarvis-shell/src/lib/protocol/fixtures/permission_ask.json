@@ -41,7 +41,7 @@
             "always": "value"
           }
         ],
-        "announcement": "Je vais supprimer Documents\\brouillon.docx.",
+        "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
         "untrustedSources": []
       }
     }
@@ -76,7 +76,7 @@
               "always": "value"
             }
           ],
-          "announcement": "Je vais supprimer Documents\\brouillon.docx.",
+          "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
           "untrustedSources": []
         },
         "always": "value"

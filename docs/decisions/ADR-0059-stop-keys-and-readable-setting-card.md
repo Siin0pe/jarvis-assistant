@@ -1,6 +1,6 @@
 # ADR-0059: The model never takes the stop shortcut's keys, and the settings card reads in words
 
-- Status: Accepted
+- Status: Accepted; the announcement of point 2 says only the new value since [ADR-0079](ADR-0079-announcement-written-to-be-heard.md)
 - Date: 2026-12-08
 - Ticket: JAR-214
 - Completes [ADR-0055](ADR-0055-listening-settings-asked.md): the wake and pause shortcuts stay « direct »

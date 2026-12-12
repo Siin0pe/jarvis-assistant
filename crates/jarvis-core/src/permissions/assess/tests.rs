@@ -6,6 +6,8 @@ use serde_json::json;
 
 use super::*;
 
+mod said;
+
 /// Resolves a path to itself, after the folder `/real` stands in for
 /// the link `/link`; refuses a relative path.
 #[derive(Debug)]
@@ -70,7 +72,7 @@ fn delete_policy() -> ToolPolicy {
 
 fn planned(assessed: Assessed) -> PlannedCall {
     match assessed {
-        Assessed::Planned(planned) => planned,
+        Assessed::Planned(planned, _) => planned,
         Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
     }
 }
@@ -98,14 +100,14 @@ fn the_call_s_label_is_the_declaration_s_even_when_refused() {
     assert_eq!(planned.call.label, Some(label.clone()));
     match assess_in(delete("relative"), &policy, &off, &[], &Paths) {
         Assessed::Refused { call, .. } => assert_eq!(call.label, Some(label)),
-        Assessed::Planned(planned) => panic!("planned: {planned:?}"),
+        Assessed::Planned(planned, _) => panic!("planned: {planned:?}"),
     }
     // A label the call came with does not survive a tool that has none.
     let mut forged = delete("/tmp/a");
     forged.label = planned.call.label;
     let unnamed = delete_policy();
     let assessed = assess_in(forged, &unnamed, &off, &[], &Paths);
-    assert!(matches!(assessed, Assessed::Planned(p) if p.call.label.is_none()));
+    assert!(matches!(assessed, Assessed::Planned(p, _) if p.call.label.is_none()));
 }
 
 #[test]
@@ -133,7 +135,7 @@ fn a_link_into_a_protected_folder_is_asked_in_every_mode() {
         &protected,
         &Paths,
     );
-    assert!(matches!(sibling, Assessed::Planned(_)), "{sibling:?}");
+    assert!(matches!(sibling, Assessed::Planned(..)), "{sibling:?}");
 }
 
 #[test]
@@ -362,7 +364,7 @@ fn a_read_that_may_walk_a_parent_of_the_data_or_a_forbidden_folder_is_refused() 
         let assessed = assess_in(read(path), &reads_policy(false), &off, &[], &Paths);
         match assessed {
             Assessed::Refused { reason, .. } => assert!(reason.contains(why), "{path}: {reason}"),
-            Assessed::Planned(planned) => panic!("{path} planned: {planned:?}"),
+            Assessed::Planned(planned, _) => panic!("{path} planned: {planned:?}"),
         }
     }
 }

@@ -47,7 +47,7 @@ async fn a_french_card_names_the_setting_and_both_values_in_seconds() {
     assert_eq!(plan.calls[0].call.summary.as_deref(), Some(asked));
     assert_eq!(
         plan.announcement,
-        "Je vais changer un réglage, écoute après une réponse : 200 s (avant : 20 s)."
+        "Je vais passer le réglage écoute après une réponse à 200 secondes, d'accord ?"
     );
     // Not the internal key, which the card showed under the sentence.
     assert_eq!(plan.calls[0].value, None);
@@ -68,7 +68,7 @@ async fn an_english_turn_gets_an_english_card() {
     );
     assert_eq!(
         plan.announcement,
-        "I will change a setting, echo cancellation: off (before: on)."
+        "I will set the echo cancellation to off, all right?"
     );
 }
 

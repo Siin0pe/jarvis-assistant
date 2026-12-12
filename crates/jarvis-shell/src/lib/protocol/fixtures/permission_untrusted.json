@@ -88,7 +88,7 @@
             "always": "value"
           }
         ],
-        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org.",
+        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
         "untrustedSources": [
           "mail.read"
         ]
@@ -126,7 +126,7 @@
               "always": "value"
             }
           ],
-          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org.",
+          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
           "untrustedSources": [
             "mail.read"
           ]

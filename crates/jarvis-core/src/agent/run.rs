@@ -228,8 +228,8 @@ async fn say_cut(
     // The line break ends the cut sentence before the notice in the
     // splitter, so the two are spoken apart.
     let text = match lang {
-        Lang::Fr => "\nLa réponse est incomplète : j'ai atteint la limite de longueur.",
-        Lang::En => "\nThe answer is incomplete: I reached the length limit.",
+        Lang::Fr => "\nJe m'arrête là, c'était trop long. Demande-moi la suite si tu veux.",
+        Lang::En => "\nI'll stop there, it was too long. Ask me for the rest if you want.",
     };
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
 }

@@ -16,8 +16,9 @@ pub(crate) fn name(lang: Lang, setting: &Setting) -> &'static str {
     }
 }
 
-/// A value of `setting`, as the tools write it, said to the user. One with
-/// no wording of its own (a voice, a profile, keys) stays as it is.
+/// A value of `setting`, as the tools write it, shown to the user. Keys as
+/// the HUD writes them (« Ctrl+Maj+S »); one with no wording of its own (a
+/// voice, a custom profile) stays as it is.
 pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
     // Every setting with a ceiling is a delay in milliseconds.
     if setting.ceiling_ms.is_some()
@@ -25,6 +26,47 @@ pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
     {
         return seconds(lang, ms);
     }
+    worded(lang, setting, value)
+}
+
+/// A value of `setting` as Jarvis says it: a delay in words (« 30
+/// secondes »).
+pub(crate) fn said(lang: Lang, setting: &Setting, value: &Value) -> String {
+    if setting.ceiling_ms.is_some()
+        && let Some(ms) = value.as_u64()
+    {
+        return seconds_said(lang, ms);
+    }
+    worded(lang, setting, value)
+}
+
+/// The step of a change as Jarvis says it, after « Je vais » or « I will »:
+/// the setting's name and its new value; the card shows the one before.
+pub(crate) fn step(lang: Lang, setting: &Setting, after: &Value) -> String {
+    let name = name(lang, setting);
+    let after = said(lang, setting, after);
+    match lang {
+        Lang::Fr => format!("passer le réglage {name} à {after}"),
+        Lang::En => format!("set the {name} to {after}"),
+    }
+}
+
+/// « de » before `value`, « d' » before a vowel: « d'activé », « de 20
+/// secondes ».
+pub(crate) fn from(value: &str) -> String {
+    let vowel = value
+        .chars()
+        .next()
+        .is_some_and(|first| "aàâeéèêiîoôuûyAÀÂEÉÈÊIÎOÔUÛY".contains(first));
+    if vowel {
+        format!("d'{value}")
+    } else {
+        format!("de {value}")
+    }
+}
+
+/// A value that is not a delay, in words.
+fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
     let words = |fr: &str, en: &str| {
         match lang {
             Lang::Fr => fr,
@@ -43,9 +85,13 @@ pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("en"), Target::Core("/language")) => words("anglais", "English"),
         (_, Some("beta"), Target::Core("/updateChannel")) => words("bêta", "beta"),
         (_, Some("live"), Target::Core("/updateChannel")) => words("stable", "stable"),
+        // A profile by its name on the settings screen.
+        (_, Some("light"), Target::Profile) => words("léger", "light"),
+        (_, Some("standard"), Target::Profile) => words("standard", "standard"),
         (_, _, Target::Core("/quietHours")) => {
             quiet_hours(lang, value).unwrap_or_else(|| value.to_string())
         }
+        (_, Some(keys_held), Target::Shortcut(_)) => keys(lang, keys_held),
         (_, Some(text), _) => text.to_owned(),
         _ => value.to_string(),
     }
@@ -85,6 +131,73 @@ fn seconds(lang: Lang, ms: u64) -> String {
     };
     let decimals = format!("{rest:03}");
     format!("{whole}{point}{} s", decimals.trim_end_matches('0'))
+}
+
+/// `ms` in words: « 30 secondes », « 1,5 seconde », « 2 seconds ».
+fn seconds_said(lang: Lang, ms: u64) -> String {
+    let number = seconds(lang, ms);
+    let number = number.trim_end_matches(" s");
+    // French puts the singular under two, English only on one.
+    let one = match lang {
+        Lang::Fr => ms < 2_000,
+        Lang::En => ms == 1_000,
+    };
+    let unit = match (lang, one) {
+        (Lang::Fr, true) => "seconde",
+        (Lang::Fr, false) => "secondes",
+        (Lang::En, true) => "second",
+        (Lang::En, false) => "seconds",
+    };
+    format!("{number} {unit}")
+}
+
+/// Keys as the settings hold them (`Control+Shift+KeyS`), as the HUD's
+/// keyboard labels write them (`Ctrl+Maj+S`, `listening.ts`). A key the
+/// list does not know keeps its name.
+fn keys(lang: Lang, keys: &str) -> String {
+    keys.split('+')
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(|key| key_label(lang, key))
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// One key of [`keys`].
+fn key_label(lang: Lang, key: &str) -> String {
+    let fr = lang == Lang::Fr;
+    let named = match key.to_ascii_lowercase().as_str() {
+        "control" | "ctrl" => Some("Ctrl"),
+        "shift" => Some(if fr { "Maj" } else { "Shift" }),
+        "alt" | "option" => Some("Alt"),
+        "super" | "win" | "meta" | "command" | "cmd" => Some("Super"),
+        "space" => Some(if fr { "Espace" } else { "Space" }),
+        "enter" => Some(if fr { "Entrée" } else { "Enter" }),
+        "escape" => Some(if fr { "Échap" } else { "Esc" }),
+        "tab" => Some("Tab"),
+        "delete" => Some(if fr { "Suppr" } else { "Delete" }),
+        _ => None,
+    };
+    if let Some(named) = named {
+        return named.to_owned();
+    }
+    for prefix in ["Key", "Digit"] {
+        if let Some(rest) = key.strip_prefix(prefix)
+            && rest.chars().count() == 1
+        {
+            return rest.to_owned();
+        }
+    }
+    if let Some(digit) = key.strip_prefix("Numpad")
+        && digit.chars().count() == 1
+    {
+        return if fr {
+            format!("Pavé {digit}")
+        } else {
+            format!("Numpad {digit}")
+        };
+    }
+    key.to_owned()
 }
 
 /// Quiet hours as clock times; `None` when `value` is not some.
@@ -137,14 +250,61 @@ mod tests {
             ("updateChannel", json!("beta"), "bêta", "beta"),
             ("updateChannel", json!("live"), "stable", "stable"),
             ("voiceFr", Value::Null, "par défaut", "default"),
+            ("profile", json!("light"), "léger", "light"),
+            ("profile", json!("standard"), "standard", "standard"),
+            ("profile", json!("mon-modele"), "mon-modele", "mon-modele"),
             ("voiceFr", json!("estelle"), "estelle", "estelle"),
             ("quietHours", Value::Null, "aucune", "none"),
             ("quietHours", hours, "de 22:00 à 07:05", "22:00 to 07:05"),
-            ("shortcutStop", json!("Alt+KeyS"), "Alt+KeyS", "Alt+KeyS"),
+            ("shortcutStop", json!("Alt+KeyS"), "Alt+S", "Alt+S"),
+            (
+                "shortcutStop",
+                json!("Control+Shift+KeyS"),
+                "Ctrl+Maj+S",
+                "Ctrl+Shift+S",
+            ),
+            ("shortcutPause", json!("Super+Digit7"), "Super+7", "Super+7"),
+            (
+                "shortcutWake",
+                json!("Control+Space"),
+                "Ctrl+Espace",
+                "Ctrl+Space",
+            ),
+            (
+                "shortcutWake",
+                json!("Alt+Numpad4"),
+                "Alt+Pavé 4",
+                "Alt+Numpad 4",
+            ),
+            ("shortcutWake", json!("Alt+F9"), "Alt+F9", "Alt+F9"),
         ] {
             assert_eq!(value(Lang::Fr, setting(key), &given), fr, "{key}");
             assert_eq!(value(Lang::En, setting(key), &given), en, "{key}");
         }
+    }
+
+    #[test]
+    fn a_delay_is_said_in_words_and_a_step_names_only_the_new_value() {
+        let delay = setting("followUpMs");
+        for (ms, fr, en) in [
+            (30_000, "30 secondes", "30 seconds"),
+            (1_500, "1,5 seconde", "1.5 seconds"),
+            (1_000, "1 seconde", "1 second"),
+        ] {
+            assert_eq!(said(Lang::Fr, delay, &json!(ms)), fr);
+            assert_eq!(said(Lang::En, delay, &json!(ms)), en);
+        }
+        assert_eq!(
+            step(Lang::Fr, delay, &json!(30_000)),
+            "passer le réglage écoute après une réponse à 30 secondes"
+        );
+        assert_eq!(
+            step(Lang::En, setting("echoCancellation"), &json!(false)),
+            "set the echo cancellation to off"
+        );
+        let stop = setting("shortcutStop");
+        let keys = step(Lang::Fr, stop, &json!("Control+Shift+KeyS"));
+        assert_eq!(keys, "passer le réglage raccourci d'arrêt à Ctrl+Maj+S");
     }
 
     #[test]

@@ -240,7 +240,7 @@ async fn a_failed_switch_goes_back_to_the_previous_model() {
     assert_eq!(notice.level, NoticeLevel::Error);
     assert_eq!(
         notice.text,
-        "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard »."
+        "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard »."
     );
     assert!(notice.spoken);
     assert_eq!(s.manager.active().name, id("standard"));
@@ -265,7 +265,7 @@ async fn says_so_when_neither_model_starts() {
     };
     assert_eq!(
         notice.text,
-        "Le modèle « light » n'a pas pu démarrer, et le modèle « standard » non plus."
+        "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus."
     );
 }
 
@@ -348,7 +348,7 @@ async fn a_failed_restart_of_the_active_profile_says_so() {
     };
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.spoken);
-    assert_eq!(notice.text, "Le modèle « standard » n'a pas pu redémarrer.");
+    assert_eq!(notice.text, "Le modèle « Standard » n'a pas pu redémarrer.");
     assert_eq!(s.server.starts(), [id("standard")]);
 }
 
@@ -364,7 +364,7 @@ async fn a_failed_record_keeps_the_switch_and_says_so() {
     assert_eq!(notice.level, NoticeLevel::Warning);
     assert_eq!(
         notice.text,
-        "Je suis passé au modèle « light », mais je n'ai pas pu enregistrer ce choix."
+        "Je suis passé au modèle « Léger », mais je n'ai pas pu enregistrer ce choix."
     );
     let changed = next_event(&mut s.events, changed_or_notice).await;
     assert_eq!(

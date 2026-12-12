@@ -27,13 +27,14 @@ use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
 pub(super) use policy::{core_policy, is_core};
 use shown::shown;
-use summary::fill;
+use summary::{fill, last_name, spoken};
 
 /// A call assessed: what the plan shows of it, or why it is refused.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Assessed {
-    /// It may run, after the user's validation when `needs_validation`.
-    Planned(PlannedCall),
+    /// It may run, after the user's validation when `needs_validation`; with
+    /// the step as Jarvis says it.
+    Planned(PlannedCall, String),
     /// It never runs: Jarvis's data or installation folder, a folder the
     /// user forbids, a rule, a bad path.
     Refused {
@@ -166,11 +167,7 @@ pub(super) fn assess(
                 ValidationMode::Actions => reason.is_some() || !policy.read_only,
                 ValidationMode::All => true,
             };
-    let summary = policy.summary.as_deref().map_or_else(
-        || call.tool.clone(),
-        |template| fill(template, &call.arguments),
-    );
-    let summary = with_held(summary, &held);
+    let (summary, said) = sentences(&call, policy, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
         Decision::Ask
@@ -178,16 +175,55 @@ pub(super) fn assess(
         Decision::Allow
     });
     let shown = shown(&call, policy, needs_validation, reason);
-    Assessed::Planned(PlannedCall {
-        call,
-        summary,
-        read_only: policy.read_only,
-        reason,
-        needs_validation,
-        value: shown.value,
-        folder: shown.folder,
-        always: shown.always,
-    })
+    Assessed::Planned(
+        PlannedCall {
+            call,
+            summary,
+            read_only: policy.read_only,
+            reason,
+            needs_validation,
+            value: shown.value,
+            folder: shown.folder,
+            always: shown.always,
+        },
+        said,
+    )
+}
+
+/// The step as the card shows it, then as Jarvis says it.
+fn sentences(call: &ToolCall, policy: &ToolPolicy, held: &[String]) -> (String, String) {
+    let summary = policy.summary.as_deref().map_or_else(
+        || call.tool.clone(),
+        |template| fill(template, &call.arguments),
+    );
+    (
+        with_held(summary, held),
+        said(policy, &call.arguments, held),
+    )
+}
+
+/// The step as Jarvis says it: its template filled with each path's name,
+/// else the tool's label, else words; then the protected folders it takes
+/// along, each by its name.
+fn said(policy: &ToolPolicy, arguments: &Value, held: &[String]) -> String {
+    let said = policy.summary.as_deref().map_or_else(
+        || {
+            policy
+                .label
+                .as_ref()
+                .map_or_else(|| "Utiliser un outil".to_owned(), |label| label.fr.clone())
+        },
+        |template| spoken(template, arguments, &policy.paths),
+    );
+    let names: Vec<&str> = held.iter().map(|folder| last_name(folder)).collect();
+    match names.as_slice() {
+        [] => said,
+        [one] => format!("{said}, qui contient le dossier protégé {one}"),
+        several => format!(
+            "{said}, qui contient les dossiers protégés {}",
+            several.join(", ")
+        ),
+    }
 }
 
 /// `summary`, then the protected folders the call takes along or could

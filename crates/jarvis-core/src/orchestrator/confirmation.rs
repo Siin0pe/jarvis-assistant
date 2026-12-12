@@ -43,15 +43,13 @@ impl Confirmation {
             (Self::StillAnswering, Lang::Fr) => "Je n'ai pas fini de répondre.",
             (Self::StillAnswering, Lang::En) => "I'm not done answering yet.",
             (Self::OnScreen, Lang::Fr) => {
-                "Cette étape suit un contenu venu de l'extérieur : confirme-la à l'écran."
+                "Celle-là, confirme-la à l'écran : elle vient de quelque chose que j'ai lu."
             }
             (Self::OnScreen, Lang::En) => {
-                "This step follows content from outside: please confirm it on screen."
+                "Confirm that one on screen: it comes from something I read."
             }
-            (Self::NoCardOpen, Lang::Fr) => "Aucune question n'attend de réponse : je continue.",
-            (Self::NoCardOpen, Lang::En) => {
-                "No question is waiting for an answer: I'm carrying on."
-            }
+            (Self::NoCardOpen, Lang::Fr) => "Je ne t'avais rien demandé.",
+            (Self::NoCardOpen, Lang::En) => "I hadn't asked you anything.",
             (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
             (Self::NewConversation, Lang::En) => "New conversation.",
             (Self::VoiceOff, Lang::Fr) => "Ma voix est coupée : je réponds par écrit.",
@@ -85,13 +83,13 @@ mod tests {
             ),
             (
                 Confirmation::OnScreen,
-                "Cette étape suit un contenu venu de l'extérieur : confirme-la à l'écran.",
-                "This step follows content from outside: please confirm it on screen.",
+                "Celle-là, confirme-la à l'écran : elle vient de quelque chose que j'ai lu.",
+                "Confirm that one on screen: it comes from something I read.",
             ),
             (
                 Confirmation::NoCardOpen,
-                "Aucune question n'attend de réponse : je continue.",
-                "No question is waiting for an answer: I'm carrying on.",
+                "Je ne t'avais rien demandé.",
+                "I hadn't asked you anything.",
             ),
             (
                 Confirmation::NewConversation,

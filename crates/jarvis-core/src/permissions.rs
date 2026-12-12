@@ -13,6 +13,7 @@ mod own;
 mod ports;
 mod rules;
 mod settings_card;
+mod spoken;
 mod state;
 #[cfg(test)]
 mod test_support;
@@ -42,7 +43,7 @@ use card::{Answer, OpenCards};
 pub use own::OwnFolders;
 pub use ports::PathResolver;
 use rules::Rules;
-use settings_card::announcement;
+use spoken::announcement;
 use state::{FolderKeys, State};
 
 /// Why calls of a refused card do not run, as the model reads it.
@@ -386,9 +387,14 @@ impl PlanGate for PermissionGate {
     ) -> Vec<Reviewed> {
         let mut reviewed = Vec::with_capacity(calls.len());
         let mut planned = Vec::with_capacity(calls.len());
+        // Each planned step as Jarvis says it, in the same order.
+        let mut said = Vec::with_capacity(calls.len());
         for assessed in self.assess(calls).await {
             match assessed {
-                Assessed::Planned(call) => planned.push(call),
+                Assessed::Planned(call, spoken) => {
+                    planned.push(call);
+                    said.push(spoken);
+                }
                 Assessed::Refused { call, reason } => reviewed.push(Reviewed {
                     call,
                     verdict: Verdict::Refuse { reason },
@@ -417,7 +423,7 @@ impl PlanGate for PermissionGate {
 
         let plan = ToolPlan {
             id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(facts, &planned),
+            announcement: announcement(facts, &planned, &said),
             calls: planned,
             untrusted_sources: facts.untrusted_sources.to_vec(),
         };
