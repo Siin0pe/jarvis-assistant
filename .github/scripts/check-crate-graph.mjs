@@ -6,7 +6,7 @@
 // It makes the « Ports and adapters » rule of AGENTS.md a check: `jarvis-core`
 // depends on `jarvis-protocol` only, an adapter never depends on the core, and
 // the plugins share only the protocol and their helpers. Until JAR-289 a
-// reviewer read `Cargo.toml` by hand (grid points P1 and P6, `squares` Q10).
+// reviewer read `Cargo.toml` by hand.
 //
 // The graph is read from `cargo metadata --no-deps`, the manifests the build
 // reads (Cargo reference, « cargo metadata »: `packages[].dependencies` with

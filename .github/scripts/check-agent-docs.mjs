@@ -169,7 +169,7 @@ function main() {
   }
   // References from the other files of the repository (scripts, workflows, Rust, Svelte).
   for (const path of all) {
-    if (files.has(path) || /^(vendor\/|docs\/refactor-grid\.md$|docs\/decisions\/|package-lock\.json$)/.test(path)) continue;
+    if (files.has(path) || /^(vendor\/|docs\/decisions\/|package-lock\.json$)/.test(path)) continue;
     if (!/\.(mjs|rs|ts|svelte|toml|yml|md)$/.test(path)) continue;
     found.push(...brokenReferences(path, readFileSync(path, "utf8"), known));
   }

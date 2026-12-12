@@ -19,7 +19,7 @@
  * `{ from, to, reason }`, plus `confirm: true` while the human has still to say
  * whether the edge is right (see the header). `jarvis-core` depends on `jarvis-protocol` only, so
  * an adapter crate never reaches the use cases (AGENTS.md, « Ports and
- * adapters »; ADR-0003 and the grid's point P6). An entry is removed when the
+ * adapters »; ADR-0003). An entry is removed when the
  * dependency it names is gone.
  */
 export const ALLOWED = [
