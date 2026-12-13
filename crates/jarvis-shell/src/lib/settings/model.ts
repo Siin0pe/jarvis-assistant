@@ -5,7 +5,6 @@ import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelProfile } from "../protocol/ModelProfile";
-import { vramText } from "../screens/model-step";
 import { volumeText } from "../screens/volume";
 import { texts } from "../texts";
 
@@ -24,8 +23,8 @@ function modelName(file: string): string {
 
 /**
  * The card of `profile`. A profile of the catalogue shows as the journey's
- * model step shows it: the model's name, what it is for, its download and its
- * video memory, so no internal id reaches the user (ADR-0087). A profile
+ * model step shows it: the model's name, what it is for and its download, so
+ * no internal id reaches the user (ADR-0087). A profile
  * written by hand in `config.toml` shows its kind's title, with its own name
  * beside it when that is not the kind's, then the kind's help.
  */
@@ -44,7 +43,7 @@ export function profileCard(profile: ModelProfile, catalogue: readonly Catalogue
     return {
       value: profile.name,
       title: model.name,
-      description: `${step.strengths[model.strength]} ${step.download(volumeText(model.downloadBytes))} · ${step.vram(vramText(model.vramMib))}`,
+      description: `${step.strengths[model.strength]} ${step.download(volumeText(model.downloadBytes))}`,
     };
   }
   const kind = texts.model.kinds[profile.kind];

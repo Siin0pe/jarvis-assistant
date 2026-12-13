@@ -41,7 +41,7 @@ impl Journey {
         manifest: &jarvis_models::Manifest,
     ) -> Self {
         let catalogue = jarvis_models::catalogue::models(manifest);
-        // A notice names a profile of the catalogue by its model (ADR-0082).
+        // A notice names a profile of the catalogue by its model (ADR-0087).
         profiles.catalogue_names(&catalogue);
         let onboarding = Arc::new(Onboarding::new(
             bus.clone(),

@@ -84,21 +84,21 @@ const TIERS: [Tier; 6] = [
         vram_mib: 10_035,
         strength: ModelStrength::Precision,
     },
-    // Two models for a 16 GB card (ADR-0082): Qwen4-35B-A3B in ISTA-DASLab's
+    // Two models for a 16 GB card (ADR-0087): Qwen4-35B-A3B in ISTA-DASLab's
     // GSQ-RCO IQ3_XXS first, the one proposed (the first of a card size
-    // wins), and the 27B dense model the profile `16gb` already named, so a
-    // profile chosen before keeps its model.
+    // wins), and the 27B dense model under the profile `16gb`, so a `16gb`
+    // recorded in `config.toml` keeps its model.
     Tier {
         name: "16gb-qwen4",
         kind: ProfileKind::Standard,
         model_id: "qwen4-35b-a3b-gsq-iq3-xxs",
         mmproj_id: "qwen4-35b-a3b-mmproj",
-        // An estimate, not measured, rounded up for margin (ADR-0082): the
+        // An estimate, not measured, rounded up for margin (ADR-0087): the
         // 14.03 GB its model card puts on the GPU (13,380 MiB), the projector
         // (586 MiB) and the 1,422 MiB the 27B row leaves for its KV cache and
         // compute make 14,966 MiB, an upper bound as only Qwen4's 10
-        // sparse-attention layers hold a KV cache; 15 GiB shown. It is shown
-        // only: the proposal reads the card size, never this.
+        // sparse-attention layers hold a KV cache; 15 GiB kept. The proposal
+        // reads the card size, never this figure.
         size_gib: 16,
         model_name: "Qwen4-35B-A3B",
         vram_mib: 15_360,

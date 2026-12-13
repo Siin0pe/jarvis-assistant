@@ -225,6 +225,6 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
 #[test]
 fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
     // A 16 GB card (16,303 MiB, as a driver reports it) gets Qwen4, listed
-    // first, never the 27B beside it (ADR-0082).
+    // first, never the 27B beside it (ADR-0087).
     assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
 }

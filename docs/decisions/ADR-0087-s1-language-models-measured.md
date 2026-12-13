@@ -53,7 +53,7 @@ The system prompt, 7 tools and « Bonjour. » make 1,137 prompt tokens, under §
 3. **Each 16 GB row says what it is for**, in the HUD's words:
    - Qwen4 has the new strength `fastLarge`: « Orienté vitesse : plus récent et plus rapide. »
    - The 27B keeps `largeDense`: « Orienté fiabilité : éprouvé, plus léger à télécharger. »
-   - The download size and the video memory stay on each row. No quality is claimed for one over the other, since neither was measured on this bench.
+   - The download size stays on each row. No quality is claimed for one over the other, since neither was measured on this bench.
 4. **The 32 GB profile keeps Qwen4-35B-A3B `Q4_K_M`.**
 
 ## Not measured
@@ -61,7 +61,7 @@ The system prompt, 7 tools and « Bonjour. » make 1,137 prompt tokens, under §
 - **The 16 and 32 GB profiles.** Neither fits in the 12 GB of the bench machine, so a measure there would be wrong. The human chose to trust the GSQ build's published results, with the 27B kept beside it (2026-12-13).
 - **The risk is the format of Qwen4's tool calls.** ADR-0071 noted that Qwen4's Jinja template is « for backward compatibility only ». A wrong format would show at once on a 16 GB card as no tool called at all, and the tools bench (`tools-bench.mjs`) runs as is on such a card.
 - The vision projector with the GSQ build.
-- **The GSQ model's video memory.** The catalogue shows 15,360 MiB (15.0 GiB), rounded up for margin from an estimate of 14,966 MiB. The figure is shown only: the proposal reads the card size, never it. The estimate adds:
+- **The GSQ model's video memory.** The catalogue holds 15,360 MiB (15.0 GiB), rounded up for margin from an estimate of 14,966 MiB. The proposal reads the card size, never this figure. The estimate adds:
   - 14.03 GB of weights on the GPU, from its model card;
   - Qwen4's projector;
   - the 1,422 MiB of KV cache and compute that the 27B row leaves, an upper bound, since only Qwen4's 10 sparse-attention layers hold a KV cache.

@@ -68,8 +68,7 @@ fn a_profile_is_named_as_the_settings_screen_names_it() {
 
 #[test]
 fn a_profile_of_the_catalogue_is_named_by_its_model_never_its_id() {
-    // « Léger (8gb) » and « Standard (16gb-qwen4) » were said before
-    // (ADR-0082).
+    // Never the kind with the id, such as « Léger (8gb) » (ADR-0087).
     let catalogue = HashMap::from([
         (ModelProfileId::new("8gb"), "Qwen3.5-9B".to_owned()),
         (

@@ -30,7 +30,7 @@ describe("profileCard", () => {
     expect(card).toEqual({
       value: "16gb-qwen4",
       title: "Qwen4-35B-A3B",
-      description: "Orienté vitesse : plus récent et plus rapide. Téléchargement 37,9 Go · 15 Go de mémoire vidéo",
+      description: "Orienté vitesse : plus récent et plus rapide. Téléchargement 37,9 Go",
     });
     expect(`${card.title} ${card.description}`).not.toContain("16gb");
   });

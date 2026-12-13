@@ -65,7 +65,7 @@ struct Inner {
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
     /// The model's name of each profile of the catalogue, set at assembly:
-    /// a notice names a profile as the settings show it (ADR-0082).
+    /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
 }
 
@@ -168,8 +168,8 @@ impl ProfileManager {
     }
 
     /// Gives the manager the model's name of each profile of the catalogue
-    /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »
-    /// where it said « Léger (8gb) » (ADR-0082). Set once, at assembly.
+    /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »,
+    /// never the profile's id (ADR-0087). Set once, at assembly.
     pub fn catalogue_names(&self, models: &[CatalogueModel]) {
         let names = models
             .iter()

@@ -1,6 +1,6 @@
 //! The notices' text, in the answers' language. A profile is named as the
 //! settings screen names it: a profile of the catalogue by its model's name
-//! (« Qwen3.5-9B »), never its id (ADR-0082), a profile written by hand by
+//! (« Qwen3.5-9B »), never its id (ADR-0087), a profile written by hand by
 //! its kind (« Léger », « Standard »).
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use std::fmt;
 use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileKind};
 
 /// The name of a profile as the user knows it, the only name a notice says
-/// (ADR-0082). Only [`shown`] makes one, so an id (« 8gb ») cannot reach a
+/// (ADR-0087). Only [`shown`] makes one, so an id (« 8gb ») cannot reach a
 /// notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ShownName(String);

@@ -121,7 +121,7 @@ fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
         ]
     );
     // The name starts with the card size; a second model for one size
-    // says which after it (ADR-0082).
+    // says which after it (ADR-0087).
     for (name, size) in &sizes {
         assert!(name.starts_with(&format!("{size}gb")), "{name}");
     }
