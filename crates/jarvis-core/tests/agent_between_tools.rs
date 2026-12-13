@@ -1,5 +1,5 @@
-//! What a turn that chains tools says: one sentence at most before its first
-//! tool, nothing between two tools, then the answer.
+//! What a turn that chains tools says: its first step as written, nothing
+//! between two tools, then the answer.
 
 #![expect(
     clippy::expect_used,
@@ -48,10 +48,7 @@ fn story(events: &[EngineEvent]) -> Vec<String> {
 #[tokio::test]
 async fn a_turn_of_three_tools_says_one_sentence_then_the_answer() {
     let model = fakes::model(vec![
-        writes_then_calls(
-            &["Je cherche sur le web.", " Ça peut prendre un moment."],
-            "web.search",
-        ),
+        writes_then_calls(&["Je cherche", " sur le web."], "web.search"),
         writes_then_calls(&["Rien de clair, ", "je regarde la page."], "web.fetch"),
         writes_then_calls(&["Je vérifie une autre source."], "web.fetch"),
         says(&["Le musée ouvre à 9 h.", " Il ferme à 18 h."]),
@@ -95,7 +92,7 @@ async fn a_turn_of_three_tools_says_one_sentence_then_the_answer() {
     assert_eq!(
         written,
         [
-            "Je cherche sur le web. Ça peut prendre un moment.",
+            "Je cherche sur le web.",
             "Rien de clair, je regarde la page.",
             "Je vérifie une autre source.",
         ]
@@ -103,8 +100,8 @@ async fn a_turn_of_three_tools_says_one_sentence_then_the_answer() {
 }
 
 #[tokio::test]
-async fn a_cut_step_keeps_the_text_it_wrote() {
-    let mut cut = fakes::text(&["Je cherche.", " La réponse est"]);
+async fn a_cut_step_after_a_tool_keeps_the_text_it_wrote() {
+    let mut cut = fakes::text(&["La réponse est"]);
     cut.push(fakes::finished(
         FinishReason::Length,
         vec![RequestedToolCall {
@@ -113,7 +110,10 @@ async fn a_cut_step_keeps_the_text_it_wrote() {
             arguments: "{}".to_owned(),
         }],
     ));
-    let model = fakes::model(vec![Answer::Events(cut)]);
+    let model = fakes::model(vec![
+        writes_then_calls(&[], "web.search"),
+        Answer::Events(cut),
+    ]);
     let tools = FakeTools::new(&[("jarvis.web", "web.search", returns("résultats"))]);
     let events = run(
         &agent(&model, &tools, &FakeGate::allowing()),
@@ -128,6 +128,7 @@ async fn a_cut_step_keeps_the_text_it_wrote() {
             _ => None,
         })
         .collect();
-    assert!(said.starts_with("Je cherche. La réponse est"), "{said}");
-    assert_eq!(tools.called(), Vec::<String>::new());
+    assert!(said.starts_with("La réponse est\n"), "{said}");
+    // Only the first step's call ran: the cut one did not.
+    assert_eq!(tools.called(), ["web.search"]);
 }
