@@ -210,18 +210,7 @@ mod tests {
         let here = format!("jarvis-here{}", std::env::consts::EXE_SUFFIX);
         fs::write(programs.join(here), "").unwrap();
         for (id, bin, on) in plugins {
-            let dir = manifests.join(id);
-            fs::create_dir_all(&dir).unwrap();
-            fs::write(
-                dir.join("jarvis-plugin.toml"),
-                format!(
-                    "[plugin]\nid = \"{id}\"\nname = \"N\"\ndescription = \"D\"\n\
-                     version = \"0.1.0\"\napi = \"1\"\ndefaultEnabled = {on}\n\
-                     [engine]\nmcp = [{{ name = \"main\", bin = \"{bin}\" }}]\n\
-                     tools = [{{ name = \"x.read\", readOnly = true }}]\n"
-                ),
-            )
-            .unwrap();
+            write_plugin(&manifests.join(id), id, bin, *on);
         }
         let sources = PluginSources {
             manifests: Some(manifests),
@@ -229,6 +218,21 @@ mod tests {
             launcher: Arc::new(StdioLauncher),
         };
         (temp, sources)
+    }
+
+    /// A plugin's folder `dir`: its manifest, with one server running `bin`.
+    fn write_plugin(dir: &Path, id: &str, bin: &str, on: bool) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(
+            dir.join("jarvis-plugin.toml"),
+            format!(
+                "[plugin]\nid = \"{id}\"\nname = \"N\"\ndescription = \"D\"\n\
+                 version = \"0.1.0\"\napi = \"1\"\ndefaultEnabled = {on}\n\
+                 [engine]\nmcp = [{{ name = \"main\", bin = \"{bin}\" }}]\n\
+                 tools = [{{ name = \"x.read\", readOnly = true }}]\n"
+            ),
+        )
+        .unwrap();
     }
 
     fn enabled(loaded: &Loaded) -> Vec<(&str, bool)> {
@@ -301,6 +305,50 @@ mod tests {
 
         assert_eq!(enabled(&loaded), [("jarvis.a", true)]);
         assert!(loaded.refused.is_empty(), "{:?}", loaded.refused);
+    }
+
+    /// An installation in the data folder whose `plugins/` holds the build's
+    /// plugins beside `jarvis.reminders/`, the reminders' data. Started as
+    /// Jarvis starts (the data folder created, then the plugins read), every
+    /// plugin loads, none is refused, and the reminders' file is in
+    /// `plugin-data/`, unchanged.
+    #[test]
+    fn a_start_over_reminders_kept_in_the_plugins_folder_loads_every_plugin() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("Jarvis");
+        let manifests = root.join("plugins");
+        for (folder, id, bin) in [
+            ("reminders", "jarvis.reminders", "jarvis-reminders"),
+            ("websearch", "jarvis.websearch", "jarvis-websearch"),
+        ] {
+            write_plugin(&manifests.join(folder), id, bin, true);
+            let program = format!("{bin}{}", std::env::consts::EXE_SUFFIX);
+            fs::write(root.join(program), "").unwrap();
+        }
+        let reminders = r#"{"version":1,"reminders":[{"id":1,"text":"Appeler"}]}"#;
+        let data = manifests.join("jarvis.reminders");
+        fs::create_dir_all(&data).unwrap();
+        fs::write(data.join("reminders.json"), reminders).unwrap();
+        let sources = PluginSources {
+            manifests: Some(manifests),
+            programs: root.clone(),
+            launcher: Arc::new(StdioLauncher),
+        };
+        let dir = jarvis_storage::DataDir::new(&root);
+
+        dir.create().unwrap();
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        assert!(loaded.refused.is_empty(), "{:?}", loaded.refused);
+        assert_eq!(
+            enabled(&loaded),
+            [("jarvis.reminders", true), ("jarvis.websearch", true)]
+        );
+        let kept = dir
+            .plugin_data(&PluginId::new("jarvis.reminders"))
+            .join("reminders.json");
+        assert_eq!(fs::read_to_string(kept).unwrap(), reminders);
+        assert!(!data.exists(), "the reminders are still in the plugins' folder");
     }
 
     #[cfg(unix)]
