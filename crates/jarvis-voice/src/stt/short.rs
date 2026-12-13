@@ -106,11 +106,10 @@ impl ShortTake {
 const SPEAKING_PIECES: usize = 3;
 
 /// The short answer `transcript` says, if that answer counts while the
-/// voice is as `voice` says. `lang` is the user's language: the text is
-/// read in it when the model names none.
+/// voice is as `voice` says, read in `lang`, the user's language setting,
+/// which the take is transcribed in.
 fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Option<ShortAnswer> {
-    ShortAnswer::read(&transcript.text, transcript.lang.unwrap_or(lang))
-        .filter(|answer| answer.counts(voice))
+    ShortAnswer::read(&transcript.text, lang).filter(|answer| answer.counts(voice))
 }
 
 /// Short answers recovered while the voice is as it says: the last audio,
@@ -223,7 +222,7 @@ impl ShortRecovery {
         self.speech_end = None;
         Ok(heard.and_then(|heard| {
             let answer = short_answer(&heard, lang, self.voice)?;
-            let word = answer.word_heard(&heard.text, heard.lang.unwrap_or(lang));
+            let word = answer.word_heard(&heard.text, lang);
             Some(Recovered { word, speech_end })
         }))
     }

@@ -290,6 +290,12 @@ impl SttEngine for StreamingTransducer {
         Ok(out)
     }
 
+    fn set_language(&mut self, lang: Lang) {
+        self.settings.lang = Some(lang);
+        self.stream
+            .set_option("language", self.settings.language_option());
+    }
+
     fn start_short(&mut self, take: &[f32], lang: Lang) {
         let settings = TransducerSettings {
             lang: Some(lang),

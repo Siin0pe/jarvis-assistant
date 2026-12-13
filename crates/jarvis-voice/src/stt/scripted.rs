@@ -58,6 +58,8 @@ pub struct ScriptedStt {
     short_takes: Vec<usize>,
     /// The language each take was given with.
     short_langs: Vec<Lang>,
+    /// The language the stream transcribes in, once given.
+    lang: Option<Lang>,
     /// Whether the short takes fail, at the step that would end them.
     short_fails: bool,
     /// Steps each short take stays [`ShortStep::Pending`], as a real
@@ -107,6 +109,7 @@ impl ScriptedStt {
             short_texts: VecDeque::new(),
             short_takes: Vec::new(),
             short_langs: Vec::new(),
+            lang: None,
             short_fails: false,
             short_hold: 0,
             short_left: None,
@@ -152,6 +155,13 @@ impl ScriptedStt {
     #[must_use]
     pub fn short_langs(&self) -> &[Lang] {
         &self.short_langs
+    }
+
+    /// The language the stream transcribes in, as
+    /// [`SttEngine::set_language`] last gave it.
+    #[must_use]
+    pub const fn lang(&self) -> Option<Lang> {
+        self.lang
     }
 
     /// Calls of [`SttEngine::step_short`] while a take was under way.
@@ -284,6 +294,10 @@ impl SttEngine for ScriptedStt {
         self.resets += 1;
         self.drop_current();
         self.short_left = None;
+    }
+
+    fn set_language(&mut self, lang: Lang) {
+        self.lang = Some(lang);
     }
 
     fn start_short(&mut self, take: &[f32], lang: Lang) {

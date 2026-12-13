@@ -51,8 +51,8 @@ fn settings() -> EndpointSettings {
     })
 }
 
-pub(super) fn endpointer(engine: ScriptedStt, fallback: Lang) -> Endpointer<ScriptedStt> {
-    Endpointer::new(engine, &settings(), fallback).unwrap()
+pub(super) fn endpointer(engine: ScriptedStt, lang: Lang) -> Endpointer<ScriptedStt> {
+    Endpointer::new(engine, &settings(), lang).unwrap()
 }
 
 /// Speech that begins at `ms`: the detector notices it 250 ms later
@@ -152,16 +152,12 @@ fn the_utterance_ends_800_ms_after_the_speech_with_its_exact_end() {
         300,
         10_000,
     );
-    let mut endpointer = endpointer(stt, Lang::En);
+    let mut endpointer = endpointer(stt, Lang::Fr);
     // The detector reports the end at 2 s: the speech ended at 1.5 s.
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_000)]);
     // 1.5 s + 800 ms, + 250 ms for a start the detector would not have
     // reported yet: not one block earlier.
-    assert_eq!(
-        finals,
-        [(2_550, fin("mets un minuteur", Lang::Fr, 1_500))],
-        "the language the model gives wins over the fallback"
-    );
+    assert_eq!(finals, [(2_550, fin("mets un minuteur", Lang::Fr, 1_500))]);
 }
 
 #[test]
@@ -199,7 +195,7 @@ fn segments_the_recognizer_ends_in_a_pause_make_one_utterance() {
         300,
         400,
     );
-    let mut endpointer = endpointer(stt, Lang::En);
+    let mut endpointer = endpointer(stt, Lang::Fr);
     let events = [start(400), end(1_900), start(1_950), end(3_400)];
     let finals = run(&mut endpointer, 0, 5_000, &events);
     assert_eq!(
@@ -207,34 +203,29 @@ fn segments_the_recognizer_ends_in_a_pause_make_one_utterance() {
         [(
             3_950,
             fin("mets un minuteur de cinq minutes", Lang::Fr, 2_900)
-        )],
-        "French found in the text, though the fallback is English"
+        )]
     );
 }
 
 #[test]
-fn the_language_is_found_in_the_text_when_the_model_gives_none() {
-    let stt = engine(
-        vec![utterance("what time is it in Tokyo", None, 500)],
-        300,
-        10_000,
-    );
+fn a_short_ambiguous_word_stays_in_the_language_of_the_settings() {
+    // « stop » is a word of several languages: the engine transcribes in
+    // the user's, and the final carries it, whatever tag the model wrote.
+    let stt = engine(vec![utterance("stop", Some(Lang::En), 500)], 300, 10_000);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_500)]);
-    assert_eq!(
-        finals,
-        [(3_050, fin("what time is it in Tokyo", Lang::En, 2_000))]
-    );
+    assert_eq!(endpointer.engine().lang(), Some(Lang::Fr));
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
+    assert_eq!(finals, [(1_850, fin("stop", Lang::Fr, 800))]);
 }
 
 #[test]
-fn a_language_change_reaches_the_next_transcript_that_tells_none() {
-    // « 42 » tells no language: the user's setting is the fallback.
-    let stt = engine(vec![utterance("42", None, 500)], 300, 10_000);
+fn a_language_change_reaches_the_engine_and_the_next_final() {
+    let stt = engine(vec![utterance("stop", Some(Lang::Fr), 500)], 300, 10_000);
     let mut endpointer = endpointer(stt, Lang::Fr);
     endpointer.set_language(Lang::En);
-    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_000)]);
-    assert_eq!(finals, [(2_550, fin("42", Lang::En, 1_500))]);
+    assert_eq!(endpointer.engine().lang(), Some(Lang::En));
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
+    assert_eq!(finals, [(1_850, fin("stop", Lang::En, 800))]);
 }
 
 #[test]
@@ -315,7 +306,7 @@ fn the_next_utterance_starts_afresh_after_a_final() {
     assert_eq!(
         finals,
         [
-            (1_850, fin("stop", Lang::En, 800)),
+            (1_850, fin("stop", Lang::Fr, 800)),
             (4_850, fin("merci", Lang::Fr, 3_800)),
         ]
     );
@@ -375,7 +366,7 @@ fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
         300,
         10_000,
     );
-    let mut endpointer = endpointer(stt, Lang::En);
+    let mut endpointer = endpointer(stt, Lang::Fr);
     // The key is released at 1.2 s, long before the recognizer's own end.
     assert_eq!(run(&mut endpointer, 0, 1_200, &[start(400)]), []);
     let closed = endpointer.finish(1_200 * MS, T0 + 1_200).unwrap();

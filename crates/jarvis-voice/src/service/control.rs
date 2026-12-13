@@ -25,7 +25,7 @@ pub(super) enum Command {
     Device(Option<String>),
     /// `CoreSettings::echo_cancellation`.
     EchoCancellation(bool),
-    /// `CoreSettings::language`, for a transcript that does not tell its own.
+    /// `CoreSettings::language`: the recognizer transcribes in it.
     Language(Lang),
     /// A sentence given to the voice (`VoiceLink::speak`): its echo may come.
     Said {
@@ -89,8 +89,8 @@ pub(super) struct Wanted {
     pub(super) echo_cancellation: bool,
     /// `CoreSettings::wake_word`.
     pub(super) wake_word: bool,
-    /// `CoreSettings::language`: a transcript's language when the
-    /// recognizer cannot tell.
+    /// `CoreSettings::language`: the language the recognizer transcribes
+    /// in.
     pub(super) lang: Lang,
 }
 

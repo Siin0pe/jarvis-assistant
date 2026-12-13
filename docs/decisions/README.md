@@ -38,7 +38,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
 | [0032](ADR-0032-speech-synthesis-voices.md) | Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, English open, `min_sentence_chars` 0 | Superseded by [0042](ADR-0042-pocket-tts-voices.md) |
 | [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted |
-| [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; English voice open | Accepted |
+| [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; English voice open | Accepted, the language of recognition superseded by 0090 |
 | [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
 | [0036](ADR-0036-echo-cancellation-aec3.md) | Echo cancellation with WebRTC's AEC3 through `sonora`, fed by an `EchoTap` on the speaker's output, run only while Jarvis speaks and 1.1 s after; `echoCancellation` turns it off | Proposed |
 | [0037](ADR-0037-wake-word-feature-models-rebuilt.md) | The wake word's melspectrogram and embedding models are rebuilt from Google's Apache-2.0 `speech_embedding` weights, torch and torchaudio (BSD), equal to openWakeWord v0.5.1's | Superseded by [0080](ADR-0080-wake-by-transcript.md) |
@@ -94,6 +94,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0087](ADR-0087-s1-language-models-measured.md) | S1 measured the 4, 8 and 12 GB models over every tool (96 to 98 %), and confirms them; a 16 GB card gets Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS, proposed, beside the 27B, kept | Proposed |
 | [0088](ADR-0088-language-model-whole-on-the-gpu.md) | The language model whole on the GPU: vision projector on the processor, one slot, llama-server's placement and speeds in the log | Proposed |
 | [0089](ADR-0089-plugin-windows.md) | A plugin's window is its manifest's page, served by the shell with its own CSP and loaded in a sandboxed frame of the history's and the settings' frame; it runs only its own tools (`tool.run`, one call reviewed by the gate without the model) and hears only its own calls | Proposed |
+| [0090](ADR-0090-recognition-in-the-settings-language.md) | Speech recognition transcribes in the language of the settings, never a guessed one; every `voice.final` carries it | Proposed |
 
 ## Template
 

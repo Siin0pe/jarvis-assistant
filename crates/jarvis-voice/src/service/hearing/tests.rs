@@ -44,6 +44,10 @@ impl SttEngine for Counting {
         self.inner.reset();
     }
 
+    fn set_language(&mut self, lang: Lang) {
+        self.inner.set_language(lang);
+    }
+
     fn start_short(&mut self, take: &[f32], lang: Lang) {
         self.inner.start_short(take, lang);
     }
@@ -287,8 +291,8 @@ fn a_request_under_way_when_the_gate_opens_is_heard() {
 }
 
 #[test]
-fn a_changed_language_is_given_to_a_transcript_that_tells_none() {
-    let mut rig = rig_in("ok", None);
+fn a_changed_language_reaches_the_final_whatever_the_model_tags() {
+    let mut rig = rig_in("stop", Some(Lang::Fr));
     rig.hearing.set_language(Lang::En);
     let events = rig.utterance(true);
     assert!(
