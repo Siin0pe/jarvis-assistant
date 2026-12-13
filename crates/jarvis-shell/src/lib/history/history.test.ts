@@ -206,7 +206,7 @@ describe("History", () => {
     button(root, "Supprimer").click();
     await settle();
     expect(find(root, "footer [role=group] p").textContent).toBe(
-      "Supprimer cette conversation et son échange ? Ce n'est pas réversible.",
+      "Supprimer cette conversation et son échange ? C'est irréversible.",
     );
     expect(document.activeElement?.textContent?.trim()).toBe("Annuler");
     button(root, "Annuler").click();

@@ -197,7 +197,7 @@ export const settings = {
     cleared: "Tous les souvenirs sont effacés.",
     clearAll: "Tout effacer",
     clearQuestion: (total: number) =>
-      `${total > 1 ? `Effacer les ${total} souvenirs` : "Effacer ce souvenir"} ? Ce n'est pas réversible.`,
+      `${total > 1 ? `Effacer les ${total} souvenirs` : "Effacer ce souvenir"} ? C'est irréversible.`,
     clearConfirm: "Effacer définitivement",
     cancel: "Annuler",
     settingLoadFailed: "Jarvis n'a pas pu lire les réglages.",

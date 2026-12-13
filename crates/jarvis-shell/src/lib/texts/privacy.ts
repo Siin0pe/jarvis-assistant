@@ -16,9 +16,8 @@ export const PRIVACY: Record<PrivacyNote, string | null> = {
   kept_undoable: null,
 };
 
-/** The settings' « Confidentialité » page: a switch, then where to erase and the folders to open. */
+/** The settings' « Confidentialité » page: where to erase, and the folders to open. */
 export const privacyTexts = {
-  webSearch: "Recherche web",
   eraseTitle: "Effacer",
   memories: "Souvenirs",
   conversations: "Historique",

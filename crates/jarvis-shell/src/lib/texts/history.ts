@@ -52,7 +52,7 @@ export const history = {
     delete: "Supprimer",
     /** Asked before a conversation is deleted, with its number of exchanges. */
     deleteConfirm: (turns: number) =>
-      `Supprimer cette conversation et ${turns === 1 ? "son échange" : `ses ${turns} échanges`} ? Ce n'est pas réversible.`,
+      `Supprimer cette conversation et ${turns === 1 ? "son échange" : `ses ${turns} échanges`} ? C'est irréversible.`,
     deleteConfirmed: "Supprimer définitivement",
     cancel: "Annuler",
     /** Why an action on the conversation failed. */

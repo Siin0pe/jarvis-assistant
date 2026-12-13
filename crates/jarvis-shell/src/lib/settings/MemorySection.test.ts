@@ -238,7 +238,7 @@ describe("MemorySection", () => {
     button(root, "Tout effacer").click();
     await settle();
 
-    expect(root.textContent).toContain("Effacer ce souvenir ? Ce n'est pas réversible.");
+    expect(root.textContent).toContain("Effacer ce souvenir ? C'est irréversible.");
   });
 
   it("clears everything only once the confirmation is accepted", async () => {
@@ -248,7 +248,7 @@ describe("MemorySection", () => {
     button(root, "Tout effacer").click();
     await settle();
     expect(sent.some((c) => c.type === "memory.clear")).toBe(false);
-    expect(root.textContent).toContain("Effacer les 2 souvenirs ? Ce n'est pas réversible.");
+    expect(root.textContent).toContain("Effacer les 2 souvenirs ? C'est irréversible.");
 
     button(root, "Effacer définitivement").click();
     await settle();
