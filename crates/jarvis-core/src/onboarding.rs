@@ -11,7 +11,8 @@ use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe,
-    MachineState, OnboardingProgress, OnboardingState, OnboardingStep, SettingsStore,
+    MachineState, ModelProfileId, OnboardingProgress, OnboardingState, OnboardingStep,
+    SettingsStore,
 };
 use parking_lot::Mutex;
 
@@ -98,12 +99,24 @@ impl Onboarding {
         onboarding
     }
 
-    /// Reads the card once, at start, and publishes the journey's state with
-    /// what the machine step shows and the tier the catalogue proposes.
+    /// Reads the card once, at start, logs what it read, and publishes the
+    /// journey's state with what the machine step shows and the tier the
+    /// catalogue proposes.
     /// A machine without NVML, or with no NVIDIA card, answers no
     /// card.
     pub async fn detect_machine(&self, gpu: &dyn GpuProbe) {
         let machine = policy::machine(gpu.card().await, &self.tiers);
+        let card = machine.card.as_ref();
+        tracing::info!(
+            card = card.and_then(|card| card.name.as_deref()),
+            vram_total_mib = card.and_then(|card| card.vram_total_mib),
+            driver = card.and_then(|card| card.driver_version.as_deref()),
+            proposed_profile = machine
+                .proposed_profile
+                .as_ref()
+                .map(ModelProfileId::as_str),
+            "machine read"
+        );
         self.journey.lock().machine = Some(machine);
         self.publish();
     }

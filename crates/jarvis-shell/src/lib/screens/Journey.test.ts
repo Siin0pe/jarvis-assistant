@@ -191,17 +191,38 @@ describe("the journey's frame", () => {
     expect(root.querySelector(".lead")).toBeNull();
   });
 
-  it("shows nothing of a card that is enough", () => {
+  it("shows the card, its video memory and its driver", () => {
     const root = render(Journey, { journey: machineStep(machine()) });
 
-    expect(root.textContent).not.toContain("NVIDIA GeForce RTX 5080");
+    const facts = [...root.querySelectorAll(".fact")].map((fact) => [
+      fact.querySelector("dt")?.textContent,
+      fact.querySelector("dd")?.textContent,
+    ]);
+    expect(facts).toEqual([
+      ["Carte graphique", "NVIDIA GeForce RTX 5080"],
+      ["Mémoire vidéo", "16 Go"],
+      ["Pilote", "580.65.06"],
+    ]);
     expect(root.querySelectorAll(".advice")).toHaveLength(0);
   });
 
-  it("says what follows without an NVIDIA card", () => {
+  it("sends the choice to the next step without an NVIDIA card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
-    expect(find(root, ".advice").textContent).toBe("Pas de carte NVIDIA : les réponses seront plus lentes.");
+    expect(root.querySelectorAll(".fact")).toHaveLength(0);
+    expect(find(root, ".advice").textContent).toBe(
+      "Jarvis n'a pas trouvé de carte NVIDIA : choisis ton modèle à l'étape suivante, les réponses seront plus lentes.",
+    );
+  });
+
+  it("says a memory it could not read and sends the choice to the next step", () => {
+    const card = { name: "NVIDIA GeForce RTX 5080", vramTotalMib: null, vramFreeMib: null, driverVersion: null };
+    const root = render(Journey, { journey: machineStep(machine({ card })) });
+
+    expect(find(root, ".fact:nth-child(2) dd").textContent).toBe("Non communiqué");
+    expect(find(root, ".advice").textContent).toBe(
+      "Jarvis n'a pas pu lire la mémoire vidéo de ta carte : choisis ton modèle à l'étape suivante.",
+    );
   });
 
   it("says what follows when the memory is below the smallest model", () => {
