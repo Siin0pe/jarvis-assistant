@@ -170,7 +170,7 @@ async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
 }
 
 #[tokio::test]
-async fn toujours_adds_one_precise_rule() {
+async fn toujours_records_the_tool_s_permission_once() {
     let mut s = setup(
         vec![
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
@@ -192,15 +192,7 @@ async fn toujours_adds_one_precise_rule() {
     let saved = s.saved.0.lock().clone();
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].revision, 1);
-    assert_eq!(
-        saved[0].rules,
-        [PermissionRule {
-            tool: "files.delete".to_owned(),
-            argument: Some("/path".to_owned()),
-            pattern: Some("/real/a.txt".to_owned()),
-            effect: Decision::Allow,
-        }]
-    );
+    assert_eq!(saved[0].rules, [whole("files.delete", Decision::Allow)]);
     // The same command again: no card, it runs.
     run(&s.engine, context("encore", vec![])).await;
     assert_eq!(ran(&s.tools), ["/real/a.txt", "/real/a.txt"]);

@@ -3,37 +3,31 @@
 //! where the tool's template could only show the key and the raw value. The
 //! sentence Jarvis says is written in `spoken`.
 
-use jarvis_protocol::{AlwaysOffer, Lang, PlannedCall};
+use jarvis_protocol::{Lang, PlannedCall};
 
 use crate::agent::PlanFacts;
-use crate::settings_tool::{self, Setting, wording};
+use crate::settings_tool::{self, wording};
 
 /// Rewrites each `settings.set` of `calls` for the user.
 pub(super) fn word(calls: &mut [PlannedCall], facts: &PlanFacts<'_>) {
     for planned in calls {
-        let Some((setting, text)) = question(facts.lang, planned, facts) else {
+        let Some(text) = question(facts.lang, planned, facts) else {
             continue;
         };
         planned.call.summary = Some(text.clone());
         planned.summary = text;
-        // What « always » keeps: the setting, under its name.
-        planned.value = (planned.always != AlwaysOffer::Never)
-            .then(|| wording::name(facts.lang, setting).to_owned());
+        // The sentence names the setting; the internal key is never shown.
+        planned.value = None;
     }
 }
 
-/// The setting `planned` changes and the question about it in `lang`; `None`
-/// for any other call (the gate already refused a change it cannot read).
-fn question(
-    lang: Lang,
-    planned: &PlannedCall,
-    facts: &PlanFacts<'_>,
-) -> Option<(&'static Setting, String)> {
+/// The question about the setting `planned` changes, in `lang`; `None` for
+/// any other call (the gate already refused a change it cannot read).
+fn question(lang: Lang, planned: &PlannedCall, facts: &PlanFacts<'_>) -> Option<String> {
     if !settings_tool::is_set(&planned.call) {
         return None;
     }
     let change = settings_tool::change(&planned.call.arguments).ok()?;
     let now = facts.settings_now.get(&planned.call.id);
-    let text = wording::question(lang, change.setting, &change.after, now);
-    Some((change.setting, text))
+    Some(wording::question(lang, change.setting, &change.after, now))
 }

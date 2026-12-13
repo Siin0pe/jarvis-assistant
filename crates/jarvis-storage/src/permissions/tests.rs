@@ -241,7 +241,7 @@ fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
     let settings = load_permissions(&path).unwrap().unwrap();
     assert_eq!(settings.forbidden_folders, Vec::<String>::new());
     // Another missing key is still an error.
-    std::fs::write(&path, "revision = 1\nrules = []\nprotectedFolders = []\n").unwrap();
+    std::fs::write(&path, "revision = 1\nprotectedFolders = []\n").unwrap();
     assert!(load_permissions(&path).is_err());
 }
 

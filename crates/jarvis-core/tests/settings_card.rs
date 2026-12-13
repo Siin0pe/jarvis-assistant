@@ -68,12 +68,12 @@ async fn an_english_turn_gets_an_english_card() {
 }
 
 #[tokio::test]
-async fn a_setting_the_user_asks_about_shows_its_name_and_offers_no_always() {
+async fn a_setting_the_user_asks_about_is_named_in_its_sentence_and_offers_no_always() {
     // « Demander » asks for a direct setting too: the user changes that
     // choice in « Fonctions », not on the card.
     let plan = card(Lang::Fr, asking(&["settings.set"]), "theme", "\"light\"").await;
     assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
-    assert_eq!(plan.calls[0].value.as_deref(), Some("thème"));
+    assert_eq!(plan.calls[0].value, None);
     assert_eq!(
         plan.calls[0].summary,
         "Changer un réglage, thème : clair (avant : sombre)"
