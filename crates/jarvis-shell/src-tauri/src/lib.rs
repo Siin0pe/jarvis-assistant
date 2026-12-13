@@ -124,6 +124,21 @@ fn system_plugins(resources: Option<PathBuf>) -> anyhow::Result<PluginSources> {
     })
 }
 
+/// Jarvis's folders, opened by the system's file manager through the opener
+/// plugin.
+fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::FolderService> {
+    let opener = app.clone();
+    folders::FolderService::new(
+        data.root().to_path_buf(),
+        data.logs_dir(),
+        Box::new(move |path: &str| {
+            tauri_plugin_opener::OpenerExt::opener(&opener)
+                .open_path(path, None::<&str>)
+                .map_err(anyhow::Error::new)
+        }),
+    )
+}
+
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
 /// it, and returns its exit code once Jarvis is quit (its icon's menu, or the
 /// main window closed with no icon: closing it otherwise hides it), the model
@@ -185,7 +200,6 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let (data_folder, logs_folder) = (data.root().to_path_buf(), data.logs_dir());
     let hidden = hide_windows_if_asked(&mut context);
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
@@ -235,18 +249,9 @@ pub fn run() -> anyhow::Result<i32> {
             // a hidden window's page stops drawing (the orb starts
             // hidden).
             hud_windows::refresh(app.handle());
-            let opener = app.handle().clone();
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
-                folders: folders::FolderService::new(
-                    data_folder,
-                    logs_folder,
-                    Box::new(move |path: &str| {
-                        tauri_plugin_opener::OpenerExt::opener(&opener)
-                            .open_path(path, None::<&str>)
-                            .map_err(anyhow::Error::new)
-                    }),
-                ),
+                folders: system_folders(app.handle(), &data),
                 shortcuts,
                 presence,
                 autostart: AutostartService::new(
