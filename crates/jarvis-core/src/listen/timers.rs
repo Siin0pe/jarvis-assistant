@@ -3,8 +3,10 @@
 //! `schedule` module's.
 
 use std::sync::Weak;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use jarvis_protocol::ListenState;
 use tokio_util::sync::CancellationToken;
 
 use super::ListenController;
@@ -12,13 +14,23 @@ use super::schedule::{Deadline, Timers};
 use super::transition::Request;
 
 impl ListenController {
-    /// Arms the automatic pause, unless a turn or Jarvis's speech holds it
-    /// off: their end arms it.
-    pub(super) fn arm_auto_pause(&self, timers: &mut Timers) {
+    /// After an exchange: arms the return to rest in a conversation that
+    /// listens, and the conversation's end unless it is paused; neither
+    /// while a turn or Jarvis's speech holds them off: their end arms them.
+    pub(super) fn arm_exchange(&self, timers: &mut Timers) {
+        self.session_due.store(false, Ordering::Release);
+        let state = self.state();
         if timers.busy() {
             timers.auto_pause = None;
-        } else {
-            self.arm(timers, Deadline::AutoPause, self.timeouts.lock().auto_pause);
+            timers.session_end = None;
+            return;
+        }
+        let timeouts = *self.timeouts.lock();
+        if state == ListenState::Active {
+            self.arm(timers, Deadline::AutoPause, timeouts.auto_pause);
+        }
+        if state != ListenState::Paused {
+            self.arm(timers, Deadline::SessionEnd, timeouts.session_end);
         }
     }
 
@@ -46,34 +58,47 @@ impl ListenController {
     /// `deadline` came for the timer of `token`: acts if it is still the
     /// one in place. A timer replaced or cleared had its token cancelled,
     /// under the same lock as this check.
+    ///
+    /// The check and the change happen in one hold of `order`: no wake,
+    /// stop or rearm comes between them. An exchange that takes it first
+    /// cancels this timer, so the expiry sees it and stops; one that comes
+    /// later waits for the change to be applied.
     pub(super) async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
-        match deadline {
-            Deadline::Window => {
-                let mut timers = self.timers.lock();
-                if !token.is_cancelled() {
+        let _order = self.order.lock().await;
+        let rest = {
+            // Read under `timers`, where a timer is replaced and its token
+            // cancelled.
+            let mut timers = self.timers.lock();
+            if token.is_cancelled() {
+                return;
+            }
+            match deadline {
+                Deadline::Window => {
                     timers.window = None;
                     tracing::debug!("listening window closed");
+                    // A turn or Jarvis's speech decides at its end; an
+                    // utterance started in the window is heard first.
+                    !timers.busy() && !timers.utterance_in_window
+                }
+                Deadline::AutoPause => {
+                    tracing::debug!("no exchange, back to rest");
+                    true
+                }
+                Deadline::SessionEnd => {
+                    tracing::debug!("no exchange, conversation ended");
+                    timers.session_end = None;
+                    self.session_due.store(true, Ordering::Release);
+                    false
                 }
             }
-            Deadline::AutoPause => {
-                // The check and the pause in one hold of `order`: no wake,
-                // stop or rearm comes between them. An exchange that takes
-                // it first cancels this timer, so the pause sees it and
-                // stops; one that comes later waits for the pause to be
-                // applied and finds the conversation paused.
-                let _order = self.order.lock().await;
-                // Read under `timers`, where a timer is replaced and its
-                // token cancelled.
-                let cancelled = {
-                    let _timers = self.timers.lock();
-                    token.is_cancelled()
-                };
-                if cancelled {
-                    return;
-                }
-                tracing::debug!("no exchange, automatic pause");
-                self.apply_in_order(Request::Pause).await;
-            }
+        };
+        if deadline == Deadline::SessionEnd {
+            // As `listen.stop`: listening stops, then the orchestrator
+            // closes the session.
+            self.apply_in_order(Request::Stop).await;
+            self.session_ended.notify_one();
+        } else if rest {
+            self.apply_in_order(Request::Rest).await;
         }
     }
 }

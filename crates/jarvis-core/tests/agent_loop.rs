@@ -38,7 +38,7 @@ async fn answers_with_text_and_ends_done() {
     assert_eq!(request.model, "standard");
     assert_eq!(request.thinking, jarvis_protocol::Thinking::Off);
     // Only the core tools always offered, without plugins or skills.
-    assert_eq!(tool_names(request), ["ui.show", "listen.pause"]);
+    assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
     assert!(system.contains("Answer in French"), "{system}");
     // The system named by the context, never the machine running the test.
@@ -132,7 +132,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
     // Every tool is offered with its plugin's schema.
     assert_eq!(
         tool_names(&model.requests()[0]),
-        ["files.search", "files.delete", "ui.show", "listen.pause"]
+        ["files.search", "files.delete", "ui.show"]
     );
 }
 
@@ -485,8 +485,5 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
         context("x", vec![]),
     )
     .await;
-    assert_eq!(
-        tool_names(&model.requests()[0]),
-        ["ui.show", "listen.pause"]
-    );
+    assert_eq!(tool_names(&model.requests()[0]), ["ui.show"]);
 }

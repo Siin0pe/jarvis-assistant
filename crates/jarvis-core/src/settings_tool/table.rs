@@ -181,8 +181,8 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "autoPauseMs",
         Target::Core("/autoPauseMs"),
         600_000,
-        "pause automatique",
-        "automatic pause",
+        "retour au repos",
+        "return to rest",
     ),
     direct(
         "quietHours",

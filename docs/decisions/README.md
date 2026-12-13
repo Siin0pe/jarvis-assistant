@@ -85,8 +85,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0078](ADR-0078-model-download-disk-side-and-smoothed-time-left.md) | A model download hashes and writes on a thread of its own fed by a bounded queue, keeps one connection per file and one model at a time (measured), and its time left follows the last seconds (indicatif's 15 s weighting) | Proposed |
 | [0079](ADR-0079-announcement-written-to-be-heard.md) | The plan's announcement is written to be heard: a file by its name, a setting in words, a question when a card waits; keys as the HUD writes them | Accepted |
 | [0080](ADR-0080-wake-by-transcript.md) | Jarvis wakes on his name in Nemotron's transcript at rest, read by the call rule; openWakeWord does not decide the wake, `wakeThreshold` has no effect, Nemotron runs with `blank_penalty` 2.0 on 2 threads | Accepted |
-| [0081](ADR-0081-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Proposed |
+| [0081](ADR-0081-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Superseded by 0083 |
 | [0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) | A tool's summary and a plugin's notice in English and French; the card and the announcement in the turn's language, a notice in the settings'; no identifier in a summary | Proposed |
+| [0083](ADR-0083-rest-and-pause-on-request.md) | Jarvis goes back to rest without a word when a window ends or nothing is exchanged; 5 min without an exchange close the conversation; only « pause » and the HUD's `listen.pause` pause listening, and the model has no listening tool | Accepted |
 
 ## Template
 

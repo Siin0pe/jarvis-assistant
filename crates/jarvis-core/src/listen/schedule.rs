@@ -1,24 +1,32 @@
-//! The listening timers' state: the window without the wake word and the
-//! automatic pause, armed and expired by the controller.
+//! The listening timers' state: the window without the wake word, the
+//! return to rest without an exchange and the end of the conversation,
+//! armed and expired by the controller.
 
 use tokio_util::sync::DropGuard;
 
-/// The armed timers. `Active` only: leaving it clears them.
+/// The armed timers. All but `session_end` are `Active` only: leaving it
+/// clears them.
 #[derive(Debug, Default)]
 pub(super) struct Timers {
     /// Open while armed: Jarvis hears a request without the wake word.
     /// Dropping a guard cancels its timer's task.
     pub(super) window: Option<DropGuard>,
-    /// Pauses the conversation when it fires (EF-28).
+    /// Takes Jarvis back to rest when it fires (EF-28).
     pub(super) auto_pause: Option<DropGuard>,
+    /// Closes the conversation when it fires, as `listen.stop` does. Kept
+    /// at rest, cleared by a pause, which keeps the conversation, and by a
+    /// stop.
+    pub(super) session_end: Option<DropGuard>,
     /// The utterance under way started inside a window: its transcript is
     /// heard even if the window closed while it was said. Utterances come
     /// one at a time, so the next start replaces it.
     pub(super) utterance_in_window: bool,
-    /// A turn runs: the automatic pause waits for its end.
+    /// A turn runs: the return to rest and the conversation's end wait for
+    /// its end.
     pub(super) turn_running: bool,
     /// Jarvis speaks (`tts.started` without its `tts.ended` yet): the
-    /// automatic pause waits for the end of the speech.
+    /// return to rest and the conversation's end wait for the end of the
+    /// speech.
     pub(super) speaking: bool,
     /// Transcripts heard as requests since the last wake, the one that
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
@@ -29,7 +37,7 @@ pub(super) struct Timers {
 /// How many requests in a row Jarvis hears without the wake word, after the
 /// one that followed it, before « Jarvis » must be said again: 3.
 /// A television that talks in each follow-up window starts 3 turns at
-/// most, then the conversation pauses by itself (EF-28).
+/// most, then Jarvis goes back to rest.
 pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
 
 impl Timers {
@@ -37,6 +45,7 @@ impl Timers {
         match deadline {
             Deadline::Window => &mut self.window,
             Deadline::AutoPause => &mut self.auto_pause,
+            Deadline::SessionEnd => &mut self.session_end,
         }
     }
 
@@ -47,13 +56,15 @@ impl Timers {
         self.heard_since_wake <= FOLLOW_UPS_WITHOUT_WAKE
     }
 
-    /// Whether a turn or Jarvis's speech holds the automatic pause off.
+    /// Whether a turn or Jarvis's speech holds the return to rest and the
+    /// conversation's end off.
     pub(super) fn busy(&self) -> bool {
         self.turn_running || self.speaking
     }
 
-    /// Clears the window, the automatic pause and the requests counted
-    /// since the wake; what runs (a turn, the speech) stays known.
+    /// Clears the window, the return to rest and the requests counted
+    /// since the wake; what runs (a turn, the speech) and the
+    /// conversation's end stay.
     pub(super) fn clear(&mut self) {
         self.window = None;
         self.auto_pause = None;
@@ -67,8 +78,10 @@ impl Timers {
 pub(super) enum Deadline {
     /// The listening window without the wake word.
     Window,
-    /// The conversation without an exchange (EF-28).
+    /// The conversation without an exchange, back to rest (EF-28).
     AutoPause,
+    /// The conversation without an exchange for longer, closed.
+    SessionEnd,
 }
 
 #[cfg(test)]
@@ -87,6 +100,10 @@ mod tests {
         *timers.slot(Deadline::AutoPause) = Some(CancellationToken::new().drop_guard());
         assert!(timers.auto_pause.is_some());
         assert!(timers.window.is_some(), "one does not replace the other");
+
+        *timers.slot(Deadline::SessionEnd) = Some(CancellationToken::new().drop_guard());
+        assert!(timers.session_end.is_some());
+        assert!(timers.auto_pause.is_some() && timers.window.is_some());
     }
 
     #[test]
@@ -113,10 +130,11 @@ mod tests {
     }
 
     #[test]
-    fn clearing_drops_the_timers_but_keeps_what_runs() {
+    fn clearing_drops_the_timers_but_keeps_what_runs_and_the_conversations_end() {
         let mut timers = Timers {
             window: Some(CancellationToken::new().drop_guard()),
             auto_pause: Some(CancellationToken::new().drop_guard()),
+            session_end: Some(CancellationToken::new().drop_guard()),
             utterance_in_window: true,
             turn_running: true,
             speaking: true,
@@ -128,5 +146,9 @@ mod tests {
         assert!(!timers.utterance_in_window);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(timers.turn_running && timers.speaking, "still known");
+        assert!(
+            timers.session_end.is_some(),
+            "the conversation goes on at rest"
+        );
     }
 }

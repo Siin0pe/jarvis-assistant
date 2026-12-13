@@ -1,6 +1,6 @@
 # ADR-0081: The model pauses listening when asked in any words
 
-- Status: Proposed
+- Status: Superseded by [ADR-0083](ADR-0083-rest-and-pause-on-request.md)
 - Date: 2026-12-12
 - Ticket: JAR-297
 

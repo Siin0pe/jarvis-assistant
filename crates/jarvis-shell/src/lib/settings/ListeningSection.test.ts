@@ -263,7 +263,7 @@ describe("ListeningSection", () => {
     const root = await mounted(core([{ status: "accepted" }, new Error("no core")]).send);
     await choose(root, 300_000);
     await choose(root, 600_000);
-    expect(root.textContent).toContain("Jarvis ne répond pas : la pause automatique n'a pas changé.");
+    expect(root.textContent).toContain("Jarvis ne répond pas : le retour au repos n'a pas changé.");
     expect(find<HTMLSelectElement>(root, "select").value).toBe("300000");
   });
 

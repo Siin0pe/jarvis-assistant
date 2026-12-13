@@ -59,8 +59,6 @@ pub(crate) fn system_prompt(
          in the same answer: the user sees and validates the plan at once.\n\
          When the user states a lasting preference (how they want to be called, how long the \
          answers should be), call memory.remember to keep it; never a one-off request.\n\
-         When the user asks you, in any words, to be quiet, to stop answering or to stop \
-         listening, call listen.pause.\n\
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,

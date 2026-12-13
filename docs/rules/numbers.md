@@ -22,8 +22,9 @@ The values set by the specification and the project, and how a measure is judged
 | Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1; decided 2026-12-05 (JAR-15) |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | decided 2026-12-05 (JAR-15) |
 | The journey's « Dis Jarvis » wait before it offers to retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | JAR-267, **proposed**: `idleTimeoutMs`, the silence after « Jarvis » alone (§6.1) |
-| Requests in a row heard without the wake word, after the one said with it | 3, then the answer opens no follow-up window and « Jarvis » is needed again (`FOLLOW_UPS_WITHOUT_WAKE`) | JAR-240, **proposed** with no published source (a bound on the turns a television starts, not measured); kept until the measure of JAR-240 |
-| Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
+| Requests in a row heard without the wake word, after the one said with it | 3, then the answer takes Jarvis back to rest and « Jarvis » is needed again (`FOLLOW_UPS_WITHOUT_WAKE`) | JAR-240, **proposed** with no published source (a bound on the turns a television starts, not measured); kept until the measure of JAR-240 |
+| Back to rest without an exchange | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
+| Conversation closed without an exchange | 5 min (`SESSION_END`), not a setting | decided 2026-12-13 (JAR-350, [ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)) |
 | Longest listening delay the model may ask for | 80 s (`idleTimeoutMs`), 200 s (`followUpMs`), 600 s (`autoPauseMs`), each asked on a card; no ceiling on the settings screen | [ADR-0055](../decisions/ADR-0055-listening-settings-asked.md): ten times each default |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
 | Second try of an answer that claimed an action and called no tool | once per turn, before any tool ran, thinking capped at 32 tokens (`thinking_budget_tokens`) | S1 on Qwen3.5-9B Q8_0, 2026-12-12: 96 % of the tools bench right at 32 tokens against 97 % at 64, first token 1.2 s against 1.3 s; with the second try, 98 % right and a first token at 245 ms median; on the default 9B Q4_K_M, refusals asked again too, 96 % at 169 ms (JAR-41, JAR-317) |

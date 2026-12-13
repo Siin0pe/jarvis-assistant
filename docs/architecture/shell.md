@@ -205,8 +205,8 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   any other key is sent with its modifiers by its physical code (`Control+Shift+KeyJ`, the syntax of `Shortcuts`) in `shortcut.set`, a key alone included, since which keys a shortcut may have is the shell's rule.
   A refusal is shown as the shell gives it (`shortcut_invalid` for keys it cannot read or that type text, `shortcut_in_use` naming the command that has them, `shortcut_refused` by the system, `shortcuts_unavailable`) and the card goes on recording;
   accepted keys show until the shell reports its shortcuts again. Keys another application, or Jarvis's own global shortcuts, hold may never reach the page while the system grabs them.
-  The automatic pause (`autoPauseMs`, EF-28) is a list of 30 s, 1 min (the default), 2, 5 and 10 min, sent with the settings read by `settings.update`, shown until a newer revision; a value set by hand in `config.toml` is listed in its place;
-  the mockup's « Jamais » is left out, since the core refuses 0 and EF-28 asks for the pause.
+  The return to rest without an exchange (`autoPauseMs`, EF-28, « Retour au repos sans échange depuis ») is a list of 30 s, 1 min (the default), 2, 5 and 10 min, sent with the settings read by `settings.update`, shown until a newer revision; a value set by hand in `config.toml` is listed in its place;
+  the mockup's « Jamais » is left out, since the core refuses 0 and EF-28 asks for it.
   Until the HUD subscribes to the events (JAR-137, JAR-141), the app's screens read a state as before any event: the cards come from the commands' answers.
 - Memory (JAR-153, built, the mockup's « Écoute et mémoire » right column): « Se souvenir de mes demandes » (`CoreSettings::memory`, EF-29) is sent whole with the settings read by `settings.update`, shown until a newer revision, and put back on the core's value when refused (a `conflict` reads the settings again);
   the items come from `memory.list`, newest first, a page at a time (« Afficher plus » after the cursor), each with its date (« Retenu le 28 novembre », the year only when it is not the current one).

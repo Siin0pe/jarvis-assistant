@@ -13,7 +13,6 @@ use serde_json::Value;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
-use crate::listen_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::settings_tool;
@@ -294,11 +293,9 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
 }
 
 /// Whether the arguments of a core step can be read: `memory.remember`,
-/// `plugins.enable` and `listen.pause` check their own; any other call passes.
+/// and `plugins.enable` check their own; any other call passes.
 fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
-    memory_tool::check(call)
-        .and_then(|()| plugins_tool::check(call))
-        .and_then(|()| listen_tool::check(call))
+    memory_tool::check(call).and_then(|()| plugins_tool::check(call))
 }
 
 #[cfg(test)]

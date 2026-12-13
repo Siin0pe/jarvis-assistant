@@ -243,8 +243,10 @@ async fn new_listening_timers_apply_from_the_next_wake() {
     let mut s = setup_quiet();
     let _listener = s.orchestrator.listen().unwrap();
     let settings = CoreSettings {
-        // The shortest choice of the settings screen.
+        // The shortest choice of the settings screen, inside a window
+        // longer than it.
         auto_pause_ms: 10_000,
+        idle_timeout_ms: 30_000,
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);
@@ -253,7 +255,7 @@ async fn new_listening_timers_apply_from_the_next_wake() {
     after(9_999).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
     after(2).await;
-    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
 }
 
 #[tokio::test]

@@ -1,9 +1,10 @@
 //! The session's commands (EF-15, EF-26, EF-27): ending the conversation
 //! (`listen.stop`, « au revoir »), reading the history (`history.list`,
 //! `history.get`), continuing a past conversation (`history.resume`) and
-//! deleting one (`history.delete`). A pause (`listen.pause`, « pause »)
-//! keeps the session as it is: the wake that resumes it continues it, so it
-//! needs nothing here.
+//! deleting one (`history.delete`). A pause (`listen.pause`, « pause ») and
+//! the return to rest keep the session as it is: the wake that resumes it
+//! continues it, so they need nothing here. The conversation's end without
+//! an exchange closes it.
 
 use std::sync::Arc;
 
@@ -20,6 +21,16 @@ impl Orchestrator {
     pub(super) async fn end_conversation(&self) {
         self.listen.stop().await;
         self.close_session().await;
+    }
+
+    /// The conversation's end came without an exchange
+    /// ([`ListenTimeouts::session_end`](crate::ListenTimeouts::session_end)):
+    /// listening was stopped, and the session closes as `listen.stop`
+    /// closes it, unless a wake, an exchange or a turn came meanwhile.
+    pub(super) async fn end_session_at_rest(&self) {
+        if self.listen.take_session_due() {
+            self.close_session().await;
+        }
     }
 
     /// Closes the conversation (`listen.stop`, EF-27): the running turn is

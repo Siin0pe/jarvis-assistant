@@ -6,10 +6,11 @@
 //! from `tts.started` / `tts.ended`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
-//! transcript is then another voice in the room, dropped. In a conversation,
-//! Jarvis listens without the wake word only inside a window, after a wake
-//! or after it spoke; « merci » closes it. A barge-in still
-//! cuts an answer being spoken, whatever the state (EF-05, §6.1).
+//! transcript is then another voice in the room, dropped. Awake, Jarvis
+//! listens without the wake word only inside a window, after a wake or after
+//! he spoke; « merci » closes it. A barge-in still cuts an answer being
+//! spoken, whatever the state (EF-05, §6.1). The same task closes the
+//! conversation when its end comes without an exchange.
 
 use std::sync::{Arc, Weak};
 
@@ -20,17 +21,32 @@ use super::Orchestrator;
 use super::voice_replies::is_test_speech;
 
 impl Orchestrator {
-    /// Starts listening to the voice's events. `None` when they were taken
-    /// already: one listener only.
+    /// Starts listening to the voice's events, and to the end of a
+    /// conversation without an exchange, which closes its session as
+    /// `listen.stop` does. `None` when the events were taken already: one
+    /// listener only.
     ///
     /// The task holds the orchestrator weakly (Rust Book, ch. 15.6): it
     /// never keeps it alive, and ends once it is dropped or the voice's
-    /// channel closes.
+    /// channel closes. Both waits are cancel safe: `recv` loses no event,
+    /// and an end not yet seen stays for the next `session_ended`.
     pub fn listen(self: &Arc<Self>) -> Option<JoinHandle<()>> {
         let mut events = self.voice.take_events()?;
         let orchestrator = Arc::downgrade(self);
+        let listen = Arc::clone(&self.listen);
         Some(tokio::spawn(async move {
-            while let Some(event) = events.recv().await {
+            loop {
+                let event = tokio::select! {
+                    event = events.recv() => event,
+                    () = listen.session_ended() => {
+                        let Some(orchestrator) = Weak::upgrade(&orchestrator) else {
+                            return;
+                        };
+                        orchestrator.end_session_at_rest().await;
+                        continue;
+                    }
+                };
+                let Some(event) = event else { return };
                 let Some(orchestrator) = Weak::upgrade(&orchestrator) else {
                     return;
                 };

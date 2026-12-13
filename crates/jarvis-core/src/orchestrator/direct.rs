@@ -112,9 +112,9 @@ impl Orchestrator {
                     }
                 }
             }
-            // The conversation stays open; the next request needs
+            // Back to rest, the conversation kept; the next request needs
             // « Jarvis ».
-            DirectCommand::CloseFollowUp => self.listen.close_window(),
+            DirectCommand::CloseFollowUp => self.listen.close_window().await,
             DirectCommand::NewConversation => {
                 self.close_session().await;
                 // Listening goes on: the confirmation is an

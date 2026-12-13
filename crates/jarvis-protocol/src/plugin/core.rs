@@ -11,8 +11,7 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
 /// never the permissions, `memory.remember` keeps a lasting
 /// preference the user states, and `plugins.enable` turns a plugin
-/// on again, and `listen.pause` pauses listening when the user asks
-/// it in their own words. Reminders are a plugin (`jarvis.reminders`), not the
+/// on again. Reminders are a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
 /// manifests use; each is written here once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -29,20 +28,17 @@ pub enum CoreToolName {
     MemoryRemember,
     /// `plugins.enable`.
     PluginsEnable,
-    /// `listen.pause`.
-    ListenPause,
 }
 
 impl CoreToolName {
     /// Every core tool, in the order the model is offered them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 6] = [
         Self::UiShow,
         Self::LoadSkill,
         Self::SettingsGet,
         Self::SettingsSet,
         Self::MemoryRemember,
         Self::PluginsEnable,
-        Self::ListenPause,
     ];
 
     /// The tool's name, as the model calls it.
@@ -55,7 +51,6 @@ impl CoreToolName {
             Self::SettingsSet => "settings.set",
             Self::MemoryRemember => "memory.remember",
             Self::PluginsEnable => "plugins.enable",
-            Self::ListenPause => "listen.pause",
         }
     }
 
@@ -67,8 +62,8 @@ impl CoreToolName {
 }
 
 /// The names of [`CoreToolName::ALL`].
-pub const CORE_TOOLS: [&str; 7] = {
-    let mut names = [""; 7];
+pub const CORE_TOOLS: [&str; 6] = {
+    let mut names = [""; 6];
     let mut index = 0;
     while index < names.len() {
         names[index] = CoreToolName::ALL[index].as_str();
@@ -102,8 +97,7 @@ mod tests {
                 "settings.get",
                 "settings.set",
                 "memory.remember",
-                "plugins.enable",
-                "listen.pause"
+                "plugins.enable"
             ]
         );
     }
