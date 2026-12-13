@@ -96,8 +96,8 @@ async fn a_spoken_request_starts_no_turn_while_the_model_is_not_ready() {
         unreachable!()
     };
     assert_eq!(notice.text, "Le modèle n'est pas encore prêt.");
-    assert!(s.model.requests().is_empty());
-    assert!(s.orchestrator.session().turns.is_empty());
+    assert_eq!(s.model.requests(), Vec::new());
+    assert_eq!(s.orchestrator.session().turns, Vec::new());
 
     server.start(&profile()).await.unwrap();
     until(&mut s.events, |envelope| {
