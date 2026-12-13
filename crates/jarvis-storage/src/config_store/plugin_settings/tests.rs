@@ -122,7 +122,7 @@ fn none_removes_a_value_and_a_secret() {
         .settings(&agenda(), &decls(), SecretValues::Read)
         .unwrap();
     assert!(read.values.is_empty(), "{read:?}");
-    assert!(read.secrets_set.is_empty());
+    assert_eq!(read.secrets_set, Vec::<String>::new());
     assert_eq!(secrets.get("jarvis.agenda/caldav-password").unwrap(), None);
 }
 

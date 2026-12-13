@@ -156,7 +156,7 @@ END:VCALENDAR
         let xml = r#"<d:multistatus xmlns:d="DAV:" xmlns:x="urn:example"><d:response><d:propstat>
 <d:prop><x:calendar-data>BEGIN:VCALENDAR</x:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status>
 </d:propstat></d:response></d:multistatus>"#;
-        assert!(calendars(xml).unwrap().is_empty());
+        assert_eq!(calendars(xml).unwrap(), Vec::<String>::new());
     }
 
     #[test]

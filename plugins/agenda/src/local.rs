@@ -150,7 +150,7 @@ mod tests {
     fn a_file_is_written_once_and_never_replaced() {
         let data = tempfile::tempdir().unwrap();
         let agenda = LocalAgenda::new(data.path());
-        assert!(agenda.files().unwrap().is_empty());
+        assert_eq!(agenda.files().unwrap(), Vec::new());
 
         agenda.add("a.ics", "first").unwrap();
         assert!(agenda.add("a.ics", "second").is_err());

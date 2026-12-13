@@ -26,28 +26,31 @@ fn event(uid: &str, start: &str, alarm: Option<i64>) -> Event {
     }
 }
 
+/// No event due.
+const NONE: Vec<&Event> = Vec::new();
+
 const LEAD: Option<SignedDuration> = Some(SignedDuration::from_mins(15));
 
 #[test]
 fn an_event_is_said_from_its_lead_until_it_starts_and_once() {
     let events = [event("a", "2026-12-10T10:00:00Z", None)];
     let said = HashSet::new();
-    assert!(due(&events, at("2026-12-10T09:44:00Z"), LEAD, &said).is_empty());
+    assert_eq!(due(&events, at("2026-12-10T09:44:00Z"), LEAD, &said), NONE);
     assert_eq!(
         due(&events, at("2026-12-10T09:45:00Z"), LEAD, &said).len(),
         1
     );
-    assert!(due(&events, at("2026-12-10T10:00:00Z"), LEAD, &said).is_empty());
+    assert_eq!(due(&events, at("2026-12-10T10:00:00Z"), LEAD, &said), NONE);
 
     let said = HashSet::from([("a".to_owned(), at("2026-12-10T10:00:00Z"))]);
-    assert!(due(&events, at("2026-12-10T09:50:00Z"), LEAD, &said).is_empty());
+    assert_eq!(due(&events, at("2026-12-10T09:50:00Z"), LEAD, &said), NONE);
 }
 
 #[test]
 fn the_events_own_alarm_wins_over_the_settings_lead() {
     let events = [event("a", "2026-12-10T10:00:00Z", Some(5))];
     let said = HashSet::new();
-    assert!(due(&events, at("2026-12-10T09:50:00Z"), LEAD, &said).is_empty());
+    assert_eq!(due(&events, at("2026-12-10T09:50:00Z"), LEAD, &said), NONE);
     assert_eq!(
         due(&events, at("2026-12-10T09:55:00Z"), LEAD, &said).len(),
         1
@@ -61,12 +64,18 @@ fn the_events_own_alarm_wins_over_the_settings_lead() {
 #[test]
 fn no_lead_and_no_alarm_says_nothing_and_a_whole_day_is_never_said() {
     let events = [event("a", "2026-12-10T10:00:00Z", None)];
-    assert!(due(&events, at("2026-12-10T09:59:00Z"), None, &HashSet::new()).is_empty());
+    assert_eq!(
+        due(&events, at("2026-12-10T09:59:00Z"), None, &HashSet::new()),
+        NONE
+    );
     assert_eq!(next_alarm(&events, at("2026-12-10T09:00:00Z"), None), None);
 
     let mut day = event("d", "2026-12-10T10:00:00Z", Some(30));
     day.all_day = true;
-    assert!(due(&[day], at("2026-12-10T09:45:00Z"), LEAD, &HashSet::new()).is_empty());
+    assert_eq!(
+        due(&[day], at("2026-12-10T09:45:00Z"), LEAD, &HashSet::new()),
+        NONE
+    );
 }
 
 #[test]
@@ -79,5 +88,5 @@ fn the_notice_is_spoken_in_each_language_with_its_hour_and_title() {
     assert!(shown.spoken);
     assert_eq!(shown.text.fr, "Dans 15 min, à 11:00 : Réunion.");
     assert_eq!(shown.text.en, "In 15 min, at 11:00: Réunion.");
-    assert!(shown.actions.is_empty());
+    assert_eq!(shown.actions, Vec::new());
 }
