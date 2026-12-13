@@ -63,6 +63,12 @@ impl SentenceSplitter {
         sentences
     }
 
+    /// Bytes fed and not yet released in a sentence: the fed text's last
+    /// sentence ends this many bytes before its end.
+    pub(crate) fn pending_len(&self) -> usize {
+        self.pending.len()
+    }
+
     /// Returns what is left at the end of the answer, trimmed, and empties
     /// the splitter; `None` when nothing is left.
     pub fn flush(&mut self) -> Option<String> {

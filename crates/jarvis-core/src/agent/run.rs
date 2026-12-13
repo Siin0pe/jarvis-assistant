@@ -23,9 +23,11 @@ use crate::ui_show::{self, UI_SHOW};
 
 mod action;
 mod parts;
+mod said;
 mod tools;
 
 pub(crate) use parts::Parts;
+use said::StepText;
 use tools::offered_tools;
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
@@ -151,7 +153,8 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
-        let (text, finish) = answer(parts, &request, cancel, events).await?;
+        let step = StepText::new(acted);
+        let (text, finish) = answer(parts, &request, step, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
@@ -220,7 +223,7 @@ async fn turn(
         }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let (_, finish) = answer(parts, &request, cancel, events).await?;
+    let (_, finish) = answer(parts, &request, StepText::open(), cancel, events).await?;
     *usage = finish.usage.or(*usage);
     if finish.reason == FinishReason::Length {
         say_cut(context.turn.lang, cancel, events).await?;
@@ -260,29 +263,39 @@ async fn say_cut(
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
 }
 
-/// Asks the model and streams its text; returns the text and the finish.
+/// Asks the model and streams the text of the step that `step` lets out;
+/// returns the model's whole text and the finish.
 async fn answer(
     parts: &Parts,
     request: &ChatRequest,
+    mut step: StepText,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(String, ChatFinish), Stop> {
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
         .map_err(|err| Stop::Failed(err.to_string()))?;
-    let mut text = String::new();
     loop {
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
-                text.push_str(&delta);
-                emit(events, cancel, EngineEvent::TextDelta(delta)).await?;
+                if let Some(said) = step.feed(&delta) {
+                    emit(events, cancel, EngineEvent::TextDelta(said)).await?;
+                }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
                 emit(events, cancel, EngineEvent::Speed(speed)).await?;
             }
             // Thinking is not shown nor spoken.
             Ok(Some(ChatEvent::Reasoning(_))) => {}
-            Ok(Some(ChatEvent::Finished(finish))) => return Ok((text, finish)),
+            Ok(Some(ChatEvent::Finished(finish))) => {
+                // A cut answer runs none of its calls: its text stays.
+                let calls = finish.reason != FinishReason::Length && !finish.tool_calls.is_empty();
+                let (text, rest) = step.finish(calls);
+                if let Some(rest) = rest {
+                    emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
+                }
+                return Ok((text, finish));
+            }
             Ok(None) => {
                 return Err(Stop::Failed(
                     "the answer ended without finishing".to_owned(),

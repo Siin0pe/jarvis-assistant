@@ -55,7 +55,8 @@ pub(crate) fn system_prompt(
          Only a tool call does something: never say you did, noted or will do something \
          without calling its tool in the same answer.\n\
          Never announce what you are about to do (\"je vais regarder…\", \"let me check\"): \
-         use the tools, then answer.\n\
+         use the tools, then answer. Write nothing between two tool calls, and never answer \
+         before their results.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
          Never write a tool's name or a call in your answer: call the tool.\n\
