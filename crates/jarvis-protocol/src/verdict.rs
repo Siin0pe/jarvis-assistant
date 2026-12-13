@@ -29,7 +29,10 @@ pub enum PermissionReason {
     DeleteFile,
     /// A system command.
     SystemCommand,
-    /// Sending a mail.
+    /// Sending a mail (EF-20): asked in every
+    /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
+    /// rules allow, for this mail only. The card offers no « always »: a
+    /// mail leaves only on the user's « oui » to that mail.
     SendMail,
     /// Inviting other people.
     Invite,
@@ -57,11 +60,15 @@ pub enum PermissionReason {
 }
 
 impl PermissionReason {
-    /// Whether the user's « oui » holds for this call only: the card offers
-    /// no « always » and the gate adds no rule.
+    /// Whether the call is asked each time and the user's « oui » holds for
+    /// it only: it is asked in every validation mode, whatever a rule
+    /// allows, the card offers no « always » and the gate adds no rule.
     #[must_use]
     pub const fn this_time_only(self) -> bool {
-        matches!(self, Self::ProtectedFolder | Self::SensitiveSetting)
+        matches!(
+            self,
+            Self::ProtectedFolder | Self::SensitiveSetting | Self::SendMail
+        )
     }
 }
 
@@ -70,13 +77,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_protected_folder_or_a_sensitive_setting_counts_once() {
+    fn a_protected_folder_a_sensitive_setting_or_a_mail_sent_counts_once() {
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
+        assert!(PermissionReason::SendMail.this_time_only());
         for reason in [
             PermissionReason::DeleteFile,
             PermissionReason::SystemCommand,
-            PermissionReason::SendMail,
             PermissionReason::Invite,
             PermissionReason::EditDocument,
             PermissionReason::MoveMail,

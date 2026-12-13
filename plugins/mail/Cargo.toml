@@ -18,6 +18,7 @@ base64.workspace = true
 dirs.workspace = true
 jarvis-protocol-derive.workspace = true
 imap-proto.workspace = true
+lettre.workspace = true
 mail-parser.workspace = true
 nom.workspace = true
 parking_lot.workspace = true

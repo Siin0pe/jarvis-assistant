@@ -1,10 +1,12 @@
 //! The plugin's own record: the user's sorting rules, written as sentences,
-//! and the latest sorts, each with the moves that put its mails back.
+//! the latest sorts, each with the moves that put its mails back, and the
+//! user's writing templates.
 //! Kept in `mail.json` (`book/file.rs`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::MailError;
+use crate::template::{MAX_TEMPLATES, Template};
 
 mod file;
 
@@ -49,7 +51,7 @@ pub(crate) struct Sort {
     pub(crate) moves: Vec<Moved>,
 }
 
-/// The rules and the latest sorts.
+/// The rules, the latest sorts and the templates.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Book {
@@ -57,6 +59,8 @@ pub(crate) struct Book {
     pub(crate) rules: Vec<Rule>,
     #[serde(default)]
     pub(crate) sorts: Vec<Sort>,
+    #[serde(default)]
+    pub(crate) templates: Vec<Template>,
 }
 
 impl Book {
@@ -97,6 +101,58 @@ impl Book {
             .position(|rule| rule.id == id)
             .ok_or_else(|| MailError::Invalid(format!("no rule has the id {id:?}")))?;
         Ok(self.rules.remove(index))
+    }
+
+    /// Adds `template`.
+    ///
+    /// # Errors
+    ///
+    /// [`MailError::Invalid`] when the templates are full or one has the
+    /// same name.
+    pub(crate) fn add_template(&mut self, template: Template) -> Result<&Template, MailError> {
+        if self.templates.len() >= MAX_TEMPLATES {
+            return Err(MailError::Invalid(format!(
+                "{MAX_TEMPLATES} templates are kept at most: remove one first"
+            )));
+        }
+        if self
+            .templates
+            .iter()
+            .any(|known| known.name.to_lowercase() == template.name.to_lowercase())
+        {
+            return Err(MailError::Invalid(format!(
+                "a template is already named « {} »",
+                template.name
+            )));
+        }
+        self.templates.push(template);
+        Ok(&self.templates[self.templates.len() - 1])
+    }
+
+    /// Removes the template `id`.
+    ///
+    /// # Errors
+    ///
+    /// [`MailError::Invalid`] when no template has it.
+    pub(crate) fn remove_template(&mut self, id: &str) -> Result<Template, MailError> {
+        let index = self
+            .templates
+            .iter()
+            .position(|template| template.id == id)
+            .ok_or_else(|| MailError::Invalid(format!("no template has the id {id:?}")))?;
+        Ok(self.templates.remove(index))
+    }
+
+    /// The template `id`.
+    ///
+    /// # Errors
+    ///
+    /// [`MailError::Invalid`] when no template has it.
+    pub(crate) fn template(&self, id: &str) -> Result<&Template, MailError> {
+        self.templates
+            .iter()
+            .find(|template| template.id == id)
+            .ok_or_else(|| MailError::Invalid(format!("no template has the id {id:?}")))
     }
 
     /// Records a sort, dropping the oldest past [`SORTS_KEPT`]; a sort that
@@ -157,6 +213,23 @@ mod tests {
         assert!(book.add_rule("full".into(), "encore").is_err());
         assert_eq!(book.remove_rule("r3").unwrap().id, "r3");
         assert!(book.remove_rule("r3").is_err());
+    }
+
+    #[test]
+    fn templates_are_bounded_named_once_and_removed_by_id() {
+        let mut book = Book::default();
+        let template = |id: &str, name: &str| Template::new(id.into(), name, "s", "b").unwrap();
+        book.add_template(template("t0", "Relance")).unwrap();
+        assert!(book.add_template(template("t1", "relance")).is_err());
+        for n in 1..MAX_TEMPLATES {
+            book.add_template(template(&format!("t{n}"), &format!("Modèle {n}")))
+                .unwrap();
+        }
+        assert!(book.add_template(template("full", "Encore")).is_err());
+        assert_eq!(book.template("t3").unwrap().name, "Modèle 3");
+        assert_eq!(book.remove_template("t3").unwrap().id, "t3");
+        assert!(book.template("t3").is_err());
+        assert!(book.remove_template("t3").is_err());
     }
 
     #[test]

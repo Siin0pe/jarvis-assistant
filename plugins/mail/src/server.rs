@@ -1,5 +1,5 @@
 //! The MCP side: the tools, their arguments from the model, and the
-//! plugin's record of rules and sorts.
+//! plugin's record of rules, sorts and templates.
 
 use std::future::Future;
 use std::io;
@@ -26,11 +26,14 @@ use crate::error::MailError;
 use crate::imap::ImapMailbox;
 use crate::mailbox::{Mailbox, Session};
 use crate::names::MailTool;
+use crate::outbox::Outbox;
+use crate::smtp::SmtpOutbox;
 
 mod args;
 mod read;
 mod sort;
 mod tools;
+mod write;
 
 /// The most time a call spends on the mail server: a tool's time (spec
 /// §6.2), after which the core gives up on the call anyway.
@@ -44,8 +47,18 @@ enum Access {
     Unusable(String),
 }
 
+/// Whether the plugin can send a mail.
+enum Sending {
+    Ready(Arc<dyn Outbox>),
+    /// The account is set, its SMTP server is not.
+    NotSet,
+    /// No account, or one that is not usable: [`Access`] says why.
+    NoAccount,
+}
+
 struct Inner {
     access: Access,
+    sending: Sending,
     folder: PathBuf,
     book: Arc<Mutex<Book>>,
 }
@@ -74,28 +87,37 @@ impl MailServer {
         folder: impl Into<PathBuf>,
         account: Result<Option<Account>, MailError>,
     ) -> Result<Self, MailError> {
-        let access = match account {
-            Ok(Some(account)) => Access::Ready(Arc::new(ImapMailbox::new(account))),
-            Ok(None) => Access::NoAccount,
-            Err(error) => Access::Unusable(error.to_string()),
+        let (access, sending) = match account {
+            Ok(Some(account)) => {
+                let sending = match SmtpOutbox::new(&account) {
+                    Some(outbox) => Sending::Ready(Arc::new(outbox)),
+                    None => Sending::NotSet,
+                };
+                (Access::Ready(Arc::new(ImapMailbox::new(account))), sending)
+            }
+            Ok(None) => (Access::NoAccount, Sending::NoAccount),
+            Err(error) => (Access::Unusable(error.to_string()), Sending::NoAccount),
         };
-        Self::with_access(folder.into(), access)
+        Self::with_access(folder.into(), access, sending)
     }
 
-    /// The server over a simulated mailbox, for the tests.
+    /// The server over a simulated mailbox and outbox, for the tests.
     #[cfg(test)]
     pub(crate) fn with_mailbox(
         folder: PathBuf,
         mailbox: Arc<dyn Mailbox>,
+        outbox: Option<Arc<dyn Outbox>>,
     ) -> Result<Self, MailError> {
-        Self::with_access(folder, Access::Ready(mailbox))
+        let sending = outbox.map_or(Sending::NotSet, Sending::Ready);
+        Self::with_access(folder, Access::Ready(mailbox), sending)
     }
 
-    fn with_access(folder: PathBuf, access: Access) -> Result<Self, MailError> {
+    fn with_access(folder: PathBuf, access: Access, sending: Sending) -> Result<Self, MailError> {
         let book = Book::load(&folder)?;
         Ok(Self {
             inner: Arc::new(Inner {
                 access,
+                sending,
                 folder,
                 book: Arc::new(Mutex::new(book)),
             }),
@@ -108,6 +130,18 @@ impl MailServer {
             Access::Ready(mailbox) => deadline.run(mailbox.open()).await,
             Access::NoAccount => Err(MailError::NoAccount),
             Access::Unusable(reason) => Err(MailError::Invalid(reason.clone())),
+        }
+    }
+
+    /// What sends the account's mails.
+    fn outbox(&self) -> Result<Arc<dyn Outbox>, MailError> {
+        match (&self.inner.sending, &self.inner.access) {
+            (Sending::Ready(outbox), _) => Ok(Arc::clone(outbox)),
+            (Sending::NotSet, _) => Err(MailError::NoSender),
+            (Sending::NoAccount, Access::Unusable(reason)) => {
+                Err(MailError::Invalid(reason.clone()))
+            }
+            (Sending::NoAccount, _) => Err(MailError::NoAccount),
         }
     }
 
@@ -181,6 +215,11 @@ impl ServerHandler for MailServer {
             MailTool::RuleRemove => self.rule_remove(parse(arguments)?).await,
             MailTool::Sort => self.sort(&deadline, parse(arguments)?).await,
             MailTool::Undo => self.undo(&deadline, parse(arguments)?).await,
+            MailTool::Templates => self.templates(parse(arguments)?).await,
+            MailTool::TemplateAdd => self.template_add(parse(arguments)?).await,
+            MailTool::TemplateRemove => self.template_remove(parse(arguments)?).await,
+            MailTool::Draft => self.draft(&deadline, parse(arguments)?).await,
+            MailTool::Send => self.send(&deadline, parse(arguments)?).await,
         };
         match done {
             Ok(text) => Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into()),

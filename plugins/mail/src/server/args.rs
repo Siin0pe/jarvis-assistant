@@ -1,6 +1,8 @@
 //! The tools' arguments as the model sends them, refused when they hold an
 //! unknown field.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 /// The folder a call names when it names none.
@@ -72,4 +74,52 @@ pub(crate) struct SortArgs {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct UndoArgs {
     pub(crate) sort: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct TemplateAddArgs {
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) subject: String,
+    pub(crate) body: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct TemplateRemoveArgs {
+    pub(crate) id: String,
+}
+
+/// The mail a draft or a mail sent answers.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ReplyArg {
+    #[serde(default = "inbox")]
+    pub(crate) folder: String,
+    pub(crate) uid: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct DraftArgs {
+    pub(crate) to: Option<String>,
+    pub(crate) cc: Option<String>,
+    pub(crate) subject: Option<String>,
+    pub(crate) body: Option<String>,
+    pub(crate) reply: Option<ReplyArg>,
+    pub(crate) template: Option<String>,
+    #[serde(default)]
+    pub(crate) fields: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct SendArgs {
+    pub(crate) to: String,
+    #[serde(default)]
+    pub(crate) cc: String,
+    pub(crate) subject: String,
+    pub(crate) body: String,
+    pub(crate) reply: Option<ReplyArg>,
 }

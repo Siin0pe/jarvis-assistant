@@ -1,6 +1,7 @@
 //! The manifest is what the permission gate reads: every tool listed, the
-//! readers read-only, the mails' text untrusted, and a sort or its undo
-//! asked on a card; the account is its settings, the password a secret.
+//! readers read-only, the mails' text untrusted, a sort or its undo and
+//! every mail sent asked on a card; the account is its settings, the
+//! password a secret.
 
 use jarvis_protocol::{PermissionReason, PluginManifest, PluginPermission, SettingKind};
 
@@ -42,6 +43,11 @@ fn the_readers_read_the_mails_are_untrusted_and_a_move_asks() {
             ("mail.rule_remove", false, false, None),
             ("mail.sort", false, false, moves),
             ("mail.undo", false, false, moves),
+            ("mail.templates", true, false, None),
+            ("mail.template_add", false, false, None),
+            ("mail.template_remove", false, false, None),
+            ("mail.draft", true, true, None),
+            ("mail.send", false, false, Some(PermissionReason::SendMail)),
         ]
     );
     let settings: Vec<(&str, SettingKind)> = manifest
@@ -56,6 +62,11 @@ fn the_readers_read_the_mails_are_untrusted_and_a_move_asks() {
             ("port", SettingKind::Number),
             ("username", SettingKind::Text),
             ("password", SettingKind::Secret),
+            ("smtp_host", SettingKind::Text),
+            ("smtp_port", SettingKind::Number),
+            ("address", SettingKind::Text),
         ]
     );
+    // A mail sent is asked each time: the card offers no « always ».
+    assert!(PermissionReason::SendMail.this_time_only());
 }

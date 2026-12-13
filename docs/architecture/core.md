@@ -161,7 +161,7 @@ numbers, addresses, French and English abbreviations, initials and list numbers 
 | System prompt | ≤ 2,000 tokens, the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens (planned) |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
-| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; the data folder, the installation folder (ADR-0077) and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
+| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; a mail sent (`send_mail`) asked in every mode, whatever a rule allows, for that mail only, never « always »; the data folder, the installation folder (ADR-0077) and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
 
 HUD telemetry and sound levels (§6.7, EF-13, ENF-02, built): `jarvis_core::Telemetry` handles `hud.visibility`.
 While the HUD is visible it publishes `telemetry.tick` straight away and then every second (`TELEMETRY_TICK`, a tokio interval that skips a missed tick), and relays the voice's levels as `voice.level` after `report_levels(true)`;

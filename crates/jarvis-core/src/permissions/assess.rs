@@ -150,8 +150,8 @@ pub(super) fn assess(
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    // A protected folder or a sensitive setting is asked in every mode,
-    // whatever a rule allows.
+    // A protected folder, a sensitive setting or a mail sent is asked in
+    // every mode, whatever a rule allows.
     let reason = if in_protected {
         Some(PermissionReason::ProtectedFolder)
     } else if sensitive {
@@ -162,8 +162,7 @@ pub(super) fn assess(
     // « Demander », set by the user on the whole tool, asks in every mode
     // (ADR-0084).
     let asked_by_rule = effect == Some(Decision::Ask);
-    let needs_validation = in_protected
-        || sensitive
+    let needs_validation = reason.is_some_and(PermissionReason::this_time_only)
         || asked_by_rule
         || effect != Some(Decision::Allow) && mode_asks(mode, policy, reason);
     let (summary, said) = sentences(lang, &call, policy, &held);

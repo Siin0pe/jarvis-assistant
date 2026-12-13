@@ -230,13 +230,19 @@ export const RESPONSIBILITIES = [
     reason: "DuckDuckGo searched and a page read over HTTP",
   },
 
-  // Mail: the only module of the plugin that opens a connection, through
+  // Mail: the only modules of the plugin that open a connection, through
   // the system's TLS.
   {
     pkg: "jarvis-mail",
     crate: "tokio_native_tls",
     module: "jarvis_mail::imap::tls",
     reason: "the IMAP server reached over implicit TLS (RFC 8314), its certificate checked by the system",
+  },
+  {
+    pkg: "jarvis-mail",
+    crate: "lettre",
+    module: "jarvis_mail::smtp",
+    reason: "the SMTP server that sends a mail the user approved, over TLS checked by the system",
   },
 
   // The agenda: only its CalDAV client reaches the network.

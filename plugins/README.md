@@ -13,9 +13,11 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, gathers a
   mail's conversation for its summary, keeps the user's sorting rules written
   as sentences, moves mails into folders by those rules with IMAP `MOVE`, and
-  moves a sort's mails back. It sends no command that deletes or flags a
-  mail and never moves one into a trash or spam folder; a sort and its undo
-  ask on a card. The account is its settings, the password in the system
+  moves a sort's mails back. It keeps writing templates with fields to fill,
+  writes drafts and sends a mail over SMTP, each mail asked on a card in
+  every validation mode, never « always ». It sends no command that deletes
+  or flags a mail and never moves one into a trash or spam folder; a sort
+  and its undo ask on a card. The account is its settings, the password in the system
   credential store; its rules and latest sorts are its own file
   ([ADR-0085](../docs/decisions/ADR-0085-mail-plugin.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers

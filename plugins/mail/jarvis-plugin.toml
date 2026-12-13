@@ -1,7 +1,9 @@
-# Jarvis's mail plugin (spec §6.4.2, EF-19): reads an IMAP mailbox over
-# implicit TLS, keeps the user's sorting rules written as sentences, moves
-# mails into folders by those rules with IMAP MOVE, and moves a sort's mails
-# back. It has no tool that deletes a mail, and a sort never moves one into a
+# Jarvis's mail plugin (spec §6.4.2, EF-19, EF-20): reads an IMAP mailbox
+# over implicit TLS, keeps the user's sorting rules written as sentences,
+# moves mails into folders by those rules with IMAP MOVE, and moves a sort's
+# mails back. It keeps writing templates with fields to fill, writes drafts,
+# and sends a mail over SMTP: each mail is asked on a card (`send_mail`),
+# in every validation mode, with no « always ». It has no tool that deletes a mail, and a sort never moves one into a
 # trash or spam folder. Reading marks no mail as read. The mails it reads are
 # untrusted output, and a sort or its undo asks on a card (`move_mail`). The
 # account is the plugin's settings: the password goes to the system
@@ -9,7 +11,7 @@
 [plugin]
 id = "jarvis.mail"
 name = "Mail"
-description = "Lit ta boîte mail IMAP, résume un fil et range les mails dans des dossiers selon tes règles."
+description = "Lit ta boîte mail IMAP, résume un fil, range les mails selon tes règles, rédige des réponses à partir de modèles et envoie un mail après ton accord sur chaque envoi."
 version = "0.1.0"
 api = "1"
 # The user turns it on once the account is set: it reaches a mail server.
@@ -27,6 +29,13 @@ tools = [
   { name = "mail.rule_remove", label = { en = "Remove a sorting rule", fr = "Retirer une règle de tri" }, summary = { en = "Remove a sorting rule", fr = "Retirer une règle de tri" } },
   { name = "mail.sort", label = { en = "Sort mails into folders", fr = "Ranger des mails" }, confirm = "move_mail", summary = { en = "Move mails into folders", fr = "Ranger des mails dans des dossiers" } },
   { name = "mail.undo", label = { en = "Undo a mail sort", fr = "Annuler un rangement" }, confirm = "move_mail", summary = { en = "Move a sort's mails back", fr = "Remettre les mails d'un rangement à leur place" } },
+  { name = "mail.templates", label = { en = "List the writing templates", fr = "Lister les modèles d'e-mails" }, readOnly = true, summary = { en = "List the writing templates", fr = "Lister les modèles d'e-mails" } },
+  { name = "mail.template_add", label = { en = "Add a writing template", fr = "Ajouter un modèle d'e-mail" }, summary = { en = 'Add the template "{/name}"', fr = "Ajouter le modèle « {/name} »" } },
+  { name = "mail.template_remove", label = { en = "Remove a writing template", fr = "Retirer un modèle d'e-mail" }, summary = { en = "Remove a writing template", fr = "Retirer un modèle d'e-mail" } },
+  # A draft reads the mail it answers: untrusted output.
+  { name = "mail.draft", label = { en = "Write a draft", fr = "Rédiger un brouillon" }, readOnly = true, untrustedOutput = true, summary = { en = "Write a mail draft", fr = "Rédiger un brouillon de mail" } },
+  # The card shows the whole mail: recipients, copies, subject and text.
+  { name = "mail.send", label = { en = "Send a mail", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} (copy: {/cc}) the mail "{/subject}": {/body}', fr = "Envoyer à {/to} (copie : {/cc}) le mail « {/subject} » : {/body}" } },
 ]
 
 [[settings]]
@@ -52,3 +61,19 @@ key = "password"
 label = "Mot de passe"
 kind = "secret"
 required = true
+
+[[settings]]
+key = "smtp_host"
+label = "Serveur SMTP (envoi)"
+kind = "text"
+
+[[settings]]
+key = "smtp_port"
+label = "Port SMTP"
+kind = "number"
+default = 465
+
+[[settings]]
+key = "address"
+label = "Adresse d'envoi (si l'identifiant n'en est pas une)"
+kind = "text"

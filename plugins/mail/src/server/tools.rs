@@ -25,6 +25,15 @@ pub(crate) fn list() -> Vec<Tool> {
             "description": "A mail's uid in its folder, as mail.list gives it."
         })
     };
+    let reply = || {
+        json!({
+            "type": "object",
+            "properties": { "folder": folder(), "uid": uid() },
+            "required": ["uid"],
+            "additionalProperties": false,
+            "description": "The mail this one answers, so it goes in its thread."
+        })
+    };
     let empty = || {
         rmcp::object!({
             "type": "object",
@@ -139,6 +148,74 @@ pub(crate) fn list() -> Vec<Tool> {
                 "properties": {
                     "sort": { "type": "string", "description": "The sort's id, as mail.sort gave it; the latest when left out." }
                 },
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::Templates.name(),
+            "List the user's writing templates, each with its id, its fields in braces, its subject and its text. Call it when the user asks to write from a template.",
+            empty(),
+        ),
+        Tool::new(
+            MailTool::TemplateAdd.name(),
+            "Keep a writing template the user dictates: a name, a subject and a text, with the fields to fill written in braces, for example « Bonjour {prénom} ».",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string", "description": "The template's name, in the user's words." },
+                    "subject": { "type": "string", "description": "The subject, with its fields in braces." },
+                    "body": { "type": "string", "description": "The text, with its fields in braces." }
+                },
+                "required": ["name", "body"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::TemplateRemove.name(),
+            "Remove a writing template.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The template's id, as mail.templates gives it." }
+                },
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::Draft.name(),
+            "Write a draft without sending it: from a template and its fields, or from a text, and for an answer from the mail it answers (its recipient and subject). Call it first whenever the user asks to write or answer a mail, then show the draft to the user.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "to": { "type": "string", "description": "Recipients, comma separated; for an answer, its sender when left out." },
+                    "cc": { "type": "string", "description": "Copies, comma separated." },
+                    "subject": { "type": "string", "description": "The subject; for an answer, Re: and its subject when left out." },
+                    "body": { "type": "string", "description": "The text, when no template is used." },
+                    "reply": reply(),
+                    "template": { "type": "string", "description": "A template's id, as mail.templates gives it." },
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" },
+                        "description": "The template's fields and their values."
+                    }
+                },
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::Send.name(),
+            "Send a mail the user has read and approved as a draft, with exactly its recipients, subject and text. Each mail is asked on a card before it leaves.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "to": { "type": "string", "description": "Recipients, comma separated, Name <address> or address." },
+                    "cc": { "type": "string", "description": "Copies, comma separated." },
+                    "subject": { "type": "string", "description": "The subject." },
+                    "body": { "type": "string", "description": "The text." },
+                    "reply": reply()
+                },
+                "required": ["to", "subject", "body"],
                 "additionalProperties": false
             }),
         ),

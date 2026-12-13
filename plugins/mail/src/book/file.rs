@@ -10,6 +10,7 @@ use tempfile::NamedTempFile;
 
 use super::{Book, Rule, Sort};
 use crate::error::MailError;
+use crate::template::Template;
 
 /// Name of the file in the plugin's folder.
 pub(crate) const FILE_NAME: &str = "mail.json";
@@ -25,6 +26,8 @@ struct File {
     rules: Vec<Rule>,
     #[serde(default)]
     sorts: Vec<Sort>,
+    #[serde(default)]
+    templates: Vec<Template>,
 }
 
 impl Book {
@@ -62,6 +65,7 @@ impl Book {
         Ok(Self {
             rules: file.rules,
             sorts: file.sorts,
+            templates: file.templates,
         })
     }
 
@@ -79,6 +83,7 @@ impl Book {
             version: VERSION,
             rules: book.rules.clone(),
             sorts: book.sorts.clone(),
+            templates: book.templates.clone(),
         };
         let mut temporary = NamedTempFile::new_in(folder).map_err(io_at(folder))?;
         serde_json::to_writer_pretty(&mut temporary, &file).map_err(|error| MailError::Io {
@@ -125,6 +130,10 @@ mod tests {
         let mut book = Book::default();
         book.add_rule("r1".into(), "Les newsletters vont dans Lectures")
             .unwrap();
+        book.add_template(
+            Template::new("t1".into(), "Relance", "Devis {numéro}", "Bonjour {prénom}").unwrap(),
+        )
+        .unwrap();
         book.save(folder.path()).unwrap();
         assert_eq!(Book::load(folder.path()).unwrap(), book);
         fs::write(

@@ -27,8 +27,11 @@ mod imap;
 mod mailbox;
 mod message;
 mod names;
+mod outbox;
 mod server;
+mod smtp;
+mod template;
 
-pub use account::{Account, DEFAULT_PORT, Password};
+pub use account::{Account, DEFAULT_PORT, DEFAULT_SMTP_PORT, Password, Sender};
 pub use error::MailError;
 pub use server::MailServer;

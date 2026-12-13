@@ -168,8 +168,8 @@ pub struct ToolPolicy {
     #[serde(default)]
     pub paths: Vec<String>,
     /// The argument « always allow » keeps for a tool that confirms, as a
-    /// JSON pointer to a string, for example `/to` for a mail: « always »
-    /// then allows that recipient only. Without it, the first of `paths`.
+    /// JSON pointer to a string, for example `/with` for an invitation:
+    /// « always » then allows that guest only. Without it, the first of `paths`.
     /// Ignored for a system command, which is never allowed for good
     /// (ADR-0028).
     pub always_allow_by: Option<String>,
