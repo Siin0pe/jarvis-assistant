@@ -66,6 +66,8 @@ struct Rig {
     names: bool,
 }
 
+mod over_voice;
+
 const T0: u64 = 1_700_000_000_000;
 
 /// The wait after speech before feeding stops is the longer of the
