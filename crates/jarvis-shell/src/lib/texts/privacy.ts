@@ -11,9 +11,9 @@ import type { PrivacyNote } from "../protocol/PrivacyNote";
  */
 export const PRIVACY: Record<PrivacyNote, string | null> = {
   analyzed_locally_not_saved: null,
-  only_query_sent: "Seule la recherche est sortie, vers le service de recherche.",
+  only_query_sent: null,
   nothing_sent: null,
-  kept_undoable: "Une copie de l'ancienne version est gardée.",
+  kept_undoable: null,
 };
 
 /** The settings' « Confidentialité » page: a switch, then where to erase and the folders to open. */

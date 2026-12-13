@@ -38,12 +38,12 @@ function openCenter(): () => void {
 
 describe("PopupFrame", () => {
   it("is a dialog named by its heading and described by its privacy line", () => {
-    const root = frame({ privacy: "Seule la recherche est sortie, vers le service de recherche." });
+    const root = frame({ privacy: "La requête est partie vers le service de recherche." });
     const dialog = find<HTMLDialogElement>(root, "dialog");
     const heading = find(root, "h2");
     expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
     const privacy = find(root, `#${CSS.escape(dialog.getAttribute("aria-describedby") ?? "")}`);
-    expect(privacy.textContent).toBe("Seule la recherche est sortie, vers le service de recherche.");
+    expect(privacy.textContent).toBe("La requête est partie vers le service de recherche.");
     // The privacy line comes last, under the content.
     expect(dialog.lastElementChild).toBe(privacy);
   });
@@ -153,7 +153,7 @@ describe("PopupFrame", () => {
   it("puts the close button and the privacy line in its aside panel, at the center", () => {
     const root = frame({
       placement: "center",
-      privacy: "Seule la recherche est sortie.",
+      privacy: "La requête est partie.",
       aside: { title: "Sources", subtitle: "Recherche : x", content: text("liste") },
     });
     const dialog = find<HTMLDialogElement>(root, "dialog");
@@ -162,7 +162,7 @@ describe("PopupFrame", () => {
     expect(aside.getAttribute("aria-labelledby")).toBe(find(aside, "h3").id);
     expect(find(aside, "h3").textContent).toBe("Sources");
     expect(find(aside, "button.close")).toBeTruthy();
-    expect(aside.lastElementChild?.textContent).toBe("Seule la recherche est sortie.");
+    expect(aside.lastElementChild?.textContent).toBe("La requête est partie.");
     expect(dialog.getAttribute("aria-describedby")).toBe(aside.lastElementChild?.id);
     expect(find(root, "section.main h2").textContent).toBe("Jarvis a modifié jest.config.js");
     expect(root.querySelectorAll("button.close")).toHaveLength(1);

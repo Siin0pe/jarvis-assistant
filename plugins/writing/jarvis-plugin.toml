@@ -13,7 +13,7 @@
 [plugin]
 id = "jarvis.writing"
 name = "Rédaction"
-description = "Corrige, reformule, raccourcit ou change le ton du texte sélectionné, dans n'importe quelle application."
+description = "Corrige, reformule, raccourcit ou change le ton du texte que tu sélectionnes."
 version = "0.1.0"
 api = "1"
 defaultEnabled = false

@@ -61,12 +61,12 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe("Popups", () => {
-  it("draws a web search: its answer, its sources, and only the query sent", async () => {
+  it("draws a web search: its answer and its sources", async () => {
     const root = popup(await shown("popup_sources")).root;
     expect(find(root, "h2").textContent).toBe("Quels serveurs MCP de recherche web gratuits peut-on brancher ?");
     expect(root.textContent).toContain("L'API de Brave a une offre gratuite");
     expect(root.textContent).toContain("Brave Search API, offres et quotas");
-    expect(find(root, ".privacy").textContent).toBe("Seule la recherche est sortie, vers le service de recherche.");
+    expect(root.querySelector(".privacy")).toBeNull();
   });
 
   it("draws a look at the screen: the area, the question and the answer", async () => {

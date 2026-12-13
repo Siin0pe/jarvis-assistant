@@ -10,7 +10,7 @@
 [plugin]
 id = "jarvis.study"
 name = "Révisions"
-description = "Lit des cours PDF, Word et PowerPoint avec leurs pages sources, écrit une fiche, des exercices avec corrigé séparé, et fait réviser par un quiz oral."
+description = "Lit tes cours, écrit une fiche et des exercices corrigés, et te fait réviser par un quiz oral."
 version = "0.1.0"
 api = "1"
 # The user turns it on: it reads course files and writes documents.
