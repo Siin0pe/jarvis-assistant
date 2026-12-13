@@ -4,17 +4,17 @@
 
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
-import type { PluginPermission } from "../protocol/PluginPermission";
 import type { ProfileKind } from "../protocol/ProfileKind";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import type { ValidationMode } from "../protocol/ValidationMode";
+import { pluginTexts } from "./plugins";
 import { privacyTexts } from "./privacy";
-import { UNREACHABLE } from "./shared";
 
 export const settings = {
   settings: {
     functions: "Fonctions",
+    general: "Général",
     model: "Modèle et voix",
     listening: "Écoute et mémoire",
     permissions: "Autorisations",
@@ -59,56 +59,7 @@ export const settings = {
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
   },
-  functions: {
-    /** The full screen's chips' landmark. */
-    label: "Fonctions",
-    loading: "Lecture des fonctions…",
-    loadFailed: "Jarvis n'a pas pu lire les fonctions.",
-    retry: "Réessayer",
-    /** The core lists no plugin and cannot switch one. */
-    missing: "Les fonctions ne sont pas disponibles.",
-    /** The host runs, with no plugin installed. */
-    none: "Aucune fonction n'est installée.",
-    anyHost: "internet",
-    /** « Se connecte à api.search.brave.com », and what it reaches on the computer. */
-    connects: (hosts: string, local: string[]) =>
-      local.length === 0 ? `Se connecte à ${hosts}` : `Se connecte à ${hosts}, et accède à ${local.join(", ")}`,
-    /**
-     * What a plugin that stays here reaches on the computer, or nothing.
-     */
-    reaches: (local: string[]) => (local.length === 0 ? null : `Accède à ${local.join(", ")}`),
-    rights: {
-      network: "internet",
-      files: "tes fichiers, hors dossiers protégés",
-      screen: "l'écran",
-      system_commands: "des commandes système",
-      office: "Word, PowerPoint et Excel",
-      mail: "ta messagerie",
-      agenda: "ton agenda",
-      clipboard: "le texte sélectionné",
-      conversation: "la conversation",
-      notify: "des notifications",
-    } satisfies Record<PluginPermission, string>,
-    starting: "Démarrage…",
-    restarting: (attempt: number) => `Redémarrage, essai ${attempt} sur 3`,
-    failed: "Coupée après trois plantages.",
-    refused: {
-      unknown: "Cette fonction n'existe plus.",
-      unavailable: "Cette fonction ne peut pas être coupée.",
-      other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
-      unreachable: "Jarvis ne répond pas : rien n'a changé.",
-    },
-    /** The journey opened again from the settings (ADR-0072 point 6). */
-    restart: {
-      title: "Relancer l'accueil",
-      help: "Reprends le parcours du premier lancement.",
-      action: "Relancer l'accueil",
-      opening: "Ouverture de l'accueil…",
-      refused: "Jarvis n'a pas pu rouvrir l'accueil.",
-      other: "Jarvis n'a pas pu rouvrir l'accueil. Réessaie dans un instant.",
-      unreachable: UNREACHABLE,
-    },
-  },
+  ...pluginTexts,
   theme: {
     title: "Thème clair",
     /** The core's theme could not be read: the switch waits for it. */

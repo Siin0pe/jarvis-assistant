@@ -11,7 +11,7 @@
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import FunctionRow from "./FunctionRow.svelte";
+  import SwitchRow from "./SwitchRow.svelte";
   import { isOn, pluginRefusal } from "./functions";
   import { WEB_SEARCH, webSearch } from "./privacy";
 
@@ -70,7 +70,7 @@
 
 <div class="page">
   {#if web !== null}
-    <FunctionRow
+    <SwitchRow
       title={texts.privacy.webSearch}
       status={refusal}
       problem={refusal !== null}

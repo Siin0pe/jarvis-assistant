@@ -1,0 +1,34 @@
+<script lang="ts">
+  // « Général »: the light theme's switch (`theme.select`), the start with
+  // the computer and « Relancer l'accueil ». No other section is about how
+  // Jarvis looks or starts.
+  import type { Send } from "../bridge/send";
+  import { texts } from "../texts";
+  import AutostartRow from "./AutostartRow.svelte";
+  import RestartJourneyRow from "./RestartJourneyRow.svelte";
+  import SwitchRow from "./SwitchRow.svelte";
+  import type { ThemeChoice } from "./theme.svelte";
+
+  let { send, theme }: { send: Send; theme: ThemeChoice } = $props();
+</script>
+
+<div class="rows">
+  <SwitchRow
+    title={texts.theme.title}
+    status={theme.problem}
+    problem={theme.problem !== null}
+    checked={theme.appearance === "light"}
+    disabled={theme.current === null || theme.busy}
+    onchange={(on) => void theme.select(on ? "light" : "dark")}
+  />
+  <AutostartRow {send} />
+  <RestartJourneyRow {send} />
+</div>
+
+<style>
+  .rows {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--space-20);
+  }
+</style>

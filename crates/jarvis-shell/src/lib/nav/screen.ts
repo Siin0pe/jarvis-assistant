@@ -6,6 +6,7 @@ import type { HudView } from "../protocol/HudView";
 /** The settings' sections, in the mockup's order. */
 export const SETTINGS_SECTIONS = [
   "functions",
+  "general",
   "model",
   "listening",
   "permissions",

@@ -1,13 +1,35 @@
 //! `plugin.list`'s scripted answer: the first built-in plugins of spec §6.4,
-//! as the settings' « Fonctions » mockup shows them, and the full
+//! with tools, as the settings' « Fonctions » show them, and the full
 //! screen's function chips.
 
 use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
     EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
-    PluginPermission, PluginState, Widget, WidgetSlot,
+    PluginPermission, PluginState, ToolPolicy, Widget, WidgetSlot,
 };
+use crate::tool::ToolLabel;
+use crate::verdict::PermissionReason;
+
+/// One tool of a plugin: its name, its French label, whether it only reads,
+/// and why it asks for confirmation, if it does.
+fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>) -> ToolPolicy {
+    ToolPolicy {
+        name: name.to_owned(),
+        confirm,
+        confirm_when: None,
+        read_only,
+        shallow: false,
+        summary: None,
+        label: Some(ToolLabel {
+            en: name.to_owned(),
+            fr: fr.to_owned(),
+        }),
+        paths: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: false,
+    }
+}
 
 /// One built-in plugin of `plugin.list`, running, with one MCP server and
 /// one widget.
@@ -17,6 +39,7 @@ fn plugin(
     description: &str,
     permissions: Vec<PluginPermission>,
     hosts: &[&str],
+    tools: Vec<ToolPolicy>,
 ) -> PluginInfo {
     PluginInfo {
         manifest: PluginManifest {
@@ -37,7 +60,7 @@ fn plugin(
                 }],
                 skills: Some("skills/".to_owned()),
                 hooks: Vec::new(),
-                tools: Vec::new(),
+                tools,
             }),
             front: Some(FrontSurface {
                 widgets: vec![Widget {
@@ -59,6 +82,7 @@ fn plugin(
 /// `plugin.list`: the built-in plugins, all running.
 #[must_use]
 pub(super) fn plugin_list() -> CommandOutcome {
+    use PermissionReason::{DeleteFile, EditDocument, SendMail, SystemCommand};
     use PluginPermission::{Files, Mail, Network, Office, Screen, SystemCommands};
     CommandOutcome::Plugins {
         plugins: vec![
@@ -68,6 +92,10 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
                 vec![Network],
                 &["api.search.brave.com"],
+                vec![
+                    tool("websearch.search", "Chercher sur le web", true, None),
+                    tool("websearch.read", "Lire une page web", true, None),
+                ],
             ),
             plugin(
                 "files",
@@ -75,6 +103,22 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
                 vec![Files, Screen, SystemCommands],
                 &[],
+                vec![
+                    tool("files.read", "Lire un fichier", true, None),
+                    tool("files.write", "Écrire un fichier", false, None),
+                    tool(
+                        "files.delete",
+                        "Supprimer un fichier",
+                        false,
+                        Some(DeleteFile),
+                    ),
+                    tool(
+                        "system.run",
+                        "Lancer une commande",
+                        false,
+                        Some(SystemCommand),
+                    ),
+                ],
             ),
             plugin(
                 "office",
@@ -82,6 +126,10 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
                 vec![Office],
                 &[],
+                vec![
+                    tool("docx.read", "Lire un Word", true, None),
+                    tool("docx.edit", "Modifier un Word", false, Some(EditDocument)),
+                ],
             ),
             plugin(
                 "mailtemplates",
@@ -89,6 +137,12 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
                 vec![Files, Mail],
                 &[],
+                vec![tool(
+                    "mail.send",
+                    "Envoyer un e-mail",
+                    false,
+                    Some(SendMail),
+                )],
             ),
         ],
     }

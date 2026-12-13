@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::*;
 
+mod asked;
 mod said;
 
 /// Resolves a path to itself, after the folder `/real` stands in for

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The settings: one entry per section, as
-  // the mockup orders them. « Fonctions » holds the plugins and the light
-  // theme, « Modèle et voix » the model choice and the voice,
+  // the mockup orders them. « Fonctions » holds the plugins, « Général » the
+  // light theme, the start with the computer and the welcome, « Modèle et voix » the model choice and the voice,
   // « Écoute et mémoire » the listening commands and the
   // memory, « Autorisations » the rules, « Confidentialité » the web search,
   // the erasing and the folders, and « Mises à jour » the updates.
@@ -10,6 +10,7 @@
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
+  import GeneralSection from "../settings/GeneralSection.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
   import MemorySection from "../settings/MemorySection.svelte";
   import ModelSection from "../settings/ModelSection.svelte";
@@ -32,7 +33,7 @@
   }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice; clock: Clock } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
-  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "updates"]);
+  const OWN_TITLES = new Set<SettingsSection>(["functions", "model", "listening", "permissions", "updates"]);
 </script>
 
 <Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={OWN_TITLES.has(section)}>
@@ -49,7 +50,9 @@
     {/each}
   {/snippet}
   {#if section === "functions"}
-    <FunctionsSection {hud} {send} {theme} />
+    <FunctionsSection {hud} {send} />
+  {:else if section === "general"}
+    <GeneralSection {send} {theme} />
   {:else if section === "model"}
     <div class="columns">
       <ModelSection {hud} {send} />

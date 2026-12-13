@@ -61,7 +61,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0053](ADR-0053-undescribed-tools-refused.md) | A plugin tool no manifest describes never runs: refused with no question, in every mode and whatever a rule says | Proposed |
 | [0054](ADR-0054-parents-of-guarded-folders.md) | For a tool that is not read-only and shallow, a folder that holds the data folder or a forbidden one is refused, and one that holds a protected folder is asked | Proposed |
 | [0055](ADR-0055-listening-settings-asked.md) | Listening delays, echo cancellation and the stop shortcut are asked on a card when the model changes them; the model's delays are capped | Accepted |
-| [0056](ADR-0056-rules-allow-or-deny.md) | A permission rule allows or denies: an `ask` rule, which changed nothing, is refused | Proposed |
+| [0056](ADR-0056-rules-allow-or-deny.md) | A permission rule allows or denies: an `ask` rule, which changed nothing, is refused | Superseded by 0084 |
 | [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed |
 | [0058](ADR-0058-deny-rules-and-values-not-strings.md) | A `deny` rule on an argument fails closed: a list is read element by element, and a value it cannot read refuses the call; an `allow` rule matches a string only | Proposed |
 | [0059](ADR-0059-stop-keys-and-readable-setting-card.md) | The model never takes the stop shortcut's keys, even while they are off; the settings card reads in words, with units, in the turn's language | Accepted |
@@ -88,6 +88,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0081](ADR-0081-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Superseded by 0083 |
 | [0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) | A tool's summary and a plugin's notice in English and French; the card and the announcement in the turn's language, a notice in the settings'; no identifier in a summary | Proposed |
 | [0083](ADR-0083-rest-and-pause-on-request.md) | Jarvis goes back to rest without a word when a window ends or nothing is exchanged; 5 min without an exchange close the conversation; only « pause » and the HUD's `listen.pause` pause listening, and the model has no listening tool | Accepted |
+| [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`; an `ask` rule shows a card in every mode and covers a whole tool only | Proposed |
 
 ## Template
 

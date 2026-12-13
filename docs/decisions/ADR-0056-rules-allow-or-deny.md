@@ -1,6 +1,6 @@
 # ADR-0056: A permission rule allows or denies, it cannot ask
 
-- Status: Proposed
+- Status: Superseded by ADR-0084
 - Date: 2026-12-08
 - Ticket: JAR-197
 

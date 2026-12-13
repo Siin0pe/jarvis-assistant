@@ -127,12 +127,16 @@ fn a_rule_naming_no_tool_is_refused() {
 }
 
 #[test]
-fn an_ask_rule_is_refused() {
-    // It would ask nothing the validation mode does not already ask.
-    let err = load_rule(rule("files.delete", Decision::Ask))
-        .map(|_| ())
-        .expect_err("a rule that changes nothing was loaded");
-    assert!(err.to_string().contains("cannot ask"), "{err}");
+fn an_ask_rule_on_a_value_is_refused_and_one_on_a_whole_tool_loads() {
+    let err = load_rule(PermissionRule {
+        argument: Some("/path".to_owned()),
+        pattern: Some("/home/me/**".to_owned()),
+        ..rule("files.delete", Decision::Ask)
+    })
+    .map(|_| ())
+    .expect_err("an ask rule on a value was loaded");
+    assert!(err.to_string().contains("covers a whole tool"), "{err}");
+    load_rule(rule("files.delete", Decision::Ask)).unwrap();
 }
 
 #[test]
