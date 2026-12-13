@@ -19,13 +19,13 @@ a start that fails says so with a notice. The HUD's model settings do not send t
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
 | Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped: the CUDA build, [ADR-0070](../decisions/ADR-0070-llama-server-cuda-sidecar.md)), or `JARVIS_LLAMA_SERVER` in a development build |
 | Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
-| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR) |
+| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR), run on the processor (`--no-mmproj-offload`, [ADR-0088](../decisions/ADR-0088-language-model-whole-on-the-gpu.md)) |
 | Context | 32,768 tokens |
 | KV cache | `q8_0`, flash attention on |
-| GPU layers | llama-server defaults (`-ngl auto`, `--fit on`): all on the GPU when they fit, partial offload otherwise |
+| GPU layers | llama-server defaults (`-ngl auto`, `--fit on`, 1,024 MiB left free): all on the GPU when they fit, partial offload otherwise. The projector on the processor and one slot (`--parallel 1`) keep the 8 GB profile whole on the GPU while the rest of the machine takes up to 1,482 MiB of the card (ADR-0088) |
 | Access | A random API key per launch, through `LLAMA_API_KEY`, never on the command line, on disk or in logs |
 | Start | Ready when `/health` answers 200, within 120 s (spec target: cold start under 60 s) |
 | Supervision | `/health` every 10 s; 3 failed checks in a row or a process exit: restart; 3 restarts, then `down`; the count starts again after 10 min without trouble |
-| Output | Read so the pipes never fill, never logged; the last error line ends the `down` reason shown in the HUD, the logs get only the exit status (ADR-0013) |
+| Output | The error output, where llama.cpp logs, is read so the pipe never fills. Only the lines of `server_log`'s closed list reach the log, target `llama_server`: CUDA devices, `--fit`'s projection and decision, layers offloaded, buffer sizes, a failed GPU allocation, each answer's speeds; any other line may quote a request (ADR-0088). The launch sets their shape (`--log-prefix --no-log-timestamps --log-colors off`). The last error line ends the `down` reason shown in the HUD, the logs get the exit status (ADR-0013) |
 | Process | Through `process-wrap` ([ADR-0017](../decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md)). Windows: a job object; llama-server and what it starts die with Jarvis, even a crashed one; no console window. Linux: its own process group, killed on drop or `kill`, and right after llama-server exits, so nothing it started outlives it; the kernel kills llama-server when Jarvis dies, even crashed (`PR_SET_PDEATHSIG`, set from a starting thread that lives as long as Jarvis). macOS: its own process group, killed as on Linux; after a killed or crashed Jarvis, llama-server keeps running, and its memory, until killed by hand. No console window to hide on Linux and macOS ([ADR-0020](../decisions/ADR-0020-llama-server-kill-on-linux-and-macos.md)) |
 | Profiles | Standard and light (GPU under 16 GB), switchable without restart |

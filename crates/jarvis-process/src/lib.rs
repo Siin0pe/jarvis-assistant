@@ -23,7 +23,9 @@
 //!
 //! The error output is always read, so the pipe never fills up and blocks
 //! the process, and its last line is kept apart from the exit status: it may
-//! hold user content, so it is never logged ([`ProcessExit`]).
+//! hold user content, so this crate never logs it ([`ProcessExit`]). A
+//! caller that knows which lines are safe gets each one through
+//! [`Child::spawn_reporting`] and logs those.
 //!
 //! # Example
 //!
@@ -59,6 +61,7 @@ mod system;
 mod output;
 mod program;
 
+pub use output::LineReport;
 use output::{ErrorOutput, drain};
 pub use program::{Pipes, Program};
 use system::{Current, Group as _, System};
@@ -82,6 +85,24 @@ impl Child {
     ///
     /// The [`io::Error`] of the failed start (missing program, no rights…).
     pub async fn spawn(program: Program, pipes: Pipes) -> io::Result<Self> {
+        Self::start(program, pipes, None).await
+    }
+
+    /// Starts `program` as [`Child::spawn`] does, and gives each non-empty
+    /// line of its error output to `report`, on the task that reads it.
+    ///
+    /// # Errors
+    ///
+    /// The [`io::Error`] of the failed start (missing program, no rights…).
+    pub async fn spawn_reporting(
+        program: Program,
+        pipes: Pipes,
+        report: LineReport,
+    ) -> io::Result<Self> {
+        Self::start(program, pipes, Some(report)).await
+    }
+
+    async fn start(program: Program, pipes: Pipes, report: Option<LineReport>) -> io::Result<Self> {
         let mut command = CommandWrap::with_new(&program.path, |command| {
             command
                 .args(&program.args)
@@ -94,7 +115,7 @@ impl Child {
         Current::wrap(&mut command)?;
         let mut child = Current::spawn(command).await?;
         let stderr = match child.stderr().take() {
-            Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr))),
+            Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr, report))),
             None => ErrorOutput::Read(None),
         };
         Ok(Self {

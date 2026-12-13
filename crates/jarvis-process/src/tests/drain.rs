@@ -48,23 +48,28 @@ impl AsyncRead for Scripted {
 
 #[tokio::test]
 async fn no_output_keeps_no_line() {
-    assert_eq!(drain(b"".as_slice()).await, None);
+    assert_eq!(drain(b"".as_slice(), None).await, None);
 }
 
 #[tokio::test]
 async fn blank_lines_alone_keep_no_line() {
-    assert_eq!(drain(b"\n\n\r\n \t\n".as_slice()).await, None);
+    assert_eq!(drain(b"\n\n\r\n \t\n".as_slice(), None).await, None);
 }
 
 #[tokio::test]
 async fn a_single_line_without_a_newline_is_kept() {
-    assert_eq!(drain(b"boom".as_slice()).await.as_deref(), Some("boom"));
+    assert_eq!(
+        drain(b"boom".as_slice(), None).await.as_deref(),
+        Some("boom")
+    );
 }
 
 #[tokio::test]
 async fn the_last_message_wins() {
     assert_eq!(
-        drain(b"first\nsecond\nthird\n".as_slice()).await.as_deref(),
+        drain(b"first\nsecond\nthird\n".as_slice(), None)
+            .await
+            .as_deref(),
         Some("third")
     );
 }
@@ -72,7 +77,9 @@ async fn the_last_message_wins() {
 #[tokio::test]
 async fn blank_lines_after_the_last_message_do_not_replace_it() {
     assert_eq!(
-        drain(b"boom\n\n \r\n\t\n".as_slice()).await.as_deref(),
+        drain(b"boom\n\n \r\n\t\n".as_slice(), None)
+            .await
+            .as_deref(),
         Some("boom")
     );
 }
@@ -80,7 +87,7 @@ async fn blank_lines_after_the_last_message_do_not_replace_it() {
 #[tokio::test]
 async fn a_windows_line_end_is_not_part_of_the_line() {
     assert_eq!(
-        drain(b"first\r\nboom\r\n \r\n\r\n".as_slice())
+        drain(b"first\r\nboom\r\n \r\n\r\n".as_slice(), None)
             .await
             .as_deref(),
         Some("boom")
@@ -89,13 +96,16 @@ async fn a_windows_line_end_is_not_part_of_the_line() {
 
 #[tokio::test]
 async fn a_carriage_return_inside_a_line_is_kept() {
-    assert_eq!(drain(b"a\rb\n".as_slice()).await.as_deref(), Some("a\rb"));
+    assert_eq!(
+        drain(b"a\rb\n".as_slice(), None).await.as_deref(),
+        Some("a\rb")
+    );
 }
 
 #[tokio::test]
 async fn whitespace_inside_a_message_is_kept() {
     assert_eq!(
-        drain(b"  boom  \n".as_slice()).await.as_deref(),
+        drain(b"  boom  \n".as_slice(), None).await.as_deref(),
         Some("  boom  ")
     );
 }
@@ -103,7 +113,7 @@ async fn whitespace_inside_a_message_is_kept() {
 #[tokio::test]
 async fn a_line_of_only_whitespace_between_messages_is_skipped() {
     assert_eq!(
-        drain(b"one\n \t \ntwo\n".as_slice()).await.as_deref(),
+        drain(b"one\n \t \ntwo\n".as_slice(), None).await.as_deref(),
         Some("two")
     );
 }
@@ -114,14 +124,14 @@ async fn an_invalid_utf8_byte_does_not_stop_the_reading() {
     output.extend(std::iter::repeat_n(b'x', 70 * 1024));
     output.push(b'\n');
     output.extend_from_slice(b"last \xFF line\n");
-    let last = drain(output.as_slice()).await;
+    let last = drain(output.as_slice(), None).await;
     assert_eq!(last.as_deref(), Some("last \u{FFFD} line"));
 }
 
 #[tokio::test]
 async fn an_invalid_utf8_byte_is_replaced_in_the_line() {
     assert_eq!(
-        drain(vec![b'x', 0xFF, b'y', b'\n'].as_slice())
+        drain(vec![b'x', 0xFF, b'y', b'\n'].as_slice(), None)
             .await
             .as_deref(),
         Some("x\u{FFFD}y")
@@ -132,7 +142,7 @@ async fn an_invalid_utf8_byte_is_replaced_in_the_line() {
 async fn a_line_keeps_its_end_past_the_bound() {
     let mut output = vec![b'a'; 100 * 1024];
     output.extend_from_slice(b"TAIL\n");
-    let last = drain(output.as_slice())
+    let last = drain(output.as_slice(), None)
         .await
         .expect("the line is the last one");
     assert_eq!(last.len(), MAX_LINE_BYTES);
@@ -143,7 +153,7 @@ async fn a_line_keeps_its_end_past_the_bound() {
 async fn a_line_of_the_bound_is_kept_whole() {
     let mut output = vec![b'a'; MAX_LINE_BYTES];
     output.push(b'\n');
-    let last = drain(output.as_slice())
+    let last = drain(output.as_slice(), None)
         .await
         .expect("the line is the last one");
     assert_eq!(last.len(), MAX_LINE_BYTES);
@@ -154,7 +164,7 @@ async fn a_line_one_byte_past_the_bound_loses_its_first_byte() {
     let mut output = vec![b'X'];
     output.extend(std::iter::repeat_n(b'a', MAX_LINE_BYTES));
     output.push(b'\n');
-    let last = drain(output.as_slice())
+    let last = drain(output.as_slice(), None)
         .await
         .expect("the line is the last one");
     assert_eq!(last.len(), MAX_LINE_BYTES);
@@ -164,7 +174,7 @@ async fn a_line_one_byte_past_the_bound_loses_its_first_byte() {
 #[tokio::test]
 async fn a_giant_line_without_a_newline_stays_bounded() {
     let output = vec![b'x'; 1024 * 1024];
-    let last = drain(output.as_slice()).await;
+    let last = drain(output.as_slice(), None).await;
     let last = last.expect("the giant line is the last one");
     assert_eq!(last.len(), MAX_LINE_BYTES);
     assert!(last.bytes().all(|byte| byte == b'x'));
@@ -176,35 +186,53 @@ async fn an_interrupted_read_is_retried() {
         Err(io::Error::from(io::ErrorKind::Interrupted)),
         Ok(b"boom\n".to_vec()),
     ]);
-    assert_eq!(drain(reader).await.as_deref(), Some("boom"));
+    assert_eq!(drain(reader, None).await.as_deref(), Some("boom"));
 }
 
 #[tokio::test]
 async fn a_read_error_keeps_the_partial_line_read_so_far() {
     let reader = Scripted::new(vec![Ok(b"boom".to_vec()), Err(io::Error::other("gone"))]);
-    assert_eq!(drain(reader).await.as_deref(), Some("boom"));
+    assert_eq!(drain(reader, None).await.as_deref(), Some("boom"));
 }
 
 #[tokio::test]
 async fn a_read_error_after_a_complete_message_keeps_it() {
     let reader = Scripted::new(vec![Ok(b"boom\n".to_vec()), Err(io::Error::other("gone"))]);
-    assert_eq!(drain(reader).await.as_deref(), Some("boom"));
+    assert_eq!(drain(reader, None).await.as_deref(), Some("boom"));
 }
 
 #[tokio::test]
 async fn a_read_error_with_nothing_read_keeps_no_line() {
     let reader = Scripted::new(vec![Err(io::Error::other("gone"))]);
-    assert_eq!(drain(reader).await, None);
+    assert_eq!(drain(reader, None).await, None);
 }
 
 #[tokio::test]
 async fn a_message_split_across_reads_is_joined() {
     let reader = Scripted::new(vec![Ok(b"bo".to_vec()), Ok(b"om\n".to_vec())]);
-    assert_eq!(drain(reader).await.as_deref(), Some("boom"));
+    assert_eq!(drain(reader, None).await.as_deref(), Some("boom"));
 }
 
 #[tokio::test]
 async fn a_line_end_split_across_reads_still_ends_the_line() {
     let reader = Scripted::new(vec![Ok(b"boom\r".to_vec()), Ok(b"\nnext\n".to_vec())]);
-    assert_eq!(drain(reader).await.as_deref(), Some("next"));
+    assert_eq!(drain(reader, None).await.as_deref(), Some("next"));
+}
+
+thread_local! {
+    /// The lines `record` received on this thread.
+    static REPORTED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn record(line: &str) {
+    REPORTED.with(|lines| lines.borrow_mut().push(line.to_owned()));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn each_non_empty_line_is_reported_without_its_line_end() {
+    let output = b"first\r\n\n \nsecond\nlast".as_slice();
+    let kept = drain(output, Some(record)).await;
+    let reported = REPORTED.with(std::cell::RefCell::take);
+    assert_eq!(reported, ["first", "second", "last"]);
+    assert_eq!(kept.as_deref(), Some("last"));
 }

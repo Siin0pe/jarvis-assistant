@@ -30,6 +30,7 @@ mod health;
 mod launch;
 mod manager;
 mod process;
+mod server_log;
 
 pub use chat::{ChatStream, LlamaClient, LocalModel};
 pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};
