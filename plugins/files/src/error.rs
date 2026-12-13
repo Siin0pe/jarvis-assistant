@@ -12,6 +12,15 @@ pub enum FilesError {
     /// A canonical path is never a link: it appeared after the check.
     #[error("{0:?} is a symbolic link")]
     Link(PathBuf),
+    /// Nothing at the path; `near` holds the closest paths of the nearest
+    /// folder that exists, for the model to try again.
+    #[error("{} does not exist{}", path.display(), near_list(near))]
+    Missing {
+        /// The path asked for.
+        path: PathBuf,
+        /// The closest existing paths, best first.
+        near: Vec<String>,
+    },
     /// A folder, a device or a pipe where a file is needed.
     #[error("{0:?} is not a regular file")]
     NotAFile(PathBuf),
@@ -52,6 +61,14 @@ pub enum FilesError {
         /// Why the next one was not.
         source: Box<FilesError>,
     },
+}
+
+/// `near` as the model reads it after the error.
+fn near_list(near: &[String]) -> String {
+    if near.is_empty() {
+        return String::new();
+    }
+    format!(". Closest: {}", near.join(", "))
 }
 
 impl FilesError {

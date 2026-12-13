@@ -6,10 +6,8 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::path::{absolute, found, text};
+use crate::path::{LIST_MAX, absolute, found, text};
 
-/// Entries listed at most, proposed (ADR-0063).
-pub const LIST_MAX: usize = 1_000;
 /// Search results at most, proposed (ADR-0063).
 pub const SEARCH_MAX_RESULTS: usize = 100;
 /// Entries one search visits at most, proposed (ADR-0063).

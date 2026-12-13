@@ -20,6 +20,8 @@ jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar = "3"
+# The closest names of a folder when a path does not exist.
+strsim = "0.11"
 tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

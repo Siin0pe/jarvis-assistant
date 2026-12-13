@@ -1,0 +1,48 @@
+[package]
+name = "jarvis-system"
+description = "Jarvis's system plugin: a closed list of typed commands on the computer, never a shell."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-system"
+path = "src/main.rs"
+
+[dependencies]
+jiff.workspace = true
+# A folder or an application's shortcut opened with the system's own handler,
+# detached from Jarvis.
+open = "5"
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sysinfo = { workspace = true, features = ["disk", "system"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+tokio-util.workspace = true
+
+# The Start menu's folders, the sound's volume through the Core Audio API and
+# the battery's state.
+[target.'cfg(windows)'.dependencies]
+known-folders.workspace = true
+windows = { version = "0.62", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Power",
+    "Win32_System_Variant",
+] }
+
+[dev-dependencies]
+jarvis-protocol.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

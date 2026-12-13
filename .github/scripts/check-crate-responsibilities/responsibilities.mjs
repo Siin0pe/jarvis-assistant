@@ -343,6 +343,19 @@ export const RESPONSIBILITIES = [
     reason: "the clipboard's Windows error type, through `windows`' re-export",
   },
   {
+    pkg: "jarvis-system",
+    crate: "known_folders",
+    module: "jarvis_system::launch::windows",
+    platforms: ["windows"],
+    reason: "the Start menu's folders from the Known Folders API, never an environment variable",
+  },
+  {
+    pkg: "jarvis-system",
+    crate: "sysinfo",
+    module: "jarvis_system::readings",
+    reason: "the disks, processor, memory and programs the model asks about",
+  },
+  {
     pkg: "jarvis-screen",
     crate: "windows_capture",
     module: "jarvis_screen::capture::windows",

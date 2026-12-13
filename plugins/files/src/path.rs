@@ -30,13 +30,89 @@ pub(crate) fn absolute(text: &str) -> Result<&Path, FilesError> {
     Ok(path)
 }
 
-/// What is at `path`, without following it: a link is refused.
+/// Entries listed at most, proposed (ADR-0063); also the entries read for
+/// the closest names of a missing path.
+pub const LIST_MAX: usize = 1_000;
+
+/// Closest paths given at most when a path does not exist, proposed: enough
+/// for a model to find a misspelt name, short enough to read in one step.
+pub(crate) const NEAR_MAX: usize = 5;
+
+/// What is at `path`, without following it: a link is refused, and a path
+/// where nothing is names the closest ones that exist.
 pub(crate) fn found(path: &Path) -> Result<Metadata, FilesError> {
-    let metadata = fs::symlink_metadata(path).map_err(FilesError::io(path))?;
+    let metadata = fs::symlink_metadata(path).map_err(|err| missing_or(path, err))?;
     if metadata.is_symlink() {
         return Err(FilesError::Link(path.to_owned()));
     }
     Ok(metadata)
+}
+
+/// The error for `err` at `path`: [`FilesError::Missing`] with the closest
+/// paths when nothing is there, the system's reason otherwise.
+pub(crate) fn missing_or(path: &Path, err: std::io::Error) -> FilesError {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        return FilesError::Missing {
+            path: path.to_owned(),
+            near: near(path),
+        };
+    }
+    FilesError::io(path)(err)
+}
+
+/// The paths of the nearest existing folder above `path` whose names are
+/// closest to the first missing name, best first, at most [`NEAR_MAX`]: one
+/// level of names, as `files.list` gives them. The folder itself when no
+/// name is close.
+fn near(path: &Path) -> Vec<String> {
+    let mut wanted = path;
+    let mut folder = path.parent();
+    while let Some(parent) = folder {
+        if fs::symlink_metadata(parent).is_ok_and(|found| found.is_dir()) {
+            break;
+        }
+        wanted = parent;
+        folder = parent.parent();
+    }
+    let (Some(folder), Some(name)) = (folder, wanted.file_name()) else {
+        return Vec::new();
+    };
+    let name = name.to_string_lossy().to_lowercase();
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut close: Vec<(usize, String)> = entries
+        .take(LIST_MAX)
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let entry_name = entry.file_name().to_string_lossy().into_owned();
+            let distance = closeness(&name, &entry_name.to_lowercase())?;
+            Some((distance, entry_name))
+        })
+        .collect();
+    close.sort();
+    if close.is_empty() {
+        return vec![folder.display().to_string()];
+    }
+    close
+        .into_iter()
+        .take(NEAR_MAX)
+        .map(|(_distance, entry)| folder.join(entry).display().to_string())
+        .collect()
+}
+
+/// How far `found` is from `wanted`, both in lower case, when it is close
+/// enough to offer: one holds the other, or at most a third of the letters
+/// differ (two at least, for a short name).
+fn closeness(wanted: &str, found: &str) -> Option<usize> {
+    if wanted.is_empty() || found.is_empty() {
+        return None;
+    }
+    if found.contains(wanted) || wanted.contains(found) {
+        return Some(found.len().abs_diff(wanted.len()).min(1));
+    }
+    let distance = strsim::levenshtein(wanted, found);
+    (distance <= (wanted.chars().count() / 3).max(2)).then_some(distance)
 }
 
 /// Refuses a `path` where anything is, a dangling link included.
@@ -121,6 +197,27 @@ mod tests {
         fs::write(&binary, [0xff, 0xfe]).expect("written");
         assert!(matches!(text(&binary), Err(FilesError::NotText(_))));
         assert!(matches!(text(dir.path()), Err(FilesError::NotAFile(_))));
+    }
+
+    #[test]
+    fn a_missing_path_names_the_closest_ones_that_exist() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join("Rapports")).expect("created");
+        fs::create_dir(dir.path().join("Photos")).expect("created");
+        fs::write(dir.path().join("budget.txt"), "").expect("written");
+        let misspelt = dir.path().join("Raports").join("2026");
+        let Err(FilesError::Missing { near, .. }) = found(&misspelt) else {
+            panic!("not reported missing");
+        };
+        assert_eq!(near, [dir.path().join("Rapports").display().to_string()]);
+        let Err(FilesError::Missing { near, .. }) = found(&dir.path().join("zzzzzzzz")) else {
+            panic!("not reported missing");
+        };
+        assert_eq!(near, [dir.path().display().to_string()]);
+        let message = text(&dir.path().join("budget"))
+            .expect_err("missing")
+            .to_string();
+        assert!(message.contains("budget.txt"), "{message}");
     }
 
     #[cfg(unix)]

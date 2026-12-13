@@ -96,6 +96,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0089](ADR-0089-plugin-windows.md) | A plugin's window is its manifest's page, served by the shell with its own CSP and loaded in a sandboxed frame of the history's and the settings' frame; it runs only its own tools (`tool.run`, one call reviewed by the gate without the model) and hears only its own calls | Proposed |
 | [0090](ADR-0090-recognition-in-the-settings-language.md) | Speech recognition transcribes in the language of the settings, never a guessed one; every `voice.final` carries it | Proposed |
 | [0091](ADR-0091-voice-samples.md) | Each voice's sample is the voice test's sentence spoken by Jarvis's own voice engine when the release is built (`jarvis-bench samples`), shipped in the HUD as Ogg Opus with its voices' licenses, and played by « Écouter un essai » while the voice is not downloaded | Proposed |
+| [0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) | A path is read as a model writes it (a usual folder's name, `~`, quotes, a wrong case) by the gate's resolver before it is checked; a missing path names the closest ones; tools and prompt carry examples of calls; `jarvis.system` is a closed list of typed commands, never a shell | Proposed |
 
 ## Template
 

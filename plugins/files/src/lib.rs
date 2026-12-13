@@ -17,6 +17,6 @@ mod server;
 
 pub use change::{Rename, delete, move_to, rename, write};
 pub use error::FilesError;
-pub use look::{LIST_MAX, SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
-pub use path::READ_MAX_BYTES;
+pub use look::{SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
+pub use path::{LIST_MAX, READ_MAX_BYTES};
 pub use server::FilesServer;

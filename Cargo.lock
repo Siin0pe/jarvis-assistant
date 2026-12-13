@@ -2951,6 +2951,7 @@ dependencies = [
  "serde",
  "serde_json",
  "similar",
+ "strsim",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -3224,6 +3225,26 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "jarvis-system"
+version = "0.1.0-beta.5"
+dependencies = [
+ "jarvis-protocol",
+ "jarvis-protocol-derive",
+ "jiff 1.1.0",
+ "known-folders",
+ "open",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "windows",
 ]
 
 [[package]]

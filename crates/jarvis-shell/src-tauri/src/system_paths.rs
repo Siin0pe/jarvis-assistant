@@ -2,22 +2,28 @@
 //! paths, and the protected folders of this system by default.
 
 use std::io;
-use std::path::Path;
 
 use jarvis_core::PathResolver;
+
+use self::spelling::KnownFolders;
+
+mod spelling;
 
 /// Resolves paths on the real file system with `soft-canonicalize`: links
 /// followed, dangling ones included (a link to a file to create in a
 /// protected folder resolves into it), a path that does not exist yet
 /// resolved through its nearest existing folder, and on Windows the usual
-/// `C:\…` form rather than `\\?\C:\…` (its `dunce` feature).
+/// `C:\…` form rather than `\\?\C:\…` (its `dunce` feature). The text is
+/// first read as a model writes it (`spelling`): a usual folder's name,
+/// `~`, quotes, a name whose case is wrong.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(crate) struct SystemPaths;
 
 impl PathResolver for SystemPaths {
     fn canonicalize(&self, path: &str) -> io::Result<String> {
+        let path = spelling::matched_case(spelling::spelled(path, KnownFolders::of_this_user));
         // A relative path would depend on Jarvis's working folder.
-        if !Path::new(path).is_absolute() {
+        if !path.is_absolute() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "the path is not absolute",
@@ -68,7 +74,7 @@ mod parent_tests;
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     use super::*;
 
@@ -107,6 +113,25 @@ mod tests {
         assert_eq!(
             SystemPaths.canonicalize(climb.to_str().unwrap()).unwrap(),
             dir.join("x").to_string_lossy()
+        );
+    }
+
+    #[test]
+    fn a_usual_folder_named_by_the_model_is_the_users_folder() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(
+            SystemPaths.canonicalize("« dossier personnel »").unwrap(),
+            canonical(&home).to_string_lossy()
+        );
+        let documents = dirs::document_dir().unwrap_or_else(|| home.join("Documents"));
+        let spelled = if dirs::document_dir().is_some() {
+            "Documents/notes.txt"
+        } else {
+            "~/Documents/notes.txt"
+        };
+        assert_eq!(
+            SystemPaths.canonicalize(spelled).unwrap(),
+            canonical(&documents.join("notes.txt")).to_string_lossy()
         );
     }
 
