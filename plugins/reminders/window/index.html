@@ -8,17 +8,17 @@
   </head>
   <body>
     <main>
-      <form id="add" autocomplete="off">
+      <div id="add" class="add">
         <label class="field">
           <span id="what-label">Rappel</span>
-          <input id="what" name="what" type="text" maxlength="200" required />
+          <input id="what" type="text" maxlength="200" autocomplete="off" />
         </label>
         <label class="field">
           <span id="when-label">Quand</span>
-          <input id="when" name="when" type="datetime-local" required />
+          <input id="when" type="datetime-local" />
         </label>
-        <button id="add-button" type="submit" class="primary">Ajouter</button>
-      </form>
+        <button id="add-button" type="button" class="primary">Ajouter</button>
+      </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <ul id="list" class="list" aria-labelledby="list-title"></ul>
       <h2 id="list-title" class="visually-hidden">Rappels à venir</h2>

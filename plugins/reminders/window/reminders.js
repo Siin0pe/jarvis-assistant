@@ -18,7 +18,7 @@ const STAMP = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/;
  *   doneButton: string, hourButton: string, tomorrowButton: string,
  *   doneFor: Phrase, hourFor: Phrase, tomorrowFor: Phrase,
  *   what: string, when: string, add: string, listTitle: string,
- *   none: string, loading: string, failed: string, refused: string,
+ *   none: string, loading: string, failed: string, refused: string, missing: string,
  *   rung: string, postponed: Phrase, repeats: Record<string, string>,
  *   every: Phrase, days: Record<string, string>, locale: string }} Words
  */
@@ -68,6 +68,7 @@ const WORDS = {
     loading: "Lecture des rappels…",
     failed: "Jarvis n'a pas pu lire tes rappels.",
     refused: "Jarvis n'a pas pu faire ce changement.",
+    missing: "Écris le rappel et choisis quand.",
     rung: "Déjà sonné",
     postponed: (when) => `Décalé à ${when}`,
     repeats: {
@@ -108,6 +109,7 @@ const WORDS = {
     loading: "Reading the reminders…",
     failed: "Jarvis could not read your reminders.",
     refused: "Jarvis could not make this change.",
+    missing: "Write the reminder and choose when.",
     rung: "Already rung",
     postponed: (when) => `Postponed to ${when}`,
     repeats: {

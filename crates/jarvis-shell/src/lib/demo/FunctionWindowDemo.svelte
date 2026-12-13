@@ -60,14 +60,12 @@
     const turnId = `w${++turns}`;
     const args = command.arguments as Record<string, unknown>;
     const text = answer(command.tool, args);
-    // After the outcome, as the core's events follow its answer.
-    setTimeout(() => {
-      const call = { id: `${turnId}.1`, pluginId: REMINDERS, tool: command.tool, arguments: args, decision: null, summary: null };
-      emit(turnId, { type: "tool.call", call });
-      const result = { callId: call.id, content: [{ type: "text", text }], outcome: "done", undo: null };
-      emit(turnId, { type: "tool.result", result, durationMs: null });
-      emit(turnId, { type: "turn.ended", status: "done", latency: {}, error: null });
-    });
+    // As the core does: the turn starts and runs, then the outcome comes.
+    const call = { id: `${turnId}.1`, pluginId: REMINDERS, tool: command.tool, arguments: args, decision: null, summary: null };
+    emit(turnId, { type: "tool.call", call });
+    const result = { callId: call.id, content: [{ type: "text", text }], outcome: "done", undo: null };
+    emit(turnId, { type: "tool.result", result, durationMs: null });
+    emit(turnId, { type: "turn.ended", status: "done", latency: {}, error: null });
     return { status: "turn_started", turnId } as Awaited<ReturnType<Send>>;
   };
 

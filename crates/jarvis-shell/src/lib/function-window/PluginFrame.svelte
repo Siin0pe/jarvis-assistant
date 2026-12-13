@@ -7,6 +7,7 @@
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { currentKeySystem } from "../platform";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
@@ -54,14 +55,17 @@
       if (typeof id === "number") post({ type: "jarvis.outcome", requestId: id, outcome: null });
       return;
     }
+    filter.asked();
+    let outcome: CommandOutcome | null = null;
     try {
-      const outcome = await send(runCommand(plugin.manifest.plugin.id, request));
-      if (outcome.status === "turn_started") filter.started(outcome.turnId);
-      post({ type: "jarvis.outcome", requestId: request.requestId, outcome });
+      outcome = await send(runCommand(plugin.manifest.plugin.id, request));
     } catch (e: unknown) {
       console.warn("tool.run did not reach the core", e);
-      post({ type: "jarvis.outcome", requestId: request.requestId, outcome: null });
     }
+    // The answer first, then the events of its turn held while the HUD awaited it.
+    const held = filter.answered(outcome);
+    post({ type: "jarvis.outcome", requestId: request.requestId, outcome });
+    for (const event of held) post({ type: "jarvis.event", event });
   }
 
   const stop = untrack(() =>

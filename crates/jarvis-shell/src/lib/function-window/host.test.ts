@@ -105,9 +105,35 @@ describe("EventFilter", () => {
     const ended = (turn: string) =>
       envelope({ type: "turn.ended", status: "done", latency: {} as never, error: null }, turn);
     expect(filter.admits(ended("t1"))).toBe(false);
-    filter.started("t1");
+    filter.asked();
+    expect(filter.answered({ status: "turn_started", turnId: "t1" })).toEqual([]);
     expect(filter.admits(ended("t1"))).toBe(true);
     expect(filter.admits(envelope({ type: "turn.delta", text: "secret" }))).toBe(false);
+  });
+
+  it("holds the events that come ahead of the core's answer, and gives them back in order after it", () => {
+    const filter = new EventFilter("jarvis.reminders");
+    const events = [
+      envelope({ type: "tool.call", call: call("t1.1", "jarvis.reminders") }),
+      envelope({ type: "tool.result", result: { callId: "t1.1", content: [], outcome: "done", undo: null }, durationMs: null }),
+      envelope({ type: "turn.ended", status: "done", latency: {} as never, error: null }),
+    ];
+    filter.asked();
+    for (const event of events) expect(filter.admits(event)).toBe(false);
+    expect(filter.answered({ status: "turn_started", turnId: "t1" })).toEqual(events);
+    expect(filter.answered(null)).toEqual([]);
+  });
+
+  it("gives back the calls of a turn it did not start, never that turn's end", () => {
+    const filter = new EventFilter("jarvis.reminders");
+    const spoken = envelope({ type: "tool.call", call: call("v1.1", "jarvis.reminders") }, "v1");
+    const end = envelope({ type: "turn.ended", status: "done", latency: {} as never, error: null }, "v1");
+    filter.asked();
+    expect(filter.admits(spoken)).toBe(false);
+    expect(filter.admits(end)).toBe(false);
+    expect(filter.answered(null)).toEqual([spoken]);
+    expect(filter.admits(envelope({ type: "tool.call", call: call("v2.1", "jarvis.files") }, "v2"))).toBe(false);
+    expect(filter.answered(null)).toEqual([]);
   });
 });
 
