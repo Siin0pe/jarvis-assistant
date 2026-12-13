@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 /// The user's usual folders, as the system gives them: on Windows the
-/// Known Folders API, which follows a folder moved into OneDrive; on Linux
+/// Known Folders API, which follows a folder moved into `OneDrive`; on Linux
 /// the XDG user folders, in the user's language (`~/Bureau`).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct KnownFolders {
@@ -38,11 +38,11 @@ impl KnownFolders {
     /// The folder `name` means, case and accents ignored, with or without
     /// « mon », « mes », « le » or « my » in front.
     fn named(&self, name: &str) -> Option<&Path> {
-        let folded = fold(name);
+        let lowered = fold(name);
         let bare = ["mon ", "ma ", "mes ", "le ", "les ", "my ", "the "]
             .iter()
-            .find_map(|article| folded.strip_prefix(*article))
-            .unwrap_or(folded.as_str());
+            .find_map(|article| lowered.strip_prefix(*article))
+            .unwrap_or(lowered.as_str());
         let folder = match bare {
             "~" | "home" | "home folder" | "dossier personnel" | "personnel" => &self.home,
             "bureau" | "desktop" => &self.desktop,
@@ -121,12 +121,11 @@ pub(crate) fn matched_case(path: PathBuf) -> PathBuf {
             matched = given;
             continue;
         }
-        match only_case_match(&matched, &name.to_string_lossy()) {
-            Some(found) => matched.push(found),
-            None => {
-                matched.push(name);
-                break;
-            }
+        if let Some(found) = only_case_match(&matched, &name.to_string_lossy()) {
+            matched.push(found);
+        } else {
+            matched.push(name);
+            break;
         }
     }
     matched.extend(parts);
