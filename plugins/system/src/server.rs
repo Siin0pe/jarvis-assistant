@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn every_tool_shows_an_example() {
         let served: Vec<String> = tools().iter().map(|tool| tool.name.to_string()).collect();
-        let named: Vec<&str> = SystemTool::ALL.iter().map(|tool| tool.name()).collect();
+        let named: Vec<&str> = SystemTool::ALL.iter().map(SystemTool::name).collect();
         assert_eq!(served, named);
         for tool in tools() {
             let description = tool.description.as_deref().unwrap_or_default();
@@ -230,7 +230,7 @@ mod tests {
             .into_iter()
             .map(|tool| tool.name)
             .collect();
-        let served: Vec<&str> = SystemTool::ALL.iter().map(|tool| tool.name()).collect();
+        let served: Vec<&str> = SystemTool::ALL.iter().map(SystemTool::name).collect();
         assert_eq!(declared, served);
     }
 
