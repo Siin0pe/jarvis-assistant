@@ -43,7 +43,7 @@ pub trait ServerProcess: Send + fmt::Debug {
 /// system). Its standard output goes nowhere; llama.cpp writes its log to the
 /// error output, which is read line by line: only the lines that say where the
 /// model sits and how fast it answers reach Jarvis's log
-/// ([`crate::server_log`], ADR-0088), as any other line may hold user
+/// (`server_log`, ADR-0088), as any other line may hold user
 /// content. The last error line is kept for the `down` reason shown in the
 /// HUD, apart from the exit status that the logs get.
 #[derive(Debug, Default)]

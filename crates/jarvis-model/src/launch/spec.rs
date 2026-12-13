@@ -58,7 +58,7 @@ impl LaunchSpec {
     ///   catalogue, for a projector that reads only screen captures;
     /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
     ///   slot of the default four holds a recurrent state of its own;
-    /// - the log's line shape that [`crate::server_log`] reads.
+    /// - the log's line shape that `server_log` reads.
     ///
     /// # Errors
     ///
