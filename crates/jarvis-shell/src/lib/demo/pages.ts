@@ -76,8 +76,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   edges_starting: EdgesDemo,
   edges_down: EdgesDemo,
   edges_indicators: EdgesDemo,
-  // The status bubble and the notices, by the orb and full screen.
-  reduced_bubble: ReducedDemo,
+  // The notices, by the orb and full screen.
   reduced_notices: ReducedDemo,
   notices_fullscreen: ReducedDemo,
   // The base components, in each state.

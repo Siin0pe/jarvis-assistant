@@ -1,5 +1,5 @@
 // The reduced window grows to hold what it shows by the orb: the
-// status bubble, the approval card, the notices; then it shrinks back to
+// approval card, the notices, the menu; then it shrinks back to
 // the orb. Its bottom right corner stays where the shell placed it
 // (`hud_windows.rs`), so the orb does not move. Through Tauri's window API,
 // with exactly the permissions of `capabilities/orb.json` (`outer-position`,

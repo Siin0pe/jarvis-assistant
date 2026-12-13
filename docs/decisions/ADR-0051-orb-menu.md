@@ -35,8 +35,8 @@ is drawn by the orb's page, which already has the one command that reaches the c
    - The HTML menu needs no permission for its keyboard handling (ENF-07); the
      roles, the roving focus, Enter, Escape and the focus back to the orb are the
      page's, and the tests drive them.
-   - The orb's window grows to hold the menu and shrinks back, as it already does
-     for the bubble, the card and the notices (JAR-148, `fit.ts`): the menu sits
+   - The orb's window grows to hold the menu and shrinks back, as it does
+     for the card and the notices (`fit.ts`): the menu sits
      above the orb in `.content`, right-aligned, and the window's bottom right
      corner stays.
 2. **The items are the tray icon's** (JAR-186), and each is a protocol command:

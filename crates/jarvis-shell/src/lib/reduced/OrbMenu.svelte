@@ -104,7 +104,7 @@
 </div>
 
 <style>
-  /* The bubble's dark glass (mockup 02), above the orb; the window grows to
+  /* Dark glass (mockup 02), above the orb; the window grows to
      hold it (`fit.ts`) and shrinks back when it closes. */
   .menu {
     box-sizing: border-box;

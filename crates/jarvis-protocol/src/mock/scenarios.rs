@@ -33,7 +33,7 @@ pub use popups::{
     popup_file_change, popup_mail_template, popup_office_changes, popup_screen_look, popup_sources,
 };
 pub use profiles::profile_switch;
-pub use reduced::{bubble_states, notice_stack};
+pub use reduced::notice_stack;
 pub use shortcuts::shortcuts_unavailable;
 pub use states::{
     core_states, listening, orb_cycle, paused, rest, speaking, telemetry, thinking, tool_turn,
@@ -73,7 +73,6 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("model_down", model_down()),
         ("web_search", web_search()),
         ("indicators", indicators()),
-        ("bubble_states", bubble_states()),
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),
         ("voice_settings", voice_settings()),

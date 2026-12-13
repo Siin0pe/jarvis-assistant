@@ -76,8 +76,7 @@ What each option does per system, from the Tauri 2.13 sources (`tauri-utils` 2.1
   sessions where global shortcuts are off (JAR-108). A layer-shell window would fix both and is out
   of Tauri's reach today.
 - A transparent window takes the clicks on its transparent pixels too: the orb's window is sized to
-  the orb, and the tickets that add the status bubble (JAR-148) and the approval card (JAR-19) grow
-  it while they show.
+  the orb, and the notices and the approval card grow it while they show.
 - The HUD needs no Rust command to switch windows, so the rule of one app command (JAR-138) holds.
 
 ## Sources

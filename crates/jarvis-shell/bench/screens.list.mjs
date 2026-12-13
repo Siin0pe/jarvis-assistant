@@ -521,15 +521,6 @@ export default [
     tickets: ["JAR-195"],
   },
   {
-    name: "reduced-bubble",
-    title: "Bulle de statut « Je t'écoute » à côté de l'orbe (?demo=reduced_bubble)",
-    demo: "reduced_bubble",
-    t: 1300,
-    mockup: { board: "02-mode-reduit.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-148"],
-  },
-  {
     name: "reduced-notices",
     title: "Notices empilées près de l'orbe, la plus ancienne repliée (?demo=reduced_notices)",
     demo: "reduced_notices",
