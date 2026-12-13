@@ -178,7 +178,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 20
     }
   },
   {

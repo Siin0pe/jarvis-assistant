@@ -114,7 +114,7 @@ async fn a_tool_that_never_answers_stops_after_30_s() {
     let timed_out = events
         .iter()
         .find_map(|event| match event {
-            EngineEvent::ToolResult(result) => Some(result.clone()),
+            EngineEvent::ToolResult { result, .. } => Some(result.clone()),
             _ => None,
         })
         .unwrap();

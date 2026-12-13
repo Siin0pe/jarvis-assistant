@@ -78,6 +78,8 @@ pub(crate) fn finished(reason: FinishReason, tool_calls: Vec<RequestedToolCall>)
 pub(crate) enum Behavior {
     /// Returns this content.
     Returns(Vec<ToolContent>),
+    /// Returns this content after running this long.
+    Takes(Duration, Vec<ToolContent>),
     /// Never answers.
     Hangs,
 }
@@ -165,6 +167,15 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
             },
+            Behavior::Takes(duration, content) => {
+                tokio::time::sleep(duration).await;
+                ToolResult {
+                    call_id: call.id.clone(),
+                    content,
+                    outcome: ToolOutcome::Done,
+                    undo: None,
+                }
+            }
             Behavior::Hangs => std::future::pending().await,
         }
     }

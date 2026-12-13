@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TurnView } from "../../stores/hud";
+import type { Event } from "../../protocol/Event";
+import { apply, initialState, type TurnView } from "../../stores/hud";
 import { stateAt } from "../../stores/replayed";
 import { seconds } from "../seconds";
 import { ROWS_SHOWN, activityRows } from "./activity";
@@ -20,6 +21,29 @@ describe("the Activity panel's rows", () => {
       // A failed step shows as one.
       ["Lecture de logs/ci.log", "failed", "0,2 s"],
       ["Lecture de logs/test.log", "running", null],
+    ]);
+  });
+
+  it("show how long each tool ran as the core timed it, none under a tenth of a second", () => {
+    const state = initialState();
+    const call = (id: string) => ({ id, pluginId: "jarvis.files", tool: "files.search", arguments: {}, decision: null, summary: id });
+    const result = (callId: string, durationMs: number | null): Event => ({
+      type: "tool.result",
+      result: { callId, content: [], outcome: "done", undo: null },
+      durationMs,
+    });
+    const events: Event[] = [
+      { type: "turn.started", input: { source: "text", text: "x" } },
+      { type: "tool.call", call: call("long") },
+      result("long", 1_200),
+      { type: "tool.call", call: call("instant") },
+      result("instant", 40),
+    ];
+    // Received together, at one same `tsMs`: the durations still come from the core.
+    events.forEach((event, i) => apply(state, { seq: i + 1, tsMs: 5_000, turnId: "turn-1", event }));
+    expect(brief(activityRows(state.turn))).toEqual([
+      ["long", "done", "1,2 s"],
+      ["instant", "done", null],
     ]);
   });
 

@@ -55,7 +55,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 300
     }
   },
   {
@@ -162,7 +163,8 @@
         ],
         "outcome": "refused",
         "undo": null
-      }
+      },
+      "durationMs": null
     }
   },
   {

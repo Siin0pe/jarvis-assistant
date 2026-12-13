@@ -81,6 +81,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     outcome: ToolOutcome::Done,
                     undo: None,
                 },
+                duration_ms: None,
             },
         )
         .after(

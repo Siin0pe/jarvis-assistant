@@ -29,7 +29,7 @@ function port() {
 function result(turnId: string, text: string, tool = "c1") {
   return {
     type: "jarvis.event",
-    event: { turnId, event: { type: "tool.result", result: { callId: tool, content: [{ type: "text", text }], outcome: "done", undo: null } } },
+    event: { turnId, event: { type: "tool.result", result: { callId: tool, content: [{ type: "text", text }], outcome: "done", undo: null }, durationMs: null } },
   };
 }
 

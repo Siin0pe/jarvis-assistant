@@ -59,7 +59,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 5
     }
   },
   {
@@ -144,7 +145,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 5
     }
   },
   {
@@ -229,7 +231,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 5
     }
   },
   {
@@ -314,7 +317,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 5
     }
   },
   {

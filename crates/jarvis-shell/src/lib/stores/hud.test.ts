@@ -307,7 +307,7 @@ describe("a card's answer", () => {
     apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never" } }));
     return state;
   };
-  const refused = (callId: string) => ({ type: "tool.result" as const, result: { callId, content: [], outcome: "refused" as const, undo: null } });
+  const refused = (callId: string) => ({ type: "tool.result" as const, result: { callId, content: [], outcome: "refused" as const, undo: null }, durationMs: null });
   const outcomes = (state: ReturnType<typeof asked>) => state.turn?.steps.map((s) => s.result?.outcome ?? null);
 
   it("a step is refused only when its tool.result says so, never by guessing", () => {

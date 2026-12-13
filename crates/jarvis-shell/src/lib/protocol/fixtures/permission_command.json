@@ -158,7 +158,8 @@
         ],
         "outcome": "done",
         "undo": null
-      }
+      },
+      "durationMs": 3000
     }
   },
   {

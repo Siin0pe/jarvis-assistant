@@ -63,10 +63,13 @@ export interface ToolStep {
   progress: ToolProgress | null;
   /** Its result, once it ended. */
   result: ToolResult | null;
-  /** `tsMs` of its `tool.call`. */
-  startedAtMs: number | null;
-  /** `tsMs` of its `tool.result`. */
-  endedAtMs: number | null;
+  /**
+   * How long its tool ran, in ms, as its `tool.result` says: timed by the
+   * core around the call, never from the events' `tsMs`, which a call and
+   * its result may share. `null` until it ends, and for a call that never
+   * ran.
+   */
+  durationMs: number | null;
 }
 
 /** The turn shown: the running one, or the last one ended. */

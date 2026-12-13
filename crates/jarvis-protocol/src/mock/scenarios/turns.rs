@@ -143,6 +143,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                         label: "Restaurer brouillon.docx".into(),
                     }),
                 },
+                duration_ms: None,
             },
         )
         .after(

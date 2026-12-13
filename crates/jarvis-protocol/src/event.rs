@@ -128,6 +128,11 @@ pub enum Event {
     ToolResult {
         /// The result.
         result: ToolResult,
+        /// How long the tool ran, in milliseconds, measured by the core
+        /// around the call: the HUD's chronometer, which the events'
+        /// `tsMs` cannot give, since a call and its result may reach the
+        /// bus together. `None` for a call that never ran.
+        duration_ms: Option<u64>,
     },
     /// The plan just announced needs validation: "Je continue ?" is shown
     /// and spoken, and the turn waits for the answer.

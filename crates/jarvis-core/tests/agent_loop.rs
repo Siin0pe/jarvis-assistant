@@ -108,7 +108,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
         .map(|event| match event {
             EngineEvent::ToolUse(_) => "use",
             EngineEvent::ToolRefused(_) => "refused",
-            EngineEvent::ToolResult(_) => "result",
+            EngineEvent::ToolResult { .. } => "result",
             EngineEvent::TextDelta(_) => "text",
             EngineEvent::Done { .. } => "done",
             EngineEvent::ToolProgress { .. } => "progress",
@@ -176,7 +176,7 @@ async fn a_refused_call_does_not_run_and_the_model_is_told() {
     let refused = events
         .iter()
         .find_map(|event| match event {
-            EngineEvent::ToolResult(result) if result.outcome == ToolOutcome::Refused => {
+            EngineEvent::ToolResult { result, .. } if result.outcome == ToolOutcome::Refused => {
                 Some(result.clone())
             }
             _ => None,
@@ -209,7 +209,7 @@ async fn a_call_the_gate_did_not_review_never_runs() {
     let outcomes: Vec<ToolOutcome> = events
         .iter()
         .filter_map(|event| match event {
-            EngineEvent::ToolResult(result) => Some(result.outcome),
+            EngineEvent::ToolResult { result, .. } => Some(result.outcome),
             _ => None,
         })
         .collect();

@@ -57,7 +57,7 @@ describe("coreCenter", () => {
   it("finds a running step past the Activity panel's last rows", async () => {
     const state = await stateAt("tool_turn", 1_500);
     const turn = state.turn!;
-    const planned = (n: number) => ({ ...turn.steps[0], id: `later-${n}`, summary: `étape ${n}`, call: null, startedAtMs: null });
+    const planned = (n: number) => ({ ...turn.steps[0], id: `later-${n}`, summary: `étape ${n}`, call: null, durationMs: null });
     turn.steps.push(...Array.from({ length: 7 }, (_, n) => planned(n)));
     expect(coreCenter(state, "thinking").caption).toBe("Chercher les horaires de la piscine");
   });
