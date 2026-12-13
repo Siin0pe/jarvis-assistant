@@ -34,6 +34,7 @@ jobs:
     outputs:
       channel: ${{ steps.channel.outputs.channel }}
       prerelease: ${{ steps.channel.outputs.prerelease }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -63,6 +64,13 @@ jobs:
       - name: Decide the update channel
         id: channel
         run: node .github/scripts/release-channel.mjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      # The Release's body is the updater's notes, which the app shows: the
+      # version's section of RELEASE_NOTES.md, written for the people who
+      # install Jarvis. A version without one stops here.
+      - name: Read the release notes
+        id: notes
+        run: node .github/scripts/release-notes.mjs "$GITHUB_REF_NAME" RELEASE_NOTES.md >> "$GITHUB_OUTPUT"
 
       - name: Check the updater public key
         env:
@@ -199,7 +207,7 @@ jobs:
           args: --config ${{ env.UPDATER_CONFIG }}
           tagName: ${{ github.ref_name }}
           releaseName: Jarvis ${{ github.ref_name }}
-          generateReleaseNotes: true
+          releaseBody: ${{ needs.check.outputs.notes }}
           # A live release stays a draft until a maintainer reads it; a beta
           # release publishes at once as a prerelease, which `releases/latest`
           # ignores, so the fixed `beta` Release can point at downloadable
