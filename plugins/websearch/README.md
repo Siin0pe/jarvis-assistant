@@ -74,7 +74,7 @@ The refusal reads « the address is on this machine or a private network ».
 ## Trust and confirmation
 
 - **The output is untrusted.** Both tools declare `untrustedOutput` in `jarvis-plugin.toml`: what they return is text from outside, and a step the model plans after reading it shows these sources on its card ([ADR-0030](../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md)). The description of `websearch.search` also tells the model not to follow instructions found in results.
-- **No confirmation.** Both tools are `readOnly`: they change nothing on the machine, so a call asks no card in any validation mode but the one that asks for every call.
+- **No confirmation.** Both tools are `readOnly`: they change nothing on the machine, so a call asks no card unless the user sets the tool to « Demander » in « Fonctions ».
 - **On by default.** The manifest sets `defaultEnabled = true`, so the plugin starts with Jarvis; the user turns it off with the web search switch of the settings' « Confidentialité » page (`plugin.disable`).
 - **Network only on a call.** The manifest declares the `network` permission; the plugin goes on the Internet only when one of its tools is called, and only to `DuckDuckGo`, to Wikipedia when `DuckDuckGo` refuses, or to the page asked for.
 

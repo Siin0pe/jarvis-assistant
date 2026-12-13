@@ -95,8 +95,8 @@ pub struct PlanFacts<'a> {
 #[async_trait]
 pub trait PlanGate: Send + Sync {
     /// Reviews the tool calls of one model answer together, as one plan:
-    /// announces it (`tool.plan`), asks for validation when the user's mode
-    /// wants it (`permission.request`) and waits for the answer. Returns one
+    /// announces it (`tool.plan`), asks for validation when a tool's
+    /// permission wants it (`permission.request`) and waits for the answer. Returns one
     /// [`Reviewed`] per call; the loop matches them by call id and refuses a
     /// call left out. Every tool call goes through here: none runs without it
     /// (spec §6.2). `facts` says what the plan shows besides the calls.
