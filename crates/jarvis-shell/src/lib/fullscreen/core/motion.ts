@@ -1,7 +1,10 @@
 // The central core's motion, as pure functions of time: each frame is
 // computed from the clock the store reads (`HudStore.clock`), so a demo
 // stopped at `&t=` draws the same frame at every run. Values from the
-// mockups (`Main.dc.html`, `Orbe.dc.html`).
+// mockups (`Main.dc.html`, `Orbe.dc.html`). Over that loop the spectrum's
+// outline and the spread of its pulse drift slowly (`drift.ts`), each state
+// at its own strength.
+import { outline, staggerMs, styleAt } from "../../drift";
 import type { CoreMode } from "./mode";
 
 /** Degrees per millisecond of a ring turning once in `seconds`. */
@@ -35,8 +38,10 @@ interface ModeMotion {
   r1: number;
   r2: number;
   sweep: number;
-  /** Period of the spectrum's pulse, in ms; `null` keeps it still. */
-  pulseMs: number | null;
+  /** Period of the spectrum's pulse, in ms. */
+  pulseMs: number;
+  /** Whether the pulse runs round the bars, phase after phase, or every bar breathes at once. */
+  travels: boolean;
   /** The spectrum's opacity, at the low and high of its pulse. */
   opacity: readonly [number, number];
   /** The level the spectrum follows: the microphone, Jarvis's voice or none. */
@@ -44,24 +49,36 @@ interface ModeMotion {
   /** The centre beats. */
   beat: boolean;
   /**
-   * Whether anything moves: then frames are drawn 30 a second (§6.5), at rest
-   * too, where 10 a second made the slow rings step.
+   * How strongly the spectrum's style drifts, 0 to 1: most at rest, where
+   * Jarvis stays longest, least where a voice or a card already moves it.
    */
-  moves: boolean;
+  drift: number;
 }
 
 /** Motion of each state, from the orb's six states (`Orbe.dc.html`). */
 export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   // `.slow`: the arcs at 30 s where the orb turns them in 12 s, the spectrum
   // at 4 s; the sweep once a minute.
-  rest: { r1: 1, r2: 0.4, sweep: 0.1, pulseMs: 4_000, opacity: [0.1, 0.35], level: null, beat: false, moves: true },
-  // `.paused`: nothing moves.
-  paused: { r1: 0, r2: 0, sweep: 0, pulseMs: null, opacity: [0.15, 0.15], level: null, beat: false, moves: false },
-  listening: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "input", beat: false, moves: true },
+  rest: { r1: 1, r2: 0.4, sweep: 0.1, pulseMs: 4_000, travels: true, opacity: [0.1, 0.35], level: null, beat: false, drift: 1 },
+  // A calm of its own, so a pause never reads as a frozen Jarvis: the arcs
+  // and the sweep stop where they were, the graduations turn three times
+  // slower, and the whole spectrum breathes at once, once in 6 s.
+  paused: {
+    r1: 1 / 3,
+    r2: 0,
+    sweep: 0,
+    pulseMs: 6_000,
+    travels: false,
+    opacity: [0.08, 0.25],
+    level: null,
+    beat: false,
+    drift: 0.3,
+  },
+  listening: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: "input", beat: false, drift: 0.5 },
   // `.fast`: the arcs in 2.5 s where the orb turns them in 12 s.
-  thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, opacity: [0.15, 0.5], level: null, beat: false, moves: true },
-  speaking: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "output", beat: true, moves: true },
-  waiting: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: null, beat: false, moves: true },
+  thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, travels: true, opacity: [0.15, 0.5], level: null, beat: false, drift: 0.8 },
+  speaking: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: "output", beat: true, drift: 0.4 },
+  waiting: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: null, beat: false, drift: 0.3 },
 };
 
 /** The spectrum: 72 bars around the centre, their lengths repeating (`Main.dc.html`). */
@@ -82,6 +99,8 @@ const PHASE_DELAY_MS = 110;
 export interface Motion {
   /** Clock time of this frame, in ms. */
   atMs: number;
+  /** The time the pulse and the style read: the clock's, less its jumps. */
+  ms: number;
   /** Ring angles, in degrees. */
   r1: number;
   r2: number;
@@ -90,6 +109,8 @@ export interface Motion {
   speed: { r1: number; r2: number; sweep: number };
   /** The level followed, 0 to 1. */
   level: number;
+  /** The style's drift strength, easing toward the state's own. */
+  drift: number;
 }
 
 /** A frame to draw. */
@@ -101,6 +122,8 @@ export interface Frame {
   opacity: number[];
   /** Each bar's length, in px. */
   length: number[];
+  /** How much the drifting outline stretches each bar's length. */
+  shape: number[];
   /** Scale of the centre. */
   scale: number;
 }
@@ -113,11 +136,13 @@ export function startMotion(mode: CoreMode, atMs: number, level = 0): Motion {
   const m = MODE_MOTION[mode];
   return {
     atMs,
+    ms: atMs,
     r1: (atMs * R1_SPEED * m.r1) % 360,
     r2: (atMs * R2_SPEED * m.r2) % 360,
     sweep: (atMs * SWEEP_SPEED * m.sweep) % 360,
     speed: { r1: m.r1, r2: m.r2, sweep: m.sweep },
     level: m.level === null ? 0 : clamp(level / 100),
+    drift: m.drift,
   };
 }
 
@@ -144,11 +169,13 @@ export function advance(motion: Motion, mode: CoreMode, level: number, atMs: num
   const mean = (a: number, b: number) => (a + b) / 2;
   return {
     atMs: Math.max(atMs, motion.atMs),
+    ms: motion.ms + dt,
     r1: (motion.r1 + dt * R1_SPEED * mean(motion.speed.r1, speed.r1)) % 360,
     r2: (motion.r2 + dt * R2_SPEED * mean(motion.speed.r2, speed.r2)) % 360,
     sweep: (motion.sweep + dt * SWEEP_SPEED * mean(motion.speed.sweep, speed.sweep)) % 360,
     speed,
     level: ease(motion.level, m.level === null ? 0 : clamp(level / 100), dt, LEVEL_EASE_MS),
+    drift: ease(motion.drift, m.drift, dt, SPEED_EASE_MS),
   };
 }
 
@@ -160,11 +187,13 @@ function clamp(x: number): number {
 export function frameOf(motion: Motion, mode: CoreMode): Frame {
   const m = MODE_MOTION[mode];
   const [low, high] = m.opacity;
+  const style = styleAt(motion.ms);
+  // The pulse runs round the bars at the state's period; the style spreads it.
+  const delay = m.travels ? staggerMs(style, PHASE_DELAY_MS, motion.drift) : 0;
   const opacity: number[] = [];
   for (let p = 0; p < BAR_PHASES; p++) {
     // `sp`: low at 0 % and 100 %, high at 50 %, eased in and out.
-    const wave =
-      m.pulseMs === null ? 0 : 0.5 - 0.5 * Math.cos((2 * Math.PI * (motion.atMs - p * PHASE_DELAY_MS)) / m.pulseMs);
+    const wave = 0.5 - 0.5 * Math.cos((2 * Math.PI * (motion.ms - p * delay)) / m.pulseMs);
     opacity.push(round(low + (high - low) * wave));
   }
   const length: number[] = [];
@@ -172,8 +201,17 @@ export function frameOf(motion: Motion, mode: CoreMode): Frame {
     // A followed voice stretches the bars from half to 1.5 times their length.
     length.push(round(m.level === null ? barLength(i) : barLength(i) * (0.5 + motion.level)));
   }
-  const beat = m.beat ? BEAT_SCALE * (0.5 - 0.5 * Math.cos((2 * Math.PI * motion.atMs) / BEAT_PERIOD_MS)) : 0;
-  return { r1: round(motion.r1), r2: round(motion.r2), sweep: round(motion.sweep), opacity, length, scale: round(1 + beat) };
+  const beat = m.beat ? BEAT_SCALE * (0.5 - 0.5 * Math.cos((2 * Math.PI * motion.ms) / BEAT_PERIOD_MS)) : 0;
+  const shape = outline(style, BAR_COUNT, motion.drift).map(round);
+  return {
+    r1: round(motion.r1),
+    r2: round(motion.r2),
+    sweep: round(motion.sweep),
+    opacity,
+    length,
+    shape,
+    scale: round(1 + beat),
+  };
 }
 
 /** The frame drawn without motion (`prefers-reduced-motion`): the mockup's still image. */
@@ -186,6 +224,7 @@ export function stillFrame(mode: CoreMode): Frame {
     sweep: 0,
     opacity: Array.from({ length: BAR_PHASES }, () => value),
     length: Array.from({ length: BAR_COUNT }, (_, i) => barLength(i)),
+    shape: Array.from({ length: BAR_COUNT }, () => 1),
     scale: 1,
   };
 }
@@ -198,7 +237,8 @@ export function sameFrame(a: Frame, b: Frame): boolean {
     a.sweep === b.sweep &&
     a.scale === b.scale &&
     a.opacity.every((o, i) => o === b.opacity[i]) &&
-    a.length.every((l, i) => l === b.length[i])
+    a.length.every((l, i) => l === b.length[i]) &&
+    a.shape.every((s, i) => s === b.shape[i])
   );
 }
 

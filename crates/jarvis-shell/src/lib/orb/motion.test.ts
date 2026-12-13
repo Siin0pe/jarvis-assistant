@@ -6,7 +6,6 @@ import {
   FRAME_MS,
   frameAt,
   MAX_STEP_MS,
-  moves,
   startSpin,
   type OrbInput,
 } from "./motion";
@@ -33,11 +32,17 @@ describe("the orb's frame", () => {
     expect(frameAt(100, input("rest")).arcDeg).toBeCloseTo(-1.2);
   });
 
-  it("stands still when paused", () => {
-    const a = frameAt(1_000, input("paused"));
-    const b = frameAt(7_777, input("paused"));
-    expect(a).toEqual(b);
-    expect(a.pulse.every((p) => p === 1)).toBe(true);
+  it("breathes when paused: the heart and every line together, once in 6 s", () => {
+    const low = frameAt(6_000, input("paused"));
+    const high = frameAt(9_000, input("paused"));
+    expect(new Set(high.pulse).size).toBe(1);
+    expect(low.pulse[0]).toBeCloseTo(0.4);
+    expect(high.pulse[0]).toBeCloseTo(1);
+    expect(low.core).toBeCloseTo(0.21);
+    expect(high.core).toBeCloseTo(0.36);
+    // The arc stays where it was; the ticks turn, three times slower than at rest.
+    expect(high.arcDeg).toBe(low.arcDeg);
+    expect(high.ticksDeg - low.ticksDeg).toBeCloseTo(9);
   });
 
   it("the spectrum follows the microphone while listening, and Jarvis's voice while speaking", () => {
@@ -50,10 +55,34 @@ describe("the orb's frame", () => {
     expect(frameAt(0, input("thinking", { level: 100 })).reach).toBe(1);
   });
 
-  it("only a paused orb, or less motion, stands still: the frame loop stops", () => {
-    expect(moves("paused", false)).toBe(false);
-    expect(moves("rest", true)).toBe(false);
-    expect(moves("rest", false)).toBe(true);
+  it("the spectrum's outline drifts at rest, into another shape minutes later", () => {
+    const now = frameAt(600_000, input("rest")).rays;
+    const later = frameAt(900_000, input("rest")).rays;
+    expect(now).toHaveLength(24);
+    expect(Math.max(...now.map((r, i) => Math.abs(r - later[i])))).toBeGreaterThan(0.03);
+    expect(Math.max(...now.map((r) => Math.abs(r - 1)))).toBeGreaterThan(0.05);
+  });
+
+  it("keeps the mockup's outline with less motion", () => {
+    expect(frameAt(600_000, input("paused", { still: true })).rays.every((r) => r === 1)).toBe(true);
+    expect(frameAt(600_000, input("rest", { still: true })).rays.every((r) => r === 1)).toBe(true);
+  });
+
+  it("drift keeps each state's strengths and pulse range", () => {
+    for (const state of ORB_STATES) {
+      for (let t = 0; t < 3_600_000; t += 97_000) {
+        const f = frameAt(t, input(state));
+        const still = frameAt(t, input(state, { still: true }));
+        expect(f.spectrum).toBe(still.spectrum);
+        // A paused heart breathes around its strength; every other holds it.
+        if (state === "paused") expect(Math.abs(f.core - still.core)).toBeLessThanOrEqual(0.1);
+        else expect(f.core).toBe(still.core);
+        for (const p of f.pulse) {
+          expect(p).toBeGreaterThanOrEqual(0.2 - 1e-9);
+          expect(p).toBeLessThanOrEqual(1);
+        }
+      }
+    }
   });
 
   it("the heart beats only while speaking, up to 1.06", () => {
@@ -115,11 +144,12 @@ describe("the orb's angles from frame to frame", () => {
     );
   });
 
-  it("stay where they were while paused, and the paused frame keeps them", () => {
+  it("keep the arc where it was while paused, and turn the ticks on, slower", () => {
     const spin = advance(startSpin(0, "listening"), 5_000, "listening");
     const paused = advance(spin, 5_100, "paused");
     expect(paused.arcDeg).toBe(spin.arcDeg);
-    expect(frameAt(5_100, input("paused"), paused).ticksDeg).toBe(spin.ticksDeg);
+    expect(frameAt(5_100, input("paused"), paused).arcDeg).toBe(spin.arcDeg);
+    expect(paused.ticksDeg - spin.ticksDeg).toBeCloseTo((100 * 360) / 120_000);
   });
 });
 
@@ -132,6 +162,13 @@ describe("the fade from one state to the next", () => {
     expect(fade(rest, listening, 0).reach).toBeCloseTo(rest.reach);
     expect(fade(rest, listening, 1)).toEqual(listening);
     expect(fade(rest, listening, 7)).toEqual(listening);
+  });
+
+  it("fades the outline too", () => {
+    const from = frameAt(600_000, input("rest"));
+    const to = frameAt(600_000, input("paused"));
+    expect(fade(from, to, 0).rays).toEqual(from.rays);
+    expect(fade(from, to, 1).rays).toEqual(to.rays);
   });
 
   it("passes through every value in between", () => {

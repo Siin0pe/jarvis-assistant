@@ -1,5 +1,5 @@
 // The loop that draws the central core and the orb: 30 frames a second, the
-// most §6.5 allows, in every state that moves, so the slow rings at rest
+// most §6.5 allows, in every state, the pause included, so the slow rings at rest
 // turn smoothly; none while the window is hidden. Each frame reads the
 // store's clock, never a frame timestamp, so a demo stopped at `&t=` draws
 // the same frame.
