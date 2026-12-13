@@ -16,9 +16,14 @@ icon = "book"
 # The user turns it on: it reads course files and writes documents.
 defaultEnabled = false
 permissions = ["files"]
+# The course open in Word is found, and the sheet written changed, with
+# Bureautique's tools: turning Révisions on turns it on (ADR-0091).
+requires = ["jarvis.office"]
 
 [engine]
 mcp = [{ name = "study", bin = "jarvis-study" }]
+# How its tools chain with Bureautique's, read by the model on demand.
+skills = "skills"
 tools = [
   { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
   { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the revision sheet {/path}", fr = "Écrire la fiche {/path}" } },

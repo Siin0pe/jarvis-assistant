@@ -32,6 +32,18 @@ profile: ModelProfileId, } | { "code": "unknown_plugin",
 /**
  * The plugin.
  */
+pluginId: PluginId, } | { "code": "plugin_requirement_missing", 
+/**
+ * The plugin that names it.
+ */
+pluginId: PluginId, 
+/**
+ * The plugin missing.
+ */
+requires: PluginId, } | { "code": "plugin_requirement_cycle", 
+/**
+ * A plugin of the cycle.
+ */
 pluginId: PluginId, } | { "code": "unknown_memory_item", 
 /**
  * The item.

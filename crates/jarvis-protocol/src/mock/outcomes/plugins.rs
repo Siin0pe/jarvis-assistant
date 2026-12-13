@@ -51,6 +51,7 @@ fn plugin(
                 default_enabled: true,
                 permissions,
                 hosts: hosts.iter().map(|&h| h.to_owned()).collect(),
+                requires: Vec::new(),
                 icon: Some(match name {
                     "reminders" => PluginIcon::Bell,
                     "websearch" => PluginIcon::Search,

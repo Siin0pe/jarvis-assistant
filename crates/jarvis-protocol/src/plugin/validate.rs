@@ -17,6 +17,7 @@ use super::manifest::{
 };
 use super::settings::SettingKind;
 use crate::event::EVENT_TYPES;
+use crate::ids::PluginId;
 
 mod syntax;
 
@@ -88,6 +89,7 @@ impl PluginManifest {
         if meta.description.trim().is_empty() {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
         }
+        self.validate_requires()?;
         if !meta.hosts.is_empty() && !meta.permissions.contains(&PluginPermission::Network) {
             return Err(ManifestError::HostsWithoutNetwork(meta.id.to_string()));
         }
@@ -169,6 +171,30 @@ impl PluginManifest {
             self.validate_interface(interface)?;
         }
         self.validate_settings()
+    }
+
+    /// Each plugin it needs is named once, as `jarvis.<name>`, and is not
+    /// itself. A cycle through several plugins is a fact of the set of
+    /// plugins, refused by [`Requirements`](super::Requirements).
+    fn validate_requires(&self) -> Result<(), ManifestError> {
+        let meta = &self.plugin;
+        unique(
+            DuplicateKind::Requirement,
+            meta.requires.iter().map(PluginId::as_str),
+        )?;
+        for required in &meta.requires {
+            if required == &meta.id {
+                return Err(ManifestError::RequiresItself(meta.id.to_string()));
+            }
+            let well_formed = required
+                .as_str()
+                .strip_prefix("jarvis.")
+                .is_some_and(is_slug);
+            if !well_formed || required.as_str() == CORE_PLUGIN {
+                return Err(ManifestError::BadRequirement(required.to_string()));
+            }
+        }
+        Ok(())
     }
 
     /// Nothing calls the turn hooks yet: a plugin must not believe it is

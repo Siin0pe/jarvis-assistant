@@ -24,7 +24,15 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { exeSuffix, manifestNeeds, missingFrom, stagingPlan, withPlugins } from "./plugins-bundle/plan.mjs";
+import {
+  exeSuffix,
+  manifestIdentity,
+  manifestNeeds,
+  missingFrom,
+  stagingPlan,
+  unshippedRequirements,
+  withPlugins,
+} from "./plugins-bundle/plan.mjs";
 import { HELD, SHIPPED } from "./plugins-bundle/shipped.mjs";
 
 export { HELD, SHIPPED };
@@ -35,18 +43,25 @@ export const PLUGINS = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".
 /**
  * The shipped plugins, as their manifests name them. A folder with no
  * manifest fails: the installer would ship a plugin the application refuses.
+ * So does a plugin that requires one not shipped: it could never be turned
+ * on (ADR-0091).
  */
 export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED) {
-  return Promise.all(
+  const plugins = await Promise.all(
     shipped.map(async (folder) => {
       const text = await readFile(join(root, folder, "jarvis-plugin.toml"), "utf8");
       const needs = manifestNeeds(text);
       if (needs.programs.length === 0) {
         throw new Error(`plugins/${folder} names no program to ship`);
       }
-      return { folder, ...needs };
+      return { folder, ...needs, ...manifestIdentity(text) };
     }),
   );
+  const unshipped = unshippedRequirements(plugins);
+  if (unshipped.length > 0) {
+    throw new Error(unshipped.join("\n"));
+  }
+  return plugins;
 }
 
 /** The `cargo build` arguments of the shipped programs: one package each. */

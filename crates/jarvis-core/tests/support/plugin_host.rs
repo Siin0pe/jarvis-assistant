@@ -40,6 +40,7 @@ pub(crate) fn plugin(
                 default_enabled: enabled,
                 permissions,
                 hosts: Vec::new(),
+                requires: Vec::new(),
                 icon: None,
             },
             engine: None,
@@ -60,6 +61,12 @@ pub(crate) fn plugin(
         }),
         enabled,
     }
+}
+
+/// `plugin`, needing the plugins `requires` names.
+pub(crate) fn requiring(mut plugin: BuiltinPlugin, requires: &[&str]) -> BuiltinPlugin {
+    plugin.manifest.plugin.requires = requires.iter().map(|id| PluginId::new(*id)).collect();
+    plugin
 }
 
 pub(crate) struct Setup {

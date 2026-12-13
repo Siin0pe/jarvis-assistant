@@ -112,8 +112,8 @@ pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
     HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo,
     PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
-    RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolPolicy,
-    WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    RadialEntry, RequirementError, Requirements, SettingDecl, SettingKind, SettingValue, Shortcut,
+    THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,

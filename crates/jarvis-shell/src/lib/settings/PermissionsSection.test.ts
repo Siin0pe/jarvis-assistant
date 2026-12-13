@@ -50,6 +50,7 @@ const PLUGIN: PluginInfo = {
       defaultEnabled: true,
       permissions: [],
       hosts: [],
+      requires: [],
     },
     engine: {
       mcp: [],

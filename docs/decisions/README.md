@@ -100,6 +100,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0093](ADR-0093-function-window-contract.md) | A function window calls its plugin's tools and gets one result per call (`call`, `result`, `cancel`); a read the gate would neither announce nor ask runs unseen, outside any turn (`tool.run` answers `tool_answered`), a change is a turn; the HUD sends `changed` when the plugin's data may have changed, by voice included | Proposed |
 | [0094](ADR-0094-name-boosted-and-heard.md) | Nemotron searches a beam with « Jarvis » as hotwords written in its own pieces; the call rule hears the name with another first sound (« Travis ») where a call stands, before a comma or a request | Proposed |
 | [0097](ADR-0097-follow-up-heard-when-it-answers.md) | In the window an answer opened, a transcript is a request only when it answers the conversation: short, said to Jarvis, or taking up the last exchange, and never past 200 characters; a video or a television is ignored, not counted, and the window keeps its end | Proposed |
+| [0091](ADR-0091-plugins-that-need-others.md) | A plugin names the plugins it needs (`[plugin] requires`): turning it on turns them on, turning one off turns it off after « Fonctions » asks, a plugin needed and absent or a cycle is refused, the installer ships them together, and the plugin's tool descriptions and skill give the model the order | Proposed |
 
 ## Template
 

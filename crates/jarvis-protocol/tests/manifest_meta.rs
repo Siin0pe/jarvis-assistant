@@ -1,7 +1,8 @@
 //! `jarvis-plugin.toml`'s `[plugin]` lines the settings show: the
-//! description under the name, the hosts its network access reaches.
+//! description under the name, the hosts its network access reaches, the
+//! plugins it needs.
 
-use jarvis_protocol::{ManifestError, PluginManifest};
+use jarvis_protocol::{DuplicateKind, ManifestError, PluginId, PluginManifest};
 
 /// A manifest with `meta` as the end of its `[plugin]` section.
 fn manifest(meta: &str) -> Result<PluginManifest, ManifestError> {
@@ -64,6 +65,59 @@ fn hosts_are_lowercase_dns_names() {
         assert!(
             matches!(&result, Err(ManifestError::BadHost(host)) if host == bad),
             "{bad:?} gave {result:?}"
+        );
+    }
+}
+
+/// A manifest of `jarvis.websearch` needing the plugins `requires` lists.
+fn requiring(requires: &str) -> Result<PluginManifest, ManifestError> {
+    manifest(&format!("description = \"D\"\nrequires = {requires}"))
+}
+
+#[test]
+fn a_plugin_names_the_plugins_it_needs() {
+    let parsed = requiring("[\"jarvis.office\", \"jarvis.files\"]").unwrap();
+    assert_eq!(
+        parsed.plugin.requires,
+        [
+            PluginId::new("jarvis.office"),
+            PluginId::new("jarvis.files")
+        ]
+    );
+    assert!(
+        manifest("description = \"D\"")
+            .unwrap()
+            .plugin
+            .requires
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_plugin_that_needs_itself_is_refused() {
+    assert!(matches!(
+        requiring("[\"jarvis.websearch\"]"),
+        Err(ManifestError::RequiresItself(id)) if id == "jarvis.websearch"
+    ));
+}
+
+#[test]
+fn a_plugin_needed_twice_is_refused() {
+    assert!(matches!(
+        requiring("[\"jarvis.office\", \"jarvis.office\"]"),
+        Err(ManifestError::Duplicate { kind: DuplicateKind::Requirement, name }) if name == "jarvis.office"
+    ));
+}
+
+#[test]
+fn a_needed_plugin_is_named_by_its_id() {
+    for bad in ["office", "jarvis.", "jarvis.Office", "jarvis.core"] {
+        assert!(
+            matches!(
+                requiring(&format!("[\"{bad}\"]")),
+                Err(ManifestError::BadRequirement(id)) if id == bad
+            ),
+            "{bad}"
         );
     }
 }

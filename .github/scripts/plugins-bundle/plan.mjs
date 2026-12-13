@@ -47,6 +47,63 @@ export function manifestNeeds(text) {
   return { programs, skills: skills[0] ?? null, window };
 }
 
+/**
+ * The `[plugin]` section's `id` and `requires` (the plugins it needs, by
+ * id, ADR-0091), as the manifests write them: each key on one line, `id` a
+ * basic string, `requires` an array of them. `id` is null when the section
+ * names none; a value it cannot read fails rather than being skipped.
+ *
+ * @param {string} text The manifest.
+ * @returns {{ id: string | null, requires: string[] }}
+ */
+export function manifestIdentity(text) {
+  let section = null;
+  let id = null;
+  let requires = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const header = /^\[\[?([^\]]+)\]\]?$/.exec(line);
+    if (header) {
+      section = header[1].trim();
+      continue;
+    }
+    if (section !== "plugin") continue;
+    const key = /^(id|requires)\s*=\s*(.*)$/.exec(line);
+    if (!key) continue;
+    const value = key[2].replace(/\s+#.*$/, "");
+    if (key[1] === "id") {
+      const string = /^"([a-z0-9_.-]+)"$/.exec(value);
+      if (!string) throw new Error(`the manifest's id = ${value} is not a plain string`);
+      id = string[1];
+    } else {
+      const array = /^\[(.*)\]$/.exec(value);
+      const items = array ? array[1].split(",").map((item) => item.trim()).filter((item) => item !== "") : null;
+      const ids = items?.map((item) => /^"([a-z0-9_.-]+)"$/.exec(item)?.[1]);
+      if (!ids || ids.some((one) => one === undefined)) {
+        throw new Error(`the manifest's requires = ${value} is not an array of plain strings on one line`);
+      }
+      requires = ids;
+    }
+  }
+  return { id, requires };
+}
+
+/**
+ * What the shipped `plugins` need and an installer would lack: one line per
+ * plugin a shipped plugin requires that no shipped plugin is.
+ *
+ * @param {Array<{ folder: string, id: string | null, requires: string[] }>} plugins
+ * @returns {string[]}
+ */
+export function unshippedRequirements(plugins) {
+  const shipped = new Set(plugins.map((plugin) => plugin.id));
+  return plugins.flatMap((plugin) =>
+    plugin.requires
+      .filter((required) => !shipped.has(required))
+      .map((required) => `plugins/${plugin.folder} needs ${required}, which is not shipped`),
+  );
+}
+
 /** The suffix of a program on `triple`'s system. */
 export function exeSuffix(triple) {
   return triple.includes("windows") ? ".exe" : "";

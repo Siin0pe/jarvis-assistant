@@ -5,7 +5,10 @@
   // their permission and its own settings. Everything shown of a plugin
   // comes from its manifest and its state. A tool's permission is a rule of
   // `permission.settings`, sent whole with `permission.update` on the core's
-  // revision (ADR-0084): only the user changes it, here (JAR-192).
+  // revision (ADR-0084): only the user changes it, here (JAR-192). The
+  // core turns on what a plugin needs with it, and off what needs a plugin
+  // turned off (ADR-0091): the page says the first, and asks first for the
+  // second.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
@@ -19,7 +22,7 @@
   import Button from "../ui/Button.svelte";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
-  import { filtered, isOn, pluginRefusal } from "./functions";
+  import { alsoOff, alsoOn, filtered, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
@@ -47,6 +50,8 @@
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
   let refusals = $state<Record<PluginId, string>>({});
+  /** The plugin whose switch-off waits for the user: others on need it. */
+  let confirming = $state<PluginId | null>(null);
   /** A permission change is on its way to the core. */
   let busy = $state(false);
   let notice: { text: string; problem: boolean } | null = $state(null);
@@ -95,7 +100,18 @@
     }
   }
 
+  /** A switch moved: turned off at once, unless plugins on need it. */
+  function moved(info: PluginInfo, on: boolean): void {
+    const id = info.manifest.plugin.id;
+    if (!on && alsoOff(info, plugins, onOf).length > 0) {
+      confirming = id;
+      return;
+    }
+    void toggle(id, on);
+  }
+
   async function toggle(pluginId: PluginId, on: boolean): Promise<void> {
+    confirming = null;
     sending[pluginId] = on;
     delete refusals[pluginId];
     let outcome: CommandOutcome | null;
@@ -140,6 +156,7 @@
 
   function choose(id: PluginId): void {
     chosen = id;
+    confirming = null;
     notice = null;
   }
 
@@ -176,12 +193,16 @@
         on={onOf(selected)}
         switching={sending[id] !== undefined}
         refusal={refusals[id] ?? null}
+        alsoOn={alsoOn(selected, plugins, onOf)}
+        neededBy={confirming === id ? alsoOff(selected, plugins, onOf) : null}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
         {notice}
         {send}
-        ontoggle={(on) => void toggle(id, on)}
+        ontoggle={(on) => moved(selected, on)}
+        onconfirmoff={() => void toggle(id, false)}
+        oncanceloff={() => (confirming = null)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
         onretry={() => void loadPermissions()}
