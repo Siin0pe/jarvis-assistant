@@ -58,6 +58,9 @@ struct Inner {
     /// The active profile was chosen by the user, or read from
     /// `config.toml`: its name is written there.
     chosen: AtomicBool,
+    /// Jarvis is not awake yet: until [`ProfileManager::start`], a choice
+    /// is adopted and an installed model starts nothing.
+    asleep: AtomicBool,
     /// Whether a profile's model files are not installed yet, set at
     /// assembly: such a profile is adopted, not started.
     awaiting_install: OnceLock<AwaitingInstall>,
@@ -125,6 +128,7 @@ impl ProfileManager {
                 }),
                 switching: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
+                asleep: AtomicBool::new(false),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
                 catalogue_names: OnceLock::new(),
@@ -132,15 +136,26 @@ impl ProfileManager {
         })
     }
 
-    /// Starts the model server on the active profile (start of Jarvis).
+    /// Starts the model server on the active profile: Jarvis wakes. From
+    /// then on a choice and an installed model start the server.
     ///
     /// # Errors
     ///
     /// The [`ModelError`] of the server; its state is also published as
     /// `model.health`.
     pub async fn start(&self) -> Result<(), ModelError> {
+        self.inner.asleep.store(false, Ordering::Release);
         let profile = self.inner.state.lock().active.clone();
         self.inner.server.start(&profile).await
+    }
+
+    /// Keeps the model server stopped until [`start`](Self::start): the
+    /// first-launch journey runs, and Jarvis is not awake. A
+    /// `profile.select` meanwhile records the choice without a start, and a
+    /// model the installer finishes waits for the start too, so nothing
+    /// loads and no failure is told while the journey downloads the model.
+    pub fn sleep(&self) {
+        self.inner.asleep.store(true, Ordering::Release);
     }
 
     /// Whether the active profile is written in `config.toml`: read from
@@ -222,6 +237,10 @@ impl ProfileManager {
 /// install replaced.
 impl ModelReady for ProfileManager {
     fn ready(&self, model_id: &str, _part: ModelPart, ready: &[String]) {
+        // Asleep, the start of Jarvis loads the model.
+        if self.inner.asleep.load(Ordering::Acquire) {
+            return;
+        }
         let profile = self.inner.state.lock().active.clone();
         let named = [profile.model_id.as_deref(), profile.mmproj_id.as_deref()];
         if !named.contains(&Some(model_id)) {
@@ -324,14 +343,18 @@ impl Profiles for ProfileManager {
                 self.inner.adopt(next.clone()).await?;
             }
             // The active profile does nothing, unless its server gave up:
-            // then choosing it starts the server again.
-            if !matches!(self.inner.server.health().await, ModelHealth::Down { .. }) {
+            // then choosing it starts the server again. Not while Jarvis
+            // sleeps, nor before its model is installed: the start of Jarvis
+            // and the installer start it.
+            if self.inner.held(&next)
+                || !matches!(self.inner.server.health().await, ModelHealth::Down { .. })
+            {
                 return Ok(());
             }
             let inner = Arc::clone(&self.inner);
             return self.spawn_switch(async move { inner.restart(next).await });
         }
-        if self.inner.awaits_install(&next) {
+        if self.inner.held(&next) {
             return self.inner.adopt(next).await;
         }
         let inner = Arc::clone(&self.inner);
@@ -340,15 +363,19 @@ impl Profiles for ProfileManager {
 }
 
 impl Inner {
-    /// Whether `profile`'s model is not installed yet.
-    fn awaits_install(&self, profile: &ModelProfile) -> bool {
-        self.awaiting_install
-            .get()
-            .is_some_and(|awaiting| awaiting(profile))
+    /// Whether choosing `profile` starts no server: Jarvis sleeps, or
+    /// its model is not installed yet.
+    fn held(&self, profile: &ModelProfile) -> bool {
+        self.asleep.load(Ordering::Acquire)
+            || self
+                .awaiting_install
+                .get()
+                .is_some_and(|awaiting| awaiting(profile))
     }
 
     /// Makes `profile` the active one and writes it, without starting a
-    /// server: its model is not installed yet, or it already runs. Recorded
+    /// server: Jarvis sleeps, its model is not installed yet, or it already
+    /// runs. Recorded
     /// before the answer, so a caller that goes on reads it written.
     async fn adopt(&self, profile: ModelProfile) -> Result<(), CommandError> {
         let store = Arc::clone(&self.store);

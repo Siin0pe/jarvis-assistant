@@ -1,7 +1,7 @@
 //! What the installer tells when a language model is ready, and
 //! when the listening models are.
 
-use jarvis_protocol::{ModelInstall, ModelItemStatus, ModelPart};
+use jarvis_protocol::{InstallPhase, ModelInstall, ModelItemStatus, ModelPart};
 
 /// What the installer tells when a language model or a vision projector it
 /// installed is ready: the profile that names it starts its
@@ -24,6 +24,18 @@ pub trait ListeningReady: Send + Sync {
     /// Every listening model is ready, item `n` the last installed. Called
     /// outside the installer's lock, inside the async runtime.
     fn ready(&self);
+}
+
+/// Whether the voice can open whole: the installer read what is installed,
+/// and every listening model and every voice of speech synthesis it lists
+/// is ready.
+pub(super) fn voice_ready(install: &ModelInstall) -> bool {
+    install.phase != InstallPhase::Checking
+        && install
+            .items
+            .iter()
+            .filter(|item| matches!(item.part, ModelPart::Listening | ModelPart::Voice))
+            .all(|item| item.status == ModelItemStatus::Ready)
 }
 
 /// Whether item `n` is a listening model and every listening model is

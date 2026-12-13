@@ -197,6 +197,18 @@ impl Orchestrator {
         self.listen.state()
     }
 
+    /// Jarvis is not awake yet: the first-launch journey runs. The name
+    /// heard is published as `listen.woke`, for the journey's microphone
+    /// step, and opens no conversation until [`awaken`](Self::awaken).
+    pub fn sleep(&self) {
+        self.listen.sleep();
+    }
+
+    /// The journey ended: Jarvis listens to his name again.
+    pub fn awaken(&self) {
+        self.listen.awaken();
+    }
+
     /// The conversation under way (`status`): `None` until its first turn,
     /// and again once `listen.stop` closed it.
     pub fn session_id(&self) -> Option<SessionId> {

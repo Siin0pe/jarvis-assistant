@@ -47,6 +47,9 @@ pub struct Onboarding {
     models: Vec<CatalogueModel>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
     journey: Mutex<Journey>,
+    /// Whether the journey is open, as last published: [`closed`](Onboarding::closed)
+    /// waits on it.
+    open: tokio::sync::watch::Sender<bool>,
     /// One command at a time: a move is validated, written, then applied.
     turn: tokio::sync::Mutex<()>,
 }
@@ -93,6 +96,7 @@ impl Onboarding {
                 relaunched: false,
                 machine: None,
             }),
+            open: tokio::sync::watch::channel(open).0,
             turn: tokio::sync::Mutex::new(()),
         };
         onboarding.publish();
@@ -126,6 +130,17 @@ impl Onboarding {
     pub fn set_host(&self, host: Arc<dyn OnboardingHost>) {
         if self.host.set(host).is_err() {
             tracing::warn!("the journey already has its host");
+        }
+    }
+
+    /// Returns once the journey is closed: at once when `config.toml`
+    /// says it is done, else when `onboarding.finish` ends it. Jarvis wakes
+    /// then. Cancel safe.
+    pub async fn closed(&self) {
+        let mut open = self.open.subscribe();
+        // The sender lives as long as `self`, which this call borrows.
+        if open.wait_for(|open| !*open).await.is_err() {
+            tracing::debug!("the journey's state is gone");
         }
     }
 
@@ -285,12 +300,9 @@ impl Onboarding {
     }
 
     fn publish(&self) {
-        self.bus.publish(
-            None,
-            Event::OnboardingState {
-                state: self.state(),
-            },
-        );
+        let state = self.state();
+        self.open.send_replace(state.open);
+        self.bus.publish(None, Event::OnboardingState { state });
     }
 
     fn facts(&self) -> Facts {

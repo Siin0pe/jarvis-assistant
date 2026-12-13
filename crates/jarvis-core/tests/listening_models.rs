@@ -2,7 +2,8 @@
 //! (ADR-0080): when the last of them goes from downloading to ready, the
 //! installer tells the voice once, so Jarvis hears his name without a
 //! restart; models already installed, or only some of them, tell nothing.
-//! With a store that installs at once.
+//! The voice opens once every listening model and voice is installed. With a
+//! store that installs at once.
 
 #![expect(
     clippy::expect_used,
@@ -133,4 +134,57 @@ async fn the_last_listening_model_installed_alone_tells_the_voice() {
         needed("nemotron", ModelPart::Listening, false),
     ];
     assert_eq!(told(models, &[]).await, 1);
+}
+
+/// Waits up to `patience` for `installer`'s voice models.
+async fn voice_opens(installer: &ModelInstaller, patience: Duration) -> bool {
+    tokio::time::timeout(patience, installer.voice_installed())
+        .await
+        .is_ok()
+}
+
+#[tokio::test]
+async fn the_voice_opens_once_its_models_are_installed_whatever_the_language_model() {
+    // A first launch opens the voice for the journey's voice test and its
+    // microphone step, while the language model still downloads or failed.
+    let installer = ModelInstaller::new(
+        EventBus::new(),
+        Arc::new(InstantStore {
+            needed: vec![
+                needed("silero", ModelPart::Listening, false),
+                needed("voice", ModelPart::Voice, false),
+                needed("language", ModelPart::Language, false),
+            ],
+            failing: &["language"],
+        }),
+    );
+    assert!(!voice_opens(&installer, Duration::from_millis(20)).await);
+
+    installer.start().await;
+
+    assert!(voice_opens(&installer, Duration::from_secs(5)).await);
+}
+
+#[tokio::test]
+async fn a_voice_model_that_failed_keeps_the_voice_closed() {
+    let installer = ModelInstaller::new(
+        EventBus::new(),
+        Arc::new(InstantStore {
+            needed: vec![
+                needed("silero", ModelPart::Listening, true),
+                needed("voice", ModelPart::Voice, false),
+            ],
+            failing: &["voice"],
+        }),
+    );
+    installer.start().await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while installer.state().phase != InstallPhase::Failed {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the installation did not end");
+
+    assert!(!voice_opens(&installer, Duration::from_millis(50)).await);
 }

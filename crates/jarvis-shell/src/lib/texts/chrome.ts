@@ -112,6 +112,7 @@ export const chrome = {
       thinking: "Réfléchit",
       speaking: "Parle",
       waiting: "Attend ta réponse",
+      waking: "S'éveille",
     } satisfies Record<OrbState, string>,
     /** What each state looks like, under the six orbs of the mockup's frame. */
     captions: {
@@ -121,6 +122,7 @@ export const chrome = {
       thinking: "Réfléchit, l'anneau accélère",
       speaking: "Parle, le cœur bat",
       waiting: "Attend ta réponse, passe à l'ambre",
+      waking: "S'éveille, une lumière fait le tour",
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",

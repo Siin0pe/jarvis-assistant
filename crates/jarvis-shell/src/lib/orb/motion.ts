@@ -33,6 +33,7 @@ const ARC_TURN_MS: Record<Exclude<OrbState, "paused">, number> = {
   thinking: 2_500,
   speaking: 12_000,
   waiting: 12_000,
+  waking: 6_000,
 };
 
 /** One pulse of the spectrum's lines (`.sp`): 1.2 s, slower at rest (`.slow .sp`). */
@@ -41,6 +42,17 @@ const pulseMs = (state: OrbState): number => (state === "rest" ? 4_000 : 1_200);
 /** The heart beat while speaking (`.talk`): 1 to 1.06 and back, 0.5 s each way. */
 const BEAT_HALF_MS = 500;
 const BEAT_SCALE = 0.06;
+
+/**
+ * Waking up: a light runs round the spectrum once in 1.6 s, its lines long
+ * at its head and shorter along a third of a turn behind it, while the heart
+ * fills and empties once in 1.8 s.
+ */
+const WAKE_SWEEP_MS = 1_600;
+const WAKE_TAIL = 1 / 3;
+const WAKE_BREATH_HALF_MS = 900;
+/** A line out of the light's tail keeps this share of its length. */
+const WAKE_LOW = 0.25;
 
 /** A spectrum line's delay after the previous one, in a group of 8 (`.sp`). */
 const PULSE_STAGGER_MS = 120;
@@ -53,6 +65,7 @@ export const LOOK: Record<OrbState, { color: string; spectrum: number; core: num
   thinking: { color: "var(--color-accent)", spectrum: 0.5, core: 0.5 },
   speaking: { color: "var(--color-text)", spectrum: 1, core: 0.95 },
   waiting: { color: "var(--color-warning)", spectrum: 1, core: 0.9 },
+  waking: { color: "var(--color-accent)", spectrum: 0.8, core: 0.6 },
 };
 
 /**
@@ -67,6 +80,7 @@ const DRIFT: Record<OrbState, number> = {
   thinking: 0.8,
   speaking: 0.4,
   waiting: 0.3,
+  waking: 0.3,
 };
 
 /**
@@ -150,6 +164,7 @@ export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?:
   if (still) return stillFrame(state);
   const { ticksDeg, arcDeg, ms } = spin ?? startSpin(nowMs, state);
   if (state === "paused") return pausedFrame(ticksDeg, arcDeg, ms);
+  if (state === "waking") return wakingFrame(ticksDeg, arcDeg, ms);
   const period = pulseMs(state);
   const { spectrum, core } = LOOK[state];
   const style = styleAt(ms);
@@ -179,6 +194,28 @@ function pausedFrame(ticksDeg: number, arcDeg: number, ms: number): OrbFrame {
     scale: 1,
     spectrum,
     core: core * (BREATH_CORE[0] + (BREATH_CORE[1] - BREATH_CORE[0]) * breath),
+  };
+}
+
+/** The waking frame: the light running round the spectrum, the heart filling. */
+function wakingFrame(ticksDeg: number, arcDeg: number, ms: number): OrbFrame {
+  const { spectrum, core } = LOOK.waking;
+  const head = fraction(ms, WAKE_SWEEP_MS);
+  const rays = Array.from({ length: SPECTRUM_LINES }, (_, i) => {
+    // How far behind the light the line is, 0 to 1 of a turn.
+    const behind = (((head - i / SPECTRUM_LINES) % 1) + 1) % 1;
+    const lit = Math.max(0, 1 - behind / WAKE_TAIL);
+    return WAKE_LOW + (1 - WAKE_LOW) * ease(lit);
+  });
+  return {
+    ticksDeg,
+    arcDeg,
+    pulse: new Array<number>(PULSE_GROUP).fill(1),
+    reach: 1,
+    rays,
+    scale: 1,
+    spectrum,
+    core: core * (0.5 + 0.5 * ease(bounce(ms, WAKE_BREATH_HALF_MS))),
   };
 }
 

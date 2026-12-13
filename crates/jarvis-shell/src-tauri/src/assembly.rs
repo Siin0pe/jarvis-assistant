@@ -288,8 +288,14 @@ impl Jarvis {
             &models_dir,
             &manifest,
         );
-        // The listening models installed after the voice started (a first
-        // launch): the voice opens its listening then.
+        // During the first-launch journey Jarvis is not awake: no
+        // conversation, no model; `start` wakes him once it is over.
+        if journey.onboarding.state().open {
+            orchestrator.sleep();
+            profiles.sleep();
+        }
+        // The listening models installed after the voice started: the voice
+        // opens its listening then.
         journey
             .installer
             .on_listening_ready(Arc::new(VoiceListening(Arc::clone(&voice))));
@@ -407,11 +413,16 @@ impl Jarvis {
     /// background (`plugin.state`, `models.state`),
     /// relays the model's health and the voice's events to the
     /// orchestrator, then starts the voice and the model on the active
-    /// profile, side by side; returns once both are ready, or failed. The
-    /// states go to the bus meanwhile: `model.health` (`starting`, `ready`,
-    /// `down`), a typed request being refused until the model is ready, and
-    /// one `voice.health`. A voice that fails leaves Jarvis usable from the
+    /// profile; returns once both are ready, or failed. The states go to
+    /// the bus meanwhile: `model.health` (`starting`, `ready`, `down`), a
+    /// typed request being refused until the model is ready, and one
+    /// `voice.health`. A voice that fails leaves Jarvis usable from the
     /// keyboard. Runs inside the async runtime.
+    ///
+    /// While the first-launch journey is open, Jarvis sleeps: the voice
+    /// opens once its models are installed, for the journey's voice test
+    /// and its microphone step, and the model starts and Jarvis listens
+    /// only when the journey ends.
     ///
     /// # Errors
     ///
@@ -434,7 +445,19 @@ impl Jarvis {
         );
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
-        let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
+        let voice = async {
+            tokio::select! {
+                () = self.models.voice_installed() => {}
+                () = self.onboarding.closed() => {}
+            }
+            self.voice.start(&self.settings).await
+        };
+        let model = async {
+            self.onboarding.closed().await;
+            self.orchestrator.awaken();
+            self.profiles.start().await
+        };
+        let (_voice, model) = tokio::join!(voice, model);
         model.context("model server")
     }
 

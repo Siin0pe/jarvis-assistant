@@ -41,6 +41,32 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(idle))).toBe("rest");
   });
 
+  it("waking while the model loads after the journey, never during it nor once it failed", () => {
+    const journey = (open: boolean): Event => ({
+      type: "onboarding.state",
+      state: {
+        steps: [],
+        step: open ? "download" : "ready",
+        open,
+        relaunched: false,
+        machine: null,
+        models: [],
+        profileChosen: true,
+      },
+    });
+    const health = (state: "stopped" | "starting" | "ready"): Event => ({ type: "model.health", health: { state } });
+    expect(orbState(after(journey(true), health("stopped")))).toBe("rest");
+    expect(orbState(after(journey(true), health("starting")))).toBe("rest");
+    expect(orbState(after(journey(false), health("stopped")))).toBe("waking");
+    expect(orbState(after(journey(false), health("starting")))).toBe("waking");
+    expect(orbState(after(journey(false), health("starting"), health("ready")))).toBe("rest");
+    expect(
+      orbState(after(journey(false), { type: "model.health", health: { state: "down", reason: "gave up" } })),
+    ).toBe("rest");
+    // At rest, before the journey's state came, as on a start with the journey over.
+    expect(orbState(after(health("starting"), idle))).toBe("waking");
+  });
+
   it("paused at PAUSED", () => {
     expect(orbState(after(active, paused))).toBe("paused");
   });

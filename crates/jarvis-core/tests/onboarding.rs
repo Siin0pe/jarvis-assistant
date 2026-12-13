@@ -1,7 +1,8 @@
 //! The first-launch journey at the level of its commands
 //! (ADR-0072): a first launch, a launch after a close in the middle, a
-//! journey that is over and never comes back, a relaunch, and a store that
-//! fails. With a fake host and the protocol's in-memory settings store.
+//! journey that is over and never comes back, a relaunch, a store that
+//! fails, and the end that wakes Jarvis. With a fake host and the
+//! protocol's in-memory settings store.
 
 #![expect(
     clippy::unwrap_used,
@@ -344,6 +345,29 @@ async fn the_journey_ends_from_its_last_step_with_the_models_ready_and_writes_do
 
     assert!(!done.open);
     assert_eq!(s.store.onboarding(), Some(OnboardingProgress::Done));
+}
+
+/// Jarvis wakes when the journey closes: at once when it is over, at its
+/// end otherwise.
+#[tokio::test]
+async fn the_journey_is_closed_once_it_ends_or_at_once_when_it_is_over() {
+    let over = setup(Some(OnboardingProgress::Done));
+    tokio::time::timeout(std::time::Duration::from_secs(1), over.journey.closed())
+        .await
+        .expect("a journey that is over is closed");
+
+    let s = setup(Some(OnboardingProgress::Step(Step::Ready)));
+    s.host.models_ready.store(true, Ordering::SeqCst);
+    let open = tokio::time::timeout(std::time::Duration::from_millis(50), s.journey.closed()).await;
+    assert!(open.is_err(), "an open journey is not closed");
+
+    let closed = s.journey.closed();
+    let (finished, ()) = tokio::join!(run(&s.journey, Command::OnboardingFinish), async {
+        tokio::time::timeout(std::time::Duration::from_secs(1), closed)
+            .await
+            .expect("the end of the journey closes it");
+    });
+    assert!(!finished.unwrap().open);
 }
 
 #[tokio::test]

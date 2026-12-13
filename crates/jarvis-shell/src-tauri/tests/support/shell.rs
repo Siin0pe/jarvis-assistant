@@ -41,7 +41,14 @@ fn voice_setting() -> String {
     )
 }
 
+/// [`Setup`] with the first-launch journey done: Jarvis wakes at start.
 pub(crate) fn setup() -> Setup {
+    setup_at("done")
+}
+
+/// [`Setup`] with the first-launch journey where `journey` says
+/// (`config.toml`'s `onboarding`: a step, or `done`).
+pub(crate) fn setup_at(journey: &str) -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let data = DataDir::new(temp.path().join("data"));
     data.create().unwrap();
@@ -49,7 +56,8 @@ pub(crate) fn setup() -> Setup {
     fs::write(
         data.config_file(),
         format!(
-            "[[profiles]]\nname = \"standard\"\nkind = \"standard\"\n\
+            "onboarding = {journey:?}\n\
+             [[profiles]]\nname = \"standard\"\nkind = \"standard\"\n\
              baseUrl = \"http://127.0.0.1:{port}\"\nmodel = \"model.gguf\"\n\
              ctxSize = 4096\nlocal = true\n{}",
             voice_setting()

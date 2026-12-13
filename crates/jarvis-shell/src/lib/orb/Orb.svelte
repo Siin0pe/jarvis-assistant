@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The reduced mode's core: six states drawn from the store, 30
+  // The reduced mode's core: its states drawn from the store, 30
   // frames a second at most, frozen while hidden, still with less motion.
   // Not a control itself: the reduced window wraps it in its button.
   import { untrack } from "svelte";
