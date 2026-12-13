@@ -1,6 +1,5 @@
 //! What the settings' voice commands say back: why one is
-//! refused, in the user's language, the sentence a voice test says, and the
-//! id it speaks under. A leaf, so the orchestrator's methods that use it
+//! refused, in the user's language, and the id a voice test speaks under. A leaf, so the orchestrator's methods that use it
 //! import no command module.
 
 use jarvis_protocol::{CommandError, Lang, TurnId};
@@ -57,14 +56,6 @@ impl Refusal {
     }
 }
 
-/// The sentence a voice test says, in the voice's language.
-pub(super) fn sample(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => "Bonjour, je suis Jarvis. Voici ma voix.",
-        Lang::En => "Hello, I'm Jarvis. This is my voice.",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,12 +98,6 @@ mod tests {
             Refusal::Unreadable.error(Lang::Fr),
             CommandError::VoiceUnavailable { reason } if reason.contains("ne peuvent pas être lues")
         ));
-    }
-
-    #[test]
-    fn the_test_says_one_sentence_in_the_voice_language() {
-        assert_eq!(sample(Lang::Fr), "Bonjour, je suis Jarvis. Voici ma voix.");
-        assert_eq!(sample(Lang::En), "Hello, I'm Jarvis. This is my voice.");
     }
 
     #[test]

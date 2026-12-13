@@ -75,6 +75,18 @@ pub struct VoiceInfo {
     pub installed: bool,
 }
 
+/// The sentence a voice test says, in the voice's language: the core
+/// speaks it with an installed voice (`voice.test`), and the release speaks
+/// it with each voice of `models.lock` into the sample the HUD plays while
+/// that voice is not downloaded (`jarvis-bench samples`).
+#[must_use]
+pub const fn voice_sample(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => "Bonjour, je suis Jarvis. Voici ma voix.",
+        Lang::En => "Hello, I'm Jarvis. This is my voice.",
+    }
+}
+
 /// State of the voice chain (ENF-05).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(

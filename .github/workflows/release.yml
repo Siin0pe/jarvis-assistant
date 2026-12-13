@@ -81,9 +81,18 @@ jobs:
             exit 1
           fi
 
+  # The voices' samples, spoken once for both systems: the HUD plays the
+  # same files on Windows and Linux.
+  voice-samples:
+    name: Voice samples
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/voice-samples.yml
+
   release:
     name: Release (${{ matrix.name }})
-    needs: check
+    needs: [check, voice-samples]
     # The environment makes a maintainer approve the run and holds the secrets.
     environment: release
     runs-on: ${{ matrix.os }}
@@ -148,6 +157,15 @@ jobs:
       # Runtime DLL its bundle carries.
       - name: Prepare sherpa-onnx
         uses: ./.github/actions/sherpa-onnx
+
+      # The voices' samples, built into the HUD: « Écouter un essai » plays
+      # the chosen voice's before its model is downloaded. Vite copies
+      # `public/` into the frontend the installer embeds.
+      - name: Stage the voice samples
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: voice-samples
+          path: crates/jarvis-shell/public/voice-samples
 
       # The updater is turned on at build time only, so a build from a branch
       # never asks for the key: `tauri.conf.json` has neither `pubkey` nor
@@ -236,6 +254,14 @@ jobs:
             console.log(found[0]);
           ')"
           node .github/scripts/plugins-bundle.mjs check "$BUNDLE" "$installer"
+
+      # The frontend the installer embeds holds every voice's sample: a
+      # missing one (none staged included) fails the run.
+      - name: Check that the HUD holds the voice samples
+        run: |
+          for sample in crates/jarvis-shell/public/voice-samples/*.ogg; do
+            cmp "$sample" "crates/jarvis-shell/dist/voice-samples/$(basename "$sample")"
+          done
 
   beta:
     name: Point the beta channel at this prerelease

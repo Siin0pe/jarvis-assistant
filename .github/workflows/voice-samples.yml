@@ -1,0 +1,111 @@
+name: Voice samples
+
+# The samples « Écouter un essai » plays while a voice is not downloaded:
+# the voice test's sentence spoken with each voice of `models.lock` by the
+# voice engine Jarvis speaks with (`jarvis-bench samples`), encoded as Ogg
+# Opus, one `<id>.ogg` per voice. The release calls this workflow and ships
+# the files in the HUD (`crates/jarvis-shell/public/voice-samples/`); a pull
+# request that changes the voices or how they are spoken runs it too, and
+# its artifact is there to listen to. Every voice's license allows sharing
+# speech made with it (`models.lock`, each voice's `license`); no user
+# recording is ever part of it.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - models.lock
+      - vendor/pocket-tts/**
+      - crates/jarvis-bench/src/samples.rs
+      - crates/jarvis-bench/src/samples/**
+      - crates/jarvis-voice/src/tts.rs
+      - crates/jarvis-voice/src/tts/**
+      - .github/workflows/voice-samples.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  samples:
+    name: Voice samples
+    runs-on: ubuntu-latest
+    # Its own group: called by the release, it never waits on the caller's.
+    concurrency:
+      group: voice-samples-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      # Two tools built once for one run: the release profile's speed of
+      # synthesis without its whole-program optimisation, which only makes
+      # the build longer.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      # `jarvis-voice` builds against the ALSA headers (`cpal`).
+      - name: Install Tauri Linux dependencies
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Install the Opus encoder
+        run: sudo apt-get install -y -o Acquire::Retries=3 --no-install-recommends opus-tools
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Prepare sherpa-onnx
+        uses: ./.github/actions/sherpa-onnx
+
+      - name: Build the tools
+        run: cargo build --release --locked -p jarvis-models -p jarvis-bench
+
+      # Each file checked against its size and SHA-256 in `models.lock`.
+      - name: Download the voices
+        run: |
+          mapfile -t voices < <(target/release/jarvis-bench samples --list)
+          if [ "${#voices[@]}" = 0 ]; then
+            echo "::error::models.lock lists no voice"
+            exit 1
+          fi
+          target/release/jarvis-models fetch --dest "$RUNNER_TEMP/models" "${voices[@]}"
+
+      - name: Speak the samples
+        run: target/release/jarvis-bench samples --models "$RUNNER_TEMP/models" --out "$RUNNER_TEMP/wav"
+
+      # Speech at 32 kbit/s: a few kilobytes a sample, clear to the ear.
+      - name: Encode the samples
+        run: |
+          mkdir -p "$RUNNER_TEMP/voice-samples"
+          for wav in "$RUNNER_TEMP"/wav/*.wav; do
+            opusenc --quiet --bitrate 32 "$wav" "$RUNNER_TEMP/voice-samples/$(basename "$wav" .wav).ogg"
+          done
+          cp "$RUNNER_TEMP/wav/NOTICE.txt" "$RUNNER_TEMP/voice-samples/"
+          ls -l "$RUNNER_TEMP/voice-samples"
+
+      - name: Upload the samples
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voice-samples
+          path: ${{ runner.temp }}/voice-samples/
+          if-no-files-found: error

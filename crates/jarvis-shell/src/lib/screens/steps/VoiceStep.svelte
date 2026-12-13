@@ -5,9 +5,10 @@
   // « Écouter un essai » (`voice.test`). The choices are buttons, native and
   // pressed with Enter, Space or a click: an arrow key never sends a change.
   // A voice whose model is not downloaded is shown and cannot be chosen; the
-  // test button says so instead of asking the core for a voice it cannot
-  // speak. The step decides no rule: it sends the existing commands and draws
-  // what the core answers (ADR-0005).
+  // test button plays that voice's sample, shipped in the HUD, instead of
+  // asking the core for a voice it cannot speak yet. The step decides no
+  // rule: it sends the existing commands and draws what the core answers
+  // (ADR-0005).
   import { untrack } from "svelte";
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { CoreSettings } from "../../protocol/CoreSettings";
@@ -15,6 +16,7 @@
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { VoiceInfo } from "../../protocol/VoiceInfo";
   import { refusalText, testRefusalText } from "../../settings/voice";
+  import { playSample as playShippedSample, type PlaySample } from "../../settings/voice-sample";
   import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
@@ -31,6 +33,7 @@
     settings,
     install = null,
     send = coreSend,
+    playSample = playShippedSample,
   }: {
     /** The settings as the core last published them; `null` until the HUD has them. */
     settings: CoreSettings | null;
@@ -38,6 +41,8 @@
     install?: ModelInstall | null;
     /** Sends the step's commands. */
     send?: Send;
+    /** Plays a voice's sample while its model is not downloaded. */
+    playSample?: PlaySample;
   } = $props();
 
   /** The settings this step shows: the core's, and a change it accepted. */
@@ -142,8 +147,9 @@
 
   /**
    * Says a sentence with the voice chosen for the language (`voice.test`).
-   * A voice whose model is not downloaded, or that the core no longer lists,
-   * is never asked of the core: the button says why and nothing is sent.
+   * A voice whose model is not downloaded plays its sample instead, and the
+   * button says it is not downloaded when the HUD has none; a voice the core
+   * no longer lists gets the reason. Neither is asked of the core.
    */
   async function listen(): Promise<void> {
     if (current === null || putting || !canTest) return;
@@ -157,7 +163,8 @@
       return;
     }
     if (!chosen.installed) {
-      tested = texts.journey.voiceStep.notDownloaded(chosen.name);
+      const played = await playSample(chosen.id);
+      tested = played ? null : texts.journey.voiceStep.notDownloaded(chosen.name);
       return;
     }
     try {

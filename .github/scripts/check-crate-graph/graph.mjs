@@ -35,6 +35,7 @@ export const ALLOWED = [
   { from: "jarvis-cli", to: "jarvis-protocol", reason: "the wire types of the local pipe" },
   { from: "jarvis-bench", to: "jarvis-protocol", reason: "the languages and engine types it measures" },
   { from: "jarvis-bench", to: "jarvis-voice", confirm: true, reason: "tool to adapter, to confirm: a development tool that measures the real voice chain" },
+  { from: "jarvis-bench", to: "jarvis-models", confirm: true, reason: "tool to adapter, to confirm: the voices of `models.lock`, each spoken into the sample the release ships" },
   { from: "jarvis-echo", to: "jarvis-protocol", reason: "the test plugin's manifest and notices" },
   { from: "jarvis-reminders", to: "jarvis-protocol", reason: "the plugin's notices and manifest types" },
   { from: "jarvis-files", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },

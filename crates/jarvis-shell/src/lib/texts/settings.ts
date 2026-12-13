@@ -118,6 +118,8 @@ export const settings = {
     /** `voice.test` while Jarvis answers. */
     testBusy: "Jarvis répond encore : teste la voix après sa réponse.",
     testUnreachable: "Jarvis ne répond pas : la voix n'a pas été testée.",
+    /** The voice to test is not downloaded and the HUD has no sample of it. */
+    testNotDownloaded: "Cette voix n'est pas encore téléchargée.",
     microphone: "Micro",
     systemMicrophone: "Micro du système",
     /** A microphone the system uses by default. */

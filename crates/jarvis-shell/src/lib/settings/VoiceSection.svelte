@@ -9,7 +9,8 @@
   // The spoken answers' switch is also changed by voice (« coupe ta voix »): it moves only when the core's value does.
   // The voice of the settings' language is chosen among `voice.list`'s,
   // sent as `settings.update`'s `voices`, and « Tester la voix »
-  // sends `voice.test`: the core says a sentence with it.
+  // sends `voice.test`: the core says a sentence with it. A voice whose model
+  // is not downloaded plays the sample the HUD ships instead.
   import type { Send } from "../bridge/send";
   import type { AudioDevice } from "../protocol/AudioDevice";
   import type { CoreSettings } from "../protocol/CoreSettings";
@@ -22,6 +23,7 @@
   import SettingRow from "../ui/SettingRow.svelte";
   import Switch from "../ui/Switch.svelte";
   import { newest } from "./revision";
+  import { playSample as playShippedSample, type PlaySample } from "./voice-sample";
   import {
     inputDevice,
     microphoneOptions,
@@ -34,7 +36,16 @@
     type VoiceChange,
   } from "./voice";
 
-  let { hud, send }: { hud: HudState; send: Send } = $props();
+  let {
+    hud,
+    send,
+    playSample = playShippedSample,
+  }: {
+    hud: HudState;
+    send: Send;
+    /** Plays a voice's sample while its model is not downloaded. */
+    playSample?: PlaySample;
+  } = $props();
 
   type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
 
@@ -92,6 +103,11 @@
   async function testVoice(): Promise<void> {
     if (shown === null) return;
     tested = null;
+    const chosen = listed?.find((one) => one.id === voice);
+    if (chosen !== undefined && !chosen.installed) {
+      tested = (await playSample(chosen.id)) ? null : texts.voice.testNotDownloaded;
+      return;
+    }
     try {
       const outcome = await send({ type: "voice.test", lang: shown.language });
       tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;

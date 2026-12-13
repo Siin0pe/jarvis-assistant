@@ -13,6 +13,7 @@
 //!     --kws-model <models>/kws-zipformer-gigaspeech-3.3m --out reports
 //! jarvis-bench chain stop --answers crates/jarvis-bench/corpus/tts/answers.jsonl \
 //!     --voice-model <models>/vits-coqui-fr-css10 --out reports
+//! jarvis-bench samples --models <models> --out samples
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
@@ -52,6 +53,9 @@ enum Command {
     /// person's voice, cleaned by the canceller; echo removed, voice kept,
     /// and corpora for `stt` to measure the word error rate.
     Echo(jarvis_bench::echo::run::EchoArgs),
+    /// Voice samples: the voice test's sentence spoken with each voice of
+    /// `models.lock`, one WAV per voice.
+    Samples(jarvis_bench::samples::SamplesArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -68,5 +72,6 @@ fn main() -> anyhow::Result<()> {
         Command::Vad(args) => jarvis_bench::vad::run(&args),
         Command::Chain(args) => jarvis_bench::chain::run(&args),
         Command::Echo(args) => jarvis_bench::echo::run::run(&args),
+        Command::Samples(args) => jarvis_bench::samples::run(&args),
     }
 }

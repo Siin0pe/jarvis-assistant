@@ -299,7 +299,7 @@ The record writes, through `SettingsStore::save_settings`, only the keys that di
 never `revision` nor the shortcuts. A record that fails leaves the settings in use, shows a notice, and the next change writes both. `audio.devices` answers the voice's `input_devices()`, empty while the voice has not started.
 `voice.list` (built) answers the voice's `voices()`: the models of `models.lock` with a `[models.voice]` table, in its order, each with its id (the value of `CoreSettings.voices`), language, the `name` the manifest gives it, and whether it is installed (`Model::is_installed_in`: an archive's folder records its SHA-256, a plain file has its size; no hashing at each listing);
 the voice reads them from its parts, off the async threads, even while it is not started; a folder that cannot be read refuses the list (`voice_unavailable`), never shows the voice as missing.
-`voice.test { lang }` says a short sentence in `lang` (« Bonjour, je suis Jarvis. Voici ma voix. ») with the voice chosen for it, under an id of its own, never a turn's (as « répète »), then ends that id;
+`voice.test { lang }` says a short sentence in `lang` (`jarvis_protocol::voice_sample`, « Bonjour, je suis Jarvis. Voici ma voix. », the sentence of the voices' samples, ADR-0091) with the voice chosen for it, under an id of its own, never a turn's (as « répète »), then ends that id;
 it stops nothing, so it waits behind what the voice is saying;
 it is refused with the reason (`invalid_argument`, « Je n'ai pas fini de répondre. ») while a turn runs, which goes on, the running turn's lock held from that check to the queued sentence so no turn starts between them;
 and said with the voice cut too, since the user asked to hear it.

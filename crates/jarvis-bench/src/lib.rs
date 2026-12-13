@@ -20,6 +20,8 @@
 //!   silence, with a paced microphone and loudspeaker.
 //! - [`echo`]: the echo cancellation bench: Jarvis's voice through
 //!   a simulated room under a person's voice, echo removed and voice kept.
+//! - [`samples`]: the voice test's sentence spoken with each voice of
+//!   `models.lock`, the samples the release ships for the HUD.
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
@@ -72,6 +74,7 @@ pub mod machine;
 pub mod metrics;
 pub mod replay;
 pub mod report;
+pub mod samples;
 pub mod tts;
 pub mod vad;
 pub mod wav;
