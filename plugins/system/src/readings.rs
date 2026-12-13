@@ -85,7 +85,11 @@ pub fn machine() -> String {
             gib(system.available_memory()),
         ),
     ];
-    lines.push(battery::read().map_or_else(|| "Battery: none".to_owned(), ToString::to_string));
+    lines.push(
+        battery::read()
+            .as_ref()
+            .map_or_else(|| "Battery: none".to_owned(), ToString::to_string),
+    );
     lines.join("\n")
 }
 
