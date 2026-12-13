@@ -3,11 +3,6 @@
 //! no model; once it ends, the model starts, then is ready, and a wake opens
 //! the listening.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test code: a failed unwrap is a failed test"
-)]
-
 #[path = "support/fake_llama.rs"]
 mod fake_llama;
 #[path = "support/port.rs"]
