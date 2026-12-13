@@ -37,9 +37,13 @@ impl ModelFiles for Disk {
         fs::File::open(&file)
             .and_then(|open| open.take(len as u64).read_to_end(&mut bytes))
             .map_err(|_unreadable| ModelFileError::Unreadable)?;
+        let size = fs::metadata(&file)
+            .map_err(|_unreadable| ModelFileError::Unreadable)?
+            .len();
         Ok(ModelFileHead {
             canonical: file.to_string_lossy().into_owned(),
             bytes,
+            size,
         })
     }
 }
@@ -288,4 +292,63 @@ async fn without_a_file_reader_a_brought_model_is_refused() {
         "{refused:?}"
     );
     assert_eq!(s.manager.all().len(), 1, "no custom profile was added");
+}
+
+#[tokio::test]
+async fn one_part_of_a_split_model_is_refused_and_a_whole_one_is_not() {
+    let s = manager();
+    for name in [
+        "Qwen3-32B-Q4_K_M-00001-of-00002.gguf",
+        "Qwen3-32B-Q4_K_M-00002-of-00002.gguf",
+        "MODELE-00003-OF-00010.GGUF",
+    ] {
+        let path = file(s.dir.path(), name, b"GGUF\x03\x00\x00\x00");
+        let error = s.manager.add(&text(&path)).await.unwrap_err();
+        assert_eq!(
+            error,
+            CommandError::SplitGguf { path: text(&path) },
+            "{name}"
+        );
+    }
+    assert_eq!(s.store.custom_model(), None);
+    // One part of one is the whole model; a name that only looks alike is
+    // no part.
+    for name in [
+        "seul-00001-of-00001.gguf",
+        "version-2-of-3.gguf",
+        "modele-0001-of-0002.gguf",
+    ] {
+        let path = file(s.dir.path(), name, b"GGUF\x03\x00\x00\x00");
+        assert!(s.manager.add(&text(&path)).await.is_ok(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_file_larger_than_the_card_holds_is_refused_with_both_sizes() {
+    let s = manager();
+    s.manager.limit_brought_model(Some(1));
+    let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
+    bytes.resize(1_024 * 1_024 + 1, 0);
+    let path = file(s.dir.path(), "gros.gguf", &bytes);
+
+    let error = s.manager.add(&text(&path)).await.unwrap_err();
+
+    assert_eq!(
+        error,
+        CommandError::ModelTooLarge {
+            path: text(&path),
+            size_mib: 2,
+            max_mib: 1,
+        }
+    );
+    assert_eq!(s.store.custom_model(), None);
+
+    // At the limit it is taken.
+    bytes.truncate(1_024 * 1_024);
+    let fits = file(s.dir.path(), "juste.gguf", &bytes);
+    assert!(s.manager.add(&text(&fits)).await.is_ok());
+
+    // The card's memory unknown: no size is refused.
+    s.manager.limit_brought_model(None);
+    assert!(s.manager.add(&text(&path)).await.is_ok());
 }

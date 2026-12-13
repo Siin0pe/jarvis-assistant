@@ -101,12 +101,26 @@ export const onboardingTexts = {
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",
+    /**
+     * What the button accepts, under it: one GGUF file of a conversation
+     * model, and the largest the card holds when the core knows it.
+     */
+    bringHint: (max: string | null) =>
+      max === null
+        ? "Un seul fichier .gguf, un modèle de conversation."
+        : `Un seul fichier .gguf, un modèle de conversation, de ${max} au plus pour ta carte.`,
     /** The file picker's title. */
     pickTitle: "Choisis un fichier de modèle (.gguf)",
     /** The file picker's filter. */
     pickFilter: "Fichier de modèle (.gguf)",
     /** The brought model's name before the user picks a file. */
     custom: "Ton modèle",
+    /** The core refused the file: one part of a model in several files. */
+    splitGguf: (file: string) =>
+      `${file} n'est qu'une partie d'un modèle en plusieurs fichiers : choisis un modèle en un seul fichier.`,
+    /** The core refused the file: larger than the card holds. */
+    tooLarge: (file: string, size: string, max: string) =>
+      `${file} fait ${size}, ta carte en prend ${max} au plus : choisis un modèle plus léger.`,
     /** The core refused the file: its header is not a GGUF one. */
     notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */

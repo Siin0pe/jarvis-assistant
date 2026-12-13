@@ -8,7 +8,7 @@ import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import { texts } from "../texts";
-import { volumeText } from "./volume";
+import { mebibytesText, volumeText } from "./volume";
 
 /** One row of the model list. */
 export interface ModelRow {
@@ -100,13 +100,30 @@ export function modelRows(
 }
 
 /**
+ * What « Utiliser ton propre modèle » accepts, under the button: one GGUF
+ * file, and the largest the card holds once the core has read it.
+ */
+export function bringHint(journey: OnboardingState): string {
+  const max = journey.machine?.broughtModelMaxMib ?? null;
+  return texts.journey.modelStep.bringHint(max === null ? null : mebibytesText(max));
+}
+
+/**
  * Why `profile.add` (or `profile.list`) did not work, for the user. A path
- * the core refused as a GGUF names the file alone, never the folder.
+ * the core refused names the file alone, never the folder.
  */
 export function addRefusal(error: CommandError): string {
   switch (error.code) {
     case "not_a_gguf":
       return texts.journey.modelStep.notGguf(fileName(error.path));
+    case "split_gguf":
+      return texts.journey.modelStep.splitGguf(fileName(error.path));
+    case "model_too_large":
+      return texts.journey.modelStep.tooLarge(
+        fileName(error.path),
+        mebibytesText(error.sizeMib, "up"),
+        mebibytesText(error.maxMib),
+      );
     case "invalid_argument":
       return texts.journey.modelStep.unreadable;
     default:

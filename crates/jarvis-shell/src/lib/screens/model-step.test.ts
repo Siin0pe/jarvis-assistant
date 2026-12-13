@@ -9,6 +9,7 @@ import type { OnboardingState } from "../protocol/OnboardingState";
 import { texts } from "../texts";
 import {
   addRefusal,
+  bringHint,
   catalogueRow,
   customProfiles,
   customRow,
@@ -54,6 +55,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
+      broughtModelMaxMib: 15_279,
     },
     models: MODELS,
     profileChosen: false,
@@ -138,11 +140,30 @@ describe("the model step's list", () => {
   it("says a file the core refused as not a GGUF by its name alone", () => {
     const error: CommandError = { code: "not_a_gguf", path: "/home/me/notes.txt" };
     expect(addRefusal(error)).toBe(texts.journey.modelStep.notGguf("notes.txt"));
+    expect(addRefusal({ code: "split_gguf", path: "/home/me/m-00001-of-00002.gguf" })).toBe(
+      texts.journey.modelStep.splitGguf("m-00001-of-00002.gguf"),
+    );
+    expect(
+      addRefusal({ code: "model_too_large", path: "C:\\Modeles\\gros.gguf", sizeMib: 20_480, maxMib: 15_279 }),
+    ).toBe("gros.gguf fait 20 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.");
+    // A file a MiB past the limit never reads as small as it.
+    expect(
+      addRefusal({ code: "model_too_large", path: "/m.gguf", sizeMib: 15_280, maxMib: 15_279 }),
+    ).toBe("m.gguf fait 15 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.");
     expect(addRefusal({ code: "invalid_argument", reason: "no" })).toBe(
       texts.journey.modelStep.unreadable,
     );
     expect(addRefusal({ code: "unavailable", command: "profile.add" })).toBe(
       texts.journey.modelStep.refused,
+    );
+  });
+
+  it("says under the button what file it takes, with the card's largest once read", () => {
+    expect(bringHint(journey())).toBe(
+      "Un seul fichier .gguf, un modèle de conversation, de 14,9 Go au plus pour ta carte.",
+    );
+    expect(bringHint(journey({ machine: null }))).toBe(
+      "Un seul fichier .gguf, un modèle de conversation.",
     );
   });
 });

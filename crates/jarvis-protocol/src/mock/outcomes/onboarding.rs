@@ -45,6 +45,7 @@ pub fn onboarding() -> CommandOutcome {
                 driver_too_old: false,
                 proposed_profile: Some(ModelProfileId::new("16gb")),
                 below_smallest_tier: false,
+                brought_model_max_mib: Some(15_279),
             }),
             models: vec![
                 demo_model(

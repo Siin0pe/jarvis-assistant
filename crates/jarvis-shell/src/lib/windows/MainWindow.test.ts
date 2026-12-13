@@ -79,6 +79,7 @@ function machine(): MachineState {
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
+    broughtModelMaxMib: 15_279,
   };
 }
 describe("MainWindow outside the demo", () => {

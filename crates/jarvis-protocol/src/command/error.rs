@@ -130,6 +130,26 @@ pub enum CommandError {
         /// The file the user chose.
         path: String,
     },
+    /// `profile.add`: the file is one part of a model split in several
+    /// files (`<name>-00001-of-00003.gguf`), and the model server reads a
+    /// model from one file. Nothing was recorded.
+    #[error("one part of a split GGUF model: {path}")]
+    SplitGguf {
+        /// The file the user chose.
+        path: String,
+    },
+    /// `profile.add`: the file is larger than the card holds
+    /// ([`crate::MachineState::brought_model_max_mib`]). Nothing was
+    /// recorded.
+    #[error("the model file is too large for the card: {path}")]
+    ModelTooLarge {
+        /// The file the user chose.
+        path: String,
+        /// The file's size, in MiB.
+        size_mib: u32,
+        /// The largest file the card holds, in MiB.
+        max_mib: u32,
+    },
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
     #[error("the voice cannot do it: {reason}")]
@@ -182,6 +202,8 @@ impl CommandError {
             Self::AutostartFailed => "autostart_failed",
             Self::OnboardingRefused { .. } => "onboarding_refused",
             Self::NotAGguf { .. } => "not_a_gguf",
+            Self::SplitGguf { .. } => "split_gguf",
+            Self::ModelTooLarge { .. } => "model_too_large",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
             Self::ModelUnavailable => "model_unavailable",
             Self::Unavailable { .. } => "unavailable",
@@ -242,6 +264,14 @@ mod tests {
             },
             CommandError::NotAGguf {
                 path: String::new(),
+            },
+            CommandError::SplitGguf {
+                path: String::new(),
+            },
+            CommandError::ModelTooLarge {
+                path: String::new(),
+                size_mib: 20_480,
+                max_mib: 15_279,
             },
             CommandError::VoiceUnavailable {
                 reason: String::new(),

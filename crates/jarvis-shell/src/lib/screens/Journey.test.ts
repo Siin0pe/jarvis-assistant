@@ -55,6 +55,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
+      broughtModelMaxMib: 15_279,
     },
     models: [
       {
@@ -164,6 +165,7 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
+    broughtModelMaxMib: 15_279,
     ...overrides,
   };
 }

@@ -1,7 +1,8 @@
 //! The model file the user brings (`profile.add`), as the core reads
 //! it: a port, so the disk stays in an adapter (« Ports and
 //! adapters »). The core keeps the rules (an absolute path, a GGUF header of
-//! a version llama.cpp reads); the adapter only resolves and reads.
+//! a version llama.cpp reads, one file, a size the card holds); the adapter
+//! only resolves and reads.
 
 use std::fmt;
 
@@ -13,6 +14,8 @@ pub struct ModelFileHead {
     pub canonical: String,
     /// Its first bytes, fewer when the file is shorter.
     pub bytes: Vec<u8>,
+    /// The whole file's size, in bytes.
+    pub size: u64,
 }
 
 /// Why a model file could not be read. The reason is for the user; the
@@ -33,9 +36,9 @@ pub enum ModelFileError {
 /// Reads the model file the user brings. Blocking: an async caller runs it
 /// on the blocking pool.
 pub trait ModelFiles: Send + Sync + fmt::Debug {
-    /// The file at `path`, resolved to its canonical form, and its first
-    /// `len` bytes, fewer when the file is shorter (a short file is no I/O
-    /// failure).
+    /// The file at `path`, resolved to its canonical form, its first `len`
+    /// bytes, fewer when the file is shorter (a short file is no I/O
+    /// failure), and its size.
     ///
     /// # Errors
     ///

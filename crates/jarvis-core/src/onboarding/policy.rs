@@ -136,6 +136,19 @@ pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bo
     }
 }
 
+/// The video memory llama-server's `--fit` leaves free on the card, in MiB
+/// (its default `--fit-target`, ADR-0088).
+pub const FIT_FREE_MIB: u32 = 1_024;
+
+/// The largest GGUF file the user may bring for a card of `vram_mib` of
+/// video memory: the card's memory less what `--fit` leaves free, so the
+/// model's weights all sit on the card. `None` when the memory is unknown
+/// (no card, or a driver that did not give it): no size is then refused.
+#[must_use]
+pub fn brought_model_max_mib(vram_mib: Option<u32>) -> Option<u32> {
+    vram_mib.map(|total| total.saturating_sub(FIT_FREE_MIB))
+}
+
 /// The model fits the card the core found: the catalogue's tier
 /// for it is no larger than the card's memory, or it is the profile the
 /// core proposes. The proposed one always fits: on a card below the
@@ -170,6 +183,7 @@ pub fn machine(card: Option<NvidiaCard>, tiers: &[CatalogueTier]) -> MachineStat
             .is_some_and(driver_too_old),
         proposed_profile: propose_profile(vram_mib, tiers),
         below_smallest_tier: below_smallest_tier(vram_mib, tiers),
+        brought_model_max_mib: brought_model_max_mib(vram_mib),
         card,
     }
 }

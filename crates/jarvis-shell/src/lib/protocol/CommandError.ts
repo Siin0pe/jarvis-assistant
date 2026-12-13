@@ -76,7 +76,23 @@ reason: string, } | { "code": "not_a_gguf",
 /**
  * The file the user chose.
  */
-path: string, } | { "code": "voice_unavailable", 
+path: string, } | { "code": "split_gguf", 
+/**
+ * The file the user chose.
+ */
+path: string, } | { "code": "model_too_large", 
+/**
+ * The file the user chose.
+ */
+path: string, 
+/**
+ * The file's size, in MiB.
+ */
+sizeMib: number, 
+/**
+ * The largest file the card holds, in MiB.
+ */
+maxMib: number, } | { "code": "voice_unavailable", 
 /**
  * Why, for the user.
  */

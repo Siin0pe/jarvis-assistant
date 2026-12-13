@@ -11,7 +11,14 @@
   import type { OnboardingState } from "../../protocol/OnboardingState";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
-  import { addRefusal, customProfiles, initialModelChoice, modelRows, type ModelRow } from "../model-step";
+  import {
+    addRefusal,
+    bringHint,
+    customProfiles,
+    initialModelChoice,
+    modelRows,
+    type ModelRow,
+  } from "../model-step";
   import { pickGguf, type PickFile } from "../pick";
 
   let {
@@ -45,6 +52,7 @@
   let problem = $state<string | null>(null);
 
   const rows = $derived(modelRows(journey, listed ?? []));
+  const hint = $derived(bringHint(journey));
   // The step shows the frame's selection; until the frame has one, the one
   // ADR-0072 prescribes: the recorded choice, else the card's proposal.
   const selected = $derived(choice ?? initialModelChoice(journey, active));
@@ -148,13 +156,19 @@
   {/if}
 
   <div class="bring">
-    <Button aria-disabled={busy} onclick={() => void bring()} data-model-bring="true">
+    <Button
+      aria-disabled={busy}
+      aria-describedby="journey-model-hint"
+      onclick={() => void bring()}
+      data-model-bring="true"
+    >
       {texts.journey.modelStep.bring}
     </Button>
     <div class="live" role="status">
       {#if busy}<p class="note">{texts.journey.modelStep.checking}</p>{/if}
     </div>
   </div>
+  <p class="hint" id="journey-model-hint">{hint}</p>
 
   {#if problem !== null}
     <p class="problem" role="alert">{problem}</p>
@@ -256,6 +270,13 @@
 
   .live {
     min-height: var(--target-min);
+  }
+
+  .hint {
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-list);
+    color: var(--color-text-muted);
   }
 
   .note {
