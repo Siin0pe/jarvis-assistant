@@ -9,8 +9,8 @@
 
 use jarvis_protocol::mock::scenarios;
 use jarvis_protocol::{
-    AnswerPart, Command, DiffLine, Event, MailTemplatePart, PopupError, PopupId, PopupSurface,
-    PopupSurfaceKind, PrivacyNote,
+    AnswerPart, Command, DiffLine, Event, PopupError, PopupId, PopupSurface, PopupSurfaceKind,
+    PrivacyNote,
 };
 use serde_json::json;
 
@@ -42,7 +42,6 @@ fn every_scenario_shows_a_surface_that_passes_its_checks() {
         scenarios::popup_sources(),
         scenarios::popup_screen_look(),
         scenarios::popup_file_change(),
-        scenarios::popup_mail_template(),
         scenarios::popup_office_changes(),
     ];
     let kinds: Vec<_> = all
@@ -59,7 +58,6 @@ fn every_scenario_shows_a_surface_that_passes_its_checks() {
             PopupSurfaceKind::Sources,
             PopupSurfaceKind::ScreenLook,
             PopupSurfaceKind::FileChange,
-            PopupSurfaceKind::MailTemplate,
             PopupSurfaceKind::OfficeChanges,
         ]
     );
@@ -177,20 +175,6 @@ fn a_look_has_an_area_and_a_diff_numbers_from_one() {
         text: String::new(),
     });
     assert!(invalid(&PopupSurface::FileChange(change)).contains("numbers"));
-}
-
-#[test]
-fn a_template_uses_only_its_own_fields() {
-    let PopupSurface::MailTemplate(mut mail) = shown(scenarios::popup_mail_template()) else {
-        unreachable!()
-    };
-    mail.body[0].push(MailTemplatePart::Field {
-        field: "ghost".into(),
-    });
-    assert!(invalid(&PopupSurface::MailTemplate(mail.clone())).contains("ghost"));
-    mail.body[0].pop();
-    mail.fields.push(mail.fields[0].clone());
-    assert!(invalid(&PopupSurface::MailTemplate(mail)).contains("twice"));
 }
 
 #[test]

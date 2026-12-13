@@ -2,19 +2,17 @@
 //! came from a plugin, so it is bounded, and the few places where it becomes
 //! an address or a number are checked here, not trusted to the HUD.
 
-use std::collections::HashSet;
-
 use thiserror::Error;
 
 use super::surface::{PopupSurface, PopupSurfaceKind};
 use super::surfaces::{
-    AnswerPart, DiffLine, FileChangePopup, MailTemplatePart, MailTemplatePopup, OfficeChangesPopup,
-    PopupAction, ScreenLookPopup, SlideRender, SourcesPopup,
+    AnswerPart, DiffLine, FileChangePopup, OfficeChangesPopup, PopupAction, ScreenLookPopup,
+    SlideRender, SourcesPopup,
 };
 
 /// The longest text of one field, in characters.
 const MAX_TEXT: usize = 4_096;
-/// The most paragraphs, parts, sources, changes or fields of a list.
+/// The most paragraphs, parts, sources or changes of a list.
 const MAX_ITEMS: usize = 200;
 /// The most lines of a diff.
 const MAX_LINES: usize = 500;
@@ -80,8 +78,8 @@ fn count(field: &str, length: usize, most: usize) -> Result<(), PopupError> {
 }
 
 impl PopupSurface {
-    /// Checks the data: lists and texts bounded, citations, numbers, template
-    /// fields and addresses consistent.
+    /// Checks the data: lists and texts bounded, citations, numbers and
+    /// addresses consistent.
     ///
     /// # Errors
     ///
@@ -91,7 +89,6 @@ impl PopupSurface {
             Self::Sources(popup) => check_sources(popup),
             Self::ScreenLook(popup) => check_screen(popup),
             Self::FileChange(popup) => check_file(popup),
-            Self::MailTemplate(popup) => check_mail(popup),
             Self::OfficeChanges(popup) => check_office(popup),
         }
     }
@@ -158,32 +155,6 @@ fn check_file(popup: &FileChangePopup) -> Result<(), PopupError> {
             return Err(invalid("line numbers start at 1"));
         }
         text("a line", words)?;
-    }
-    check_actions(&popup.actions)
-}
-
-fn check_mail(popup: &MailTemplatePopup) -> Result<(), PopupError> {
-    text("name", &popup.name)?;
-    text("to", &popup.to)?;
-    count("body", popup.body.len(), MAX_ITEMS)?;
-    count("fields", popup.fields.len(), MAX_ITEMS)?;
-    let mut ids = HashSet::new();
-    for field in &popup.fields {
-        text("field", &field.label)?;
-        text("field", &field.hole)?;
-        text("field", &field.example)?;
-        if !ids.insert(field.id.as_str()) {
-            return Err(invalid(format!("field {} is declared twice", field.id)));
-        }
-    }
-    for part in popup.subject.iter().chain(popup.body.iter().flatten()) {
-        match part {
-            MailTemplatePart::Text { text: words } => text("template", words)?,
-            MailTemplatePart::Field { field } if !ids.contains(field.as_str()) => {
-                return Err(invalid(format!("the text uses an unknown field {field}")));
-            }
-            MailTemplatePart::Field { .. } => {}
-        }
     }
     check_actions(&popup.actions)
 }

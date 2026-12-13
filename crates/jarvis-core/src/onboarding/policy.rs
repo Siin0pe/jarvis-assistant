@@ -106,7 +106,7 @@ fn whole_gib(vram_mib: u32) -> u32 {
 /// The tier the catalogue proposes for a card of `vram_mib` of video memory:
 /// the largest whose card size the memory reaches, so the room the catalogue
 /// left for the desktop stays; of two tiers for one card size, the first of
-/// the catalogue (ADR-0085). The smallest tier when none
+/// the catalogue (ADR-0087). The smallest tier when none
 /// fits or when the memory is unknown (no card, or a driver that did not
 /// give it), so the journey goes on; [`below_smallest_tier`] says the card
 /// is too small.

@@ -8,10 +8,9 @@ use serde_json::json;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PluginId, PopupId};
 use crate::popup::{
-    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
-    MailTemplatePart, MailTemplatePopup, OfficeApp, OfficeChangesPopup, PopupAction,
-    PopupActionRole, PopupSurface, PrivacyNote, ScreenExchange, ScreenLookPopup, SlideRender,
-    SourcesPopup, WebSource,
+    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
+    OfficeChangesPopup, PopupAction, PopupActionRole, PopupSurface, PrivacyNote, ScreenExchange,
+    ScreenLookPopup, SlideRender, SourcesPopup, WebSource,
 };
 
 use super::script::Script;
@@ -194,65 +193,6 @@ pub fn popup_file_change() -> Vec<EventEnvelope> {
         "jarvis.files",
         surface,
         PrivacyNote::KeptUndoable,
-        5_000,
-    )
-}
-
-fn text(value: &str) -> MailTemplatePart {
-    MailTemplatePart::Text { text: value.into() }
-}
-
-fn field(id: &str) -> MailTemplatePart {
-    MailTemplatePart::Field { field: id.into() }
-}
-
-/// `MailTemplate`: the delivery delay template, with two fields to complete.
-#[must_use]
-pub fn popup_mail_template() -> Vec<EventEnvelope> {
-    let surface = PopupSurface::MailTemplate(MailTemplatePopup {
-        name: "Retard de livraison".into(),
-        to: "j.durand@exemple.fr".into(),
-        subject: vec![
-            text("Commande "),
-            field("order"),
-            text(" : nouvelle date de livraison"),
-        ],
-        body: vec![
-            vec![text("Bonjour Monsieur Durand,")],
-            vec![
-                text("Votre commande "),
-                field("order"),
-                text(" prend du retard. La livraison est désormais prévue le "),
-                field("date"),
-                text("."),
-            ],
-            vec![text("Bien cordialement,\nCamille")],
-        ],
-        fields: vec![
-            MailField {
-                id: "order".into(),
-                label: "Numéro de commande".into(),
-                hole: "n° à compléter".into(),
-                example: "Par exemple 4821".into(),
-            },
-            MailField {
-                id: "date".into(),
-                label: "Nouvelle date".into(),
-                hole: "date à compléter".into(),
-                example: "Par exemple 12 décembre".into(),
-            },
-        ],
-        actions: vec![action(
-            PopupActionRole::OpenInMail,
-            "mail.open_draft",
-            json!({ "template": "delay" }),
-        )],
-    });
-    shown_then_closed(
-        "popup-mail",
-        "jarvis.mail",
-        surface,
-        PrivacyNote::NothingSent,
         5_000,
     )
 }

@@ -17,7 +17,7 @@ use jarvis_protocol::{
 pub(super) const ENV_PREFIX: &str = "JARVIS_SETTING_";
 
 /// The name of the environment variable that carries `key`: upper case,
-/// `-` as `_` (`caldav-url` gives `JARVIS_SETTING_CALDAV_URL`). The
+/// `-` as `_` (`api-key` gives `JARVIS_SETTING_API_KEY`). The
 /// manifest allows only `[a-z0-9_-]` in a key.
 #[must_use]
 pub(super) fn env_name(key: &str) -> String {
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn a_key_becomes_an_upper_case_variable_with_underscores() {
-        assert_eq!(env_name("caldav-url"), "JARVIS_SETTING_CALDAV_URL");
+        assert_eq!(env_name("api-key"), "JARVIS_SETTING_API_KEY");
         assert_eq!(env_name("port_2"), "JARVIS_SETTING_PORT_2");
     }
 

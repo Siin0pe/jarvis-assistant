@@ -5,4 +5,4 @@
  * settings' list. The HUD draws each one itself, so a plugin chooses one
  * by name and brings no drawing.
  */
-export type PluginIcon = "bell" | "calendar" | "mail" | "folder" | "document" | "monitor" | "book" | "search" | "pen";
+export type PluginIcon = "bell" | "folder" | "document" | "monitor" | "book" | "search" | "pen";

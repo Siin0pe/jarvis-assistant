@@ -2,6 +2,10 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.6
+
+- Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
+
 ## 0.1.0-beta.5
 
 - Every plugin is installed: Mail, Calendar, Study, Office, Writing and Screen join Files, Reminders and Web search. They start turned off, except Reminders and Web search: turn them on in "Fonctions".

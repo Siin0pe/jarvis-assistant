@@ -5,11 +5,9 @@
 // an undo finished.
 
 import type { FileChangePopup } from "../protocol/FileChangePopup";
-import type { MailTemplatePopup } from "../protocol/MailTemplatePopup";
 import type { OfficeChangesPopup } from "../protocol/OfficeChangesPopup";
 import type { SourcesPopup } from "../protocol/SourcesPopup";
 import type { FileChange, FileChangeStatus } from "./file/change";
-import type { MailTemplate } from "./mail/template";
 import type { OfficeChanges, SlideRendered } from "./office/changes";
 import type { WebAnswer } from "./web/sources";
 
@@ -49,18 +47,6 @@ export function fileStatusOf(popup: FileChangePopup, shownAtMs: number): FileCha
     case "undone":
       return { kind: "undone", atMs: shownAtMs };
   }
-}
-
-/** The e-mail template shown, as one entry of the component's list. */
-export function mailTemplateOf(popup: MailTemplatePopup): MailTemplate {
-  return {
-    id: popup.name,
-    name: popup.name,
-    to: popup.to,
-    subject: popup.subject,
-    body: popup.body,
-    fields: popup.fields,
-  };
 }
 
 /** The changes made in an Office document. */

@@ -6,9 +6,6 @@ import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
 import { UNREACHABLE } from "./shared";
 
-/** Small counts said in words (« Il manque deux informations »), from 0. */
-const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
-
 export const conversation = {
   approval: {
     /** The card's kicker (mockup 02). */
@@ -128,27 +125,6 @@ export const conversation = {
       undone: "Modification annulée.",
       open: "Ouvrir le fichier",
       privacy: PRIVACY.kept_undoable,
-    },
-    /** The e-mail template surface. */
-    mail: {
-      title: "Modèles d'e-mails",
-      list: "Modèles",
-      newTemplate: "Nouveau modèle",
-      preview: "Aperçu",
-      to: "À",
-      subject: "Objet",
-      /** The right column's heading: how much the template still lacks. */
-      missing: (count: number) =>
-        count === 0
-          ? "Tout est complété"
-          : count === 1
-            ? "Il manque une information"
-            : `Il manque ${count < numberWords.length ? numberWords[count] : count} informations`,
-      dictate: "Tu peux aussi les dicter.",
-      open: "Ouvrir dans la messagerie",
-      copy: "Copier le texte",
-      copied: "Texte copié.",
-      copyFailed: "Jarvis n'a pas pu copier le texte.",
     },
     /** The Office surfaces. */
     office: {

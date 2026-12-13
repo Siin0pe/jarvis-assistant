@@ -33,7 +33,6 @@
     { id: "web", label: "Web" },
     { id: "screen", label: "Écran" },
     { id: "files", label: "Fichiers" },
-    { id: "mail", label: "E-mails" },
     { id: "settings", label: "Réglages" },
   ];
 </script>
@@ -125,7 +124,7 @@
   </section>
 
   <section class="board" aria-labelledby="b-history">
-    <h3 id="b-history" class="text-caption">Historique, e-mails et Office</h3>
+    <h3 id="b-history" class="text-caption">Historique et Office</h3>
     <TextField type="search" label="Chercher dans l'historique" placeholder="Chercher dans l'historique" bind:value={search} />
     <TextField label="Numéro de commande" showLabel placeholder="Par exemple 4821" value="48a" error="Un numéro de commande ne contient que des chiffres." />
     <div class="row">

@@ -1,6 +1,6 @@
 # ADR-0086: The agenda plugin reads `.ics` files and a CalDAV calendar, and the server sends the invitations
 
-- Status: Proposed
+- Status: Superseded: the agenda is planned as MCP connections to the services people use (Google Agenda, Outlook); `jarvis.agenda` is not in the repository
 - Date: 2026-12-13
 - Ticket: JAR-31
 

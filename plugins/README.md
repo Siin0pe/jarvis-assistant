@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.agenda`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -13,16 +13,6 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   page, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
   ([its README](websearch/README.md)).
-- `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, gathers a
-  mail's conversation for its summary, keeps the user's sorting rules written
-  as sentences, moves mails into folders by those rules with IMAP `MOVE`, and
-  moves a sort's mails back. It keeps writing templates with fields to fill,
-  writes drafts and sends a mail over SMTP, each mail asked on a card in
-  every validation mode, never « always ». It sends no command that deletes
-  or flags a mail and never moves one into a trash or spam folder; a sort
-  and its undo ask on a card. The account is its settings, the password in the system
-  credential store; its rules and latest sorts are its own file
-  ([ADR-0085](../docs/decisions/ADR-0085-mail-plugin.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers
   reminders in the user's local time zone, rings them as spoken notices with
   « C'est fait » and « Plus tard », and rings the missed ones at start. Its
@@ -45,12 +35,6 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
-- `agenda/`: `jarvis.agenda` reads the local agenda (`.ics` files in its own
-  folder) and the CalDAV calendar of its settings, creates an event, finds
-  free periods, imports a `.ics` file as a copy, and says each event aloud
-  before it starts. An event with attendees goes to the CalDAV server, which
-  sends the invitations, after a card each time; nothing is deleted
-  ([ADR-0086](../docs/decisions/ADR-0086-agenda-plugin.md)).
 
 ## How Jarvis finds a plugin
 

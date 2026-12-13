@@ -179,8 +179,6 @@ pub enum PopupActionRole {
     Undo,
     /// « Ouvrir le fichier ».
     OpenFile,
-    /// « Ouvrir dans la messagerie ».
-    OpenInMail,
     /// « Voir dans Word », Excel or `PowerPoint`.
     OpenInOffice,
 }
@@ -201,57 +199,6 @@ pub struct FileChangePopup {
     /// The lines of the diff.
     pub lines: Vec<DiffLine>,
     /// The buttons: undo and open.
-    pub actions: Vec<PopupAction>,
-}
-
-/// A piece of a template's line: text, or the place of a field to complete.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[ts(export)]
-pub enum MailTemplatePart {
-    /// Plain text.
-    Text {
-        /// The words.
-        text: String,
-    },
-    /// The place of a field, by its id.
-    Field {
-        /// The field's id, among the template's.
-        field: String,
-    },
-}
-
-/// One piece of information a template still needs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct MailField {
-    /// Identifier, unique within the template.
-    pub id: String,
-    /// The field's label.
-    pub label: String,
-    /// What stands in the text until it is filled.
-    pub hole: String,
-    /// The field's placeholder.
-    pub example: String,
-}
-
-/// `MailTemplate`: a template, ready to be completed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct MailTemplatePopup {
-    /// The template's name in the list.
-    pub name: String,
-    /// The recipient.
-    pub to: String,
-    /// The subject.
-    pub subject: Vec<MailTemplatePart>,
-    /// The body, one entry per paragraph.
-    pub body: Vec<Vec<MailTemplatePart>>,
-    /// The fields, in the order they are asked for.
-    pub fields: Vec<MailField>,
-    /// The button that opens the mail in the mail client.
     pub actions: Vec<PopupAction>,
 }
 

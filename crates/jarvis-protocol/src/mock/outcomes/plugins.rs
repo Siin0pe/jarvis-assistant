@@ -55,7 +55,6 @@ fn plugin(
                     "reminders" => PluginIcon::Bell,
                     "websearch" => PluginIcon::Search,
                     "files" => PluginIcon::Folder,
-                    "mailtemplates" => PluginIcon::Mail,
                     _ => PluginIcon::Document,
                 }),
             },
@@ -109,8 +108,8 @@ fn reminders() -> PluginInfo {
 /// `plugin.list`: the built-in plugins, all running.
 #[must_use]
 pub(super) fn plugin_list() -> CommandOutcome {
-    use PermissionReason::{DeleteFile, EditDocument, SendMail, SystemCommand};
-    use PluginPermission::{Files, Mail, Network, Office, Screen, SystemCommands};
+    use PermissionReason::{DeleteFile, EditDocument, SystemCommand};
+    use PluginPermission::{Files, Network, Office, Screen, SystemCommands};
     CommandOutcome::Plugins {
         plugins: vec![
             plugin(
@@ -158,19 +157,6 @@ pub(super) fn plugin_list() -> CommandOutcome {
                     tool("docx.edit", "Modifier un Word", false, Some(EditDocument)),
                 ],
             ),
-            plugin(
-                "mailtemplates",
-                "Modèles d'e-mails",
-                "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
-                vec![Files, Mail],
-                &[],
-                vec![tool(
-                    "mail.send",
-                    "Envoyer un e-mail",
-                    false,
-                    Some(SendMail),
-                )],
-            ),
             reminders(),
         ],
     }
@@ -186,7 +172,7 @@ mod tests {
         let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
             panic!("plugin.list answers plugins");
         };
-        assert_eq!(plugins.len(), 5);
+        assert_eq!(plugins.len(), 4);
         for plugin in plugins {
             plugin.manifest.validate().unwrap();
         }

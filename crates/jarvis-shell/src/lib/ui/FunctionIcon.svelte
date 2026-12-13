@@ -3,9 +3,8 @@
   // drawn here, in the HUD's stroke: 1.5 px lines in the current colour on
   // a 24 px grid, the size of its box. Decorative: the button or the row
   // that holds it carries the function's name.
-  // The drawings are Feather Icons' `bell`, `calendar`, `mail`, `folder`,
-  // `file-text`, `monitor`, `book-open`, `search` and `edit-3` (MIT,
-  // © Cole Bemis).
+  // The drawings are Feather Icons' `bell`, `folder`, `file-text`,
+  // `monitor`, `book-open`, `search` and `edit-3` (MIT, © Cole Bemis).
   import type { PluginIcon } from "../protocol/PluginIcon";
 
   let { icon }: { icon: PluginIcon } = $props();
@@ -15,12 +14,6 @@
   {#if icon === "bell"}
     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
     <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-  {:else if icon === "calendar"}
-    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-    <path d="M16 2v4M8 2v4M3 10h18"></path>
-  {:else if icon === "mail"}
-    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-    <path d="M22 6l-10 7L2 6"></path>
   {:else if icon === "folder"}
     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
   {:else if icon === "document"}

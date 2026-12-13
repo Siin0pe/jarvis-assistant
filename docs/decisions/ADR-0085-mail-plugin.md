@@ -1,6 +1,6 @@
 # ADR-0085: What `jarvis.mail` may do to a mailbox, and how it reaches it
 
-- Status: Proposed
+- Status: Superseded: mail is planned as MCP connections to the services people use (Gmail, Outlook); `jarvis.mail` is not in the repository
 - Date: 2026-12-13
 - Tickets: JAR-29, JAR-30
 

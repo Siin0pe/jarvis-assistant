@@ -14,7 +14,6 @@ import EdgesDemo from "./EdgesDemo.svelte";
 import HistoryDemo from "./HistoryDemo.svelte";
 import JourneyDemo from "./JourneyDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
-import MailDemo from "./MailDemo.svelte";
 import OfficeDemo from "./OfficeDemo.svelte";
 import OnboardingDemo from "./OnboardingDemo.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
@@ -97,8 +96,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   // « Regarder l'écran » and « Fichier modifié », with their content.
   popup_screen: ScreenLookDemo,
   popup_file: FileChangeDemo,
-  // The e-mail template and the Office cards.
-  popup_email: MailDemo,
+  // The Office cards.
   popup_office: OfficeDemo,
   // Resuming and deleting a conversation.
   history_resume: HistoryDemo,

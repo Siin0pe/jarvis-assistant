@@ -1,7 +1,7 @@
 <script lang="ts" module>
   /**
    * Where a popup sits (mockups `Popup*.dc.html`, 1440 × 900):
-   * - `center`: a large modal over the HUD (web search, e-mail template:
+   * - `center`: a large modal over the HUD (web search:
    *   1200 × 732 at 120, 84); the rest of the page is inert meanwhile.
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
