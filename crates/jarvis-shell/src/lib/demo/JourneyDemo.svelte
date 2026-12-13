@@ -84,6 +84,7 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: false,
+          broughtModelMaxMib: null,
         };
       case "small":
         return {
@@ -92,6 +93,7 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: true,
+          broughtModelMaxMib: 2_559,
         };
       case "old":
         return {
@@ -100,6 +102,7 @@
           driverTooOld: true,
           proposedProfile: "16gb",
           belowSmallestTier: false,
+          broughtModelMaxMib: 15_279,
         };
       default:
         return {
@@ -108,6 +111,7 @@
           driverTooOld: false,
           proposedProfile: "16gb",
           belowSmallestTier: false,
+          broughtModelMaxMib: 15_279,
         };
     }
   }

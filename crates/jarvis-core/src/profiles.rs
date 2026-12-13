@@ -64,6 +64,10 @@ struct Inner {
     /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
+    /// The largest file `profile.add` accepts, in MiB, from the card the
+    /// journey read; `None` while it is unknown, and then no size is
+    /// refused.
+    brought_max_mib: Mutex<Option<u32>>,
     /// The model's name of each profile of the catalogue, set at assembly:
     /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
@@ -127,6 +131,7 @@ impl ProfileManager {
                 chosen: AtomicBool::new(chosen),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
+                brought_max_mib: Mutex::new(None),
                 catalogue_names: OnceLock::new(),
             }),
         })
@@ -165,6 +170,13 @@ impl ProfileManager {
         if self.inner.model_files.set(files).is_err() {
             tracing::warn!("the model file reader was given twice: the first one stays");
         }
+    }
+
+    /// Sets the largest GGUF file `profile.add` accepts, in MiB, from the
+    /// card the journey read (`MachineState::brought_model_max_mib`); `None`
+    /// refuses no size.
+    pub fn limit_brought_model(&self, max_mib: Option<u32>) {
+        *self.inner.brought_max_mib.lock() = max_mib;
     }
 
     /// Gives the manager the model's name of each profile of the catalogue
@@ -271,8 +283,9 @@ impl Profiles for ProfileManager {
             });
         };
         let checked = path.to_owned();
+        let max_mib = *self.inner.brought_max_mib.lock();
         let profile =
-            tokio::task::spawn_blocking(move || custom::checked(files.as_ref(), &checked))
+            tokio::task::spawn_blocking(move || custom::checked(files.as_ref(), &checked, max_mib))
                 .await
                 .map_err(|err| {
                     tracing::error!(error = %err, "the model check task failed");

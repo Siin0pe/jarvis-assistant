@@ -420,6 +420,13 @@ impl Jarvis {
         // The card, once: the journey's machine step and the tier it
         // proposes.
         self.onboarding.detect_machine(self.gpu.as_ref()).await;
+        // The card read: the largest model file the user may bring.
+        self.profiles.limit_brought_model(
+            self.onboarding
+                .state()
+                .machine
+                .and_then(|machine| machine.brought_model_max_mib),
+        );
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());

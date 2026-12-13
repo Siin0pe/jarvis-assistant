@@ -19,15 +19,20 @@ impl ModelFiles for DiskModelFiles {
             return Err(ModelFileError::NotAFile);
         }
         let mut bytes = Vec::with_capacity(len);
-        File::open(&file)
-            .and_then(|open| {
-                open.take(u64::try_from(len).unwrap_or(u64::MAX))
-                    .read_to_end(&mut bytes)
+        // The size from the open file, so it is the file whose head is read.
+        let size = File::open(&file)
+            .and_then(|mut open| {
+                let size = open.metadata()?.len();
+                Read::by_ref(&mut open)
+                    .take(u64::try_from(len).unwrap_or(u64::MAX))
+                    .read_to_end(&mut bytes)?;
+                Ok(size)
             })
             .map_err(|_unreadable| ModelFileError::Unreadable)?;
         Ok(ModelFileHead {
             canonical: file.to_string_lossy().into_owned(),
             bytes,
+            size,
         })
     }
 }
@@ -49,6 +54,7 @@ mod tests {
         let detour = dir.path().join("sub").join("..").join("model.gguf");
         let head = DiskModelFiles.head(&detour.to_string_lossy(), 8).unwrap();
         assert_eq!(head.bytes, b"GGUF\x03\x00\x00\x00");
+        assert_eq!(head.size, 17, "the whole file's size");
         let expected = soft_canonicalize(&path).unwrap();
         assert_eq!(head.canonical, expected.to_string_lossy());
     }
@@ -60,6 +66,7 @@ mod tests {
         std::fs::write(&path, b"GG").unwrap();
         let head = DiskModelFiles.head(&path.to_string_lossy(), 8).unwrap();
         assert_eq!(head.bytes, b"GG");
+        assert_eq!(head.size, 2);
     }
 
     #[test]

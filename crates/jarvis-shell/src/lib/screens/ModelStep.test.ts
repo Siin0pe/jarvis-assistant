@@ -58,6 +58,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
+      broughtModelMaxMib: 15_279,
     },
     models: MODELS,
     profileChosen: false,
@@ -228,6 +229,44 @@ describe("the model step", () => {
     expect(find(root, '[role="alert"]').textContent).toBe(
       texts.journey.modelStep.notGguf("notes.txt"),
     );
+  });
+
+  it("says a file too large for the card with both sizes", async () => {
+    const add: CommandOutcome = {
+      status: "rejected",
+      error: { code: "model_too_large", path: "/home/me/Modeles/gros.gguf", sizeMib: 20_480, maxMib: 15_279 },
+    };
+    const { send } = core(add);
+    const root = render(ModelStep, {
+      journey: journey(),
+      choice: null,
+      onchoose: () => {},
+      send,
+      pick: async () => "/home/me/Modeles/gros.gguf",
+    });
+    await settled();
+
+    [...root.querySelectorAll("button")]
+      .find((one) => one.textContent?.trim() === texts.journey.modelStep.bring)
+      ?.click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(
+      "gros.gguf fait 20 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.",
+    );
+  });
+
+  it("shows under the button what file it takes, tied to the button", async () => {
+    const { send } = core();
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send });
+    await settled();
+
+    const hint = find(root, "#journey-model-hint");
+    expect(hint.textContent).toBe(
+      "Un seul fichier .gguf, un modèle de conversation, de 14,9 Go au plus pour ta carte.",
+    );
+    const bring = find(root, "[data-model-bring]");
+    expect(bring.getAttribute("aria-describedby")).toBe("journey-model-hint");
   });
 
   it("says when the profiles cannot be read, and reads them again on demand", async () => {

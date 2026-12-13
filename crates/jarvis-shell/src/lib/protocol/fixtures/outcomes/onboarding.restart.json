@@ -23,7 +23,8 @@
       "driverMinimum": 580,
       "driverTooOld": false,
       "proposedProfile": "16gb",
-      "belowSmallestTier": false
+      "belowSmallestTier": false,
+      "broughtModelMaxMib": 15279
     },
     "models": [
       {
