@@ -245,7 +245,8 @@ mod tests {
     fn a_voice_the_catalog_does_not_list_gives_the_default_voice() {
         let unknown =
             BTreeMap::from([(Lang::Fr, "nope".to_owned()), (Lang::En, "en-a".to_owned())]);
-        let chosen = catalog().choose(&unknown).unwrap();
+        let catalog = catalog();
+        let chosen = catalog.choose(&unknown).unwrap();
         assert_eq!(
             ids(&chosen),
             [(Lang::Fr, "fr-a".to_owned()), (Lang::En, "en-a".to_owned())]
