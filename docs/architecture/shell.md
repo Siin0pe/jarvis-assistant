@@ -6,7 +6,7 @@
 
 Status: **built**: the window, the design tokens, the store and demo mode, the commands' bridge and its typed client `send`, the capture bench `npm run screens` (captures beside the mockups, GIFs stepped on the demo clock), the base components;
 navigation and the two windows, the main window full screen with its central core, its request and answer word by word, keyboard entry, header, function chips, telemetry, Activity and Sources panels;
-the orb and its six states, the status bubble and the notices, the orb's right-click menu, usable from the keyboard;
+the orb and its six states, the notices, the orb's right-click menu, usable from the keyboard;
 the settings (functions and the light theme, model and voice, listening and memory, « Autorisations », « Confidentialité », updates), the history screen;
 the first-launch journey and its steps, the model download;
 the plugin popups' frame and their surfaces (web search, screen look, changed file, e-mail template, Office), drawn from the core's `popup.shown`. Screens: project 03 · Interface HUD.
@@ -178,9 +178,8 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   The footer shows the last `telemetry.tick` in tabular figures, on two lines: the CPU, the GPU and the speed (« Débit », tk/s), each with the curve of its last 60 s, then the graphics memory, the first token and the context;
   « — » for what the core does not know, a hole in a curve for a value or a tick that is missing, hidden by the `showTelemetry` setting. The footer sits 12 px above the bottom, under the longest answer's box.
   The store keeps the ticks of the last minute (`HISTORY_MS`); the curves are SVG paths redrawn every second, with no animation. Demo: `?demo=edges`, `edges_bare`, `edges_starting`, `edges_down`, `edges_indicators`.
-- Status bubble and notices (built): by the orb, a bubble says in a few words what Jarvis does, read from the store (`src/lib/reduced/bubble.ts`): a model downloading, starting, degraded or down (`model.health`) ahead of all, then « Je m'en occupe » (`turn.working`), « En pause » and « Je t'écoute » (`listen.state`);
-  nothing while Jarvis speaks or at rest.
-  The core's notices pile up above it and at the top right of the full screen (`src/lib/notices/`): three at most, the newest nearest the orb, the oldest of them folded to one line, a count of the older ones.
+- Notices (built): the orb stands alone in its window, its animation and colour saying what Jarvis does; a model starting or down shows on the full screen's header.
+  The core's notices pile up above the orb and at the top right of the full screen (`src/lib/notices/`): three at most, the newest nearest the orb, the oldest of them folded to one line, a count of the older ones.
   « Fermer » sends `notice.dismiss` and the notice leaves on the core's `notice.closed`; a plugin's buttons (`tool.run`) are shown on the full screen only, since the orb's window may not run a tool.
   On the full screen too, a downloaded update (`update.state` `ready`) has the newest notice, « Version 0.2.0 prête » with « Redémarrer et installer » (`update.install`); its « Fermer » keeps that version in the webview's storage (`src/lib/notices/update.ts`), so the notice does not come back for it. While the update waits, the header's gear carries a small square in the accent and opens « Mises à jour ».
   Both are `aria-live` regions and take no focus.

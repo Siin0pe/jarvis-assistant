@@ -1,8 +1,7 @@
 // The HUD's chrome: the badges and the model's state, the header's clock and
-// telemetry, the bridge's words, the navigation, the keys, the reduced
-// window's bubble and the core's notices and orb. Part of `texts`.
+// telemetry, the bridge's words, the navigation, the keys, and the core's
+// notices and orb. Part of `texts`.
 
-import type { BubbleKey } from "../reduced/bubble";
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
@@ -84,16 +83,6 @@ export const chrome = {
       Space: "Espace",
     } as Record<string, string>,
   },
-  /** The reduced window's status bubble: what Jarvis is doing. */
-  bubble: {
-    listening: "Je t'écoute",
-    working: "Je m'en occupe",
-    paused: "En pause",
-    modelDownloading: "Je télécharge le modèle",
-    modelStarting: "Le modèle démarre",
-    modelDegraded: "Le modèle répond mal",
-    modelDown: "Le modèle est en panne",
-  } satisfies Record<BubbleKey, string>,
   /** The core's notices, by the orb and on the full screen. */
   notices: {
     /** The live region's name, read by a screen reader. */

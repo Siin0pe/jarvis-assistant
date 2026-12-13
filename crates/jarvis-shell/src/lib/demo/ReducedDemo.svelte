@@ -1,6 +1,6 @@
 <script lang="ts">
-  // `?demo=reduced_bubble|reduced_notices|notices_fullscreen[&t=<ms>]`: the
-  // status bubble and the notices, replayed from a stream of
+  // `?demo=reduced_notices|notices_fullscreen[&t=<ms>]`: the
+  // notices, replayed from a stream of
   // `jarvis-protocol`, by the reduced window on a desktop like mockup 02, or
   // on the full screen. The demo's `send` accepts `notice.dismiss` as the
   // core does; the stream's own `notice.closed` closes the notices. Dev only.
@@ -16,7 +16,6 @@
 
   /** Each page: its stream and the window it is shown in. */
   const pages: Record<string, { fixture: string; fullscreen: boolean }> = {
-    reduced_bubble: { fixture: "bubble_states", fullscreen: false },
     reduced_notices: { fixture: "notice_stack", fullscreen: false },
     notices_fullscreen: { fixture: "notice_stack", fullscreen: true },
   };

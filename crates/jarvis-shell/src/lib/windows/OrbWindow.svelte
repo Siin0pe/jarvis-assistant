@@ -1,9 +1,8 @@
 <script lang="ts">
   // The reduced window: borderless and transparent, it holds the
   // orb; a click on it brings the full screen back: the orb's six states
-  // and the approval card. By the orb, the
-  // status bubble and the core's notices; the window grows to hold
-  // them, then shrinks back to the orb (`fit.ts`).
+  // and the approval card. Above the orb, the core's notices; the window
+  // grows to hold them, then shrinks back to the orb (`fit.ts`).
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu:
   // an HTML menu in this window, for the tray icon's actions
@@ -16,10 +15,8 @@
   import type { Send } from "../bridge/send";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
-  import { bubbleOf } from "../reduced/bubble";
   import OrbMenu from "../reduced/OrbMenu.svelte";
   import { choose, type OrbMenuItem } from "../reduced/orb_menu";
-  import StatusBubble from "../reduced/StatusBubble.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
@@ -50,7 +47,6 @@
   // The orb inside the button's hairline border.
   const ORB_SIZE = 78;
 
-  const bubble = $derived(store === null ? null : bubbleOf(store.state));
   /** The listening state the menu's listening item follows. */
   const listen = $derived(store?.state.listen?.value ?? null);
   let content: HTMLElement | undefined = $state();
@@ -174,27 +170,24 @@
     {#if menuError !== null}
       <p class="menu-error" role="alert">{menuError}</p>
     {/if}
-    <div class="row">
-      <StatusBubble {bubble} />
-      <button
-        type="button"
-        class="orb"
-        bind:this={orbButton}
-        aria-label={texts.nav.openFullscreen}
-        aria-haspopup={send === undefined ? undefined : "menu"}
-        aria-expanded={send === undefined ? undefined : menuOpen}
-        onclick={openFullscreen}
-        {oncontextmenu}
-        onkeydown={onOrbKeydown}
-      >
-        {#if store !== null}
-          <!-- The six states, drawn from the core's events. -->
-          <Orb {store} size={ORB_SIZE} {visible} />
-        {:else}
-          <span class="core" aria-hidden="true"></span>
-        {/if}
-      </button>
-    </div>
+    <button
+      type="button"
+      class="orb"
+      bind:this={orbButton}
+      aria-label={texts.nav.openFullscreen}
+      aria-haspopup={send === undefined ? undefined : "menu"}
+      aria-expanded={send === undefined ? undefined : menuOpen}
+      onclick={openFullscreen}
+      {oncontextmenu}
+      onkeydown={onOrbKeydown}
+    >
+      {#if store !== null}
+        <!-- The six states, drawn from the core's events. -->
+        <Orb {store} size={ORB_SIZE} {visible} />
+      {:else}
+        <span class="core" aria-hidden="true"></span>
+      {/if}
+    </button>
   </div>
 </div>
 
@@ -224,13 +217,6 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: var(--space-12);
-  }
-
-  /* Mockup 02: the bubble 12 px left of the orb, centred on it. */
-  .row {
-    display: flex;
-    align-items: center;
     gap: var(--space-12);
   }
 
