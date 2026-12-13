@@ -10,19 +10,19 @@ Introduction, read by no release.
 
 ## 0.2.0
 
-- Les rappels sonnent aussi au démarrage.
+- Reminders also ring at start.
 
 ## 0.2.0-beta.1
 
-- Première version de test.
-- Deuxième ligne.
+- First test version.
+- Second line.
 `;
 
 test("a version's notes are its section, without the heading or the blank lines around", () => {
-  assert.equal(notesForVersion(FILE, "0.2.0"), "- Les rappels sonnent aussi au démarrage.");
+  assert.equal(notesForVersion(FILE, "0.2.0"), "- Reminders also ring at start.");
   assert.equal(
     notesForVersion(FILE, "0.2.0-beta.1"),
-    "- Première version de test.\n- Deuxième ligne.",
+    "- First test version.\n- Second line.",
   );
 });
 

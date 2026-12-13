@@ -1,5 +1,5 @@
 // The notes of a release come from `RELEASE_NOTES.md`, one section per
-// version, written in French for the people who install Jarvis: the updater
+// version, written in English for the people who install Jarvis: the updater
 // shows them in the app. A tag whose version has no section, or an empty one,
 // stops the release before anything is built. The caller appends the output
 // to the workflow's step outputs as `notes`.
