@@ -71,6 +71,30 @@ fn leaves_gpu_layers_to_llama_server() {
 }
 
 #[test]
+fn runs_the_vision_projector_on_the_processor() {
+    let dir = models();
+    let args = args(&spec(&profile(), dir.path()).unwrap());
+    assert!(args.contains(&"--no-mmproj-offload".to_owned()));
+    assert!(!args.contains(&"--fit-target".to_owned()));
+}
+
+#[test]
+fn serves_one_turn_at_a_time() {
+    let dir = models();
+    let args = args(&spec(&profile(), dir.path()).unwrap());
+    assert!(has_pair(&args, "--parallel", "1"));
+}
+
+#[test]
+fn shapes_the_log_lines_the_filter_reads() {
+    let dir = models();
+    let args = args(&spec(&profile(), dir.path()).unwrap());
+    assert!(args.contains(&"--log-prefix".to_owned()));
+    assert!(args.contains(&"--no-log-timestamps".to_owned()));
+    assert!(has_pair(&args, "--log-colors", "off"));
+}
+
+#[test]
 fn keeps_the_key_out_of_the_command_line_and_debug() {
     let dir = models();
     let spec = spec(&profile(), dir.path()).unwrap();
@@ -162,7 +186,9 @@ fn mmproj_is_optional() {
     let dir = models();
     let mut profile = profile();
     profile.mmproj = None;
-    assert!(!args(&spec(&profile, dir.path()).unwrap()).contains(&"--mmproj".to_owned()));
+    let args = args(&spec(&profile, dir.path()).unwrap());
+    assert!(!args.contains(&"--mmproj".to_owned()));
+    assert!(!args.contains(&"--no-mmproj-offload".to_owned()));
 }
 
 #[test]

@@ -9,6 +9,7 @@ use jarvis_protocol::ModelProfile;
 use super::base_url::{HOST, local_port};
 use super::error::ProfileError;
 use super::paths::{folder, model_file};
+use crate::server_log::LOG_FORMAT_ARGS;
 
 /// One checked launch of `llama-server`: program, arguments and API key.
 ///
@@ -48,7 +49,16 @@ impl LaunchSpec {
     /// Settings from spec §6.3: `--jinja`, the profile's context size, KV cache
     /// `q8_0`, flash attention on. GPU layers are left to llama-server, whose
     /// defaults (`-ngl auto`, `--fit on`) put every layer on the GPU when it
-    /// fits and offload the rest.
+    /// fits, with 1,024 MiB left free, and offload the rest (ADR-0088):
+    ///
+    /// - the vision projector runs on the processor (`--no-mmproj-offload`):
+    ///   on the GPU, llama-server adds its worst case (1,124 MiB for
+    ///   Qwen3.5-9B's) to the memory `--fit` leaves free, which sends layers
+    ///   of the language model to the processor on every card of the
+    ///   catalogue, for a projector that reads only screen captures;
+    /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
+    ///   slot of the default four holds a recurrent state of its own;
+    /// - the log's line shape that [`crate::server_log`] reads.
     ///
     /// # Errors
     ///
@@ -105,7 +115,11 @@ impl LaunchSpec {
             model.into(),
         ];
         if let Some(mmproj) = mmproj {
-            args.extend(["--mmproj".into(), mmproj.into()]);
+            args.extend([
+                "--mmproj".into(),
+                mmproj.into(),
+                "--no-mmproj-offload".into(),
+            ]);
         }
         args.extend(
             [
@@ -118,10 +132,13 @@ impl LaunchSpec {
                 "q8_0",
                 "--flash-attn",
                 "on",
+                "--parallel",
+                "1",
                 "--no-webui",
             ]
             .map(OsString::from),
         );
+        args.extend(LOG_FORMAT_ARGS.map(OsString::from));
         Ok(Self {
             program: program.to_owned(),
             args,

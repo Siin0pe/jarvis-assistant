@@ -17,7 +17,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
 | [0011](ADR-0011-tauri-version-alignment.md) | Tauri crate, CLI, API and plugin version alignment | Accepted |
 | [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted, Linux and macOS folder and secrets in 0014 |
-| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020 |
+| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020; output logged in part by 0088 |
 | [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted, llama-server process state of the port superseded by 0020; macOS out of CI by 0069 |
 | [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018 |
 | [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018 |
@@ -91,6 +91,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`; an `ask` rule shows a card in every mode and covers a whole tool only | Proposed |
 | [0085](ADR-0085-mail-plugin.md) | `jarvis.mail` reads IMAP over implicit TLS, never deletes or flags a mail, moves with IMAP `MOVE` only, refuses a trash or spam destination, and records each sort to move it back; a sort asks on a card (`move_mail`) | Proposed |
 | [0087](ADR-0087-s1-language-models-measured.md) | S1 measured the 4, 8 and 12 GB models over every tool (96 to 98 %), and confirms them; a 16 GB card gets Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS, proposed, beside the 27B, kept | Proposed |
+| [0088](ADR-0088-language-model-whole-on-the-gpu.md) | The language model whole on the GPU: vision projector on the processor, one slot, llama-server's placement and speeds in the log | Proposed |
 
 ## Template
 

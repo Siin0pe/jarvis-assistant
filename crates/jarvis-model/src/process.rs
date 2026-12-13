@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use jarvis_process::{Child, Pipes, Program};
 
 use crate::launch::{API_KEY_ENV, LaunchSpec};
+use crate::server_log;
 
 pub use jarvis_process::ProcessExit;
 
@@ -39,11 +40,12 @@ pub trait ServerProcess: Send + fmt::Debug {
 
 /// Starts the real `llama-server` as a child process that dies with Jarvis,
 /// with every process it starts ([`jarvis_process`], which says how on each
-/// system). Its output goes nowhere and its error output is read and
-/// thrown away, never logged (ADR-0013):
-/// until the S1 spike shows llama-server never prints prompts, its
-/// output may hold user content. The last error line is kept for the `down`
-/// reason shown in the HUD, apart from the exit status that the logs get.
+/// system). Its standard output goes nowhere; llama.cpp writes its log to the
+/// error output, which is read line by line: only the lines that say where the
+/// model sits and how fast it answers reach Jarvis's log
+/// ([`crate::server_log`], ADR-0088), as any other line may hold user
+/// content. The last error line is kept for the `down` reason shown in the
+/// HUD, apart from the exit status that the logs get.
 #[derive(Debug, Default)]
 pub struct SystemLauncher;
 
@@ -55,7 +57,9 @@ impl Launcher for SystemLauncher {
             args: spec.args.clone(),
             env: vec![(API_KEY_ENV.into(), spec.api_key.clone().into())],
         };
-        Ok(Box::new(Child::spawn(program, Pipes::Drained).await?))
+        Ok(Box::new(
+            Child::spawn_reporting(program, Pipes::Drained, server_log::report).await?,
+        ))
     }
 }
 
