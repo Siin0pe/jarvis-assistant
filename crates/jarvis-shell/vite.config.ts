@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import process from "node:process";
-import { pluginWindows } from "./plugin-windows.dev";
+import { pluginWindows } from "./plugin-windows.dev.ts";
 
 const host = process.env.TAURI_DEV_HOST;
 

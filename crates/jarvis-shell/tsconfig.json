@@ -8,6 +8,7 @@
     "types": ["svelte"],
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "allowJs": true,
