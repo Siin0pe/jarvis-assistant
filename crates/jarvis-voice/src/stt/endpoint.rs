@@ -26,7 +26,6 @@ use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;
 
 use self::state::{Limits, Utterance};
-use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery};
@@ -147,7 +146,9 @@ enum Ending {
 pub struct Endpointer<E> {
     engine: E,
     limits: Limits,
-    language: LanguageGuess,
+    /// The user's language setting: the engine transcribes in it, and
+    /// every `voice.final` carries it.
+    lang: Lang,
     utterance: Utterance,
     /// Whether the next block opens a new stream: at the start and after a
     /// [`reset`](Endpointer::reset).
@@ -167,28 +168,32 @@ impl<E> std::fmt::Debug for Endpointer<E> {
 }
 
 impl<E: SttEngine> Endpointer<E> {
-    /// An endpointer feeding `engine`. `fallback` is the language given to
-    /// a text that tells none: the user's language setting.
+    /// An endpointer feeding `engine`, which transcribes in `lang`, the
+    /// user's language setting.
     ///
     /// # Errors
     ///
     /// [`SttError::InvalidSettings`] when a silence is zero or
     /// `max_utterance` is not longer than `end_silence`.
-    pub fn new(engine: E, settings: &EndpointSettings, fallback: Lang) -> Result<Self, SttError> {
+    pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Result<Self, SttError> {
+        let limits = settings.in_samples()?;
+        engine.set_language(lang);
         Ok(Self {
             engine,
-            limits: settings.in_samples()?,
-            language: LanguageGuess::new(fallback),
+            limits,
+            lang,
             utterance: Utterance::default(),
             fresh: true,
             answers: None,
         })
     }
 
-    /// The user's language changed (`CoreSettings::language`): given to a
-    /// transcript that does not tell its own, and to a short answer.
-    pub const fn set_language(&mut self, lang: Lang) {
-        self.language.set_fallback(lang);
+    /// The user's language setting (`CoreSettings::language`) changed: the
+    /// engine transcribes in it, short answers included, and the next
+    /// `voice.final` carries it.
+    pub fn set_language(&mut self, lang: Lang) {
+        self.lang = lang;
+        self.engine.set_language(lang);
     }
 
     /// Recovers short answers said alone while the voice is as `voice`
@@ -324,7 +329,7 @@ impl<E: SttEngine> Endpointer<E> {
                 // One chunk in this block, as the stream's would be, or
                 // more while Jarvis speaks.
                 let pieces = answers.pieces_at_start();
-                answers.start(&mut self.engine, speech, self.language.fallback());
+                answers.start(&mut self.engine, speech, self.lang);
                 for _ in 0..pieces {
                     if let Some(given) = self.step_recovery(block) {
                         return given;
@@ -346,7 +351,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// and its text is kept.
     fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {
         let answers = self.answers.as_mut()?;
-        let lang = self.language.fallback();
+        let lang = self.lang;
         let (word, end) = match answers.step(&mut self.engine, lang) {
             Ok(None) => return None,
             Ok(Some(_)) if self.utterance.has_text() => return None,
@@ -460,11 +465,9 @@ impl<E: SttEngine> Endpointer<E> {
         for transcript in flushed {
             utterance.take(transcript, block.end);
         }
-        let text = utterance.text();
-        let lang = utterance.lang.unwrap_or_else(|| self.language.of(&text));
         Ok(VoiceEvent::Final {
-            text,
-            lang,
+            text: utterance.text(),
+            lang: self.lang,
             speech_end_ms: ms_at(end, block),
         })
     }

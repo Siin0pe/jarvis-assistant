@@ -136,7 +136,9 @@ pub struct TransducerSettings {
     /// replay `replay_without_text`.
     pub silence_without_text: Duration,
     /// Language to transcribe, for a model that takes one (Nemotron); `None`
-    /// lets the model detect it.
+    /// lets the model detect it. Jarvis gives the user's language setting
+    /// ([`SttEngine::set_language`](super::SttEngine::set_language)); the
+    /// bench compares both.
     pub lang: Option<Lang>,
     /// Audio given again after an end of utterance that gave text. The
     /// reset keeps the audio not decoded yet but starts the encoder afresh
@@ -169,7 +171,8 @@ impl TransducerSettings {
     /// - 1 s replayed after an end with text and after one without: without
     ///   them the bench lost words at sentence starts (English WER 2.8 % →
     ///   6.4 %);
-    /// - the language left to the model: Jarvis hears French and English.
+    /// - no language of its own: the listening thread gives the engine the
+    ///   user's language setting, never the model's guess.
     ///
     /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
     pub const NEMOTRON: Self = Self {

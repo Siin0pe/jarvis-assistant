@@ -15,7 +15,6 @@
 //! first 3 chunks while Jarvis speaks.
 
 mod endpoint;
-mod language;
 mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]

@@ -12,7 +12,9 @@ pub struct Transcript {
     pub text: String,
     /// Whether the utterance is over: its text will not change.
     pub is_final: bool,
-    /// The language the model says it heard, when it says one.
+    /// The language tag the model wrote, if any. Jarvis reads none: it
+    /// transcribes in the language of the settings
+    /// ([`SttEngine::set_language`]); the bench counts the tags.
     pub lang: Option<Lang>,
 }
 
@@ -45,6 +47,12 @@ pub trait SttEngine {
     /// engine (wake word, new turn of a conversation), so an earlier
     /// sentence cannot leak into the new one.
     fn reset(&mut self);
+
+    /// Transcribes in `lang`, the user's language setting, the stream under
+    /// way and every next one: the model is told the language, never left
+    /// to guess it, so a short word heard alone (« stop ») is written in
+    /// that language, never in another one the model knows.
+    fn set_language(&mut self, lang: Lang);
 
     /// Starts transcribing `take` on its own, apart from the stream, which
     /// it leaves as it is: a short take of speech the stream gave no text
@@ -95,6 +103,10 @@ impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
 
     fn reset(&mut self) {
         (**self).reset();
+    }
+
+    fn set_language(&mut self, lang: Lang) {
+        (**self).set_language(lang);
     }
 
     fn start_short(&mut self, take: &[f32], lang: Lang) {

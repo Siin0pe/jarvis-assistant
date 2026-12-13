@@ -104,8 +104,8 @@ impl std::fmt::Debug for Hearing {
 
 impl Hearing {
     /// Hears through `engine`, ending utterances with `settings`, telling
-    /// Jarvis's echo with `filter`; a transcript without a language is in
-    /// `fallback`'s.
+    /// Jarvis's echo with `filter`, transcribing in `lang`, the user's
+    /// language setting.
     ///
     /// # Errors
     ///
@@ -114,9 +114,9 @@ impl Hearing {
         engine: Box<dyn SttEngine>,
         settings: &EndpointSettings,
         filter: EchoFilter,
-        fallback: Lang,
+        lang: Lang,
     ) -> Result<Self, SttError> {
-        let endpointer = Endpointer::new(engine, settings, fallback)?;
+        let endpointer = Endpointer::new(engine, settings, lang)?;
         // The endpointer ends an utterance with text `end_silence` and the
         // detector's start delay after its speech, and drops one without
         // text `silence_without_text` after it; the detector itself reports
@@ -126,7 +126,7 @@ impl Hearing {
             endpointer,
             filter,
             sounding: None,
-            said_lang: fallback,
+            said_lang: lang,
             feeding: false,
             quiet: 0,
             quiet_limit: samples_in(longest, SAMPLE_RATE).map_or(u64::MAX, |n| n as u64),
@@ -139,8 +139,9 @@ impl Hearing {
         })
     }
 
-    /// The user's language changed.
-    pub(super) const fn set_language(&mut self, lang: Lang) {
+    /// The user's language setting changed: the recognizer transcribes in
+    /// it.
+    pub(super) fn set_language(&mut self, lang: Lang) {
         self.endpointer.set_language(lang);
     }
 

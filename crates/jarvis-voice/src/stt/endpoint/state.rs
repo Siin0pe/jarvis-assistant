@@ -1,8 +1,6 @@
 //! The endpointer's state: the utterance under way and the limits that end
 //! it, in samples, apart from its rules.
 
-use jarvis_protocol::Lang;
-
 use crate::speech::SpeechEvent;
 use crate::stt::ports::Transcript;
 
@@ -38,8 +36,6 @@ pub(super) struct Utterance {
     pub(super) finals: Vec<String>,
     /// The partial text after them.
     pub(super) partial: String,
-    /// The last language the recognizer gave.
-    pub(super) lang: Option<Lang>,
     /// Whether its speech was already transcribed again on its own.
     pub(super) short_tried: bool,
     /// Where speech heard after that started, the latest: it is tried on
@@ -74,9 +70,6 @@ impl Utterance {
     }
 
     pub(super) fn take(&mut self, transcript: Transcript, at: u64) {
-        if transcript.lang.is_some() {
-            self.lang = transcript.lang;
-        }
         if transcript.text.is_empty() {
             return;
         }

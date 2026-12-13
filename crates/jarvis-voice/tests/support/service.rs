@@ -190,6 +190,8 @@ impl SttEngine for FakeRecognizer {
         self.said = false;
     }
 
+    fn set_language(&mut self, _lang: Lang) {}
+
     fn start_short(&mut self, _take: &[f32], _lang: Lang) {}
 
     fn step_short(&mut self) -> Result<ShortStep, SttError> {
