@@ -24,6 +24,7 @@
   const windows: WindowSwitch = {
     reduce: async () => void (reduced = true),
     restore: async () => void (reduced = false),
+    reduced: async () => reduced,
   };
 
   void (async () => {

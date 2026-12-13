@@ -18,6 +18,9 @@ pub enum HudScreen {
     Settings,
     /// The history.
     History,
+    /// Closes the settings or the history: back to the full screen or the
+    /// orb, the one they were opened from.
+    Back,
 }
 
 impl HudScreen {
@@ -31,6 +34,7 @@ impl HudScreen {
             (Self::Orb, None) => Some(HudView::Orb),
             (Self::Fullscreen, None) => Some(HudView::Fullscreen),
             (Self::History, None) => Some(HudView::History),
+            (Self::Back, None) => Some(HudView::Back),
         }
     }
 }

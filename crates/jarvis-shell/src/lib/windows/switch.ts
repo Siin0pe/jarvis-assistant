@@ -4,7 +4,7 @@
 // opens, from the task bar if it was minimized. Through Tauri's
 // window API, with exactly the permissions of `capabilities/`
 // (`get-all-windows`, `show`, `hide`, `unminimize`, `set-focus`,
-// `set-simple-fullscreen`).
+// `set-simple-fullscreen`, `is-visible`, `is-minimized`).
 
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
 
@@ -22,6 +22,8 @@ export interface WindowSwitch {
    * the focus, then hides the orb's.
    */
   restore(): Promise<void>;
+  /** Whether the main window is hidden or in the task bar: the orb shows. */
+  reduced(): Promise<boolean>;
 }
 
 /** What the switch needs of a window. */
@@ -31,6 +33,8 @@ export interface WindowHandle {
   /** Takes it back from the task bar; nothing when it is not minimized. */
   unminimize(): Promise<void>;
   setFocus(): Promise<void>;
+  isVisible(): Promise<boolean>;
+  isMinimized(): Promise<boolean>;
   /**
    * Full screen without a Space of its own on macOS, the full screen
    * elsewhere (`hud_windows.rs`); nothing when the window already fills it.
@@ -72,9 +76,15 @@ export function windowSwitch(windows: Windows, moved: () => void = () => {}): Wi
     await main.setFocus();
     await orb.hide();
   };
+  const reduced = async () => {
+    const main = await get(MAIN_WINDOW);
+    const [visible, minimized] = await Promise.all([main.isVisible(), main.isMinimized()]);
+    return !visible || minimized;
+  };
   return {
     reduce: () => reduce().finally(moved),
     restore: () => restore().finally(moved),
+    reduced,
   };
 }
 

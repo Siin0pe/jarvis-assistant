@@ -276,7 +276,7 @@ Quiet hours and the voice cut keep it silent. Plugins get the turn id in `_meta[
 Its data is `reminders.json` under `<data folder>/plugin-data/jarvis.reminders/`, written on a temporary file, synced and renamed into place. Its view in the HUD is its widget, planned;
 saying a plugin's spoken notice as a turn of its own is planned too (above).
 
-The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself.
+The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran », and close the settings or the history (`back`), for « ferme les paramètres », which returns to the view they were opened from. A widget belongs to its plugin, which opens it itself.
 The core's tools are `ui.show`, `load_skill`, `settings.get`, `settings.set`, `memory.remember`, `plugins.list` and `plugins.enable` (`CORE_TOOLS`, see « Settings »); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }`.
 The core also gives the model `memory.remember` and, when the build has a plugin, `plugins.list` and `plugins.enable`. `plugins.list` reads what `plugin.list` gives, each plugin with its state and its tools by their labels, and changes nothing: no card, and the model never turns a plugin on or changes a permission with it. It gives it no tool that acts on listening ([ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)): only the user pauses it.
 

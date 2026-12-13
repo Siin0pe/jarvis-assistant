@@ -371,6 +371,9 @@ pub enum HudView {
     },
     /// The history.
     History,
+    /// Closes the settings or the history: back to the full screen or the
+    /// orb, the one they were opened from; nothing on another screen.
+    Back,
     /// A plugin's widget.
     Widget {
         /// The plugin.

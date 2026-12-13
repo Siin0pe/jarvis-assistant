@@ -27,7 +27,7 @@ const noPlugins = async (): Promise<CommandOutcome> => ({
 const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
 
 function navigator(): Navigator {
-  return new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) });
+  return new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false });
 }
 
 /**
@@ -58,7 +58,7 @@ function startSnapshot(): Snapshot {
 }
 
 function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
-  const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) };
+  const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false };
   const nav = new Navigator(windows);
   const sent: Command[] = [];
   const send = vi.fn<Send>(async (command) => {
@@ -192,7 +192,7 @@ describe("push to talk with Space", () => {
       sent.push(command);
       return noPlugins();
     };
-    const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) };
+    const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false };
     const screen = mount(Fullscreen, { target: document.body, props: { nav: new Navigator(windows), send } });
     flushSync();
     press("keydown");

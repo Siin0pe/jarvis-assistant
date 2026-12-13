@@ -34,7 +34,7 @@
       [2200, "Supprimer définitivement"],
     ],
   };
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
+  const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false }, { name: "history" });
 
   /** Where the list is scrolled to, and what is typed, at `t`. */
   function script(t: number): { scroll: number; query: string } {

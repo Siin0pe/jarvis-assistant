@@ -15,7 +15,7 @@ import History from "../screens/History.svelte";
 import { find, render } from "../ui/test/mount";
 
 /** A navigator whose window switches do nothing, on the history. */
-const historyNav = () => new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
+const historyNav = () => new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false }, { name: "history" });
 
 /**
  * The history screen answered by the recorded exchanges `name`, through

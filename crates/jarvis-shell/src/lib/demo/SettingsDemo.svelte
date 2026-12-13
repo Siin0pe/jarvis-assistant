@@ -52,7 +52,7 @@
   const clock: Clock = { now: () => MOCKUP_TIME };
 
   // The orb is not part of this demo: the settings never reduce.
-  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {} };
+  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {}, reduced: async () => false };
 
   void (async () => {
     const params = parseDemoParams(location.search);

@@ -23,7 +23,7 @@
   let stop = () => {};
   let destroyed = false;
 
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} });
+  const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
   const send: Send = async () => ({ status: "accepted" });
 
   void (async () => {

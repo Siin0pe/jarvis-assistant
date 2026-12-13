@@ -6,10 +6,14 @@ import macosConfig from "../../../src-tauri/tauri.macos.conf.json";
 import config from "../../../src-tauri/tauri.conf.json";
 import { MAIN_WINDOW, ORB_WINDOW, windowSwitch, type WindowHandle, type Windows } from "./switch";
 
-/** Fake windows that log what is done to them, in order; `refuseFullscreen` makes asking full screen fail. */
+/**
+ * Fake windows that log what is done to them, in order; `refuseFullscreen`
+ * makes asking full screen fail, `visible` and `minimized` are what they say
+ * of themselves.
+ */
 function fakeWindows(
   labels: string[],
-  { refuseFullscreen = false } = {},
+  { refuseFullscreen = false, visible = true, minimized = false } = {},
 ): { windows: Windows; log: string[] } {
   const log: string[] = [];
   const handle = (label: string): WindowHandle => ({
@@ -21,6 +25,8 @@ function fakeWindows(
       log.push(`${label}.fullscreen(${on})`);
       if (refuseFullscreen) throw new Error("refused");
     },
+    isVisible: async () => visible,
+    isMinimized: async () => minimized,
   });
   return {
     log,
@@ -61,6 +67,16 @@ describe("windowSwitch", () => {
     expect(log.at(-1)).toBe("moved");
   });
 
+  it("says the orb shows while the main window is hidden or in the task bar", async () => {
+    const shown = fakeWindows([MAIN_WINDOW, ORB_WINDOW]);
+    expect(await windowSwitch(shown.windows).reduced()).toBe(false);
+    const hidden = fakeWindows([MAIN_WINDOW, ORB_WINDOW], { visible: false });
+    expect(await windowSwitch(hidden.windows).reduced()).toBe(true);
+    const minimized = fakeWindows([MAIN_WINDOW, ORB_WINDOW], { minimized: true });
+    expect(await windowSwitch(minimized.windows).reduced()).toBe(true);
+    expect([shown.log, hidden.log, minimized.log]).toEqual([[], [], []]);
+  });
+
   it("hides nothing when the other window is missing", async () => {
     const { windows, log } = fakeWindows([MAIN_WINDOW]);
     await expect(windowSwitch(windows).reduce()).rejects.toThrow("no window labelled orb");
@@ -93,5 +109,10 @@ describe("the main window's full screen", () => {
       // Showing a minimized window leaves it in the task bar.
       expect(granted).toContain("core:window:allow-unminimize");
     }
+  });
+
+  it("lets the main window read whether it is shown, as the switch does", () => {
+    expect(capabilities.permissions).toContain("core:window:allow-is-visible");
+    expect(capabilities.permissions).toContain("core:window:allow-is-minimized");
   });
 });

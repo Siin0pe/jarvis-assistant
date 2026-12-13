@@ -8,7 +8,6 @@
   import { focusOnMount } from "../nav/focus";
   import { isMenuKey, menuTarget } from "../nav/menu";
   import type { Navigator } from "../nav/navigator.svelte";
-  import { FULLSCREEN } from "../nav/screen";
   import { texts } from "../texts";
 
   let {
@@ -55,7 +54,7 @@
     <nav aria-label={label} {onkeydown}>
       {#if showLabel}<p class="side-title">{label}</p>{/if}
       {@render side?.()}
-      <button type="button" class="back" onclick={() => nav.open(FULLSCREEN)}>{texts.nav.back}</button>
+      <button type="button" class="back" onclick={() => void nav.back()}>{texts.nav.back}</button>
     </nav>
     <main>
       {#if title !== undefined}

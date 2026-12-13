@@ -3,4 +3,4 @@
 /**
  * A screen of the HUD that `hud.show` opens.
  */
-export type HudScreen = "orb" | "fullscreen" | "settings" | "history";
+export type HudScreen = "orb" | "fullscreen" | "settings" | "history" | "back";

@@ -25,7 +25,7 @@ describe("MainWindow theme", () => {
     render(MainWindow, {
       hud: store.state,
       send,
-      windows: { reduce: async () => {}, restore: async () => {} },
+      windows: { reduce: async () => {}, restore: async () => {}, reduced: async () => false },
       screen: { name: "settings", section: "functions" },
     });
     await settle();
