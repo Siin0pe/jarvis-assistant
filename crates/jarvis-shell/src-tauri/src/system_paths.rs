@@ -277,6 +277,7 @@ mod tests {
                             lang: Lang::Fr,
                             untrusted_sources: &[],
                             settings_now: &HashMap::new(),
+                            plugins_off: &HashMap::new(),
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )

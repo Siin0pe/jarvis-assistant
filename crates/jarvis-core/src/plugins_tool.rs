@@ -1,16 +1,24 @@
-//! The core tools on plugins. `plugins.enable`: « réactive le plugin Mail »
-//! runs the same command as the settings' button, with no card unless the
-//! turn read text from outside (ADR-0030) or the user set it to « Demander ».
-//! `plugins.list`: « quels plugins as-tu ? » reads what `plugin.list` gives,
-//! each plugin with its state and what its tools do, and changes nothing.
+//! The core tools on plugins. `plugins.enable` runs the same command as the
+//! settings' button. « réactive le plugin Mail » restarts a plugin given up
+//! with no card unless the turn read text from outside (ADR-0030) or the
+//! user set it to « Demander »; a plugin the user left off turns on only
+//! after the user's « oui » on a card, whatever the tool's permission
+//! (ADR-0099). `plugins.list`: « quels plugins as-tu ? » reads what
+//! `plugin.list` gives, each plugin with its state and what its tools do,
+//! and changes nothing. The system prompt names the plugins that are off, so
+//! the model offers one instead of saying it cannot.
 //!
 //! A leaf: the agent loop, the permission gate and the orchestrator name it;
 //! the plugin host answers it.
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, PluginInfo, PluginState, ToolCall, ToolSpec};
+use jarvis_protocol::{
+    CORE_PLUGIN, CoreToolName, Decision, PluginInfo, PluginManifest, PluginState, ToolCall,
+    ToolCallId, ToolSpec,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::Instrument;
@@ -39,9 +47,10 @@ struct EnableArgs {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: PLUGINS_ENABLE.to_owned(),
-        description:
-            "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it."
-                .to_owned(),
+        description: "Turn on a plugin that is off, or restart one that failed. Call it when \
+                      the user asks for it, or when a request needs a plugin that is off: the \
+                      user confirms on a card."
+            .to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -119,7 +128,13 @@ pub(crate) trait PluginControl: Send + Sync {
     fn tool_names(&self) -> Arc<[String]>;
 
     /// Turns the plugin `named` on; says what the model may tell, or why not.
-    async fn enable_named(self: Arc<Self>, named: String) -> Result<String, String>;
+    /// A plugin the user left off turns on only when `confirmed`: the user
+    /// said « oui » on the step's card.
+    async fn enable_named(
+        self: Arc<Self>,
+        named: String,
+        confirmed: bool,
+    ) -> Result<String, String>;
 
     /// Whether a plugin's notice asks to restart it.
     fn offers_relaunch(&self) -> bool;
@@ -165,6 +180,54 @@ impl PluginLink {
             .map_or_else(|| Arc::from([]), |control| control.tool_names())
     }
 
+    /// The plugins that are off, the user's choice or given up after
+    /// failing, as the system prompt lists them; none while nothing answers.
+    pub(crate) fn off(&self) -> Vec<OffPlugin> {
+        self.control().map_or_else(Vec::new, |control| {
+            control
+                .plugins()
+                .iter()
+                .filter(|info| {
+                    matches!(
+                        info.state,
+                        PluginState::Disabled | PluginState::Failed { .. }
+                    )
+                })
+                .map(|info| OffPlugin {
+                    name: info.manifest.plugin.name.clone(),
+                    description: info.manifest.plugin.description.clone(),
+                })
+                .collect()
+        })
+    }
+
+    /// For each `plugins.enable` of `plan` that names a plugin the user left
+    /// off, that plugin's name: the gate asks a card for it.
+    pub(crate) fn left_off(&self, plan: &[ToolCall]) -> HashMap<ToolCallId, String> {
+        let enables: Vec<(&ToolCall, String)> = plan
+            .iter()
+            .filter(|call| is_enable(call))
+            .filter_map(|call| named(&call.arguments).ok().map(|said| (call, said)))
+            .collect();
+        if enables.is_empty() {
+            return HashMap::new();
+        }
+        let Some(control) = self.control() else {
+            return HashMap::new();
+        };
+        let plugins = control.plugins();
+        enables
+            .into_iter()
+            .filter_map(|(call, said)| {
+                plugins
+                    .iter()
+                    .find(|info| is_named(&info.manifest, &said))
+                    .filter(|info| info.state == PluginState::Disabled)
+                    .map(|info| (call.id.clone(), info.manifest.plugin.name.clone()))
+            })
+            .collect()
+    }
+
     /// Whether a plugin waits for « oui, relance-le ».
     pub(crate) fn offers_relaunch(&self) -> bool {
         self.control()
@@ -179,16 +242,38 @@ impl PluginLink {
     }
 }
 
+/// A plugin that is off, as the system prompt names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OffPlugin {
+    /// Its name, as the settings show it.
+    pub(crate) name: String,
+    /// What it does, in one line.
+    pub(crate) description: String,
+}
+
+/// Whether the plugin of `manifest` is the one `said` names: its name or its
+/// id, with or without `jarvis.`, whatever the case.
+pub(crate) fn is_named(manifest: &PluginManifest, said: &str) -> bool {
+    let wanted = said.trim().to_lowercase();
+    let id = manifest.plugin.id.as_str().to_lowercase();
+    id == wanted
+        || id.strip_prefix("jarvis.") == Some(wanted.as_str())
+        || manifest.plugin.name.to_lowercase() == wanted
+}
+
 /// Runs an allowed `plugins.enable` through `link`, in a task of its own: a
-/// turn cancelled meanwhile never leaves a plugin half turned on.
+/// turn cancelled meanwhile never leaves a plugin half turned on. The call
+/// is confirmed when the gate asked it on a card and the user allowed it.
 ///
 /// # Errors
 ///
-/// A reason the model can read: no such plugin, or nothing answers the tool.
+/// A reason the model can read: no such plugin, a plugin left off with no
+/// « oui », or nothing answers the tool.
 pub(crate) async fn run(link: &PluginLink, call: &ToolCall) -> Result<String, String> {
     let plugin = named(&call.arguments)?;
+    let confirmed = call.decision == Some(Decision::Ask);
     let control = link.control().ok_or("the plugins cannot be reached")?;
-    tokio::spawn(control.enable_named(plugin).in_current_span())
+    tokio::spawn(control.enable_named(plugin, confirmed).in_current_span())
         .await
         .map_err(|err| {
             tracing::error!(error = %err, "enabling a plugin stopped");
@@ -220,7 +305,7 @@ fn describe(plugins: &[PluginInfo]) -> String {
             PluginState::Starting => "starting",
             PluginState::Restarting { .. } => "restarting after a failure",
             PluginState::Failed { .. } => "stopped after failing; it can be restarted",
-            PluginState::Disabled => "off; only the user turns it on, in the settings",
+            PluginState::Disabled => "off; plugins.enable asks the user to turn it on",
         };
         text.extend(["- ", meta.name.as_str(), " (", state, ")"]);
         let description = meta.description.trim().trim_end_matches('.');
@@ -247,120 +332,4 @@ fn describe(plugins: &[PluginInfo]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::{PluginId, ToolCallId};
-
-    use super::*;
-
-    fn call(arguments: Value) -> ToolCall {
-        named_call(PLUGINS_ENABLE, arguments)
-    }
-
-    fn named_call(tool: &str, arguments: Value) -> ToolCall {
-        ToolCall {
-            id: ToolCallId::new("c1"),
-            plugin_id: PluginId::new(CORE_PLUGIN),
-            tool: tool.to_owned(),
-            arguments,
-            decision: None,
-            summary: None,
-            label: None,
-        }
-    }
-
-    #[test]
-    fn reads_one_plugin_name_and_nothing_else() {
-        assert_eq!(check(&call(json!({ "plugin": "Mail" }))), Ok(()));
-        for arguments in [
-            json!({}),
-            json!({ "plugin": "  " }),
-            json!({ "plugin": 3 }),
-            json!({ "plugin": "Mail", "force": true }),
-        ] {
-            assert!(check(&call(arguments.clone())).is_err(), "{arguments}");
-        }
-    }
-
-    #[test]
-    fn another_plugins_tool_of_the_same_name_is_not_the_cores() {
-        let mut other = call(json!({}));
-        other.plugin_id = PluginId::new("jarvis.mail");
-        assert!(!is_enable(&other));
-        assert_eq!(check(&other), Ok(()));
-    }
-
-    #[test]
-    fn listing_the_plugins_takes_no_argument() {
-        assert_eq!(check(&named_call(PLUGINS_LIST, json!({}))), Ok(()));
-        for arguments in [json!({ "plugin": "Mail" }), json!("all"), json!(null)] {
-            assert!(
-                check(&named_call(PLUGINS_LIST, arguments.clone())).is_err(),
-                "{arguments}"
-            );
-        }
-        assert!(is_list(&named_call(PLUGINS_LIST, json!({}))));
-        assert!(!is_enable(&named_call(PLUGINS_LIST, json!({}))));
-    }
-
-    fn plugin(name: &str, state: PluginState, engine: Option<Value>) -> PluginInfo {
-        let id = name.to_lowercase();
-        let mut manifest = json!({
-            "plugin": {
-                "id": format!("jarvis.{id}"),
-                "name": name,
-                "description": format!("Reads the {id}."),
-                "version": "1.0.0",
-                "api": jarvis_protocol::PLUGIN_API,
-            },
-        });
-        if let Some(engine) = engine {
-            manifest["engine"] = engine;
-        }
-        PluginInfo {
-            manifest: serde_json::from_value(manifest).expect("a manifest"),
-            state,
-        }
-    }
-
-    #[test]
-    fn the_list_gives_each_plugin_its_state_and_its_tools_by_label() {
-        let mail = plugin(
-            "Mail",
-            PluginState::Running,
-            Some(json!({
-                "tools": [
-                    {
-                        "name": "mail.search",
-                        "readOnly": true,
-                        "label": { "en": "Search the mails", "fr": "Chercher des mails" },
-                    },
-                    { "name": "mail.sort" },
-                ],
-            })),
-        );
-        let files = plugin("Files", PluginState::Disabled, None);
-        let failed = plugin(
-            "Notes",
-            PluginState::Failed {
-                reason: "the notes server crashed".to_owned(),
-            },
-            None,
-        );
-        let text = describe(&[mail, files, failed]);
-        assert_eq!(
-            text,
-            "- Mail (on): Reads the mail. Its tools: Search the mails, mail.sort.\n\
-             - Files (off; only the user turns it on, in the settings): Reads the files.\n\
-             - Notes (stopped after failing; it can be restarted): Reads the notes.\n"
-        );
-        assert!(
-            !text.contains("crashed"),
-            "a failure's reason stays in the log"
-        );
-    }
-
-    #[test]
-    fn an_empty_build_says_it_has_no_plugin() {
-        assert_eq!(describe(&[]), "No plugin is installed.");
-    }
-}
+mod tests;

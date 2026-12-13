@@ -4,6 +4,7 @@
 use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnContext, UserInput};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
+use crate::plugins_tool::OffPlugin;
 
 mod budget;
 
@@ -26,10 +27,15 @@ pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
 \"quels fichiers sur mon bureau ?\" → files.list {\"path\":\"bureau\"}; \
 \"combien de place reste-t-il ?\" → system.disks {}.\n";
 
+/// Introduces the plugins that are off: a request one of them serves gets
+/// the plugin offered, never « I cannot » (ADR-0099).
+pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
+never say you cannot; call plugins.enable with its name, and the user turns it on from a card.\n";
+
 /// The system prompt. Kept short (spec §6.2: at most 2,000 tokens): skills
-/// are listed by name with one line each, and read on demand; the memory's
-/// recalled requests (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K))
-/// follow.
+/// are listed by name with one line each, and read on demand; the plugins
+/// that are off (`off`) with one line each; the memory's recalled requests
+/// (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K)) follow.
 ///
 /// # Errors
 ///
@@ -38,6 +44,7 @@ pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
 pub(crate) fn system_prompt(
     context: &TurnContext,
     skills: &[SkillEntry],
+    off: &[OffPlugin],
     memories: &[MemoryItem],
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
@@ -96,6 +103,14 @@ pub(crate) fn system_prompt(
             ]
         }));
     }
+    if !off.is_empty() {
+        prompt.push_str(OFF_PLUGINS);
+        for plugin in off {
+            let description = plugin.description.trim().trim_end_matches('.');
+            let separator = if description.is_empty() { "" } else { ": " };
+            prompt.extend(["- ", plugin.name.as_str(), separator, description, "\n"]);
+        }
+    }
     if !memories.is_empty() {
         prompt.push_str(RECALLED);
         prompt.extend(
@@ -113,7 +128,8 @@ pub(crate) fn system_prompt(
     Ok(prompt)
 }
 
-/// The conversation: system prompt (with the recalled `memories`), the
+/// The conversation: system prompt (with the plugins `off` and the recalled
+/// `memories`), the
 /// session's previous turns (request and answer, including the part kept
 /// from an interrupted turn), then the current request. [`bound`] cuts it to
 /// the profile's budget before each request.
@@ -124,9 +140,10 @@ pub(crate) fn system_prompt(
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
+    off: &[OffPlugin],
     memories: &[MemoryItem],
 ) -> Result<Conversation, String> {
-    let system = system_prompt(context, skills, memories)?;
+    let system = system_prompt(context, skills, off, memories)?;
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     for past in &context.history {

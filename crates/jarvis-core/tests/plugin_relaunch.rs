@@ -1,7 +1,9 @@
 //! A plugin given up, turned on again by voice: « oui, relance-le »
 //! answers its notice, `plugins.enable` serves « réactive le plugin Mail »,
 //! and a plugin that fails again right away is not asked about twice.
-//! `plugins.list` serves « liste les plugins installés ».
+//! `plugins.list` serves « liste les plugins installés ». A plugin the user
+//! left off is named in the system prompt, and `plugins.enable` turns it on
+//! only after the user's « oui » on a card.
 
 #![expect(
     clippy::unwrap_used,
@@ -20,7 +22,7 @@ mod support;
 
 use std::sync::Arc;
 
-use fakes::{FakeGate, FakeTools, calls, model, says, tool_names};
+use fakes::{FakeGate, FakeTools, MockChatModel, calls, model, returns, says, text_of, tool_names};
 use jarvis_core::{AgentLoop, PluginLink};
 use jarvis_protocol::{ChatMessage, Command, CommandOutcome, Event, Lang, PluginState};
 use mcp::{FakeLauncher, FakePluginStore};
@@ -197,13 +199,153 @@ async fn the_models_tool_restarts_the_named_plugin_given_up() {
 }
 
 #[tokio::test]
-async fn the_models_tool_leaves_off_a_plugin_the_user_did_not_turn_on() {
+async fn the_models_tool_leaves_off_a_plugin_the_user_did_not_allow_on_a_card() {
     let plugins = mail(false);
     plugins.host.start();
 
     ask_the_model_to_turn_mail_on(&plugins).await;
 
     assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
+}
+
+/// Jarvis with `plugin_on` or not, a plugin that writes files.
+fn files(plugin_on: bool) -> plugin_host::Setup {
+    let mut files = plugin("jarvis.files", "files", plugin_on, Vec::new());
+    files.manifest.plugin.description = "Écrit des fichiers.".to_owned();
+    plugin_host::setup(
+        FakeLauncher::with(&[("files", &["files.write"])]),
+        vec![files],
+        FakePluginStore::default(),
+    )
+}
+
+/// Asks for a file with `answers` scripted, through `tools` and `gate`;
+/// gives the model, once the turn ended.
+async fn ask_for_a_file(
+    plugins: &plugin_host::Setup,
+    answers: Vec<fakes::Answer>,
+    tools: Arc<FakeTools>,
+    gate: Arc<FakeGate>,
+) -> Arc<MockChatModel> {
+    let link = PluginLink::default();
+    let model = model(answers);
+    let engine = AgentLoop::new(model.clone(), tools, gate).with_plugins_tool(link.clone());
+    let (orchestrator, mut events) = setup_engine(Arc::new(engine));
+    orchestrator.answer_plugins(&plugins.host, &link);
+
+    let turn = orchestrator
+        .submit(ask("Écris ma liste de courses dans un fichier."))
+        .await;
+    until_ended(&mut events, &turn).await;
+    model
+}
+
+/// The model turns the files plugin on, then says so.
+fn turns_files_on() -> Vec<fakes::Answer> {
+    vec![
+        calls(&[("plugins.enable", r#"{"plugin":"files"}"#)]),
+        says(&["La fonction est activée, redemande-moi le fichier."]),
+    ]
+}
+
+/// The tool result the model read after its call.
+fn tool_result(model: &MockChatModel) -> String {
+    model.requests()[1]
+        .messages
+        .iter()
+        .find_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .expect("the tool's result")
+}
+
+#[tokio::test]
+async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_users_yes() {
+    let plugins = files(false);
+    plugins.host.start();
+    let gate = Arc::new(FakeGate {
+        confirm: true,
+        ..FakeGate::default()
+    });
+
+    let model = ask_for_a_file(
+        &plugins,
+        turns_files_on(),
+        FakeTools::new(&[]),
+        gate.clone(),
+    )
+    .await;
+
+    let system = text_of(&model.requests()[0].messages[0]);
+    assert!(
+        system.contains("never say you cannot; call plugins.enable with its name"),
+        "{system}"
+    );
+    assert!(
+        system.contains("\n- files: Écrit des fichiers\n"),
+        "{system}"
+    );
+    assert_eq!(*gate.plugins_off.lock(), ["files"], "the card names it");
+    assert!(
+        matches!(
+            plugins.host.list()[0].state,
+            PluginState::Starting | PluginState::Running
+        ),
+        "{:?}",
+        plugins.host.list()
+    );
+    assert_eq!(
+        tool_result(&model),
+        "The files plugin is turning on: its tools come with the user's next request."
+    );
+}
+
+#[tokio::test]
+async fn a_plugin_left_off_stays_off_without_the_users_yes() {
+    let plugins = files(false);
+    plugins.host.start();
+    let gate = FakeGate::allowing();
+
+    let model = ask_for_a_file(
+        &plugins,
+        turns_files_on(),
+        FakeTools::new(&[]),
+        gate.clone(),
+    )
+    .await;
+
+    assert_eq!(*gate.plugins_off.lock(), ["files"]);
+    assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
+    assert!(
+        tool_result(&model).contains("the files plugin is off and the user did not turn it on"),
+        "{}",
+        tool_result(&model)
+    );
+}
+
+#[tokio::test]
+async fn with_the_plugin_on_a_file_request_writes_the_file() {
+    let plugins = files(true);
+    plugins.host.start();
+    let tools = FakeTools::new(&[(
+        "jarvis.files",
+        "files.write",
+        returns("documents/courses.txt written"),
+    )]);
+    let answers = vec![
+        calls(&[(
+            "files.write",
+            r#"{"path":"documents/courses.txt","content":"lait, pain"}"#,
+        )]),
+        says(&["C'est écrit dans tes documents."]),
+    ];
+
+    let model = ask_for_a_file(&plugins, answers, tools.clone(), FakeGate::allowing()).await;
+
+    assert_eq!(tools.called(), ["files.write"]);
+    let system = text_of(&model.requests()[0].messages[0]);
+    assert!(!system.contains("Plugins installed but off"), "{system}");
 }
 
 #[tokio::test]
@@ -252,7 +394,7 @@ async fn asking_for_the_plugins_calls_the_listing_tool_which_changes_nothing() {
         .expect("the tool's result");
     assert_eq!(
         listed,
-        "- mail (off; only the user turns it on, in the settings). Its tools: Read a mail.\n"
+        "- mail (off; plugins.enable asks the user to turn it on). Its tools: Read a mail.\n"
     );
     assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
 }

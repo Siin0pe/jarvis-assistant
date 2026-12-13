@@ -124,6 +124,12 @@ async fn turn(
         race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
 
     let (owners, specs) = offered_tools(parts, registered, !skills.is_empty());
+    // Named in the prompt only while `plugins.enable` can turn them on.
+    let off = if parts.plugins_tool.offers_tool() {
+        parts.plugins_tool.off()
+    } else {
+        Vec::new()
+    };
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
@@ -131,7 +137,7 @@ async fn turn(
     let prompt::Conversation {
         messages,
         mut history_turns,
-    } = prompt::conversation(context, &skills, &memories).map_err(Stop::Failed)?;
+    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
@@ -323,10 +329,12 @@ async fn run_plan(
     let turn_id = &turn.id;
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
+    let plugins_off = parts.plugins_tool.left_off(&plan);
     let facts = PlanFacts {
         lang: turn.lang,
         untrusted_sources,
         settings_now: &settings_now,
+        plugins_off: &plugins_off,
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 

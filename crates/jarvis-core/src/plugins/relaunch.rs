@@ -9,7 +9,7 @@ use jarvis_protocol::{PluginId, PluginInfo, PluginState};
 
 use super::PluginHost;
 use super::state::Inner;
-use crate::plugins_tool::{PluginControl, PluginLink};
+use crate::plugins_tool::{PluginControl, PluginLink, is_named};
 
 impl PluginHost {
     /// Answers the `plugins.enable` and the « relance-le » of those who hold
@@ -28,16 +28,10 @@ impl PluginHost {
 
     /// The plugin whose name or id is `said`, whatever the case.
     fn find(&self, said: &str) -> Result<(PluginId, String), String> {
-        let wanted = said.to_lowercase();
         let plugins = self.inner.plugins.lock();
         plugins
             .iter()
-            .find(|(id, entry)| {
-                let id = id.as_str().to_lowercase();
-                id == wanted
-                    || id.strip_prefix("jarvis.") == Some(wanted.as_str())
-                    || entry.plugin.manifest.plugin.name.to_lowercase() == wanted
-            })
+            .find(|(_, entry)| is_named(&entry.plugin.manifest, said))
             .map(|(id, entry)| (id.clone(), entry.plugin.manifest.plugin.name.clone()))
             .ok_or_else(|| {
                 let names: Vec<&str> = plugins
@@ -63,7 +57,11 @@ impl PluginControl for Inner {
         Arc::clone(&self.tool_names)
     }
 
-    async fn enable_named(self: Arc<Self>, named: String) -> Result<String, String> {
+    async fn enable_named(
+        self: Arc<Self>,
+        named: String,
+        confirmed: bool,
+    ) -> Result<String, String> {
         let host = PluginHost { inner: self };
         let (id, name) = host.find(&named)?;
         let state = host
@@ -72,15 +70,22 @@ impl PluginControl for Inner {
             .lock()
             .get(&id)
             .map(|entry| entry.state.clone());
-        // Only a plugin given up, which the user had turned on: the model
-        // never turns on one the user left off, so never widens its rights.
+        // The user had turned on a plugin given up. One the user left off
+        // turns on only on the user's « oui » on its card: the model never
+        // widens its own rights.
         match state {
             Some(PluginState::Failed { .. }) => {
                 host.enable(&id).await.map_err(|err| err.to_string())?;
                 Ok(format!("The {name} plugin is starting."))
             }
+            Some(PluginState::Disabled) if confirmed => {
+                host.enable(&id).await.map_err(|err| err.to_string())?;
+                Ok(format!(
+                    "The {name} plugin is turning on: its tools come with the user's next request."
+                ))
+            }
             Some(PluginState::Disabled) | None => Err(format!(
-                "the {name} plugin is turned off; only the user can turn it on, in the settings"
+                "the {name} plugin is off and the user did not turn it on"
             )),
             Some(_) => Ok(format!("The {name} plugin is already on.")),
         }

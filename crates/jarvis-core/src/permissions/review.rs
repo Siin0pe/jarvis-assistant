@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
-use super::{PermissionGate, settings_card, untrusted};
+use super::{PermissionGate, plugins_card, settings_card, untrusted};
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
 
 #[async_trait]
@@ -44,6 +44,8 @@ impl PlanGate for PermissionGate {
         // A step that follows text from outside asks a card (ADR-0030): the
         // model may be carrying out that text.
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
+        // A plugin left off turns on only on the user's « oui » (ADR-0099).
+        plugins_card::ask_to_turn_on(&mut planned, facts);
         settings_card::word(&mut planned, facts);
         let announced = planned
             .iter()

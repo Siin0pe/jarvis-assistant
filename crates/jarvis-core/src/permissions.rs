@@ -10,6 +10,7 @@ mod always;
 mod assess;
 mod card;
 mod own;
+mod plugins_card;
 mod ports;
 mod review;
 mod rules;
