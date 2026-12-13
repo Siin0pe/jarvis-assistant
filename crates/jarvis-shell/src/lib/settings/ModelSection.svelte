@@ -29,7 +29,12 @@
   // The last `profile.changed` is newer than the list's answer: events only
   // reach the store once the core publishes them.
   const active = $derived(hud.profile ?? (listed.kind === "ready" ? listed.active : null));
-  const cards = $derived(listed.kind === "ready" ? listed.profiles.map(profileCard) : []);
+  // The catalogue the core sends with the journey's state, kept after it:
+  // a profile of it shows as the model step shows it (ADR-0087).
+  const catalogue = $derived(hud.onboarding?.models ?? []);
+  const cards = $derived(
+    listed.kind === "ready" ? listed.profiles.map((profile) => profileCard(profile, catalogue)) : [],
+  );
   const status = $derived(modelStatus(hud.model));
   /**
    * The checked card: the core's choice, written over by a click until the

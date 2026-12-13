@@ -450,6 +450,27 @@ size = 4897230240
 sha256 = "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
 
 [[models]]
+id = "qwen4-35b-a3b-gsq-iq3-xxs"
+description = "Qwen4-35B-A3B, ISTA-DASLab's GSQ-RCO IQ3_XXS (3.25 bits a weight, 14.03 GB on the GPU) with its n-gram table at Q8_0 as its second file, the challenger of the 16 GB profile (JAR-41, ADR-0071)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+app = "language"
+
+[[models.files]]
+name = "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+url = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+size = 15537914144
+sha256 = "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+
+# The n-gram table shared by every GSQ-RCO build, saved as this build's
+# second file, as the model card says (llama.cpp reads it from the disk).
+[[models.files]]
+name = "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+url = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf"
+size = 21760487616
+sha256 = "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+
+[[models]]
 id = "qwen4-35b-a3b-mmproj"
 description = "Qwen4-35B-A3B vision projector, Q8_0 (JAR-253)"
 license = "Apache-2.0"

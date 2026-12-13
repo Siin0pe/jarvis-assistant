@@ -87,8 +87,9 @@ export const onboardingTexts = {
       toolUse: "Le plus léger, pour une petite carte.",
       balanced: "Rapide, pour l'usage courant.",
       precision: "Le même, plus précis mais plus lourd.",
-      largeDense: "Des réponses plus fines, pour une carte de 16 Go.",
+      largeDense: "Orienté fiabilité : éprouvé, plus léger à télécharger.",
       mostCapable: "Les réponses les plus fines, sur une grosse carte.",
+      fastLarge: "Orienté vitesse : plus récent et plus rapide.",
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",

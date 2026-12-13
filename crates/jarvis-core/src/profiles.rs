@@ -5,13 +5,14 @@
 //! [`ModelServer`]. It gets the profiles read at start and records each
 //! switch through [`ProfileStore`].
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth, ModelPart,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
+    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth,
+    ModelPart, ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
@@ -63,6 +64,9 @@ struct Inner {
     /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
+    /// The model's name of each profile of the catalogue, set at assembly:
+    /// a notice names a profile as the settings show it (ADR-0087).
+    catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -123,6 +127,7 @@ impl ProfileManager {
                 chosen: AtomicBool::new(chosen),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
+                catalogue_names: OnceLock::new(),
             }),
         })
     }
@@ -159,6 +164,19 @@ impl ProfileManager {
     pub fn model_files(&self, files: Arc<dyn ModelFiles>) {
         if self.inner.model_files.set(files).is_err() {
             tracing::warn!("the model file reader was given twice: the first one stays");
+        }
+    }
+
+    /// Gives the manager the model's name of each profile of the catalogue
+    /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »,
+    /// never the profile's id (ADR-0087). Set once, at assembly.
+    pub fn catalogue_names(&self, models: &[CatalogueModel]) {
+        let names = models
+            .iter()
+            .map(|model| (model.profile.clone(), model.name.clone()))
+            .collect();
+        if self.inner.catalogue_names.set(names).is_err() {
+            tracing::warn!("the catalogue's names were given twice: the first ones stay");
         }
     }
 
@@ -358,7 +376,7 @@ impl Inner {
             tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
             self.notify(
                 NoticeLevel::Error,
-                texts::restart_failed(self.language, &profile),
+                texts::restart_failed(self.language, &self.named(&profile)),
             );
         }
     }
@@ -368,10 +386,10 @@ impl Inner {
         if let Err(err) = self.server.start(&next).await {
             tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
             let text = match self.server.start(&previous).await {
-                Ok(()) => texts::stayed(self.language, &next, &previous),
+                Ok(()) => texts::stayed(self.language, &self.named(&next), &self.named(&previous)),
                 Err(err) => {
                     tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                    texts::neither(self.language, &next, &previous)
+                    texts::neither(self.language, &self.named(&next), &self.named(&previous))
                 }
             };
             self.notify(NoticeLevel::Error, text);
@@ -395,11 +413,20 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &next),
+                texts::not_recorded(self.language, &self.named(&next)),
             );
         }
         self.bus
             .publish(None, Event::ProfileChanged { profile: next.name });
+    }
+
+    /// The name of `profile` a notice says: its model's for a profile of the
+    /// catalogue.
+    fn named(&self, profile: &ModelProfile) -> texts::ShownName {
+        static NONE: std::sync::LazyLock<HashMap<ModelProfileId, String>> =
+            std::sync::LazyLock::new(HashMap::new);
+        let catalogue = self.catalogue_names.get().unwrap_or(&NONE);
+        texts::shown(self.language, profile, catalogue)
     }
 
     /// Publishes a notice of Jarvis itself, said aloud: a switch may have
@@ -410,66 +437,4 @@ impl Inner {
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::ProfileKind;
-
-    use super::*;
-
-    fn profile(name: &str, kind: ProfileKind) -> ModelProfile {
-        ModelProfile {
-            name: ModelProfileId::new(name),
-            kind,
-            base_url: "http://127.0.0.1:8080".into(),
-            model: format!("{name}.gguf"),
-            mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: None,
-            ctx_size: 32_768,
-            local: true,
-        }
-    }
-
-    #[test]
-    fn each_notice_is_written_in_the_answers_language() {
-        let light = profile("light", ProfileKind::Light);
-        let standard = profile("standard", ProfileKind::Standard);
-        for (lang, stayed, neither, not_recorded, broken) in [
-            (
-                Lang::Fr,
-                "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard ».",
-                "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus.",
-                "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage.",
-                "Le changement de modèle a échoué.",
-            ),
-            (
-                Lang::En,
-                "The model “Light” could not start, I am staying on “Standard”.",
-                "Neither the model “Light” nor “Standard” could start.",
-                "I switched to the model “Light”, but I will be back on the old one at the next start.",
-                "The model switch failed.",
-            ),
-        ] {
-            assert_eq!(texts::stayed(lang, &light, &standard), stayed, "{lang:?}");
-            assert_eq!(texts::neither(lang, &light, &standard), neither, "{lang:?}");
-            assert_eq!(texts::not_recorded(lang, &light), not_recorded);
-            assert_eq!(texts::broken(lang), broken, "{lang:?}");
-        }
-    }
-
-    #[test]
-    fn a_profile_is_named_as_the_settings_screen_names_it() {
-        let fast = profile("rapide", ProfileKind::Light);
-        assert_eq!(texts::shown(Lang::Fr, &fast), "Léger (rapide)");
-        let brought = ModelProfile {
-            model: "Mistral-7B.Q4.gguf".to_owned(),
-            model_path: Some("/home/me/Mistral-7B.Q4.gguf".to_owned()),
-            ..profile("custom-1", ProfileKind::Standard)
-        };
-        assert_eq!(texts::shown(Lang::Fr, &brought), "Mistral-7B.Q4");
-        assert_eq!(
-            texts::restart_failed(Lang::Fr, &brought),
-            "Le modèle « Mistral-7B.Q4 » n'a pas pu redémarrer."
-        );
-    }
-}
+mod tests;

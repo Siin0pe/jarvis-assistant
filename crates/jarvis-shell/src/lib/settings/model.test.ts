@@ -1,6 +1,7 @@
 // What the model section shows from the core's answers.
 import { describe, expect, it } from "vitest";
 import type { ModelProfile } from "../protocol/ModelProfile";
+import type { CatalogueModel } from "../protocol/CatalogueModel";
 import { modelStatus, profileCard, refusalText } from "./model";
 
 const profile = (over: Partial<ModelProfile>): ModelProfile => ({
@@ -15,6 +16,25 @@ const profile = (over: Partial<ModelProfile>): ModelProfile => ({
 });
 
 describe("profileCard", () => {
+  it("shows a profile of the catalogue as the model step does, never its id", () => {
+    const qwen4: CatalogueModel = {
+      profile: "16gb-qwen4",
+      name: "Qwen4-35B-A3B",
+      downloadBytes: 37_912_595_968,
+      vramMib: 15_360,
+      cardGib: 16,
+      strength: "fastLarge",
+      fits: true,
+    };
+    const card = profileCard(profile({ name: "16gb-qwen4" }), [qwen4]);
+    expect(card).toEqual({
+      value: "16gb-qwen4",
+      title: "Qwen4-35B-A3B",
+      description: "Orienté vitesse : plus récent et plus rapide. Téléchargement 37,9 Go",
+    });
+    expect(`${card.title} ${card.description}`).not.toContain("16gb");
+  });
+
   it("titles a profile by its kind and says what it is for", () => {
     expect(profileCard(profile({}))).toEqual({
       value: "standard",
