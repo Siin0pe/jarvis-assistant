@@ -193,7 +193,7 @@ async fn a_plugin_needed_and_absent_leaves_everything_off() {
         }
     );
     assert_eq!(s.launcher.starts(), 0);
-    assert!(s.store.saved.lock().is_empty());
+    assert_eq!(*s.store.saved.lock(), Vec::<(String, bool)>::new());
 }
 
 #[tokio::test]
@@ -217,7 +217,7 @@ async fn a_cycle_is_refused_and_starts_nothing() {
         }
     ));
     assert_eq!(s.launcher.starts(), 0);
-    assert!(s.store.saved.lock().is_empty());
+    assert_eq!(*s.store.saved.lock(), Vec::<(String, bool)>::new());
 }
 
 #[tokio::test]

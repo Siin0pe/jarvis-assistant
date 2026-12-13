@@ -84,12 +84,9 @@ fn a_plugin_names_the_plugins_it_needs() {
             PluginId::new("jarvis.files")
         ]
     );
-    assert!(
-        manifest("description = \"D\"")
-            .unwrap()
-            .plugin
-            .requires
-            .is_empty()
+    assert_eq!(
+        manifest("description = \"D\"").unwrap().plugin.requires,
+        Vec::<PluginId>::new()
     );
 }
 
