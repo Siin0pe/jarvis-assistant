@@ -70,6 +70,13 @@ export interface ToolStep {
    * ran.
    */
   durationMs: number | null;
+  /**
+   * `tsMs` of the first event that named it (its plan or its call), for its
+   * entrance; `null` for a step a snapshot holds, drawn in place.
+   */
+  shownAtMs: number | null;
+  /** `tsMs` of its `tool.result`; `null` until it ends, and for a step a snapshot holds. */
+  endedAtMs: number | null;
 }
 
 /** The turn shown: the running one, or the last one ended. */

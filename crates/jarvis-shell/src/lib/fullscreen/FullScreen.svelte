@@ -1,19 +1,23 @@
 <script lang="ts">
   // The full screen (`01-plein-ecran.png`): the backdrop, the central core,
-  // and the Sources and Activity panels linked to it. A panel with
-  // nothing to show is not drawn, nor is its link: the core stays at the
-  // centre with one panel or none. The entry plays once (`entry.ts`); then
-  // only the core's rings move.
+  // and the Sources and Activity panels linked to it, each in its fixed
+  // place. A panel with nothing to show is not drawn, nor is its link: the
+  // core stays at the centre with one panel or none. The entry plays once
+  // (`entry.ts`); afterwards a panel slides in with its first line and out
+  // when the next turn leaves it empty, and its lines grow in
+  // (`panels/motion.ts`), all on the store's clock.
   import { untrack } from "svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
   import CentralCore from "./core/CentralCore.svelte";
   import { FRAME_MS, runFrames } from "./core/frames";
   import { ENTERED, ENTRY_MS, entryAt, type EntryFrame } from "./entry";
+  import { ENTER } from "../popups/motion";
   import ActivityPanel from "./panels/ActivityPanel.svelte";
-  import { activityRows } from "./panels/activity";
+  import { activityRows, type ActivityRows } from "./panels/activity";
+  import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
-  import { sourcesOf } from "./panels/sources";
+  import { sourcesOf, type Source } from "./panels/sources";
   import { LAYOUT, linkPoints, type Link } from "./links";
 
   let {
@@ -33,36 +37,92 @@
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
+  const sources = $derived(sourcesOf(store.state.turn));
+  const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   let width = $state(1440);
 
   // Read once: the entry plays once, from the screen's opening.
   const opened = untrack(() => openedAtMs ?? store.clock.now());
   let entry: EntryFrame = $state(ENTERED);
+  let now = $state(untrack(() => store.clock.now()));
+
+  /**
+   * What a panel last showed, and when it went empty: it stays drawn
+   * while it leaves. It goes when the next turn starts, else at once.
+   */
+  interface Held<T> {
+    shown: T;
+    leftAtMs: number | null;
+  }
+  let heldActivity = $state.raw<Held<ActivityRows> | null>(null);
+  let heldSources = $state.raw<Held<Source[]> | null>(null);
+
+  $effect.pre(() => {
+    const goneAt = store.state.turn?.startedAtMs ?? untrack(() => store.clock.now());
+    heldActivity = hold(untrack(() => heldActivity), activity, activity.rows.length > 0, goneAt);
+    heldSources = hold(untrack(() => heldSources), sources, sources.length > 0, goneAt);
+  });
+
+  function hold<T>(held: Held<T> | null, shown: T, full: boolean, goneAt: number): Held<T> | null {
+    if (full) return { shown, leftAtMs: null };
+    if (held === null || held.leftAtMs !== null) return held;
+    return { shown: held.shown, leftAtMs: goneAt };
+  }
+
+  const activityShown = $derived(heldActivity?.shown ?? activity);
+  const sourcesShown = $derived(heldSources?.shown ?? sources);
+  const activityPanel = $derived(
+    panelMotion(activityShown.shownAtMs, heldActivity?.leftAtMs ?? null, now, still),
+  );
+  const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
+  const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
+  const showActivity = $derived(activityShown.rows.length > 0 && activityPanel.present);
+  const showSources = $derived(sourcesShown.length > 0 && sourcesPanel.present);
 
   $effect(() => {
-    // A framed screen does not play it; less motion (the system's or the
-    // core's setting) shows the end at once (ENF-07).
-    if (framed || stillMotion(store.state.settings?.reducedMotion)) {
-      entry = ENTERED;
+    // A framed screen does not play the entry; less motion (the system's or
+    // the core's setting) shows the end at once (ENF-07).
+    const noEntry = framed || still;
+    if (noEntry) entry = ENTERED;
+    // Each change of what the panels show draws again until it rests.
+    void activity;
+    void sources;
+    void heldActivity;
+    void heldSources;
+    if (still) {
+      now = untrack(() => store.clock.now());
       return;
     }
     let last = Number.NaN;
-    return runFrames(() => {
-      const now = store.clock.now();
-      entry = entryAt(now - opened);
-      // Go on until the entry ends, or while a demo's clock is not stopped.
-      const going = now - opened < ENTRY_MS && now !== last;
-      last = now;
+    // The first frame is drawn inside this effect: untracked, so the state it
+    // writes and the motion it reads do not run the effect again.
+    return runFrames(() => untrack(() => draw()), FRAME_MS);
+
+    function draw(): boolean {
+      const at = store.clock.now();
+      now = at;
+      const entering = !noEntry && at - opened < ENTRY_MS;
+      if (entering) entry = entryAt(at - opened);
+      else if (!noEntry) entry = ENTERED;
+      const moving =
+        entering ||
+        activityPanel.moving ||
+        sourcesPanel.moving ||
+        activityMoves(activityShown, at) ||
+        sourcesShown.some((s) => s.shownAtMs !== null && at - s.shownAtMs < ENTER.durationMs);
+      // Go on while something moves, and while a demo's clock is not stopped.
+      const going = moving && at !== last;
+      last = at;
       return going;
-    }, FRAME_MS);
+    }
   });
 
   const left = $derived(linkPoints("left", width));
   const right = $derived(linkPoints("right", width));
-  const sources = $derived(sourcesOf(store.state.turn));
-  const showSources = $derived(sources.length > 0);
-  const showActivity = $derived(activity.rows.length > 0);
+  /** How far each panel has come in, its entry and its own motion together. */
+  const leftIn = $derived(Math.min(entry.left, sourcesPanel.opacity));
+  const rightIn = $derived(Math.min(entry.right, activityPanel.opacity));
 
   /** A panel 24 px off its place, on its side, at `progress` 0, in place at 1. */
   function slide(side: -1 | 1, progress: number): string | null {
@@ -70,9 +130,11 @@
   }
 </script>
 
-{#snippet line(link: Link)}
-  <polyline points={link.points} pathLength="1" stroke-dasharray="1" stroke-dashoffset={1 - entry.links}></polyline>
-  <circle cx={link.dot.x} cy={link.dot.y} r="3" opacity={entry.links > 0 ? 1 : 0}></circle>
+{#snippet line(link: Link, shown: number)}
+  <g opacity={shown === 1 ? null : shown}>
+    <polyline points={link.points} pathLength="1" stroke-dasharray="1" stroke-dashoffset={1 - entry.links}></polyline>
+    <circle cx={link.dot.x} cy={link.dot.y} r="3" opacity={entry.links > 0 ? 1 : 0}></circle>
+  </g>
 {/snippet}
 
 <div
@@ -85,8 +147,8 @@
   style:--panel-width="{LAYOUT.panelWidth}px"
 >
   <svg class="links" {width} height={LAYOUT.coreTop + LAYOUT.coreSize} aria-hidden="true">
-    {#if showSources}{@render line(left)}{/if}
-    {#if showActivity}{@render line(right)}{/if}
+    {#if showSources}{@render line(left, sourcesPanel.opacity)}{/if}
+    {#if showActivity}{@render line(right, activityPanel.opacity)}{/if}
   </svg>
 
   <div
@@ -100,13 +162,13 @@
   </div>
 
   {#if showSources}
-    <div class="side left" style:opacity={entry.left} style:transform={slide(-1, entry.left)}>
-      <SourcesPanel {sources} />
+    <div class="side left" style:opacity={leftIn} style:transform={slide(-1, leftIn)}>
+      <SourcesPanel sources={sourcesShown} nowMs={now} {still} />
     </div>
   {/if}
   {#if showActivity}
-    <div class="side right" style:opacity={entry.right} style:transform={slide(1, entry.right)}>
-      <ActivityPanel rows={activity.rows} earlier={activity.earlier} />
+    <div class="side right" style:opacity={rightIn} style:transform={slide(1, rightIn)}>
+      <ActivityPanel rows={activityShown.rows} earlier={activityShown.earlier} nowMs={now} {still} />
     </div>
   {/if}
 </div>

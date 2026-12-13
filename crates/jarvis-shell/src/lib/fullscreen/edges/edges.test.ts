@@ -198,6 +198,8 @@ function turn(status: TurnView["status"], pluginIds: (string | null)[]): TurnVie
       progress: null,
       result: null,
       durationMs: null,
+      shownAtMs: null,
+      endedAtMs: null,
     })),
     permission: null,
     permissionAtMs: null,

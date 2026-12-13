@@ -1,7 +1,8 @@
 //! The full screen's board (`01-plein-ecran.png`): a turn whose
-//! steps fill the Activity panel. Three read-only steps run at once, one of
-//! them fails; then a command waits for the user's « oui » on its card, runs
-//! and reports its progress, and Jarvis answers.
+//! steps fill the Activity panel. Three read-only steps run at once, two
+//! of them reads of one tool, one of which fails; then a command waits for
+//! the user's « oui » on its card, runs and reports its progress, and Jarvis
+//! answers.
 
 use serde_json::json;
 
@@ -11,7 +12,7 @@ use crate::permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
 use crate::tool::ToolOutcome::{Done, Failed};
-use crate::tool::{ToolCall, ToolContent};
+use crate::tool::{ToolCall, ToolContent, ToolLabel};
 use crate::turn::{LatencyStats, TurnStatus};
 
 use super::script::{tool_call, tool_result};
@@ -29,13 +30,18 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
         json!({}),
         "État du dernier build",
     );
-    let read = |id: &str, path: &str| {
-        tool_call(
+    // Two reads of one tool in a row: the Activity panel lists them in one box.
+    let read = |id: &str, path: &str| ToolCall {
+        label: Some(ToolLabel {
+            en: "Read a file".into(),
+            fr: "Lire un fichier".into(),
+        }),
+        ..tool_call(
             id,
             "jarvis.files",
             "files.read",
             json!({ "path": path }),
-            &format!("Lecture de {path}"),
+            &format!("Lire {path}"),
         )(allowed)
     };
     let npm_test = tool_call(
