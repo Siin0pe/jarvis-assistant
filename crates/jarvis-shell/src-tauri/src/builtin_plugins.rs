@@ -348,7 +348,10 @@ mod tests {
             .plugin_data(&PluginId::new("jarvis.reminders"))
             .join("reminders.json");
         assert_eq!(fs::read_to_string(kept).unwrap(), reminders);
-        assert!(!data.exists(), "the reminders are still in the plugins' folder");
+        assert!(
+            !data.exists(),
+            "the reminders are still in the plugins' folder"
+        );
     }
 
     #[cfg(unix)]
