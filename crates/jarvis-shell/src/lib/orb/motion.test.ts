@@ -74,15 +74,33 @@ describe("the orb's frame", () => {
         const f = frameAt(t, input(state));
         const still = frameAt(t, input(state, { still: true }));
         expect(f.spectrum).toBe(still.spectrum);
-        // A paused heart breathes around its strength; every other holds it.
+        // A paused heart breathes around its strength, a waking one fills
+        // up to it from half; every other holds it.
         if (state === "paused") expect(Math.abs(f.core - still.core)).toBeLessThanOrEqual(0.1);
-        else expect(f.core).toBe(still.core);
+        else if (state === "waking") {
+          expect(f.core).toBeLessThanOrEqual(still.core + 1e-9);
+          expect(f.core).toBeGreaterThanOrEqual(still.core / 2 - 1e-9);
+        } else expect(f.core).toBe(still.core);
         for (const p of f.pulse) {
           expect(p).toBeGreaterThanOrEqual(0.2 - 1e-9);
           expect(p).toBeLessThanOrEqual(1);
         }
       }
     }
+  });
+
+  it("waking, a light runs round the spectrum once in 1.6 s", () => {
+    const longest = (t: number) => {
+      const { rays } = frameAt(t, input("waking"));
+      return rays.indexOf(Math.max(...rays));
+    };
+    // The light's head on the first line, then a quarter of a turn later.
+    expect(longest(0)).toBe(0);
+    expect(longest(400)).toBe(6);
+    expect(longest(1_600)).toBe(0);
+    const { rays } = frameAt(0, input("waking"));
+    expect(Math.min(...rays)).toBeCloseTo(0.25);
+    expect(Math.max(...rays)).toBeCloseTo(1);
   });
 
   it("the heart beats only while speaking, up to 1.06", () => {

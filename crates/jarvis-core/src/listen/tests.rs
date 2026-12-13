@@ -86,6 +86,29 @@ async fn every_wake_is_published_even_when_already_listening() {
     assert_eq!(woke, 2);
 }
 
+/// During the first-launch journey the microphone step hears the name,
+/// and Jarvis opens no conversation; once awake, a wake listens again.
+#[tokio::test]
+async fn asleep_a_wake_is_published_and_opens_no_conversation() {
+    let (listen, voice, mut events) = controller();
+    listen.sleep();
+
+    assert_eq!(listen.wake(WakeSource::WakeWord).await, Idle);
+    assert!(!listen.hears_requests());
+    assert_eq!(voice.listen_state(), Idle);
+    assert_eq!(
+        events.try_recv().unwrap().event,
+        Event::ListenWoke {
+            source: WakeSource::WakeWord
+        }
+    );
+    assert!(events.try_recv().is_err());
+
+    listen.awaken();
+    assert_eq!(listen.wake(WakeSource::WakeWord).await, Active);
+    assert!(listen.hears_requests());
+}
+
 #[tokio::test]
 async fn only_an_active_conversation_hears_requests() {
     let (listen, _voice, _events) = controller();

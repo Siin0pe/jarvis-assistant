@@ -93,6 +93,10 @@ pub struct ListenController {
     /// by its timer under `order`, taken by the orchestrator. A wake, an
     /// exchange or a turn before it is taken clears it.
     session_due: AtomicBool,
+    /// Jarvis is not awake yet (the first-launch journey runs): a wake is
+    /// published and changes no state. Set by [`sleep`](Self::sleep),
+    /// cleared by [`awaken`](Self::awaken).
+    asleep: AtomicBool,
     /// The controller itself, for the timers' tasks.
     me: Weak<Self>,
 }
@@ -120,6 +124,7 @@ impl ListenController {
             timers: Mutex::new(Timers::default()),
             session_ended: tokio::sync::Notify::new(),
             session_due: AtomicBool::new(false),
+            asleep: AtomicBool::new(false),
             me: me.clone(),
         })
     }
@@ -159,11 +164,30 @@ impl ListenController {
     /// Each wake is published as `listen.woke`, after the `listen.state` it
     /// caused if any: a wake in a conversation already listening changes no
     /// state, and the HUD must still show at once that Jarvis heard its name.
+    ///
+    /// Asleep ([`sleep`](Self::sleep)), a wake is only published: the
+    /// journey's microphone step hears the name, and Jarvis stays at rest,
+    /// with no window and no conversation.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         let _order = self.order.lock().await;
-        let state = self.apply_in_order(Request::Wake(source)).await;
+        let state = if self.asleep.load(Ordering::Acquire) {
+            self.state()
+        } else {
+            self.apply_in_order(Request::Wake(source)).await
+        };
         self.bus.publish(None, Event::ListenWoke { source });
         state
+    }
+
+    /// Jarvis is not awake yet: the first-launch journey runs. Until
+    /// [`awaken`](Self::awaken), a wake opens no conversation.
+    pub fn sleep(&self) {
+        self.asleep.store(true, Ordering::Release);
+    }
+
+    /// The journey ended: a wake opens the listening again.
+    pub fn awaken(&self) {
+        self.asleep.store(false, Ordering::Release);
     }
 
     /// Stops listening and keeps the conversation (EF-26), for as long as

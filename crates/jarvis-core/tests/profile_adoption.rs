@@ -1,7 +1,9 @@
 //! A profile chosen before its model is installed (ADR-0072): the
 //! first-launch journey records the choice at once, without starting a
 //! server that has no file to load, and the default profile chosen without
-//! a change is written once. With the protocol's mock server and store.
+//! a change is written once. Asleep (the journey open), no choice starts a
+//! server before the start of Jarvis. With the protocol's mock server and
+//! store.
 
 #![expect(
     clippy::unwrap_used,
@@ -11,9 +13,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_core::{EventBus, ProfileManager, Profiles};
+use jarvis_core::{EventBus, ModelReady, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
-use jarvis_protocol::{Lang, ModelHealth, ModelProfile, ModelProfileId, ProfileKind};
+use jarvis_protocol::{Lang, ModelHealth, ModelPart, ModelProfile, ModelProfileId, ProfileKind};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -156,4 +158,43 @@ async fn choosing_the_default_profile_records_it_and_still_restarts_a_server_tha
 
     assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
     assert_eq!(s.server.starts(), [ModelProfileId::new("8gb")]);
+}
+
+#[tokio::test]
+async fn choosing_a_down_profile_whose_model_is_not_installed_restarts_nothing() {
+    // The installer starts it once its file is there: a restart now would
+    // fail on the missing file and tell a failure that is none.
+    let s = setup(None, Arc::new(AtomicBool::new(false)));
+    s.server.set_health(ModelHealth::Down {
+        reason: "model file is missing".into(),
+    });
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+    // A restart would run on its own task: it is given the time to.
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
+    assert_eq!(s.server.starts(), Vec::<ModelProfileId>::new());
+}
+
+#[tokio::test]
+async fn asleep_nothing_starts_the_server_before_the_start_of_jarvis() {
+    let s = setup(None, Arc::new(AtomicBool::new(true)));
+    s.manager.sleep();
+    s.server.set_health(ModelHealth::Down {
+        reason: "gave up".into(),
+    });
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+    s.manager.select(&ModelProfileId::new("4gb")).await.unwrap();
+    s.manager
+        .ready("fake-4gb", ModelPart::Language, &["fake-4gb".to_owned()]);
+    // A restart would run on its own task: it is given the time to.
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("4gb")));
+    assert_eq!(s.server.starts(), Vec::<ModelProfileId>::new());
+
+    s.manager.start().await.unwrap();
+    assert_eq!(s.server.starts(), [ModelProfileId::new("4gb")]);
 }

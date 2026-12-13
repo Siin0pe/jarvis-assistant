@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::ready::{ListeningReady, ModelReady};
+use super::ready::{ListeningReady, ModelReady, voice_ready};
 use crate::events::EventBus;
 
 pub(super) struct Shared {
@@ -21,6 +21,9 @@ pub(super) struct Shared {
     /// Told when the last listening model became ready; set once, at
     /// assembly.
     pub(super) listening: OnceLock<Arc<dyn ListeningReady>>,
+    /// Whether every model of the voice is installed, as last published
+    /// ([`voice_ready`]).
+    pub(super) voice: tokio::sync::watch::Sender<bool>,
     /// The installation as last published, with the token of the run that
     /// may change it. Each change is published under this lock, so the
     /// events leave in the order of the changes.
@@ -43,6 +46,7 @@ pub(super) struct Run {
 
 impl Shared {
     pub(super) fn publish(&self, install: &ModelInstall) {
+        self.voice.send_replace(voice_ready(install));
         self.bus.publish(
             None,
             Event::ModelsState {

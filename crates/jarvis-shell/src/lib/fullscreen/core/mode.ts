@@ -1,4 +1,4 @@
-// What the central core shows, read from the store's state: one of the six
+// What the central core shows, read from the store's state: one of the
 // states of the orb and the text at its centre, both read from
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
@@ -6,9 +6,10 @@ import { coreTexts } from "../../texts";
 import type { Lang } from "../../protocol/Lang";
 import { stepState } from "../panels/activity";
 import { toolLabel } from "../../tool-label";
+import { waking } from "../../orb/state";
 
 /** The core's states, as the orb's. */
-export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking" | "waiting";
+export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking" | "waiting" | "waking";
 
 /** The text at the core's centre: the state in words, and what goes on. */
 export interface CoreCenter {
@@ -19,13 +20,15 @@ export interface CoreCenter {
 
 /**
  * The core's state: a card waiting for the user first, then Jarvis's voice,
- * then a turn under way, then the listening state.
+ * then a turn under way, then Jarvis waking up (`waking`), then the
+ * listening state.
  */
 export function coreMode(state: HudState): CoreMode {
   const turn = state.turn;
   if (turn?.status === "waiting_permission") return "waiting";
   if (state.speaking.value) return "speaking";
   if (turn?.status === "running") return "thinking";
+  if (waking(state)) return "waking";
   if (state.listen?.value === "paused") return "paused";
   if (state.listen?.value === "active") return "listening";
   return "rest";

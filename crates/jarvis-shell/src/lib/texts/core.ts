@@ -8,6 +8,7 @@ export const coreTexts = {
   thinking: { title: "Je réfléchis", caption: null },
   speaking: { title: "Je parle", caption: "Dis « stop » pour m'arrêter" },
   waiting: { title: "J'attends ta réponse", caption: "Dis « oui » ou « non »" },
+  waking: { title: "Je m'éveille", caption: null },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
 } as const;

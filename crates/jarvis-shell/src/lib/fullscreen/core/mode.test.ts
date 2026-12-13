@@ -10,6 +10,12 @@ describe("coreMode", () => {
     expect(coreMode(await stateAt("thinking"))).toBe("thinking");
     expect(coreMode(await stateAt("speaking"))).toBe("speaking");
     expect(coreMode(await stateAt("permission_ask", 1_000))).toBe("waiting");
+    expect(coreMode(await stateAt("model_starting", 1_000))).toBe("waking");
+  });
+
+  it("wakes up while the model loads, then rests once it is ready", async () => {
+    expect(coreMode(await stateAt("model_starting", 5_000))).toBe("waking");
+    expect(coreMode(await stateAt("model_starting"))).toBe("rest");
   });
 
   it("keeps a card that waits above Jarvis's voice asking for it", async () => {

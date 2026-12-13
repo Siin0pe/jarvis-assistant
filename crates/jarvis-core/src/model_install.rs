@@ -63,6 +63,7 @@ impl ModelInstaller {
                 store,
                 ready: OnceLock::new(),
                 listening: OnceLock::new(),
+                voice: tokio::sync::watch::channel(false).0,
                 state: Mutex::new(State {
                     install: ModelInstall::new(InstallPhase::Checking, Vec::new()),
                     running: None,
@@ -86,6 +87,18 @@ impl ModelInstaller {
     pub fn on_listening_ready(&self, hook: Arc<dyn ListeningReady>) {
         if self.shared.listening.set(hook).is_err() {
             tracing::warn!("the installer already has a hook for the listening models");
+        }
+    }
+
+    /// Returns once every model of the voice is installed: the listening
+    /// models and the voices of speech synthesis. A first launch opens the
+    /// voice then, for the journey's voice test and its microphone step.
+    /// Cancel safe.
+    pub async fn voice_installed(&self) {
+        let mut ready = self.shared.voice.subscribe();
+        // The sender lives as long as `self`, which this call borrows.
+        if ready.wait_for(|ready| *ready).await.is_err() {
+            tracing::debug!("the installation's state is gone");
         }
     }
 

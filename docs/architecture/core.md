@@ -233,6 +233,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
 
 Every tool call goes through the permission gate (`PermissionGate`, see Permissions).
 The voice is `VoiceServiceClient` ([ADR-0038](../decisions/ADR-0038-voice-service-client.md)), opened by `Jarvis::start` beside the model on `SystemVoice`'s parts; a part that fails is one `voice.health` and typing keeps working.
+While the first-launch journey is open Jarvis sleeps (built): `Jarvis::assemble` puts the orchestrator and the profiles to sleep (`Orchestrator::sleep`, `ProfileManager::sleep`), so a wake is published as `listen.woke` for the journey's microphone step and opens no conversation (`ListenController::wake`), and a `profile.select` or a language model the installer finishes records the choice without starting a server. The voice opens once every listening model and voice is installed (`ModelInstaller::voice_installed`), for the journey's voice test and microphone step, or when the journey closes; `Onboarding::closed` returns when `onboarding.finish` ends it (at once when `config.toml` says `done`), then `Jarvis::start` wakes the orchestrator and starts the model on the active profile. A profile whose model is not installed is never restarted by a `profile.select`: the installer starts it, so a restart never fails on a file still downloading.
 The build's plugins are loaded and hosted as « Plugins » says: `Jarvis::start` starts the enabled ones, `Jarvis::stop` stops them. The secrets are opened by the feature that needs them.
 
 ## Permissions

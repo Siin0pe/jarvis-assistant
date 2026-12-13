@@ -14,15 +14,34 @@
 //    a turn, and a notice can be said at rest.
 // 4. thinking: any other running turn: no text yet, or text not read aloud
 //    yet (or never, with the voice off).
-// 5. paused, listening (ACTIVE), rest (IDLE, or nothing heard yet).
+// 5. waking: the first-launch journey is over and the model loads
+//    (`model.health` `stopped`, `downloading` or `starting`), so Jarvis is
+//    seen waking up, never failing, until it is ready.
+// 6. paused, listening (ACTIVE), rest (IDLE, or nothing heard yet).
 
 import type { HudState } from "../stores/hud";
 
 /** Every state the orb draws, in the mockup's order. */
-export const ORB_STATES = ["rest", "paused", "listening", "thinking", "speaking", "waiting"] as const;
+export const ORB_STATES = ["rest", "paused", "listening", "thinking", "speaking", "waiting", "waking"] as const;
 
 /** What the orb shows. */
 export type OrbState = (typeof ORB_STATES)[number];
+
+/**
+ * Whether Jarvis is waking up: the journey is not open, and the model is not
+ * loaded yet nor failed. The central core reads it too.
+ */
+export function waking(state: HudState): boolean {
+  if (state.onboarding?.open === true) return false;
+  switch (state.model?.state) {
+    case "stopped":
+    case "downloading":
+    case "starting":
+      return true;
+    default:
+      return false;
+  }
+}
 
 /** The state the orb draws for `state`. */
 export function orbState(state: HudState): OrbState {
@@ -32,6 +51,7 @@ export function orbState(state: HudState): OrbState {
   if (running && (turn.working || turn.activity === "work")) return "thinking";
   if (state.speaking.value) return "speaking";
   if (running) return "thinking";
+  if (waking(state)) return "waking";
   switch (state.listen?.value) {
     case "paused":
       return "paused";

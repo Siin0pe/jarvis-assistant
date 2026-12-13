@@ -55,7 +55,7 @@ interface ModeMotion {
   drift: number;
 }
 
-/** Motion of each state, from the orb's six states (`Orbe.dc.html`). */
+/** Motion of each state, from the orb's states (`Orbe.dc.html`). */
 export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   // `.slow`: the arcs at 30 s where the orb turns them in 12 s, the spectrum
   // at 4 s; the sweep once a minute.
@@ -79,6 +79,9 @@ export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, travels: true, opacity: [0.15, 0.5], level: null, beat: false, drift: 0.8 },
   speaking: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: "output", beat: true, drift: 0.4 },
   waiting: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, travels: true, opacity: [0.25, 1], level: null, beat: false, drift: 0.3 },
+  // Waking up: the sweep runs three times as fast and the pulse goes round
+  // the bars, from dim to bright, until the model is ready.
+  waking: { r1: 1, r2: 2, sweep: 3, pulseMs: 1_400, travels: true, opacity: [0.1, 0.8], level: null, beat: false, drift: 0.3 },
 };
 
 /** The spectrum: 72 bars around the centre, their lengths repeating (`Main.dc.html`). */
