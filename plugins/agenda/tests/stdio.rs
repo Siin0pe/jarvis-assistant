@@ -58,7 +58,11 @@ async fn an_event_is_created_listed_and_said_aloud_before_it_starts() {
     assert!(listed.contains("Revue budget"), "{listed}");
 
     // One file per event, in the plugin's own folder.
-    let folder = data.path().join("plugins").join(PLUGIN).join("calendar");
+    let folder = data
+        .path()
+        .join("plugin-data")
+        .join(PLUGIN)
+        .join("calendar");
     let files: Vec<_> = std::fs::read_dir(&folder)
         .expect("the calendar folder")
         .collect();
@@ -85,14 +89,19 @@ async fn people_are_never_invited_from_the_local_agenda() {
     assert!(
         !data
             .path()
-            .join("plugins")
+            .join("plugin-data")
             .join(PLUGIN)
             .join("calendar")
             .exists()
-            || std::fs::read_dir(data.path().join("plugins").join(PLUGIN).join("calendar"))
-                .expect("the folder")
-                .next()
-                .is_none()
+            || std::fs::read_dir(
+                data.path()
+                    .join("plugin-data")
+                    .join(PLUGIN)
+                    .join("calendar")
+            )
+            .expect("the folder")
+            .next()
+            .is_none()
     );
 }
 

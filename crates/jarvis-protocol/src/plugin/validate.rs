@@ -50,7 +50,7 @@ impl PluginManifest {
                 found: meta.api.clone(),
             });
         }
-        // The id becomes a folder name (`<données>/plugins/<id>/`).
+        // The id becomes a folder name (`<données>/plugin-data/<id>/`).
         let bad_id = || ManifestError::BadId(meta.id.to_string());
         let name = meta
             .id

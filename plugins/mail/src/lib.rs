@@ -12,7 +12,7 @@
 //! (RFC 6851). The plugin sends no command that deletes or flags a mail,
 //! and a sort never moves a mail into a trash or spam folder.
 //!
-//! Its record is `mail.json` under `<data folder>/plugins/jarvis.mail/`:
+//! Its record is `mail.json` under `<data folder>/plugin-data/jarvis.mail/`:
 //! the rules, and the latest sorts with the `Message-ID` of each mail moved.
 //!
 //! ```

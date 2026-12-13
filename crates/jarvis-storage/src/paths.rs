@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use jarvis_protocol::PluginId;
 
 use crate::error::{Result, StorageError};
+use crate::plugins::MANIFEST_FILE;
 
 /// Environment variable that moves the data folder (spec §6.6: the data
 /// folder is configurable). Read at startup, since the configuration itself
@@ -49,7 +50,9 @@ impl DataDir {
         }
     }
 
-    /// Creates the data folder and its subfolders if they are missing.
+    /// Creates the data folder and its subfolders if they are missing, then
+    /// gathers into `plugin-data/` the plugins' data kept under `plugins/`
+    /// (see [`Self::gather_plugin_data`]).
     ///
     /// # Errors
     ///
@@ -57,13 +60,72 @@ impl DataDir {
     pub fn create(&self) -> Result<()> {
         for dir in [
             self.root.clone(),
-            self.plugins_dir(),
+            self.plugin_data_dir(),
             self.models_dir(),
             self.logs_dir(),
         ] {
             fs::create_dir_all(&dir).map_err(|source| StorageError::Io { path: dir, source })?;
         }
+        self.gather_plugin_data();
         Ok(())
+    }
+
+    /// Moves each plugin's data folder found in `plugins/` of the data folder
+    /// to `plugin-data/`, whole, by a rename: a folder named after a plugin
+    /// id (`jarvis.<name>`) that holds no manifest is a plugin's data, never
+    /// a plugin. `plugins/` is where an installation in this same folder
+    /// keeps the build's plugins, which Jarvis reads at start; their folders
+    /// hold a manifest and stay.
+    ///
+    /// Nothing is lost: a folder whose place in `plugin-data/` is taken
+    /// stays where it is, and a folder that cannot be moved too; both are
+    /// logged and Jarvis starts. Blocking file I/O, run at start while no
+    /// plugin runs.
+    pub fn gather_plugin_data(&self) {
+        let source = self.root.join("plugins");
+        let entries = match fs::read_dir(&source) {
+            Ok(entries) => entries,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => {
+                tracing::warn!(folder = %source.display(), %error, "plugins' data: cannot list the folder");
+                return;
+            }
+        };
+        for entry in entries.flatten() {
+            let from = entry.path();
+            let name = entry.file_name();
+            let is_data = name
+                .to_str()
+                .is_some_and(|name| name.starts_with("jarvis."))
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && matches!(
+                    fs::symlink_metadata(from.join(MANIFEST_FILE)),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound
+                );
+            if !is_data {
+                continue;
+            }
+            let to = self.plugin_data_dir().join(&name);
+            if fs::symlink_metadata(&to).is_ok() {
+                tracing::warn!(
+                    from = %from.display(),
+                    to = %to.display(),
+                    "plugins' data: left in place, its folder in plugin-data exists"
+                );
+                continue;
+            }
+            match fs::rename(&from, &to) {
+                Ok(()) => {
+                    tracing::info!(from = %from.display(), to = %to.display(), "plugins' data: moved");
+                }
+                Err(error) => tracing::warn!(
+                    from = %from.display(),
+                    to = %to.display(),
+                    %error,
+                    "plugins' data: cannot move the folder"
+                ),
+            }
+        }
     }
 
     /// The data folder itself.
@@ -90,17 +152,19 @@ impl DataDir {
         self.root.join("jarvis.db")
     }
 
-    /// `plugins/`: one folder per plugin.
+    /// `plugin-data/`: one folder per plugin, holding its own data. Never
+    /// `plugins/`: an installation in this same folder keeps the build's
+    /// plugins there, and every folder of it is read as a plugin.
     #[must_use]
-    pub fn plugins_dir(&self) -> PathBuf {
-        self.root.join("plugins")
+    pub fn plugin_data_dir(&self) -> PathBuf {
+        self.root.join("plugin-data")
     }
 
-    /// `plugins/<id>/`: a plugin's own data. The id is validated by the
+    /// `plugin-data/<id>/`: a plugin's own data. The id is validated by the
     /// manifest (`jarvis.[a-z0-9_-]+`), so it is a safe folder name.
     #[must_use]
-    pub fn plugin_dir(&self, plugin: &PluginId) -> PathBuf {
-        self.plugins_dir().join(plugin.as_str())
+    pub fn plugin_data(&self, plugin: &PluginId) -> PathBuf {
+        self.plugin_data_dir().join(plugin.as_str())
     }
 
     /// `models/`: GGUF and ONNX files.
@@ -126,8 +190,8 @@ mod tests {
         assert_eq!(dir.config_file(), Path::new("C:/data/Jarvis/config.toml"));
         assert_eq!(dir.database_file(), Path::new("C:/data/Jarvis/jarvis.db"));
         assert_eq!(
-            dir.plugin_dir(&PluginId::new("jarvis.files")),
-            Path::new("C:/data/Jarvis/plugins/jarvis.files")
+            dir.plugin_data(&PluginId::new("jarvis.files")),
+            Path::new("C:/data/Jarvis/plugin-data/jarvis.files")
         );
     }
 
@@ -138,7 +202,7 @@ mod tests {
         dir.create().unwrap();
         for folder in [
             dir.root().to_path_buf(),
-            dir.plugins_dir(),
+            dir.plugin_data_dir(),
             dir.models_dir(),
             dir.logs_dir(),
         ] {

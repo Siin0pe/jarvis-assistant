@@ -110,7 +110,11 @@ async fn without_an_account_the_tools_say_what_to_set_and_rules_are_kept() {
         rules.contains("Les factures d'EDF vont dans Factures"),
         "{rules}"
     );
-    let file = data.path().join("plugins").join(PLUGIN).join("mail.json");
+    let file = data
+        .path()
+        .join("plugin-data")
+        .join(PLUGIN)
+        .join("mail.json");
     let stored = std::fs::read_to_string(&file).expect("the plugin's file");
     assert!(stored.contains("Les factures d'EDF"), "{stored}");
     session.stop().await;

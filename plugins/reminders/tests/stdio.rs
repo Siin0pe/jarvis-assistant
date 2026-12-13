@@ -109,7 +109,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     // The file holds it, in the plugin's own folder.
     let file = data
         .path()
-        .join("plugins")
+        .join("plugin-data")
         .join(PLUGIN)
         .join("reminders.json");
     let stored = std::fs::read_to_string(&file).expect("the reminders file");
@@ -171,7 +171,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
 #[tokio::test]
 async fn a_reminder_missed_before_the_start_rings_at_once() {
     let data = tempfile::tempdir().expect("a data folder");
-    let folder = data.path().join("plugins").join(PLUGIN);
+    let folder = data.path().join("plugin-data").join(PLUGIN);
     std::fs::create_dir_all(&folder).expect("the plugin's folder");
     std::fs::write(
         folder.join("reminders.json"),

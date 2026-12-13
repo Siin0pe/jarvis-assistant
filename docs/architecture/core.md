@@ -270,7 +270,7 @@ Quiet hours and the voice cut keep it silent. Plugins get the turn id in `_meta[
 
 **Reminders** are a built-in plugin, `jarvis.reminders`, not the core (spec §5, principle 1; its engine side **built**): it stores them, gives the model `reminders.*` tools (create, list, update, done, snooze, cancel; one-off or repeating by day, weekday, chosen weekdays, a day of the month — the month's last day when shorter — or a year, the same local hour across a daylight-saving change), rings them as notices with « C'est fait » and « Plus tard » and a tag per reminder, clears the notice with `notifications/jarvis/notice_clear` when answered, and rings the missed ones together when its server starts.
 `TurnContext` carries the current time and time zone so the model turns « demain à 9 h » into a date; the plugin keeps the local date and time and the IANA zone it is given.
-Its data is `reminders.json` under `<data folder>/plugins/jarvis.reminders/`, written on a temporary file, synced and renamed into place. Its view in the HUD is its widget, planned;
+Its data is `reminders.json` under `<data folder>/plugin-data/jarvis.reminders/`, written on a temporary file, synced and renamed into place. Its view in the HUD is its widget, planned;
 saying a plugin's spoken notice as a turn of its own is planned too (above).
 
 The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself.

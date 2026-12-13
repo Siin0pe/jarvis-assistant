@@ -4,7 +4,7 @@
 //! starts.
 //!
 //! Two calendars are read together: the local agenda, one `.ics` file per
-//! event or imported calendar under `<data folder>/plugins/jarvis.agenda/
+//! event or imported calendar under `<data folder>/plugin-data/jarvis.agenda/
 //! calendar/`, written once and never changed or deleted; and the `CalDAV`
 //! calendar of the settings (RFC 4791), over HTTPS. A repeating event is
 //! expanded on each occurrence and a time is placed on its zone, with the

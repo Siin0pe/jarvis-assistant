@@ -5,7 +5,8 @@
 //! A manifest says what the permission gate knows about each tool, so it is
 //! untrusted input: parsed with the protocol's checks, and every file read
 //! must resolve inside its plugin's own folder. A plugin that fails any of
-//! this is refused whole; the others are still read.
+//! this is refused whole; the others are still read. A folder that holds no
+//! manifest at all is no plugin: it is set aside, not refused.
 
 use std::collections::HashMap;
 use std::fs;
@@ -48,6 +49,9 @@ pub struct Plugins {
     pub plugins: Vec<PluginFolder>,
     /// The folders refused, sorted by folder name.
     pub refused: Vec<RefusedFolder>,
+    /// The folders holding no manifest, sorted by folder name: no plugin,
+    /// so nothing to load and nothing to refuse.
+    pub without_manifest: Vec<String>,
 }
 
 /// Reads every plugin folder of `root`; files beside them are left out. A
@@ -81,11 +85,12 @@ pub fn read(root: &Path) -> Result<Plugins> {
     let mut found = Plugins::default();
     for (folder, path) in folders {
         match read_one(&root, &path) {
-            Ok((manifest, skills)) => found.plugins.push(PluginFolder {
+            Ok(Some((manifest, skills))) => found.plugins.push(PluginFolder {
                 folder,
                 manifest,
                 skills,
             }),
+            Ok(None) => found.without_manifest.push(folder),
             Err(error) => found.refused.push(RefusedFolder { folder, error }),
         }
     }
@@ -93,11 +98,17 @@ pub fn read(root: &Path) -> Result<Plugins> {
     Ok(found)
 }
 
-/// The plugin of `dir`, a folder of `root`.
-fn read_one(root: &Path, dir: &Path) -> Result<(PluginManifest, Vec<SkillDoc>)> {
+/// The plugin of `dir`, a folder of `root`; `None` when `dir` holds no
+/// manifest at all. A manifest that is a link, even one leading nowhere, is
+/// there: it is checked, and refused when it leads out of `dir`.
+fn read_one(root: &Path, dir: &Path) -> Result<Option<(PluginManifest, Vec<SkillDoc>)>> {
     // A link would let a folder of the build point anywhere.
     let dir = inside(root, dir)?;
-    let file = inside(&dir, &dir.join(MANIFEST_FILE))?;
+    let file = dir.join(MANIFEST_FILE);
+    if matches!(fs::symlink_metadata(&file), Err(err) if err.kind() == io::ErrorKind::NotFound) {
+        return Ok(None);
+    }
+    let file = inside(&dir, &file)?;
     let text = fs::read_to_string(&file).map_err(|source| StorageError::io(&file, source))?;
     let manifest = PluginManifest::from_toml(&text).map_err(|source| StorageError::Manifest {
         path: file.clone(),
@@ -107,7 +118,7 @@ fn read_one(root: &Path, dir: &Path) -> Result<(PluginManifest, Vec<SkillDoc>)> 
         Some(relative) => skills::read_within(&dir, &inside(&dir, &dir.join(relative))?)?,
         None => Vec::new(),
     };
-    Ok((manifest, skills))
+    Ok(Some((manifest, skills)))
 }
 
 fn refuse_shared_ids(found: &mut Plugins) {
