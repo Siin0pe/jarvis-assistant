@@ -7,7 +7,7 @@
  * Colors come in two themes: the dark one of the mockups (default), and a light
  * one proposed for the « Thème clair » setting (the mockups have none). Every
  * text color of both themes keeps a contrast of at least 4.5:1 (ENF-07) on every
- * surface; `contrast.test.mjs` checks it.
+ * surface, the full screen's glow included; `contrast.test.mjs` checks it.
  */
 
 :root,
@@ -18,9 +18,9 @@
   --color-bg: #03080c;
   --color-surface: #061520;
   --color-surface-raised: #0a1e2a;
-  /* A side panel's ground, and a small chip on a surface. */
-  --color-ground: #04111a;
-  --color-ground-raised: #08202c;
+  /* The full screen's backdrop: a glow behind the core. */
+  --color-bg-glow-center: #08202c;
+  --color-bg-glow-mid: #04111a;
   /* A floating panel over the backdrop, and the scrim behind a popup. */
   --color-panel-glass: rgb(8 28 40 / 0.55);
   --color-scrim: rgb(3 10 16 / 0.92);
@@ -61,8 +61,8 @@
   --color-bg: #f4f8fa;
   --color-surface: #ffffff;
   --color-surface-raised: #e4eef2;
-  --color-ground: #eaf2f5;
-  --color-ground-raised: #ffffff;
+  --color-bg-glow-center: #ffffff;
+  --color-bg-glow-mid: #eaf2f5;
   --color-panel-glass: rgb(255 255 255 / 0.7);
   --color-scrim: rgb(228 238 242 / 0.92);
 
@@ -102,6 +102,7 @@
   --color-line-faint: rgb(var(--color-accent-rgb) / 0.16);
   --color-line: rgb(var(--color-accent-rgb) / 0.3);
   --color-line-strong: rgb(var(--color-accent-rgb) / 0.35);
+  --shadow-glow: 0 0 80px rgb(var(--color-accent-rgb) / 0.16);
   /* A hovered outlined control: the accent, faint. */
   --color-accent-fill: rgb(var(--color-accent-rgb) / 0.12);
   --focus-ring: 1px solid var(--color-accent);
@@ -167,14 +168,16 @@
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-fade: ease-out;
-  --ease-slide: ease-in-out;
+  --ease-pulse: ease-in-out;
   --duration-switch: 0.15s;
   --duration-word: 0.25s;
   --duration-fade: 0.6s;
   --duration-enter: 0.7s;
   --duration-draw: 0.8s;
+  --duration-caret: 1s;
   --duration-boot: 1.2s;
-  --duration-slide: 1.8s;
+  --duration-beat: 1.6s;
+  --duration-shine: 1.8s;
 
   /* Type */
   --font-sans: "Saira", system-ui, sans-serif;

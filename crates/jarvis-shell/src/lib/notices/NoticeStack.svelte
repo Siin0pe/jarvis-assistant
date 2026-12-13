@@ -150,7 +150,7 @@
     color: var(--color-text-muted);
   }
 
-  /* The card's ground (mockup 02). */
+  /* The card's ground (mockup 02), a line in the level's color on the left. */
   .notice {
     --level: var(--color-accent);
     position: relative;
@@ -158,7 +158,12 @@
     padding: var(--space-12) calc(var(--space-12) + var(--target-compact)) var(--space-12) var(--space-16);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
-    animation: appear var(--duration-enter) var(--ease-out) both;
+    border-left: 2px solid var(--level);
+    animation: up var(--duration-enter) var(--ease-out) both;
+  }
+
+  .success {
+    --level: var(--color-success);
   }
 
   .warning {
@@ -248,9 +253,10 @@
     transform: translateY(-50%);
   }
 
-  @keyframes appear {
+  @keyframes up {
     from {
       opacity: 0;
+      transform: translateY(14px);
     }
   }
 

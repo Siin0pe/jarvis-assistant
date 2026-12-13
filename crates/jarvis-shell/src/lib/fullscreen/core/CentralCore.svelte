@@ -1,6 +1,6 @@
 <script lang="ts">
   // The full screen's central core: graduated rings, the arcs with
-  // their mark, the spectrum, and at the centre the state in words
+  // their amber mark, the spectrum, and at the centre the state in words
   // and the step under way. It only shows the
   // store's state (ADR-0005). `frames.ts` paces the frames, `motion.ts`
   // computes them, `paint.ts` draws them on one canvas.
@@ -33,7 +33,7 @@
   function palette(el: HTMLElement): Palette {
     const css = getComputedStyle(el);
     const read = (name: string) => css.getPropertyValue(name).trim();
-    return { accent: read("--color-accent"), core: read("--core-color"), bar: read("--bar-color") };
+    return { accent: read("--color-accent"), core: read("--core-color"), bar: read("--bar-color"), mark: read("--core-mark") };
   }
 
   let shown: { frame: Frame; colors: Palette; ripple: Ripple | null } | null = null;
@@ -118,6 +118,7 @@
        spectrum turns white while Jarvis speaks, as the orb's. */
     --core-color: var(--color-accent);
     --bar-color: var(--core-color);
+    --core-mark: var(--color-warning);
     position: relative;
     width: 560px;
     height: 560px;
@@ -144,8 +145,10 @@
     width: 260px;
     height: 260px;
     border-radius: 50%;
-    background: var(--color-surface);
-    box-shadow: inset 0 0 0 1px rgb(var(--color-accent-rgb) / 0.25);
+    background: radial-gradient(circle, var(--color-surface-raised) 0%, var(--color-surface) 70%);
+    box-shadow:
+      var(--shadow-glow),
+      inset 0 0 0 1px rgb(var(--color-accent-rgb) / 0.25);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -163,7 +166,9 @@
     will-change: transform;
   }
   .mode-waiting .center {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 45%, transparent);
+    box-shadow:
+      0 0 80px color-mix(in srgb, var(--color-warning) 16%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-warning) 45%, transparent);
   }
   .text {
     margin: 0;

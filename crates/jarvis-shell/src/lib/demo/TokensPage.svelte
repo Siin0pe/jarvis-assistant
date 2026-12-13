@@ -28,7 +28,12 @@
     box-sizing: border-box;
     min-height: 100%;
     padding: var(--space-40) var(--space-56) var(--space-64);
-    background: var(--color-bg);
+    background: radial-gradient(
+      circle at 50% 0%,
+      var(--color-bg-glow-center) 0%,
+      var(--color-bg-glow-mid) 38%,
+      var(--color-bg) 75%
+    );
   }
 
   header p,

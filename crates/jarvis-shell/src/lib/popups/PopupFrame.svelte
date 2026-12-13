@@ -37,6 +37,8 @@
     top?: number;
     /** For `side`: the brackets on four corners, or two (top left, bottom right). */
     corners?: "four" | "two";
+    /** A short accent line above the heading, naming what speaks (« Vérifié par rendu »). */
+    eyebrow?: string;
     /** The heading, which also names the dialog. */
     title: string;
     /**
@@ -52,6 +54,8 @@
     motion: FrameMotion;
     /** The close button or Escape: the owner plays the leave, then unmounts. */
     onclose: () => void;
+    /** Drawn before the heading (`PopupWeb`'s small core). */
+    badge?: Snippet;
     /**
      * A panel beside the content, at the center only (`PopupWeb`'s
      * « Sources »): it takes its own heading, the close button and the
@@ -66,12 +70,14 @@
     width = 440,
     top = 48,
     corners = "four",
+    eyebrow,
     title,
     tone = "title",
     subtitle,
     privacy,
     motion,
     onclose,
+    badge,
     aside,
     children,
   }: Props = $props();
@@ -129,7 +135,11 @@
 
 {#snippet heading()}
   <div class="heading">
+    {#if eyebrow}
+      <p class="eyebrow">{eyebrow}</p>
+    {/if}
     <div class="title">
+      {@render badge?.()}
       <h2 id="{id}-title" class:question={tone === "question"} tabindex="-1">{title}</h2>
     </div>
     {#if subtitle}
@@ -282,7 +292,7 @@
     box-shadow: var(--shadow-popup);
   }
 
-  /* `PopupWeb`'s heading: the user's question. */
+  /* `PopupWeb`'s heading: the user's question, beside its small core. */
   .main h2 {
     font-size: var(--text-section);
   }
@@ -342,6 +352,15 @@
     outline: none;
   }
 
+  /* The Office cards' line above the heading: condensed, in the accent. */
+  .eyebrow {
+    margin: 0 0 var(--space-6);
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    letter-spacing: var(--tracking-condensed);
+    color: var(--color-accent);
+  }
+
   .subtitle {
     margin: var(--space-4) 0 0;
     font-size: var(--text-small);
@@ -356,7 +375,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--radius);
-    background: var(--color-ground);
+    background: var(--color-bg-glow-mid);
     color: var(--color-text);
     font: var(--weight-medium) var(--text-heading) var(--font-sans);
     cursor: pointer;

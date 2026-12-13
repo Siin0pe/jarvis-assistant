@@ -57,7 +57,7 @@ function blend(foreground, background, alpha) {
 
 const MINIMUM = 4.5;
 const ICON_MINIMUM = 3;
-const SURFACES = ["bg", "surface", "surface-raised", "ground", "ground-raised"];
+const SURFACES = ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid"];
 const TEXTS = ["text", "text-soft", "text-muted", "accent", "warning", "success", "danger"];
 const THEMES = {
   dark: '[data-theme="dark"]',

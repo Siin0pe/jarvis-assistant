@@ -1,5 +1,5 @@
 // Draws one frame of the central core on a 2D canvas: the sweep, the
-// graduated ring, the arcs with their mark, the spectrum and the inner
+// graduated ring, the arcs with their amber mark, the spectrum and the inner
 // circle. One canvas costs a machine without a GPU far less than five SVG
 // layers composited at every frame (ENF-02, measured). Geometry
 // from `Main.dc.html`, on its 560 px square.
@@ -15,10 +15,12 @@ const DEG = Math.PI / 180;
 export interface Palette {
   /** Graduations and fixed circles. */
   accent: string;
-  /** The state's colour: arcs, their mark and sweep. */
+  /** The state's colour: arcs and sweep. */
   core: string;
   /** The spectrum's colour. */
   bar: string;
+  /** The arcs' mark. */
+  mark: string;
 }
 
 /** The 2D context calls `paint` makes, so a test can record them. */
@@ -56,7 +58,7 @@ const BARS = Array.from({ length: BAR_COUNT }, (_, i) => {
 });
 /** The arcs of `r2`: dash and gap lengths along the circle, in px. */
 const ARCS = [230, 112, 60, 112, 300, 156, 40, 360];
-/** The arcs' mark: 26 px, 640 px along their circle. */
+/** The amber mark: 26 px, 640 px along the arcs' circle. */
 const MARK = [26, 1344];
 const MARK_OFFSET = -640;
 
@@ -115,7 +117,7 @@ export function paint(g: Paint, frame: Frame, colors: Palette, scale: number, ri
   circle(g, 218, colors.core, 0.8, 3);
   g.setLineDash(MARK);
   g.lineDashOffset = MARK_OFFSET;
-  circle(g, 218, colors.core, 1, 3);
+  circle(g, 218, colors.mark, 1, 3);
   g.restore();
 
   // The spectrum: 72 bars from 160 px out, one path for the bars of each
