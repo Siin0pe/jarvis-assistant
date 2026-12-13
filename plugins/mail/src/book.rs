@@ -8,8 +8,6 @@ use crate::error::MailError;
 
 mod file;
 
-pub(crate) use file::{load, save};
-
 /// The most rules kept.
 pub(crate) const MAX_RULES: usize = 50;
 /// The longest rule, in characters: the call rule's longest request.
@@ -168,7 +166,7 @@ mod tests {
             id: "empty".into(),
             moves: Vec::new(),
         });
-        assert!(book.sorts.is_empty());
+        assert_eq!(book.sorts, []);
         for n in 0..=SORTS_KEPT {
             book.record(Sort {
                 id: format!("s{n}"),

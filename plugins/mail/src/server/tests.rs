@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::args::{MoveArg, NoArgs, RuleAddArgs, SortArgs, ThreadArgs, UndoArgs};
 use super::{Deadline, MailServer, tools};
-use crate::book;
+use crate::book::Book;
 use crate::error::MailError;
 use crate::mailbox::{Folder, Mail, Mailbox, Role, Session};
 use crate::names::MailTool;
@@ -216,7 +216,7 @@ async fn a_sort_is_recorded_and_its_undo_puts_the_mails_back() {
         .unwrap();
     assert!(sorted.contains("1 mails moved"), "{sorted}");
     assert_eq!(subjects(&fake, "Factures"), ["Facture EDF"]);
-    let stored = book::load(folder.path()).unwrap();
+    let stored = Book::load(folder.path()).unwrap();
     assert_eq!(stored.sorts.len(), 1);
     assert_eq!(stored.sorts[0].moves[0].message_id, "bill@x");
 
@@ -225,9 +225,9 @@ async fn a_sort_is_recorded_and_its_undo_puts_the_mails_back() {
         .await
         .unwrap();
     assert!(undone.contains("Put back 1 mails"), "{undone}");
-    assert!(subjects(&fake, "Factures").is_empty());
+    assert_eq!(subjects(&fake, "Factures"), Vec::<String>::new());
     assert!(subjects(&fake, "INBOX").contains(&"Facture EDF".to_owned()));
-    assert!(book::load(folder.path()).unwrap().sorts.is_empty());
+    assert_eq!(Book::load(folder.path()).unwrap().sorts, []);
     let again = server.undo(&deadline(), UndoArgs { sort: None }).await;
     assert!(matches!(again, Err(MailError::Invalid(_))), "{again:?}");
 }
@@ -259,8 +259,8 @@ async fn a_trash_destination_an_unknown_mail_or_a_mail_without_id_moves_nothing(
         assert!(matches!(refused, Err(MailError::Invalid(_))), "{refused:?}");
     }
     assert_eq!(subjects(&fake, "INBOX").len(), 4);
-    assert!(subjects(&fake, "Factures").is_empty());
-    assert!(book::load(folder.path()).unwrap().sorts.is_empty());
+    assert_eq!(subjects(&fake, "Factures"), Vec::<String>::new());
+    assert_eq!(Book::load(folder.path()).unwrap().sorts, []);
 }
 
 #[tokio::test]
@@ -329,7 +329,7 @@ async fn without_an_account_the_mailbox_tools_say_what_to_set_and_rules_still_wo
         rules.contains("Les factures d'EDF vont dans Factures"),
         "{rules}"
     );
-    assert_eq!(book::load(folder.path()).unwrap().rules.len(), 1);
+    assert_eq!(Book::load(folder.path()).unwrap().rules.len(), 1);
 }
 
 #[test]

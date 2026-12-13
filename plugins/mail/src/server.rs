@@ -21,7 +21,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::account::Account;
-use crate::book::{self, Book};
+use crate::book::Book;
 use crate::error::MailError;
 use crate::imap::ImapMailbox;
 use crate::mailbox::{Mailbox, Session};
@@ -92,7 +92,7 @@ impl MailServer {
     }
 
     fn with_access(folder: PathBuf, access: Access) -> Result<Self, MailError> {
-        let book = book::load(&folder)?;
+        let book = Book::load(&folder)?;
         Ok(Self {
             inner: Arc::new(Inner {
                 access,
@@ -130,13 +130,12 @@ impl MailServer {
             let mut next = guard.clone();
             let value = change(&mut next)?;
             let at = folder.clone();
-            let saved =
-                tokio::task::spawn_blocking(move || book::save(&folder, &next).map(|()| next))
-                    .await
-                    .map_err(|error| MailError::Io {
-                        path: at,
-                        source: io::Error::other(error),
-                    })??;
+            let saved = tokio::task::spawn_blocking(move || next.save(&folder).map(|()| next))
+                .await
+                .map_err(|error| MailError::Io {
+                    path: at,
+                    source: io::Error::other(error),
+                })??;
             *guard = saved;
             Ok(value)
         });
