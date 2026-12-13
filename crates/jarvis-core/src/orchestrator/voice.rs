@@ -9,16 +9,21 @@
 //! transcript is then another voice in the room, dropped. Awake, Jarvis
 //! listens without the wake word only inside a window, after a wake or after
 //! he spoke; « merci » closes it. A barge-in still cuts an answer being
-//! spoken, whatever the state (EF-05, §6.1). The same task closes the
-//! conversation when its end comes without an exchange.
+//! spoken, whatever the state (EF-05, §6.1), and awake, « stop » cuts the
+//! running turn outside a window too: a turn that thinks past the window
+//! still stops. The same task closes the conversation when its end comes
+//! without an exchange.
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceEvent, VoiceMode, WakeSource};
+use jarvis_protocol::{
+    CommandError, CommandOutcome, Event, ListenState, VoiceEvent, VoiceMode, WakeSource,
+};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
 use super::voice_replies::is_test_speech;
+use crate::DirectCommand;
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -67,6 +72,9 @@ impl Orchestrator {
             } => {
                 if self.listen.hears_final().await {
                     self.on_said(text, lang, speech_end_ms).await;
+                } else if self.stops_outside_window(&text).await {
+                    tracing::debug!("stop outside a listening window");
+                    self.interrupt_current().await;
                 } else {
                     // Never the transcript: it is what the user said (ENF-10).
                     tracing::info!(state = ?self.listen.state(), "not listening, voice ignored");
@@ -107,6 +115,15 @@ impl Orchestrator {
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
         }
+    }
+
+    /// Whether `text`, heard awake outside a listening window, is
+    /// « stop » to the turn that runs. In a pause, or with no turn, it is
+    /// another voice (EF-25).
+    async fn stops_outside_window(&self, text: &str) -> bool {
+        self.listen.state() == ListenState::Active
+            && DirectCommand::recognize(text) == Some(DirectCommand::Interrupt)
+            && self.running_turn().await.is_some()
     }
 
     /// The push-to-talk key (`voice.ptt`): the microphone runs in

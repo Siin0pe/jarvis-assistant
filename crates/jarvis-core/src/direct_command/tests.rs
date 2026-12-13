@@ -27,6 +27,10 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("That’s enough.", Interrupt),
         ("Be quiet!", Interrupt),
         ("Wait.", Interrupt),
+        ("Stoppe !", Interrupt),
+        ("STOPP", Interrupt),
+        ("Arrete.", Interrupt),
+        ("Ca suffit !", Interrupt),
         ("Merci.", CloseFollowUp),
         ("Merci Jarvis !", CloseFollowUp),
         ("C’est bon.", CloseFollowUp),
@@ -118,9 +122,10 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Non, l'autre fichier.",
         "Yes please send it to Paul.",
         "No idea.",
-        "Stop stop.",
         "Oui oui.",
-        "Jarvis, stop, Jarvis, stop.",
+        "Stop, stop, et cherche-moi la météo.",
+        "Stop merci.",
+        "Stop, au revoir.",
         "Nouvelle conversation avec Paul, note-le.",
         "On recommence l'exercice ?",
         // Held until what it erases is decided.
@@ -149,6 +154,25 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
 }
 
 #[test]
+fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
+    for text in [
+        "Stop stop.",
+        "Stop, stop, stop !",
+        "Stop. Stop.",
+        "Jarvis, stop, Jarvis, stop.",
+        "Stop, arrête.",
+        "Arrête, arrête !",
+        "Tais-toi, tais-toi.",
+        "Stoppe, stop !",
+        "Attends, attends, attends.",
+        "Stop it, stop it!",
+        "Wait, wait.",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), Some(Interrupt), "{text}");
+    }
+}
+
+#[test]
 fn no_phrase_belongs_to_two_commands() {
     let mut seen = HashSet::new();
     for (phrase, _) in SPLIT_PHRASES.iter() {
@@ -160,8 +184,23 @@ fn no_phrase_belongs_to_two_commands() {
 /// and hyphens swapped and its apostrophes in any form, as speech
 /// recognition may write it.
 fn command_phrase() -> impl Strategy<Value = (String, DirectCommand)> {
+    phrase_of(|_| true)
+}
+
+/// A phrase of [`DirectCommand::Interrupt`], written as [`command_phrase`]
+/// writes one.
+fn interrupt_phrase() -> impl Strategy<Value = String> {
+    phrase_of(|command| command == Interrupt).prop_map(|(phrase, _)| phrase)
+}
+
+/// A phrase of a command `wanted` keeps, written as [`command_phrase`]
+/// says.
+fn phrase_of(
+    wanted: impl Fn(DirectCommand) -> bool,
+) -> impl Strategy<Value = (String, DirectCommand)> {
     let phrases: Vec<_> = PHRASES
         .iter()
+        .filter(|(command, _)| wanted(*command))
         .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)))
         .collect();
     (
@@ -205,7 +244,7 @@ fn name() -> impl Strategy<Value = String> {
 /// A word that turns a command into a request.
 fn other_word() -> impl Strategy<Value = String> {
     "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
-        let word = word.to_lowercase();
+        let word = words(word).concat();
         word != NAME
             && !SPLIT_PHRASES
                 .iter()
@@ -214,6 +253,20 @@ fn other_word() -> impl Strategy<Value = String> {
 }
 
 proptest! {
+    #[test]
+    fn interrupt_phrases_in_a_row_are_one_interrupt(
+        phrases in prop::collection::vec(interrupt_phrase(), 1..4),
+        names in prop::collection::vec(name(), 4),
+        separators in prop::collection::vec(marks(), 4),
+    ) {
+        let text = phrases
+            .iter()
+            .zip(names.iter().zip(&separators))
+            .map(|(phrase, (name, separator))| format!("{name} {phrase}{separator} "))
+            .collect::<String>();
+        prop_assert_eq!(DirectCommand::recognize(&text), Some(Interrupt), "{:?}", text);
+    }
+
     #[test]
     fn a_command_with_any_case_marks_and_name_is_recognized(
         before in marks(),
