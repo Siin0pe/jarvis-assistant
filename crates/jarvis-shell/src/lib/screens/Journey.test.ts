@@ -228,6 +228,17 @@ describe("the journey's frame", () => {
     expect(root.querySelectorAll(".advice")).toHaveLength(0);
   });
 
+  it("heads the rail with the app's logo and name, outside the steps", () => {
+    const root = render(Journey, { journey: journey("welcome") });
+
+    const brand = find(root, ".rail > .brand");
+    expect(brand.textContent?.trim()).toBe("Jarvis");
+    const logo = find(brand, "img");
+    expect(logo.getAttribute("src")).toMatch(/icon\.svg$|^data:image\/svg\+xml/);
+    expect(logo.getAttribute("alt")).toBe("");
+    expect(brand.nextElementSibling?.tagName).toBe("NAV");
+  });
+
   it("draws the rail from the list the core sends, with the current step", () => {
     const root = render(Journey, { journey: journey("voice") });
 
