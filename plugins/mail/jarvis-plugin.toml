@@ -14,6 +14,7 @@ name = "Mail"
 description = "Lit ta boîte mail IMAP, résume un fil, range les mails selon tes règles, rédige des réponses à partir de modèles et envoie un mail après ton accord sur chaque envoi."
 version = "0.1.0"
 api = "1"
+icon = "mail"
 # The user turns it on once the account is set: it reaches a mail server.
 defaultEnabled = false
 permissions = ["mail", "network"]

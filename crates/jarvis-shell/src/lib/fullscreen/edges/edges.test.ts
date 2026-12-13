@@ -7,7 +7,7 @@ import type { ToolCall } from "../../protocol/ToolCall";
 import { emptyAnswer } from "../../stores/answer";
 import type { Telemetry, TurnView } from "../../stores/hud";
 import { formatClock, untilNextMinute } from "./clock";
-import { activeFunction, functionChips, loadPlugins, unlisted } from "./functions";
+import { activeFunction, functionEntries, loadPlugins, unlisted } from "./functions";
 import { modelLine } from "./model";
 import { UNKNOWN, formatTelemetry, sparkPath } from "./telemetry";
 
@@ -119,7 +119,17 @@ describe("modelLine", () => {
 function plugin(id: string, name: string, permissions: PluginPermission[], window = true): PluginInfo {
   return {
     manifest: {
-      plugin: { id, name, description: "", version: "0.1.0", api: "1", defaultEnabled: true, permissions, hosts: [] },
+      plugin: {
+        id,
+        name,
+        description: "",
+        version: "0.1.0",
+        api: "1",
+        defaultEnabled: true,
+        permissions,
+        hosts: [],
+        ...(window ? { icon: "search" as const } : {}),
+      },
       engine: null,
       front: {
         widgets: [],
@@ -137,20 +147,20 @@ const WEB = plugin("jarvis.web", "Web", ["network"]);
 const FILES = plugin("jarvis.files", "Fichiers", ["files"]);
 const REMINDERS = plugin("jarvis.reminders", "Rappels", ["notify"], false);
 
-describe("functionChips", () => {
+describe("functionEntries", () => {
   it("lists the plugins that declare a window, in the core's order", () => {
-    expect(functionChips([WEB, REMINDERS, FILES], {})).toEqual([
-      { id: "jarvis.web", name: "Web" },
-      { id: "jarvis.files", name: "Fichiers" },
+    expect(functionEntries([WEB, REMINDERS, FILES], {})).toEqual([
+      { id: "jarvis.web", name: "Web", icon: "search" },
+      { id: "jarvis.files", name: "Fichiers", icon: "search" },
     ]);
   });
 
-  it("follows `plugin.state`: a plugin turned off or failed loses its chip", () => {
-    expect(functionChips([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([
-      { id: "jarvis.files", name: "Fichiers" },
+  it("follows `plugin.state`: a plugin turned off or failed loses its icon", () => {
+    expect(functionEntries([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([
+      { id: "jarvis.files", name: "Fichiers", icon: "search" },
     ]);
-    expect(functionChips([WEB], { "jarvis.web": { status: "failed", reason: "x" } })).toEqual([]);
-    expect(functionChips([WEB], { "jarvis.web": { status: "restarting", attempt: 1 } })).toHaveLength(1);
+    expect(functionEntries([WEB], { "jarvis.web": { status: "failed", reason: "x" } })).toEqual([]);
+    expect(functionEntries([WEB], { "jarvis.web": { status: "restarting", attempt: 1 } })).toHaveLength(1);
   });
 });
 

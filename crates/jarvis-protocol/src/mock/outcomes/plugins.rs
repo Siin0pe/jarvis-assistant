@@ -1,12 +1,12 @@
 //! `plugin.list`'s scripted answer: the first built-in plugins of spec §6.4,
 //! with tools, as the settings' « Fonctions » show them, and the full
-//! screen's function chips.
+//! screen's bar of functions.
 
 use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
-    EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
-    PluginPermission, PluginState, PluginWindow, ToolPolicy,
+    EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo, PluginManifest,
+    PluginMeta, PluginPermission, PluginState, PluginWindow, ToolPolicy,
 };
 use crate::tool::ToolLabel;
 use crate::verdict::PermissionReason;
@@ -51,6 +51,13 @@ fn plugin(
                 default_enabled: true,
                 permissions,
                 hosts: hosts.iter().map(|&h| h.to_owned()).collect(),
+                icon: Some(match name {
+                    "reminders" => PluginIcon::Bell,
+                    "websearch" => PluginIcon::Search,
+                    "files" => PluginIcon::Folder,
+                    "mailtemplates" => PluginIcon::Mail,
+                    _ => PluginIcon::Document,
+                }),
             },
             engine: Some(EngineSurface {
                 mcp: vec![McpServerDecl {

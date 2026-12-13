@@ -14,7 +14,6 @@
   import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
-  import FunctionWindow from "../screens/FunctionWindow.svelte";
   import History from "../screens/History.svelte";
   import Journey from "../screens/Journey.svelte";
   import Settings from "../screens/Settings.svelte";
@@ -94,22 +93,13 @@
 <svelte:window {onkeydown} />
 
 {#if nav.screen.name === "fullscreen"}
-  <Fullscreen {nav} {store} {send} {children} />
+  <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
   <!-- Read again at each return: the settings' switch is an answer too. -->
   <AutostartQuestion {send} />
 {:else if nav.screen.name === "settings"}
   <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} {clock} />
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
-{:else if nav.screen.name === "function"}
-  <FunctionWindow
-    {nav}
-    plugin={nav.screen.plugin}
-    hud={state}
-    {send}
-    listen={(listener) => store?.listen(listener) ?? (() => {})}
-    appearance={theme.appearance}
-  />
 {:else if state.onboarding !== null}
   <Journey
     journey={state.onboarding}
@@ -123,7 +113,7 @@
     reducedMotion={state.settings?.reducedMotion ?? false}
   />
 {:else}
-  <Fullscreen {nav} {store} {send} {children} />
+  <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
 {/if}
 
 <!-- A plugin's popup sits over whatever screen is shown. -->

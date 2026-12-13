@@ -11,6 +11,7 @@ name = "Rappels"
 description = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure."
 version = "0.1.0"
 api = "1"
+icon = "bell"
 defaultEnabled = true
 permissions = ["notify"]
 

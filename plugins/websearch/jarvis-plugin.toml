@@ -7,6 +7,7 @@ name = "Recherche web"
 description = "Cherche sur le web et lit une page pour en citer les sources."
 version = "0.1.0"
 api = "1"
+icon = "search"
 defaultEnabled = true
 permissions = ["network"]
 

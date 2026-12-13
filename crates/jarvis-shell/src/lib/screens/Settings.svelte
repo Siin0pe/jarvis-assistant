@@ -52,7 +52,7 @@
   {#if section === "functions"}
     <FunctionsSection {hud} {send} />
   {:else if section === "general"}
-    <GeneralSection {send} {theme} />
+    <GeneralSection {hud} {send} {theme} />
   {:else if section === "model"}
     <div class="columns">
       <ModelSection {hud} {send} />

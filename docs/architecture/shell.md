@@ -5,7 +5,7 @@
 ## HUD
 
 Status: **built**: the window, the design tokens, the store and demo mode, the commands' bridge and its typed client `send`, the capture bench `npm run screens` (captures beside the mockups, GIFs stepped on the demo clock), the base components;
-navigation and the two windows, the main window full screen with its central core, its request and answer word by word, keyboard entry, header, function chips, telemetry, Activity and Sources panels;
+navigation and the two windows, the main window full screen with its central core, its request and answer word by word, keyboard entry, header, bar of functions and the functions' windows, telemetry, Activity and Sources panels;
 the orb and its six states, the notices, the orb's right-click menu, usable from the keyboard;
 the settings (functions and the light theme, model and voice, listening and memory, « Autorisations », « Confidentialité », updates), the history screen;
 the first-launch journey and its steps, the model download;
@@ -16,7 +16,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   Two themes on the same variables: dark (the mockups) and light (proposed, every text at 4.5:1 or more, checked by `contrast.test.mjs`), chosen by `data-theme` on an element. `prefers-reduced-motion` stops every CSS animation and transition;
   a Svelte transition, which the CSS rule cannot reach, takes a duration of 0 when `prefersReducedMotion.current` (`svelte/motion`) is true.
   Saira and Saira Condensed (OFL) are bundled through Fontsource, never fetched, so the CSP stays `'self'`. `?demo=tokens` shows them in development.
-- Base components, in `crates/jarvis-shell/src/lib/ui/`: panel, button, switch, checkbox, radio card, select, slider, text field, key, setting row, chip, progress bar and status badge.
+- Base components, in `crates/jarvis-shell/src/lib/ui/`: panel, button, switch, checkbox, radio card, select, slider, text field, key, setting row, chip, function icon, progress bar and status badge.
   They hold no business state: they take values as props (or `bind:`) and report a change by a callback; the screens own the state and send the commands.
   Each is a native element where one exists (`<button>`, `<input type="checkbox" role="switch">`, `<input type="range">`, `<select>`), so the keyboard and screen readers work as everywhere else.
   A chamfered corner is drawn by `::before`, never by a `clip-path` on the control, which would cut its focus outline. Their texts come from `src/lib/texts.ts`, the HUD's one text module.
@@ -177,8 +177,9 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   The spectrum follows the microphone while listening and Jarvis's voice while speaking (`voice.level`: the HUD gets no `voice.speech_start`, a voice event of the core). The reduced window wraps it in its button.
   Demo pages: `?demo=orb&stream=<fixture>` and `?demo=orbs` (the mockup's frame of the six states).
 - Full screen's edges (built, `src/lib/fullscreen/edges/`): the header keeps the brand as a hidden heading and shows no tagline on screen, the model's state under it while it is not `ready` (starting, downloading with its share, stopped, degraded or down with the core's reason), the time and date by `Intl` in the settings' language, and the two corner actions beside the clock: a gear opening the settings and a clock with an arrow opening the history, as real buttons with their `aria-label` and a tooltip, the accent dimmed at rest and lit on hover or focus (at least 3:1 at rest and 4.5:1 lit, both themes, checked by `contrast.test.mjs`).
-  One chip per plugin `plugin.list` gives that is on and has a widget, the one of the running turn's last call filled; a core that refuses `plugin.list` gives no chip.
-  A chip opens the « Fonctions » settings.
+  The bar of functions (`FunctionBar.svelte`) holds one icon per plugin `plugin.list` gives that is on and declares a window, the one of the running turn's last call marked with a still square; a core that refuses `plugin.list` gives no bar.
+  It sits down the left side, across the top between the header's corners or down the right side, as `CoreSettings::functionBar` says (« Barre des fonctions » in « Général »).
+  An icon opens or closes its function's window (`function-window/FunctionWindow.svelte`) over the full screen, beside the icon on the room's side, in the cards' frame; the title bar moves it with the mouse, the handle with the arrows, and the window stays whole inside the full screen. Where it was left is kept per function in the webview's storage (`function-window/place.ts`). Escape closes the window before it reduces the full screen. Demo: `?demo=function_window`, `function_window_light`, `function_window_top`, `function_window_right`.
   The footer shows the last `telemetry.tick` in tabular figures, on two lines: the CPU, the GPU and the speed (« Débit », tk/s), each with the curve of its last 60 s, then the graphics memory, the first token and the context;
   « — » for what the core does not know, a hole in a curve for a value or a tick that is missing, hidden by the `showTelemetry` setting. The footer sits 12 px above the bottom, under the longest answer's box.
   The store keeps the ticks of the last minute (`HISTORY_MS`); the curves are SVG paths redrawn every second, with no animation. Demo: `?demo=edges`, `edges_bare`, `edges_starting`, `edges_down`, `edges_indicators`.

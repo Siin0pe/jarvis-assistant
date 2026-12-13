@@ -1,19 +1,22 @@
 <script lang="ts">
-  // `?demo=function_window` (and `function_window_light`): the reminders'
-  // window in its frame, its page served by `npm run dev` as the shell
-  // serves it (`plugin-windows.dev.ts`), against a core played here: each
+  // `?demo=function_window` (and `function_window_light`, `_top`,
+  // `_right`): the full screen with its bar of functions on that side and
+  // the reminders' window opened beside its icon, its page served by
+  // `npm run dev` as the shell serves it (`plugin-windows.dev.ts`), against
+  // a core played here: each
   // `tool.run` of the page starts a turn whose call and result reach the
   // page as the core's events would, on a list kept in memory. The plugins
   // are listed by Rust's `plugin.list` outcome, the state by the
   // `web_search` fixture. Dev only.
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { Send } from "../bridge/send";
+  import { WindowPlaces } from "../function-window/place";
   import { Navigator } from "../nav/navigator.svelte";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
+  import type { FunctionBar } from "../protocol/FunctionBar";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import Fullscreen from "../screens/Fullscreen.svelte";
-  import FunctionWindow from "../screens/FunctionWindow.svelte";
   import { HudStore } from "../stores/hud.svelte";
   import { loadFixture } from "./fixtures";
   import { demoSend } from "./outcomes";
@@ -21,10 +24,14 @@
   import { ReplayClock, ReplaySource } from "./replay";
 
   const REMINDERS = "jarvis.reminders" as PluginId;
-  const light = new URLSearchParams(location.search).get("demo") === "function_window_light";
+  const demo = new URLSearchParams(location.search).get("demo") ?? "";
+  const light = demo === "function_window_light";
+  const side: FunctionBar = demo.endsWith("_top") ? "top" : demo.endsWith("_right") ? "right" : "left";
   // The page reads the tokens of the document's root, as in the app.
   document.documentElement.dataset.theme = light ? "light" : "dark";
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "function", plugin: REMINDERS });
+  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "fullscreen" });
+  /** No place kept: each capture opens the window beside its icon. */
+  const places = new WindowPlaces(null);
 
   /** The demo's reminders, in the plugin's own words. */
   const list = new Map([
@@ -81,8 +88,26 @@
     const replayed = new HudStore(clock);
     stop = replayed.connect(new ReplaySource(events, clock));
     store = replayed;
+    // Open the reminders' window from its icon, once the bar is drawn.
+    for (let i = 0; i < 100; i++) {
+      await tick();
+      const button = document.querySelector<HTMLButtonElement>(`.bar [data-plugin="${REMINDERS}"]`);
+      if (button !== null) {
+        button.click();
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   })();
   onDestroy(() => stop());
+
+  // The bar on the side this demo shows, as the core's settings would say.
+  $effect(() => {
+    const settings = store?.state.settings;
+    if (store !== null && settings != null && settings.functionBar !== side) {
+      store.state.settings = { ...settings, functionBar: side };
+    }
+  });
 
   /** The page as `npm run dev` serves it. */
   function page(plugin: PluginInfo): string | null {
@@ -93,22 +118,18 @@
 
 <div class="demo">
   {#if store !== null}
-    {#if nav.screen.name === "function"}
-      <FunctionWindow
-        {nav}
-        plugin={nav.screen.plugin}
-        hud={store.state}
-        {send}
-        listen={(listener) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        }}
-        appearance={light ? "light" : "dark"}
-        {page}
-      />
-    {:else}
-      <Fullscreen {nav} {store} {send} />
-    {/if}
+    <Fullscreen
+      {nav}
+      {store}
+      {send}
+      appearance={light ? "light" : "dark"}
+      {page}
+      {places}
+      listen={(listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }}
+    />
   {/if}
 </div>
 

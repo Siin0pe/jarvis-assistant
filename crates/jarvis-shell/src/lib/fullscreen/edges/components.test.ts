@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-// The header, the chips and the telemetry as rendered: what a screen reader
+// The header, the bar of functions and the telemetry as rendered: what a screen reader
 // is told, and what each control calls.
 import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { find, render } from "../../ui/test/mount";
-import FunctionChips from "./FunctionChips.svelte";
+import FunctionBar from "./FunctionBar.svelte";
 import { texts } from "../../texts";
 import Header from "./Header.svelte";
 import Telemetry from "./Telemetry.svelte";
@@ -82,28 +82,37 @@ describe("Header", () => {
   });
 });
 
-describe("FunctionChips", () => {
-  it("fills the chip in use, and lists only the plugins", () => {
-    const onfunction = vi.fn();
-    const root = render(FunctionChips, {
-      chips: [
-        { id: "jarvis.web", name: "Web" },
-        { id: "jarvis.files", name: "Fichiers" },
-      ],
-      active: "jarvis.web",
-      onfunction,
-    });
+describe("FunctionBar", () => {
+  const entries = [
+    { id: "jarvis.reminders", name: "Rappels", icon: "bell" as const },
+    { id: "jarvis.files", name: "Fichiers", icon: null },
+  ];
+
+  it("names each icon by its function, marks the open windows and opens one from its button", () => {
+    const ontoggle = vi.fn();
+    const root = render(FunctionBar, { side: "left", entries, active: null, open: ["jarvis.files"], ontoggle });
+    const nav = find(root, "nav");
+    expect(nav.getAttribute("aria-label")).toBe(texts.functions.label);
+    expect(nav.classList.contains("left")).toBe(true);
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Web", "Fichiers"]);
-    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    buttons[1].click();
-    expect(onfunction).toHaveBeenCalledWith("jarvis.files");
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels", "Fichiers"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    // An icon drawn by the HUD; a function without one shows its initial.
+    expect(buttons[0].querySelector("svg path")).not.toBeNull();
+    expect(buttons[1].textContent).toContain("F");
+    buttons[0].click();
+    expect(ontoggle).toHaveBeenCalledWith("jarvis.reminders", buttons[0]);
   });
 
-  it("shows no chip and no navigation area with no plugin", () => {
-    const root = render(FunctionChips, { chips: [], active: null, onfunction: () => {} });
+  it("sits on the side the settings say, and marks the function in use", () => {
+    const root = render(FunctionBar, { side: "top", entries, active: "jarvis.reminders", open: [], ontoggle: () => {} });
+    expect(find(root, "nav").classList.contains("top")).toBe(true);
+    expect(root.querySelectorAll(".mark")).toHaveLength(1);
+  });
+
+  it("shows no bar with no function that has a window", () => {
+    const root = render(FunctionBar, { side: "right", entries: [], active: null, open: [], ontoggle: () => {} });
     expect(root.querySelector("nav")).toBeNull();
-    expect(root.querySelectorAll("button")).toHaveLength(0);
   });
 });
 

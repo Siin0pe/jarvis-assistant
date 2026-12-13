@@ -65,6 +65,38 @@ pub struct PluginMeta {
     /// needs the `network` permission. Empty with `network`: any host.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// Its icon, drawn by the HUD; required with a window
+    /// (`[front.window]`), which its icon opens.
+    #[serde(default)]
+    #[ts(optional)]
+    pub icon: Option<PluginIcon>,
+}
+
+/// A function's icon, in the full screen's bar of functions and in the
+/// settings' list. The HUD draws each one itself, so a plugin chooses one
+/// by name and brings no drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PluginIcon {
+    /// A bell: reminders, alarms.
+    Bell,
+    /// A calendar: an agenda, events.
+    Calendar,
+    /// An envelope: e-mail.
+    Mail,
+    /// A folder: files.
+    Folder,
+    /// A page of text: documents.
+    Document,
+    /// A screen: what the computer shows.
+    Monitor,
+    /// An open book: study, reading.
+    Book,
+    /// A magnifier: a search.
+    Search,
+    /// A pen: writing.
+    Pen,
 }
 
 fn enabled_by_default() -> bool {
@@ -312,6 +344,9 @@ pub enum ManifestError {
     /// A window's page is not an HTML file in a folder of its own.
     #[error("window page {0} must be an .html file in a folder of the plugin")]
     BadWindowPage(String),
+    /// A window with no icon in `[plugin]` to open it.
+    #[error("a plugin with a window needs an icon in [plugin]")]
+    WindowWithoutIcon,
     /// A widget command outside [`WIDGET_COMMANDS`](crate::WIDGET_COMMANDS).
     #[error("widgets may not send {0}")]
     ForbiddenCommand(String),

@@ -14,7 +14,7 @@ fn folder() -> (tempfile::TempDir, PluginManifest) {
     fs::write(temp.path().join("secret.txt"), "secret").unwrap();
     let manifest = PluginManifest::from_toml(
         "[plugin]\nid = \"jarvis.notes\"\nname = \"Notes\"\ndescription = \"D\"\n\
-         version = \"0.1.0\"\napi = \"1\"\n[front.window]\npage = \"window/index.html\"\n",
+         version = \"0.1.0\"\napi = \"1\"\nicon = \"pen\"\n[front.window]\npage = \"window/index.html\"\n",
     )
     .unwrap();
     (temp, manifest)

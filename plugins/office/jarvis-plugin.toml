@@ -10,6 +10,7 @@ name = "Bureautique"
 description = "Lit et modifie tes documents Word, PowerPoint et Excel. Dans Word, ses modifications restent à valider."
 version = "0.1.0"
 api = "1"
+icon = "document"
 # The user turns it on: it drives Office, and a document is changed in place.
 defaultEnabled = false
 permissions = ["office"]

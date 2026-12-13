@@ -162,6 +162,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     assert_eq!(undone.voices, CoreSettings::default().voices);
     ok("quietHours", json!({ "startMin": 1320, "endMin": 420 }));
     ok("updateChannel", json!("beta"));
+    ok("functionBar", json!("right"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -169,6 +170,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("language", json!("de")),
         ("theme", json!("blue")),
         ("updateChannel", json!("nightly")),
+        ("functionBar", json!("bottom")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (

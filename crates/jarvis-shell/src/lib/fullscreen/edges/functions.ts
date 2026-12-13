@@ -1,19 +1,22 @@
-// The full screen's function chips, each opening its function's window.
-// The chips come from the plugins the core lists (`plugin.list`):
-// none is made up here. A core that lists no plugin gives no chip; the
-// settings and the history are icons in the header's corner.
+// The full screen's bar of functions, an icon for each function that opens
+// its window. The icons come from the plugins the core lists
+// (`plugin.list`): none is made up here. A core that lists no plugin gives
+// no bar; the settings and the history are icons in the header's corner.
 
 import type { Send } from "../../bridge/send";
+import type { PluginIcon } from "../../protocol/PluginIcon";
 import type { PluginId } from "../../protocol/PluginId";
 import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginState } from "../../protocol/PluginState";
 import type { TurnView } from "../../stores/hud";
 
-/** A chip: a plugin the user can open from the full screen. */
-export interface FunctionChip {
+/** An icon of the bar: a function whose window the user can open. */
+export interface FunctionEntry {
   id: PluginId;
   /** The plugin's own name, from its manifest. */
   name: string;
+  /** Its icon, from its manifest, which a window requires. */
+  icon: PluginIcon | null;
 }
 
 /** A plugin's state: the last `plugin.state`, else the one `plugin.list` gave. */
@@ -32,12 +35,16 @@ export function windowed(plugins: PluginInfo[], states: Record<PluginId, PluginS
 }
 
 /**
- * The chips, in the core's order: each usable plugin that declares a
+ * The bar's icons, in the core's order: each usable plugin that declares a
  * window. A plugin with no window works through the voice alone and gets
- * no chip.
+ * no icon.
  */
-export function functionChips(plugins: PluginInfo[], states: Record<PluginId, PluginState>): FunctionChip[] {
-  return windowed(plugins, states).map((p) => ({ id: p.manifest.plugin.id, name: p.manifest.plugin.name }));
+export function functionEntries(plugins: PluginInfo[], states: Record<PluginId, PluginState>): FunctionEntry[] {
+  return windowed(plugins, states).map((p) => ({
+    id: p.manifest.plugin.id,
+    name: p.manifest.plugin.name,
+    icon: p.manifest.plugin.icon ?? null,
+  }));
 }
 
 /**
@@ -61,8 +68,8 @@ export function unlisted(plugins: PluginInfo[], states: Record<PluginId, PluginS
 /**
  * Asks the core for its plugins. A core with no service for them refuses
  * with `unavailable`: no plugin runs, so none. Any other refusal, or a core
- * out of reach, gives `null`, unknown: the screen then shows no function
- * chip, and claims nothing about what leaves the computer.
+ * out of reach, gives `null`, unknown: the screen then shows no bar, and
+ * claims nothing about what leaves the computer.
  */
 export async function loadPlugins(send: Send): Promise<PluginInfo[] | null> {
   try {

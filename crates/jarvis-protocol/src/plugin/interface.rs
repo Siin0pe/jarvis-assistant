@@ -20,9 +20,9 @@ pub struct FrontSurface {
     /// a plugin only shows the surfaces it declares.
     #[serde(default)]
     pub popups: Vec<PopupDecl>,
-    /// The plugin's window (`[front.window]`): a small button on the side
-    /// of the full screen opens it, in the frame of the history and the
-    /// settings, while the plugin is on.
+    /// The plugin's window (`[front.window]`): its icon in the full
+    /// screen's bar of functions opens it, over the full screen, while the
+    /// plugin is on.
     #[serde(default)]
     #[ts(optional)]
     pub window: Option<PluginWindow>,

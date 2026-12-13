@@ -40,6 +40,7 @@ pub(crate) fn plugin(
                 default_enabled: enabled,
                 permissions,
                 hosts: Vec::new(),
+                icon: None,
             },
             engine: None,
             front: None,

@@ -206,6 +206,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "CPU and GPU readings shown",
     ),
     direct(
+        "functionBar",
+        Target::Core("/functionBar"),
+        "\"left\", \"top\" or \"right\"",
+        "position de la barre des fonctions",
+        "position of the functions bar",
+    ),
+    direct(
         "shortcutWake",
         Target::Shortcut(ShortcutAction::Wake),
         KEYS,

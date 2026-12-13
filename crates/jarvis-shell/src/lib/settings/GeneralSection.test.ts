@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
-// « Général » against a fake core: the light theme and « Relancer l'accueil ».
+// « Général » against a fake core: the light theme, the place of the bar of
+// functions and « Relancer l'accueil ».
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreStatus } from "../protocol/CoreStatus";
+import { initialState } from "../stores/hud";
+import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import GeneralSection from "./GeneralSection.svelte";
@@ -40,7 +43,7 @@ function mount(answers: Answers): { root: HTMLElement; sent: Command[]; theme: T
   const { send, sent } = core({ status: STATUS, ...answers });
   const theme = new ThemeChoice(send);
   void theme.load();
-  const root = render(GeneralSection, { send, theme });
+  const root = render(GeneralSection, { hud: initialState(), send, theme });
   return { root, sent, theme };
 }
 
@@ -137,5 +140,51 @@ describe("GeneralSection", () => {
     await settle();
     expect(find<HTMLInputElement>(root, "input[role=switch]").disabled).toBe(true);
     expect(root.textContent).toContain("Jarvis n'a pas pu lire le thème en cours.");
+  });
+
+  /** The list of « Barre des fonctions ». */
+  function barList(root: HTMLElement): HTMLSelectElement {
+    const label = [...root.querySelectorAll("label")].find((one) => one.textContent === texts.functionBar.title);
+    if (label === undefined) throw new Error("no row Barre des fonctions");
+    return find<HTMLSelectElement>(root, `#${CSS.escape(label.htmlFor)}`);
+  }
+
+  function pick(select: HTMLSelectElement, value: string): void {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  it("moves the bar of functions to the side chosen, sent whole at the revision read", async () => {
+    const read = settings({ revision: 7 });
+    const { root, sent } = mount({
+      "settings.get": { status: "settings", settings: read },
+      "settings.update": { status: "accepted" },
+    });
+    await settle();
+    const list = barList(root);
+    expect([...list.options].map((o) => o.textContent)).toEqual(["À gauche", "En haut", "À droite"]);
+    expect(list.value).toBe("left");
+
+    pick(list, "right");
+    await settle();
+
+    expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, functionBar: "right" } });
+    expect(barList(root).value).toBe("right");
+    // Read again after the change, so the next one is sent at the new revision.
+    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
+  });
+
+  it("leaves the bar where the core keeps it when the change is refused", async () => {
+    const { root } = mount({
+      "settings.get": { status: "settings", settings: settings({ functionBar: "top" }) },
+      "settings.update": { status: "rejected", error: { code: "conflict", current: 2 } },
+    });
+    await settle();
+
+    pick(barList(root), "left");
+    await settle();
+
+    expect(barList(root).value).toBe("top");
+    expect(root.textContent).toContain(texts.functionBar.refused.conflict);
   });
 });

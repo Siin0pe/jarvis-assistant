@@ -11,6 +11,7 @@ name = "Agenda"
 description = "Lit ton agenda local et ton calendrier CalDAV, crée des événements, trouve des créneaux libres, importe un fichier .ics et annonce chaque événement à voix haute avant qu'il commence."
 version = "0.1.0"
 api = "1"
+icon = "calendar"
 defaultEnabled = false
 permissions = ["agenda", "network", "notify"]
 

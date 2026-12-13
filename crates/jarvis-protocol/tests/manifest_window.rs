@@ -1,11 +1,14 @@
 //! `[front.window]`: a plugin's window page, the folder the HUD serves.
 
-use jarvis_protocol::{ManifestError, PluginManifest};
+use jarvis_protocol::{ManifestError, PluginIcon, PluginManifest};
 
 const MINIMAL: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"Y\"\nversion = \"0.1.0\"\napi = \"1\"\n";
 
+/// `MINIMAL` with an icon, which a window needs.
+const WITH_ICON: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"Y\"\nversion = \"0.1.0\"\napi = \"1\"\nicon = \"bell\"\n";
+
 fn window(page: &str) -> Result<PluginManifest, ManifestError> {
-    PluginManifest::from_toml(&format!("{MINIMAL}[front.window]\npage = \"{page}\"\n"))
+    PluginManifest::from_toml(&format!("{WITH_ICON}[front.window]\npage = \"{page}\"\n"))
 }
 
 #[test]
@@ -48,6 +51,26 @@ fn a_window_page_stays_inside_the_plugin() {
 #[test]
 fn a_window_takes_no_other_key() {
     let text =
-        format!("{MINIMAL}[front.window]\npage = \"window/index.html\"\nscript = \"x.js\"\n");
+        format!("{WITH_ICON}[front.window]\npage = \"window/index.html\"\nscript = \"x.js\"\n");
     assert!(PluginManifest::from_toml(&text).is_err());
+}
+
+#[test]
+fn a_window_needs_its_plugin_s_icon() {
+    let declared = window("window/index.html").unwrap();
+    assert_eq!(declared.plugin.icon, Some(PluginIcon::Bell));
+    let without = format!("{MINIMAL}[front.window]\npage = \"window/index.html\"\n");
+    assert!(matches!(
+        PluginManifest::from_toml(&without),
+        Err(ManifestError::WindowWithoutIcon)
+    ));
+}
+
+#[test]
+fn an_icon_is_one_the_hud_draws() {
+    for icon in ["\"rocket\"", "\"Bell\"", "\"<svg/>\""] {
+        let text =
+            format!("{MINIMAL}icon = {icon}\n[front.window]\npage = \"window/index.html\"\n");
+        assert!(PluginManifest::from_toml(&text).is_err(), "{icon}");
+    }
 }
