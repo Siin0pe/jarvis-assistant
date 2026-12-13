@@ -13,6 +13,9 @@ pub(super) struct Sentence {
     /// Its turn's token: cancelled by a stop, it drops the sentence wherever
     /// it is, and cuts it while it plays.
     pub(super) stop: CancellationToken,
+    /// Its index in its turn, in the order the speaker took them. Joined to
+    /// the next one, a short sentence takes the next one's.
+    pub(super) index: u32,
 }
 
 /// Holds a short sentence until the next one of its turn comes, then joins
@@ -79,6 +82,7 @@ mod tests {
             turn_id: TurnId::new(turn),
             lang,
             stop: CancellationToken::new(),
+            index: 0,
         }
     }
 

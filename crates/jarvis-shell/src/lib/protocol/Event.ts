@@ -111,7 +111,15 @@ afterMs: number, } | { "type": "speech.state",
 /**
  * `true` while the assistant's voice is playing.
  */
-speaking: boolean, } | { "type": "listen.state", 
+speaking: boolean, } | { "type": "speech.sentence", 
+/**
+ * Where the sentence ends in the turn's answer, the text of its
+ * `turn.delta`s put together, in UTF-16 code units (JavaScript's
+ * `length`). `None`: the voice reads no more of the answer (it
+ * refused a sentence, or the answer had nothing to read), whose
+ * rest shows as it comes.
+ */
+end: number | null, } | { "type": "listen.state", 
 /**
  * The new state.
  */

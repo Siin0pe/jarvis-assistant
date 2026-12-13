@@ -1,7 +1,8 @@
 <script lang="ts">
   // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
-  // word fading in, a caret after it while the turn runs, and how it ended
+  // word fading in (at the pace of the voice when it reads the answer,
+  // `reveal.ts`), a caret after it while the turn runs, and how it ended
   // when it was stopped or failed. Each has its own box with a height of
   // whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
@@ -11,7 +12,7 @@
   // marks hidden (`shownWord`): never `{@html}`. Once it has text, the
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large panel (`AnswerPanel`), which follows
-  // the text as it goes on.
+  // the text as it goes on: all of it received, ahead of the voice too.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
@@ -21,7 +22,7 @@
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
-  import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
+  import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
   import { requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
@@ -41,19 +42,19 @@
   const still = $derived(stillMotion(reducedMotion));
 
   // A new schedule for each turn: the store makes a new object per turn.
+  // With less motion, each word is shown once it may be: no pace, no fade.
   const reveal = $derived.by(() => {
     void turn;
-    return new Reveal();
+    return new Reveal(still ? 0 : WORD_STEP_MS);
   });
   const words = $derived(turn?.answer.words ?? []);
-  // With less motion, each word is shown as it arrives: no pace, no fade.
   // `Reveal` extends one array in place: a new object per change tells the
   // readers it changed, with no copy of the array.
-  const schedule = $derived(still ? null : { times: reveal.times(words) });
-  const count = $derived(schedule === null ? words.length : shownCount(schedule.times, frame.now));
+  const schedule = $derived({ times: turn === null ? [] : reveal.times(turn.answer) });
+  const count = $derived(still ? schedule.times.length : shownCount(schedule.times, frame.now));
   // Words before this one have faded in: they are drawn once and left alone.
-  const settled = $derived(schedule === null ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
-  const lastAt = $derived(schedule?.times.at(-1) ?? null);
+  const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
+  const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
   const size = $derived(answerSize(words));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
@@ -194,7 +195,7 @@
         <p class="text-answer" bind:this={text}>
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
               settled + j,
-              opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
+              opacityAt(schedule.times[settled + j] ?? 0, frame.now),
             )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
               class="ending"
               class:failed={ending?.failed ?? false}

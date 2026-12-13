@@ -25,6 +25,8 @@ pub(super) struct Shared {
     pub(super) model: Option<ModelHealth>,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    /// The sentences the voice took of the last turn it was given.
+    said: Said,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
     measures: Measures,
     clock: Arc<dyn Clock>,
@@ -67,6 +69,15 @@ struct Measures {
     context: Option<(ModelProfileId, u32)>,
 }
 
+/// Where each sentence the voice took of a turn ends in its answer, in
+/// the order the voice took them: `tts.sentence` gives the index, the HUD
+/// gets the end (`speech.sentence`).
+#[derive(Debug, Default)]
+struct Said {
+    turn_id: Option<TurnId>,
+    ends: Vec<u32>,
+}
+
 /// The first word heard of the current turn (ENF-01).
 #[derive(Debug)]
 struct FirstWord {
@@ -90,6 +101,7 @@ impl Shared {
             config,
             model: None,
             heard: None,
+            said: Said::default(),
             measures: Measures::default(),
             clock,
             sessions,
@@ -188,6 +200,26 @@ impl Shared {
             self.record(turn_id);
         }
         Some(after_ms)
+    }
+
+    /// The voice takes the next sentence of `turn_id`, which ends at `end`
+    /// in its answer. The first sentence of another turn starts the list
+    /// again: the voice ends a turn when it takes another one's sentence.
+    pub(super) fn said(&mut self, turn_id: &TurnId, end: u32) {
+        if self.said.turn_id.as_ref() != Some(turn_id) {
+            self.said.turn_id = Some(turn_id.clone());
+            self.said.ends.clear();
+        }
+        self.said.ends.push(end);
+    }
+
+    /// Where the sentence `index` the voice took of `turn_id` ends in its
+    /// answer; `None` for a turn the voice is not reading.
+    pub(super) fn said_end(&self, turn_id: &TurnId, index: u32) -> Option<u32> {
+        if self.said.turn_id.as_ref() != Some(turn_id) {
+            return None;
+        }
+        self.said.ends.get(usize::try_from(index).ok()?).copied()
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.

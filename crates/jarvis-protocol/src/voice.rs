@@ -156,6 +156,18 @@ pub enum VoiceEvent {
         /// The turn being spoken.
         turn_id: TurnId,
     },
+    /// A sentence of a turn starts to sound: its first sample goes to the
+    /// output. Sent for each sentence heard, after the turn's `tts.started`;
+    /// a sentence that makes no sound sends none.
+    #[serde(rename = "tts.sentence")]
+    TtsSentence {
+        /// The turn being spoken.
+        turn_id: TurnId,
+        /// Which of the turn's sentences, in the order the voice took them
+        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
+        /// give the last one's.
+        index: u32,
+    },
     /// Speech ended for a turn.
     #[serde(rename = "tts.ended")]
     TtsEnded {

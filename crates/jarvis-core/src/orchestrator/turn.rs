@@ -21,6 +21,7 @@ use tokio::time::Sleep;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
+use super::answer::{AnswerText, utf16_len};
 use super::speech::SpeechFilter;
 use super::state::Shared;
 use super::wait::{self, Due, WaitAnnouncer};
@@ -84,6 +85,8 @@ struct TurnSpeech {
     /// The voice took a sentence of this turn: it is told when the turn
     /// ends (`end_turn`), so it sends `tts.ended` after the last sound.
     spoke: bool,
+    /// Where the last sentence handed to the voice ends in the answer.
+    reached: u32,
 }
 
 impl Relay {
@@ -134,7 +137,7 @@ impl Relay {
             ..TurnSpeech::default()
         };
         let mut first_token_ms = None;
-        let mut pieces = Pieces::default();
+        let mut answer = AnswerText::default();
         let mut wait = WaitAnnouncer::new(self.started);
         // The spoken announcement on screen, closed when the answer comes.
         let mut notice = None;
@@ -167,22 +170,26 @@ impl Relay {
             };
             match event {
                 EngineEvent::TextDelta(text) => {
-                    let text = pieces.text(text);
+                    let text = answer.text(text);
                     wait.text(tokio::time::Instant::now());
                     self.close(&mut notice);
                     let ready = sentences.feed(&text);
+                    // The sentences ready end before what the splitter holds.
+                    let end = answer
+                        .length()
+                        .saturating_sub(utf16_len(sentences.pending()));
                     log.delta(text, &mut first_token_ms);
                     for sentence in ready {
-                        self.speak(&mut speech, &sentence).await;
+                        self.speak(&mut speech, &sentence, end).await;
                     }
                 }
                 EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
                 EngineEvent::ToolUse(call) => {
-                    pieces.acted();
+                    answer.acted();
                     self.on_tool_use(&mut wait, call);
                 }
                 EngineEvent::ToolRefused(call) => {
-                    pieces.acted();
+                    answer.acted();
                     // Kept in the turn so the history and a snapshot show it
                     // refused; it never started, so no `tool.call`.
                     log.shared.lock().record_call(&log.turn_id, call);
@@ -211,7 +218,7 @@ impl Relay {
                     if status != TurnStatus::Interrupted
                         && let Some(rest) = sentences.flush()
                     {
-                        self.speak(&mut speech, &rest).await;
+                        self.speak(&mut speech, &rest, answer.length()).await;
                     }
                     self.end_speech(&speech).await;
                     self.close(&mut notice);
@@ -343,16 +350,16 @@ impl Relay {
         }
     }
 
-    /// Speaks a sentence of the model's answer, without its Markdown, when
-    /// the voice is on and the turn goes on.
-    async fn speak(&self, speech: &mut TurnSpeech, sentence: &str) {
+    /// Speaks a sentence of the model's answer, which ends at `end` in it,
+    /// without its Markdown, when the voice is on and the turn goes on.
+    async fn speak(&self, speech: &mut TurnSpeech, sentence: &str, end: u32) {
         if !self.can_speak(speech) {
             return;
         }
         let Some(text) = speech.filter.speakable(sentence) else {
             return;
         };
-        self.say(speech, text).await;
+        self.say(speech, text, end).await;
     }
 
     /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
@@ -366,7 +373,9 @@ impl Relay {
         let Some(text) = SpeechFilter::default().speakable(sentence) else {
             return;
         };
-        self.say(speech, text).await;
+        // Not in the answer: it shows no more of it.
+        let end = speech.reached;
+        self.say(speech, text, end).await;
     }
 
     /// Whether a sentence of this turn may be spoken: the turn goes on, the
@@ -379,10 +388,14 @@ impl Relay {
             && self.log.shared.lock().config.settings.voice_output
     }
 
-    /// Hands one sentence to the voice. A voice failure is logged once: the
-    /// rest of the turn goes on in text.
-    async fn say(&self, speech: &mut TurnSpeech, text: String) {
+    /// Hands one sentence to the voice, recorded first with where it ends
+    /// in the answer, so its `tts.sentence` finds it. A voice failure is
+    /// logged once: the rest of the turn goes on in text, which the HUD
+    /// shows as it comes.
+    async fn say(&self, speech: &mut TurnSpeech, text: String, end: u32) {
         let turn_id = &self.log.turn_id;
+        speech.reached = speech.reached.max(end);
+        self.log.shared.lock().said(turn_id, speech.reached);
         match self.voice.speak(text, turn_id.clone(), self.lang).await {
             Ok(()) => speech.spoke = true,
             Err(err) => {
@@ -392,50 +405,24 @@ impl Relay {
                     error = %err,
                     "cannot speak: the rest of the answer is only shown"
                 );
+                self.log.publish(Event::SpeechSentence { end: None });
             }
         }
     }
 
     /// Tells the voice that the turn has no more sentences, once, when it
-    /// took one: its `tts.ended` then follows the turn's last sound.
+    /// took one: its `tts.ended` then follows the turn's last sound. When
+    /// the voice is on and took none (the answer had nothing to read), the
+    /// HUD is told it reads none of it, so the answer shows whole.
     async fn end_speech(&self, speech: &TurnSpeech) {
         if speech.spoke {
             self.voice.end_turn(self.log.turn_id.clone()).await;
+            return;
         }
-    }
-}
-
-/// The answer's text around the turn's actions: a piece written after a
-/// tool call starts on a line of its own, so the text before the call and
-/// the text after it never run together, on screen, in the history or in a
-/// snapshot (all read the deltas).
-#[derive(Debug, Default)]
-struct Pieces {
-    /// Text was written in this turn.
-    written: bool,
-    /// A call came after the last text written.
-    acted: bool,
-}
-
-impl Pieces {
-    /// A call of the turn, requested or refused.
-    fn acted(&mut self) {
-        self.acted = self.written;
-    }
-
-    /// A delta as it goes to the answer: after a call, on a new line.
-    fn text(&mut self, text: String) -> String {
-        if text.is_empty() {
-            return text;
+        let voice_on = self.log.shared.lock().config.settings.voice_output;
+        if voice_on && !speech.voice_failed {
+            self.log.publish(Event::SpeechSentence { end: None });
         }
-        let text = if self.acted && !text.starts_with('\n') {
-            format!("\n{text}")
-        } else {
-            text
-        };
-        self.written = true;
-        self.acted = false;
-        text
     }
 }
 

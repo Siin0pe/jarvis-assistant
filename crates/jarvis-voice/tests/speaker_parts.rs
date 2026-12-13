@@ -237,6 +237,10 @@ fn a_sentence_plays_from_its_first_part_while_the_rest_is_computed() {
         heard,
         [
             Entry::Event(VoiceEvent::TtsStarted { turn_id: turn() }),
+            Entry::Event(VoiceEvent::TtsSentence {
+                turn_id: turn(),
+                index: 0,
+            }),
             Entry::Played("un".to_owned(), 0),
             Entry::Played("un".to_owned(), 1),
             Entry::Played("un".to_owned(), 2),
@@ -282,7 +286,7 @@ fn a_stop_cuts_a_sentence_in_parts_and_ends_its_computation() {
 }
 
 #[test]
-fn each_sentence_ends_before_the_next_one_plays() {
+fn each_sentence_is_announced_then_ends_before_the_next_one_plays() {
     let setup = setup();
     setup
         .speaker
@@ -297,10 +301,17 @@ fn each_sentence_ends_before_the_next_one_plays() {
     let shape: Vec<&str> = entries
         .iter()
         .filter_map(|e| match e {
+            Entry::Event(VoiceEvent::TtsSentence { index: 0, .. }) => Some("first"),
+            Entry::Event(VoiceEvent::TtsSentence { index: 1, .. }) => Some("second"),
             Entry::Played(..) => Some("part"),
             Entry::SentenceEnd { .. } => Some("end"),
             _ => None,
         })
         .collect();
-    assert_eq!(shape, ["part", "part", "end", "part", "part", "end"]);
+    assert_eq!(
+        shape,
+        [
+            "first", "part", "part", "end", "second", "part", "part", "end"
+        ]
+    );
 }

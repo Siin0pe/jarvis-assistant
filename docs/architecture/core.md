@@ -31,8 +31,8 @@ Scripted event streams for working on the HUD without the core are written by `c
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Local pipe: Windows named pipe, Unix domain socket | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `turn.working`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `turn.first_word`, `speech.state`, `listen.state`, `listen.woke`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`, `notice`, `notice.closed`, `settings.changed`, `update.state`, `onboarding.state`, `voice.health`, `voice.level`, `ui.show`, `shortcuts.state`, `models.state`, `popup.shown`, `popup.closed`.
-Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, end of speech), `voice.bargein`, `tts.started`, `tts.ended`, `voice.health`; sound levels through a latest-value channel (`levels()`).
+Events published by the core: `turn.started`, `turn.delta`, `turn.working`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `turn.first_word`, `speech.state`, `speech.sentence`, `listen.state`, `listen.woke`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`, `notice`, `notice.closed`, `settings.changed`, `update.state`, `onboarding.state`, `voice.health`, `voice.level`, `ui.show`, `shortcuts.state`, `models.state`, `popup.shown`, `popup.closed`.
+Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, end of speech), `voice.bargein`, `tts.started`, `tts.sentence`, `tts.ended`, `voice.health`; sound levels through a latest-value channel (`levels()`).
 Voice commands: `tts.speak(text, turn_id, lang)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`, plus `configure(settings)`, `input_devices()`, `report_levels(on)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
@@ -55,6 +55,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
    Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits.
    The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
+   The core keeps where each sentence it hands to the voice ends in the text of the turn's deltas (UTF-16 code units, `orchestrator/answer.rs`), and relays each `tts.sentence` as `speech.sentence` with that end, so the HUD shows the answer at the pace of the voice; a voice that refuses a sentence, or a turn with the voice on whose answer had nothing to read, sends `speech.sentence` with no end, and the rest shows as it comes.
    The text written after a tool call, requested or refused, starts on a new line (its first `turn.delta` begins with `\n`): the pieces of an answer around its actions never run together.
    A turn that takes time is announced (built, [ADR-0031](../decisions/ADR-0031-wait-announcement.md)): with no text for 1.5 s, or as soon as a tool is called or a plan announced, `turn.working` puts the orb in « je m'en occupe » without a word, until the next `turn.delta`;
    with still no answer 6 s after the start, a spoken notice says it a single time. Never over an answer under way, after a plan (« Je vais … »), or after `speech.stop` silences the turn; the timers end with the turn, interrupted or not.
