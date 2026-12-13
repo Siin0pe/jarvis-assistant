@@ -17,11 +17,21 @@ export class HudStore {
    * @param clock The time screens and animations draw with: the demo stops
    * it for a capture.
    */
+  /** Who hears each event after it is applied: the plugins' windows. */
+  readonly #listeners = new Set<(envelope: EventEnvelope) => void>();
+
   constructor(readonly clock: Clock) {}
 
-  /** Applies one event from the core. */
+  /** Applies one event from the core, then tells the listeners. */
   receive(envelope: EventEnvelope): void {
     apply(this.state, envelope);
+    for (const listener of this.#listeners) listener(envelope);
+  }
+
+  /** Hears every event from now on, until the returned function is called. */
+  listen(listener: (envelope: EventEnvelope) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
   /** Rebuilds the state from a snapshot of the core. */

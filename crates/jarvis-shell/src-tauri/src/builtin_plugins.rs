@@ -16,6 +16,8 @@ use jarvis_protocol::{McpLauncher, McpServerSpec, PluginEngineSpec, PluginId};
 use jarvis_storage::{PluginFolder, plugins};
 use soft_canonicalize::soft_canonicalize;
 
+use crate::plugin_windows::PluginWindows;
+
 /// Environment variable naming the plugins' folder, for a development build
 /// only: a release reads the folder shipped with it (ADR-0060).
 pub(crate) const PLUGINS_DIR_ENV: &str = "JARVIS_PLUGINS_DIR";
@@ -76,6 +78,9 @@ pub(crate) struct Loaded {
     pub(crate) plugins: Vec<BuiltinPlugin>,
     /// The folders refused, by name: the user is told.
     pub(crate) refused: Vec<String>,
+    /// The folders of the loaded plugins' window pages, which the HUD
+    /// serves.
+    pub(crate) windows: PluginWindows,
 }
 
 /// Reads the plugins of `sources`, each on or off as `choices` records it,
@@ -99,16 +104,27 @@ pub(crate) fn load(
         tracing::warn!(folder = %refused.folder, error = %refused.error, "plugin refused");
         loaded.refused.push(refused.folder);
     }
+    let mut served = Vec::new();
     for plugin in found.plugins {
         let folder = plugin.folder.clone();
         match builtin(plugin, &sources.programs, choices) {
-            Ok(plugin) => loaded.plugins.push(plugin),
+            Ok(plugin) => {
+                served.push(folder);
+                loaded.plugins.push(plugin);
+            }
             Err(program) => {
                 tracing::warn!(%folder, %program, "plugin refused: its program is not beside Jarvis");
                 loaded.refused.push(folder);
             }
         }
     }
+    loaded.windows = PluginWindows::of(
+        manifests,
+        served
+            .iter()
+            .map(String::as_str)
+            .zip(loaded.plugins.iter().map(|plugin| &plugin.manifest)),
+    );
     Ok(loaded)
 }
 

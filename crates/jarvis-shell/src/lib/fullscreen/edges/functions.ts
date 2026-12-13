@@ -1,4 +1,4 @@
-// The full screen's function chips.
+// The full screen's function chips, each opening its function's window.
 // The chips come from the plugins the core lists (`plugin.list`):
 // none is made up here. A core that lists no plugin gives no chip; the
 // settings and the history are icons in the header's corner.
@@ -26,15 +26,18 @@ function usable(state: PluginState): boolean {
   return state.status !== "disabled" && state.status !== "failed";
 }
 
+/** The usable plugins, in the core's order, that declare a window. */
+export function windowed(plugins: PluginInfo[], states: Record<PluginId, PluginState>): PluginInfo[] {
+  return plugins.filter((p) => usable(stateOf(p, states)) && p.manifest.front?.window != null);
+}
+
 /**
- * The chips, in the core's order: each usable plugin with something to show
- * in the HUD (a widget). A plugin with no widget works through the voice
- * alone and gets no chip.
+ * The chips, in the core's order: each usable plugin that declares a
+ * window. A plugin with no window works through the voice alone and gets
+ * no chip.
  */
 export function functionChips(plugins: PluginInfo[], states: Record<PluginId, PluginState>): FunctionChip[] {
-  return plugins
-    .filter((p) => usable(stateOf(p, states)) && (p.manifest.front?.widgets.length ?? 0) > 0)
-    .map((p) => ({ id: p.manifest.plugin.id, name: p.manifest.plugin.name }));
+  return windowed(plugins, states).map((p) => ({ id: p.manifest.plugin.id, name: p.manifest.plugin.name }));
 }
 
 /**

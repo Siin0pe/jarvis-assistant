@@ -309,6 +309,9 @@ pub enum ManifestError {
     /// A path is absolute or leaves the plugin folder.
     #[error("path {0} must stay inside the plugin folder")]
     BadPath(String),
+    /// A window's page is not an HTML file in a folder of its own.
+    #[error("window page {0} must be an .html file in a folder of the plugin")]
+    BadWindowPage(String),
     /// A widget command outside [`WIDGET_COMMANDS`](crate::WIDGET_COMMANDS).
     #[error("widgets may not send {0}")]
     ForbiddenCommand(String),

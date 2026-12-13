@@ -290,6 +290,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         // A system no machine of the project runs: it can only come from here.
         os: "freebsd".into(),
         thinking: false,
+        action: None,
     }
 }
 

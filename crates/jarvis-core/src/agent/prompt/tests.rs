@@ -45,6 +45,7 @@ fn context() -> TurnContext {
         time_zone: PARIS.to_owned(),
         os: "freebsd".to_owned(),
         thinking: false,
+        action: None,
     }
 }
 

@@ -8,10 +8,12 @@ use jarvis_core::{Delivery, EventBus, Orchestrator, PluginHost, ToolRegistry};
 use jarvis_protocol::{Engine, Lang, NoticeLevel, PluginId, PluginStore};
 
 use crate::builtin_plugins::{self, PluginSources};
+use crate::plugin_windows::PluginWindows;
 
 /// The host of the plugins read from `sources`, each on or off as `choices`
-/// records. A plugin that cannot be read never stops Jarvis: it is left out
-/// and a notice says which (spec §6.4).
+/// records, and the folders of their window pages. A plugin that cannot be
+/// read never stops Jarvis: it is left out and a notice says which (spec
+/// §6.4).
 #[expect(
     clippy::too_many_arguments,
     reason = "the host's ports, taken from `assemble`"
@@ -25,7 +27,7 @@ pub(super) fn plugin_host(
     store: Arc<dyn PluginStore>,
     orchestrator: &Arc<Orchestrator>,
     language: Lang,
-) -> PluginHost {
+) -> (PluginHost, PluginWindows) {
     let notice = |text| bus.notify(NoticeLevel::Error, text, Delivery::Shown);
     let loaded = builtin_plugins::load(sources, choices).unwrap_or_else(|err| {
         tracing::error!(error = %err, "no plugin: their folder cannot be read");
@@ -36,7 +38,7 @@ pub(super) fn plugin_host(
         notice(texts::refused(language, folder));
     }
     let orchestrator = Arc::clone(orchestrator);
-    PluginHost::new(
+    let host = PluginHost::new(
         engine,
         registry,
         bus.clone(),
@@ -44,7 +46,8 @@ pub(super) fn plugin_host(
         language,
         Arc::new(move || orchestrator.voice_output()),
         loaded.plugins,
-    )
+    );
+    (host, loaded.windows)
 }
 
 mod texts {

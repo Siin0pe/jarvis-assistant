@@ -42,6 +42,7 @@ fn screen(enabled: bool) -> Setup {
             id: "look".into(),
             surface: PopupSurfaceKind::ScreenLook,
         }],
+        window: None,
     });
     plugin_host::setup(
         FakeLauncher::with(&[("screen", &["screen.look"])]),

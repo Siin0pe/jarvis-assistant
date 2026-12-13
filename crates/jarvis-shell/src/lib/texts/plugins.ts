@@ -13,6 +13,15 @@ export type ToolRisk = "read" | "change" | "delete";
 export type PluginFilter = "all" | "on" | "off";
 
 export const pluginTexts = {
+  /** A function's window, whose content the function builds. */
+  functionWindow: {
+    /** The side's landmark: the functions with a window. */
+    side: "Fonctions",
+    /** The frame of the page, read by a screen reader. */
+    frame: (name: string) => `Fenêtre de ${name}`,
+    /** The function is off or gone. */
+    unavailable: "Cette fonction est coupée.",
+  },
   functions: {
     /** The full screen's chips' landmark. */
     label: "Fonctions",

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rappels</title>
+    <link rel="stylesheet" href="window.css" />
+    <script type="module" src="window.js"></script>
+  </head>
+  <body>
+    <main>
+      <form id="add" autocomplete="off">
+        <label class="field">
+          <span id="what-label">Rappel</span>
+          <input id="what" name="what" type="text" maxlength="200" required />
+        </label>
+        <label class="field">
+          <span id="when-label">Quand</span>
+          <input id="when" name="when" type="datetime-local" required />
+        </label>
+        <button id="add-button" type="submit" class="primary">Ajouter</button>
+      </form>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <ul id="list" class="list" aria-labelledby="list-title"></ul>
+      <h2 id="list-title" class="visually-hidden">Rappels à venir</h2>
+    </main>
+  </body>
+</html>

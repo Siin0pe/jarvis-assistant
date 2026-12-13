@@ -93,6 +93,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0086](ADR-0086-agenda-plugin.md) | The agenda plugin reads `.ics` files and a CalDAV calendar with `ical-rs` and its own CalDAV client over `reqwest`; invitations are sent by the CalDAV server after a card each time; Outlook through COM is not read | Proposed |
 | [0087](ADR-0087-s1-language-models-measured.md) | S1 measured the 4, 8 and 12 GB models over every tool (96 to 98 %), and confirms them; a 16 GB card gets Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS, proposed, beside the 27B, kept | Proposed |
 | [0088](ADR-0088-language-model-whole-on-the-gpu.md) | The language model whole on the GPU: vision projector on the processor, one slot, llama-server's placement and speeds in the log | Proposed |
+| [0089](ADR-0089-plugin-windows.md) | A plugin's window is its manifest's page, served by the shell with its own CSP and loaded in a sandboxed frame of the history's and the settings' frame; it runs only its own tools (`tool.run`, one call reviewed by the gate without the model) and hears only its own calls | Proposed |
 
 ## Template
 

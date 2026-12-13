@@ -1,6 +1,7 @@
 <script lang="ts">
   // The full screen: the header with the clock, the model's state
-  // and the corner actions, the function chips, and the telemetry with the
+  // and the corner actions, the function chips on the side, each opening its
+  // function's window, and the telemetry with the
   // keyboard hints. At the bottom, the request and the
   // answer word by word, the keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
@@ -161,14 +162,11 @@
     <div class="content">{@render children()}</div>
   {/if}
 
+  <div class="side" aria-busy={loading}>
+    <FunctionChips {chips} {active} onfunction={(plugin) => nav.open({ name: "function", plugin })} />
+  </div>
+
   <div class="bottom">
-    <div class="shortcuts" aria-busy={loading}>
-      <FunctionChips
-        {chips}
-        {active}
-        onfunction={() => nav.open({ name: "settings", section: "functions" })}
-      />
-    </div>
     {#if store !== null}
       <Answer {turn} clock={store.clock} {reducedMotion} />
     {/if}
@@ -251,10 +249,12 @@
     gap: var(--space-12);
   }
 
-  .shortcuts {
-    display: flex;
-    justify-content: center;
-    gap: var(--space-10);
+  /* The functions' buttons, small, on the left side, midway down. */
+  .side {
+    position: absolute;
+    left: var(--space-24);
+    top: 50%;
+    transform: translateY(-50%);
   }
 
   .approval {

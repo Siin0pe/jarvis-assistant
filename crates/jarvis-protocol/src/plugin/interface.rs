@@ -20,6 +20,36 @@ pub struct FrontSurface {
     /// a plugin only shows the surfaces it declares.
     #[serde(default)]
     pub popups: Vec<PopupDecl>,
+    /// The plugin's window (`[front.window]`): a small button on the side
+    /// of the full screen opens it, in the frame of the history and the
+    /// settings, while the plugin is on.
+    #[serde(default)]
+    #[ts(optional)]
+    pub window: Option<PluginWindow>,
+}
+
+/// A window whose content the plugin builds: its page, loaded in a
+/// sandboxed frame of its own origin, with its own CSP. The page only runs
+/// its own plugin's tools (`tool.run`, announced and validated like any
+/// call) and only hears the events of its own calls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct PluginWindow {
+    /// The page, relative to the plugin's folder, in a folder of its own
+    /// (`window/index.html`): that folder is what the HUD serves, nothing
+    /// above it.
+    pub page: String,
+}
+
+impl PluginWindow {
+    /// The folder of the page, served whole, and the page's path in it:
+    /// `("window", "index.html")` for `window/index.html`. `None` for a page
+    /// with no folder of its own.
+    #[must_use]
+    pub fn split(&self) -> Option<(&str, &str)> {
+        self.page.rsplit_once('/')
+    }
 }
 
 /// A Web Component shown in the HUD.

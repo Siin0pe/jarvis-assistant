@@ -44,6 +44,7 @@ fn context() -> TurnContext {
         time_zone: "Europe/Paris".into(),
         os: "windows".into(),
         thinking: false,
+        action: None,
     }
 }
 

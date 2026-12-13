@@ -16,8 +16,8 @@ mod validate;
 
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{
-    EventScope, FrontSurface, InterfaceSurface, RadialAction, RadialEntry, Shortcut, THEME_TOKENS,
-    WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    EventScope, FrontSurface, InterfaceSurface, PluginWindow, RadialAction, RadialEntry, Shortcut,
+    THEME_TOKENS, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use manifest::{
     DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API,

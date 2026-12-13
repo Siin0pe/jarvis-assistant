@@ -55,6 +55,21 @@ pub struct TurnContext {
     pub os: String,
     /// Thinking mode (`CoreSettings::thinking`).
     pub thinking: bool,
+    /// A plugin's tool the user ran (`tool.run`, from its window or a
+    /// button): the turn runs this one call, reviewed by the gate like any
+    /// other, and asks the model nothing.
+    pub action: Option<RequestedAction>,
+}
+
+/// A tool run by the user from a plugin's surface (`tool.run`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestedAction {
+    /// The plugin whose surface ran it: the tool must be one of its own.
+    pub plugin_id: PluginId,
+    /// The tool.
+    pub tool: String,
+    /// Its arguments, a JSON object.
+    pub arguments: serde_json::Value,
 }
 
 /// Defined with the chat types, which report it; the engine's events carry

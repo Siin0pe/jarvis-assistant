@@ -17,6 +17,7 @@ mod folders;
 mod gpu;
 mod hud_windows;
 mod launch;
+mod plugin_windows;
 mod presence;
 mod routing;
 mod shortcuts;
@@ -69,6 +70,22 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 show_main(webview.app_handle());
             }
         })
+        // The plugins' window pages, each in its sandboxed frame of the HUD
+        // (`plugin_windows`). Read off the async threads: a page is a file.
+        .register_asynchronous_uri_scheme_protocol(
+            plugin_windows::SCHEME,
+            |context, request, responder| {
+                let windows = context
+                    .app_handle()
+                    .try_state::<bridge::Bridge>()
+                    .map(|bridge| bridge.jarvis.plugin_windows().clone())
+                    .unwrap_or_default();
+                let path = request.uri().path().to_owned();
+                tauri::async_runtime::spawn_blocking(move || {
+                    responder.respond(plugin_windows::respond(&windows, &path));
+                });
+            },
+        )
         .invoke_handler(tauri::generate_handler![
             bridge::command,
             bridge::subscribe,

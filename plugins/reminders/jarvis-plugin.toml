@@ -3,7 +3,8 @@
 # the user's local time zone, rings them as spoken notices with « C'est fait »
 # and « Plus tard », and rings the missed ones together at the start. Its data
 # is its own folder; it needs no path argument and asks for no confirmation.
-# The HUD's list widget is a follow-up: this manifest has no `[front]` yet.
+# Its window (`window/`) lists the reminders to come, adds one, marks one done
+# or moves it later, through its own tools only.
 [plugin]
 id = "jarvis.reminders"
 name = "Rappels"
@@ -12,6 +13,9 @@ version = "0.1.0"
 api = "1"
 defaultEnabled = true
 permissions = ["notify"]
+
+[front.window]
+page = "window/index.html"
 
 [engine]
 mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
