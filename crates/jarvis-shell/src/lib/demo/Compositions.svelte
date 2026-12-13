@@ -20,7 +20,7 @@
   let model = $state("standard");
   let wake = $state(true);
   let speak = $state(true);
-  let sensitivity = $state(60);
+  let volume = $state(60);
   let voice = $state("deep");
   let microphone = $state("system");
   let web = $state(true);
@@ -61,8 +61,8 @@
           <SettingRow label="Répondre à voix haute">
             {#snippet control(id)}<Checkbox {id} bind:checked={speak} />{/snippet}
           </SettingRow>
-          <SettingRow label="Sensibilité du réveil">
-            {#snippet control(id)}<Slider {id} bind:value={sensitivity} />{/snippet}
+          <SettingRow label="Volume de la voix">
+            {#snippet control(id)}<Slider {id} bind:value={volume} />{/snippet}
           </SettingRow>
           <SettingRow label="Voix de Jarvis">
             {#snippet control(id)}<Select {id} options={VOICES} bind:value={voice} />{/snippet}

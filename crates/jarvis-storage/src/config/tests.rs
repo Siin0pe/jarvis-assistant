@@ -155,7 +155,6 @@ revision = 3
 language = "fr"
 idleTimeoutMs = 8000
 followUpMs = 6000
-wakeThreshold = 35
 thinking = true
 autoUpdateCheck = true
 reducedMotion = false
@@ -168,7 +167,6 @@ reducedMotion = false
             CoreSettings {
                 revision: 3,
                 follow_up_ms: 6_000,
-                wake_threshold: 35,
                 thinking: true,
                 ..CoreSettings::default()
             },
@@ -236,6 +234,21 @@ fn unknown_shortcut_is_refused() {
         Config::load(&path),
         Err(StorageError::TomlRead { .. })
     ));
+}
+
+#[test]
+fn a_settings_key_no_setting_reads_is_dropped_and_the_file_loads() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    fs::write(&path, "[settings]\nwakeThreshold = 35\nthinking = true\n").unwrap();
+    let config = Config::load(&path).unwrap();
+    assert_eq!(
+        config.settings,
+        CoreSettings {
+            thinking: true,
+            ..CoreSettings::default()
+        }
+    );
 }
 
 #[test]

@@ -181,8 +181,8 @@ test("an installer that lacks a program or a manifest fails, naming it", () => {
   assert.deepEqual(missingFrom(["Jarvis.exe", "plugins/notes/jarvis-plugin.toml"], NOTES, "nsis"), [
     "jarvis-notes.exe",
   ]);
-  // The beta installers as they were: no plugin at all.
-  assert.equal(missingFrom(["$INSTDIR/Jarvis.exe", "$INSTDIR/onnxruntime.dll"], NOTES, "nsis").length, 2);
+  // An installer with no plugin at all.
+  assert.equal(missingFrom(["$INSTDIR/Jarvis.exe"], NOTES, "nsis").length, 2);
 });
 
 test("a manifest outside the installation's plugins folder does not count", () => {

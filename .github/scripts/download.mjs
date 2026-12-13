@@ -1,5 +1,5 @@
 // Downloads and archives shared by the CI scripts that fetch a release:
-// `llama-server.mjs`, `onnxruntime.mjs` and `sherpa-onnx.mjs`.
+// `llama-server.mjs` and `sherpa-onnx.mjs`.
 //
 // A leaf: it imports no sibling. `download` writes to a temporary file beside
 // the target and renames it only once the SHA-256 matches, so a cut download

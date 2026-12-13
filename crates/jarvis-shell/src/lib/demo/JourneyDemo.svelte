@@ -188,7 +188,6 @@
     autoPauseMs: 60_000,
     followUpMs: 20_000,
     wakeWord: true,
-    wakeThreshold: 50,
     inputDevice: null,
     voices: absent ? { fr: "voix-disparue" } : {},
     voiceOutput: true,

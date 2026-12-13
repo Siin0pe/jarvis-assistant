@@ -12,7 +12,6 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     autoPauseMs: 60_000,
     followUpMs: 20_000,
     wakeWord: true,
-    wakeThreshold: 50,
     inputDevice: null,
     voices: {},
     voiceOutput: true,

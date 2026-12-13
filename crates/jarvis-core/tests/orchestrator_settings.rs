@@ -72,7 +72,6 @@ async fn an_update_applies_publishes_and_records_the_new_settings() {
     let asked = CoreSettings {
         language: Lang::En,
         thinking: true,
-        wake_threshold: 70,
         input_device: Some("default".into()),
         ..s.orchestrator.settings()
     };
@@ -89,7 +88,7 @@ async fn an_update_applies_publishes_and_records_the_new_settings() {
         }
     );
     assert_eq!(s.orchestrator.settings(), applied);
-    // The voice takes its settings (sensitivity, microphone, voices).
+    // The voice takes its settings (wake on the name, microphone, voices).
     assert_eq!(s.voice.settings(), Some(applied.clone()));
     // Recorded for the next start.
     assert_eq!(s.settings.settings(), Some(applied));
@@ -128,15 +127,8 @@ async fn an_invalid_value_is_refused_before_any_effect() {
     let refusals = [
         (
             CoreSettings {
-                wake_threshold: 101,
-                voice_output: false,
-                ..before.clone()
-            },
-            "the wake word sensitivity goes from 0 to 100, not 101",
-        ),
-        (
-            CoreSettings {
                 idle_timeout_ms: 0,
+                voice_output: false,
                 ..before.clone()
             },
             "idleTimeoutMs cannot be 0",
@@ -229,13 +221,13 @@ async fn settings_not_recorded_still_apply_and_say_so() {
     // The next change records both, once the disk is back.
     s.settings.fail_save(false);
     let settings = CoreSettings {
-        wake_threshold: 30,
+        idle_timeout_ms: 5_000,
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);
     let recorded = s.settings.settings().unwrap();
     assert!(recorded.thinking);
-    assert_eq!(recorded.wake_threshold, 30);
+    assert_eq!(recorded.idle_timeout_ms, 5_000);
 }
 
 #[tokio::test(start_paused = true)]

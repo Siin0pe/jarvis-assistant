@@ -89,7 +89,7 @@
 {/snippet}
 
 {#snippet slider(state: DemoState)}
-  <Slider label="Sensibilité du réveil" value={60} disabled={state === "disabled"} />
+  <Slider label="Volume de la voix" value={60} disabled={state === "disabled"} />
 {/snippet}
 
 {#snippet textField(state: DemoState)}

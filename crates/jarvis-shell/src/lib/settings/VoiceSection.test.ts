@@ -21,7 +21,6 @@ const SETTINGS: CoreSettings = {
   autoPauseMs: 60000,
   followUpMs: 20000,
   wakeWord: true,
-  wakeThreshold: 50,
   inputDevice: null,
   voices: {},
   voiceOutput: true,
@@ -155,7 +154,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(core().send);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
     expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
-    // No sensitivity: the name is read in the transcript (ADR-0080).
+    // No slider: the name is read in the transcript (ADR-0080).
     expect(root.querySelector('input[type="range"]')).toBeNull();
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
   });

@@ -23,7 +23,6 @@ fn every_file_and_folder_lives_under_the_root() {
         Path::new("C:/data/Jarvis/plugins/jarvis.files")
     );
     assert_eq!(dir.models_dir(), Path::new("C:/data/Jarvis/models"));
-    assert_eq!(dir.wakeword_dir(), Path::new("C:/data/Jarvis/wakeword"));
     assert_eq!(dir.logs_dir(), Path::new("C:/data/Jarvis/logs"));
 }
 

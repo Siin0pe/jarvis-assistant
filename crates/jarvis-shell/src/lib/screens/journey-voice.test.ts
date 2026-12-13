@@ -58,7 +58,7 @@ describe("the language and voice step's choices", () => {
   });
 
   it("changes the language alone, and the voice of the current language alone", () => {
-    const before = settings({ voices: { fr: "estelle", en: "azelma" }, wakeThreshold: 70 });
+    const before = settings({ voices: { fr: "estelle", en: "azelma" }, idleTimeoutMs: 5000 });
 
     const french = settingsForLanguage(before, "en");
     expect(french).toEqual({ ...before, language: "en" });
@@ -66,6 +66,6 @@ describe("the language and voice step's choices", () => {
     const voice = settingsForVoice({ ...before, language: "en" }, "azelma");
     expect(voice).toEqual({ ...before, language: "en", voices: { fr: "estelle", en: "azelma" } });
     expect(voice.language).toBe("en");
-    expect(voice.wakeThreshold).toBe(70);
+    expect(voice.idleTimeoutMs).toBe(5000);
   });
 });

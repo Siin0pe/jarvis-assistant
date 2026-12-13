@@ -7,7 +7,6 @@
     "autoPauseMs": 60000,
     "followUpMs": 20000,
     "wakeWord": true,
-    "wakeThreshold": 50,
     "inputDevice": null,
     "voices": {},
     "voiceOutput": true,

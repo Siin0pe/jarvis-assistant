@@ -32,8 +32,8 @@ pub fn initial(stored: Option<OnboardingProgress>) -> (OnboardingStep, bool) {
     }
 }
 
-/// **The microphone step may be passed** (« Passer »). The wake word then
-/// stays on its default sensitivity and the microphone on the system's.
+/// **The microphone step may be passed** (« Passer »). The wake on the name
+/// then stays on and the microphone on the system's.
 pub const MICROPHONE_MAY_BE_PASSED: bool = true;
 
 /// **The language model downloads in the background from step 3.** The

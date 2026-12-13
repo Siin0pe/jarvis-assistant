@@ -1,11 +1,10 @@
-// ADR-0008: stable releases only. ADR-0040 makes one exception, `ort` and
-// `ort-sys` at exactly 2.0.0-rc.15, for the wake word; ADR-0042 another,
-// the vendored `ptts` at exactly 0.4.0-rc.3, for Pocket TTS. This check reads the
+// ADR-0008: stable releases only. ADR-0042 makes one exception, the
+// vendored `ptts` at exactly 0.4.0-rc.3, for Pocket TTS. This check reads the
 // locked packages from `cargo metadata --locked` and fails on any other
 // pre-release (a `-` before any `+` build metadata, SemVer 2.0.0 §9), on
 // the exception at another version, and on an exception no longer locked
-// (the crate left, or moved to a stable release): ADR-0040 then ends, and
-// its entry here goes. The workspace's own packages are not dependencies:
+// (the crate left, or moved to a stable release): the exception then ends,
+// and its entry here goes. The workspace's own packages are not dependencies:
 // their version is the app's, `X.Y.Z-beta.N` on the beta channel (ADR-0066),
 // and this check leaves them alone.
 import { resolve } from "node:path";
@@ -13,10 +12,8 @@ import { pathToFileURL } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
 
-/** The pre-releases ADR-0040 and ADR-0042 allow, by crate name. */
+/** The pre-releases ADR-0042 allows, by crate name. */
 export const ALLOWED = new Map([
-  ["ort", "2.0.0-rc.15"],
-  ["ort-sys", "2.0.0-rc.15"],
   // ADR-0042: the xn-ptts fork vendored in `vendor/xn-ptts/` for Pocket TTS,
   // at the version its commit carries.
   ["ptts", "0.4.0-rc.3"],

@@ -1,6 +1,8 @@
 # The whole voice chain on synthetic speech (JAR-139)
 
-JAR-139, measured on 7 December 2026. Every number here is a **synthetic estimate**: speech made by Kyutai's Pocket TTS, played into a file microphone, on the reference machine under the load of other workers. JAR-117 (end-to-end first word with a real voice), JAR-118 (barge-in and « stop » with a real voice) and JAR-91 (wake word with real takes) replace them.
+JAR-139, measured on 7 December 2026. Every number here is a **synthetic estimate**: speech made by Kyutai's Pocket TTS, played into a file microphone, on the reference machine under the load of other workers. JAR-117 (end-to-end first word with a real voice), JAR-118 (barge-in and « stop » with a real voice) and the wake's measure on a microphone replace them.
+
+The wake in these runs is an openWakeWord classifier at a 0.5 threshold, as a measured option. Jarvis wakes on its name read in Nemotron's transcript ([ADR-0080](../decisions/ADR-0080-wake-by-transcript.md)), measured on synthetic speech in [wake-by-transcript.md](wake-by-transcript.md).
 
 The reference machine (Intel i5-3470) is where Jarvis must work, not where the specification's figures are judged: every time below is an estimate for that machine, and none is a pass or a fail of a spec figure.
 
@@ -9,14 +11,14 @@ The reference machine (Intel i5-3470) is where Jarvis must work, not where the s
 The chain is the product's, assembled by `Jarvis::assemble` on `SystemVoice`, with only the two ends replaced (`crates/jarvis-shell/src-tauri/tests/voice_chain.rs`):
 
 - **Microphone and loudspeaker**: a `Room` (`tests/support/room.rs`). Its microphone is an `AudioBackend` that delivers 10 ms periods at real-time pace: the clip being said, plus what the loudspeaker played, at a gain of 0.25 (-12 dB), as the echo. Its loudspeaker is an `AudioOutput` that renders at real-time pace, notes each sentence's first sound and its cut, and records both sides.
-- **Real models**, from `JARVIS_TEST_MODELS` as `jarvis-models fetch` fills it: echo cancellation (AEC3, `sonora`), Silero VAD v6.3, openWakeWord with `jarvis.onnx` (release `models-wakeword-v1`, threshold 0.5, the default when these runs were made; #105 has since made the default 0.98, see « Woke » below), the call rule (`Addressing`, JAR-95), Nemotron 3.5 streaming int8, the `Endpointer`, the `EchoFilter`, the orchestrator and the speaker with Coqui VITS for French (the voice of `models.lock` on `main`).
+- **Real models**, from `JARVIS_TEST_MODELS` as `jarvis-models fetch` fills it: echo cancellation (AEC3, `sonora`), Silero VAD v6.3, an openWakeWord classifier for « Jarvis » at threshold 0.5, the call rule (`Addressing`, JAR-95), Nemotron 3.5 streaming int8, the `Endpointer`, the `EchoFilter`, the orchestrator and the speaker with Coqui VITS for French (the voice of `models.lock` on `main`).
 - **A fake llama-server** answering every request with four fixed sentences (in English when the system prompt asks for English), at once: the first word measures the voice, not a model.
-- **Not yet plugged in**: Pocket TTS as Jarvis's voice (#106, open), so English answers are silent (`voice unavailable lang=En … needs an engine this build does not run`); the personal verifier (JAR-130).
+- **Not yet plugged in**: Pocket TTS as Jarvis's voice (#106, open), so English answers are silent (`voice unavailable lang=En … needs an engine this build does not run`).
 
 The test is in the `jarvis-shell` test binary `voice_chain`, `#[ignore]`, run by name in the `speech-recognition-model` test-group. How to run it:
 
 ```sh
-export JARVIS_TEST_MODELS=…/models ORT_DYLIB_PATH=…/libonnxruntime.so.1.32.0 \
+export JARVIS_TEST_MODELS=…/models \
        JARVIS_TEST_VOICE_CLIPS=…/clips JARVIS_TEST_VOICE_BACKGROUND=…/background-30min.wav \
        JARVIS_TEST_VOICE_OUT=…/out
 cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only \
@@ -28,7 +30,7 @@ cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only \
 ## Speech
 
 - **Requests**: 20 French and 20 English (`scripts/voice-chain/requests-{fr,en}.jsonl`), each opened by the name: « Jarvis ! Quelle heure est-il ? », « Jarvis, what time is it? »; a follow-up per language and two « stop » each. Synthesized by `jarvis-bench tts --engine kyutai-pocket` with the voices estelle (French) and azelma (English), then turned to 16 kHz clips trimmed to their speech (`scripts/voice-chain/clips.py`). No recording of a real person is used.
-- **The scenario's take**: Pocket says « Jarvis » differently at each run. Of 15 takes of the scenario's request, `scripts/voice-chain/score.py` (the wake word model offline) and `jarvis-bench stt` (Nemotron alone) both heard the name in a few only; the scenario uses one that both hear, so it tests the chain and not one take's recall. Written « Jarvisse » (the wake word data's French spelling, JAR-89), estelle's takes scored 0.01 to 0.98 and Nemotron wrote « Javis », « J'avais », « Gervi Skeller »; « Jarvis ! » first in the sentence did best.
+- **The scenario's take**: Pocket says « Jarvis » differently at each run. Of 15 takes of the scenario's request, `scripts/voice-chain/score.py` (the wake word model offline) and `jarvis-bench stt` (Nemotron alone) both heard the name in a few only; the scenario uses one that both hear, so it tests the chain and not one take's recall. Written « Jarvisse », estelle's takes scored 0.01 to 0.98 and Nemotron wrote « Javis », « J'avais », « Gervi Skeller »; « Jarvis ! » first in the sentence did best.
 - **Background**: 30.1 min of read speech without « Jarvis » (FLEURS French dev and mini-LibriSpeech, `clips.py background`).
 
 ## Measures
@@ -69,7 +71,7 @@ Two runs of the 40 requests (`a_synthetic_corpus_goes_through_the_real_chain`), 
 
 - **First sound and « stop » in English** count only the English requests Nemotron wrote as French: the turn takes the transcript's language, and English has no voice in this build, so an English answer is silent (`NoVoice`) until Pocket TTS (#106) is merged. With the fake model the first sound is the first word heard of ENF-01 minus the model; its median, 1.4 to 2.2 s, is an estimate for the i5 under load, not a measure of ENF-01.
 - **WER** counts only the requests that woke Jarvis, against the request without the name. The errors are cut ends (« baisse le volume de la », « turn off the living », « add milk to the shot ») and Nemotron's own (« met un minute heure », « rappelle-mod »); the cut ends come with dropped microphone audio (below).
-- **Woke** depends on the run more than on the clip: the same clip woke Jarvis in one run and not in the other (fr-04, fr-07, fr-13, fr-14, fr-19 in run 1; fr-02, fr-13, en-15 in run 2). Two clips under 0.5 offline woke Jarvis in the chain (fr-08 at 0.477, en-13 at 0.243): the chain hears them after the echo canceller and Silero, not alone. The call rule refused 2 of the 39 wake word firings of run 2 (`the wake word fired, no call heard`). At the default of 0.98 that #105 set after these runs, 13 of the 20 French requests and 15 of the 20 English ones score above it offline (fr-scenario: 0.995), so the chain would wake on fewer of them; the corpus was not run again at 0.98. The background's 0 false wakes at 0.5 hold a fortiori.
+- **Woke** depends on the run more than on the clip: the same clip woke Jarvis in one run and not in the other (fr-04, fr-07, fr-13, fr-14, fr-19 in run 1; fr-02, fr-13, en-15 in run 2). Two clips under 0.5 offline woke Jarvis in the chain (fr-08 at 0.477, en-13 at 0.243): the chain hears them after the echo canceller and Silero, not alone. The call rule refused 2 of the 39 wake word firings of run 2 (`the wake word fired, no call heard`).
 
 ### Background speech
 
@@ -108,4 +110,4 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
 |---|---|
 | Final text, first sound, the wake word's delay | JAR-117: a real voice, on a recent machine and the i5 |
 | « stop » and barge-in | JAR-118: a real voice |
-| Wake rate and false wakes | JAR-91: real takes and hours of real background |
+| Wake rate and false wakes | a real voice and hours of real background, on a microphone |

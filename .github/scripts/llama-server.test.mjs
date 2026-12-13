@@ -84,7 +84,7 @@ test("the repository holds the notice the installer ships", async () => {
 });
 
 test("tauri.conf.json names no sidecar: only the release adds it", async () => {
-  for (const file of ["tauri.conf.json", "tauri.windows.conf.json", "tauri.macos.conf.json"]) {
+  for (const file of ["tauri.conf.json", "tauri.macos.conf.json"]) {
     const config = JSON.parse(await readFile(new URL(`../../crates/jarvis-shell/src-tauri/${file}`, import.meta.url), "utf8"));
     assert.equal(config.bundle?.externalBin, undefined, file);
     for (const key of Object.keys(config.bundle?.resources ?? {})) {
@@ -195,7 +195,7 @@ test("the notice must exist before the bundle is staged", async () => {
 test("the release's configuration keeps what it had and gains the sidecar", () => {
   const bundle = { externalBin: ["binaries/llama-server"], resources: { "resources/llama-server/a.dll": "a.dll" } };
   const config = {
-    bundle: { targets: ["nsis"], createUpdaterArtifacts: true, resources: { "resources/onnxruntime.dll": "onnxruntime.dll" } },
+    bundle: { targets: ["nsis"], createUpdaterArtifacts: true, resources: { "resources/NOTICE.txt": "NOTICE.txt" } },
     plugins: { updater: { pubkey: "key" } },
   };
   assert.deepEqual(withSidecar(config, bundle), {
@@ -203,7 +203,7 @@ test("the release's configuration keeps what it had and gains the sidecar", () =
       targets: ["nsis"],
       createUpdaterArtifacts: true,
       externalBin: ["binaries/llama-server"],
-      resources: { "resources/onnxruntime.dll": "onnxruntime.dll", "resources/llama-server/a.dll": "a.dll" },
+      resources: { "resources/NOTICE.txt": "NOTICE.txt", "resources/llama-server/a.dll": "a.dll" },
     },
     plugins: { updater: { pubkey: "key" } },
   });

@@ -46,12 +46,6 @@ followUpMs: number,
  */
 wakeWord: boolean, 
 /**
- * Without effect: the name is read in the transcript (ADR-0080). Read
- * and checked (0 to 100, 50 by default) so that a `config.toml` that
- * holds it loads; no screen and no tool offers it.
- */
-wakeThreshold: number, 
-/**
  * Microphone, by `AudioDevice::id`; `None` follows the system default.
  */
 inputDevice: string | null, 

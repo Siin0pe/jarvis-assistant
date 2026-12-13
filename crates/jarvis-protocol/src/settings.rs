@@ -54,10 +54,6 @@ pub struct CoreSettings {
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.
     pub wake_word: bool,
-    /// Without effect: the name is read in the transcript (ADR-0080). Read
-    /// and checked (0 to 100, 50 by default) so that a `config.toml` that
-    /// holds it loads; no screen and no tool offers it.
-    pub wake_threshold: u8,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
@@ -109,7 +105,6 @@ impl Default for CoreSettings {
             auto_pause_ms: 60_000,
             follow_up_ms: 20_000,
             wake_word: true,
-            wake_threshold: 50,
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,
@@ -133,9 +128,6 @@ const MINUTES_A_DAY: u16 = 24 * 60;
 /// the user, in the HUD's error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SettingsError {
-    /// `wakeThreshold` is a sensitivity from 0 to 100 (§6.1).
-    #[error("the wake word sensitivity goes from 0 to 100, not {0}")]
-    WakeThreshold(u8),
     /// A listening delay of 0 ms ends its window or the conversation the
     /// moment it starts: no request could ever be heard.
     #[error("{0} cannot be 0")]
@@ -152,9 +144,6 @@ impl CoreSettings {
     ///
     /// The first value that breaks its rule.
     pub fn check(&self) -> Result<(), SettingsError> {
-        if self.wake_threshold > 100 {
-            return Err(SettingsError::WakeThreshold(self.wake_threshold));
-        }
         for (key, delay) in [
             ("idleTimeoutMs", self.idle_timeout_ms),
             ("followUpMs", self.follow_up_ms),
@@ -203,13 +192,6 @@ mod tests {
         let refused = [
             (
                 CoreSettings {
-                    wake_threshold: 101,
-                    ..base.clone()
-                },
-                SettingsError::WakeThreshold(101),
-            ),
-            (
-                CoreSettings {
                     idle_timeout_ms: 0,
                     ..base.clone()
                 },
@@ -248,7 +230,6 @@ mod tests {
     #[test]
     fn the_bounds_themselves_pass() {
         let settings = CoreSettings {
-            wake_threshold: 100,
             idle_timeout_ms: 1,
             quiet_hours: Some(QuietHours {
                 start_min: 0,

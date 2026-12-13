@@ -109,14 +109,6 @@ impl DataDir {
         self.root.join("models")
     }
 
-    /// `wakeword/`: the user's own wake word files, made on this machine and
-    /// never published: the personal verifier, `jarvis-verifier.onnx`,
-    /// loaded by `jarvis-voice`.
-    #[must_use]
-    pub fn wakeword_dir(&self) -> PathBuf {
-        self.root.join("wakeword")
-    }
-
     /// `logs/`: JSON Lines logs.
     #[must_use]
     pub fn logs_dir(&self) -> PathBuf {
@@ -137,7 +129,6 @@ mod tests {
             dir.plugin_dir(&PluginId::new("jarvis.files")),
             Path::new("C:/data/Jarvis/plugins/jarvis.files")
         );
-        assert_eq!(dir.wakeword_dir(), Path::new("C:/data/Jarvis/wakeword"));
     }
 
     #[test]

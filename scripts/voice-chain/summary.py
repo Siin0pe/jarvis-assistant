@@ -1,10 +1,10 @@
 """Tables of the voice chain recette, in Markdown (JAR-139).
 
-    python summary.py <corpus.json> <offline scores> [<test log>]
+    python summary.py <corpus.json> [<test log>]
 
-Reads what `a_synthetic_corpus_goes_through_the_real_chain` wrote and the
-output of `score.py` on the same clips, and prints per language: the wake
-rate through the chain and offline, the word error rate of the final texts,
+Reads what `a_synthetic_corpus_goes_through_the_real_chain` wrote, and
+prints per language: the wake rate through the chain, the word error rate
+of the final texts,
 the delays from the end of speech, and what « stop » did. With the test's
 log, also the microphone audio the listening thread dropped.
 """
@@ -15,9 +15,6 @@ import statistics
 import sys
 from pathlib import Path
 
-THRESHOLD = 0.5
-
-
 def quantiles(values):
     if not values:
         return "—"
@@ -26,17 +23,15 @@ def quantiles(values):
     return f"{statistics.median(values):.2f} / {p90:.2f}"
 
 
-def main(corpus, scores, log):
+def main(corpus, log):
     requests = json.loads(corpus.read_text())["requests"]
-    offline = dict(line.split() for line in scores.read_text().splitlines() if line.strip())
-    print("| Language | Requests | Woke (chain) | Woke offline (≥ 0.5) | WER of the woken | Final text, s | First sound, s | « stop » cut | Cut after « stop », s |")
-    print("| -- | --: | --: | --: | --: | --: | --: | --: | --: |")
+    print("| Language | Requests | Woke (chain) | WER of the woken | Final text, s | First sound, s | « stop » cut | Cut after « stop », s |")
+    print("| -- | --: | --: | --: | --: | --: | --: | --: |")
     for lang in ("fr", "en"):
         rows = [r for r in requests if r["lang"] == lang]
         if not rows:
             continue
         woke = [r for r in rows if r["woke"]]
-        above = [r for r in rows if float(offline.get(r["file"], 0)) >= THRESHOLD]
         heard = [r for r in woke if r.get("referenceWords")]
         errors = sum(r["wordErrors"] for r in heard)
         words = sum(r["referenceWords"] for r in heard)
@@ -46,17 +41,17 @@ def main(corpus, scores, log):
         stops = [r["stop"] for r in woke if r.get("stop")]
         cuts = [s["cutSeconds"] for s in stops if s.get("cutSeconds") is not None]
         print(
-            f"| {lang} | {len(rows)} | {len(woke)} | {len(above)} | {wer} | {quantiles(finals)} | "
+            f"| {lang} | {len(rows)} | {len(woke)} | {wer} | {quantiles(finals)} | "
             f"{quantiles(sounds)} | {len(cuts)} of {len(stops)} | {quantiles(cuts)} |"
         )
     print()
-    print("| Clip | Offline score | Woke | Transcript | Word errors | « stop » |")
-    print("| -- | --: | -- | -- | --: | -- |")
+    print("| Clip | Woke | Transcript | Word errors | « stop » |")
+    print("| -- | -- | -- | --: | -- |")
     for r in requests:
         stop = r.get("stop") or {}
         stop_text = "cut" if stop.get("cutSeconds") is not None else ("misheard: " + stop["misheardAs"] if stop.get("misheardAs") else "—")
         print(
-            f"| {r['file']} | {offline.get(r['file'], '?')} | {'yes' if r['woke'] else 'no'} | "
+            f"| {r['file']} | {'yes' if r['woke'] else 'no'} | "
             f"{r.get('transcript') or ''} | {r.get('wordErrors', '')} | {stop_text if r['woke'] else ''} |"
         )
     if log:
@@ -66,4 +61,4 @@ def main(corpus, scores, log):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)
