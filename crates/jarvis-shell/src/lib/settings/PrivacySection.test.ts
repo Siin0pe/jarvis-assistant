@@ -1,34 +1,14 @@
 // @vitest-environment happy-dom
-// « Confidentialité » against a fake core: the web search's switch, the
-// screens that erase, and the folders opened by name.
+// « Confidentialité » against a fake core: the screens that erase, and the
+// folders opened by name.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
-import type { PluginInfo } from "../protocol/PluginInfo";
 import type { Navigator } from "../nav/navigator.svelte";
-import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
 import PrivacySection from "./PrivacySection.svelte";
-
-function plugin(id: string, name: string): PluginInfo {
-  return {
-    manifest: {
-      plugin: { id, name, description: "", version: "1.0.0", api: "1", defaultEnabled: true, permissions: ["network"], hosts: [] },
-      engine: null,
-      front: null,
-      interface: null,
-      settings: [],
-    },
-    state: { status: "running" },
-  };
-}
-
-const LISTED: CommandOutcome = {
-  status: "plugins",
-  plugins: [plugin("jarvis.websearch", "Recherche Web"), plugin("jarvis.files", "Fichiers")],
-};
 
 type Answers = Partial<Record<Command["type"], CommandOutcome>>;
 
@@ -51,8 +31,7 @@ const nav = () => ({ open: vi.fn() }) as unknown as Navigator;
 
 function mount(answers: Answers, navigator = nav()): { root: HTMLElement; sent: Command[] } {
   const { send, sent } = core(answers);
-  const store = new HudStore({ now: () => 0 });
-  const root = render(PrivacySection, { hud: store.state, send, nav: navigator });
+  const root = render(PrivacySection, { send, nav: navigator });
   return { root, sent };
 }
 
@@ -65,24 +44,6 @@ function button(root: HTMLElement, name: string): HTMLButtonElement {
 }
 
 describe("PrivacySection", () => {
-  it("switches the web search off and on", async () => {
-    const { root, sent } = mount({ "plugin.list": LISTED, "plugin.disable": { status: "accepted" } });
-    await settle();
-    const input = find<HTMLInputElement>(root, "input[role=switch]");
-    expect(root.querySelector(`label[for="${input.id}"]`)?.textContent).toBe("Recherche web");
-    expect(input.checked).toBe(true);
-    input.click();
-    await settle();
-    expect(sent).toContainEqual({ type: "plugin.disable", pluginId: "jarvis.websearch" });
-    expect(input.checked).toBe(false);
-  });
-
-  it("draws no switch when the core lists no web search", async () => {
-    const { root } = mount({});
-    await settle();
-    expect(root.querySelector("input[role=switch]")).toBeNull();
-  });
-
   it("opens the screens that erase memories and conversations", async () => {
     const navigator = nav();
     const { root } = mount({}, navigator);

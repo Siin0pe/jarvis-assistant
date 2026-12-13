@@ -66,7 +66,7 @@
   {:else if section === "permissions"}
     <PermissionsSection {send} />
   {:else if section === "privacy"}
-    <PrivacySection {hud} {send} {nav} />
+    <PrivacySection {send} {nav} />
   {:else if section === "updates"}
     <UpdatesSection {hud} {send} />
   {/if}
