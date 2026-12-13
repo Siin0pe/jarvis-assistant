@@ -1,5 +1,5 @@
-//! What the installer tells when a language model is ready (JAR-253), and
-//! when the listening models are (JAR-91).
+//! What the installer tells when a language model is ready, and
+//! when the listening models are.
 
 use jarvis_protocol::{ModelInstall, ModelItemStatus, ModelPart};
 
@@ -16,7 +16,7 @@ pub trait ModelReady: Send + Sync {
 }
 
 /// What the installer tells when it installed the last of the listening
-/// models (the speech detector and the recognizer, JAR-91): the voice,
+/// models (the speech detector and the recognizer): the voice,
 /// started before them on a first launch, opens its listening then, so
 /// Jarvis hears his name without a restart (ADR-0080). The shell's voice
 /// is the one; a test gives a fake.

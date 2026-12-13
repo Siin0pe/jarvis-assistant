@@ -42,7 +42,7 @@ pub(crate) struct FakeParts {
     /// Set once the recognizer's load began.
     pub(crate) loading: Arc<AtomicBool>,
     /// The recognizer's model is missing: its load fails. Read at each
-    /// opening, so a test can install it later (JAR-91).
+    /// opening, so a test can install it later.
     pub(crate) no_recognizer: Arc<AtomicBool>,
     /// No listening model is installed: the listening part fails to open.
     /// Read at each opening, as `no_recognizer`.

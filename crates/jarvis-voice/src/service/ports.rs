@@ -68,7 +68,7 @@ pub struct ListeningParts {
     pub audio: Arc<dyn AudioBackend>,
     /// The speech detection model.
     pub vad: Box<dyn Vad>,
-    /// Loads the speech recognizer, on the listening thread (JAR-96): its
+    /// Loads the speech recognizer, on the listening thread: its
     /// transcripts give `voice.wake` (Jarvis called by his name, ADR-0080),
     /// `voice.final` and the barge-in. `None` leaves an utterance only
     /// detected (`voice.speech_start`), never answered: only the shortcut

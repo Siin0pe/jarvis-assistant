@@ -278,7 +278,7 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
 }
 
 /// At rest, the recognizer says `heard` of an utterance, with `settings`:
-/// the events that follow, and the samples it was fed (JAR-91).
+/// the events that follow, and the samples it was fed.
 async fn heard_at_rest(heard: &'static str, settings: &CoreSettings) -> (Vec<VoiceEvent>, usize) {
     let parts = FakeParts::new(Start::Works, Start::Works);
     let fed = Arc::clone(&parts.fed);
@@ -318,7 +318,7 @@ async fn jarvis_spoken_of_at_rest_opens_nothing() {
 
 #[tokio::test]
 async fn a_call_in_a_conversation_opens_the_window_again() {
-    // JAR-107: the name heard in a conversation is a wake as well, and the
+    // the name heard in a conversation is a wake as well, and the
     // whole text is the request.
     let parts = FakeParts {
         heard: "Jarvis, et demain ?",

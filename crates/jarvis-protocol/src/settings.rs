@@ -49,7 +49,7 @@ pub struct CoreSettings {
     /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
     /// it keeps listening without the wake word, 20 000 by default.
     pub follow_up_ms: u32,
-    /// Saying « Jarvis » wakes Jarvis, `true` by default (JAR-151): his
+    /// Saying « Jarvis » wakes Jarvis, `true` by default: his
     /// name is looked for in the transcript at rest (ADR-0080). When off,
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.

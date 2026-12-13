@@ -1,4 +1,4 @@
-//! The rules of the first-launch journey (JAR-261, [ADR-0072]): every one
+//! The rules of the first-launch journey ([ADR-0072]): every one
 //! is a function of this file, so changing a rule is changing one function
 //! and its test, never the service around them.
 //!

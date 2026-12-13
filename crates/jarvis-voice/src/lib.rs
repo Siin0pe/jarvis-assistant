@@ -14,17 +14,17 @@
 //! loaded with the model and settings of its bench, whose
 //! [`Endpointer`] ends each utterance and gives its `voice.final`,
 //! with the filter that tells Jarvis's own voice from the user in its
-//! transcripts ([`EchoFilter`], JAR-104), echo cancellation
-//! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103), and the rule that tells a call to Jarvis from a mention of
-//! him in a transcript ([`Addressing`], JAR-95).
-//! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port
-//! (JAR-110), on the parts [`SystemVoice`] opens; its listening thread runs
+//! transcripts ([`EchoFilter`]), echo cancellation
+//! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output),
+//! and the rule that tells a call to Jarvis from a mention of
+//! him in a transcript ([`Addressing`]).
+//! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port,
+//! on the parts [`SystemVoice`] opens; its listening thread runs
 //! the canceller, the recognizer and the echo filter, and gives
 //! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
-//! `voice.final` and the barge-in (JAR-111). [`WakeListener`] and
+//! `voice.final` and the barge-in. [`WakeListener`] and
 //! [`OpenWakeWord`] serve the bench. The
-//! listening states are the core's (`ListenController`, JAR-106), which
+//! listening states are the core's (`ListenController`), which
 //! tells the chain each one through `VoiceLink`.
 //!
 //! ```

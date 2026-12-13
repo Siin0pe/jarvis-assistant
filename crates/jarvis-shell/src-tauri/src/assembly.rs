@@ -277,7 +277,7 @@ impl Jarvis {
             &manifest,
         );
         // The listening models installed after the voice started (a first
-        // launch): the voice opens its listening then (JAR-91).
+        // launch): the voice opens its listening then.
         journey
             .installer
             .on_listening_ready(Arc::new(VoiceListening(Arc::clone(&voice))));
@@ -443,7 +443,7 @@ impl Jarvis {
     }
 }
 
-/// The voice told that its listening models are installed (JAR-91): it opens
+/// The voice told that its listening models are installed: it opens
 /// the listening it could not start without them, so Jarvis hears his name
 /// without a restart (ADR-0080).
 struct VoiceListening(Arc<VoiceServiceClient>);

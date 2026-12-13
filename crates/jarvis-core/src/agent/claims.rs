@@ -1,5 +1,4 @@
-//! An answer that says it acts, or that it cannot, and calls no tool
-//! (JAR-317).
+//! An answer that says it acts, or that it cannot, and calls no tool.
 //!
 //! Qwen3.5-9B without thinking knows which tool a request needs (its
 //! reasoning says « Je dois appeler listen.pause ») but sometimes writes the
@@ -8,7 +7,7 @@
 //! thinking, which calls the tool: S1 measured 98 % of the tools bench
 //! right this way, against 92 % without the second try, and the first
 //! word stays at a median of 245 ms, as only 3.5 % of the requests are
-//! asked again (JAR-41).
+//! asked again.
 //!
 //! It also says it cannot when a tool does it (« Je ne peux pas déplacer un
 //! fichier PDF », « je n'ai pas accès aux paramètres »): on the default
@@ -23,7 +22,7 @@ use jarvis_protocol::Thinking;
 
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
-/// 1.2 s against 1.3 s (JAR-41, `docs/rules/numbers.md`).
+/// 1.2 s against 1.3 s (`docs/rules/numbers.md`).
 pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// The thinking to ask an answer again with, when it claimed an action,

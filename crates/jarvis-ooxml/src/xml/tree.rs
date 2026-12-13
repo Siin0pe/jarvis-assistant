@@ -10,7 +10,7 @@
 ///
 /// 128: `serde_json` 1.0.157 starts its deserializer at
 /// `remaining_depth: 128` (`src/de.rs`), a published default for how deep a
-/// parsed document may nest (JAR-286).
+/// parsed document may nest.
 pub const MAX_DEPTH: usize = 128;
 
 /// Why an XML part could not be read or written.

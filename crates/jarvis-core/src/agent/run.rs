@@ -135,7 +135,7 @@ async fn turn(
     let with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
     // Whether a step's tools ran, and whether an answer that claimed an
-    // action was asked again (`claims::second_try`, JAR-317).
+    // action was asked again (`claims::second_try`).
     let mut acted = false;
     let mut asked_again = false;
     let thinking = request.thinking;
@@ -238,7 +238,7 @@ fn not_run(
     })
 }
 
-/// Says the model's answer was cut by its length limit (JAR-204), in the
+/// Says the model's answer was cut by its length limit, in the
 /// turn's language: the text received stays, and none of the cut answer's
 /// tool calls runs.
 async fn say_cut(

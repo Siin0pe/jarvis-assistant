@@ -5,9 +5,9 @@
 //!   behind [`jarvis_voice::AudioBackend`].
 //! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
 //!   word.
-//! - [`openwakeword`]: Jarvis's wake word, openWakeWord (JAR-94).
+//! - [`openwakeword`]: Jarvis's wake word, openWakeWord.
 //! - [`takes`]: the wake word on held-out takes of one speaker, with or
-//!   without the personal verifier (JAR-130).
+//!   without the personal verifier.
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).
 //! - [`device`]: a loudspeaker rendered at a sound card's pace, which notes

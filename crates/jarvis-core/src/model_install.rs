@@ -81,7 +81,7 @@ impl ModelInstaller {
         }
     }
 
-    /// Tells `hook` when the last listening model becomes ready (JAR-91).
+    /// Tells `hook` when the last listening model becomes ready.
     /// One hook: a second call is ignored.
     pub fn on_listening_ready(&self, hook: Arc<dyn ListeningReady>) {
         if self.shared.listening.set(hook).is_err() {

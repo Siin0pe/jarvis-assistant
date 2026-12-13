@@ -9,8 +9,8 @@
 
 /// Spellings of the name a recognizer writes, once repeated letters are
 /// reduced (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
-/// « Jarvis », « Jarvisse » (the French spelling of the wake word data,
-/// JAR-89), « Jarvi » (how the French voices said « Jarvis », JAR-89),
+/// « Jarvis », « Jarvisse » (the French spelling of the wake word data),
+/// « Jarvi » (how the French voices say « Jarvis »),
 /// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves ».
 pub(super) const NAME_ENDINGS: &[&str] = &[
     "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es",
@@ -21,8 +21,8 @@ pub(super) const NAME_ENDINGS: &[&str] = &[
 /// `jarvis` (ADR-0080).
 pub(super) const SPELLINGS: &[&str] = &["javis", "jardis"];
 
-/// Spellings Parakeet gives a half-heard « Jarvis » (JAR-91's checked
-/// takes): real words or names elsewhere, so they count only where a call
+/// Spellings Parakeet gives a half-heard « Jarvis » (the checked
+/// takes of the wake word data): real words or names elsewhere, so they count only where a call
 /// stands, first in the sentence and followed by a comma. « J'arrive »,
 /// « Gervais » and « Jervis » are never the name
 /// (`docs/research/wakeword-data.md`).

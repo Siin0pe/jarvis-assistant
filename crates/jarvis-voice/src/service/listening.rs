@@ -1,6 +1,6 @@
 //! The listening thread: microphone, echo cancellation, sound level, speech
 //! detection, and the recognizer fed from a speech start, which also hears
-//! Jarvis's name at rest (spec §6.1, JAR-111, JAR-91).
+//! Jarvis's name at rest (spec §6.1).
 //!
 //! ```text
 //! commands ──► jarvis-listen thread: AudioCapture ──► InputMeter (levels)
@@ -414,7 +414,7 @@ impl Thread {
 
     /// Reports the microphone's state, only while the voice speaks: when
     /// speech failed, `voice.health` keeps saying why.
-    /// Loads the recognizer installed after the start (JAR-91): Jarvis
+    /// Loads the recognizer installed after the start: Jarvis
     /// hears requests and his name from then on.
     fn load_recognizer(&mut self, load: LoadRecognizer) {
         match hearing(load, self.lang) {

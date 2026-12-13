@@ -3,7 +3,7 @@
 //! and of its vision projector, and the application installs those of the
 //! selected profile only.
 //!
-//! The picks come from the research of 2026-12-09; the S1 spike (JAR-41)
+//! The picks come from the research of 2026-12-09; the S1 spike
 //! checks them.
 
 use jarvis_protocol::{

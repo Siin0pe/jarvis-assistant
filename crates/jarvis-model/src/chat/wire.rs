@@ -26,7 +26,7 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
         "chat_template_kwargs": { "enable_thinking": request.thinking != Thinking::Off },
     });
     // llama-server's own field (b13098): the thinking ends after this many
-    // tokens, and the answer follows (JAR-317).
+    // tokens, and the answer follows.
     if let Thinking::Budget(tokens) = request.thinking {
         body["thinking_budget_tokens"] = Value::from(tokens);
     }

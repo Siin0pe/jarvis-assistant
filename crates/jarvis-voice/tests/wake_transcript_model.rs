@@ -1,5 +1,5 @@
-//! Jarvis woken by his name in Nemotron's transcript at rest (ADR-0080,
-//! JAR-91), through the real listening chain: [`SystemVoice`]'s Silero VAD
+//! Jarvis woken by his name in Nemotron's transcript at rest (ADR-0080),
+//! through the real listening chain: [`SystemVoice`]'s Silero VAD
 //! v6 and Nemotron 3.5 Streaming (`blank_penalty` 2.0, 2 threads), the echo
 //! filter and the call rule, on synthetic clips played into a file
 //! microphone at a sound card's pace.

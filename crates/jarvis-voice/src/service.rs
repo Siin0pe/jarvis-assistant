@@ -1,4 +1,4 @@
-//! The voice chain behind the core's `VoiceLink` port (JAR-110):
+//! The voice chain behind the core's `VoiceLink` port:
 //! [`VoiceServiceClient`] speaks through the [`Speaker`](crate::Speaker) and listens through
 //! the listening thread, both opened from [`VoiceParts`].
 //!
@@ -180,7 +180,7 @@ impl VoiceServiceClient {
     }
 
     /// The listening models were installed after the start (a first
-    /// launch, JAR-91): opens the listening thread that could not start
+    /// launch): opens the listening thread that could not start
     /// without them, or gives the running one the recognizer it lacks, so
     /// Jarvis hears his name without a restart. Returns at once; the
     /// opening runs on a blocking thread after the start, and sends

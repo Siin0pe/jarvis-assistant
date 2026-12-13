@@ -118,7 +118,7 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Jarvis, stop, Jarvis, stop.",
         "Nouvelle conversation avec Paul, note-le.",
         "On recommence l'exercice ?",
-        // Held until what it erases is decided (JAR-191).
+        // Held until what it erases is decided.
         "Oublie ça.",
         "Start a new conversation about cats.",
         "How do I start over in this game?",

@@ -14,7 +14,7 @@
 //! Jarvis speaks, so a voice over his answer cuts it whatever the listening
 //! state (EF-05, §6.1), and at rest while his name is listened for: the
 //! name is looked for in the transcript, and [`Addressing`] tells a call
-//! from a mention before `voice.wake` is sent ([ADR-0080], JAR-91).
+//! from a mention before `voice.wake` is sent ([ADR-0080]).
 //!
 //! [ADR-0080]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0080-wake-by-transcript.md
 //!
@@ -375,7 +375,7 @@ impl Hearing {
                 }
                 if read.requests {
                     // Called again during a conversation: the window opens
-                    // again (JAR-107), and the whole text is the request.
+                    // again, and the whole text is the request.
                     if read.names && matches!(Addressing::read(text), Addressing::Call { .. }) {
                         out.push(VoiceEvent::Wake);
                     }

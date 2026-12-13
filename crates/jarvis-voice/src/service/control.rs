@@ -42,7 +42,7 @@ pub(super) enum Command {
     Silent(TurnId),
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
-    /// The recognizer's model was installed after the start (JAR-91): a
+    /// The recognizer's model was installed after the start: a
     /// thread without a recognizer loads it.
     Recognizer(Recognizer),
 }
@@ -149,7 +149,7 @@ impl Gate {
     /// Jarvis's name is listened for in the listening mode, whatever the
     /// conversation's state, unless the user turned it off
     /// (`CoreSettings::wake_word`): at rest it opens one, during one it opens
-    /// the window again (JAR-107).
+    /// the window again.
     pub(super) fn hears_wake(self) -> bool {
         self.mode == VoiceMode::Listen && self.wake_word
     }

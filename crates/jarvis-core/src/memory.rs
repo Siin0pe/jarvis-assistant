@@ -27,8 +27,8 @@ use crate::sessions::read;
 
 /// Items recalled for a turn, at most.
 ///
-/// LangChain's retriever default (`VectorStore.as_retriever`, `k = 4`;
-/// JAR-10). Four items of at most [`MEMORY_ITEM_MAX_BYTES`] bytes add at
+/// LangChain's retriever default (`VectorStore.as_retriever`, `k = 4`).
+/// Four items of at most [`MEMORY_ITEM_MAX_BYTES`] bytes add at
 /// most about 540 tokens to the system prompt (AGENTS.md's count, 1 token
 /// per 3 bytes).
 pub(crate) const RECALL_K: usize = 4;

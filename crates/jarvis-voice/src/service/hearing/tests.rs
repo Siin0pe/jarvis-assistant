@@ -352,7 +352,7 @@ fn at_rest_with_the_name_not_listened_for_nothing_is_transcribed() {
 
 #[test]
 fn jarvis_saying_his_own_name_never_wakes_him() {
-    // EchoFilter (JAR-104) before Addressing: his voice heard back at rest.
+    // EchoFilter before Addressing: his voice heard back at rest.
     let mut rig = at_rest("Jarvis, à ton service");
     let turn = TurnId::new("t1");
     rig.hearing.said(
@@ -404,7 +404,7 @@ fn talk_without_the_name_then_a_call_wakes_once() {
 
 #[test]
 fn a_call_in_a_conversation_is_a_wake_and_the_whole_request() {
-    // JAR-107: the window opens again.
+    // the window opens again.
     let mut rig = at_rest("Jarvis, et demain ?");
     assert_eq!(
         texts(&rig.utterance(true)),

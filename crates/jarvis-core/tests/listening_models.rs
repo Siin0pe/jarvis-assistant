@@ -1,5 +1,5 @@
-//! The listening models installed after the voice started (JAR-91,
-//! ADR-0080): when the last of them goes from downloading to ready, the
+//! The listening models installed after the voice started
+//! (ADR-0080): when the last of them goes from downloading to ready, the
 //! installer tells the voice once, so Jarvis hears his name without a
 //! restart; models already installed, or only some of them, tell nothing.
 //! With a store that installs at once.

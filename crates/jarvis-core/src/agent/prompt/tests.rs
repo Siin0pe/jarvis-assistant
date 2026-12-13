@@ -106,8 +106,8 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
         french.contains("\nYou speak: keep answers brief.\n"),
         "{french}"
     );
-    // Any longer rule on the form stopped the model from calling its tools
-    // (JAR-317): no list of what not to write.
+    // Any longer rule on the form stops the model from calling its tools:
+    // no list of what not to write.
     assert!(!french.contains("Markdown"), "{french}");
     assert!(
         french.contains("Answer in French. Say \"tu\" to the user.\n"),

@@ -15,7 +15,7 @@ use crate::traits::StoreError;
 /// system prompt is bounded whatever the script (§6.2's 2,000 tokens).
 ///
 /// The call rule's longest request when « Jarvis » opens the sentence
-/// (JAR-10; 400 characters, JAR-95), about 380 characters of French; a
+/// (400 characters), about 380 characters of French; a
 /// longer typed text (a pasted document) is not a request to recall.
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 

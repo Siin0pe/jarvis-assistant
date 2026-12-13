@@ -23,8 +23,8 @@ pub(crate) const MEMORY_REMEMBER: &str = CoreToolName::MemoryRemember.as_str();
 
 /// Longest preference the model may remember, in characters of UTF-8.
 ///
-/// A preference is a short sentence of the user's words (JAR-177), and the
-/// longest request kept is [`MEMORY_ITEM_MAX_BYTES`] bytes (JAR-10). The byte limit also applies, so
+/// A preference is a short sentence of the user's words, and the
+/// longest request kept is [`MEMORY_ITEM_MAX_BYTES`] bytes. The byte limit also applies, so
 /// that four recalled items still fit the system prompt's budget whatever
 /// the script.
 pub(crate) const PREFERENCE_MAX_CHARS: usize = 300;
