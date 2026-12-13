@@ -3,9 +3,9 @@
 //! One case per variant, so a rename or a `name()` arm that drifts fails here.
 
 use jarvis_protocol::{
-    Command, HudScreen, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize,
-    PermissionSettings, PlanId, PluginId, PopupId, SessionId, ShortcutAction, Theme, TurnId,
-    UserDecision, ValidationMode, VoiceMode,
+    Command, HudScreen, JarvisFolder, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep,
+    PageSize, PermissionSettings, PlanId, PluginId, PopupId, SessionId, ShortcutAction, Theme,
+    TurnId, UserDecision, ValidationMode, VoiceMode,
 };
 use serde_json::json;
 
@@ -204,6 +204,12 @@ fn commands_use_spec_names() {
         (Command::OnboardingFinish, "onboarding.finish"),
         (Command::OnboardingRestart, "onboarding.restart"),
         (
+            Command::FolderOpen {
+                folder: JarvisFolder::Logs,
+            },
+            "folder.open",
+        ),
+        (
             Command::HudShow {
                 screen: HudScreen::Fullscreen,
                 page: None,
@@ -280,8 +286,9 @@ const fn variant(command: &Command) -> usize {
         Command::OnboardingGo { .. } => 48,
         Command::OnboardingFinish => 49,
         Command::OnboardingRestart => 50,
+        Command::FolderOpen { .. } => 51,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 51;
+const COMMANDS: usize = 52;

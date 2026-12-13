@@ -11,7 +11,6 @@ export const firstLaunch = {
     help: "Sans fenêtre, dans la zone de notification.",
     /** The first launch's question. */
     question: "Lancer Jarvis au démarrage ?",
-    questionHelp: "Tu pourras le changer dans Réglages, Fonctions.",
     yes: "Oui, au démarrage",
     no: "Non merci",
     accepted: "Jarvis se lancera au démarrage de l'ordinateur.",

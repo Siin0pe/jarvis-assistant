@@ -284,7 +284,6 @@
   </div>
 
   <p class="footer">
-    {texts.updates.releases}
     <a
       href={RELEASES_URL}
       target="_blank"

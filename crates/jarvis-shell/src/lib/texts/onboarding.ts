@@ -1,6 +1,6 @@
 // The first-launch journey's texts (ADR-0072): the
 // seven steps' names, a short lead where one is needed, the welcome step's
-// line and what goes online, the machine step's facts and
+// line, the machine step's facts and
 // advice, the ready step's shortcuts and example, and the frame's way
 // through. The core sends the list and the current step; these are the words
 // it is shown with.
@@ -8,7 +8,6 @@
 import type { Lang } from "../protocol/Lang";
 import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
-import { privacyTexts } from "./privacy";
 import { UNREACHABLE } from "./shared";
 
 export const onboardingTexts = {
@@ -36,16 +35,9 @@ export const onboardingTexts = {
     download: "Tu peux fermer Jarvis : le téléchargement reprendra où il s'est arrêté.",
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
-  /**
-   * The welcome step: what Jarvis does in one line, and
-   * what goes online. The second line is the privacy page's own lead, so
-   * the list of online rights is written once: the update is checked at
-   * each start and every 6 hours by default, without the user opening
-   * anything.
-   */
+  /** The welcome step: what Jarvis does, in one line. */
   welcome: {
-    what: "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
-    privacy: privacyTexts.outLead,
+    what: "Jarvis répond à ta voix et agit pour toi.",
   },
   /** The machine step, drawn from `OnboardingState.machine`, never guessed. */
   machine: {

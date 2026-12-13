@@ -229,6 +229,9 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         Command::VoiceOutput { enabled: false },
         Command::AutostartGet,
         Command::AutostartSet { enabled: true },
+        Command::FolderOpen {
+            folder: jarvis_protocol::JarvisFolder::Data,
+        },
     ] {
         assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
     }

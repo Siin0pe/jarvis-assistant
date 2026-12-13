@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
-// « Confidentialité » against a fake core: the model's address,
-// the data folder, each plugin's right once the core lists them, and the
-// ways to the screens that erase.
+// « Confidentialité » against a fake core: the web search's switch, the
+// screens that erase, and the folders opened by name.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -9,21 +8,14 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { Navigator } from "../nav/navigator.svelte";
+import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
 import PrivacySection from "./PrivacySection.svelte";
 
-const PROFILES: CommandOutcome = {
-  status: "profiles",
-  profiles: [
-    { name: "standard", kind: "standard", baseUrl: "http://127.0.0.1:8080", model: "m.gguf", mmproj: null, ctxSize: 32768, local: true },
-  ],
-  active: "standard",
-};
-
-function plugin(name: string, permissions: PluginInfo["manifest"]["plugin"]["permissions"]): PluginInfo {
+function plugin(id: string, name: string): PluginInfo {
   return {
     manifest: {
-      plugin: { id: `jarvis.${name}`, name, description: "", version: "1.0.0", api: "1", defaultEnabled: true, permissions, hosts: [] },
+      plugin: { id, name, description: "", version: "1.0.0", api: "1", defaultEnabled: true, permissions: ["network"], hosts: [] },
       engine: null,
       front: null,
       interface: null,
@@ -33,21 +25,21 @@ function plugin(name: string, permissions: PluginInfo["manifest"]["plugin"]["per
   };
 }
 
-function core(plugins: CommandOutcome | null, profiles: CommandOutcome = PROFILES): Send {
-  return vi.fn(async (command: Command): Promise<CommandOutcome> => {
-    switch (command.type) {
-      case "profile.list":
-        return profiles;
-      case "permission.settings":
-        return {
-          status: "permission_settings",
-          settings: { revision: 0, validation: "sensitive", rules: [], protectedFolders: [], forbiddenFolders: [] },
-          dataFolder: "/home/lea/.local/share/jarvis",
-        };
-      default:
-        return plugins ?? { status: "rejected", error: { code: "unavailable", command: command.type } };
-    }
+const LISTED: CommandOutcome = {
+  status: "plugins",
+  plugins: [plugin("jarvis.websearch", "Recherche Web"), plugin("jarvis.files", "Fichiers")],
+};
+
+type Answers = Partial<Record<Command["type"], CommandOutcome>>;
+
+/** A core that answers each command type from `answers`, `unavailable` otherwise. */
+function core(answers: Answers): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    return answers[command.type] ?? { status: "rejected", error: { code: "unavailable", command: command.type } };
   });
+  return { send, sent };
 }
 
 async function settle(): Promise<void> {
@@ -57,56 +49,66 @@ async function settle(): Promise<void> {
 
 const nav = () => ({ open: vi.fn() }) as unknown as Navigator;
 
+function mount(answers: Answers, navigator = nav()): { root: HTMLElement; sent: Command[] } {
+  const { send, sent } = core(answers);
+  const store = new HudStore({ now: () => 0 });
+  const root = render(PrivacySection, { hud: store.state, send, nav: navigator });
+  return { root, sent };
+}
+
+/** The row's button whose name is `name`. */
+function button(root: HTMLElement, name: string): HTMLButtonElement {
+  const row = [...root.querySelectorAll("li")].find((li) => li.querySelector("span")?.textContent === name);
+  const found = row?.querySelector("button");
+  if (found === null || found === undefined) throw new Error(`no row ${name}`);
+  return found;
+}
+
 describe("PrivacySection", () => {
-  it("says it is reading while the core has not answered", async () => {
-    const waiting: Send = vi.fn(() => new Promise<CommandOutcome>(() => {}));
-    const root = render(PrivacySection, { send: waiting, nav: nav() });
+  it("switches the web search off and on", async () => {
+    const { root, sent } = mount({ "plugin.list": LISTED, "plugin.disable": { status: "accepted" } });
     await settle();
-    expect(find(root, "[role=status]").textContent).toBe("Lecture…");
-    expect(root.querySelector(".folder")).toBeNull();
+    const input = find<HTMLInputElement>(root, "input[role=switch]");
+    expect(root.querySelector(`label[for="${input.id}"]`)?.textContent).toBe("Recherche web");
+    expect(input.checked).toBe(true);
+    input.click();
+    await settle();
+    expect(sent).toContainEqual({ type: "plugin.disable", pluginId: "jarvis.websearch" });
+    expect(input.checked).toBe(false);
   });
 
-  it("says where the model runs and where the data is", async () => {
-    const root = render(PrivacySection, { send: core(null), nav: nav() });
+  it("draws no switch when the core lists no web search", async () => {
+    const { root } = mount({});
     await settle();
-    expect(root.textContent).toContain("Le modèle tourne ici (127.0.0.1:8080)");
-    expect(find(root, ".folder").textContent).toBe("/home/lea/.local/share/jarvis");
-    expect(root.textContent).toContain("Jarvis n'a pas pu lire la liste des fonctions.");
-  });
-
-  it("names only the plugins that may go online once the core lists them", async () => {
-    const listed: CommandOutcome = {
-      status: "plugins",
-      plugins: [plugin("Recherche web", ["network"]), plugin("Mail", ["mail"]), plugin("Fichiers", ["files"])],
-    };
-    const root = render(PrivacySection, { send: core(listed), nav: nav() });
-    await settle();
-    const rows = [...root.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
-    expect(rows).toContain("Recherche web Passe par internet, sur demande");
-    expect(rows).toContain("Mail Passe par internet, sur demande");
-    expect(root.textContent).not.toContain("Fichiers");
-  });
-
-  it("names a model off this computer, in the lead too", async () => {
-    const remote: CommandOutcome = {
-      status: "profiles",
-      profiles: [{ name: "far", kind: "standard", baseUrl: "https://llm.exemple.fr/", model: "m.gguf", mmproj: null, ctxSize: 32768, local: false }],
-      active: "far",
-    };
-    const root = render(PrivacySection, { send: core(null, remote), nav: nav() });
-    await settle();
-    expect(root.textContent).toContain("hors de cet ordinateur, à llm.exemple.fr");
-    expect(find(root, ".lead").textContent).toContain("tes demandes, vers le modèle ci-dessous");
+    expect(root.querySelector("input[role=switch]")).toBeNull();
   });
 
   it("opens the screens that erase memories and conversations", async () => {
     const navigator = nav();
-    const root = render(PrivacySection, { send: core(null), nav: navigator });
+    const { root } = mount({}, navigator);
     await settle();
-    const buttons = [...root.querySelectorAll("button")];
-    buttons.find((b) => b.textContent?.includes("Écoute et mémoire"))?.click();
-    buttons.find((b) => b.textContent?.includes("historique"))?.click();
+    button(root, "Souvenirs").click();
+    button(root, "Historique").click();
     expect(navigator.open).toHaveBeenCalledWith({ name: "settings", section: "listening" });
     expect(navigator.open).toHaveBeenCalledWith({ name: "history" });
+  });
+
+  it("opens the data folder and the logs by name", async () => {
+    const { root, sent } = mount({ "folder.open": { status: "accepted" } });
+    await settle();
+    button(root, "Données").click();
+    button(root, "Journaux").click();
+    await settle();
+    expect(sent).toContainEqual({ type: "folder.open", folder: "data" });
+    expect(sent).toContainEqual({ type: "folder.open", folder: "logs" });
+    expect(root.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("says when a folder did not open", async () => {
+    const { root } = mount({});
+    await settle();
+    button(root, "Journaux").click();
+    await settle();
+    expect(find(root, "[role=alert]").textContent).toBe("Jarvis n'a pas pu ouvrir le dossier.");
   });
 });

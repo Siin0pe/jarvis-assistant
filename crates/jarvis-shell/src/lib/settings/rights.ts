@@ -1,7 +1,6 @@
-// The rights that reach the internet (spec §5, principle 5), shared by
-// « Confidentialité » and « Fonctions ». Mail and the
-// agenda go through internet whatever their manifest's other rights, so a
-// claim about privacy must count them as leaving the computer.
+// The rights that reach the internet (spec §5, principle 5), read by
+// « Fonctions ». Mail and the agenda go through internet whatever their
+// manifest's other rights.
 
 import type { PluginPermission } from "../protocol/PluginPermission";
 

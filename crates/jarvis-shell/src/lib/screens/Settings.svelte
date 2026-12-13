@@ -3,8 +3,8 @@
   // the mockup orders them. « Fonctions » holds the plugins and the light
   // theme, « Modèle et voix » the model choice and the voice,
   // « Écoute et mémoire » the listening commands and the
-  // memory, « Autorisations » the rules and « Confidentialité » what leaves
-  // the computer, and « Mises à jour » the updates.
+  // memory, « Autorisations » the rules, « Confidentialité » the web search,
+  // the erasing and the folders, and « Mises à jour » the updates.
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";
@@ -32,7 +32,7 @@
   }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice; clock: Clock } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
-  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "privacy", "updates"]);
+  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "updates"]);
 </script>
 
 <Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={OWN_TITLES.has(section)}>
@@ -63,7 +63,7 @@
   {:else if section === "permissions"}
     <PermissionsSection {send} />
   {:else if section === "privacy"}
-    <PrivacySection {send} {nav} />
+    <PrivacySection {hud} {send} {nav} />
   {:else if section === "updates"}
     <UpdatesSection {hud} {send} />
   {/if}

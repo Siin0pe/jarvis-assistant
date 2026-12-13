@@ -46,7 +46,6 @@ export const settings = {
     unavailableTitle: "Cette version de Jarvis ne peut pas se mettre à jour",
     retry: "Réessayer",
     noNotes: "Aucune note de version.",
-    releases: "Les mises à jour viennent des publications GitHub du projet.",
     allReleases: "Voir toutes les versions",
     loadingSettings: "Lecture des options…",
     settingsFailed: "Jarvis n'a pas pu lire les options.",
@@ -185,7 +184,6 @@ export const settings = {
   },
   listening: {
     title: "Écoute",
-    lead: "Jarvis n'écoute que quand tu l'appelles.",
     commands: {
       wake: { say: "« Jarvis »", help: "Ouvre une conversation, ou reprend celle en pause." },
       pause: { say: "« Jarvis, pause »", help: "Arrête d'écouter et garde la conversation en cours." },
@@ -312,7 +310,7 @@ export const settings = {
     protectedHelp: "Jarvis demande à chaque fois, pour cet accès seulement, même sans validation.",
     protectedEmpty: "Aucun dossier protégé.",
     dataTitle: "Données de Jarvis",
-    dataHelp: "Toujours refusé : ses réglages et ses autorisations y sont.",
+    dataHelp: "Toujours refusé.",
     loading: "Lecture des autorisations…",
     loadFailed: "Jarvis n'a pas pu lire les autorisations.",
     retry: "Réessayer",

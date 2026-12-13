@@ -131,7 +131,7 @@
           oninput={(event) => onfill(field.id, event.currentTarget.value)}
         />
       {/each}
-      <p class="note">{t.dictate} {t.nothingSent}</p>
+      <p class="note">{t.dictate}</p>
       <div class="actions">
         {#if actions !== undefined}
           {@render actions()}
