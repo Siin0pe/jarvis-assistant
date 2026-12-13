@@ -176,7 +176,10 @@ async fn five_minutes_without_an_exchange_close_the_conversation_and_the_next_wa
     assert_eq!(s.orchestrator.session().id, conversation);
     after(2_000).await;
     eventually(|| s.orchestrator.session().id != conversation).await;
-    assert!(s.orchestrator.session().turns.is_empty());
+    assert_eq!(
+        s.orchestrator.session().turns,
+        [] as [jarvis_protocol::Turn; 0]
+    );
     s.voice.emit(VoiceEvent::Wake);
     s.voice.emit(said("Continue.", Lang::Fr));
     turn_for(&mut s, "Continue.").await;
