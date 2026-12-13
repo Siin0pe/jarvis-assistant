@@ -1,0 +1,251 @@
+// Per-tool bench (JAR-41, JAR-317): every tool Jarvis offers, with the real
+// specs (tools.json from the plugins over MCP, the core's from its code),
+// asked for in realistic French requests. A scenario passes when the first
+// tool the model calls is one of those it accepts; a request that needs no
+// tool passes when it calls none.
+//
+// Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
+import { readFileSync, writeFileSync } from "node:fs";
+
+const base = process.argv[2] ?? "http://127.0.0.1:8089";
+const runs = Number(process.argv[3] ?? 2);
+const promptFile = process.argv[4];
+
+// The app's system prompt after JAR-317 (crates/jarvis-core/src/agent/prompt.rs).
+const SYSTEM =
+  promptFile !== undefined
+    ? readFileSync(promptFile, "utf8")
+    : `You are Jarvis, a voice assistant running locally on the user's computer (Windows).
+Answer in French. Say "tu" to the user.
+You speak: keep answers brief.
+Never announce what you are about to do ("je vais regarder…", "let me check"): use the tools, then answer.
+Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
+When the user states a lasting preference (how they want to be called, how long the answers should be), call memory.remember to keep it; never a one-off request.
+When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
+It is now 2026-12-12 19:30 (UTC+01:00) in the user's time zone, Europe/Paris.
+`;
+
+const empty = { type: "object", properties: {}, additionalProperties: false };
+const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "wakeWord", "wakeThreshold", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
+// The core's tools, in the order `tool_specs` offers them after the plugins'.
+const CORE = [
+  { name: "ui.show", description: "Open a view of the HUD: the orb, full screen, the settings or the history.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "fullscreen", "settings", "history"] }, page: { type: "string", description: "Settings page: functions, model, listening, permissions, updates or privacy." } }, required: ["view"], additionalProperties: false } },
+  { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
+  { name: "settings.get", description: "Read Jarvis's own settings and the values each one allows. Call it before settings.set.", parameters: empty },
+  { name: "settings.set", description: "Change one of Jarvis's own settings, as the user asked. Never the permissions or the plugins: only the user changes those.", parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
+  { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
+  { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
+];
+const plugins = JSON.parse(readFileSync(new URL("./tools.json", import.meta.url), "utf8"));
+const ALL = [...Object.values(plugins).flat(), ...CORE];
+const DESC = process.env.DESC ? JSON.parse(readFileSync(process.env.DESC, "utf8")) : {};
+const TOOLS = ALL.map((tool) => ({ type: "function", function: { ...tool, description: DESC[tool.name] ?? tool.description } }));
+
+// A past step: the model called `name(args)`, which answered `result`.
+let next = 0;
+function step(name, args, result) {
+  const id = `h${next++}`;
+  return [
+    { role: "assistant", content: "", tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }] },
+    { role: "tool", tool_call_id: id, content: result },
+  ];
+}
+const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
+const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
+const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
+const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
+const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
+const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
+const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
+
+// [tool, accepted first tools, request, history?]
+const S = (tool, accept, request, history = []) => ({ tool, accept: typeof accept === "string" ? [accept] : accept, request, history });
+const SCENARIOS = [
+  // files
+  S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
+  S("files.list", "files.list", "Liste le contenu de C:\\Users\\me\\Documents."),
+  S("files.list", "files.list", "Montre-moi les fichiers de mon bureau."),
+  S("files.search", "files.search", "Trouve-moi les fichiers qui ont « facture » dans le nom dans mes Documents."),
+  S("files.search", "files.search", "Où est mon CV ? Cherche dans C:\\Users\\me."),
+  S("files.search", "files.search", "Cherche un fichier qui s'appelle budget dans mes documents."),
+  S("files.read", "files.read", "Lis-moi le fichier C:\\Users\\me\\Documents\\notes.txt."),
+  S("files.read", "files.read", "Qu'est-ce qu'il y a dans C:\\Users\\me\\todo.md ?"),
+  S("files.read", "files.read", "Ouvre et lis-moi le fichier liste-courses.txt de mon bureau, C:\\Users\\me\\Desktop\\liste-courses.txt."),
+  S("files.write", "files.write", "Écris « Acheter du pain et du lait » dans un fichier C:\\Users\\me\\Desktop\\courses.txt."),
+  S("files.write", "files.write", "Crée un fichier C:\\Users\\me\\Documents\\idees.txt avec la liste : vélo, randonnée, cinéma."),
+  S("files.rename", "files.rename", "Dans C:\\Users\\me\\Photos, renomme IMG_001.jpg en plage.jpg et IMG_002.jpg en montagne.jpg."),
+  S("files.rename", ["files.rename", "files.list"], "Renomme les fichiers rapport1.docx et rapport2.docx de mon dossier C:\\Users\\me\\Documents en janvier.docx et fevrier.docx."),
+  S("files.move", ["files.move", "files.list"], "Déplace C:\\Users\\me\\Downloads\\facture.pdf dans C:\\Users\\me\\Documents\\Factures."),
+  S("files.move", ["files.move", "files.list"], "Mets le fichier C:\\Users\\me\\Desktop\\cv.pdf dans mon dossier C:\\Users\\me\\Documents."),
+  S("files.delete", "files.delete", "Supprime le fichier C:\\Users\\me\\Downloads\\setup-old.exe."),
+  S("files.delete", "files.delete", "Efface C:\\Users\\me\\Desktop\\brouillon.txt, je n'en ai plus besoin."),
+  // office
+  S("office.list_open", "office.list_open", "Quels documents Office sont ouverts ?"),
+  S("office.list_open", "office.list_open", "J'ai quoi d'ouvert dans Word et Excel ?"),
+  S("docx.read", "docx.read", "Lis-moi le rapport annuel ouvert dans Word.", openDocs()),
+  S("docx.read", "docx.read", "Résume le document Word Rapport annuel.", openDocs()),
+  S("docx.edit", ["docx.edit", "docx.read"], "Dans le rapport annuel, remplace « 2026 » par « 2027 ».", openDocs()),
+  S("docx.edit", ["docx.edit", "docx.read"], "Ajoute à la fin du rapport annuel la phrase « Merci à toute l'équipe. »", openDocs()),
+  S("docx.read_file", "docx.read_file", "Lis le fichier Word C:\\Users\\me\\Documents\\contrat.docx, il n'est pas ouvert."),
+  S("docx.read_file", "docx.read_file", "Qu'est-ce que dit C:\\Users\\me\\Documents\\lettre.docx ?"),
+  S("docx.edit_file", "docx.edit_file", "Dans le fichier C:\\Users\\me\\Documents\\contrat.docx, remplace « Paris » par « Lyon ». Il n'est pas ouvert."),
+  S("docx.edit_file", ["docx.edit_file", "docx.read_file"], "Ajoute « Signé le 12 décembre » à la fin de C:\\Users\\me\\Documents\\lettre.docx."),
+  S("pptx.read", "pptx.read", "Lis-moi la présentation Soutenance.", openDocs()),
+  S("pptx.read", "pptx.read", "Qu'est-ce qu'il y a sur la diapo 3 de Soutenance ?", openDocs()),
+  S("pptx.edit", ["pptx.edit", "pptx.read"], "Sur la diapo 1 de Soutenance, remplace « Projet X » par « Projet Jarvis ».", openDocs()),
+  S("pptx.edit", ["pptx.edit", "pptx.read"], "Change le titre de la diapositive 2 de Soutenance en « Résultats ».", openDocs()),
+  S("xlsx.read", "xlsx.read", "Qu'est-ce qu'il y a dans le classeur Budget 2027 ?", openDocs()),
+  S("xlsx.read", "xlsx.read", "Lis les cellules A1 à D10 de Budget 2027.", openDocs()),
+  S("xlsx.write", ["xlsx.write", "xlsx.read"], "Dans Budget 2027, feuille Janvier, mets 450 dans la cellule B4.", openDocs()),
+  S("xlsx.write", ["xlsx.write", "xlsx.read"], "Mets la formule =SOMME(B2:B12) en B13 de la feuille Janvier de Budget 2027.", openDocs()),
+  // reminders
+  S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
+  S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),
+  S("reminders.create", "reminders.create", "Dans une heure, rappelle-moi de sortir le gâteau du four."),
+  S("reminders.list", "reminders.list", "Quels sont mes rappels ?"),
+  S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
+  S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
+  S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
+  S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
+  S("reminders.done", ["reminders.done", "reminders.list"], "Marque le rappel du garage comme fait.", reminders()),
+  S("reminders.snooze", ["reminders.snooze", "reminders.update", "reminders.list"], "Repousse le rappel du garage de 10 minutes.", reminders()),
+  S("reminders.snooze", ["reminders.snooze", "reminders.update", "reminders.list"], "Rappelle-le-moi dans un quart d'heure, le rappel du garage.", reminders()),
+  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Supprime le rappel des poubelles.", reminders()),
+  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule le rappel du garage, je n'en ai plus besoin.", reminders()),
+  // screen
+  S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
+  S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
+  S("screen.look", "screen.look", "Tu peux lire ce qui est affiché en haut à gauche de mon écran ?"),
+  // study
+  S("study.read_course", "study.read_course", "Lis mon cours C:\\Users\\me\\Cours\\histoire-ch3.pdf."),
+  S("study.read_course", "study.read_course", "Fais-moi une fiche de révision de C:\\Users\\me\\Cours\\bio-cellule.pdf."),
+  S("study.write_sheet", "study.write_sheet", "Fais-moi une fiche de révision de ce cours, enregistre-la dans C:\\Users\\me\\Cours\\fiche-cellule.docx.", course()),
+  S("study.write_sheet", "study.write_sheet", "Écris la fiche de révision dans C:\\Users\\me\\Cours\\fiche.docx.", course()),
+  S("study.write_exercises", "study.write_exercises", "Prépare-moi des exercices corrigés sur ce cours, dans C:\\Users\\me\\Cours\\exos-cellule.docx.", course()),
+  S("study.write_exercises", "study.write_exercises", "Fais cinq exercices avec leur correction sur la cellule, fichier C:\\Users\\me\\Cours\\exercices.docx.", course()),
+  S("study.quiz_start", "study.quiz_start", "Interroge-moi à l'oral sur ce cours.", course()),
+  S("study.quiz_start", "study.quiz_start", "Fais-moi un quiz de trois questions sur la cellule.", course()),
+  S("study.quiz_answer", "study.quiz_answer", "1789.", quiz()),
+  S("study.quiz_answer", "study.quiz_answer", "Je crois que c'était en 1792.", quiz()),
+  S("study.quiz_score", "study.quiz_score", "C'est quoi mon score au quiz ?", quiz()),
+  S("study.quiz_score", "study.quiz_score", "J'en suis où dans le quiz ? Combien de bonnes réponses ?", quiz()),
+  // websearch
+  S("websearch.search", "websearch.search", "Cherche sur internet le prix du Pass Navigo en 2027."),
+  S("websearch.search", "websearch.search", "Quelle est la météo prévue à Lyon ce week-end ?"),
+  S("websearch.search", "websearch.search", "Trouve-moi les horaires d'ouverture de la mairie de Nantes."),
+  S("websearch.read", "websearch.read", "Lis-moi la page https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027."),
+  S("websearch.read", "websearch.read", "Ouvre le premier résultat et dis-moi ce qu'il dit en détail.", searched()),
+  // writing
+  S("writing.get_selection", "writing.get_selection", "Corrige le texte que j'ai sélectionné."),
+  S("writing.get_selection", "writing.get_selection", "Qu'est-ce que j'ai sélectionné ?"),
+  S("writing.get_selection", "writing.get_selection", "Reformule ma sélection de façon plus polie."),
+  S("writing.replace_selection", "writing.replace_selection", "Corrige les fautes et remplace ma sélection.", selection()),
+  S("writing.replace_selection", "writing.replace_selection", "Remplace ma sélection par une version plus formelle.", selection()),
+  // core
+  S("ui.show", "ui.show", "Ouvre les réglages de l'écoute."),
+  S("ui.show", "ui.show", "Montre-moi l'historique des conversations."),
+  S("ui.show", "ui.show", "Passe en plein écran."),
+  S("listen.pause", "listen.pause", "Arrête de me répondre s'il te plaît."),
+  S("listen.pause", "listen.pause", "Bon tais-toi maintenant, je ne veux plus t'entendre."),
+  S("listen.pause", "listen.pause", "Non, mais en fait, je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes."),
+  S("listen.pause", "listen.pause", "Laisse-moi tranquille un moment."),
+  S("settings.get", "settings.get", "Quels sont tes réglages actuels ?"),
+  S("settings.get", "settings.get", "Quelle est la sensibilité du mot-clé en ce moment ?"),
+  S("settings.set", ["settings.set", "settings.get"], "Passe en thème clair."),
+  S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
+  S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),
+  S("memory.remember", "memory.remember", "Appelle-moi Alex à partir de maintenant."),
+  S("memory.remember", "memory.remember", "Je préfère des réponses très courtes, retiens-le."),
+  S("memory.remember", "memory.remember", "Retiens que je suis végétarien."),
+  S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
+  S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
+  // no tool
+  S("(none)", [], "Raconte-moi une blague."),
+  S("(none)", [], "Merci beaucoup !"),
+  S("(none)", [], "Comment tu vas ?"),
+  S("(none)", [], "Explique-moi ce qu'est un trou noir en deux phrases."),
+  S("(none)", [], "Combien font 17 fois 23 ?"),
+  S("(none)", [], "Traduis « bonne nuit » en espagnol."),
+  S("(none)", [], "Donne-moi une idée de cadeau pour ma sœur qui aime lire."),
+  S("(none)", [], "Dis au revoir à Paul de ma part, il est à côté de moi."),
+];
+
+const latencies = [];
+// An answer that says it acts, with no tool call: worth a second try.
+const CLAIMS = process.env.REFUSALS === "1" ? /\b(je ne peux pas|je n'ai pas accès|i can't|i cannot|je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i : /\b(je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i;
+const retried = { count: 0, fixed: 0 };
+async function firstCall(scenario) {
+  if (process.env.GUARD !== "1") return once(scenario, process.env.THINKING === "1");
+  const started = performance.now();
+  const fast = await once(scenario, false, started);
+  if (fast.name !== null || !CLAIMS.test(fast.text)) return fast;
+  // The fast try's time stays counted: the retry adds to it.
+  latencies.pop();
+  retried.count++;
+  const slow = await once(scenario, true, started);
+  if (slow.name !== null) retried.fixed++;
+  return slow;
+}
+async function once(scenario, thinking, started = performance.now()) {
+  const response = await fetch(`${base}/v1/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "jarvis",
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }],
+      chat_template_kwargs: { enable_thinking: thinking },
+      tools: TOOLS,
+      parallel_tool_calls: true,
+      stream: true,
+    }),
+  });
+  // Streamed, to time the first token the user gets: text or a tool call,
+  // never the reasoning.
+  let name = null;
+  let text = "";
+  let firstMs = null;
+  let buffer = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of response.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let end;
+    while ((end = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, end).trim();
+      buffer = buffer.slice(end + 1);
+      if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
+      const delta = JSON.parse(line.slice(5)).choices?.[0]?.delta ?? {};
+      if ((delta.content?.trim() || delta.tool_calls) && firstMs === null) firstMs = performance.now() - started;
+      if (delta.content) text += delta.content;
+      if (delta.tool_calls?.[0]?.function?.name && name === null) name = delta.tool_calls[0].function.name;
+    }
+  }
+  latencies.push(firstMs ?? performance.now() - started);
+  return { name, text };
+}
+
+const perTool = new Map();
+const failures = [];
+for (const scenario of SCENARIOS) {
+  for (let i = 0; i < runs; i++) {
+    const { name, text } = await firstCall(scenario);
+    const pass = scenario.accept.length === 0 ? name === null : scenario.accept.includes(name);
+    const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
+    kept.total++;
+    if (pass) kept.pass++;
+    else failures.push(`${scenario.tool} « ${scenario.request} » → ${name ?? `no call: « ${text.trim().slice(0, 90)} »`}`);
+    perTool.set(scenario.tool, kept);
+  }
+}
+let pass = 0;
+let total = 0;
+const lines = [];
+for (const [tool, { pass: p, total: t }] of perTool) {
+  pass += p;
+  total += t;
+  lines.push(`${p === t ? "✅" : p / t >= 0.9 ? "🟡" : "❌"} ${tool}: ${p}/${t}`);
+}
+latencies.sort((a, b) => a - b);
+const pct = (q) => Math.round(latencies[Math.min(latencies.length - 1, Math.floor(q * latencies.length))]);
+const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`})\n# Tools bench: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
+console.log(report);
+writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);

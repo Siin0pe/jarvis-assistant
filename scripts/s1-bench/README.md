@@ -1,0 +1,36 @@
+# S1 tools bench
+
+The bench that measured the language models (ADR-0087): every tool the app
+offers, asked for in realistic French requests, against a running
+llama-server.
+
+- `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
+  tools it lists to `tools.json`. Build the plugins first (`cargo build -p
+  jarvis-files -p jarvis-office ...`).
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 98 requests over the 39
+  tools. A request passes when the first tool called is right, or when none
+  is called and none is needed. It prints the overall score, the per-tool
+  scores, the failures and the first token's median and 90th percentile, and
+  writes them to `tools-bench-<time>.md`.
+  - `GUARD=1` asks an answer that claims an action again once with a 32-token
+    thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
+    again too.
+  - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
+    quiz start's real result; `THINKING=1` turns thinking on.
+- `why.mjs <base-url>`: replays failing requests with thinking on and prints
+  the model's reasoning.
+- `prompt.txt`: the system prompt measured. The core's prompt is in
+  `crates/jarvis-core/src/agent/prompt.rs`: keep the two in step.
+
+Start llama-server with the app's arguments, for example:
+
+```sh
+llama-server --model <model.gguf> --port 8089 --jinja --ctx-size 32768 \
+  --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on --no-webui
+node scripts/s1-bench/dump-tools.mjs .
+QUIZ_HINT=1 DESC=scripts/s1-bench/desc.json GUARD=1 REFUSALS=1 \
+  node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 3 scripts/s1-bench/prompt.txt
+```
+
+The core's tools and prompt are copied here, not read from the code: moving
+the bench into `jarvis-bench` so it reads them from the code is JAR-358.

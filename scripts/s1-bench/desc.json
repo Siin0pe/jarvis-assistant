@@ -1,0 +1,8 @@
+{
+ "files.move": "Move a file or folder of any type to a new path. Nothing is overwritten. Call it when the user asks to move, put or file a file or folder somewhere else.",
+ "screen.look": "Looks at a zone of the primary screen and returns its image to the model. Omit x, y, width and height to look at the whole primary screen. You cannot see the screen otherwise: call it whenever the user talks about what is on the screen (« à l'écran », « ce que je vois », an error or a window shown).",
+ "study.quiz_answer": "Record whether the user's answer to the current quiz question is right ('correct'), count it, and return the correction and the next question. While a quiz runs, call it for every answer the user gives, before you say whether it is right: the score is kept only through it.",
+ "listen.pause": "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering, to stop listening or to leave them alone.",
+ "settings.set": "Change one of Jarvis's own settings, as the user asked. Never the permissions or the plugins: only the user changes those. Call it when the user asks you to change how you work: your voice on or off, the theme, the thinking mode, the wake word, the language.",
+ "memory.remember": "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference, whenever the user tells you to remember something about them; never for a one-off request."
+}
