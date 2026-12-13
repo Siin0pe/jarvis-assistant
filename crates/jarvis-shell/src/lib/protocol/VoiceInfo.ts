@@ -2,7 +2,7 @@
 import type { Lang } from "./Lang";
 
 /**
- * A voice of speech synthesis Jarvis knows (`voice.list`, JAR-171): a
+ * A voice of speech synthesis Jarvis knows (`voice.list`): a
  * model of `models.lock` with a `[models.voice]` table.
  */
 export type VoiceInfo = { 

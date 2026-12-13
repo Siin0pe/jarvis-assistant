@@ -1,4 +1,4 @@
-//! `jarvis-screen`, Jarvis's screen plugin (JAR-25): an MCP server on stdio
+//! `jarvis-screen`, Jarvis's screen plugin: an MCP server on stdio
 //! that looks at a zone of the primary screen and returns the image to the
 //! model's vision projector (EF-09).
 //!
@@ -10,7 +10,7 @@
 //!
 //! Windows capture uses Windows Graphics Capture through `windows-capture`.
 //! An interactive selector above the screen, and capture on Linux and macOS,
-//! are follow-ups (JAR-25).
+//! are follow-ups.
 
 #![forbid(unsafe_code)]
 mod capture;

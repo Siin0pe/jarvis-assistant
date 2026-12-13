@@ -1,4 +1,4 @@
-//! The build's plugins in Jarvis as the shell assembles it (JAR-175), with
+//! The build's plugins in Jarvis as the shell assembles it, with
 //! the test plugin `jarvis-echo` started as a real child process from a
 //! folder holding its real manifest: it is listed, enabled and disabled
 //! through [`Jarvis::handle`], the function behind the HUD's `command`, the

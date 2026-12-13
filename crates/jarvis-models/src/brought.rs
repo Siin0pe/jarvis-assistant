@@ -1,5 +1,5 @@
-//! The model file the user brings (`profile.add`, JAR-265): the disk side of
-//! the core's [`ModelFiles`] port (JAR-312). It resolves and reads; the core
+//! The model file the user brings (`profile.add`): the disk side of
+//! the core's [`ModelFiles`] port. It resolves and reads; the core
 //! judges what it read.
 
 use std::fs::File;

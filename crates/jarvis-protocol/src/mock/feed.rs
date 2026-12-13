@@ -1,4 +1,4 @@
-//! Scripted messages of the HUD's event feed (JAR-137), as the shell would
+//! Scripted messages of the HUD's event feed, as the shell would
 //! send them, for the HUD's tests and demo. `cargo test` writes them as JSON
 //! fixtures under `fixtures/feed/`.
 

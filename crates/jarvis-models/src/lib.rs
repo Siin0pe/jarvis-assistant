@@ -7,7 +7,7 @@
 //! where it stopped. The `jarvis-models` binary is the development tool
 //! that fills `<data>/models/` (or any folder) for the benches and the CI;
 //! the application installs the models it needs (an `app` part in the
-//! manifest) through [`ModelsFolder`], the core's `ModelStore` (JAR-37). A model that is a
+//! manifest) through [`ModelsFolder`], the core's `ModelStore`. A model that is a
 //! voice of speech synthesis says so, with its language
 //! ([`Model::voice`]): `jarvis-voice` builds its catalog of voices from it.
 //!

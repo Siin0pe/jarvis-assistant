@@ -33,8 +33,8 @@ pub trait VoiceParts: Send + Sync {
     fn listening(&self) -> Result<ListeningParts, VoiceStartError>;
 
     /// The voices that [`speech`](Self::speech) chooses from, in their
-    /// order, each with whether its model is installed (`voice.list`,
-    /// JAR-171). Blocking: it reads the models' folders.
+    /// order, each with whether its model is installed (`voice.list`).
+    /// Blocking: it reads the models' folders.
     ///
     /// # Errors
     ///
@@ -68,7 +68,7 @@ pub struct ListeningParts {
     pub audio: Arc<dyn AudioBackend>,
     /// The speech detection model.
     pub vad: Box<dyn Vad>,
-    /// Loads the speech recognizer, on the listening thread (JAR-96): its
+    /// Loads the speech recognizer, on the listening thread: its
     /// transcripts give `voice.wake` (Jarvis called by his name, ADR-0080),
     /// `voice.final` and the barge-in. `None` leaves an utterance only
     /// detected (`voice.speech_start`), never answered: only the shortcut

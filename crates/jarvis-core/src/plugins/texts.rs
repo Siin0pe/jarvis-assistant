@@ -2,7 +2,7 @@
 
 use jarvis_protocol::Lang;
 
-/// A plugin given up after its restarts, offered a relaunch (JAR-176).
+/// A plugin given up after its restarts, offered a relaunch.
 pub(super) fn given_up(lang: Lang, name: &str) -> String {
     match lang {
         Lang::Fr => format!(
@@ -15,7 +15,7 @@ pub(super) fn given_up(lang: Lang, name: &str) -> String {
 }
 
 /// A plugin given up again right after the user turned it on: no question,
-/// so nothing loops (JAR-176).
+/// so nothing loops.
 pub(super) fn given_up_again(lang: Lang, name: &str) -> String {
     match lang {
         Lang::Fr => {

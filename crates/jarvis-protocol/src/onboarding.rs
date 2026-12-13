@@ -1,4 +1,4 @@
-//! The first-launch journey (JAR-255, [ADR-0072]): its seven steps, the
+//! The first-launch journey ([ADR-0072]): its seven steps, the
 //! state the core publishes, and the progress `config.toml` keeps.
 //!
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
@@ -19,7 +19,7 @@ use crate::model::CatalogueModel;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "camelCase")]
 // `id()`, as written on the wire and in `config.toml`, and `from_id()`, read
-// from the serde attributes (JAR-312).
+// from the serde attributes.
 #[wire_name(get = "id", from = "from_id")]
 #[ts(export)]
 pub enum OnboardingStep {
@@ -83,13 +83,13 @@ impl fmt::Display for OnboardingStep {
 }
 
 /// The smallest NVIDIA driver major version the shipped CUDA build of
-/// llama-server runs on (JAR-262): CUDA 13.x needs the R580 branch or later
+/// llama-server runs on: CUDA 13.x needs the R580 branch or later
 /// ([ADR-0070]).
 ///
 /// [ADR-0070]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0070-llama-server-cuda-sidecar.md
 pub const MINIMUM_DRIVER_MAJOR: u32 = 580;
 
-/// The NVIDIA card the shipped CUDA build runs on (JAR-262), as its driver
+/// The NVIDIA card the shipped CUDA build runs on, as its driver
 /// reports it.
 ///
 /// Each value the driver did not give is `None`, never a made-up zero. The
@@ -111,7 +111,7 @@ pub struct NvidiaCard {
 }
 
 /// What the core found of the machine, for the journey's « The machine »
-/// step (JAR-262). The core decides it; the HUD only draws it.
+/// step. The core decides it; the HUD only draws it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -148,15 +148,15 @@ pub struct OnboardingState {
     /// Opened again from the settings (`onboarding.restart`): held in
     /// memory, never written.
     pub relaunched: bool,
-    /// What the core found of the machine (JAR-262); `None` until it has
+    /// What the core found of the machine; `None` until it has
     /// read it, which the start does before the model.
     pub machine: Option<MachineState>,
-    /// The language models the journey offers, from the catalogue
-    /// (JAR-265), with what the core judged of the card it found.
+    /// The language models the journey offers, from the catalogue,
+    /// with what the core judged of the card it found.
     pub models: Vec<CatalogueModel>,
     /// The active profile is written in `config.toml`: a choice of the
-    /// user's, never the default the first start seeded (JAR-265,
-    /// ADR-0072 point 2). The model step preselects the proposed profile
+    /// user's, never the default the first start seeded
+    /// (ADR-0072 point 2). The model step preselects the proposed profile
     /// until this is true, and the recorded one after.
     pub profile_chosen: bool,
 }

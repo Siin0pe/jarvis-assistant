@@ -1,4 +1,4 @@
-//! The voice settings changing, as the core publishes them (JAR-151): each
+//! The voice settings changing, as the core publishes them: each
 //! accepted `settings.update` gives a `settings.changed` at the next
 //! revision, and `voice.output` its own event.
 

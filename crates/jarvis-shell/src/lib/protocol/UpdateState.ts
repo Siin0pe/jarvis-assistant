@@ -30,7 +30,7 @@ version: string,
  */
 notes: string, 
 /**
- * Size of the package, when the download reported it (JAR-159).
+ * Size of the package, when the download reported it.
  */
 sizeBytes: number | null, } | { "phase": "installed", 
 /**

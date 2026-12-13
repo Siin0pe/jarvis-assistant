@@ -24,7 +24,7 @@ const MK_E_UNAVAILABLE: i32 = i32::from_ne_bytes(0x8004_01E3_u32.to_ne_bytes());
 /// Runs `work` in a `COM` apartment of its own, over the running `progid`.
 ///
 /// `app` names the application in a refusal, for example `Word`. The
-/// application's objects never leave the thread that reached them (JAR-26).
+/// application's objects never leave the thread that reached them.
 pub(crate) fn with_app<T>(
     progid: &str,
     app: &'static str,

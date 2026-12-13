@@ -1,4 +1,4 @@
-//! The plugin host's place in the composition root (JAR-175, ADR-0060): the
+//! The plugin host's place in the composition root (ADR-0060): the
 //! build's plugins loaded, and what could not be, told to the user.
 
 use std::collections::BTreeMap;

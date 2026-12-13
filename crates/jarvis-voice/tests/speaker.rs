@@ -1,5 +1,5 @@
 //! The sentence queue with a fake engine and a fake audio output: order of
-//! the sentences, playback without a gap, and the voice events (JAR-100).
+//! the sentences, playback without a gap, and the voice events.
 
 #[path = "support/tts.rs"]
 mod tts;
@@ -124,8 +124,8 @@ fn synthesizes_the_next_sentence_while_one_plays() {
 /// Each sentence starts when the previous one ends, though each takes
 /// 150 ms to synthesize: a queue that synthesized between sentences would
 /// leave 150 ms of silence each time, at least. The limit, 120 ms, sits
-/// below that and far above the few milliseconds of a queue that works: a
-/// limit of 75 ms failed once on a loaded macOS runner (76.7 ms).
+/// below that and far above the few milliseconds of a queue that works,
+/// with room for a loaded machine that wakes the playback thread late.
 #[test]
 fn plays_one_sentence_right_after_another() {
     const SYNTHESIS: Duration = Duration::from_millis(150);
@@ -246,9 +246,9 @@ fn a_turn_with_nothing_to_say_sends_no_event() {
 /// How long the sound may take to stop once the speaker is dropped, on a
 /// loaded machine: far below the ten seconds the sentence under way would
 /// play, far above the few milliseconds it takes at rest. It is not §6.1's
-/// 100 ms (`STOP_BUDGET`), which the sound owes at rest: a loaded macOS
-/// runner woke the playback thread late and broke this bound (JAR-211),
-/// and `flaky-result = "fail"` turns one such miss into a CI failure.
+/// 100 ms (`STOP_BUDGET`), which the sound owes at rest: a loaded machine
+/// can wake the playback thread late, and `flaky-result = "fail"` turns
+/// one such miss into a CI failure.
 const DROP_BUDGET: Duration = Duration::from_secs(1);
 
 #[test]
@@ -336,7 +336,7 @@ fn a_sentence_without_sound_starts_nothing() {
 
 /// A speaker dropped by an async task gives the thread back at once, even
 /// while a synthesis takes long: the turn, a « stop » and the barge-in run
-/// on that thread too (JAR-121).
+/// on that thread too.
 #[tokio::test(flavor = "current_thread")]
 async fn dropping_the_speaker_does_not_wait_for_a_synthesis() {
     let (speaker, log, woken) = speaker_with(

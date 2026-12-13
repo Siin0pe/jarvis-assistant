@@ -1,4 +1,4 @@
-//! The file system, as the permission gate needs it (JAR-8): canonical
+//! The file system, as the permission gate needs it: canonical
 //! paths, and the protected folders of this system by default.
 
 use std::io;
@@ -128,7 +128,7 @@ mod tests {
 
     /// A link to a file that does not exist yet resolves to its target:
     /// checking the link's own path would let a tool write into a protected
-    /// folder through it (the hand-written resolver did, JAR-8).
+    /// folder through it.
     #[cfg(unix)]
     #[test]
     fn follows_a_dangling_link_to_its_target() {
@@ -178,7 +178,7 @@ mod tests {
     /// The real resolver keeps the given case for a file to create
     /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still asks
     /// for it, even in `off` mode, as Windows and macOS would write into
-    /// `.ssh` (JAR-8, JAR-122); refused on the card, it does not run.
+    /// `.ssh`; refused on the card, it does not run.
     #[tokio::test]
     async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
         use std::collections::HashMap;

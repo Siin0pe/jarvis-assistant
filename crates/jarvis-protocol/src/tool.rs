@@ -21,8 +21,8 @@ pub struct ToolSpec {
 }
 
 /// A tool's short name for the user, in each of Jarvis's languages
-/// ("Search the web", "Chercher sur le web"): what the activity shows
-/// (JAR-238). The HUD picks the settings' language, English by default.
+/// ("Search the web", "Chercher sur le web"): what the activity shows.
+/// The HUD picks the settings' language, English by default.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -86,7 +86,7 @@ pub struct ToolCall {
     /// JSON; `None` without a template.
     pub summary: Option<String>,
     /// The tool's label, set by the gate from the tool's declaration, never
-    /// by the model; absent for a tool that declares none (JAR-238).
+    /// by the model; absent for a tool that declares none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub label: Option<ToolLabel>,
@@ -110,7 +110,7 @@ pub struct ToolResult {
     pub undo: Option<Undo>,
 }
 
-/// How a tool call ended (JAR-172).
+/// How a tool call ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -159,7 +159,7 @@ pub enum ToolContent {
         /// Base64 data.
         data: String,
     },
-    /// A page or a file the tool read, MCP's `resource_link` (JAR-170): the
+    /// A page or a file the tool read, MCP's `resource_link`: the
     /// HUD lists the web pages as the answer's sources, the model reads the
     /// title and the address as one line ([`link_line`]).
     ResourceLink {

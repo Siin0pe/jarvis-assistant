@@ -11,7 +11,7 @@ export type FrontSurface = {
  */
 widgets: Array<Widget>, 
 /**
- * Popups the plugin may show beside the orb (`[[front.popups]]`,
- * JAR-169): a plugin only shows the surfaces it declares.
+ * Popups the plugin may show beside the orb (`[[front.popups]]`):
+ * a plugin only shows the surfaces it declares.
  */
 popups: Array<PopupDecl>, };

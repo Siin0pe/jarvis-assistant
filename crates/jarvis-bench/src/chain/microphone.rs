@@ -25,14 +25,13 @@ pub struct PacedMicrophone {
     format: StreamFormat,
     /// Interleaved frames, shared by every capture started.
     samples: Arc<[f32]>,
-    /// The time the stream advances on: the system's (JAR-129).
+    /// The time the stream advances on: the system's.
     clock: Arc<dyn Clock>,
 }
 
 impl PacedMicrophone {
     /// A microphone of `format` that plays the interleaved `samples` in a
-    /// loop, its stream paced on `clock`: the system's in the bench
-    /// (JAR-129).
+    /// loop, its stream paced on `clock`: the system's in the bench.
     ///
     /// # Errors
     ///
@@ -155,7 +154,7 @@ struct Stream {
     /// Set by a drop: the thread returns at its next look.
     closed: Arc<AtomicBool>,
     /// The clock whose sleeper a drop wakes, so the stop is not a period
-    /// late (JAR-129).
+    /// late.
     clock: Arc<dyn Clock>,
     thread: Option<JoinHandle<()>>,
 }

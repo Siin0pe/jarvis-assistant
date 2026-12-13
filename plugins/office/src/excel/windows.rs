@@ -4,8 +4,8 @@
 //! or `Formula`, which keeps its formatting.
 //!
 //! Every call runs on the blocking pool of the `MCP` server, so its `COM`
-//! apartment is initialized and released on that same thread (JAR-27, the
-//! same rule as Word's in JAR-26).
+//! apartment is initialized and released on that same thread, as
+//! Word's is.
 
 use tokio_util::sync::CancellationToken;
 

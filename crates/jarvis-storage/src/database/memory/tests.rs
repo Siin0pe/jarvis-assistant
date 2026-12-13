@@ -149,8 +149,8 @@ fn list_pages_newest_first_without_skipping_a_shared_millisecond() {
     assert_eq!((ids, second.next), (vec!["c", "a"], None));
 }
 
-/// The text of a row written before the kinds took their name from the
-/// protocol (JAR-307): the stored values never change.
+/// A row whose kind is stored as literal text reads back with that kind:
+/// the stored values never change.
 #[test]
 fn a_row_written_with_the_literal_kind_text_is_read_back() {
     let db = Database::open_in_memory().unwrap();

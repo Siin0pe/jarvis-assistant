@@ -1,4 +1,4 @@
-//! Jarvis's icon in the notification area (JAR-186), built with Tauri's
+//! Jarvis's icon in the notification area, built with Tauri's
 //! tray (`tray-icon` feature): a left click opens the main window, the
 //! right click's menu opens it, reduces Jarvis to the orb, pauses or
 //! resumes listening, opens the settings, or quits.

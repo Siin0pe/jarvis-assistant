@@ -4,8 +4,8 @@
 //! around every plan.
 //!
 //! Every call runs on the blocking pool of the `MCP` server, so its `COM`
-//! apartment is initialized and released on that same thread (JAR-26,
-//! research `plugins.md`: a dedicated `STA` thread, here one per call).
+//! apartment is initialized and released on that same thread
+//! (research `plugins.md`: a dedicated `STA` thread, here one per call).
 
 use tokio_util::sync::CancellationToken;
 

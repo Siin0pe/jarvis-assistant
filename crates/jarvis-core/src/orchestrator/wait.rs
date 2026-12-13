@@ -1,4 +1,4 @@
-//! The wait announcement of a turn that takes time (JAR-115): with no
+//! The wait announcement of a turn that takes time: with no
 //! answer text for [`SILENT_AFTER`], or as soon as a tool is called, the orb
 //! shows « je m'en occupe » without a word (`turn.working`); with still no
 //! answer after [`SPOKEN_AFTER`], Jarvis says it once, in a spoken notice.
@@ -15,12 +15,11 @@ use jarvis_protocol::Lang;
 use tokio::time::Instant;
 
 /// No answer text for this long: the silent announcement. 1.5 s, where the
-/// median first word of ENF-01 is missed (decided 2026-12-05, JAR-115).
+/// median first word of ENF-01 is missed.
 pub(super) const SILENT_AFTER: Duration = Duration::from_millis(1_500);
 
 /// Still no answer this long after the turn started: the spoken
-/// announcement, once. 6 s, twice the 90th percentile of ENF-01 (decided
-/// 2026-12-05, JAR-115).
+/// announcement, once. 6 s, twice the 90th percentile of ENF-01.
 pub(super) const SPOKEN_AFTER: Duration = Duration::from_millis(6_000);
 
 /// What a turn's wait has announced, and when the next announcement is due.

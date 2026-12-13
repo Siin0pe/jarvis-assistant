@@ -16,7 +16,7 @@ use crate::capture::Capturer;
 use crate::look;
 
 /// The plugin's tools: one, its name written once, read by the list the
-/// model sees and by the dispatch (JAR-312).
+/// model sees and by the dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name")]
 enum ScreenTool {

@@ -1,4 +1,4 @@
-//! `jarvis.files` (JAR-23, ADR-0063): the files plugin's MCP server.
+//! `jarvis.files` (ADR-0063): the files plugin's MCP server.
 //!
 //! The permission gate checks and canonicalizes every path before a call
 //! reaches this server (ADR-0007, ADR-0028). The server still refuses what a

@@ -1,4 +1,4 @@
-//! The long-term memory (JAR-10, EF-29): a closed conversation's requests
+//! The long-term memory (EF-29): a closed conversation's requests
 //! kept, the relevant ones recalled in the next turn's prompt, the switch
 //! of the settings, and `memory.list`, `memory.forget`, `memory.clear`.
 
@@ -265,9 +265,9 @@ async fn requests_that_could_not_be_kept_are_kept_at_the_next_close() {
     assert_eq!(contents, ["Mets du jazz", "Mets la radio"]);
 }
 
-/// JAR-242: « Tout effacer » also drops the requests a failed write holds
-/// for a retry. Left in the buffer, they come back with the next close,
-/// after the user erased them (JAR-203's promise, by another path).
+/// « Tout effacer » also drops the requests a failed write holds for a
+/// retry. Left in the buffer, they would come back with the next close,
+/// after the user erased them.
 #[tokio::test]
 async fn clearing_the_memory_drops_the_requests_a_failed_write_was_holding() {
     let mut s = setup(

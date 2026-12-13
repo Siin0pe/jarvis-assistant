@@ -40,7 +40,7 @@ struct Shared {
     buffer: Mutex<VecDeque<f32>>,
     capacity: usize,
     /// The time the render thread, the output and the measures read: the
-    /// system's in the bench, a stepped one in a test (JAR-129).
+    /// system's in the bench, a stepped one in a test.
     clock: Arc<dyn Clock>,
     /// When the render thread started, on the clock: the origin of
     /// `last_sound_ns`.
@@ -372,9 +372,9 @@ mod tests {
         std::thread::sleep(Duration::from_millis(600));
         let end = device.last_sound().unwrap().saturating_sub(started);
         // Lower bounds only, and an upper one of the right order of size:
-        // a loaded macOS runner wakes the render thread late, so the device
-        // plays slower than real time, and the sound ended 130 ms after
-        // `play` returned with a 20 ms buffer (JAR-123's CI).
+        // a loaded machine wakes the render thread late, so the device
+        // plays slower than real time and the sound can end well past the
+        // 20 ms buffer left when `play` returns.
         assert!(
             end >= Duration::from_millis(290) && end >= returned,
             "sound ended {end:?} after the start, play returned at {returned:?}"

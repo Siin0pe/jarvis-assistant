@@ -41,7 +41,7 @@ pub trait ServerProcess: Send + fmt::Debug {
 /// with every process it starts ([`jarvis_process`], which says how on each
 /// system). Its output goes nowhere and its error output is read and
 /// thrown away, never logged (ADR-0013):
-/// until the S1 spike (JAR-41) shows llama-server never prints prompts, its
+/// until the S1 spike shows llama-server never prints prompts, its
 /// output may hold user content. The last error line is kept for the `down`
 /// reason shown in the HUD, apart from the exit status that the logs get.
 #[derive(Debug, Default)]

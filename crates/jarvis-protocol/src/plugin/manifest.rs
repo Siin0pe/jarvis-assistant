@@ -49,7 +49,7 @@ pub struct PluginMeta {
     /// Name shown in the HUD.
     pub name: String,
     /// What the plugin does for the user, one or two sentences shown under
-    /// its name in the settings (EF-11, JAR-154).
+    /// its name in the settings (EF-11).
     pub description: String,
     /// Plugin version (semver).
     pub version: String,
@@ -62,7 +62,7 @@ pub struct PluginMeta {
     #[serde(default)]
     pub permissions: Vec<PluginPermission>,
     /// The hosts its network access reaches, as `api.search.brave.com`,
-    /// shown in the settings (« Se connecte à … », JAR-154); needs the
+    /// shown in the settings (« Se connecte à … »); needs the
     /// `network` permission. Empty with `network`: any host.
     #[serde(default)]
     pub hosts: Vec<String>,

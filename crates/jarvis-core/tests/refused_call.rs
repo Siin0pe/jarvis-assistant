@@ -1,4 +1,4 @@
-//! A refused tool call stays in its turn (JAR-216): the history and the
+//! A refused tool call stays in its turn: the history and the
 //! Activity panel reloaded from a snapshot walk `toolCalls`, so the call the
 //! user answered « non » to must be there, marked refused by its result,
 //! though it never started.

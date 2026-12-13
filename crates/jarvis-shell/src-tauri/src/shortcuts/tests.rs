@@ -217,7 +217,7 @@ async fn a_change_applies_at_once_and_is_recorded() {
         started.store.shortcut(ShortcutAction::Wake).as_deref(),
         Some("Alt+Shift+KeyJ")
     );
-    // The core's settings follow (JAR-149).
+    // The core's settings follow.
     assert_eq!(
         *started.told.lock(),
         [(ShortcutAction::Wake, "Alt+Shift+KeyJ".to_owned())]
@@ -305,9 +305,9 @@ fn the_state_is_read_while_the_system_registers() {
     assert_eq!(started.service.list()[0].keys, "Alt+KeyJ");
 }
 
-/// The model can set a shortcut to any string (`settings.set`, JAR-192): a
+/// The model can set a shortcut to any string (`settings.set`): a
 /// refusal tells it why in its answer, but the log names the cause alone,
-/// never what the model wrote (JAR-231).
+/// never what the model wrote.
 #[test]
 fn a_refused_shortcut_keeps_the_models_keys_out_of_the_log() {
     const MARKER: &str = "MARKER-untrusted-keys-3f7c";
@@ -335,7 +335,7 @@ fn a_refused_shortcut_keeps_the_models_keys_out_of_the_log() {
 
 /// The stop keys refused at start (another application holds them) are
 /// still the stop shortcut's: given away, the next start would give them
-/// to the earlier shortcut and lose the stop (JAR-214).
+/// to the earlier shortcut and lose the stop.
 #[tokio::test]
 async fn the_model_cannot_take_the_stop_keys_even_when_they_are_off() {
     let started = start_with(

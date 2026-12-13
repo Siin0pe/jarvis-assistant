@@ -1,4 +1,4 @@
-//! The direct commands of a spoken request (JAR-114): what
+//! The direct commands of a spoken request: what
 //! [`DirectCommand::recognize`] finds runs here, without the model, and
 //! anything else starts a turn.
 //!
@@ -6,9 +6,9 @@
 //! (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
 //! last answer again; « plus court » starts a turn that asks the model for a
 //! shorter version of it; « nouvelle conversation » closes the session and
-//! goes on listening; « coupe ta voix » and « reparle » are `voice.output`
-//! (JAR-191); « oui, relance-le » turns on again the plugin given up after
-//! its crashes (JAR-176); « oui » and « non » answer the card the running
+//! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
+//! « oui, relance-le » turns on again the plugin given up after
+//! its crashes; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -107,11 +107,11 @@ impl Orchestrator {
                 }
             }
             // The conversation stays open; the next request needs
-            // « Jarvis » (JAR-107).
+            // « Jarvis ».
             DirectCommand::CloseFollowUp => self.listen.close_window(),
             DirectCommand::NewConversation => {
                 self.close_session().await;
-                // Listening goes on (JAR-191): the confirmation is an
+                // Listening goes on: the confirmation is an
                 // answer, so the first request needs no « Jarvis ».
                 self.listen.answered().await;
                 self.confirm(Confirmation::NewConversation, lang);
@@ -159,13 +159,13 @@ impl Orchestrator {
     }
 
     /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it
-    /// answers the card the turn waits on, as when said aloud (JAR-141).
+    /// answers the card the turn waits on, as when said aloud.
     /// Without a card open (one answered by its buttons already), or for a
     /// « oui » to a card that names untrusted sources (ADR-0030: the card's
     /// buttons show them), it is refused with the reason, in the user's
     /// language, and the turn goes on: a new turn would cut it. `None` for
     /// any other text, or when no turn runs: the text is then a request. A
-    /// typed « oui, relance-le » answers a plugin's notice (JAR-176).
+    /// typed « oui, relance-le » answers a plugin's notice.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
         let command = DirectCommand::recognize(text)?;
         // The notice may only be shown: its answer may be typed.
@@ -208,7 +208,7 @@ impl Orchestrator {
     /// The speech is spoken under an id of its own and ended under that id
     /// ([`VoiceLink::end_turn`](jarvis_protocol::VoiceLink::end_turn)): the
     /// voice then reports its `tts.ended`, which clears `speech.state` and
-    /// opens the follow-up window like any other answer (JAR-107, JAR-276).
+    /// opens the follow-up window like any other answer.
     async fn repeat(&self, lang: Lang) {
         if self.running_turn().await.is_some() {
             self.confirm(Confirmation::StillAnswering, lang);
@@ -243,7 +243,7 @@ impl Orchestrator {
         }
         // The voice is told that no more sentences come, as a turn tells it:
         // without that end, it never sends `tts.ended`, so the HUD keeps
-        // `speech.state` on and the automatic pause stays held (JAR-107).
+        // `speech.state` on and the automatic pause stays held.
         if spoke {
             self.voice.end_turn(speech_id).await;
         }

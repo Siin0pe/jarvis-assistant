@@ -1,6 +1,6 @@
 //! The validation cards of the plans (ADR-0010): opened by the gate's
-//! review, answered by `permission.decide` or a spoken « oui » / « non »
-//! (JAR-114), closed whichever way the wait ends. A leaf of the gate: the
+//! review, answered by `permission.decide` or a spoken « oui » / « non »,
+//! closed whichever way the wait ends. A leaf of the gate: the
 //! open cards and the rules of their answers live here, and the gate only
 //! delegates to them.
 

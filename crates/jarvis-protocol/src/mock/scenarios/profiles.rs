@@ -1,4 +1,4 @@
-//! A model profile switch, as the core publishes it (JAR-150): the server
+//! A model profile switch, as the core publishes it: the server
 //! stops and starts again on the new profile (`model.health` `starting`,
 //! then `ready`), then `profile.changed`; telemetry ticks every second.
 

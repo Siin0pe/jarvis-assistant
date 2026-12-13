@@ -1,6 +1,6 @@
 //! What the voice says of a sentence: its text without the Markdown. The
 //! HUD shows the answer as written; the voice never reads « astérisque »,
-//! a link's address or a code block (JAR-45 note, EF-04).
+//! a link's address or a code block (EF-04).
 //!
 //! Each sentence is parsed with `pulldown-cmark`, the CommonMark parser
 //! rustdoc uses. Only what spans several sentences is tracked here: a code

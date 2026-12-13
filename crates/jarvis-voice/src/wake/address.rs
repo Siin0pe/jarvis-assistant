@@ -1,10 +1,10 @@
 //! Whether a transcript that names « Jarvis » calls him or only speaks of
-//! him (JAR-95, EF-25): the rule between the wake word and `voice.wake`.
+//! him (EF-25): the rule between the wake word and `voice.wake`.
 //!
 //! openWakeWord hears « Jarvis » in the audio, not who it is said to; once
 //! it fires, the audio kept around it is transcribed and [`Addressing::read`]
 //! classifies the text. Only a [`Addressing::Call`] is to open a turn (the
-//! listening thread applies the rule, JAR-111): someone
+//! listening thread applies the rule): someone
 //! who speaks of Jarvis in the room (« Jarvis a dit… », « ask Jarvis »)
 //! opens nothing, and neither does a doubt. A request said before the name
 //! (« Quelle heure est-il ? Jarvis. », « What do you think, Jarvis? ») is

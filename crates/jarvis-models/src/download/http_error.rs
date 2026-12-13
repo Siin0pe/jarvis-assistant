@@ -5,7 +5,7 @@
 /// The HTTP client's error of a download, kept apart from
 /// [`ModelsError`](crate::ModelsError) so that the crate's error type names
 /// no client type: `download` owns the client, and this type owns its error
-/// (docs/rules/code.md, « Edges hold the outside »; JAR-272).
+/// (docs/rules/code.md, « Edges hold the outside »).
 ///
 /// Its `Display` and its source are the client's error unchanged.
 #[derive(Debug, thiserror::Error)]

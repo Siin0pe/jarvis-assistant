@@ -9,8 +9,8 @@ use tokio_util::sync::CancellationToken;
 use crate::error::StudyError;
 use crate::sheet;
 
-/// The most each of the two documents may hold: 32 KiB of UTF-8, proposed
-/// (JAR-34), the revision sheet's limit (JAR-33). The core bounds the model's
+/// The most each of the two documents may hold: 32 KiB of UTF-8, proposed,
+/// the revision sheet's limit. The core bounds the model's
 /// whole answer by the profile's context.
 pub const MAX_EXERCISES_BYTES: usize = 32 * 1024;
 

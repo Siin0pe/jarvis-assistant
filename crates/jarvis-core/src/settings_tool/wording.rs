@@ -1,6 +1,6 @@
 //! A setting and its values as the user reads them, on the card and in the
 //! notice of a change: its name, never its key, and a value with its unit,
-//! in French or English (JAR-214).
+//! in French or English.
 
 use jarvis_protocol::{Lang, QuietHours};
 use serde::Deserialize;

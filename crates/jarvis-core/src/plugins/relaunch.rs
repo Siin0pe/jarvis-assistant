@@ -1,4 +1,4 @@
-//! Turning a plugin on again by voice (JAR-176): what the host answers to
+//! Turning a plugin on again by voice: what the host answers to
 //! `plugins.enable` and to « oui, relance-le ».
 
 use std::sync::Arc;

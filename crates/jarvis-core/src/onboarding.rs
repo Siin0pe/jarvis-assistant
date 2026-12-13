@@ -1,4 +1,4 @@
-//! The first-launch journey (JAR-255, JAR-261, [ADR-0072]): which step the
+//! The first-launch journey ([ADR-0072]): which step the
 //! user is on, which moves are allowed, and what `config.toml` keeps of it,
 //! one key, `onboarding`. The core decides, the HUD draws what
 //! `onboarding.state` says (ADR-0005).
@@ -31,7 +31,7 @@ struct Journey {
     step: OnboardingStep,
     open: bool,
     relaunched: bool,
-    /// What the core found of the machine; `None` until it read it (JAR-262).
+    /// What the core found of the machine; `None` until it read it.
     machine: Option<MachineState>,
 }
 
@@ -39,10 +39,10 @@ struct Journey {
 pub struct Onboarding {
     bus: EventBus,
     store: Arc<dyn SettingsStore>,
-    /// The catalogue's tiers, from `models.lock` at assembly (JAR-262).
+    /// The catalogue's tiers, from `models.lock` at assembly.
     tiers: Vec<CatalogueTier>,
-    /// The language models the model step offers, from the catalogue
-    /// (JAR-265); `fits` is judged from `machine` when the state is built.
+    /// The language models the model step offers, from the catalogue;
+    /// `fits` is judged from `machine` when the state is built.
     models: Vec<CatalogueModel>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
     journey: Mutex<Journey>,
@@ -67,7 +67,7 @@ impl std::fmt::Debug for Onboarding {
 impl Onboarding {
     /// The journey as `config.toml` left it (`stored`, read at start), recording
     /// each step reached through `store`, proposing among the
-    /// catalogue's `tiers` (JAR-262) and offering its `models` (JAR-265).
+    /// catalogue's `tiers` and offering its `models`.
     /// Publishes `onboarding.state` at once, so `status` and a HUD that
     /// connects read it.
     #[must_use]
@@ -99,8 +99,8 @@ impl Onboarding {
     }
 
     /// Reads the card once, at start, and publishes the journey's state with
-    /// what the machine step shows and the tier the catalogue proposes
-    /// (JAR-262). A machine without NVML, or with no NVIDIA card, answers no
+    /// what the machine step shows and the tier the catalogue proposes.
+    /// A machine without NVML, or with no NVIDIA card, answers no
     /// card.
     pub async fn detect_machine(&self, gpu: &dyn GpuProbe) {
         let machine = policy::machine(gpu.card().await, &self.tiers);

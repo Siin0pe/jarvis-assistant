@@ -110,8 +110,8 @@ impl DataDir {
     }
 
     /// `wakeword/`: the user's own wake word files, made on this machine and
-    /// never published: the personal verifier, `jarvis-verifier.onnx`
-    /// (trained by JAR-125, loaded by `jarvis-voice`, JAR-130).
+    /// never published: the personal verifier, `jarvis-verifier.onnx`,
+    /// loaded by `jarvis-voice`.
     #[must_use]
     pub fn wakeword_dir(&self) -> PathBuf {
         self.root.join("wakeword")

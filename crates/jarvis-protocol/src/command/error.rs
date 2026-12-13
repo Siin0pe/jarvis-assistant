@@ -140,9 +140,8 @@ pub enum CommandError {
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
-    /// No service of the core handles this command yet: its feature is
-    /// still to build (plugins JAR-7, settings, updates
-    /// JAR-36). Never a pretended success.
+    /// No service handles this command, or the system offers no way to do
+    /// it. Never a pretended success.
     #[error("{command} is not available yet")]
     Unavailable {
         /// The command's `type`, as `plugin.list`.

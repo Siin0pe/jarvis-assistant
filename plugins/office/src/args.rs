@@ -65,7 +65,7 @@ impl EditArgs {
 }
 
 /// What `docx.read_file` takes: the path of a `.docx` file, which the gate
-/// canonicalizes and checks against the protected folders (JAR-28).
+/// canonicalizes and checks against the protected folders.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FileReadArgs {

@@ -1,5 +1,5 @@
 //! The wake word refuses an ONNX Runtime older than the one it needs, when it
-//! loads it (JAR-178, JAR-218): a stand-in library, built here, that only
+//! loads it: a stand-in library, built here, that only
 //! reports its version, as Windows ML's 1.17 does.
 
 use std::process::Command;
@@ -76,7 +76,7 @@ fn an_old_onnx_runtime_is_refused_when_the_wake_word_loads_it() {
         panic!("{error}");
     };
     assert_eq!(path, library);
-    // `ort` writes the refusal (JAR-311): it names the version found and the
+    // `ort` writes the refusal: it names the version found and the
     // one required, never a panic.
     assert!(reason.contains("'1.17.1'"), "{reason}");
     assert!(reason.contains("'1.31.x'"), "{reason}");

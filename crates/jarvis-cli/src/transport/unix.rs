@@ -1,5 +1,5 @@
 //! The Unix domain socket of Linux and macOS: `<data folder>/jarvis.sock`,
-//! or the path `JARVIS_PIPE` gives (ADR-0014, JAR-11).
+//! or the path `JARVIS_PIPE` gives (ADR-0014).
 
 use std::path::PathBuf;
 

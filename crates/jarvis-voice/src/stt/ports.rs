@@ -21,7 +21,7 @@ pub struct Transcript {
 /// An engine computes only inside its calls and owns no thread of its own:
 /// at rest nothing feeds it, so it costs no processor time (ENF-02). The
 /// listening loop feeds it only after the wake word or during a
-/// conversation (JAR-15).
+/// conversation.
 pub trait SttEngine {
     /// Takes the next samples, at 16 kHz mono in `[-1, 1]`, and returns the
     /// transcripts produced since the last call, in order.
@@ -48,14 +48,14 @@ pub trait SttEngine {
 
     /// Starts transcribing `take` on its own, apart from the stream, which
     /// it leaves as it is: a short take of speech the stream gave no text
-    /// for, such as « oui » or « stop » said alone (JAR-98). `lang` is the
+    /// for, such as « oui » or « stop » said alone. `lang` is the
     /// user's language: a lone word gives the model too little to tell, and
-    /// left to guess, Nemotron heard none of the French « oui » of JAR-98's
-    /// clips. A take under way is replaced.
+    /// left to guess, Nemotron hears none of the French « oui » of the
+    /// short-word clips. A take under way is replaced.
     ///
     /// Decodes nothing: [`step_short`](SttEngine::step_short) does, a piece
     /// at a time, so the listening thread goes on reading the microphone
-    /// meanwhile (JAR-126). [`reset`](SttEngine::reset) drops the take too.
+    /// meanwhile. [`reset`](SttEngine::reset) drops the take too.
     fn start_short(&mut self, take: &[f32], lang: Lang);
 
     /// Decodes at most one piece of the short take under way (one chunk of

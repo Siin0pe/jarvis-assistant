@@ -1,4 +1,4 @@
-//! The settings screens' commands (JAR-149): `settings.get`,
+//! The settings screens' commands: `settings.get`,
 //! `settings.update`, `audio.devices` and `theme.select`, and the settings
 //! following `voice.output` and `shortcut.set`.
 
@@ -243,7 +243,7 @@ async fn new_listening_timers_apply_from_the_next_wake() {
     let mut s = setup_quiet();
     let _listener = s.orchestrator.listen().unwrap();
     let settings = CoreSettings {
-        // The shortest choice of the settings screen (JAR-236).
+        // The shortest choice of the settings screen.
         auto_pause_ms: 10_000,
         ..s.orchestrator.settings()
     };

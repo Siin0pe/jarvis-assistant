@@ -1,4 +1,4 @@
-//! The HUD's telemetry and sound levels (JAR-140, spec §6.7, ENF-02): a
+//! The HUD's telemetry and sound levels (spec §6.7, ENF-02): a
 //! tick every second and the levels only while the HUD is visible, each
 //! value read where it is measured, on tokio's paused clock.
 
@@ -208,7 +208,7 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
     f.telemetry.try_handle(shown()).await.unwrap();
     // Waits for the tick itself, never a fixed delay: if the feed's first
     // tick is scheduled later, the test waits for the effect instead of
-    // failing on a delay (JAR-211c).
+    // failing on a delay.
     let seen: Vec<Event> = until(&mut f.events, |envelope| {
         matches!(envelope.event, Event::TelemetryTick { .. })
     })

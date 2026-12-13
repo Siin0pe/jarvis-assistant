@@ -1,4 +1,4 @@
-//! What the tray icon runs and shows (JAR-186): an item chosen goes to the
+//! What the tray icon runs and shows: an item chosen goes to the
 //! core as a command, or ends Jarvis; and the listening item and the
 //! tooltip follow the core's `listen.state`. No Tauri here: the native menu
 //! is a [`Shown`], the core a [`CommandSink`].

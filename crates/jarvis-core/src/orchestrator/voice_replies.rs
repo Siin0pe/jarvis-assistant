@@ -1,4 +1,4 @@
-//! What the settings' voice commands say back (JAR-171): why one is
+//! What the settings' voice commands say back: why one is
 //! refused, in the user's language, the sentence a voice test says, and the
 //! id it speaks under. A leaf, so the orchestrator's methods that use it
 //! import no command module.
@@ -10,11 +10,10 @@ use super::confirmation::Confirmation;
 
 /// The start of the id a voice test's speech is spoken under. No turn's id
 /// has it, so a test's `tts.started` and `tts.ended` are told from an
-/// answer's whenever they come, however many tests are queued (JAR-225).
+/// answer's whenever they come, however many tests are queued.
 const TEST_SPEECH_PREFIX: &str = "voice-test:";
 
-/// The id one test's speech is spoken under: its own, never a turn's
-/// (JAR-114, JAR-171).
+/// The id one test's speech is spoken under: its own, never a turn's.
 pub(super) fn test_speech_id() -> TurnId {
     TurnId::new(format!("{TEST_SPEECH_PREFIX}{}", Uuid::now_v7()))
 }

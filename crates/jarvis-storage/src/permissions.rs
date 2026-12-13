@@ -1,6 +1,6 @@
 //! [`ConfigPermissions`]: reads and records the permission settings in
 //! `permissions.toml`, behind the protocol's [`PermissionStore`] port, for
-//! the core's `PermissionGate` (JAR-8). The settings are read at start with
+//! the core's `PermissionGate`. The settings are read at start with
 //! [`load_permissions`].
 
 use std::path::{Path, PathBuf};
@@ -37,7 +37,7 @@ impl ConfigPermissions {
 }
 
 /// Reads `permissions.toml`; `None` when the file does not exist yet, so the
-/// permission gate applies its defaults (JAR-8).
+/// permission gate applies its defaults.
 ///
 /// # Errors
 ///
@@ -49,8 +49,8 @@ pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
         .transpose()
 }
 
-/// Parses `text`, the content of `permissions.toml` at `path`. A file saved
-/// before JAR-122 has no `forbiddenFolders`: it reads as empty. Any other
+/// Parses `text`, the content of `permissions.toml` at `path`. A file
+/// without `forbiddenFolders` reads it as empty. Any other
 /// missing key, or an unknown one, is still an error (`PermissionSettings`
 /// requires every field on the wire).
 fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
@@ -76,7 +76,7 @@ impl PermissionStore for ConfigPermissions {
         if let Some(text) = &text {
             let read = parse_permissions(&self.path, text).map_err(storage_error)?;
             // A rule typed by hand that the start would refuse is kept for
-            // the user to fix, not silently written over (JAR-197).
+            // the user to fix, not silently written over.
             for rule in &read.rules {
                 let refused =
                     |why: String| StoreError::Write(format!("{}: {why}", self.path.display()));
@@ -104,7 +104,7 @@ impl PermissionStore for ConfigPermissions {
         for (key, item) in fresh.iter() {
             // Each value is edited in place, element by element for a list:
             // the key and every element the file still holds keep their
-            // comments (JAR-245).
+            // comments.
             let slot = document
                 .as_table_mut()
                 .entry(key)

@@ -1,4 +1,4 @@
-//! The context budget of a request (JAR-201): how many estimated tokens one
+//! The context budget of a request: how many estimated tokens one
 //! request may carry, and how a conversation that outgrows it is cut.
 
 use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line_len};
@@ -45,9 +45,8 @@ impl PromptBudget {
 }
 
 /// The tokens a text is estimated to take: one per 3 bytes of UTF-8, the
-/// estimate the system prompt's budget test uses (decided 2026-12-05,
-/// JAR-116). A cautious estimate for prose, not a bound: digits, emoji or
-/// non-Latin text can take more.
+/// estimate the system prompt's budget test uses. A cautious estimate for
+/// prose, not a bound: digits, emoji or non-Latin text can take more.
 pub(super) fn estimated_tokens(text: &str) -> usize {
     estimated_bytes(text.len())
 }

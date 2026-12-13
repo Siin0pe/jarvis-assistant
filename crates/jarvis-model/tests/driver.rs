@@ -1,5 +1,5 @@
 //! A llama-server that cannot use the NVIDIA card it ships for says so in the
-//! `down` reason shown in the HUD, never in silence (JAR-252, ADR-0070). The
+//! `down` reason shown in the HUD, never in silence (ADR-0070). The
 //! fake process exits the way the real one does on a machine with no NVIDIA
 //! driver.
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 use jarvis_voice::{SileroVadSettings, SpeechDetectorSettings};
 
 /// sherpa-onnx's defaults for Silero VAD (`silero-vad-model-config.h`): the
-/// tests check the build, the model and the detector; the bench (JAR-84)
+/// tests check the build, the model and the detector; the bench
 /// chooses values.
 pub(crate) fn vad_settings() -> SileroVadSettings {
     SileroVadSettings {

@@ -1,10 +1,10 @@
-//! The wall clock of the application, for the core (JAR-62).
+//! The wall clock of the application, for the core.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jarvis_core::Clock;
 
-/// The system's wall clock, for the core (JAR-61).
+/// The system's wall clock, for the core.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(crate) struct SystemClock;
 

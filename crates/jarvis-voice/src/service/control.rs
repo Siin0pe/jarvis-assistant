@@ -42,7 +42,7 @@ pub(super) enum Command {
     Silent(TurnId),
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
-    /// The recognizer's model was installed after the start (JAR-91): a
+    /// The recognizer's model was installed after the start: a
     /// thread without a recognizer loads it.
     Recognizer(Recognizer),
 }
@@ -108,8 +108,7 @@ pub(super) fn commands(clock: Arc<dyn Clock>) -> (CommandSender, Receiver<Comman
 }
 
 /// The sending end of the listening thread's queue, and the clock whose
-/// sleeper it wakes so the command is applied before the next frame
-/// (JAR-129).
+/// sleeper it wakes so the command is applied before the next frame.
 #[derive(Clone)]
 pub(super) struct CommandSender {
     commands: Sender<Command>,
@@ -150,7 +149,7 @@ impl Gate {
     /// Jarvis's name is listened for in the listening mode, whatever the
     /// conversation's state, unless the user turned it off
     /// (`CoreSettings::wake_word`): at rest it opens one, during one it opens
-    /// the window again (JAR-107).
+    /// the window again.
     pub(super) fn hears_wake(self) -> bool {
         self.mode == VoiceMode::Listen && self.wake_word
     }
@@ -165,7 +164,7 @@ mod tests {
     use crate::clock::SteppedClock;
 
     /// A command ends the listening thread's sleep without moving the
-    /// clock, so it is applied before the next frame (JAR-129).
+    /// clock, so it is applied before the next frame.
     #[test]
     fn a_command_wakes_the_listening_sleep_without_moving_the_clock() {
         let clock = Arc::new(SteppedClock::new());

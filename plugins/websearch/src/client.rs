@@ -1,4 +1,4 @@
-//! The HTTP client, its bounded body and the decoding of a page (JAR-24).
+//! The HTTP client, its bounded body and the decoding of a page.
 
 use mime::Mime;
 use reqwest::header::CONTENT_TYPE;
@@ -99,9 +99,8 @@ mod tests {
 
     #[test]
     fn a_charset_is_read_by_the_header_grammar_not_by_semicolons() {
-        // A `;` inside a quoted value ends no parameter (RFC 9110 §5.6.6):
-        // split by hand, `charset=x"` was read and the Latin-1 page decoded
-        // as UTF-8.
+        // A `;` inside a quoted value ends no parameter (RFC 9110 §5.6.6), so
+        // the charset is the last parameter's and the Latin-1 page decodes.
         let kind = parse_content_type(r#"text/html; note="a;charset=x"; CHARSET="ISO-8859-1""#);
         assert_eq!(decode(b"caf\xe9", kind.as_ref()), "café");
     }

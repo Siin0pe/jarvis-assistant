@@ -1,4 +1,4 @@
-//! NVIDIA's NVML on Windows and Linux (JAR-166): the graphics card's
+//! NVIDIA's NVML on Windows and Linux: the graphics card's
 //! memory and load, through the driver's library, loaded when the first
 //! reading asks for it.
 //!
@@ -61,7 +61,7 @@ impl NvmlProbe {
     }
 
     /// The first NVIDIA card, its memory and its driver, or `None` when
-    /// NVML is absent or lists no card (JAR-262).
+    /// NVML is absent or lists no card.
     pub(crate) async fn card(&self) -> Option<NvidiaCard> {
         let nvml = self.nvml().await?;
         match tokio::task::spawn_blocking(move || read_card(&nvml)).await {

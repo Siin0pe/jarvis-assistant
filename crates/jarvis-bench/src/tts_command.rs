@@ -1,5 +1,5 @@
 //! The `tts` command: speaks answers through the voice's sentence queue
-//! and writes a report (JAR-86).
+//! and writes a report.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -53,7 +53,7 @@ pub(crate) struct TtsArgs {
     #[arg(long, default_value_t = 2)]
     pub(crate) threads: u32,
     /// Weights of Kyutai's Pocket TTS: `auto` is int8 where the build and
-    /// the processor have AVX2 and FMA, f32 otherwise (ADR-0042, JAR-179).
+    /// the processor have AVX2 and FMA, f32 otherwise (ADR-0042).
     #[arg(long, value_enum, default_value_t = PrecisionArg::Auto)]
     pub(crate) precision: PrecisionArg,
     /// Sampler steps (a sherpa-onnx voice).
@@ -210,7 +210,7 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
 
 /// Warms `engine` up in `langs`, then speaks `answers`: their measures and
 /// the warm-up's time, in seconds. The system's clock: the bench measures a
-/// real voice (JAR-129).
+/// real voice.
 fn speak(
     mut engine: Box<dyn TtsEngine>,
     langs: &[Lang],

@@ -1,5 +1,5 @@
 //! Tests of `LaunchSpec`: the files of a profile, by name or by
-//! `models.lock` id (JAR-253), and the arguments.
+//! `models.lock` id, and the arguments.
 
 use super::*;
 use jarvis_protocol::{ModelProfileId, ProfileKind};
@@ -78,7 +78,7 @@ fn keeps_the_key_out_of_the_command_line_and_debug() {
     assert!(!format!("{spec:?}").contains("k3y"));
 }
 
-/// Where the installer wrote the model: `<models>/<id>/` (JAR-253).
+/// Where the installer wrote the model: `<models>/<id>/`.
 fn installed(dir: &Path, id: &str, files: &[&str]) {
     std::fs::create_dir_all(dir.join(id)).unwrap();
     for file in files {
@@ -122,8 +122,9 @@ fn reads_the_projector_from_its_own_folder() {
 
 #[test]
 fn a_profile_with_an_id_does_not_read_the_models_folder_itself() {
-    // The files are there by their bare name (the old place), not in the
-    // id's folder: the model is not installed yet, and the launch says so.
+    // The files sit at the models folder's root, where a profile without an
+    // id reads them, not in the id's folder: the model is missing, and the
+    // launch says so.
     let dir = models();
     let mut profile = profile();
     profile.model_id = Some("qwen-4b".into());
@@ -320,7 +321,7 @@ fn refuses_a_zero_context() {
 
 #[test]
 fn a_brought_gguf_is_read_where_it_is_never_copied() {
-    // JAR-265: the file keeps its place on the user's disk, outside the
+    // The file keeps its place on the user's disk, outside the
     // models folder; the profile's `model` name does not matter then.
     let dir = tempfile::tempdir().unwrap();
     let mine = tempfile::tempdir().unwrap();

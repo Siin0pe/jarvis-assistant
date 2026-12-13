@@ -1,5 +1,5 @@
 //! The `stt` command: replays a corpus into a speech recognizer and writes
-//! a report (JAR-83).
+//! a report.
 
 use std::path::PathBuf;
 use std::time::Duration;

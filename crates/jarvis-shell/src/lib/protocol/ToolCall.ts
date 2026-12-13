@@ -40,6 +40,6 @@ decision: Decision | null,
 summary: string | null, 
 /**
  * The tool's label, set by the gate from the tool's declaration, never
- * by the model; absent for a tool that declares none (JAR-238).
+ * by the model; absent for a tool that declares none.
  */
 label?: ToolLabel, };

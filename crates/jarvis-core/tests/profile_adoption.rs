@@ -1,4 +1,4 @@
-//! A profile chosen before its model is installed (JAR-261, ADR-0072): the
+//! A profile chosen before its model is installed (ADR-0072): the
 //! first-launch journey records the choice at once, without starting a
 //! server that has no file to load, and the default profile chosen without
 //! a change is written once. With the protocol's mock server and store.

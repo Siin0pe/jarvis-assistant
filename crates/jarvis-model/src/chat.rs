@@ -1,5 +1,5 @@
 //! [`LlamaClient`]: chat requests to llama-server's OpenAI-compatible
-//! `/v1/chat/completions`, streamed (spec §6.2, JAR-44), and [`LocalModel`],
+//! `/v1/chat/completions`, streamed (spec §6.2), and [`LocalModel`],
 //! the [`ChatModel`] the agent loop uses.
 
 use std::fmt;

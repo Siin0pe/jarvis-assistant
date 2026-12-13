@@ -1,5 +1,5 @@
 //! The installer checks the disk's free space before it downloads
-//! (JAR-253, ADR-0071): a model that cannot fit is refused with nothing
+//! (ADR-0071): a model that cannot fit is refused with nothing
 //! fetched, what an earlier run kept is not asked for again, and a disk
 //! whose space is unknown does not stop an install.
 

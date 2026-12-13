@@ -7,8 +7,8 @@
 use jarvis_protocol::Lang;
 
 /// Confidence of whatlang 0.18 under which a text's language is not
-/// trusted. Measured on 33 short requests and replies, French and English
-/// (JAR-97): every answer at 0.5 or above was right (the lowest, « quel
+/// trusted. Measured on 33 short requests and replies, French and English:
+/// every answer at 0.5 or above was right (the lowest, « quel
 /// temps fait-il demain », 0.52), and every wrong one was at 0.27 or below
 /// (« set a timer for five minutes » French at 0.05, « non » English at
 /// 0.10). whatlang's own `is_reliable` (above 0.9) refused right answers
@@ -48,7 +48,7 @@ impl LanguageGuess {
     /// French or English, as the text reads; the fallback when the text
     /// does not tell it surely enough. With two languages allowed, whatlang
     /// 0.18 always picks one: « non », « merci » or « d'accord » come out
-    /// English, at low confidence (JAR-97), so only an
+    /// English, at low confidence, so only an
     /// answer at [`MIN_CONFIDENCE`] or above counts.
     pub(super) fn of(&self, text: &str) -> Lang {
         match self.detector.detect(text) {

@@ -2,8 +2,8 @@
 
 /**
  * A tool's short name for the user, in each of Jarvis's languages
- * ("Search the web", "Chercher sur le web"): what the activity shows
- * (JAR-238). The HUD picks the settings' language, English by default.
+ * ("Search the web", "Chercher sur le web"): what the activity shows.
+ * The HUD picks the settings' language, English by default.
  */
 export type ToolLabel = { 
 /**

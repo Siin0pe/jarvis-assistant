@@ -109,7 +109,7 @@ impl Installer {
     }
 
     /// Reads the disk's free space through `free_space` instead of the
-    /// system, for a test that needs a full disk (JAR-253).
+    /// system, for a test that needs a full disk.
     #[must_use]
     pub fn with_free_space(self, free_space: FreeSpace) -> Self {
         Self { free_space, ..self }
@@ -175,7 +175,7 @@ impl Installer {
         // does nothing at all, and one that arrives between two files leaves
         // those already done (and their records) and starts nothing for the
         // next one (AGENTS.md, « A cancelled task checks its token before
-        // every side effect », JAR-281).
+        // every side effect »).
         if cancel.is_cancelled() {
             return Ok(Outcome::Stopped);
         }

@@ -1,7 +1,6 @@
 //! Windows: the calling thread's priority relative to its process's class,
 //! through `thread-priority` (`SetThreadPriority` and `GetThreadPriority`
-//! on the calling thread's pseudo handle), so no `unsafe` of our own
-//! (JAR-311).
+//! on the calling thread's pseudo handle), so no `unsafe` of our own.
 
 use std::io;
 

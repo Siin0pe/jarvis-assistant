@@ -6,7 +6,7 @@ use rmcp::model::Tool;
 use serde::Deserialize;
 
 /// The tools of this plugin, in the order the model sees them: each name
-/// written once, read by this list and by the dispatch (JAR-312).
+/// written once, read by this list and by the dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name", all = "ALL")]
 pub(super) enum WritingTool {

@@ -76,9 +76,9 @@ fn a_reminder_written_is_read_back() {
     assert_eq!(names, [FILE_NAME]);
 }
 
-/// On Windows `NamedTempFile::persist` (`MoveFileExW`) was refused, access
-/// denied, while a reader held `reminders.json` open, and the scheduler then
-/// left its rung reminders unsaved (JAR-259).
+/// A save replaces `reminders.json` while a reader holds it open: on Windows
+/// `NamedTempFile::persist` (`MoveFileExW`) is refused there, access denied,
+/// and the scheduler would leave its rung reminders unsaved.
 #[test]
 fn a_save_replaces_the_file_while_a_reader_holds_it() {
     let folder = tempfile::tempdir().expect("a folder");

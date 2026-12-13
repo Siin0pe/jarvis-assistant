@@ -77,7 +77,7 @@ pub(super) fn assess(
     resolver: &dyn PathResolver,
 ) -> Assessed {
     // The label comes from the tool's declaration alone, refused calls
-    // included (JAR-238).
+    // included.
     call.label.clone_from(&policy.label);
     // Rule 1, on the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
@@ -135,8 +135,7 @@ pub(super) fn assess(
     }
 
     // A setting the model may not change, or a value that is not one, is
-    // refused with no question: no « oui » can widen what the model may do
-    // (JAR-192).
+    // refused with no question: no « oui » can widen what the model may do.
     let sensitive = match settings_tool::needs_card(&call) {
         Ok(sensitive) => sensitive,
         Err(reason) => return refused(call, reason),

@@ -1,5 +1,5 @@
 //! `websearch.read`: fetch a page, clean it to its article text, and name
-//! the address it finally came from (JAR-24). Every test uses a local fake
+//! the address it finally came from. Every test uses a local fake
 //! server, never the network.
 
 #![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]

@@ -71,7 +71,7 @@ const T0: u64 = 1_700_000_000_000;
 /// The wait after speech before feeding stops is the longer of the
 /// endpointer's two silences, the detector's delay, and one frame of the
 /// listening loop: a value pinned from the settings, not a copy of the
-/// frame length (JAR-279's sum, JAR-280's `READ_EVERY`).
+/// frame length (the sum, and `READ_EVERY`).
 #[test]
 fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
     let mut settings = EndpointSettings::with_detector(&vad_settings());
@@ -239,8 +239,8 @@ fn out_of_a_conversation_with_jarvis_silent_the_recognizer_is_not_fed() {
 
 #[test]
 fn a_turn_ended_before_its_voice_sounded_still_has_its_echo_told() {
-    // « oui » alone is echo while Jarvis speaks, the user's once he is done
-    // (JAR-98): the voice that starts after the turn's end counts as
+    // « oui » alone is echo while Jarvis speaks, the user's once he is done:
+    // the voice that starts after the turn's end counts as
     // speaking again.
     let mut rig = rig("oui", Lang::Fr);
     let turn = TurnId::new("t1");
@@ -352,7 +352,7 @@ fn at_rest_with_the_name_not_listened_for_nothing_is_transcribed() {
 
 #[test]
 fn jarvis_saying_his_own_name_never_wakes_him() {
-    // EchoFilter (JAR-104) before Addressing: his voice heard back at rest.
+    // EchoFilter before Addressing: his voice heard back at rest.
     let mut rig = at_rest("Jarvis, à ton service");
     let turn = TurnId::new("t1");
     rig.hearing.said(
@@ -404,7 +404,7 @@ fn talk_without_the_name_then_a_call_wakes_once() {
 
 #[test]
 fn a_call_in_a_conversation_is_a_wake_and_the_whole_request() {
-    // JAR-107: the window opens again.
+    // the window opens again.
     let mut rig = at_rest("Jarvis, et demain ?");
     assert_eq!(
         texts(&rig.utterance(true)),

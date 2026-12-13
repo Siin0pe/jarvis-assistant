@@ -55,7 +55,7 @@ struct MoveArgs {
 }
 
 /// The tools of this plugin. Each name is written once, here: the list
-/// served, the dispatch and the tests read it (JAR-312).
+/// served, the dispatch and the tests read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name", all = "ALL")]
 enum FilesTool {

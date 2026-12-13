@@ -1,4 +1,4 @@
-//! Whether Jarvis starts with the computer (JAR-189, ADR-0050):
+//! Whether Jarvis starts with the computer (ADR-0050):
 //! `autostart.get` and `autostart.set`, over the system's start entry
 //! ([`LoginItem`]). The entry starts Jarvis with [`HIDDEN_ARG`], so it opens
 //! no window.

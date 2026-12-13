@@ -1,6 +1,6 @@
 //! What the tests of a plugin server build and read: a request, and the text
 //! of its completed answer. Behind `test-support`, so a plugin's tests share
-//! one copy (JAR-299).
+//! one copy.
 
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock};
 use serde_json::Value;

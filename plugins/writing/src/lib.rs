@@ -1,4 +1,4 @@
-//! `jarvis.writing` (JAR-32, spec §6.4.4, EF-22): the writing plugin's MCP
+//! `jarvis.writing` (spec §6.4.4, EF-22): the writing plugin's MCP
 //! server.
 //!
 //! The model reads the text the user selected with `writing.get_selection`,

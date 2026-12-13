@@ -1,5 +1,5 @@
 //! The names and pointers of `jarvis-plugin.toml` that must not be taken as
-//! written (JAR-248).
+//! written.
 
 use jarvis_protocol::{ManifestError, PluginManifest};
 

@@ -87,7 +87,7 @@ async fn turn_submit_is_refused_for_every_model_that_cannot_answer() {
         ModelHealth::Stopped,
     ] {
         server.set_health(health.clone());
-        // A server that goes down also publishes a notice (JAR-202): skip it.
+        // A server that goes down also publishes a notice: skip it.
         let event = loop {
             let event = next(&mut s.events).await.event;
             if !matches!(event, Event::Notice { .. }) {
@@ -211,7 +211,7 @@ async fn voice_output_is_recorded_for_the_next_start() {
             next(&mut s.events).await.event,
             Event::VoiceOutput { enabled }
         );
-        // The settings follow (JAR-149).
+        // The settings follow.
         let Event::SettingsChanged { settings } = next(&mut s.events).await.event else {
             panic!("no settings.changed");
         };
@@ -388,10 +388,8 @@ async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
     s.orchestrator.interrupt(&turn_id).await.unwrap();
 }
 
-/// A command another service owns is given back untouched. It must be one
-/// the orchestrator never answers: `memory.clear` once sat here and moved
-/// into the orchestrator with JAR-10, which failed this test on branches
-/// that had not updated it (JAR-211c).
+/// A command another service owns, one the orchestrator never answers, is
+/// given back untouched.
 #[tokio::test]
 async fn another_services_command_is_given_back() {
     let s = setup(Vec::new(), FakeTools::new(&[]), false);

@@ -1,4 +1,4 @@
-//! The popups the plugins show (JAR-169, ADR-0067): `popup.shown` publishes
+//! The popups the plugins show (ADR-0067): `popup.shown` publishes
 //! one, `popup.closed` ends it, from the user's `popup.close` or the core.
 
 use jarvis_protocol::{Event, PluginId, PopupId, PopupSurface, PrivacyNote};

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use crate::quiz;
 
 /// The tools of this plugin, in the order the model sees them: each name
-/// written once (JAR-312).
+/// written once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name", all = "ALL")]
 pub(super) enum StudyTool {

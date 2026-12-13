@@ -19,7 +19,7 @@ fn reads(tool: CoreToolName) -> ToolPolicy {
 }
 
 /// The label of one of the core's tools, which no manifest declares; a test
-/// holds one for each of `CoreToolName::ALL` (JAR-238). A new tool does not
+/// holds one for each of `CoreToolName::ALL`. A new tool does not
 /// compile until it has its label.
 fn core_label(tool: CoreToolName) -> ToolLabel {
     let (en, fr) = match tool {
@@ -46,11 +46,11 @@ fn summary(en: &str, fr: &str) -> Localized {
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set` (JAR-192), `memory.remember` (JAR-177) and `plugins.enable`
-/// (JAR-176), steps like any other. « Always » covers one setting only
+/// `settings.set`, `memory.remember` and `plugins.enable`,
+/// steps like any other. « Always » covers one setting only
 /// (ADR-0010), and nothing for a preference: each one is the user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
-/// for a plugin's tool no manifest describes (ADR-0053, JAR-199): the gate
+/// for a plugin's tool no manifest describes (ADR-0053): the gate
 /// knows nothing of it, and a permissive default would let it through.
 pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
     let name = CoreToolName::from_name(tool)?;
@@ -71,12 +71,12 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         },
         CoreToolName::SettingsSet => ToolPolicy {
             read_only: false,
-            // No template: `settings_card` words each change (JAR-214).
+            // No template: `settings_card` words each change.
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)
         },
         // `listen.pause` only takes a capability away, as the direct command
-        // « pause » does with no card (JAR-297): nothing to announce or
+        // « pause » does with no card: nothing to announce or
         // confirm, even after text from outside asked for it.
         CoreToolName::UiShow
         | CoreToolName::LoadSkill
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn a_name_that_is_no_core_tool_has_no_policy() {
-        // Missing information refuses (JAR-199): no reading default.
+        // Missing information refuses: no reading default.
         assert_eq!(core_policy("web.fetch"), None);
         assert_eq!(core_policy(""), None);
     }

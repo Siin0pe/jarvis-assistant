@@ -9,12 +9,12 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// The tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens
 /// a HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
-/// never the permissions (JAR-192), `memory.remember` keeps a lasting
-/// preference the user states (JAR-177), and `plugins.enable` turns a plugin
-/// on again (JAR-176), and `listen.pause` pauses listening when the user asks
-/// it in their own words (JAR-297). Reminders are a plugin (`jarvis.reminders`), not the
+/// never the permissions, `memory.remember` keeps a lasting
+/// preference the user states, and `plugins.enable` turns a plugin
+/// on again, and `listen.pause` pauses listening when the user asks
+/// it in their own words. Reminders are a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
-/// manifests use; each is written here once (JAR-307).
+/// manifests use; each is written here once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CoreToolName {
     /// `ui.show`.

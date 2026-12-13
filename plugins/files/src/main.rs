@@ -1,4 +1,4 @@
-//! `jarvis-files`, the files plugin's MCP server on stdio (JAR-23).
+//! `jarvis-files`, the files plugin's MCP server on stdio.
 
 #![forbid(unsafe_code)]
 use std::process::ExitCode;

@@ -1,4 +1,4 @@
-//! The speech detection bench (JAR-84): Silero VAD v5 and v6, and TEN VAD
+//! The speech detection bench: Silero VAD v5 and v6, and TEN VAD
 //! as a reference, read in 32 ms frames with their hysteresis (spec §6.1).
 //!
 //! - [`timeline`]: a recording read frame by frame by a

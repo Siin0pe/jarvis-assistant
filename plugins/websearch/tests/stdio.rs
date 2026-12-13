@@ -1,5 +1,5 @@
 //! The web search server as the core starts it: a real child process over
-//! stdio, against a fake search engine (JAR-24).
+//! stdio, against a fake search engine.
 
 #![expect(
     clippy::expect_used,

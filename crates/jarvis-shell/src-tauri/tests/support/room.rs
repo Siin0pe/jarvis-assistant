@@ -1,4 +1,4 @@
-//! A room without a sound device (JAR-139): a microphone that plays clips
+//! A room without a sound device: a microphone that plays clips
 //! from files at a sound card's pace, and a loudspeaker that renders the
 //! voice in real time, records it, and sends it back into the microphone
 //! as a room would, so the echo canceller and the echo filter have

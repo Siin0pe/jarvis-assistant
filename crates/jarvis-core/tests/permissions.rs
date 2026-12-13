@@ -1,4 +1,4 @@
-//! The permission gate (JAR-8, JAR-122, spec §6.6, ADR-0007, ADR-0010,
+//! The permission gate (spec §6.6, ADR-0007, ADR-0010,
 //! ADR-0028) in the real agent loop, with fake tools that record their
 //! calls: a protected folder is asked in every mode and allowed this time
 //! only; Jarvis's data folder, a refusal or no answer runs nothing; « oui »

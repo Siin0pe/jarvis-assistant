@@ -8,7 +8,7 @@ use dbus_secret_service_keyring_store::Store;
 use keyring_core::CredentialStore;
 
 /// How long the store waits for the session bus to accept it before giving
-/// up: 5 s, set in JAR-63 (the spec gives no value).
+/// up: 5 s, a project default (the spec gives no value).
 pub(super) const SECRET_SERVICE_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The system credential store. A bus that accepts the connection but never

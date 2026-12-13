@@ -1,5 +1,5 @@
 //! `websearch.search`: the `DuckDuckGo` HTML page, its results and its
-//! fallback when the engine refuses (JAR-24). Every test uses a local fake
+//! fallback when the engine refuses. Every test uses a local fake
 //! server, never the network.
 
 #![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]

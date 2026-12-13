@@ -37,12 +37,12 @@ pub(crate) struct FakeParts {
     /// How long each sentence plays.
     pub(crate) sentence: Duration,
     /// While set, the recognizer's load waits: a test sets it to keep the
-    /// load under way (JAR-139).
+    /// load under way.
     pub(crate) load_held: Arc<AtomicBool>,
     /// Set once the recognizer's load began.
     pub(crate) loading: Arc<AtomicBool>,
     /// The recognizer's model is missing: its load fails. Read at each
-    /// opening, so a test can install it later (JAR-91).
+    /// opening, so a test can install it later.
     pub(crate) no_recognizer: Arc<AtomicBool>,
     /// No listening model is installed: the listening part fails to open.
     /// Read at each opening, as `no_recognizer`.
@@ -237,7 +237,7 @@ pub(crate) struct FakeAudio {
     pub(crate) sink: Arc<Mutex<Option<SampleSink>>>,
 }
 
-/// The voices the fake parts list, one not installed (JAR-171).
+/// The voices the fake parts list, one not installed.
 pub(crate) fn voices() -> Vec<VoiceInfo> {
     vec![VoiceInfo {
         id: "fake-fr".to_owned(),

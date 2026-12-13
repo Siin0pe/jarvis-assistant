@@ -1,4 +1,4 @@
-//! `[[front.popups]]` in `jarvis-plugin.toml` (JAR-169): a plugin declares the
+//! `[[front.popups]]` in `jarvis-plugin.toml`: a plugin declares the
 //! surfaces it may show, from the protocol's closed list.
 
 use jarvis_protocol::{

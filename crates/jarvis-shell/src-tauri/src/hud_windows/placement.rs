@@ -1,4 +1,4 @@
-//! Where the orb's window sits (JAR-136): at the bottom right of the primary
+//! Where the orb's window sits: at the bottom right of the primary
 //! screen, away from its task bar or dock.
 
 use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow};

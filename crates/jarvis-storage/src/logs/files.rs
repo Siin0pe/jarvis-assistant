@@ -21,8 +21,8 @@ pub const LOG_FILE: &str = "jarvis.log";
 /// the one in its way, so older lines may go sooner than the count says.
 pub const ROTATE_AT_BYTES: u64 = 10_000_000;
 
-/// Log files kept on disk, the one being written included: 5 (decided by
-/// the user, 2026-12-04). At most about 50 MB of logs.
+/// Log files kept on disk, the one being written included: 5. At most about
+/// 50 MB of logs.
 pub const LOG_FILES_KEPT: usize = 5;
 
 /// Where the logs go and how many files are kept.

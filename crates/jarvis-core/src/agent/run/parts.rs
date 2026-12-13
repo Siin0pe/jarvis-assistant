@@ -24,10 +24,10 @@ pub(crate) struct Parts {
     /// Recalls what earlier conversations asked (EF-29); `None` without a
     /// memory.
     pub(crate) memory: Option<Arc<Memory>>,
-    /// What answers `settings.get` and `settings.set` (JAR-192); the tools
+    /// What answers `settings.get` and `settings.set`; the tools
     /// are not offered until it is bound.
     pub(crate) settings: SettingsLink,
-    /// What answers `memory.remember` (JAR-177); the tool is not offered
+    /// What answers `memory.remember`; the tool is not offered
     /// until it is bound.
     pub(crate) memory_tool: MemoryLink,
     pub(crate) plugins_tool: PluginLink,

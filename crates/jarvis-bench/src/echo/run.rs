@@ -70,8 +70,8 @@ const JARVIS_AFTER: f64 = 0.5;
 const GAP: f64 = 0.3;
 /// Silence written after each scene, in seconds: a streaming recognizer
 /// decodes its last chunk (1.12 s for Nemotron) only once it has more
-/// audio, or once its end of utterance comes; without it, `stt` lost the
-/// last words of every scene.
+/// audio, or once its end of utterance comes; without it, `stt` would lose
+/// the last words of every scene.
 const SILENCE_AFTER: f64 = 2.0;
 /// Where the echo alone is measured: after AEC3's first second.
 const CONVERGED: f64 = 1.0;

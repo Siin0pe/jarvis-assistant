@@ -1,4 +1,4 @@
-//! The ready-made phrases that confirm a direct command (JAR-114), in the
+//! The ready-made phrases that confirm a direct command, in the
 //! language the user spoke. A leaf: the orchestrator's methods name it, so
 //! it imports none of them.
 
@@ -17,16 +17,16 @@ pub(super) enum Confirmation {
     StillAnswering,
     /// « oui » to a card that names untrusted sources (ADR-0030).
     OnScreen,
-    /// A typed « oui » or « non » while a turn runs with no card open
-    /// (JAR-141): the turn goes on.
+    /// A typed « oui » or « non » while a turn runs with no card open:
+    /// the turn goes on.
     NoCardOpen,
-    /// « nouvelle conversation »: a new session opened (JAR-191).
+    /// « nouvelle conversation »: a new session opened.
     NewConversation,
     /// « coupe ta voix »: the answers are only shown.
     VoiceOff,
     /// « reparle »: the answers are spoken again.
     VoiceOn,
-    /// « oui, relance-le »: the plugin is starting again (JAR-176).
+    /// « oui, relance-le »: the plugin is starting again.
     Relaunching,
 }
 

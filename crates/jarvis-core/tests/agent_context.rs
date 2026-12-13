@@ -1,5 +1,5 @@
-//! The context the agent loop sends stays within the model profile's budget
-//! (JAR-201): the oldest history turns are dropped, and a tool result too
+//! The context the agent loop sends stays within the model profile's budget:
+//! the oldest history turns are dropped, and a tool result too
 //! long to fit is truncated, telling the model so.
 
 #![expect(
@@ -18,7 +18,7 @@ use jarvis_protocol::{ChatMessage, ChatRequest, ToolContent, TurnStatus, UserInp
 /// The budget of the standard profile (32,768 tokens, §6.3): 24,000 tokens.
 const BUDGET_TOKENS: usize = 24_000;
 
-/// One token per 3 bytes of UTF-8, the estimate the core uses (JAR-116).
+/// One token per 3 bytes of UTF-8, the estimate the core uses.
 fn estimated(text: &str) -> usize {
     text.len().div_ceil(3)
 }

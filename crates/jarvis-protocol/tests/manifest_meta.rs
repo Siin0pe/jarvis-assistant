@@ -1,4 +1,4 @@
-//! `jarvis-plugin.toml`'s `[plugin]` lines the settings show (JAR-154): the
+//! `jarvis-plugin.toml`'s `[plugin]` lines the settings show: the
 //! description under the name, the hosts its network access reaches.
 
 use jarvis_protocol::{ManifestError, PluginManifest};
@@ -48,7 +48,7 @@ fn hosts_are_lowercase_dns_names() {
         "-api.brave.com",
         "api-.brave.com",
         "api brave.com",
-        // IP literals (JAR-248).
+        // IP literals.
         "127.0.0.1",
         "1.2.3.4",
         "0.0.0.0",

@@ -36,10 +36,9 @@ pub enum PermissionReason {
     /// A change to a Word, `PowerPoint` or Excel document (EF-18), or to the
     /// text the user selected in any application (EF-22). Asked in the
     /// default `sensitive` validation level, so a model never rewrites a
-    /// document or a selection without the user's « oui » (JAR-26, JAR-27,
-    /// JAR-32).
+    /// document or a selection without the user's « oui ».
     EditDocument,
-    /// A path in a protected folder (JAR-122, ADR-0028), or a change to a
+    /// A path in a protected folder (ADR-0028), or a change to a
     /// folder that holds one (ADR-0054): asked in every
     /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
     /// rules allow, and for this access only. The card offers no « always »:
@@ -47,7 +46,7 @@ pub enum PermissionReason {
     /// settings.
     ProtectedFolder,
     /// A setting about privacy, data sent online, or listening and stopping
-    /// (ADR-0055), changed by the model with `settings.set` (JAR-192): asked
+    /// (ADR-0055), changed by the model with `settings.set`: asked
     /// in every
     /// [`ValidationMode`](crate::permission::ValidationMode), each time.
     SensitiveSetting,

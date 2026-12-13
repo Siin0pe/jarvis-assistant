@@ -86,7 +86,7 @@ impl OpenSession {
     }
 
     /// The last turn that answered something, shared: « répète » reads it
-    /// again (JAR-114).
+    /// again.
     pub(crate) fn last_answer(&self) -> Option<Arc<Turn>> {
         self.turns
             .iter()
@@ -168,7 +168,7 @@ impl Snapshot {
 /// (EF-15).
 ///
 /// A turn is recorded when it ends, and again when its first word is heard
-/// after its end: one turn per write, never the whole session (JAR-9).
+/// after its end: one turn per write, never the whole session.
 /// Writes run on a blocking thread, one at a time and in the order they
 /// were asked, so a slow disk never delays a turn, its interruption or the
 /// voice. Waiting writes are kept one per turn, the latest version of each

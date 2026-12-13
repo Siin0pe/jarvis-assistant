@@ -1,11 +1,11 @@
-//! The update's side of the shell (JAR-36, ADR-0066): the [`Updater`] port
+//! The update's side of the shell (ADR-0066): the [`Updater`] port
 //! over `tauri-plugin-updater`, the one place that touches it. The notes a
 //! version leaves for its first start are `jarvis-storage`'s
-//! (`UpdateNotesFile`, JAR-312).
+//! (`UpdateNotesFile`).
 //!
 //! The plugin refuses to start without the public key of the update
 //! signature, and the key is not in the repository: the release workflow
-//! injects it into the configuration (`plugins.updater.pubkey`, JAR-35). A
+//! injects it into the configuration (`plugins.updater.pubkey`). A
 //! build without it registers no plugin and answers `unavailable`, never an
 //! error.
 
@@ -25,11 +25,11 @@ pub(crate) const LIVE_ENDPOINT: &str =
 
 /// Where the beta releases publish it: a fixed `beta` Release the workflow
 /// updates, because `releases/latest` only sees Releases that are not
-/// pre-releases (JAR-254).
+/// pre-releases.
 pub(crate) const BETA_ENDPOINT: &str =
     "https://github.com/Siin0pe/jarvis-assistant/releases/download/beta/latest-beta.json";
 
-/// The endpoints `channel` follows, in the order they are asked (JAR-254): a
+/// The endpoints `channel` follows, in the order they are asked: a
 /// beta build takes a beta release first, then a stable one.
 pub(crate) fn endpoints(channel: UpdateChannel) -> &'static [&'static str] {
     const LIVE: &[&str] = &[LIVE_ENDPOINT];
@@ -135,7 +135,7 @@ impl Updater for TauriUpdater {
         // Each endpoint gets its own updater: the plugin stops at the first
         // manifest it parses, even when that version is not newer than the
         // running one, so one list would hide a stable release behind an
-        // older beta (JAR-254).
+        // older beta.
         let mut found: Option<Update> = None;
         let mut answered = false;
         let mut last_error = None;

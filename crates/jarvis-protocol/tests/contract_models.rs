@@ -1,4 +1,4 @@
-//! Wire contract of the models' installation (JAR-37): what the HUD's
+//! Wire contract of the models' installation: what the HUD's
 //! first start screen reads in `models.state`, and its two commands.
 
 use jarvis_protocol::{

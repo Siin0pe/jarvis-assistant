@@ -1,15 +1,13 @@
 //! Jarvis agent engine.
 //!
 //! Hosts the [`Orchestrator`], which conducts the turns and publishes them on
-//! the [`EventBus`] (JAR-47), the agent loop, [`AgentLoop`] (JAR-46), the
-//! sentence splitter for the voice (JAR-45) and the direct commands of an
-//! utterance, [`DirectCommand`] (JAR-113), the model profiles (JAR-43),
-//! the permission gate (JAR-8), the [`SessionManager`], which records the
-//! conversations and reads the history back (JAR-9), and the [`Memory`],
-//! which keeps their requests and recalls them (JAR-10), the
-//! [`ListenController`], which conducts the listening states and their
-//! timers (JAR-106, JAR-107), the [`Telemetry`] a visible HUD gets
-//! (JAR-140), and the [`PluginHost`] with its [`ToolRegistry`] (JAR-7).
+//! the [`EventBus`]; the agent loop, [`AgentLoop`]; the sentence splitter
+//! for the voice; the direct commands of an utterance, [`DirectCommand`]; the
+//! model profiles; the permission gate; the [`SessionManager`], which records
+//! the conversations and reads the history back; the [`Memory`], which keeps
+//! their requests and recalls them; the [`ListenController`], which conducts
+//! the listening states and their timers; the [`Telemetry`] a visible HUD
+//! gets; and the [`PluginHost`] with its [`ToolRegistry`].
 //!
 //! # Example
 //!

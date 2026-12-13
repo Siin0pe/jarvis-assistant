@@ -1,5 +1,5 @@
 //! The installation of the models Jarvis needs, at first start and when
-//! `models.lock` changes (spec §6.6, §6.8; JAR-37): what the HUD's first
+//! `models.lock` changes (spec §6.6, §6.8): what the HUD's first
 //! start screen shows (`models.state`), the commands that start, pause and
 //! resume it (`models.download`, `models.pause`), and the port the core
 //! downloads through ([`ModelStore`]).
@@ -233,7 +233,7 @@ pub trait ModelStore: Send + Sync {
     /// # Errors
     ///
     /// The download, the check or the disk failed. The call is not retried
-    /// by itself (JAR-82): the user asks again.
+    /// by itself: the user asks again.
     async fn install(
         &self,
         model_id: &str,

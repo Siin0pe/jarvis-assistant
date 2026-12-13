@@ -1,4 +1,4 @@
-//! The first-launch journey's key in `config.toml` (JAR-261, ADR-0072): one
+//! The first-launch journey's key in `config.toml` (ADR-0072): one
 //! key, written alone, read back; a value that cannot be read stops the
 //! start and names the key.
 
@@ -90,7 +90,7 @@ fn a_value_that_is_not_a_step_nor_done_is_an_error_that_names_the_key() {
     ] {
         let (_temp, path) = write(&format!("onboarding = {bad}\n"));
 
-        // The log's message never quotes the file (JAR-217); the details the
+        // The log's message never quotes the file; the details the
         // user reads do, and name the key.
         let error = Config::load(&path).unwrap_err();
         let StorageError::TomlRead { details, .. } = error else {

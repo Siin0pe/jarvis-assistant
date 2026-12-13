@@ -1,5 +1,5 @@
-//! A spoken « oui » or « non » answers the real gate's card (JAR-114,
-//! ADR-0010): only the card of the turn that waits on it, and the calls run
+//! A spoken « oui » or « non » answers the real gate's card
+//! (ADR-0010): only the card of the turn that waits on it, and the calls run
 //! exactly as the card showed them; a « oui » to a card that names
 //! untrusted sources is taken on screen only (ADR-0030).
 

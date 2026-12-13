@@ -1,11 +1,11 @@
-//! The HUD's two windows (JAR-136), declared in `tauri.conf.json`: `main`
+//! The HUD's two windows, declared in `tauri.conf.json`: `main`
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
 //! the orb at the bottom right of the primary screen, and turns a close of
 //! the orb (Alt+F4 once focused) into a way back to the main window, full
-//! screen (JAR-181).
+//! screen.
 //!
-//! Closing the main window hides it (JAR-187, ADR-0049): Jarvis goes on
+//! Closing the main window hides it (ADR-0049): Jarvis goes on
 //! listening, and its icon in the notification area brings it back. Without
 //! that icon, closing it ends Jarvis, which would otherwise run with no way
 //! back. Minimizing is the system's, and shows no orb. Either way the shell
@@ -18,7 +18,7 @@
 //! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
 //! screen without a Space, is `set_fullscreen` on Windows and Linux.
 //!
-//! Started by the computer, Jarvis opens no window (JAR-189, `hidden`).
+//! Started by the computer, Jarvis opens no window (`hidden`).
 
 use std::sync::Arc;
 
@@ -74,9 +74,9 @@ pub(crate) trait HudWindow {
     /// Whether it is minimized.
     fn is_minimized(&self) -> Result<bool, Self::Error>;
     /// Tells the window's page whether the window is seen, for a system
-    /// whose webview does not learn it (Windows, JAR-196); nothing to do
+    /// whose webview does not learn it (Windows); nothing to do
     /// elsewhere. An error means the page still draws as it did: its
-    /// window's state is told again at the next look (JAR-243).
+    /// window's state is told again at the next look.
     fn set_page_visible(&self, visible: bool) -> Result<(), String>;
 }
 
@@ -111,8 +111,7 @@ impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
 /// Tells `window`'s page whether it is seen: a page that keeps drawing a
 /// hidden window spends the CPU ENF-02 budgets. `false` when the page could
 /// not be told (the refusal is logged where it happens), so its window's
-/// state is told again at the next look instead of being recorded as done
-/// (JAR-243).
+/// state is told again at the next look instead of being recorded as done.
 fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) -> bool {
     match window.set_page_visible(visible) {
         Ok(()) => true,
@@ -142,7 +141,7 @@ pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
 }
 
 /// Brings the main window back and hides the orb, which would stay on top of
-/// it: what closing the orb does, a second launch of Jarvis (JAR-196) and a
+/// it: what closing the orb does, a second launch of Jarvis and a
 /// start with no visible window. `None` for a window that is missing; a
 /// refusal is logged, and the orb stays while the main window is not back.
 pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
@@ -304,8 +303,8 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 }
 
 /// Whether the window `label` may send `command`: the orb reports its
-/// visibility, closes a notice shown by it (JAR-148), answers the approval
-/// card shown by it (JAR-147) and sends its menu's items (JAR-188): the
+/// visibility, closes a notice shown by it, answers the approval
+/// card shown by it and sends its menu's items: the
 /// full screen and the settings through `hud.show` (those two, with no page),
 /// listening through `listen.pause` and `listen.wake`, and the voice through
 /// `speech.stop`. The main window sends

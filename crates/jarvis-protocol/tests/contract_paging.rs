@@ -9,7 +9,7 @@ use serde_json::json;
 
 #[test]
 fn history_pages_with_a_cursor() {
-    // JAR-69: the next page starts after a (last activity, session) pair,
+    // The next page starts after a (last activity, session) pair,
     // not a time alone, so sessions sharing a millisecond are not skipped.
     let next = json!({
         "type": "history.list",
@@ -45,8 +45,8 @@ fn history_pages_with_a_cursor() {
 
 #[test]
 fn memory_pages_with_a_cursor_and_a_total() {
-    // JAR-10: newest first, after a (date, item) pair; the answer counts
-    // the whole memory for « 5 souvenirs affichés sur 38 » (JAR-153).
+    // Newest first, after a (date, item) pair; the answer counts
+    // the whole memory for « 5 souvenirs affichés sur 38 ».
     let next = json!({
         "type": "memory.list",
         "after": { "createdAtMs": 2000, "id": "m1" },

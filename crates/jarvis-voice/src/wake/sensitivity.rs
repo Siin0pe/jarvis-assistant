@@ -17,7 +17,7 @@ const ANCHOR: i32 = 50;
 const STEPS_PER_DECADE: f64 = 20.0;
 
 /// Which score decides whether Jarvis wakes: the classifier's alone, or the
-/// personal verifier's where the classifier lets it judge (JAR-130).
+/// personal verifier's where the classifier lets it judge.
 ///
 /// The verifier sharpens the scores near 1, so the same setting asks for a
 /// higher score with it: each stage has its own threshold at the default
@@ -32,13 +32,13 @@ pub enum WakeStage {
 
 impl WakeStage {
     /// How far below 1 a score may be at the default setting, 50: one minus
-    /// the threshold chosen for this stage on JAR-90's essai2
+    /// the threshold chosen for this stage on the model essai2
     /// (docs/research/wakeword-data.md, « The published model »).
     #[must_use]
     pub fn margin(self) -> f64 {
         match self {
             // 0.98: recall 0.58 on held-out takes of one speaker, no false
-            // wake in 0.16 h of room (proposed by JAR-90).
+            // wake in 0.16 h of room; proposed.
             Self::Model => 0.02,
             // 0.995: recall 0.81, no close word, 0.39 false wakes per hour of
             // held-out real speech (essai2's chosen threshold).
@@ -51,7 +51,7 @@ impl WakeStage {
 ///
 /// The classifier gives a score in `[0, 1]` every 80 ms. The scale is
 /// logarithmic in the margin below 1, so the step is fine where the
-/// thresholds that matter sit, near 1 (JAR-130): setting `s` wakes Jarvis on
+/// thresholds that matter sit, near 1: setting `s` wakes Jarvis on
 /// a score of at least `1 - margin * 10^((s - 50) / 20)`, where `margin` is
 /// the stage's ([`WakeStage::margin`]). The default, 50, is 0.98 for the
 /// classifier alone and 0.995 with the verifier; 30 is 0.998 and 0.9995, 70
@@ -151,7 +151,7 @@ mod tests {
     fn the_default_setting_is_each_stage_s_chosen_threshold() {
         let default = WakeSensitivity::default();
         assert_eq!(default.setting(), 50);
-        assert!(default.wakes(Model, 0.98), "JAR-90's essai2 alone: >= 0.98");
+        assert!(default.wakes(Model, 0.98), "essai2 alone: >= 0.98");
         assert!(!default.wakes(Model, 0.979));
         assert!(default.wakes(Verifier, 0.995), "essai2 verified: >= 0.995");
         assert!(!default.wakes(Verifier, 0.994));
@@ -166,7 +166,7 @@ mod tests {
         assert!((at(30, Model) - 0.998).abs() < 1e-9);
         assert!((at(70, Model) - 0.8).abs() < 1e-9);
         // Next to the default, a step moves the verified threshold by less
-        // than 0.001: the hundredths of JAR-94 jumped from 0.99 to 1.
+        // than 0.001.
         for setting in 40..55 {
             let step = at(setting, Verifier) - at(setting + 1, Verifier);
             assert!(step > 0.0 && step < 0.001, "{setting}: {step}");

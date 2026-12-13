@@ -5,14 +5,14 @@
 //!
 //! The library is looked for, in this order: the variable `ORT_DYLIB_PATH`
 //! when it is set, then the folder of the executable, then the application's
-//! resources folder (JAR-178). It is always an absolute path: Windows would
+//! resources folder. It is always an absolute path: Windows would
 //! otherwise search `C:\Windows\System32\onnxruntime.dll`, the ONNX Runtime
-//! 1.17 of Windows ML, too old for the models (JAR-178). The library must
+//! 1.17 of Windows ML, too old for the models. The library must
 //! be 1.31 or later: Windows ML's 1.17 fails the melspectrogram with
 //! « `graph_optimization_level` is not valid », and the app bundles 1.31.0; `ort` reads its version itself and
 //! refuses an older one with both versions named, since its `api-31`
 //! feature asks for API 31 (`load_dynamic::init`, rc.15), so no `unsafe`
-//! call of our own reads it (JAR-311).
+//! call of our own reads it.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -96,7 +96,7 @@ pub(super) fn library_path(
 /// library itself on first use and panic when it is missing.
 ///
 /// `runtime_dir` is the application's resources folder, when it is not the
-/// executable's (JAR-178); the first call's value stays for the process.
+/// executable's; the first call's value stays for the process.
 ///
 /// # Errors
 ///
@@ -214,7 +214,7 @@ mod tests {
     }
 
     /// Windows' loader searches `System32` for a bare name, where Windows ML
-    /// keeps ONNX Runtime 1.17 (JAR-178).
+    /// keeps ONNX Runtime 1.17.
     #[cfg(windows)]
     #[test]
     fn the_library_is_never_taken_from_system32() {

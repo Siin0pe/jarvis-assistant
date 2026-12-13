@@ -1,4 +1,4 @@
-//! Which build of Jarvis runs, chosen at launch (JAR-179, ADR-0042).
+//! Which build of Jarvis runs, chosen at launch (ADR-0042).
 //!
 //! The application is built twice: the default `x86-64` build, which runs on
 //! every processor, and an `x86-64-v3` build whose Pocket TTS int8 kernels
@@ -64,7 +64,7 @@ pub(crate) fn avx2_sibling(current: &Path) -> Option<PathBuf> {
 
 /// The program the user starts: when `running` is the `x86-64-v3` build and
 /// its baseline sibling is beside it, that sibling, so the system's start
-/// entry runs the CPU choice again at each start (JAR-179). Otherwise
+/// entry runs the CPU choice again at each start. Otherwise
 /// `running` itself.
 #[must_use]
 pub(crate) fn entry_program(running: &Path) -> PathBuf {
@@ -88,7 +88,7 @@ pub(crate) fn entry_program(running: &Path) -> PathBuf {
 }
 
 /// Hands this process over to the `x86-64-v3` build when it sits beside this
-/// one and the processor runs it faster (JAR-179).
+/// one and the processor runs it faster.
 ///
 /// Called before anything else starts: on Unix the process image is replaced,
 /// so the application runs once; on Windows the child runs to its end, and

@@ -16,8 +16,8 @@ pub struct FrontSurface {
     /// Widgets mounted by the `WidgetHost`.
     #[serde(default)]
     pub widgets: Vec<Widget>,
-    /// Popups the plugin may show beside the orb (`[[front.popups]]`,
-    /// JAR-169): a plugin only shows the surfaces it declares.
+    /// Popups the plugin may show beside the orb (`[[front.popups]]`):
+    /// a plugin only shows the surfaces it declares.
     #[serde(default)]
     pub popups: Vec<PopupDecl>,
 }

@@ -1,4 +1,4 @@
-//! The orchestrator as the update sees the turns (JAR-36): `between_turns`
+//! The orchestrator as the update sees the turns: `between_turns`
 //! runs its work only when no turn runs, and holds every new turn back until
 //! the work ends.
 

@@ -1,5 +1,5 @@
 //! The MCP face of the plugin: its two tools and the results the model and
-//! the HUD read (JAR-24, ADR-0004).
+//! the HUD read (ADR-0004).
 
 use std::fmt::Write as _;
 use std::future::Future;
@@ -19,7 +19,7 @@ use crate::config::MAX_QUERY_CHARS;
 use crate::{Error, Page, SearchReport, WebSearch, browser_search_url};
 
 /// The tools of this plugin, in the order the model sees them: each name
-/// written once (JAR-312).
+/// written once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
 #[wire_name(get = "name", from = "from_name", all = "ALL")]
 pub(crate) enum WebSearchTool {
@@ -204,7 +204,7 @@ fn search_unavailable(query: &str, error: &Error) -> Vec<ContentBlock> {
 }
 
 /// What a page read gives: its text and, beside it, the source the HUD lists
-/// (MCP's `resource_link`, JAR-170).
+/// (MCP's `resource_link`).
 fn page_content(page: &Page) -> Vec<ContentBlock> {
     let mut text = format!("{}\n{}", page.title, page.url);
     if !page.site.is_empty() {

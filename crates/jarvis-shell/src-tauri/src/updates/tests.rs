@@ -14,7 +14,7 @@ fn config(plugins: &serde_json::Value) -> tauri::Config {
 
 #[test]
 fn a_beta_build_follows_the_betas_then_the_stable_releases() {
-    // JAR-254: a live build reads only `latest.json`; a beta build reads
+    // A live build reads only `latest.json`; a beta build reads
     // `latest-beta.json` first, then the stable file, so the stable releases
     // reach it too.
     assert_eq!(endpoints(UpdateChannel::Live), [LIVE_ENDPOINT].as_slice());

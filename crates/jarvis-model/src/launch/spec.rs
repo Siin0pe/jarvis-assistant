@@ -43,8 +43,7 @@ impl LaunchSpec {
     /// Checks `profile` and builds the command line.
     ///
     /// Blocking: it checks each model file on the disk (`is_file`), so an
-    /// async caller runs it on a blocking thread, as the supervisor does
-    /// (JAR-120).
+    /// async caller runs it on a blocking thread, as the supervisor does.
     ///
     /// Settings from spec §6.3: `--jinja`, the profile's context size, KV cache
     /// `q8_0`, flash attention on. GPU layers are left to llama-server, whose
@@ -71,7 +70,7 @@ impl LaunchSpec {
         }
         let port = local_port(&profile.base_url)?;
         // A GGUF file the user brought is read where it is, by its absolute
-        // path (JAR-265); a profile of the catalogue reads its files in
+        // path; a profile of the catalogue reads its files in
         // `<models>/<id>/` (ADR-0047), or `<models>/` for a hand-placed one.
         let (model, mmproj) = if let Some(path) = profile.model_path.as_deref() {
             let file = Path::new(path);

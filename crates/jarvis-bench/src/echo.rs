@@ -1,4 +1,4 @@
-//! The echo cancellation bench (JAR-103): Jarvis's voice through a
+//! The echo cancellation bench: Jarvis's voice through a
 //! simulated room, mixed with a person's voice, then cleaned by Jarvis's
 //! [`EchoCanceller`](jarvis_voice::EchoCanceller) as the listening thread runs it.
 //!

@@ -5,7 +5,7 @@
 //! frames, keeps the last seconds and turns the model's answers into
 //! [`SpeechEvent`](crate::SpeechEvent)s. Silero VAD is the model
 //! ([`SileroVad`](crate::SileroVad)): v6.3, chosen over the spec's v5 by
-//! the bench (JAR-84, ADR-0033), which also sets its settings.
+//! the bench (ADR-0033), which also sets its settings.
 
 use std::time::Duration;
 

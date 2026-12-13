@@ -1,6 +1,6 @@
-//! One stream per popup surface (JAR-169): the popup is shown by a plugin,
+//! One stream per popup surface: the popup is shown by a plugin,
 //! stays a few seconds, then closes. They carry the data of the mockups the
-//! HUD's demo pages draw (JAR-160 to JAR-163), so the HUD reads
+//! HUD's demo pages draw, so the HUD reads
 //! `popup.shown` instead of a page of its own.
 
 use serde_json::json;

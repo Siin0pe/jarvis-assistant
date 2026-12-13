@@ -1,30 +1,30 @@
 //! Jarvis voice and listening.
 //!
 //! The voice chain runs its models through [sherpa-onnx], linked statically
-//! with the ONNX Runtime it ships ([ADR-0025]). So far the crate holds
-//! microphone capture ([`AudioCapture`], 16 kHz mono, JAR-92), the sound
+//! with the ONNX Runtime it ships ([ADR-0025]). The crate holds
+//! microphone capture ([`AudioCapture`], 16 kHz mono), the sound
 //! levels for the orb ([`Levels`]), speech detection (a [`SpeechDetector`]
 //! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
-//! with Silero VAD as the model, v6.3 since the bench of JAR-84
-//! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93), the sentence queue of
-//! speech synthesis ([`Speaker`], JAR-100) with its voice engine
-//! ([`Voices`], the voices of `models.lock` by language, JAR-99), whose
+//! with Silero VAD as the model, v6.3, chosen by its bench
+//! ([ADR-0033]): [`SileroVad`]), the sentence queue of
+//! speech synthesis ([`Speaker`]) with its voice engine
+//! ([`Voices`], the voices of `models.lock` by language), whose
 //! threads run above other programs ([`ThreadPriority`]), a streaming
-//! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85),
-//! loaded with the model and settings of its bench (JAR-96), whose
-//! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97),
+//! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`]),
+//! loaded with the model and settings of its bench, whose
+//! [`Endpointer`] ends each utterance and gives its `voice.final`,
 //! with the filter that tells Jarvis's own voice from the user in its
-//! transcripts ([`EchoFilter`], JAR-104), echo cancellation
-//! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103), and the rule that tells a call to Jarvis from a mention of
-//! him in a transcript ([`Addressing`], JAR-95).
-//! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port
-//! (JAR-110), on the parts [`SystemVoice`] opens; its listening thread runs
+//! transcripts ([`EchoFilter`]), echo cancellation
+//! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output),
+//! and the rule that tells a call to Jarvis from a mention of
+//! him in a transcript ([`Addressing`]).
+//! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port,
+//! on the parts [`SystemVoice`] opens; its listening thread runs
 //! the canceller, the recognizer and the echo filter, and gives
 //! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
-//! `voice.final` and the barge-in (JAR-111). [`WakeListener`] and
+//! `voice.final` and the barge-in. [`WakeListener`] and
 //! [`OpenWakeWord`] serve the bench. The
-//! listening states are the core's (`ListenController`, JAR-106), which
+//! listening states are the core's (`ListenController`), which
 //! tells the chain each one through `VoiceLink`.
 //!
 //! ```

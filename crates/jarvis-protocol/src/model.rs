@@ -18,7 +18,7 @@ pub enum ProfileKind {
 }
 
 /// One rung of the language model catalogue the onboarding proposes from
-/// (JAR-262, [ADR-0071]): a profile and the size of the card it is for.
+/// ([ADR-0071]): a profile and the size of the card it is for.
 ///
 /// The catalogue chose each tier's model to fit a card of this size at a
 /// 32k context with vision; the memory left is its margin for the desktop.
@@ -34,8 +34,7 @@ pub struct CatalogueTier {
     pub size_gib: u32,
 }
 
-/// What a model of the catalogue does best, as the research note of
-/// JAR-253 says it (JAR-265). The journey's « Le modèle » step names each
+/// What a model of the catalogue does best. The journey's « Le modèle » step names each
 /// one in the HUD's text module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -55,7 +54,7 @@ pub enum ModelStrength {
     MostCapable,
 }
 
-/// One language model the journey offers (JAR-265): its profile, its name,
+/// One language model the journey offers: its profile, its name,
 /// what it costs to download, what it uses of the video memory and what it
 /// does best.
 ///
@@ -104,7 +103,7 @@ pub struct ModelProfile {
     pub mmproj: Option<String>,
     /// The `models.lock` id the application installed `model` as: the file
     /// is read from `<data>/models/<id>/`. `None` reads it from
-    /// `<data>/models/`, where a hand-placed file is (JAR-253, ADR-0071).
+    /// `<data>/models/`, where a hand-placed file is (ADR-0071).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub model_id: Option<String>,
@@ -114,7 +113,7 @@ pub struct ModelProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mmproj_id: Option<String>,
-    /// The GGUF file the user brought (JAR-265), as an absolute path on
+    /// The GGUF file the user brought, as an absolute path on
     /// their disk: it is read where it is, never copied, and takes the place
     /// of `model` and `model_id`. `None` reads `model` as before.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -138,12 +137,12 @@ pub struct SavedProfiles {
 }
 
 /// The name of the profile a GGUF file the user brought is recorded as
-/// (`profile.add`, JAR-265). One such file at a time: bringing another
+/// (`profile.add`). One such file at a time: bringing another
 /// replaces it.
 pub const CUSTOM_PROFILE: &str = "custom";
 
 impl ModelProfile {
-    /// The profile of a GGUF file the user brought (JAR-265), at an
+    /// The profile of a GGUF file the user brought, at an
     /// absolute path on their disk: read where it is, never copied, with
     /// the local server address and the 32k context of the catalogue.
     #[must_use]
@@ -170,7 +169,7 @@ impl ModelProfile {
 /// State of the model server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
 // `kind()`: the state's name as serialized, without its fields, for a log or
-// a one-line display (JAR-307), read from the serde attributes (JAR-312).
+// a one-line display, read from the serde attributes.
 #[wire_name(get = "kind")]
 #[serde(
     tag = "state",

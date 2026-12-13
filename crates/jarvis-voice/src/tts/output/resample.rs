@@ -1,6 +1,6 @@
 //! Sentences resampled to the device's rate with rubato's FFT resampler,
 //! as the microphone is. A sentence may come in parts, as a streaming voice
-//! computes it (JAR-128): the resampler keeps its blocks from one part to the
+//! computes it: the resampler keeps its blocks from one part to the
 //! next, so a join is not heard, and the sentence's end flushes it to the
 //! length the whole sentence gives, its delay trimmed.
 
@@ -201,7 +201,7 @@ mod tests {
         assert!((rms(middle) - 0.707).abs() < 0.01, "{}", rms(middle));
     }
 
-    /// Pocket TTS gives 80 ms parts at 24 kHz (JAR-128): played in parts,
+    /// Pocket TTS gives 80 ms parts at 24 kHz: played in parts,
     /// a sentence is the same audio as played whole, joins included.
     #[test]
     fn a_sentence_in_parts_is_the_sentence_whole() {
@@ -228,9 +228,9 @@ mod tests {
         );
     }
 
-    /// The old whole-sentence path, `process_all`, gives the same length
-    /// within a sample (it rounds up once more): a sentence played whole is
-    /// not cut or padded by the change.
+    /// Resampling by parts gives the length of resampling the whole sentence
+    /// (`process_all`) within a sample (it rounds up once more): a sentence
+    /// is not cut or padded.
     #[test]
     fn the_length_is_that_of_process_all() {
         for (from, len) in [(22_050, 22_050), (24_000, 1_234), (44_100, 7)] {

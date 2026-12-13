@@ -96,8 +96,8 @@ impl EventBus {
         }
     }
 
-    /// A bus with no subscriber, on the theme `theme`, the one recorded
-    /// (JAR-149): `status` reads it before any `theme.changed`.
+    /// A bus with no subscriber, on the theme `theme`, the one recorded:
+    /// `status` reads it before any `theme.changed`.
     #[must_use]
     pub fn with_theme(theme: Theme) -> Self {
         let bus = Self::new();
@@ -120,7 +120,7 @@ impl EventBus {
     /// The `seq` of the last event published, 0 before the first one. A
     /// client that reads the state after this call sees every event up to
     /// it: the HUD's feed takes it before a snapshot, so the events it
-    /// still holds up to that number are already in the snapshot (JAR-137).
+    /// still holds up to that number are already in the snapshot.
     #[must_use]
     pub fn last_seq(&self) -> u64 {
         self.inner.state.lock().seq

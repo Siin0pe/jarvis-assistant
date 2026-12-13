@@ -1,6 +1,6 @@
 //! The voice's events and direct commands (spec §6.1, §6.2): the wake word
 //! wakes Jarvis, the push-to-talk key opens the conversation without it
-//! (`voice.ptt`, JAR-168), a spoken request starts a turn or runs a direct
+//! (`voice.ptt`), a spoken request starts a turn or runs a direct
 //! command (`direct.rs`), a barge-in ends the turn, and the speech state
 //! and the first word heard (ENF-01, published as `turn.first_word`) come
 //! from `tts.started` / `tts.ended`.
@@ -8,7 +8,7 @@
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. In a conversation,
 //! Jarvis listens without the wake word only inside a window, after a wake
-//! or after it spoke (JAR-107); « merci » closes it. A barge-in still
+//! or after it spoke; « merci » closes it. A barge-in still
 //! cuts an answer being spoken, whatever the state (EF-05, §6.1).
 
 use std::sync::{Arc, Weak};
@@ -56,9 +56,9 @@ impl Orchestrator {
                 self.on_said(text, lang, speech_end_ms).await;
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
-            // A voice test (JAR-171) is no answer: neither its start nor its
+            // A voice test is no answer: neither its start nor its
             // end touch the listening timers. Its id says so, so no list has
-            // to remember it (JAR-225).
+            // to remember it.
             VoiceEvent::TtsStarted { turn_id } if is_test_speech(&turn_id) => {
                 self.bus
                     .publish(None, Event::SpeechState { speaking: true });
@@ -92,7 +92,7 @@ impl Orchestrator {
         }
     }
 
-    /// The push-to-talk key (`voice.ptt`, JAR-168): the microphone runs in
+    /// The push-to-talk key (`voice.ptt`): the microphone runs in
     /// `Ptt` mode while it is held, so the voice hears a request without
     /// the wake word and ends the utterance where the audio stops when it
     /// is released (`voice.final`). The press opens the listening window

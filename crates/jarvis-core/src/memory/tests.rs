@@ -1,6 +1,5 @@
 //! Unit tests of the memory service: what a close keeps, a preference the
-//! model remembers, and the order between a write and `memory.clear`
-//! (JAR-203, JAR-222).
+//! model remembers, and the order between a write and `memory.clear`.
 
 use std::sync::Arc;
 
@@ -67,7 +66,7 @@ fn keeps_each_request_answered_to_its_end_once() {
 
 /// A `clear` that arrives while a `list` waits for a keep must wait for
 /// that keep: clearing the store before the write lands lets the
-/// memories come back (JAR-203).
+/// memories come back.
 #[tokio::test]
 async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
     use std::task::Poll;
@@ -111,7 +110,7 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
 }
 
 /// A preference the model remembered is kept under its own kind, dated
-/// by the clock, and recalled by its words as a request is (JAR-177).
+/// by the clock, and recalled by its words as a request is.
 #[tokio::test]
 async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
     use jarvis_protocol::mock::MockMemoryStore;
@@ -187,7 +186,7 @@ impl Gate {
 }
 
 /// A store that can hold one call, so a test can order a write against the
-/// `memory.clear` it races with (JAR-222).
+/// `memory.clear` it races with.
 #[derive(Default)]
 struct HeldStore {
     inner: MockMemoryStore,
@@ -237,7 +236,7 @@ impl MemoryStore for HeldStore {
 
 /// A preference the model asked to keep before the user cleared the memory
 /// must not come back once the clear returns: its write may reach the store
-/// after the erasure (JAR-222).
+/// after the erasure.
 #[tokio::test]
 async fn a_preference_requested_before_a_clear_does_not_come_back() {
     use std::task::Poll;
@@ -272,7 +271,7 @@ async fn a_preference_requested_before_a_clear_does_not_come_back() {
 
 /// A keep that registers while a clear runs (a conversation closing on « au
 /// revoir », `listen.stop`, the end of Jarvis) must not bring its requests
-/// back once the clear returns (JAR-222).
+/// back once the clear returns.
 #[tokio::test]
 async fn a_keep_registered_during_a_clear_does_not_come_back() {
     let store = Arc::new(HeldStore::default());
@@ -313,7 +312,7 @@ async fn wait_for_items(store: &jarvis_protocol::mock::MockMemoryStore, count: u
     .expect("the keep never wrote");
 }
 
-/// JAR-242: `flush` takes the keeps recorded, waits for them, then looks
+/// `flush` takes the keeps recorded, waits for them, then looks
 /// again. A keep registered by a conversation closing while `list` waits
 /// must be awaited too, or the page misses it.
 #[tokio::test]
@@ -365,7 +364,7 @@ async fn a_list_waits_for_a_keep_registered_while_it_waits() {
     assert_eq!(contents, ["mets la radio", "mets du jazz"]);
 }
 
-/// JAR-242: `clear` waits for a keep registered while it waits, then wipes
+/// `clear` waits for a keep registered while it waits, then wipes
 /// what it wrote. One round would answer `accepted` first, and the write
 /// would land after the clear.
 #[tokio::test]

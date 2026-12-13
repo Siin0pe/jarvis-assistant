@@ -24,7 +24,7 @@ use super::refusal::Refusal;
 #[derive(Debug)]
 pub struct MockProfileStore {
     saved: Mutex<SavedProfiles>,
-    /// `customModel`, the GGUF file the user brought (JAR-265).
+    /// `customModel`, the GGUF file the user brought.
     custom: Mutex<Option<String>>,
     fail_save: Mutex<bool>,
 }

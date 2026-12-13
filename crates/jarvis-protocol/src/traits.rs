@@ -1,8 +1,8 @@
 //! Interfaces between the core and the parts it drives (spec §5, principle 2;
 //! DCD §7).
 //!
-//! Implementations: `AgentLoop` (JAR-6), the voice chain (JAR-12 to JAR-16),
-//! `LlamaServerManager` (JAR-5). Mocks live in [`crate::mock`].
+//! Implementations: `AgentLoop`, the voice chain,
+//! `LlamaServerManager`. Mocks live in [`crate::mock`].
 
 use std::fmt;
 use std::sync::Arc;
@@ -34,14 +34,14 @@ pub struct TurnContext {
     /// The session's previous turns, oldest first: the history the model
     /// reads. Shared, not copied: each turn hands over pointers to the turns
     /// the session already holds, so the cost of a turn does not grow with
-    /// the conversation's text (JAR-9).
+    /// the conversation's text.
     pub history: Vec<Arc<Turn>>,
     /// The turn to run.
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
     /// Context added to the system prompt by the core for this turn only
-    /// (« plus court » asks to shorten the last answer, JAR-114), read-only.
+    /// (« plus court » asks to shorten the last answer), read-only.
     /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
@@ -79,7 +79,7 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
-    /// A tool call the gate refused (JAR-216): it never runs, so no
+    /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.
     ToolRefused(ToolCall),

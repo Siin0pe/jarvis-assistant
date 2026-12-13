@@ -1,4 +1,4 @@
-//! `jarvis.study` (JAR-33, JAR-34, EF-23, EF-24, spec §6.4.5): reads a course
+//! `jarvis.study` (EF-23, EF-24, spec §6.4.5): reads a course
 //! file page by page, writes the revision sheet and the exercises the model
 //! composed, and runs an oral quiz with a score.
 //!

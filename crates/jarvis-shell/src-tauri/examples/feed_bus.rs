@@ -1,4 +1,4 @@
-//! The HUD's event feed on a test bus (JAR-137), to watch it live: the real
+//! The HUD's event feed on a test bus, to watch it live: the real
 //! window, the real feed and Tauri channel, but a bus fed by this example
 //! instead of Jarvis. It replays `jarvis-protocol`'s `full_turn` scenario
 //! in a loop and, in the middle of each answer, publishes a burst of sound

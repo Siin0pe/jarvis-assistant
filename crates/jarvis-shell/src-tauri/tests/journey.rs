@@ -1,4 +1,4 @@
-//! The HUD's first real journey (JAR-141), on Jarvis as the shell assembles
+//! The HUD's first real journey, on Jarvis as the shell assembles
 //! it, through [`Jarvis::handle`], the function behind the HUD's `command`,
 //! with a fake llama-server: a typed request streams its answer word by
 //! word, an interruption ends it mid-answer, a typed « oui » or « non »

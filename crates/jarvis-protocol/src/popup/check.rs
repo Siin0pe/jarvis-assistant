@@ -1,4 +1,4 @@
-//! What the core checks in a popup before it publishes it (JAR-169): the data
+//! What the core checks in a popup before it publishes it: the data
 //! came from a plugin, so it is bounded, and the few places where it becomes
 //! an address or a number are checked here, not trusted to the HUD.
 

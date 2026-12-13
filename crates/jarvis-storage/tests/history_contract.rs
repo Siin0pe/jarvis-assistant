@@ -1,4 +1,4 @@
-//! The history through the public API (JAR-212): what a turn saves, the
+//! The history through the public API: what a turn saves, the
 //! bounds of a timestamp, and the errors the port reports.
 
 use jarvis_protocol::{
@@ -109,7 +109,7 @@ fn saving_a_turn_updates_the_profile_and_activity_but_not_the_preview() {
 #[test]
 fn saving_a_session_again_updates_the_preview_it_is_listed_with() {
     // `save_session` replaces what was stored, its first turn included: the
-    // preview `history.list` shows is the new first request (JAR-245).
+    // preview `history.list` shows is the new first request.
     let mut db = Database::open_in_memory().unwrap();
     db.save_session(&session("s1", &["bonjour"], 1_000))
         .unwrap();

@@ -1,4 +1,4 @@
-//! The voice service behind `VoiceLink` (JAR-110, JAR-111), on fake parts:
+//! The voice service behind `VoiceLink`, on fake parts:
 //! CI machines have no sound device. A voice that fails to start says so in
 //! `voice.health` and refuses to speak; one that starts speaks a turn and
 //! ends it; an utterance heard while the conversation is active reaches the
@@ -30,7 +30,7 @@ use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
     let voice = VoiceServiceClient::new(Arc::new(FakeParts::new(Start::Fails, Start::Works)));
     let mut events = voice.take_events().unwrap();
-    // The voices are listed from the parts, with no voice loaded (JAR-171).
+    // The voices are listed from the parts, with no voice loaded.
     assert_eq!(voice.voices().await.unwrap(), fakes::voices());
 
     let health = voice.start(&CoreSettings::default()).await;
@@ -85,11 +85,9 @@ async fn no_microphone_is_no_device_and_the_answers_are_still_spoken() {
 }
 
 /// The recognizer loads first on the listening thread (Nemotron: 17.5 s
-/// on the reference machine). The recette on the real models found the
-/// voice `ready` and the microphone open while it loaded, nothing reading
-/// the microphone: the first request was lost (JAR-139). The start now
-/// waits for the load, then opens the microphone; the voice speaks
-/// meanwhile.
+/// on the reference machine). The voice is `ready` only once it has
+/// loaded: the microphone opens then, so no request is lost to a microphone
+/// nothing reads, and the voice speaks meanwhile.
 #[tokio::test]
 async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile() {
     let parts = FakeParts::new(Start::Works, Start::Works);
@@ -123,7 +121,7 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
 }
 
 /// A sentence spoken while the recognizer loads reaches the echo filter
-/// once it has loaded: the voice speaks during the load (JAR-139), and its
+/// once it has loaded: the voice speaks during the load, and its
 /// echo heard after it must not cut it.
 #[tokio::test]
 async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo() {
@@ -170,7 +168,7 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
 }
 
 /// A recognizer that cannot load is the voice's health, not one event
-/// followed by `ready` (JAR-139).
+/// followed by `ready`.
 #[tokio::test]
 async fn a_recognizer_that_fails_to_load_is_the_voice_s_health() {
     let parts = FakeParts::new(Start::Works, Start::Works);
@@ -280,7 +278,7 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
 }
 
 /// At rest, the recognizer says `heard` of an utterance, with `settings`:
-/// the events that follow, and the samples it was fed (JAR-91).
+/// the events that follow, and the samples it was fed.
 async fn heard_at_rest(heard: &'static str, settings: &CoreSettings) -> (Vec<VoiceEvent>, usize) {
     let parts = FakeParts::new(Start::Works, Start::Works);
     let fed = Arc::clone(&parts.fed);
@@ -320,7 +318,7 @@ async fn jarvis_spoken_of_at_rest_opens_nothing() {
 
 #[tokio::test]
 async fn a_call_in_a_conversation_opens_the_window_again() {
-    // JAR-107: the name heard in a conversation is a wake as well, and the
+    // the name heard in a conversation is a wake as well, and the
     // whole text is the request.
     let parts = FakeParts {
         heard: "Jarvis, et demain ?",
@@ -457,7 +455,7 @@ async fn muted_before_the_start_the_microphone_is_never_opened() {
 }
 
 /// A mute while the recognizer loads keeps the microphone closed: the
-/// thread applies what came during the load before it opens it (JAR-139).
+/// thread applies what came during the load before it opens it.
 #[tokio::test]
 async fn muted_while_the_recognizer_loads_the_microphone_is_never_opened() {
     let parts = FakeParts::new(Start::Works, Start::NoMicrophone);

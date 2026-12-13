@@ -1,4 +1,4 @@
-//! The orchestrator's side of turning a plugin on again by voice (JAR-176):
+//! The orchestrator's side of turning a plugin on again by voice:
 //! it gives the host what the user says, and tells it when a conversation is
 //! on.
 

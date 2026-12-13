@@ -1,5 +1,5 @@
-//! The first-launch journey at the level of its commands (JAR-261,
-//! ADR-0072): a first launch, a launch after a close in the middle, a
+//! The first-launch journey at the level of its commands
+//! (ADR-0072): a first launch, a launch after a close in the middle, a
 //! journey that is over and never comes back, a relaunch, and a store that
 //! fails. With a fake host and the protocol's in-memory settings store.
 
@@ -77,7 +77,7 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
     let events = bus.subscribe();
     let store = Arc::new(MockSettingsStore::new(true));
     // The catalogue's tiers, as `jarvis-models` reads them from
-    // `models.lock`; its test holds these numbers (JAR-262).
+    // `models.lock`; its test holds these numbers.
     let tiers = [
         ("4gb", 4),
         ("8gb", 8),

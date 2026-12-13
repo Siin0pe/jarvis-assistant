@@ -13,8 +13,8 @@ use super::io::blocking;
 use super::read::missing_bytes;
 
 impl Installer {
-    /// Refuses `model` when the disk has no room for what it still needs
-    /// (JAR-253): before any byte is fetched, not after gigabytes. When the
+    /// Refuses `model` when the disk has no room for what it still needs:
+    /// before any byte is fetched, not after gigabytes. When the
     /// system cannot tell the free space, the install goes on.
     pub(super) async fn check_space(&self, model: &Model) -> Result<()> {
         let (dest, model, free_space) = (

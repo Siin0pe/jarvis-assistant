@@ -1,5 +1,5 @@
-//! The orchestrator answers the model's `settings.get` and `settings.set`
-//! (JAR-192). A change goes the way the HUD's does (`settings.update`,
+//! The orchestrator answers the model's `settings.get` and `settings.set`.
+//! A change goes the way the HUD's does (`settings.update`,
 //! `voice.output`, `theme.select`, `profile.select`, `shortcut.set`), with
 //! its checks and its record; a notice then says what changed and how to
 //! undo it.
@@ -77,7 +77,7 @@ impl Orchestrator {
     /// not end normally (interrupted, failed) leaves the profile.
     ///
     /// The target is read from the pending request, not from this call: the
-    /// last profile asked for wins, and one task waits for it (JAR-208).
+    /// last profile asked for wins, and one task waits for it.
     ///
     /// Not through `profile.select`, which first stops what runs and what is
     /// being said: here the answer is still sounding, and a request made
@@ -248,7 +248,7 @@ impl SettingsControl for Orchestrator {
         } = change;
         let before = self.current(setting);
         // Not for the profile, which changes after the answer: asking for the
-        // one in use cancels a pending change (JAR-208).
+        // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
             return Ok(format!("{} is already {after}", setting.key));
         }

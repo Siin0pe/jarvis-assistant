@@ -1,4 +1,4 @@
-//! The installation of the models (JAR-37): what is installed is never
+//! The installation of the models: what is installed is never
 //! downloaded again, what is missing is downloaded one model at a time and
 //! reported as `models.state`, a pause stops at once and a download
 //! resumes, a failure ends the run `failed` without a retry by itself.
@@ -242,7 +242,7 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     assert_eq!(kept.remaining_ms, None, "nothing received yet");
 
     // 2,000 more bytes in the second tick: 2,000 bytes a second (the
-    // first tick, before any byte, is no speed, JAR-295), so the 6,000
+    // first tick, before any byte, is no speed), so the 6,000
     // left take 3 s.
     steps
         .send(Step::Bytes {

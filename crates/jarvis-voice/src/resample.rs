@@ -1,6 +1,6 @@
 //! Resampling of mono audio to 16 kHz, with rubato's synchronous FFT
-//! resampler (fixed ratio): the microphone's frames (JAR-92) and the speech
-//! Jarvis plays, the echo canceller's reference (JAR-103).
+//! resampler (fixed ratio): the microphone's frames and the speech
+//! Jarvis plays, the echo canceller's reference.
 
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler as _};

@@ -1,4 +1,4 @@
-//! The core tool `plugins.enable` (JAR-176): « réactive le plugin Mail »
+//! The core tool `plugins.enable`: « réactive le plugin Mail »
 //! runs the same command as the settings' button, with no card unless the
 //! turn read text from outside (ADR-0030) or the validation mode asks one.
 //!

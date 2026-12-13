@@ -20,8 +20,7 @@ const AEC3_LATENCY: usize = 128;
 
 /// Settings of the [`EchoCanceller`].
 ///
-/// No default on purpose: the value is in the numbers table of `docs/rules/numbers.md`
-/// (JAR-103).
+/// No default on purpose: the value is in the numbers table of `docs/rules/numbers.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CancellerSettings {
     /// How long the canceller keeps running once the reference ran dry:

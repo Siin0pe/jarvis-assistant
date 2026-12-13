@@ -1,6 +1,6 @@
 //! The speech recognition model Jarvis runs: its id in `models.lock`, the
 //! files sherpa-onnx loads, and the settings the transcription bench chose
-//! for it ([stt-bench.md], JAR-85).
+//! for it ([stt-bench.md]).
 //!
 //! [stt-bench.md]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/research/stt-bench.md
 
@@ -14,7 +14,7 @@ use super::ports::SttError;
 /// The model of `models.lock` Jarvis transcribes with: Nemotron 3.5 ASR
 /// Streaming 0.6B, 1.12 s chunks, int8, the only model of the bench
 /// accurate in French and English that keeps up with real time on the
-/// reference machine (JAR-85). It lives in `<models>/<id>/`.
+/// reference machine. It lives in `<models>/<id>/`.
 pub const STT_MODEL_ID: &str = "nemotron-3.5-asr-streaming-1120ms-int8";
 
 /// Penalty subtracted from the blank's logit at each greedy choice of
@@ -121,7 +121,7 @@ fn pick<'a>(names: &'a [String], part: &str, dir: &Path) -> Result<&'a str, SttE
 /// Settings of a [`StreamingTransducer`](super::StreamingTransducer).
 ///
 /// [`TransducerSettings::NEMOTRON`] holds the values the bench chose for
-/// Jarvis's model (JAR-85); the bench sets each one to compare others.
+/// Jarvis's model; the bench sets each one to compare others.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TransducerSettings {
     /// Threads of ONNX Runtime for this model.
@@ -143,19 +143,19 @@ pub struct TransducerSettings {
     /// (sherpa-onnx's `OnlineStream::Reset`, 2.0.3), so the next sentence
     /// begins without left context; the replay, appended after the audio
     /// still waiting, gives it back, at the price of decoding up to one
-    /// chunk twice. Without it the bench lost words
-    /// at sentence starts (JAR-85). At most 5 s.
+    /// chunk twice. Without it, words are lost at sentence starts
+    /// (`docs/research/stt-bench.md`). At most 5 s.
     pub replay_after_text: Duration,
     /// Audio given again after an end of utterance without text (rule 1),
     /// which can fire just as the next sentence starts; the bench proposes
-    /// 1 s (JAR-85). Each replay is decoded again. At most
+    /// 1 s. Each replay is decoded again. At most
     /// 5 s.
     pub replay_without_text: Duration,
 }
 
 impl TransducerSettings {
-    /// The settings of [`STT_MODEL_ID`] measured by the bench (JAR-85,
-    /// `docs/research/stt-bench.md`) and decided by [ADR-0034], point 1:
+    /// The settings of [`STT_MODEL_ID`] measured by the bench
+    /// (`docs/research/stt-bench.md`) and decided by [ADR-0034], point 1:
     ///
     /// - 2 threads: the recognizer runs on every utterance at rest
     ///   (ADR-0080); the bench gave an RTF of 0.91 with 2 threads under a

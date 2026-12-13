@@ -1,4 +1,4 @@
-//! The update of Jarvis (JAR-36): a check at start and every 6 hours while
+//! The update of Jarvis: a check at start and every 6 hours while
 //! the setting is on, a download in the background reported as
 //! `update.state`, an install that never cuts a turn, a build without a key
 //! that says `unavailable` once, and a signature refused that says `failed`.
@@ -125,7 +125,7 @@ async fn a_signature_refused_is_failed_and_the_next_check_tries_again() {
     assert!(rig.notes.kept.lock().is_empty(), "nothing is kept");
     tokio::time::advance(CHECK_EVERY + Duration::from_secs(1)).await;
     // The notes of the version found are kept on the blocking pool: wait
-    // for `Ready`, never for a count of yields (JAR-312).
+    // for `Ready`, never for a count of yields.
     until_ready(&rig).await;
     assert_eq!(rig.states().last(), Some(&ready("0.1.1")));
 }

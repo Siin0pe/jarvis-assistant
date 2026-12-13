@@ -118,7 +118,7 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Jarvis, stop, Jarvis, stop.",
         "Nouvelle conversation avec Paul, note-le.",
         "On recommence l'exercice ?",
-        // Held until what it erases is decided (JAR-191).
+        // Held until what it erases is decided.
         "Oublie ça.",
         "Start a new conversation about cats.",
         "How do I start over in this game?",
@@ -135,7 +135,7 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Ne réponds plus à ses mails.",
         "Stop answering emails from Paul.",
         "Stop responding to that thread.",
-        // Said on the beta (JAR-297): longer than a command, for the model.
+        // Longer than a command: for the model.
         "Je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes.",
         "Je t'ai dit de stopper et de plus me parler, au revoir.",
     ] {

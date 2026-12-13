@@ -96,7 +96,7 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
         return;
     };
     // Said once per start of the host's watch: the activity shows the
-    // technical name of these (JAR-238).
+    // technical name of these.
     for tool in spec.tools.iter().filter(|tool| tool.label.is_none()) {
         tracing::warn!(plugin_id = %id, tool = %tool.name, "the tool declares no label");
     }
@@ -166,8 +166,8 @@ fn with_restarts<R>(
 }
 
 /// Leaves the plugin stopped after its restarts, and tells the user: said
-/// aloud during a conversation when the answers are, else only shown
-/// (JAR-176). The notice asks whether to restart it, unless the user just
+/// aloud during a conversation when the answers are, else only shown. The
+/// notice asks whether to restart it, unless the user just
 /// did and it failed again within [`CALM`]. Nothing when the user disabled
 /// it meanwhile: a plugin just turned off is not reported as broken.
 fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reason: String) {

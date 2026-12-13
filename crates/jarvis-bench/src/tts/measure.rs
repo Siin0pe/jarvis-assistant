@@ -21,7 +21,7 @@ use super::playback::{Heard, Log, RealTime, SharedLog, Timed};
 use jarvis_voice::clock::Clock;
 
 /// How often a waiting measure checks for the end of an answer, on the
-/// clock it was given (JAR-129).
+/// clock it was given.
 const POLL: Duration = Duration::from_millis(10);
 
 /// What a listener heard of one answer.
@@ -101,9 +101,9 @@ fn warm_up_text(lang: Lang) -> &'static str {
 }
 
 /// Synthesizes one sentence in each of `langs`, as Jarvis warms its voice
-/// before the first answer (JAR-99): the first call of a model pays for
+/// before the first answer: the first call of a model pays for
 /// allocations that no later sentence pays. Returns the time it took, on
-/// `clock`: the system's in the bench, a stepped one in a test (JAR-129).
+/// `clock`: the system's in the bench, a stepped one in a test.
 ///
 /// # Errors
 ///
@@ -124,7 +124,7 @@ pub fn warm_up(
 /// after the other, each as its own turn, and measures it. The speech of
 /// the first `keep_speech_of` answers is kept, to listen to; the others'
 /// is not copied. Every wait and every measure is on `clock`: the system's
-/// in the bench, a stepped one in a test (JAR-129).
+/// in the bench, a stepped one in a test.
 ///
 /// # Errors
 ///
@@ -182,7 +182,7 @@ pub fn speak_all(
 
 /// Waits for `tts.ended` of `turn_id`, the end of answer `answer`, on
 /// `clock`: a stepped clock moves only when the test advances it, so the
-/// wait checks the queue between two short sleeps (JAR-129).
+/// wait checks the queue between two short sleeps.
 fn wait_for_end(
     news: &mpsc::Receiver<Heard>,
     turn_id: &TurnId,

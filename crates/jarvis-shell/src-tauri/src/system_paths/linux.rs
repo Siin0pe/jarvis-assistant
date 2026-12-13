@@ -1,7 +1,7 @@
 //! Linux: the system's configuration, boot files and programs, the
-//! packages' state, root's home, and the user's SSH and GnuPG keys
-//! (decided 2026-12-06, JAR-122). `/bin`, `/sbin` and `/lib` may be links
-//! into `/usr`: the gate resolves them.
+//! packages' state, root's home, and the user's SSH and GnuPG keys.
+//! `/bin`, `/sbin` and `/lib` may be links into `/usr`: the gate
+//! resolves them.
 
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,4 @@
-//! The recette of the whole voice chain on files (JAR-139): Jarvis
+//! The recette of the whole voice chain on files: Jarvis
 //! assembled by the shell, on the real models (echo cancellation, Silero
 //! VAD v6, Nemotron and its endpointer, « Jarvis » found in its transcript
 //! and the call rule (ADR-0080), the orchestrator, the voice), with a fake llama-server that
@@ -16,7 +16,7 @@
 //! ```
 //!
 //! `JARVIS_TEST_VOICE_FR_ID` (optional) picks a French voice of
-//! `models.lock`, on a machine too slow for the default one (JAR-165).
+//! `models.lock`, on a machine too slow for the default one.
 //!
 //! The delays are measured on the room's clocks: the end of a clip is its
 //! last sample captured, a first sound and a cut are the loudspeaker's
@@ -71,7 +71,7 @@ const MISHEARD_PATIENCE: Duration = Duration::from_secs(3);
 async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
     let clips = clips(&path_from("JARVIS_TEST_VOICE_CLIPS"));
     // The last clip of a kind: « Stop, arrête. » rather than a lone
-    // « Stop. », which Pocket TTS says too short (AGENTS.md, JAR-89).
+    // « Stop. », which Pocket TTS says too short (AGENTS.md).
     let pick = |kind: &str| {
         clips
             .iter()
@@ -182,7 +182,7 @@ async fn background_speech_without_the_wake_word_counts_false_wakes() {
         .iter()
         .filter(|(_, event)| {
             // Every wake, also one in a conversation already listening,
-            // which changes no state (JAR-183).
+            // which changes no state.
             matches!(
                 event,
                 Event::ListenWoke {

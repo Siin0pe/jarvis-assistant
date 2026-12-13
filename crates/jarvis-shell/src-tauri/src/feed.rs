@@ -1,4 +1,4 @@
-//! The HUD's event feed (JAR-137): each window that subscribes gets the
+//! The HUD's event feed: each window that subscribes gets the
 //! core's state, then the bus's events, over a channel it opened.
 //!
 //! A `tauri::ipc::Channel`, not Tauri events: Tauri's guide says its event

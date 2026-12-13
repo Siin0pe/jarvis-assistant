@@ -5,7 +5,7 @@
 //! [`LlamaServerManager`] implements the [`ModelServer`](jarvis_protocol::ModelServer)
 //! trait the core depends on. It serves one [`ModelProfile`](jarvis_protocol::ModelProfile)
 //! at a time, on 127.0.0.1 only, with a new random API key at every launch.
-//! [`LlamaClient`] sends it chat requests and streams the answer (JAR-44);
+//! [`LlamaClient`] sends it chat requests and streams the answer;
 //! [`LocalModel`] puts both behind the [`ChatModel`](jarvis_protocol::ChatModel)
 //! trait the agent loop depends on.
 //!

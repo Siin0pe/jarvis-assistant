@@ -23,8 +23,8 @@ pub(crate) fn init() -> Result<()> {
 ///
 /// A bare word that is not a level is refused too: `EnvFilter` reads it as a
 /// target with every level (`debg` turns on `trace` for a target named
-/// `debg`), and the `warn` default is then no longer added, so nothing would
-/// be logged (JAR-286; `crates/jarvis-storage/src/logs/filter.rs`). A target
+/// `debg`) and leaves out the `warn` default, so nothing would be logged
+/// (`crates/jarvis-storage/src/logs/filter.rs`). A target
 /// takes its level explicitly: `jarvis_model=trace`.
 fn filter(directives: &str) -> Result<EnvFilter> {
     // Split as `EnvFilter::builder().parse` does (tracing-subscriber
@@ -46,8 +46,8 @@ mod tests {
 
     #[test]
     fn a_bare_rust_log_word_that_is_not_a_level_is_refused() {
-        // `debg` was read as a target: the `warn` default was dropped and
-        // nothing was logged.
+        // Read as a target, such a word leaves out the `warn` default and
+        // nothing would be logged.
         for directives in ["debg", "infoo", "warn,debg", " debg ", "jarvis_core"] {
             assert!(filter(directives).is_err(), "{directives:?} was accepted");
         }

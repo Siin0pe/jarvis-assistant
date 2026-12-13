@@ -85,8 +85,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &skills, &memories).unwrap();
         // The model's template writes the tools in the system prompt too:
-        // the settings', memory's and plugins' tools count in its budget
-        // (JAR-192, JAR-177, JAR-176).
+        // the settings', memory's and plugins' tools count in its budget.
         let memory = crate::memory_tool::spec();
         let plugins = crate::plugins_tool::spec();
         let tools: usize = crate::settings_tool::specs()
@@ -107,8 +106,8 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
         french.contains("\nYou speak: keep answers brief.\n"),
         "{french}"
     );
-    // Any longer rule on the form stopped the model from calling its tools
-    // (JAR-317): no list of what not to write.
+    // Any longer rule on the form stops the model from calling its tools:
+    // no list of what not to write.
     assert!(!french.contains("Markdown"), "{french}");
     assert!(
         french.contains("Answer in French. Say \"tu\" to the user.\n"),

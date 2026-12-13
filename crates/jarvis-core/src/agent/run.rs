@@ -135,7 +135,7 @@ async fn turn(
     let with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
     // Whether a step's tools ran, and whether an answer that claimed an
-    // action was asked again (`claims::second_try`, JAR-317).
+    // action was asked again (`claims::second_try`).
     let mut acted = false;
     let mut asked_again = false;
     let thinking = request.thinking;
@@ -144,13 +144,13 @@ async fn turn(
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
-        // The turn grows with its tool results (JAR-201).
+        // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
-        // calls may hold arguments cut with it, so none runs (JAR-204).
+        // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
             return say_cut(context.turn.lang, cancel, events).await;
         }
@@ -238,7 +238,7 @@ fn not_run(
     })
 }
 
-/// Says the model's answer was cut by its length limit (JAR-204), in the
+/// Says the model's answer was cut by its length limit, in the
 /// turn's language: the text received stays, and none of the cut answer's
 /// tool calls runs.
 async fn say_cut(
@@ -339,7 +339,7 @@ async fn run_plan(
                 refused_result(&call.id, reason)
             }
             // Never run a call the gate did not see, and let the turn show
-            // why (JAR-216).
+            // why.
             None => {
                 emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
                 refused_result(&call.id, "the call was not reviewed")

@@ -1,5 +1,5 @@
 //! An answer that says it acts and calls no tool is asked again once, with a
-//! short thinking (JAR-317): only before any tool ran, and only without the
+//! short thinking: only before any tool ran, and only without the
 //! user's thinking mode.
 
 #![expect(

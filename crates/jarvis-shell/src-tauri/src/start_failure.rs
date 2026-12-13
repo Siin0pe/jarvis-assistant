@@ -23,7 +23,7 @@ pub const TITLE: &str = "Jarvis n'a pas pu démarrer";
 /// What the box says: what the user can do, then the error itself.
 ///
 /// The log has the message alone, which names a TOML file's line and column
-/// but never its text (JAR-217); the box, which the user alone reads, also
+/// but never its text; the box, which the user alone reads, also
 /// gets the whole `toml` error so they can fix the faulty line.
 #[must_use]
 pub fn message(error: &anyhow::Error) -> String {

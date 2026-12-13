@@ -41,7 +41,7 @@ pub(crate) fn read_within(root: &Path, dir: &Path) -> Result<Vec<SkillDoc>> {
             continue;
         }
         // A name Jarvis cannot read is an error, never a skill left out: the
-        // plugin would run with only part of its skills (JAR-245).
+        // plugin would run with only part of its skills.
         let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) else {
             return Err(StorageError::Io {
                 path,

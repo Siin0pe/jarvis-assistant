@@ -114,7 +114,7 @@ impl Bindings {
     /// Refuses `text` for `action` when it would cost the stop shortcut its
     /// keys: another shortcut taking the keys the stop is set to, or the stop
     /// taking those another is set to, registered or not. At the next start
-    /// the earlier shortcut gets them and the stop is lost (JAR-214).
+    /// the earlier shortcut gets them and the stop is lost.
     ///
     /// # Errors
     ///

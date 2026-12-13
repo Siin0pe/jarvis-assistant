@@ -51,12 +51,12 @@ pub struct Model {
     /// The files to download. An archive is the model's only file.
     pub files: Vec<ModelFile>,
     /// The voice of speech synthesis this model is, if Jarvis speaks with
-    /// it (`[models.voice]`, JAR-99). A model a bench only measures has
+    /// it (`[models.voice]`). A model a bench only measures has
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<Voice>,
     /// What this model is for in Jarvis, when the application installs it
-    /// itself, at first start or when its SHA-256 changes (`app`, JAR-37):
+    /// itself, at first start or when its SHA-256 changes (`app`):
     /// `listening`, `voice` (with a `[models.voice]` table), `language` or
     /// `vision`. A model only the benches or a choice in the settings use
     /// has none.
@@ -143,7 +143,7 @@ impl Manifest {
             .ok_or_else(|| ModelsError::UnknownModel(id.to_owned()))
     }
 
-    /// The models the application installs itself (an `app` part, JAR-37),
+    /// The models the application installs itself (an `app` part),
     /// in the manifest's order.
     pub fn needed(&self) -> impl Iterator<Item = (&Model, ModelPart)> {
         self.models
@@ -151,7 +151,7 @@ impl Manifest {
             .filter_map(|model| model.app.map(|part| (model, part)))
     }
 
-    /// The models that are voices (a `[models.voice]` table, JAR-99), with
+    /// The models that are voices (a `[models.voice]` table), with
     /// their voice, in the manifest's order.
     pub fn voices(&self) -> impl Iterator<Item = (&Model, &Voice)> {
         self.models
@@ -424,7 +424,7 @@ mod tests {
             .collect();
         assert_eq!(voices, [("silero-vad-v5", Lang::En, 3)]);
         assert_eq!(manifest_with(&sha, &sha).unwrap().voices().count(), 0);
-        // The settings show the name: a blank one is refused (JAR-171).
+        // The settings show the name: a blank one is refused.
         let blank = format!(
             "{sha}\n[models.voice]\nname = \" \"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"
         );
@@ -435,7 +435,7 @@ mod tests {
     fn the_bundled_manifest_lists_pocket_first_then_vits() {
         // ADR-0042: Pocket TTS speaks French (estelle) and English
         // (azelma), each language's default; Coqui VITS CSS10 stays in the
-        // catalog, a French voice to choose (JAR-128).
+        // catalog, a French voice to choose.
         let manifest = Manifest::bundled().unwrap();
         let voices: Vec<_> = manifest
             .voices()

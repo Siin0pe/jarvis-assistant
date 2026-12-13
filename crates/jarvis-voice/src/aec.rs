@@ -1,4 +1,4 @@
-//! Echo cancellation: Jarvis does not hear itself (spec §6.1, JAR-103).
+//! Echo cancellation: Jarvis does not hear itself (spec §6.1).
 //!
 //! ```text
 //! Speaker ──► EchoTap ──► loudspeaker

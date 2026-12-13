@@ -1,4 +1,4 @@
-//! The history changed (JAR-157, EF-15): `history.resume` continues a past
+//! The history changed (EF-15): `history.resume` continues a past
 //! conversation, the next turn reading its turns; `history.delete` removes
 //! one and its turns from the store, the open one closed first, and never
 //! lets a write still under way record it again.

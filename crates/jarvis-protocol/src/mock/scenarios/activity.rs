@@ -1,4 +1,4 @@
-//! The full screen's board (`01-plein-ecran.png`, JAR-144): a turn whose
+//! The full screen's board (`01-plein-ecran.png`): a turn whose
 //! steps fill the Activity panel. Three read-only steps run at once, one of
 //! them fails; then a command waits for the user's « oui » on its card, runs
 //! and reports its progress, and Jarvis answers.

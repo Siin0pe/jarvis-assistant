@@ -1,7 +1,7 @@
 //! The global shortcuts: by default Ctrl+Space wakes Jarvis (EF-01),
 //! Ctrl+Shift+P pauses the conversation (EF-26), Ctrl+Shift+S ends it
-//! (EF-27), with the application in the background (JAR-108). Their keys
-//! are settings, changed while Jarvis runs (JAR-109).
+//! (EF-27), with the application in the background. Their keys
+//! are settings, changed while Jarvis runs.
 //!
 //! The shell decides nothing about listening (ADR-0005): a press sends its
 //! `listen.*` command to the core, which owns every listening state.
@@ -52,7 +52,7 @@ enum Asker {
 
 /// The global shortcuts while Jarvis runs: registered at start from the
 /// settings, and given new keys by `shortcut.set`. The application keeps it
-/// in Tauri's state, for the HUD's commands (JAR-17).
+/// in Tauri's state, for the HUD's commands.
 pub struct ShortcutService {
     bindings: Mutex<Bindings>,
     store: Arc<dyn SettingsStore>,
@@ -196,7 +196,7 @@ impl ShortcutService {
             Ok(change) => change,
             Err(error) => {
                 // The code only: the keys may come from what the model read,
-                // and the outcome gives them back to the user (JAR-231).
+                // and the outcome gives them back to the user.
                 tracing::info!(
                     action = action.as_str(),
                     code = error.code(),
@@ -236,9 +236,9 @@ impl ShortcutService {
     }
 }
 
-/// The model's `settings.set` changes the keys as `shortcut.set` does
-/// (JAR-192), but never gives another shortcut the stop shortcut's keys,
-/// even while they are off (JAR-214).
+/// The model's `settings.set` changes the keys as `shortcut.set` does,
+/// but never gives another shortcut the stop shortcut's keys, even while
+/// they are off.
 #[async_trait]
 impl ShortcutKeys for ShortcutService {
     async fn set_keys(

@@ -1,4 +1,4 @@
-//! The installation of the models Jarvis needs (spec §6.6, §6.8; JAR-37):
+//! The installation of the models Jarvis needs (spec §6.6, §6.8):
 //! at start, what is missing is downloaded through the [`ModelStore`], one
 //! model at a time, and `models.state` tells the HUD's first start screen
 //! where it stands. `models.pause` stops the download at once, keeping the
@@ -7,12 +7,12 @@
 //! never downloaded again, an update of Jarvis included: the store proves
 //! it without hashing the file.
 //!
-//! A failed model is not tried again by itself (JAR-82): the others go on,
+//! A failed model is not tried again by itself: the others go on,
 //! and the run ends `failed` until the user asks again.
 //!
 //! When the language model, or its vision projector, goes from downloading
 //! to ready, the installer tells a [`ModelReady`] hook, which starts the
-//! model server again on the profile that names it (JAR-253, ADR-0071).
+//! model server again on the profile that names it (ADR-0071).
 
 use std::sync::{Arc, OnceLock};
 
@@ -73,7 +73,7 @@ impl ModelInstaller {
     }
 
     /// Tells `hook` each time a language model or a vision projector goes
-    /// from downloading to ready (JAR-253). One hook: a second call is
+    /// from downloading to ready. One hook: a second call is
     /// ignored.
     pub fn on_ready(&self, hook: Arc<dyn ModelReady>) {
         if self.shared.ready.set(hook).is_err() {
@@ -81,7 +81,7 @@ impl ModelInstaller {
         }
     }
 
-    /// Tells `hook` when the last listening model becomes ready (JAR-91).
+    /// Tells `hook` when the last listening model becomes ready.
     /// One hook: a second call is ignored.
     pub fn on_listening_ready(&self, hook: Arc<dyn ListeningReady>) {
         if self.shared.listening.set(hook).is_err() {
@@ -98,7 +98,7 @@ impl ModelInstaller {
 
     /// Reads what is installed again, then downloads what is missing: the
     /// models wanted changed (the journey's model step was left, or the
-    /// profile changed, JAR-261). Waits for a run under way to end first.
+    /// profile changed). Waits for a run under way to end first.
     pub async fn recheck(&self) {
         {
             let mut run = self.run.lock().await;

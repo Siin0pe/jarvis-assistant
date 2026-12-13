@@ -1,5 +1,5 @@
 //! `config.toml` and `permissions.toml` read from disk: what is refused, and
-//! what a missing or unreadable file gives (JAR-212).
+//! what a missing or unreadable file gives.
 
 use std::fs;
 
@@ -22,7 +22,7 @@ fn invalid_toml_names_the_file_it_could_not_read() {
 fn a_toml_error_names_its_line_without_the_text_of_the_line() {
     // The log writes the error's `Display`, and a `permissions.toml` line can
     // hold a path or an address: the message gives the file, the kind of
-    // error and the line and column, never the text of the line (JAR-217).
+    // error and the line and column, never the text of the line.
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     let secret = "/home/alice/.ssh/id_rsa";

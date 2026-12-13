@@ -1,4 +1,4 @@
-//! `status` and `notice.dismiss` (JAR-138): each field read from the part
+//! `status` and `notice.dismiss`: each field read from the part
 //! that owns it, the states only events carry kept by the bus as it
 //! publishes them, and a notice closed for every client.
 
@@ -168,7 +168,7 @@ async fn status_carries_the_settings_and_the_shortcuts_for_a_fresh_client() {
     );
 
     // The settings in use, recorded or changed since the start: the HUD reads
-    // them instead of its own defaults (JAR-233).
+    // them instead of its own defaults.
     assert_eq!(board.status().settings, s.orchestrator.settings());
 
     // The shell publishes the shortcuts during its setup, before the page

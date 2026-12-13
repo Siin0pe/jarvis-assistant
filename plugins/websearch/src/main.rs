@@ -1,4 +1,4 @@
-//! `jarvis-websearch`, the web search plugin's MCP server (JAR-24).
+//! `jarvis-websearch`, the web search plugin's MCP server.
 //!
 //! It speaks MCP over stdio, as the plugin host starts it. The two tools are
 //! described in [`jarvis_websearch`]. `--search-url` points the search at

@@ -1,5 +1,5 @@
-//! `memory.list`'s scripted answer: the mockup's « Écoute et mémoire » rows
-//! (JAR-153), a page against a larger total.
+//! `memory.list`'s scripted answer: the mockup's « Écoute et mémoire » rows,
+//! a page against a larger total.
 
 use crate::command::CommandOutcome;
 use crate::ids::MemoryId;

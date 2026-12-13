@@ -1,14 +1,13 @@
-//! The voice chain prototype (JAR-87, questions 4 and 5 of JAR-42): the
-//! listening chain at rest and the voice stop, on a machine without a
-//! sound device.
+//! The voice chain prototype: the listening chain at rest and the voice
+//! stop, on a machine without a sound device.
 //!
 //! - [`microphone`]: a recording played in a loop at a sound card's pace,
 //!   behind [`jarvis_voice::AudioBackend`].
 //! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
 //!   word.
-//! - [`openwakeword`]: Jarvis's wake word, openWakeWord (JAR-94).
+//! - [`openwakeword`]: Jarvis's wake word, openWakeWord.
 //! - [`takes`]: the wake word on held-out takes of one speaker, with or
-//!   without the personal verifier (JAR-130).
+//!   without the personal verifier.
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).
 //! - [`device`]: a loudspeaker rendered at a sound card's pace, which notes
@@ -118,7 +117,7 @@ struct IdleArgs {
     /// `jarvis-wakeword/`: Jarvis's openWakeWord instead of the spotter.
     #[arg(long)]
     wake_models: Option<PathBuf>,
-    /// A folder holding the user's `jarvis-verifier.onnx` (JAR-130): it
+    /// A folder holding the user's `jarvis-verifier.onnx`: it
     /// judges after the classifier of `--wake-models`, as in the app.
     #[arg(long, requires = "wake_models")]
     wake_verifier: Option<PathBuf>,
@@ -202,7 +201,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         channels: 1,
     };
     // One system clock for the microphone's pace and the measure: the
-    // bench measures a real machine (JAR-129).
+    // bench measures a real machine.
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
     let microphone = PacedMicrophone::new(
         to_rate(&recording, args.mic_rate),

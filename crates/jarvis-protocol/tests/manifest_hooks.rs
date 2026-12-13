@@ -1,5 +1,4 @@
-//! A turn hook in `jarvis-plugin.toml` is refused until something calls it
-//! (JAR-207).
+//! A turn hook in `jarvis-plugin.toml` is refused until something calls it.
 
 use jarvis_protocol::{ManifestError, PluginManifest};
 

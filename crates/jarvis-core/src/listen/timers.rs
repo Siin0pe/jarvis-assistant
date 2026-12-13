@@ -1,5 +1,5 @@
 //! The controller's listening timers: arming them, replacing them and acting
-//! when one falls due (JAR-107, JAR-224). The state they hold is the
+//! when one falls due. The state they hold is the
 //! `schedule` module's.
 
 use std::sync::Weak;
@@ -60,7 +60,7 @@ impl ListenController {
                 // stop or rearm comes between them. An exchange that takes
                 // it first cancels this timer, so the pause sees it and
                 // stops; one that comes later waits for the pause to be
-                // applied and finds the conversation paused (JAR-224).
+                // applied and finds the conversation paused.
                 let _order = self.order.lock().await;
                 // Read under `timers`, where a timer is replaced and its
                 // token cancelled.

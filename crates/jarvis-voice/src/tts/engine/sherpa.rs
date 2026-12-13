@@ -1,4 +1,4 @@
-//! sherpa-onnx's offline TTS as the voice loader. Only VITS voices so far:
+//! sherpa-onnx's offline TTS as the voice loader. Only VITS voices:
 //! they read characters, or phonemes from a lexicon, never through a GPL
 //! phonemizer (ADR-0032).
 

@@ -15,14 +15,14 @@ use crate::traits::StoreError;
 /// system prompt is bounded whatever the script (§6.2's 2,000 tokens).
 ///
 /// The call rule's longest request when « Jarvis » opens the sentence
-/// (JAR-10; 400 characters, JAR-95), about 380 characters of French; a
+/// (400 characters), about 380 characters of French; a
 /// longer typed text (a pasted document) is not a request to recall.
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 
 /// What a memory item records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "snake_case")]
-// Its name as serialized, read from the serde attributes (JAR-312).
+// Its name as serialized, read from the serde attributes.
 #[wire_name(get = "as_str", from = "from_name")]
 #[ts(export)]
 pub enum MemoryKind {

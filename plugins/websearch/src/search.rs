@@ -1,4 +1,4 @@
-//! `websearch.search`: the `DuckDuckGo` HTML page and its results (JAR-24).
+//! `websearch.search`: the `DuckDuckGo` HTML page and its results.
 
 use std::collections::HashSet;
 

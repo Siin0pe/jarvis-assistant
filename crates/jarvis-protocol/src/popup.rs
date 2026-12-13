@@ -1,4 +1,4 @@
-//! The popup surfaces of the plugins (JAR-169, ADR-0067): what a plugin may
+//! The popup surfaces of the plugins (ADR-0067): what a plugin may
 //! ask the HUD to show beside the orb, as typed data and nothing else.
 //!
 //! A plugin declares `[[front.popups]]` with an `id` and a `surface` from the

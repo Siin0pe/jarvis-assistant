@@ -175,11 +175,10 @@ fn two_missed(folder: &std::path::Path) -> u64 {
     .expect("after the epoch")
 }
 
-/// The CI failure of JAR-259: the test read `reminders.json` in a loop while
-/// the scheduler saved, a read open at the rename made the save fail on
-/// Windows, and the scheduler, which saves only after a change, never wrote
-/// the rung reminders. A reader holding the file through the whole ring
-/// makes the race certain.
+/// A read open at the rename must not make the save fail on Windows: the
+/// scheduler saves only after a change, so a failed save would leave the
+/// rung reminders unwritten. A reader holding the file through the whole
+/// ring makes the race certain.
 #[tokio::test]
 async fn reminders_rung_while_a_reader_holds_the_file_are_saved() {
     let folder = tempfile::tempdir().expect("a folder");

@@ -1,6 +1,6 @@
 //! The global shortcuts as the shell reports them when the session cannot
-//! have any (JAR-152): a Wayland session or no X server
-//! (`jarvis-shell`'s `shortcuts/linux.rs`, JAR-108), so each one is
+//! have any: a Wayland session or no X server
+//! (`jarvis-shell`'s `shortcuts/linux.rs`), so each one is
 //! `unavailable`.
 
 use crate::event::{Event, EventEnvelope};

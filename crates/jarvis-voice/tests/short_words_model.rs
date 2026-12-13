@@ -1,6 +1,5 @@
 //! Short words said alone, « oui », « non », « stop », recovered on
-//! Nemotron when the stream gives them no text, and short noises ignored
-//! (JAR-98).
+//! Nemotron when the stream gives them no text, and short noises ignored.
 //!
 //! Ignored by default, as `stt_model.rs`: the model is too large for CI. They
 //! run on the bench machine with the model of `models.lock` and a folder of

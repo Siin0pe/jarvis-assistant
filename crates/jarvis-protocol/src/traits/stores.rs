@@ -6,7 +6,7 @@ use crate::history::{HistoryPage, HistoryQuery, SessionHead};
 use crate::ids::{ModelProfileId, PluginId, SessionId};
 use crate::turn::{Session, Turn};
 
-/// Where the core's `ProfileManager` (JAR-43) records each profile switch
+/// Where the core's `ProfileManager` records each profile switch
 /// (`activeProfile` in `config.toml`, §6.6). Implemented by
 /// `jarvis-storage`. The profiles themselves are read once at start, with
 /// the rest of `config.toml`, and given to the `ProfileManager` as
@@ -21,7 +21,7 @@ pub trait ProfileStore: Send + Sync {
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
 
-    /// Records the GGUF file the user brought (`profile.add`, JAR-265) under
+    /// Records the GGUF file the user brought (`profile.add`) under
     /// `customModel`, keeping the rest of the file. The file is read where
     /// it is; only its path is recorded.
     ///
@@ -48,15 +48,15 @@ pub trait SettingsStore: Send + Sync {
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError>;
 
-    /// Records the keys of the global shortcut `action` (`shortcut.set`,
-    /// JAR-109), keeping the rest of the file.
+    /// Records the keys of the global shortcut `action` (`shortcut.set`),
+    /// keeping the rest of the file.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_shortcut(&self, action: crate::ShortcutAction, keys: &str) -> Result<(), StoreError>;
 
-    /// Records the settings a `settings.update` changed (JAR-149): each key
+    /// Records the settings a `settings.update` changed: each key
     /// whose value differs from what the file holds, and nothing else,
     /// keeping the rest of the file. Neither `revision`, counted while
     /// Jarvis runs, nor `shortcuts`, recorded by
@@ -67,7 +67,7 @@ pub trait SettingsStore: Send + Sync {
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_settings(&self, settings: &crate::CoreSettings) -> Result<(), StoreError>;
 
-    /// Records the theme (`theme.select`, JAR-149), keeping the rest of the
+    /// Records the theme (`theme.select`), keeping the rest of the
     /// file.
     ///
     /// # Errors
@@ -76,7 +76,7 @@ pub trait SettingsStore: Send + Sync {
     fn save_theme(&self, theme: &crate::Theme) -> Result<(), StoreError>;
 
     /// Records that the user answered whether Jarvis starts with the
-    /// computer (`autostart.set`, JAR-189), keeping the rest of the file.
+    /// computer (`autostart.set`), keeping the rest of the file.
     /// Only that they answered: whether it does is read from the system.
     ///
     /// # Errors
@@ -85,7 +85,7 @@ pub trait SettingsStore: Send + Sync {
     fn save_autostart_asked(&self) -> Result<(), StoreError>;
 
     /// Records where the first-launch journey stands, under the one key
-    /// `onboarding` (JAR-261, ADR-0072), keeping the rest of the file.
+    /// `onboarding` (ADR-0072), keeping the rest of the file.
     ///
     /// # Errors
     ///
@@ -93,7 +93,7 @@ pub trait SettingsStore: Send + Sync {
     fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError>;
 }
 
-/// Where the core's `PermissionGate` (JAR-8) records the permission
+/// Where the core's `PermissionGate` records the permission
 /// settings (`permissions.toml`, §6.6) when they change: an "always allow"
 /// answer or `permission.update`. Implemented by `jarvis-storage`; the
 /// settings themselves are read once at start and given to the gate.
@@ -108,10 +108,9 @@ pub trait PermissionStore: Send + Sync {
     fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
 }
 
-/// Where the core's `PluginHost` (JAR-7) records which plugins the user
+/// Where the core's `PluginHost` records which plugins the user
 /// turned on or off (`plugin.enable`, `plugin.disable`), so the next start
-/// keeps the choice. Implemented by `jarvis-storage` in `config.toml`
-/// (JAR-175).
+/// keeps the choice. Implemented by `jarvis-storage` in `config.toml`.
 ///
 /// Small, blocking file I/O: an async caller runs it on a blocking thread.
 pub trait PluginStore: Send + Sync {
@@ -123,7 +122,7 @@ pub trait PluginStore: Send + Sync {
     fn save_enabled(&self, plugin_id: &PluginId, enabled: bool) -> Result<(), StoreError>;
 }
 
-/// Where the core's `SessionManager` (JAR-9) keeps the conversations
+/// Where the core's `SessionManager` keeps the conversations
 /// (`jarvis.db`, ADR-0012), reads them back for `history.list`,
 /// `history.get` and `history.resume`, and deletes them for
 /// `history.delete` (EF-15). Implemented by `jarvis-storage`.

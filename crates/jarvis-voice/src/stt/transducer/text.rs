@@ -6,7 +6,7 @@ use jarvis_protocol::Lang;
 /// Removes the model's tags (`<fr-FR>`, `<unk>`) and extra spaces, and
 /// returns the language of the last language tag, French or English.
 /// Nemotron can write such a tag; its sherpa-onnx 2.0.3 export measured by
-/// the bench wrote none (JAR-85).
+/// the bench wrote none.
 pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
     let mut text = OneLine::with_capacity(raw.len());
     let mut lang = None;

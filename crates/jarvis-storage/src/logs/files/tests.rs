@@ -6,9 +6,7 @@ use crate::logs::test_support::lines;
 /// A program that keeps a rotated file open for a moment, as an
 /// antivirus scanning it does, makes a rename fail now and then: every
 /// line is written, the last one in the current file, and the files
-/// stay within the count. `file-rotate` lost track of its files on such
-/// a failure and panicked in the writer thread, after which no line was
-/// written.
+/// stay within the count.
 #[cfg(windows)]
 #[test]
 fn a_rotated_file_held_open_by_another_program_stops_nothing() {
@@ -47,7 +45,7 @@ fn a_rotated_file_held_open_by_another_program_stops_nothing() {
     // Straight into the rotating file, one write per line as the writer
     // thread does. Not through the logger: closing it waits about 1.1 s
     // for its thread, and under load this test writes for longer, so
-    // the files were read while lines were still being written.
+    // the files would be read while lines are still being written.
     let mut file = open(&files).unwrap();
     for line in 0..1000 {
         let text = format!(
@@ -80,10 +78,9 @@ fn a_rotated_file_held_open_by_another_program_stops_nothing() {
 
 /// A rotated file deleted while Jarvis runs (by the user, or by a second
 /// Jarvis sharing the folder) changes nothing: the next rotations go on
-/// and every later line is written. `file-rotate` listed its files once
-/// and panicked in the writer thread on the next rotation
-/// (`assertion failed: old_path.exists()`), after which no line was
-/// written.
+/// and every later line is written. A rotation that lists its files only
+/// once would panic in the writer thread on the next rotation, and no line
+/// would be written after it.
 #[test]
 fn a_rotated_file_deleted_between_two_rotations_stops_nothing() {
     use std::io::Write;

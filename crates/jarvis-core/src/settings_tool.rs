@@ -1,4 +1,4 @@
-//! The core tools `settings.get` and `settings.set` (JAR-192): the model
+//! The core tools `settings.get` and `settings.set`: the model
 //! reads Jarvis's own settings and changes one at a time. The agent loop
 //! offers and runs them, the permission gate asks for the sensitive ones,
 //! the orchestrator answers them: all read the tools' contract here.
@@ -263,7 +263,7 @@ impl SettingsLink {
 }
 
 /// The value in use of what each `settings.set` of `calls` would change,
-/// for the card (JAR-214). A call that changes nothing the model may change,
+/// for the card. A call that changes nothing the model may change,
 /// and a link nothing answers, give none.
 pub(crate) fn current_values(
     link: &SettingsLink,
@@ -316,7 +316,7 @@ pub(crate) async fn run(
 pub trait ShortcutKeys: Send + Sync {
     /// Gives `action` the keys `keys`, once the system accepts them. The
     /// model asks: the stop shortcut's keys, registered or not, are never
-    /// given to another shortcut (JAR-214).
+    /// given to another shortcut.
     ///
     /// # Errors
     ///

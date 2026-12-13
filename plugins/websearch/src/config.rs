@@ -1,4 +1,4 @@
-//! What the plugin reaches and how much it reads (JAR-24).
+//! What the plugin reaches and how much it reads.
 
 use std::time::Duration;
 
@@ -14,30 +14,30 @@ pub(crate) const SEARCH_ENDPOINT: &str = "https://html.duckduckgo.com/html/";
 pub(crate) const BROWSER_SEARCH_ENDPOINT: &str = "https://duckduckgo.com/";
 
 /// The browser the HTML endpoint accepts (a client it does not take for a
-/// browser is answered with its anomaly challenge). The version is the one
-/// the search comparison of 2026-12-08 used; a stale one is still a browser.
+/// browser is answered with its anomaly challenge). A stale version is
+/// still a browser.
 pub(crate) const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 /// The 30 s a tool gets (spec §6.2): the whole request, body included.
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The most a page may weigh before it is cut (proposed, JAR-24): about 70
+/// The most a page may weigh before it is cut (proposed): about 70
 /// times the median HTML document of the HTTP Archive, so only a runaway or
 /// an embedded-data page reaches it.
 pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 
-/// The most cleaned text one page gives (proposed, JAR-24): the whole
-/// 32,768-token context at the core's one token per three bytes (JAR-201);
+/// The most cleaned text one page gives (proposed): the whole
+/// 32,768-token context at the core's one token per three bytes;
 /// the core cuts a tool result to half of it, so a longer text would only be
 /// cut there.
 pub const MAX_TEXT_BYTES: usize = 96 * 1024;
 
-/// The longest query the tool takes (JAR-24): the call rule's longest
-/// request, 400 characters (JAR-95).
+/// The longest query the tool takes: the call rule's longest
+/// request, 400 characters.
 pub const MAX_QUERY_CHARS: usize = 400;
 
 /// How many results a search returns: the first page `DuckDuckGo`'s HTML
-/// endpoint gives (proposed, JAR-24), as `ddgs` asks for.
+/// endpoint gives (proposed), as `ddgs` asks for.
 pub(crate) const MAX_RESULTS: usize = 10;
 
 /// How many redirects a page may follow, `reqwest`'s default.

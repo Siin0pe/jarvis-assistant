@@ -1,6 +1,6 @@
 //! [`HistoryStore`]: the conversations in `jarvis.db`, behind the
-//! protocol's [`SessionStore`] port, for the core's `SessionManager`
-//! (JAR-9): each turn recorded as it ends, and the history read back for
+//! protocol's [`SessionStore`] port, for the core's `SessionManager`:
+//! each turn recorded as it ends, and the history read back for
 //! `history.list` and `history.get`, and deleted for `history.delete`
 //! (EF-15).
 

@@ -140,7 +140,7 @@ fn a_split_model_is_loaded_from_its_first_part() {
 fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
     // The names, the download bytes (model and vision projector), the
     // video memory at 32k with vision and what it does best come from
-    // the research note of JAR-253; the sizes from `models.lock`.
+    // the catalogue's research note (ADR-0071); the sizes from `models.lock`.
     let manifest = Manifest::bundled().unwrap();
     let models = models(&manifest);
 

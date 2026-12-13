@@ -1,5 +1,5 @@
 //! `websearch.read`: fetch a page, clean it to its article text and name the
-//! address it came from (JAR-24).
+//! address it came from.
 
 use dom_smoothie::{Config as ReadabilityConfig, Readability, TextMode};
 use mime::Mime;

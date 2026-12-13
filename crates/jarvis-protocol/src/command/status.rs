@@ -41,27 +41,26 @@ pub struct CoreStatus {
     /// Voice chain state; `None` until the voice reported one, while it
     /// starts.
     pub voice: Option<VoiceHealth>,
-    /// Where the update stands; `None` until an update service reports
-    /// (JAR-36): no check has run.
+    /// Where the update stands; `None` until an update service reports:
+    /// no check has run.
     pub update: Option<UpdateState>,
-    /// Where the first-launch journey stands (`onboarding.state`, JAR-261);
+    /// Where the first-launch journey stands (`onboarding.state`);
     /// `None` until the core has read where it was left.
     pub onboarding: Option<crate::OnboardingState>,
-    /// The version of Jarvis that runs, `x.y.z` (JAR-159): the updater's
+    /// The version of Jarvis that runs, `x.y.z`: the updater's
     /// `current_version`, so the HUD shows it without asking Tauri.
     pub version: String,
     /// Notices shown and not yet dismissed.
     pub notices: Vec<Notice>,
     /// Jarvis's voice plays (`speech.state`).
     pub speaking: bool,
-    /// The installation of the models (`models.state`, JAR-37); `None`
+    /// The installation of the models (`models.state`); `None`
     /// until it has read what is installed.
     pub models: Option<ModelInstall>,
     /// The settings in use, so a HUD that starts reads the recorded
-    /// language, telemetry and keys at once instead of its own defaults
-    /// (JAR-233).
+    /// language, telemetry and keys at once instead of its own defaults.
     pub settings: CoreSettings,
     /// Each global shortcut and whether it works (`shortcuts.state`), kept
-    /// by the bus; empty until the shell published one (JAR-233).
+    /// by the bus; empty until the shell published one.
     pub shortcuts: Vec<ShortcutStatus>,
 }

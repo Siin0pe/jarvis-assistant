@@ -14,7 +14,7 @@ use serde_json::json;
 
 #[test]
 fn the_voices_and_their_test_keep_the_huds_shapes() {
-    // JAR-171: the settings' voice list and « Tester la voix ».
+    // The settings' voice list and « Tester la voix ».
     let test: Command =
         serde_json::from_value(json!({ "type": "voice.test", "lang": "en" })).unwrap();
     assert_eq!(test, Command::VoiceTest { lang: Lang::En });

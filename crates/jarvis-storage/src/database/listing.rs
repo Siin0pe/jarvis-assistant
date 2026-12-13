@@ -1,5 +1,5 @@
 //! Listing the history (`history.list`, EF-15): one page of past sessions,
-//! searched by their preview, paged by key (JAR-69).
+//! searched by their preview, paged by key.
 
 use jarvis_protocol::{HistoryCursor, HistoryPage, HistoryQuery, SessionId, SessionSummary};
 use rusqlite::params;
@@ -21,7 +21,7 @@ impl Database {
         let limit = filter.limit.get();
         // Keyset paging on (updated_at_ms DESC, id ASC), the listing order:
         // the pair is unique, so a session sharing the last one's
-        // millisecond is neither skipped nor listed twice (JAR-69).
+        // millisecond is neither skipped nor listed twice.
         let (after_ms, after_id) = match filter.after {
             Some(cursor) => (
                 Some(to_sql(cursor.updated_at_ms)?),

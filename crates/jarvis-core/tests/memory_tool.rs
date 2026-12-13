@@ -1,4 +1,4 @@
-//! The model's `memory.remember` (JAR-177, EF-29), over the real agent loop,
+//! The model's `memory.remember` (EF-29), over the real agent loop,
 //! permission gate and orchestrator: a preference kept with its kind and
 //! told in a notice, an over-long text refused, a preference after text from
 //! outside asked on a card, and the preference recalled by the next turn.

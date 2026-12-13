@@ -12,7 +12,7 @@
 //! The playback channel holds one sentence: synthesis stays one sentence
 //! ahead, never the whole answer.
 //!
-//! Stopping (JAR-101): each turn gets its own child of the speaker's
+//! Stopping: each turn gets its own child of the speaker's
 //! [`CancellationToken`], carried by its sentences and their audio.
 //! [`Speaker::stop`] cancels the tokens of every turn the queue knows, at
 //! once, from the caller's thread: the output checks the token at least
@@ -44,14 +44,14 @@ use sentences::{Sentence, ShortSentences};
 
 /// Settings of the [`Speaker`].
 ///
-/// The default is the value the speech synthesis bench chose (JAR-86,
-/// ADR-0032): a short sentence is spoken at once.
+/// The default is the value the speech synthesis bench chose
+/// (ADR-0032): a short sentence is spoken at once.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeakerSettings {
     /// A sentence shorter than this, in characters, waits for the next one
     /// of its turn and is spoken with it, so speech does not sound choppy.
     /// The turn's last sentence is spoken however short. 0 by default:
-    /// joining short sentences cost 500 to 700 ms of first sound (ADR-0032).
+    /// joining short sentences costs 500 to 700 ms of first sound (ADR-0032).
     pub min_sentence_chars: usize,
 }
 
@@ -77,7 +77,7 @@ pub enum SpeakerError {
 /// was handed to the output and [`end_turn`](Self::end_turn) is called, when
 /// another turn starts speaking, or when [`stop`](Self::stop) cut it. A
 /// sentence held because it is short waits for `end_turn`: the voice link
-/// calls it when the core has sent the turn's last sentence (JAR-16).
+/// calls it when the core has sent the turn's last sentence.
 ///
 /// Dropping the speaker stops the sound within 10 ms of audio and drops the
 /// sentences not yet synthesized, without waiting: its threads end by
@@ -96,11 +96,11 @@ pub struct Speaker {
 #[derive(Debug)]
 struct Queue {
     /// `None` only while dropping: closing it ends the synthesis thread.
-    /// Unbounded so far: the core hands a turn's sentences here as the model
+    /// Unbounded: the core hands a turn's sentences here as the model
     /// streams them, and a full queue must never make its async thread wait
     /// on a synthesis that lasts as long as a sentence. It never blocks and
     /// never drops. ADR-0029's exception covers the voice events, not this
-    /// queue: bounding it is proposed in JAR-280.
+    /// queue.
     commands: Option<Sender<ToSynthesis>>,
     /// Wakes the playback thread at a stop. `None` only while dropping:
     /// the playback thread ends once every sender is gone.
@@ -111,7 +111,7 @@ struct Queue {
     /// The parent of the tokens of the turns started since the last stop,
     /// which cancels it and starts another: a turn that already left
     /// `turns` may still be playing its last sentences, and a stop cuts it
-    /// too (JAR-111: the core ends its turn, then the user speaks over it).
+    /// too (the core ends its turn, then the user speaks over it).
     generation: CancellationToken,
 }
 
@@ -135,7 +135,7 @@ impl Speaker {
         let playback = std::thread::Builder::new()
             .name("jarvis-tts-playback".to_owned())
             .spawn(move || {
-                // Registered before it may sleep on the clock (JAR-129).
+                // Registered before it may sleep on the clock.
                 let _worker = playback_clock.register_worker();
                 raise_voice_thread(&SystemPriority);
                 play(output, &from_synthesis, events);
@@ -265,7 +265,7 @@ impl Queue {
 }
 
 /// Never waits: a speaker dropped by an async task would hold its thread
-/// until the synthesis under way ends (JAR-121). A panic in a thread left
+/// until the synthesis under way ends. A panic in a thread left
 /// behind reaches the panic hook of the logs.
 impl Drop for Speaker {
     fn drop(&mut self) {
@@ -303,7 +303,7 @@ fn synthesize(
         if sentence.stop.is_cancelled() {
             return true;
         }
-        // Each part plays as soon as it is computed (JAR-128); a voice that
+        // Each part plays as soon as it is computed; a voice that
         // cannot stream gives the whole sentence as one part.
         let mut open = true;
         let mut send = |speech: Speech| {

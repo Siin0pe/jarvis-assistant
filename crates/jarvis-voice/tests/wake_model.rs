@@ -1,9 +1,9 @@
 //! The wake word on files: openWakeWord's three models through ONNX
 //! Runtime, alone and behind Silero VAD as Jarvis runs them at rest. « Jarvis »
-//! wakes it; close words (« Gervais », « Travis ») do not (JAR-94).
+//! wakes it; close words (« Gervais », « Travis ») do not.
 //!
 //! Ignored by default, and left out of CI's run of the ignored tests until
-//! the « Jarvis » classifier is published in `models.lock` (JAR-90): it is
+//! the « Jarvis » classifier is published in `models.lock`: it is
 //! trained outside CI. They run on the bench machine:
 //!
 //! ```text

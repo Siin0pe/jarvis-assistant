@@ -1,6 +1,5 @@
-//! The short answers' recovery through the endpointer (JAR-98), a chunk
-//! per block (JAR-126), the first three at once while Jarvis speaks
-//! (JAR-165).
+//! The short answers' recovery through the endpointer, a chunk
+//! per block, the first three at once while Jarvis speaks.
 
 use jarvis_protocol::{Lang, VoiceEvent};
 
@@ -67,7 +66,7 @@ fn while_jarvis_speaks_only_stop_gives_a_final() {
     assert_eq!(endpointer.engine().short_langs(), [Lang::En, Lang::En]);
 }
 
-/// JAR-165: Jarvis's echo gives text a moment later, which ends the
+/// Jarvis's echo gives text a moment later, which ends the
 /// utterance and drops the take: while he speaks, a take is decoded in the
 /// block that starts it.
 #[test]

@@ -1,6 +1,6 @@
-//! The installation of the models as the core would report it (JAR-37):
+//! The installation of the models as the core would report it:
 //! the models Jarvis needs in `models.lock`, with their real sizes, for the
-//! HUD's first start screen (JAR-158).
+//! HUD's first start screen.
 
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;

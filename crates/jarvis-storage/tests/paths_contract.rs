@@ -1,4 +1,4 @@
-//! The data folder (JAR-212): every path under its root, the folders it
+//! The data folder: every path under its root, the folders it
 //! creates, and the variable that moves it.
 
 use std::fs;

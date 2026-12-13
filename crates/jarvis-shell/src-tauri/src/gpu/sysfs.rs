@@ -1,4 +1,4 @@
-//! AMD's counters on Linux (JAR-166): the graphics card's memory and load,
+//! AMD's counters on Linux: the graphics card's memory and load,
 //! read from `/sys/class/drm/card*/device/`.
 //!
 //! `mem_info_vram_used` and `mem_info_vram_total` hold bytes;

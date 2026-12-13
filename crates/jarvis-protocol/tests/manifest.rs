@@ -417,7 +417,7 @@ fn shortcuts_need_a_modifier_and_one_key() {
         "Ctrl+Alt+Enter",
         "Meta+S",
         "Ctrl+F25",
-        // Refused by the shell (JAR-248).
+        // Refused by the shell.
         "F9",
         "Shift+F9",
         "Win+Space",

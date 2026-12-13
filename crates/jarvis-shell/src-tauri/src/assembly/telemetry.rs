@@ -1,7 +1,7 @@
-//! The telemetry of a visible HUD (JAR-140, JAR-166), wired on the system's
+//! The telemetry of a visible HUD, wired on the system's
 //! graphics card and processor: NVML on Windows and Linux, the kernel's
 //! counters on Linux for AMD, nothing on macOS yet. The card's probe is the
-//! same one the journey's machine step reads (JAR-262).
+//! same one the journey's machine step reads.
 
 use std::sync::Arc;
 

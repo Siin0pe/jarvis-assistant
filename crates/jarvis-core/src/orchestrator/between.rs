@@ -1,4 +1,4 @@
-//! The orchestrator as the update sees the turns (JAR-36): an install runs
+//! The orchestrator as the update sees the turns: an install runs
 //! between two turns, never during one.
 
 use async_trait::async_trait;

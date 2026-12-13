@@ -28,8 +28,8 @@ impl Orchestrator {
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let outcome = match command {
             // Typed text only: the core alone builds the other sources. A
-            // « oui » or « non » while a turn runs answers its card first
-            // (JAR-141), with or without a model.
+            // « oui » or « non » while a turn runs answers its card first,
+            // with or without a model.
             Command::TurnSubmit { text } => match self.typed_answer(&text).await {
                 Some(outcome) => outcome,
                 None => match self.model_ready() {
@@ -48,7 +48,7 @@ impl Orchestrator {
                 self.set_voice_output(enabled).await;
                 CommandOutcome::Accepted
             }
-            // The push-to-talk key (JAR-168): held, it opens the
+            // The push-to-talk key: held, it opens the
             // conversation without the wake word; released, the voice ends
             // the utterance where the audio stops.
             Command::VoicePtt { pressed } => self.push_to_talk(pressed).await,
@@ -69,7 +69,7 @@ impl Orchestrator {
                     }
                 }
             }
-            // A GGUF file the user brought (JAR-265): checked and recorded,
+            // A GGUF file the user brought: checked and recorded,
             // not chosen; `profile.select` chooses it. Adding one ends no
             // turn: the model in use does not change.
             Command::ProfileAdd { path } => match self.profiles.add(&path).await {
@@ -79,7 +79,7 @@ impl Orchestrator {
                 },
                 Err(error) => CommandOutcome::Rejected { error },
             },
-            // The shortcuts' and the HUD's (JAR-108): a pause keeps the
+            // The shortcuts' and the HUD's: a pause keeps the
             // session, which the next wake resumes (EF-26); a stop closes it
             // (EF-27).
             Command::ListenWake => {
@@ -100,7 +100,7 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
-            // The memory (EF-29, JAR-10): listed and erased whether it is on
+            // The memory (EF-29): listed and erased whether it is on
             // or off.
             Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
             Command::MemoryForget { id } => self.memory.forget(id).await,
@@ -109,7 +109,7 @@ impl Orchestrator {
                 settings: self.settings(),
             },
             Command::SettingsUpdate { settings } => self.update_settings(*settings).await,
-            // The voice's microphones (JAR-149): an empty list while the
+            // The voice's microphones: an empty list while the
             // voice has not started, or cannot list them.
             Command::AudioDevices => CommandOutcome::AudioDevices {
                 devices: self.voice.input_devices().await,
@@ -120,7 +120,7 @@ impl Orchestrator {
             Command::HistoryResume { session_id } => self.history_resume(session_id).await,
             Command::HistoryDelete { session_id } => self.history_delete(session_id).await,
             // A view asked by the user outside the HUD (the tray icon's
-            // menu, JAR-186) reaches the HUD as the spoken « plein écran »
+            // menu) reaches the HUD as the spoken « plein écran »
             // does: one `ui.show`, which the HUD follows.
             Command::HudShow { screen, page } => match screen.view(page) {
                 Some(view) => {

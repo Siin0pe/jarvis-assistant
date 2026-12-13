@@ -1,6 +1,6 @@
 //! `status` (spec §6.7): the core's state in one answer, so a HUD that
 //! starts, reloads or falls behind the bus (`Lagged`) rebuilds its state
-//! without waiting for the next events (JAR-138). And `notice.dismiss`, the
+//! without waiting for the next events. And `notice.dismiss`, the
 //! user closing one of the notices `status` lists.
 //!
 //! Each field is read from the part that owns it: the listening state, the
@@ -35,7 +35,7 @@ impl std::fmt::Debug for StatusBoard {
 
 impl StatusBoard {
     /// A board reading `orchestrator`, `cards` and the state `bus` keeps,
-    /// and saying `version`, the version of Jarvis that runs (JAR-159).
+    /// and saying `version`, the version of Jarvis that runs.
     #[must_use]
     pub fn new(
         bus: EventBus,

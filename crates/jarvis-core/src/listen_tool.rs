@@ -1,12 +1,11 @@
-//! The core tool `listen.pause` (JAR-297): « arrête de me répondre », said
+//! The core tool `listen.pause`: « arrête de me répondre », said
 //! in the user's own words, pauses listening as the direct command « pause »
 //! does (EF-26). The conversation is kept, and the next request needs
 //! « Jarvis ».
 //!
 //! A direct command only knows a phrase said alone, so a request to stop
-//! worded freely went to the model, which had no way to do it, and the
-//! follow-up window opened again after each answer. The model calls this
-//! tool instead; the turn's relay pauses listening when it sees the call,
+//! worded freely goes to the model, which calls this tool; the turn's
+//! relay pauses listening when it sees the call,
 //! never cutting the turn: its answer is still said, and its end opens no
 //! window, as listening is no longer active.
 //!

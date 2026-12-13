@@ -1,4 +1,4 @@
-//! The update of Jarvis found and downloaded (JAR-159): a check, the bytes
+//! The update of Jarvis found and downloaded: a check, the bytes
 //! as they arrive, then the version ready to install, with its notes.
 
 use crate::event::{Event, EventEnvelope};

@@ -1,4 +1,4 @@
-//! What can go wrong while searching or reading (JAR-24).
+//! What can go wrong while searching or reading.
 
 use crate::config::MAX_QUERY_CHARS;
 

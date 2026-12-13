@@ -1,4 +1,4 @@
-//! How a command finds its service (JAR-138): each service handles its
+//! How a command finds its service: each service handles its
 //! commands and gives the others back, and [`try_route`] gives a command to
 //! each service of a list in turn. A leaf: `assembly` routes the core's
 //! services with it, `bridge` the core and the shell's own.

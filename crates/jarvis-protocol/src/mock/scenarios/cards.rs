@@ -1,4 +1,4 @@
-//! Scripted approval cards (JAR-147): a system command asked while the
+//! Scripted approval cards: a system command asked while the
 //! voice listens, as on the reduced mode's mockup, and a mail that follows
 //! text from outside (ADR-0030).
 

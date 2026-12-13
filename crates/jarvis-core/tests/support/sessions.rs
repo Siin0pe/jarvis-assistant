@@ -1,4 +1,4 @@
-//! Helpers of the session tests (JAR-9): commands, spoken and typed turns,
+//! Helpers of the session tests: commands, spoken and typed turns,
 //! and an orchestrator over a given engine with its history store. Shared by
 //! `sessions.rs` and `history.rs` through `#[path]`, next to
 //! `orchestrator.rs`.

@@ -1,4 +1,4 @@
-//! The speech engine with Kyutai's Pocket TTS voices (JAR-128, ADR-0042):
+//! The speech engine with Kyutai's Pocket TTS voices (ADR-0042):
 //! French with estelle and English with azelma, as `models.lock` installs
 //! them, speech that comes in parts, and a stop that ends the computation.
 //!

@@ -1,5 +1,5 @@
-//! The state the bus's events carry whole, kept as each one is published
-//! (JAR-138): a client that starts, reloads or lags reads it in `status`
+//! The state the bus's events carry whole, kept as each one is published:
+//! a client that starts, reloads or lags reads it in `status`
 //! instead of waiting for the next change. A leaf of the bus: it imports
 //! only the protocol.
 
@@ -19,7 +19,7 @@ const NOTICES_KEPT: usize = super::EVENTS_KEPT;
 /// closes never grow the memory.
 ///
 /// 64: the bound of [`PLUGIN_NOTICES_KEPT`](crate::PLUGIN_NOTICES_KEPT)
-/// (JAR-7, ADR-0029).
+/// (ADR-0029).
 const POPUPS_KEPT: usize = 64;
 
 /// The last value of each state only events carry. The model's health is
@@ -30,21 +30,21 @@ pub(crate) struct Current {
     pub(crate) voice: Option<VoiceHealth>,
     /// `theme.changed`; the default (Jarvis, dark) before any.
     pub(crate) theme: Theme,
-    /// `update.state`; `None` until an update service reports (JAR-36).
+    /// `update.state`; `None` until an update service reports.
     pub(crate) update: Option<UpdateState>,
     /// `onboarding.state`; `None` until the core has read where the journey
-    /// was left (JAR-261).
+    /// was left.
     pub(crate) onboarding: Option<OnboardingState>,
     /// `notice` not yet `notice.closed`, oldest first.
     pub(crate) notices: VecDeque<Notice>,
     /// `speech.state`: Jarvis's voice plays.
     pub(crate) speaking: bool,
     /// `models.state`; `None` until the installation has read what is
-    /// installed (JAR-37).
+    /// installed.
     pub(crate) models: Option<ModelInstall>,
-    /// `shortcuts.state`; empty until the shell registered them (JAR-233).
+    /// `shortcuts.state`; empty until the shell registered them.
     pub(crate) shortcuts: Vec<ShortcutStatus>,
-    /// `popup.shown` not yet `popup.closed`, oldest first (JAR-169).
+    /// `popup.shown` not yet `popup.closed`, oldest first.
     popups: VecDeque<PopupId>,
 }
 

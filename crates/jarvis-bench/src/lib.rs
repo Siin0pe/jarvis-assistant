@@ -1,4 +1,4 @@
-//! Jarvis voice benches (JAR-83): replay WAV files into an engine at the
+//! Jarvis voice benches: replay WAV files into an engine at the
 //! pace of a microphone, and measure it.
 //!
 //! - [`corpus`]: 16 kHz mono recordings and their reference transcript.
@@ -10,15 +10,15 @@
 //! - [`load`]: a background CPU load (`stress-ng --cpu N`) during a measure.
 //! - [`report`]: the report, in JSON and Markdown, with the engine's and
 //!   the machine's versions.
-//! - [`tts`]: the speech synthesis bench (JAR-86): answers spoken through
+//! - [`tts`]: the speech synthesis bench: answers spoken through
 //!   the sentence queue, time to the first sound and gaps between
 //!   sentences.
-//! - [`vad`]: the speech detection bench (JAR-84): speech start and end,
+//! - [`vad`]: the speech detection bench: speech start and end,
 //!   triggers on noise, time per 32 ms frame.
-//! - [`chain`]: the voice chain prototype (JAR-87): CPU of capture, speech
+//! - [`chain`]: the voice chain prototype: CPU of capture, speech
 //!   detection and wake word at rest, and the delay from `tts.stop()` to
 //!   silence, with a paced microphone and loudspeaker.
-//! - [`echo`]: the echo cancellation bench (JAR-103): Jarvis's voice through
+//! - [`echo`]: the echo cancellation bench: Jarvis's voice through
 //!   a simulated room under a person's voice, echo removed and voice kept.
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]

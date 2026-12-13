@@ -90,7 +90,7 @@ pub struct Orchestrator {
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
     /// The profile the model last asked to switch to once its answer ends,
-    /// and the one task that applies it (JAR-208).
+    /// and the one task that applies it.
     pending_profile: Mutex<profile_switch::PendingSwitch>,
     /// The global shortcuts, which the shell owns, for `settings.set`.
     shortcut_keys: OnceLock<Weak<dyn ShortcutKeys>>,
@@ -241,7 +241,7 @@ impl Orchestrator {
     /// text of its turns holds every `turn.delta` numbered up to that `seq`
     /// and none after it, as a delta is appended and published under the
     /// session's lock. The HUD's feed rebuilds a turn from it, then applies
-    /// the deltas after the `seq` without showing one twice (JAR-137).
+    /// the deltas after the `seq` without showing one twice.
     pub fn session_at(&self) -> (Session, u64) {
         let (snapshot, seq) = {
             let shared = self.shared.lock();
@@ -256,7 +256,7 @@ impl Orchestrator {
     /// the model is not ready is refused (`turn.submit`).
     ///
     /// A server that passes to [`ModelHealth::Down`] is announced once, by
-    /// a notice said aloud like the other model notices (ADR-0013, JAR-202):
+    /// a notice said aloud like the other model notices (ADR-0013):
     /// it gave up, and a new `start` is the way back. Not during a profile
     /// switch, which goes back to the previous model and says so itself.
     pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
@@ -301,7 +301,7 @@ impl Orchestrator {
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
-    /// prompt of this turn only (« plus court », JAR-114).
+    /// prompt of this turn only (« plus court »).
     async fn start_with(
         &self,
         input: UserInput,
@@ -347,7 +347,7 @@ impl Orchestrator {
         // Every log line of the turn carries its id (ENF-10): the engine
         // starts its work inside the span, the relay runs in it. At the
         // `ERROR` level, so that a level filter (`RUST_LOG=warn`) keeps it;
-        // the application's logger keeps it under any filter (JAR-66).
+        // the application's logger keeps it under any filter.
         let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
         let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
         let relay = turn::Relay {
@@ -423,8 +423,7 @@ impl Orchestrator {
     }
 }
 
-/// The notice that says the model server is down, in the answers' language
-/// (JAR-202).
+/// The notice that says the model server is down, in the answers' language.
 fn model_down_text(lang: Lang) -> &'static str {
     match lang {
         // Also a first start that fails: nothing about earlier attempts.

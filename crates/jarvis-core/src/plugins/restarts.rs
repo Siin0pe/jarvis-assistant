@@ -9,12 +9,12 @@ use tokio::time::Instant;
 pub(crate) const RESTARTS: u8 = 3;
 
 /// The longest a plugin's start may take, its servers' initialization and
-/// tool lists included; past it, the start counts as a crash. Proposed in
-/// JAR-7: the 30 s a tool call gets (§6.2), to confirm.
+/// tool lists included; past it, the start counts as a crash. Proposed:
+/// the 30 s a tool call gets (§6.2).
 pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);
 
-/// Running this long without a crash forgets the earlier ones: proposed in
-/// JAR-7, the model server's own rule (ADR-0013), to confirm.
+/// Running this long without a crash forgets the earlier ones. Proposed:
+/// the model server's own rule (ADR-0013).
 pub(crate) const CALM: Duration = Duration::from_mins(10);
 
 /// The crashes of one plugin since it last ran [`CALM`] long.

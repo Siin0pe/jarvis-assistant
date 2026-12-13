@@ -1,5 +1,5 @@
 //! The end of an utterance: when the user stopped speaking, and what
-//! `voice.final` carries (JAR-97).
+//! `voice.final` carries.
 //!
 //! The [`Endpointer`] owns the speech recognizer of the listening thread. It
 //! reads the speech starts and ends of the [`SpeechDetector`](crate::SpeechDetector)
@@ -14,9 +14,9 @@
 //! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
 //! would end: « oui », « non » or « stop » said alone gives its
-//! `voice.final` (JAR-98). The take is decoded a chunk per block while the
-//! stream goes on, so the listening thread never waits for it (JAR-126), but
-//! for its first 3 chunks while Jarvis speaks (JAR-165).
+//! `voice.final`. The take is decoded a chunk per block while the
+//! stream goes on, so the listening thread never waits for it, but
+//! for its first 3 chunks while Jarvis speaks.
 //!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
@@ -59,7 +59,7 @@ pub struct EndpointSettings {
 }
 
 impl EndpointSettings {
-    /// The values of [ADR-0034] point 1, the bench's (JAR-85): 800 ms of
+    /// The values of [ADR-0034] point 1, the bench's: 800 ms of
     /// silence end an utterance, 2.4 s drop one without text, 20 s at
     /// most; the same as the recognizer's own rules
     /// ([`TransducerSettings::NEMOTRON`]). The detector's delays come from
@@ -228,7 +228,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// Where the text of the utterance under way last changed (a position
     /// counted as [`Block::end`]), `None` before its first word: the
     /// listening thread reads [`heard`](Self::heard) again only when it
-    /// moves (barge-in, JAR-111).
+    /// moves (barge-in).
     #[must_use]
     pub const fn heard_at(&self) -> Option<u64> {
         self.utterance.text_at
@@ -241,7 +241,7 @@ impl<E: SttEngine> Endpointer<E> {
         self.utterance.text()
     }
 
-    /// Whether a short take is being transcribed (JAR-126): its text comes
+    /// Whether a short take is being transcribed: its text comes
     /// in a later block, so the caller keeps feeding blocks, silence
     /// included, until it is over.
     #[must_use]

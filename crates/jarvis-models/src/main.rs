@@ -1,5 +1,5 @@
 //! `jarvis-models`: the development tool that downloads the models of
-//! `models.lock` and checks them (JAR-82).
+//! `models.lock` and checks them.
 //!
 //! ```text
 //! jarvis-models list  [--manifest <file>]
@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     /// No lock is held across a download: the future of `fetch` can move
-    /// between threads. Holding `stdout().lock()` over the loop broke it.
+    /// between threads.
     #[test]
     fn fetch_holds_no_lock_across_a_download() {
         fn sendable<T: Send>(_: &T) {}

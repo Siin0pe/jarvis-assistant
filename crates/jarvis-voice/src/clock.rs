@@ -1,7 +1,7 @@
 //! The time the voice reads: the system's, or one a test steps by hand.
 //!
 //! The voice and its benches run on real threads, and a real-time test's
-//! result depends on the machine's load (JAR-129, ADR-0068). [`Clock`] is
+//! result depends on the machine's load (ADR-0068). [`Clock`] is
 //! the port they read time through: [`SystemClock`] in the application and
 //! in the benches, [`SteppedClock`] in a test that wants an exact result.
 //!
@@ -66,7 +66,7 @@ pub trait Clock: Send + Sync + std::fmt::Debug {
     }
 
     /// Wakes the threads sleeping on this clock, without moving time: each
-    /// re-checks the condition it waits for (JAR-129, the listening loop's
+    /// re-checks the condition it waits for (the listening loop's
     /// command).
     ///
     /// The default does nothing: a clock whose sleeps cannot be cut short
@@ -80,7 +80,7 @@ pub trait Clock: Send + Sync + std::fmt::Debug {
     /// the thread.
     ///
     /// The default returns `None`: a clock that never steps its sleepers
-    /// needs no registration (JAR-129, ADR-0068).
+    /// needs no registration (ADR-0068).
     fn register_worker(&self) -> Option<Box<dyn Worker + '_>> {
         None
     }
@@ -88,7 +88,7 @@ pub trait Clock: Send + Sync + std::fmt::Debug {
 
 /// A thread registered with a clock that steps its sleepers: its guard was
 /// taken through [`Clock::register_worker`] and lives as long as the
-/// thread (JAR-129, ADR-0068).
+/// thread (ADR-0068).
 pub trait Worker {}
 
 /// The system's monotonic clock.

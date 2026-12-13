@@ -1,5 +1,5 @@
 //! `ConfigPermissions` refuses a hand-edited file the start would refuse,
-//! and keeps the comments of the file it records into (JAR-212).
+//! and keeps the comments of the file it records into.
 
 use std::fs;
 

@@ -1,4 +1,4 @@
-//! When the main window, created hidden, first appears (JAR-308): once its
+//! When the main window, created hidden, first appears: once its
 //! page has loaded and the start has decided to show it, whichever comes
 //! last. Shown before its page, `WebView2` paints its own white background
 //! over the screen, then the HUD's dark one replaces it. Tauri's guide does
@@ -16,7 +16,7 @@ pub(crate) enum AtStart {
     /// Show it: an ordinary start, or a start with no window but no icon
     /// in the notification area to bring it back (`at_start`).
     Show,
-    /// Keep it hidden: Jarvis waits in the notification area (JAR-189).
+    /// Keep it hidden: Jarvis waits in the notification area.
     StayHidden,
 }
 

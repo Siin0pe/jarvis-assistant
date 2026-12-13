@@ -1,6 +1,6 @@
 //! The update tests' fakes and rig: an updater that follows a script, notes
 //! kept in memory, the turns, a fixed clock, and the waits on the paused
-//! clock (JAR-36, JAR-312).
+//! clock.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -236,7 +236,7 @@ pub(crate) async fn settle() {
 
 /// Waits, in real time, until the manager reaches a downloaded version: the
 /// release notes are kept on the blocking pool, which `yield_now` alone does
-/// not wait for, so a loaded runner left `Ready` unreached (JAR-312).
+/// not wait for.
 pub(crate) async fn until_ready(rig: &Rig) {
     for _ in 0..1000 {
         if matches!(rig.manager.state(), UpdateState::Ready { .. }) {

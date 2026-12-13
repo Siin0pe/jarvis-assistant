@@ -39,7 +39,7 @@ autoPauseMs: number,
  */
 followUpMs: number, 
 /**
- * Saying « Jarvis » wakes Jarvis, `true` by default (JAR-151): his
+ * Saying « Jarvis » wakes Jarvis, `true` by default: his
  * name is looked for in the transcript at rest (ADR-0080). When off,
  * only the shortcut and the HUD wake him, and nothing is transcribed
  * at rest.
@@ -68,11 +68,10 @@ voices: { [key in Lang]?: string },
  */
 voiceOutput: boolean, 
 /**
- * Echo cancellation (JAR-103): Jarvis removes its own voice from the
+ * Echo cancellation: Jarvis removes its own voice from the
  * microphone while it speaks, `true` by default. Off for hardware it
  * does not suit, such as a headset or a device that cancels echo
- * itself. Read by the listening thread, which runs the canceller
- * (JAR-111).
+ * itself. Read by the listening thread, which runs the canceller.
  */
 echoCancellation: boolean, 
 /**
@@ -95,7 +94,7 @@ quietHours: QuietHours | null,
  */
 autoUpdateCheck: boolean, 
 /**
- * Which releases Jarvis follows (JAR-254): the stable ones only, or the
+ * Which releases Jarvis follows: the stable ones only, or the
  * beta's first and then the stable ones. Compiled in from the release
  * tag; a `config.toml` that leaves it out takes the build's channel, and
  * a value the user changes is kept.
@@ -111,7 +110,7 @@ reducedMotion: boolean,
  */
 showTelemetry: boolean, 
 /**
- * The keys of the global shortcuts (JAR-109). Read at start; only
+ * The keys of the global shortcuts. Read at start; only
  * `shortcut.set` changes them, once the system accepts the keys, so
  * `settings.update` must leave them as they are.
  */

@@ -1,4 +1,4 @@
-//! A `deny` rule on an argument that is not a string (JAR-215, ADR-0058), in
+//! A `deny` rule on an argument that is not a string (ADR-0058), in
 //! the real agent loop: a list holding a denied value, or a value the rule
 //! cannot read, runs nothing in any mode; a list it does not name follows
 //! the validation mode.

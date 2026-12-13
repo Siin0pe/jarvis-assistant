@@ -1,5 +1,5 @@
 //! Long-term memory items (EF-29): kept once per content, listed newest
-//! first by key, recalled by words through SQLite's FTS5 (JAR-10).
+//! first by key, recalled by words through SQLite's FTS5.
 
 use jarvis_protocol::{
     MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, PageSize, SessionId,
@@ -100,7 +100,7 @@ impl Database {
     pub fn list_memory(&self, after: Option<&MemoryCursor>, limit: PageSize) -> Result<MemoryPage> {
         let limit = limit.get();
         // Keyset paging on (created_at_ms DESC, id ASC), the listing order:
-        // the pair is unique, as `history.list`'s (JAR-69).
+        // the pair is unique, as `history.list`'s.
         let (after_ms, after_id) = match after {
             Some(cursor) => (
                 Some(to_sql(cursor.created_at_ms)?),

@@ -34,7 +34,7 @@ pub(crate) struct Setup<P = FakeProfiles> {
     pub(crate) saved: Arc<Saved>,
     pub(crate) bus: EventBus,
     pub(crate) voice: Arc<MockVoiceLink>,
-    /// What the memory kept (`memory.remember`, JAR-177).
+    /// What the memory kept (`memory.remember`).
     pub(crate) memory: Arc<MockMemoryStore>,
 }
 

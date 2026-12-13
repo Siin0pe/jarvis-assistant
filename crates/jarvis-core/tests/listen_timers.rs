@@ -1,4 +1,4 @@
-//! The listening timers (JAR-107), on tokio's paused clock: the window of
+//! The listening timers, on tokio's paused clock: the window of
 //! 8 s after a wake, the follow-up window of 20 s after Jarvis spoke, and
 //! the automatic pause after 1 min without an exchange (EF-28). Each is
 //! tested with speech or an exchange 1 ms before its deadline, never at the
@@ -71,7 +71,7 @@ async fn after_a_wake_jarvis_listens_8_s_without_the_wake_word() {
     after(7_999).await;
     assert!(s.listen.hears_requests());
     after(2).await;
-    // The window closed, the conversation did not (JAR-15). The wake
+    // The window closed, the conversation did not. The wake
     // word's own transcript still counts, not the next one.
     assert!(!s.listen.hears_requests());
     assert!(s.listen.hears_final());
@@ -311,7 +311,7 @@ async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
 }
 
 /// Speech starts every 700 ms for `ms`, none of them a request: a
-/// television in the room, or another voice (JAR-236).
+/// television in the room, or another voice.
 async fn talking_in_the_room(s: &Setup, ms: u64) {
     for _ in 0..ms / 700 {
         s.listen.on_speech_start();
@@ -322,8 +322,8 @@ async fn talking_in_the_room(s: &Setup, ms: u64) {
 
 #[tokio::test(start_paused = true)]
 async fn speech_that_never_becomes_a_request_does_not_hold_the_pause() {
-    // JAR-236: a voice talking without end, inside the window and after
-    // it, kept the conversation from ever pausing.
+    // A voice talking without end, inside the window and after it, does not
+    // keep the conversation from pausing.
     let mut s = setup();
     woken(&mut s).await;
     talking_in_the_room(&s, 59_999).await;

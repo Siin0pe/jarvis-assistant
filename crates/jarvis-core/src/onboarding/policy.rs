@@ -1,4 +1,4 @@
-//! The rules of the first-launch journey (JAR-261, [ADR-0072]): every one
+//! The rules of the first-launch journey ([ADR-0072]): every one
 //! is a function of this file, so changing a rule is changing one function
 //! and its test, never the service around them.
 //!
@@ -18,7 +18,7 @@ pub struct Facts {
     pub models_ready: bool,
 }
 
-/// **Open point 1, decided 2026-12-09: no migration.** What `config.toml`
+/// **No migration.** What `config.toml`
 /// says when Jarvis starts: the step the journey opens on, and whether it
 /// opens. A missing key is a journey never started, whatever else the file
 /// holds (an install of an earlier version included): it opens once. A step
@@ -32,15 +32,14 @@ pub fn initial(stored: Option<OnboardingProgress>) -> (OnboardingStep, bool) {
     }
 }
 
-/// **Open point 2, decided 2026-12-09: the microphone step may be
-/// passed** (« Passer »). The wake word then stays on its default
-/// sensitivity and the microphone on the system's.
+/// **The microphone step may be passed** (« Passer »). The wake word then
+/// stays on its default sensitivity and the microphone on the system's.
 pub const MICROPHONE_MAY_BE_PASSED: bool = true;
 
-/// **Open point 3, decided 2026-12-09: the language model downloads in the
-/// background from step 3.** The first step after which the language model
-/// and its vision projector are wanted: the user has chosen first, and the
-/// download then runs while they do the next steps.
+/// **The language model downloads in the background from step 3.** The
+/// first step after which the language model and its vision projector are
+/// wanted: the user has chosen first, and the download then runs while they
+/// do the next steps.
 pub const LANGUAGE_MODEL_FROM: OnboardingStep = OnboardingStep::Voice;
 
 /// Whether the language model is wanted, given what `config.toml` says: a
@@ -79,7 +78,7 @@ pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str>
 }
 
 /// Whether a driver's version is older than the CUDA build's minimum
-/// (JAR-262, [ADR-0070]). Only the major version counts (`580.65.06` is the
+/// ([ADR-0070]). Only the major version counts (`580.65.06` is the
 /// R580 branch). A version Jarvis cannot read is not accused: the user is
 /// shown what the driver gave.
 ///
@@ -104,8 +103,8 @@ fn whole_gib(vram_mib: u32) -> u32 {
     vram_mib.saturating_add(512) / 1024
 }
 
-/// The tier the catalogue proposes for a card of `vram_mib` of video memory
-/// (JAR-262): the largest whose card size the memory reaches, so the room
+/// The tier the catalogue proposes for a card of `vram_mib` of video memory:
+/// the largest whose card size the memory reaches, so the room
 /// the catalogue left for the desktop stays. The smallest tier when none
 /// fits or when the memory is unknown (no card, or a driver that did not
 /// give it), so the journey goes on; [`below_smallest_tier`] says the card
@@ -123,8 +122,8 @@ pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option
     Some(fits.unwrap_or(smallest).profile.clone())
 }
 
-/// The card's video memory is below the smallest tier of the catalogue
-/// (JAR-262): the smallest model then runs partly on the processor.
+/// The card's video memory is below the smallest tier of the catalogue:
+/// the smallest model then runs partly on the processor.
 #[must_use]
 pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bool {
     match (vram_mib, smallest_tier(tiers)) {
@@ -133,7 +132,7 @@ pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bo
     }
 }
 
-/// The model fits the card the core found (JAR-265): the catalogue's tier
+/// The model fits the card the core found: the catalogue's tier
 /// for it is no larger than the card's memory, or it is the profile the
 /// core proposes. The proposed one always fits: on a card below the
 /// smallest tier, or on no card at all, it runs partly on the processor
@@ -154,7 +153,7 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
         .is_some_and(|total| model.card_gib <= whole_gib(total))
 }
 
-/// What the core found of the machine (JAR-262): the card, whether its
+/// What the core found of the machine: the card, whether its
 /// driver is old enough to run the CUDA build, and the catalogue's proposal.
 #[must_use]
 pub fn machine(card: Option<NvidiaCard>, tiers: &[CatalogueTier]) -> MachineState {

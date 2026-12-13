@@ -1,5 +1,5 @@
 //! The plugin host's MCP client (`jarvis-plugins`) against this test plugin,
-//! started as a real child process (JAR-7).
+//! started as a real child process.
 
 #![expect(
     clippy::expect_used,

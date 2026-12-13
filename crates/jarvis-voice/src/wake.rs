@@ -1,13 +1,13 @@
-//! The wake word « Jarvis » at rest (spec §6.1, JAR-94): openWakeWord's
+//! The wake word « Jarvis » at rest (spec §6.1): openWakeWord's
 //! three models ([`OpenWakeWord`], through ONNX Runtime, ADR-0040), and the
-//! user's personal verifier when it is there (JAR-130, [`WakeStage`]), behind
+//! user's personal verifier when it is there ([`WakeStage`]), behind
 //! the [`WakeModel`] port, run only on the utterances the speech detector
 //! finds ([`WakeListener`]), and judged with the user's sensitivity
 //! ([`WakeSensitivity`], `CoreSettings::wake_threshold`), which `configure`
 //! changes without a restart ([`SharedSensitivity`]). Once it fires, the
 //! transcript of the audio around it says whether Jarvis was called or only
-//! spoken of ([`Addressing`], JAR-95): only a call is to emit `voice.wake`
-//! (the listening thread applies it, JAR-111).
+//! spoken of ([`Addressing`]): only a call is to emit `voice.wake`
+//! (the listening thread applies it).
 //!
 //! Layers, from the leaves: `sensitivity`, `features` and `address` (a pure
 //! rule on text) import no sibling;

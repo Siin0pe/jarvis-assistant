@@ -85,7 +85,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, message: &str) -> ToolResult {
     }
 }
 
-/// The result of a call that never ran, refused for `reason` (JAR-172).
+/// The result of a call that never ran, refused for `reason`.
 pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
     ToolResult {
         outcome: ToolOutcome::Refused,
@@ -126,7 +126,7 @@ pub(crate) fn result_text(result: &ToolResult) -> String {
     }
     // A refusal is an error to the model too: it did not happen. How to say
     // it comes with the error, read only when one happened: in the system
-    // prompt, any rule on the form of the answer cost tool calls (JAR-317).
+    // prompt, any rule on the form of the answer cost tool calls.
     if result.outcome != ToolOutcome::Done {
         out.insert_str(0, "Error: ");
         out.push_str(FAILED);

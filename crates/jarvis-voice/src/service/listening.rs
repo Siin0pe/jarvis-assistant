@@ -1,6 +1,6 @@
 //! The listening thread: microphone, echo cancellation, sound level, speech
 //! detection, and the recognizer fed from a speech start, which also hears
-//! Jarvis's name at rest (spec §6.1, JAR-111, JAR-91).
+//! Jarvis's name at rest (spec §6.1).
 //!
 //! ```text
 //! commands ──► jarvis-listen thread: AudioCapture ──► InputMeter (levels)
@@ -15,7 +15,7 @@
 //! is held in that mode, never while muted. While Jarvis speaks, a voice
 //! over him cuts him in every state (EF-05).
 //!
-//! The recognizer loads first thing on the thread (JAR-96), which raises
+//! The recognizer loads first thing on the thread, which raises
 //! it above other programs as it does (ADR-0035).
 
 use std::sync::Arc;
@@ -66,7 +66,7 @@ pub(super) struct Start {
     /// The thread's command queue, filled by the client.
     pub(super) commands: Receiver<Command>,
     /// The time the thread waits between frames on; its command sender wakes
-    /// the sleeper so a command is applied at once (JAR-129).
+    /// the sleeper so a command is applied at once.
     pub(super) clock: Arc<dyn Clock>,
 }
 
@@ -111,8 +111,8 @@ impl Listening {
         let lang = wanted.lang;
         // The microphone opens once the recognizer has loaded (Nemotron:
         // 17.5 s on the reference machine), and the start waits for it:
-        // opened before, nothing read it meanwhile and the first request
-        // was lost while `voice.health` said `ready` (JAR-139).
+        // opened earlier, nothing would read it and a first request would be
+        // lost while `voice.health` says `ready`.
         let (opened, open) = std::sync::mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("jarvis-listen".to_owned())
@@ -206,8 +206,7 @@ struct Thread {
     /// The settings' language, for a recognizer loaded later.
     lang: Lang,
     events: UnboundedSender<VoiceEvent>,
-    /// The time between frames, and the sleep a command cuts short
-    /// (JAR-129).
+    /// The time between frames, and the sleep a command cuts short.
     clock: Arc<dyn Clock>,
 }
 
@@ -260,7 +259,7 @@ impl Thread {
             raw.clear();
             let read = capture.read(&mut raw);
             // The echo filter compares its own readings; the levels are
-            // measured on the clock a test can step (JAR-129).
+            // measured on the clock a test can step.
             let now = Instant::now();
             let clock_now = self.clock.now();
             self.meter.feed(&raw, clock_now);
@@ -275,8 +274,7 @@ impl Thread {
             found.clear();
             self.detector.push(samples, &mut found);
             // The detector's own event, as the core receives it: a start is
-            // `voice.speech_start`, and an end is not an event of its own
-            // (JAR-13).
+            // `voice.speech_start`, and an end is not an event of its own.
             if self.gate.open()
                 && found
                     .iter()
@@ -416,7 +414,7 @@ impl Thread {
 
     /// Reports the microphone's state, only while the voice speaks: when
     /// speech failed, `voice.health` keeps saying why.
-    /// Loads the recognizer installed after the start (JAR-91): Jarvis
+    /// Loads the recognizer installed after the start: Jarvis
     /// hears requests and his name from then on.
     fn load_recognizer(&mut self, load: LoadRecognizer) {
         match hearing(load, self.lang) {

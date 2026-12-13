@@ -11,7 +11,7 @@ use crate::course::model::Page;
 use crate::error::StudyError;
 
 /// The most a PDF file may hold: a course is far below, and a file this large
-/// is not read into memory. Proposed (JAR-33), the OOXML part limit.
+/// is not read into memory. Proposed, the OOXML part limit.
 const MAX_PDF_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The text of each page, the file's page count, and whether the text was cut.

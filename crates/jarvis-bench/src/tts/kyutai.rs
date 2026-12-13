@@ -34,7 +34,7 @@ pub enum Precision {
 
 impl Precision {
     /// ADR-0042: int8 only where it is faster, on a processor with AVX2 and
-    /// FMA and a build whose int8 kernels use them (JAR-179). xn picks those
+    /// FMA and a build whose int8 kernels use them. xn picks those
     /// kernels when it is compiled, so a build without AVX2 has slow ones
     /// even on a processor with it. On aarch64, NEON is always there.
     #[must_use]
@@ -255,8 +255,8 @@ fn not_there(dir: &Path, path: PathBuf) -> KyutaiError {
 
 /// A folder that cannot be listed is missing when it is not there, and
 /// unreadable otherwise: a folder Jarvis cannot read is never taken for one
-/// that is not installed (AGENTS.md: a `read_dir` error mapped to « missing »
-/// told the user to download a model that was there but unreadable).
+/// that is not installed, so the user is never told to download a model
+/// that is there but unreadable.
 fn unreadable(dir: &Path, source: std::io::Error) -> KyutaiError {
     if source.kind() == std::io::ErrorKind::NotFound {
         KyutaiError::Missing(dir.to_path_buf())

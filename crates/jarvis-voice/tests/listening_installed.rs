@@ -1,5 +1,5 @@
 //! The listening models installed after the voice started (a first launch,
-//! JAR-91, ADR-0080): the voice opens the listening part it could not, or
+//! ADR-0080): the voice opens the listening part it could not, or
 //! loads the recognizer it lacks, and Jarvis hears his name with no
 //! restart. On fake parts.
 

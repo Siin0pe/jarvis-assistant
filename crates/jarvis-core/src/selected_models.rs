@@ -1,5 +1,5 @@
 //! A model store that lists the language models the selection wants only
-//! (JAR-253, ADR-0071; JAR-261): the catalogue holds one model per GPU
+//! (ADR-0071): the catalogue holds one model per GPU
 //! memory size, tens of gigabytes each, and the first start installs the
 //! one the active profile names, once the journey lets it.
 

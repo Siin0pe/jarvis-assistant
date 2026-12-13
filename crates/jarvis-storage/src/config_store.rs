@@ -1,12 +1,11 @@
 //! [`ConfigStore`]: records the changes made while Jarvis runs in
 //! `config.toml`: the active model profile, behind the protocol's
-//! [`ProfileStore`] port, for the core's `ProfileManager` (JAR-43), and the
+//! [`ProfileStore`] port, for the core's `ProfileManager`, and the
 //! settings changed by a command, behind [`SettingsStore`], for the
-//! orchestrator (`voice.output`, JAR-102; `settings.update` and
-//! `theme.select`, JAR-149) and the shell (`shortcut.set`, JAR-109); and the
-//! plugins turned on or off, behind [`PluginStore`], for the plugin host
-//! (JAR-175). The
-//! file is read whole at start ([`Config::into_parts`]).
+//! orchestrator (`voice.output`, `settings.update` and
+//! `theme.select`) and the shell (`shortcut.set`); and the
+//! plugins turned on or off, behind [`PluginStore`], for the plugin host.
+//! The file is read whole at start ([`Config::into_parts`]).
 
 use std::path::PathBuf;
 

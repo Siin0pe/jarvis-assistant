@@ -1,4 +1,4 @@
-//! `settings.update` and `theme.select` recorded in `config.toml` (JAR-149):
+//! `settings.update` and `theme.select` recorded in `config.toml`:
 //! the keys that changed, and nothing else of the file.
 
 use std::collections::BTreeMap;
@@ -133,8 +133,8 @@ fn a_file_without_a_theme_reads_as_the_dark_jarvis_one() {
 }
 
 #[test]
-fn a_config_saved_before_the_update_channel_takes_the_builds_channel() {
-    // JAR-254: a file without `updateChannel` follows the channel the build
+fn a_config_without_an_update_channel_takes_the_builds_channel() {
+    // A file without `updateChannel` follows the channel the build
     // was compiled with; one that names a channel keeps it.
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");

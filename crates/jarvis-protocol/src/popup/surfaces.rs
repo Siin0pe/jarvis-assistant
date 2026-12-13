@@ -1,5 +1,5 @@
-//! The data of each popup surface (JAR-169): the shapes the HUD's popups
-//! already read (JAR-161 to JAR-163), in text and numbers.
+//! The data of each popup surface: the shapes the HUD's popups
+//! already read, in text and numbers.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

@@ -1,7 +1,6 @@
 //! Opening the voice's parts: the speech chain and the listening thread at
 //! the start, and the listening thread again once its models are installed
-//! (a first launch: the voice starts while the installer downloads them,
-//! JAR-91).
+//! (a first launch: the voice starts while the installer downloads them).
 
 use std::sync::Arc;
 
@@ -20,7 +19,7 @@ use crate::tts::{Speaker, SpeakerSettings};
 
 /// Speech the echo canceller's reference holds before the listening thread
 /// reads it: the longest sentence the speaker hands to the output at once,
-/// proposed (JAR-111). The end of a longer one keeps its echo, and the text
+/// proposed. The end of a longer one keeps its echo, and the text
 /// filter is left to tell it.
 const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -72,7 +71,7 @@ pub(super) fn open(
         let state = state.lock();
         (state.wanted(), state.voices.clone())
     };
-    // One clock for the listening thread and its command wake (JAR-129).
+    // One clock for the listening thread and its command wake.
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
     let commands = control::commands(Arc::clone(&clock));
     let speech = parts.speech(&voices).and_then(|speech| {
@@ -110,7 +109,7 @@ pub(super) fn open(
         Ok((speaker, switch, reader)) => (Ok((speaker, switch)), Some(reader)),
         Err(error) => (Err(error), None),
     };
-    // The voice speaks while the recognizer loads (JAR-139): a typed
+    // The voice speaks while the recognizer loads: a typed
     // request is answered aloud meanwhile.
     {
         let mut state = state.lock();

@@ -31,7 +31,7 @@ pub(super) fn filter_from_env() -> Result<EnvFilter> {
 ///
 /// A bare word that is not a level is refused too: `EnvFilter` reads it as
 /// a target with every level (`debg` turns on `trace` for a target named
-/// `debg`), and the `info` default is then no longer added, so nothing
+/// `debg`), and the `info` default is then left out, so nothing
 /// would be logged. A target takes its level explicitly:
 /// `jarvis_core=trace`.
 pub(super) fn filter(directives: &str) -> Result<EnvFilter> {
@@ -51,7 +51,7 @@ pub(super) fn filter(directives: &str) -> Result<EnvFilter> {
 }
 
 /// Enables the orchestrator's `turn` span, and nothing else, so that the
-/// lines of a turn carry its `turn_id` under any filter (ENF-10, JAR-66).
+/// lines of a turn carry its `turn_id` under any filter (ENF-10).
 ///
 /// `EnvFilter` drops a span below its level (`warn` drops an `info` span)
 /// or outside its targets: `jarvis_model=debug` enables nothing else, not
@@ -109,8 +109,8 @@ mod tests {
 
     #[test]
     fn refuses_a_bare_word_that_is_not_a_level() {
-        // `debg` was read as a target: the `info` default was dropped and
-        // nothing was logged.
+        // `EnvFilter` would read `debg` as a target and drop the `info`
+        // default, so nothing would be logged.
         for directives in ["debg", "infoo", "warn,debg", " debg ", "jarvis_core"] {
             assert!(
                 matches!(filter(directives), Err(StorageError::LogLevel(_))),
