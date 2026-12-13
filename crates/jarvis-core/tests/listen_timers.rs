@@ -32,6 +32,16 @@ fn setup() -> Setup {
     setup_with(ListenTimeouts::default())
 }
 
+/// Windows of 10 min, longer than the minute without an exchange, as the
+/// settings screen allows: only that minute takes Jarvis back to rest.
+fn setup_with_long_windows() -> Setup {
+    setup_with(ListenTimeouts {
+        idle: Duration::from_secs(600),
+        follow_up: Duration::from_secs(600),
+        ..ListenTimeouts::default()
+    })
+}
+
 fn setup_with(timeouts: ListenTimeouts) -> Setup {
     let voice = Arc::new(MockVoiceLink::default());
     let bus = EventBus::new();
@@ -65,34 +75,17 @@ async fn woken(s: &mut Setup) {
 }
 
 #[tokio::test(start_paused = true)]
-async fn after_a_wake_jarvis_listens_8_s_without_the_wake_word() {
-    let mut s = setup();
-    assert!(!s.listen.hears_requests());
-    woken(&mut s).await;
-    after(7_999).await;
-    assert!(s.listen.hears_requests());
-    after(2).await;
-    // The window closed, the conversation did not. The wake
-    // word's own transcript still counts, not the next one.
-    assert!(!s.listen.hears_requests());
-    assert!(s.listen.hears_final());
-    assert!(!s.listen.hears_final());
-    assert_eq!(s.listen.state(), ListenState::Active);
-    assert!(s.events.try_recv().is_err());
-}
-
-#[tokio::test(start_paused = true)]
 async fn speech_started_1_ms_before_the_window_closes_is_heard() {
     let mut s = setup();
     woken(&mut s).await;
     after(7_999).await;
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     // The transcript comes once the window closed.
     after(3_000).await;
     assert!(!s.listen.hears_requests());
-    assert!(s.listen.hears_final());
+    assert!(s.listen.hears_final().await);
     // Only that utterance: the next one needs the wake word.
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -100,9 +93,9 @@ async fn speech_started_after_the_window_is_someone_else() {
     let mut s = setup();
     woken(&mut s).await;
     after(8_001).await;
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     after(1_000).await;
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -168,7 +161,7 @@ async fn a_new_follow_up_timeout_applies_to_the_next_answer() {
         ..ListenTimeouts::default()
     });
     woken(&mut s).await;
-    after(10_000).await;
+    after(7_000).await;
     s.listen.on_answer_spoken().await;
     after(1_999).await;
     assert!(s.listen.hears_requests());
@@ -211,25 +204,24 @@ async fn stopping_a_paused_conversation_closes_it() {
 async fn after_jarvis_spoke_it_listens_20_s_without_the_wake_word() {
     let mut s = setup();
     woken(&mut s).await;
-    after(10_000).await;
-    assert!(!s.listen.hears_requests());
+    after(5_000).await;
     s.listen.on_answer_spoken().await;
     after(19_999).await;
     assert!(s.listen.hears_requests());
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     after(2).await;
     assert!(!s.listen.hears_requests());
     // Said 1 ms before the follow-up window closed: heard.
-    assert!(s.listen.hears_final());
+    assert!(s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
 async fn out_of_a_conversation_nothing_opens_a_window() {
     let s = setup();
     s.listen.on_answer_spoken().await;
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     assert!(!s.listen.hears_requests());
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
     after(120_000).await;
     assert_eq!(s.listen.state(), ListenState::Idle);
 }
@@ -263,7 +255,7 @@ fn rested(s: &mut Setup) {
 #[tokio::test(start_paused = true)]
 async fn an_exchange_1_ms_before_the_pause_restarts_the_minute() {
     // A card answered by voice, an answer said again: not a turn.
-    let mut s = setup();
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     after(59_999).await;
     s.listen.on_activity().await;
@@ -276,7 +268,7 @@ async fn an_exchange_1_ms_before_the_pause_restarts_the_minute() {
 
 #[tokio::test(start_paused = true)]
 async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
-    let mut s = setup();
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     after(59_999).await;
     s.listen.on_turn_started().await;
@@ -290,7 +282,7 @@ async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
 
 #[tokio::test(start_paused = true)]
 async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
-    let mut s = setup();
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     after(59_999).await;
     s.listen.on_answer_spoken().await;
@@ -304,7 +296,7 @@ async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
 /// television in the room, or another voice.
 async fn talking_in_the_room(s: &Setup, ms: u64) {
     for _ in 0..ms / 700 {
-        s.listen.on_speech_start();
+        s.listen.on_speech_start().await;
         after(700).await;
     }
     after(ms % 700).await;
@@ -312,14 +304,14 @@ async fn talking_in_the_room(s: &Setup, ms: u64) {
 
 #[tokio::test(start_paused = true)]
 async fn speech_that_never_becomes_a_request_does_not_hold_the_pause() {
-    // A voice talking without end, inside the window and after it, does not
-    // keep the conversation from pausing.
-    let mut s = setup();
+    // A voice talking without end inside a long window does not keep the
+    // conversation from pausing.
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     talking_in_the_room(&s, 59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     after(2).await;
     rested(&mut s);
 }
@@ -336,11 +328,11 @@ async fn speech_in_the_follow_up_window_holds_neither_the_window_nor_a_short_pau
     talking_in_the_room(&s, 9_999).await;
     assert!(s.listen.hears_requests());
     assert_eq!(s.listen.state(), ListenState::Active);
-    s.listen.on_speech_start();
+    s.listen.on_speech_start().await;
     after(2).await;
     rested(&mut s);
     // The utterance under way is not heard once at rest.
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -352,24 +344,12 @@ async fn speech_does_not_hold_the_follow_up_window() {
     assert!(s.listen.hears_requests());
     after(2).await;
     assert!(!s.listen.hears_requests());
-    // Then the rest comes a minute after the answer, speech or not.
-    talking_in_the_room(&s, 39_998).await;
+    // The utterance started in the window may still give its transcript;
+    // the next one tells that it gave none.
     assert_eq!(s.listen.state(), ListenState::Active);
-    after(2).await;
+    s.listen.on_speech_start().await;
     rested(&mut s);
-}
-
-#[tokio::test(start_paused = true)]
-async fn the_utterance_that_carried_the_wake_word_is_heard_however_late() {
-    let mut s = setup();
-    // « Jarvis, … » in one breath: the speech starts before the wake word
-    // is recognized, and the transcript comes after the 8 s.
-    s.listen.on_speech_start();
-    woken(&mut s).await;
-    after(9_700).await;
-    assert!(!s.listen.hears_requests());
-    assert!(s.listen.hears_final());
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -388,12 +368,12 @@ async fn the_shortcut_opens_only_the_window() {
         Event::ListenWoke { .. }
     ));
     after(8_001).await;
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
 async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
-    let mut s = setup();
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     s.listen.on_turn_started().await;
     // Tools may take minutes (12 steps, 30 s each).
@@ -412,7 +392,7 @@ async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
 
 #[tokio::test(start_paused = true)]
 async fn no_pause_while_jarvis_speaks() {
-    let mut s = setup();
+    let mut s = setup_with_long_windows();
     woken(&mut s).await;
     s.listen.on_turn_started().await;
     s.listen.on_tts_started().await;
@@ -436,17 +416,6 @@ async fn a_wake_during_a_turn_does_not_arm_the_pause() {
     after(120_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
-}
-
-#[tokio::test(start_paused = true)]
-async fn speech_outside_a_window_does_not_delay_the_pause() {
-    let mut s = setup();
-    woken(&mut s).await;
-    after(59_999).await;
-    // Someone talks in the room, the window long closed.
-    s.listen.on_speech_start();
-    after(2).await;
-    rested(&mut s);
 }
 
 #[tokio::test(start_paused = true)]

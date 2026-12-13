@@ -117,14 +117,14 @@ async fn the_end_of_a_window_takes_jarvis_back_to_rest_not_to_a_pause() {
     assert!(s.listen.hears_requests());
     after(2).await;
     rested(&mut s);
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
 }
 
 #[tokio::test(start_paused = true)]
 async fn the_end_of_a_follow_up_window_takes_jarvis_back_to_rest() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
-    assert!(s.listen.hears_final());
+    assert!(s.listen.hears_final().await);
     s.listen.on_turn_started().await;
     s.listen.on_turn_ended().await;
     after(19_999).await;
@@ -139,7 +139,7 @@ async fn after_three_requests_without_the_name_the_answer_takes_jarvis_back_to_r
     woken_by_the_shortcut(&mut s).await;
     // The request said after the wake, then three without « Jarvis ».
     for heard in 1..=4 {
-        assert!(s.listen.hears_final(), "request {heard}");
+        assert!(s.listen.hears_final().await, "request {heard}");
         s.listen.on_turn_started().await;
         s.listen.on_turn_ended().await;
         if heard < 4 {
@@ -155,7 +155,7 @@ async fn the_third_request_without_the_name_rests_once_its_answer_is_spoken() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
     for _ in 1..=4 {
-        assert!(s.listen.hears_final());
+        assert!(s.listen.hears_final().await);
         s.listen.on_turn_started().await;
         s.listen.on_tts_started().await;
         s.listen.on_turn_ended().await;
@@ -250,13 +250,18 @@ async fn thanks_takes_jarvis_back_to_rest_and_keeps_the_conversation() {
     s.listen.close_window().await;
     rested(&mut s);
     assert!(!s.listen.hears_requests());
-    assert!(!s.listen.hears_final());
+    assert!(!s.listen.hears_final().await);
     assert!(!s.listen.take_session_due());
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_minute_without_an_exchange_takes_jarvis_back_to_rest() {
-    let mut s = setup();
+    // A window of 10 min, as the settings screen allows: only the minute
+    // without an exchange ends it.
+    let mut s = setup_with(ListenTimeouts {
+        idle: Duration::from_secs(600),
+        ..ListenTimeouts::default()
+    });
     woken(&mut s).await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);

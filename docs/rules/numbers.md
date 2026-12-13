@@ -23,6 +23,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Turn interruption (barge-in, "stop") | < 200 ms | §6.2 | confirmed |
 | Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 | confirmed |
 | Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1 | confirmed |
+| Wait for the transcript of an utterance started in a window that ended | 22 s (`TRANSCRIPT_WAIT`), then back to rest | the recognizer's longest utterance, 20 s (Nemotron's `max_utterance`), its end silence and the short answer's second reading (800 ms + 250 ms), rounded up | proposed |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default ([ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)) | confirmed |
 | The journey's « Dis Jarvis » wait before it offers to retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs`, the silence after « Jarvis » alone (§6.1) | proposed |
 | Requests in a row heard without the wake word, after the one said with it | 3, then the answer takes Jarvis back to rest and « Jarvis » is needed again (`FOLLOW_UPS_WITHOUT_WAKE`) | no published source: a bound on the turns a television starts, to measure | proposed |

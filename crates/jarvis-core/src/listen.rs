@@ -148,25 +148,21 @@ impl ListenController {
     /// kept at rest or opens one, resumes the paused one (EF-26), and opens
     /// a listening window of
     /// [`ListenTimeouts::idle`] for the first word, even when already
-    /// active. The utterance that carried the wake word is heard however
-    /// late its transcript comes: its speech started before the wake word
-    /// was recognized. Returns the new state.
+    /// active. Returns the new state.
+    ///
+    /// The wake word is read from the utterance's transcript (ADR-0080):
+    /// `voice.wake` comes once that utterance ended, and the request it
+    /// carried (« Jarvis, quelle heure est-il ? ») comes right after as
+    /// `voice.final`, inside the window just opened. « Jarvis » said alone
+    /// sends no `voice.final`, so no transcript is awaited after it.
     ///
     /// Each wake is published as `listen.woke`, after the `listen.state` it
     /// caused if any: a wake in a conversation already listening changes no
     /// state, and the HUD must still show at once that Jarvis heard its name.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
-        tracing::debug!(?source, "wake");
-        let state = {
-            let _order = self.order.lock().await;
-            let state = self.apply_in_order(Request::Wake).await;
-            self.bus.publish(None, Event::ListenWoke { source });
-            state
-        };
-        if source == WakeSource::WakeWord {
-            // Unlike the shortcut's, set once the state is applied.
-            self.timers.lock().utterance_in_window = state == ListenState::Active;
-        }
+        let _order = self.order.lock().await;
+        let state = self.apply_in_order(Request::Wake(source)).await;
+        self.bus.publish(None, Event::ListenWoke { source });
         state
     }
 
@@ -202,38 +198,59 @@ impl ListenController {
 
     /// The voice heard speech start (`voice.speech_start`). Inside a
     /// window, the utterance will be heard whenever its transcript comes,
-    /// and the window's end waits for it, unless the return to rest came
-    /// meanwhile. Outside, it is someone else.
+    /// and the window's end waits for it (22 s at most).
+    /// Awake outside a window, with no turn running and Jarvis silent, the
+    /// utterance awaited ended without a transcript (a cough, a breath, his
+    /// echo), since utterances come one at a time: Jarvis goes back to
+    /// rest, and this speech is someone else's.
     ///
     /// Speech is not an exchange (EF-28): it may be anyone's, and a voice
     /// that talks without end (a television) would keep the conversation
     /// awake for ever. The return to rest counts from the last exchange,
     /// and a request heard holds it through its turn.
-    pub fn on_speech_start(&self) {
-        let active = self.state() == ListenState::Active;
-        let mut timers = self.timers.lock();
-        timers.utterance_in_window = active && timers.window.is_some();
+    pub async fn on_speech_start(&self) {
+        let _order = self.order.lock().await;
+        let rest = {
+            let active = self.state() == ListenState::Active;
+            let mut timers = self.timers.lock();
+            timers.utterance_in_window = active && timers.window.is_some();
+            active && timers.window.is_none() && !timers.busy()
+        };
+        if rest {
+            tracing::info!("speech outside a listening window, back to rest");
+            self.apply_in_order(Request::Rest).await;
+        }
     }
 
     /// Whether the transcript that just came (`voice.final`) is a request:
     /// in a conversation, said inside a window, or started in one. Consumes
-    /// the utterance.
+    /// the utterance. A transcript not heard while awake, with no turn
+    /// running and Jarvis silent, takes Jarvis back to rest: awake, he
+    /// never drops a request while showing that he listens.
     ///
     /// A request heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were
     /// heard without the wake word, the window closes at once, so a voice
     /// that talks over the answer is not heard either, and the answer opens
     /// none: Jarvis goes back to rest.
-    pub fn hears_final(&self) -> bool {
-        let active = self.state() == ListenState::Active;
-        let mut timers = self.timers.lock();
-        let heard = active && (timers.window.is_some() || timers.utterance_in_window);
-        timers.utterance_in_window = false;
-        if heard {
-            timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-            if !timers.follows_up() {
-                timers.window = None;
-                tracing::debug!("requests in a row without the wake word, window closed");
+    pub async fn hears_final(&self) -> bool {
+        let _order = self.order.lock().await;
+        let (heard, rest) = {
+            let active = self.state() == ListenState::Active;
+            let mut timers = self.timers.lock();
+            let heard = active && (timers.window.is_some() || timers.utterance_in_window);
+            timers.utterance_in_window = false;
+            if heard {
+                timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
+                if !timers.follows_up() {
+                    timers.window = None;
+                    tracing::info!("requests in a row without the wake word, window closed");
+                }
             }
+            (heard, active && !heard && !timers.busy())
+        };
+        if rest {
+            tracing::info!("transcript outside a listening window, back to rest");
+            self.apply_in_order(Request::Rest).await;
         }
         heard
     }
@@ -333,6 +350,7 @@ impl ListenController {
         let rest = {
             let mut timers = self.timers.lock();
             timers.window = None;
+            timers.transcript = None;
             timers.utterance_in_window = false;
             !timers.busy()
         };
@@ -358,7 +376,10 @@ impl ListenController {
         if after != before {
             self.voice.set_listen_state(after).await;
             *self.state.lock() = after;
+            tracing::info!(from = ?before, to = ?after, ?request, "listening state changed");
             self.bus.publish(None, Event::ListenState { state: after });
+        } else if let Request::Wake(source) = request {
+            tracing::info!(?source, "woken while listening, window opened again");
         }
         let mut timers = self.timers.lock();
         if after != ListenState::Active {
@@ -371,8 +392,13 @@ impl ListenController {
                 self.session_due.store(false, Ordering::Release);
             }
             (Request::Stop, _) => timers.session_end = None,
-            (Request::Wake, _) => {
+            (Request::Wake(source), _) => {
                 timers.heard_since_wake = 0;
+                if source == WakeSource::WakeWord {
+                    // The utterance that called him ended with its
+                    // transcript: none of it is still to come.
+                    timers.utterance_in_window = false;
+                }
                 let idle = self.timeouts.lock().idle;
                 self.arm(&mut timers, Deadline::Window, idle);
                 self.arm_exchange(&mut timers);

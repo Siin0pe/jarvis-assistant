@@ -60,16 +60,17 @@ impl Orchestrator {
             VoiceEvent::Wake => {
                 self.listen.wake(WakeSource::WakeWord).await;
             }
-            VoiceEvent::Final { .. } if !self.listen.hears_final() => {
-                // Never the transcript: it is what the user said (ENF-10).
-                tracing::debug!(state = ?self.listen.state(), "not listening, voice ignored");
-            }
             VoiceEvent::Final {
                 text,
                 lang,
                 speech_end_ms,
             } => {
-                self.on_said(text, lang, speech_end_ms).await;
+                if self.listen.hears_final().await {
+                    self.on_said(text, lang, speech_end_ms).await;
+                } else {
+                    // Never the transcript: it is what the user said (ENF-10).
+                    tracing::info!(state = ?self.listen.state(), "not listening, voice ignored");
+                }
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
             // A voice test is no answer: neither its start nor its
@@ -104,7 +105,7 @@ impl Orchestrator {
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
-            VoiceEvent::SpeechStart => self.listen.on_speech_start(),
+            VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
         }
     }
 

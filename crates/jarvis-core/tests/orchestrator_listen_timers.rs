@@ -279,24 +279,20 @@ async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
 
 #[tokio::test(start_paused = true)]
 async fn a_voice_talking_in_the_room_does_not_hold_the_return_to_rest() {
-    // A television after one « Jarvis ». Its speech starts inside
-    // the window and after it, and its transcripts, out of the window, are
-    // never requests: Jarvis still goes back to rest a minute after the
-    // wake.
+    // A television after one « Jarvis ». Its speech starts inside the
+    // window, and none of its utterances gives a transcript there: the
+    // first speech after the window takes Jarvis back to rest, and its
+    // transcript is never a request.
     let (s, _listener) = woken().await;
-    for at in (0..59_500).step_by(700) {
+    for _ in 0..12 {
         s.voice.emit(VoiceEvent::SpeechStart);
-        if at > 8_000 {
-            s.voice.emit(said("Et voici la météo.", Lang::Fr));
-        }
         after(700).await;
     }
-    // 85 starts, 700 ms apart: the clock is at 59.5 s.
-    s.voice.emit(VoiceEvent::SpeechStart);
-    after(499).await;
+    // 12 starts, 700 ms apart: the clock is at 8.4 s, the window ended.
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
-    after(2).await;
-    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+    s.voice.emit(VoiceEvent::SpeechStart);
+    s.voice.emit(said("Et voici la météo.", Lang::Fr));
+    eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     assert_eq!(s.voice.listen_state(), ListenState::Idle);
     assert_eq!(s.model.requests().len(), 0);
     assert_eq!(s.orchestrator.session().turns.len(), 0);
@@ -330,6 +326,27 @@ async fn stop_listening_to_me_pauses_and_the_pause_keeps_the_conversation() {
     assert_eq!(s.orchestrator.session().id, conversation);
     assert_eq!(s.orchestrator.session().turns.len(), 2);
 }
+#[tokio::test(start_paused = true)]
+async fn after_a_pause_jarvis_said_alone_rests_then_hears_the_request_said_with_his_name() {
+    let (mut s, _listener) = woken().await;
+    assert_eq!(
+        s.orchestrator.try_handle(Command::ListenPause).await,
+        Ok(CommandOutcome::Accepted)
+    );
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    // « Jarvis » alone, then a clear pause: back to rest once the window
+    // ends, never awake with requests dropped.
+    s.voice.emit(VoiceEvent::Wake);
+    eventually(|| s.orchestrator.listen_state() == ListenState::Active).await;
+    after(8_001).await;
+    eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
+    assert_eq!(s.voice.listen_state(), ListenState::Idle);
+    // « Jarvis, quelle heure est-il ? »: a turn starts.
+    s.voice.emit(VoiceEvent::Wake);
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    turn_for(&mut s, "Quelle heure est-il ?").await;
+}
+
 /// One answer per item of `answers`, the voice's events listened to,
 /// Jarvis woken.
 async fn woken_for(answers: &[&str]) -> (Setup, tokio::task::JoinHandle<()>) {
