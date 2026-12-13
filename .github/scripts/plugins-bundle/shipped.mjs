@@ -8,23 +8,17 @@
 
 /**
  * The folders of `plugins/` the installers ship, on every system the release
- * builds (Windows NSIS, Linux AppImage), from JAR-296: the two plugins on by
- * default, and `files`, off by default, which the recipe on a clean machine
- * turns on in Réglages, « Fonctions ». The installation folder is guarded
- * first (ADR-0077).
+ * builds (Windows NSIS, Linux AppImage). Each manifest says whether it starts
+ * on (`defaultEnabled`): `reminders` and `websearch` do, the others wait for
+ * the user to turn them on in Réglages, « Fonctions ». The installation folder
+ * is guarded first (ADR-0077).
  */
-export const SHIPPED = ["reminders", "websearch", "files"];
+export const SHIPPED = ["reminders", "websearch", "files", "mail", "agenda", "study", "office", "writing", "screen"];
 
 /**
- * The folders held back, each with its reason (JAR-296): an unfinished
- * plugin stays out until it is decided.
+ * The folders held back, each with its reason: an unfinished plugin stays
+ * out until it is decided.
  */
 export const HELD = {
-  agenda: "to decide: not yet tried on an installed build against a real CalDAV server",
   echo: "the test plugin, never shipped (ADR-0060)",
-  mail: "to decide: its account is entered in the plugin's settings, and it is not yet tried on an installed build",
-  office: "to decide: its HUD surface is a follow-up, and it drives Office through COM, on Windows only",
-  screen: "to decide: the model chooses the zone and a look asks no card",
-  study: "to decide: not yet tried on an installed build",
-  writing: "to decide: it reads the clipboard and types into the focused application",
 };
