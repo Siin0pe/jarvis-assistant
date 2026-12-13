@@ -128,16 +128,9 @@
               <span class="proposed">{texts.journey.modelStep.proposed}</span>
             {/if}
           </span>
-          <span class="facts">
-            {#if row.custom}
-              {texts.journey.modelStep.customOnDisk}
-            {:else}
-              {texts.journey.modelStep.download(row.download ?? "")}
-              {#if row.vram !== null}
-                · {texts.journey.modelStep.vram(row.vram)}
-              {/if}
-            {/if}
-          </span>
+          {#if row.download !== null}
+            <span class="facts">{texts.journey.modelStep.download(row.download)}</span>
+          {/if}
           {#if row.strength !== null}
             <span class="strength">{row.strength}</span>
           {/if}

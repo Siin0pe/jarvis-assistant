@@ -125,8 +125,7 @@ describe("WebSearchPopup", () => {
     const root = popup();
     const other = rows(root)[2];
     expect(other.classList.contains("unopened")).toBe(true);
-    expect(other.textContent).toContain("Trouvé, pas ouvert");
-    expect(other.textContent).not.toContain("example.org");
+    expect(other.textContent).toContain("example.org");
     expect(rows(root)[0].classList.contains("unopened")).toBe(false);
     expect(root.querySelector("b")).toBeNull();
     expect(other.textContent).toContain("<b>Comparatif</b>");

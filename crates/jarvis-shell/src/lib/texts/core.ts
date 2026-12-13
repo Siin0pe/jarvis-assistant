@@ -3,15 +3,13 @@
 
 export const coreTexts = {
   rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
-  paused: { title: "En pause", caption: "La conversation est gardée" },
+  paused: { title: "En pause", caption: "Dis « Jarvis » pour reprendre" },
   listening: { title: "Je t'écoute", caption: "Parle" },
   thinking: { title: "Je réfléchis", caption: null },
   speaking: { title: "Je parle", caption: "Dis « stop » pour m'arrêter" },
   waiting: { title: "J'attends ta réponse", caption: "Dis « oui » ou « non »" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
-  /** Under the core when less motion is asked, by the system or the setting (ENF-07). */
-  stillMotion: "Animations coupées",
 } as const;
 
 /** The full screen's panels. */
@@ -36,7 +34,7 @@ export const panelTexts = {
   },
   sources: {
     title: "Recherche web",
-    caption: (n: number) => (n === 1 ? "1 page lue pour cette réponse" : `${n} pages lues pour cette réponse`),
+    caption: (n: number) => (n === 1 ? "1 page" : `${n} pages`),
     more: (n: number) => (n === 1 ? "1 autre page" : `${n} autres pages`),
   },
 } as const;

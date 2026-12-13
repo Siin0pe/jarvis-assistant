@@ -1,6 +1,6 @@
 <script lang="ts">
   // A past conversation (mockup `Historique`): its first request as the
-  // title, when and with which model, then each turn: the request in a
+  // title, when, then each turn: the request in a
   // bubble, the actions done, the answer as text, its Markdown marks hidden
   // as in the full screen (JAR-317), never `{@html}`.
   // « Reprendre » continues it and « Supprimer » deletes it, after a
@@ -32,10 +32,6 @@
 
   function title(session: Session): string {
     return session.turns[0]?.input.text || texts.history.untitled;
-  }
-
-  function model(session: Session): string {
-    return reader.isLocal(session.profile) ? texts.history.localModel : texts.history.namedModel(session.profile);
   }
 
   let cancelButton: HTMLButtonElement | undefined = $state();
@@ -84,7 +80,7 @@
     <article aria-labelledby="{detailId}-title">
       <header>
         <h1 id="{detailId}-title" class="text-title">{title(session)}</h1>
-        <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}, {model(session)}</p>
+        <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
       {#each session.turns as turn (turn.id)}
         {@const actions = actionsOf(turn)}

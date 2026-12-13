@@ -191,31 +191,23 @@ describe("the journey's frame", () => {
     expect(root.querySelector(".lead")).toBeNull();
   });
 
-  it("shows the card, its memory and the driver the core found", () => {
+  it("shows nothing of a card that is enough", () => {
     const root = render(Journey, { journey: machineStep(machine()) });
 
-    const labels = [...root.querySelectorAll("dt")].map((one) => one.textContent?.trim());
-    const values = [...root.querySelectorAll("dd")].map((one) => one.textContent?.trim());
-    expect(labels).toEqual(["Carte graphique", "Mémoire vidéo", "Pilote"]);
-    expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
+    expect(root.textContent).not.toContain("NVIDIA GeForce RTX 5080");
     expect(root.querySelectorAll(".advice")).toHaveLength(0);
   });
 
-  it("says what to do without an NVIDIA card", () => {
+  it("says what follows without an NVIDIA card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
-    expect(root.querySelector("dl")).toBeNull();
-    expect(find(root, ".advice").textContent).toBe(
-      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement.",
-    );
+    expect(find(root, ".advice").textContent).toBe("Pas de carte NVIDIA : les réponses seront plus lentes.");
   });
 
-  it("says what to do when the memory is below the smallest model", () => {
+  it("says what follows when the memory is below the smallest model", () => {
     const root = render(Journey, { journey: machineStep(machine({ belowSmallestTier: true })) });
 
-    expect(find(root, ".advice").textContent).toBe(
-      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement.",
-    );
+    expect(find(root, ".advice").textContent).toBe("Ta carte est un peu juste : les réponses seront plus lentes.");
   });
 
   it("says the driver version the core reports as the minimum", () => {
@@ -233,7 +225,7 @@ describe("the journey's frame", () => {
     const root = render(Journey, { journey: machineStep(null) });
 
     expect(find(root, ".reading").textContent).toBe("Lecture de ta machine…");
-    expect(root.querySelector("dl")).toBeNull();
+    expect(root.querySelectorAll(".advice")).toHaveLength(0);
   });
 
   it("draws the rail from the list the core sends, with the current step", () => {

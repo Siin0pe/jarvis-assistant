@@ -166,7 +166,7 @@ describe("VoiceSection", () => {
     await settle();
     expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(false);
-    expect(root.textContent).toContain("le raccourci réveille toujours Jarvis");
+    expect(root.textContent).toContain("Le raccourci réveille toujours Jarvis.");
   });
 
   it("cuts the voice with voice.output, the switch moving with the core's event", async () => {
@@ -300,7 +300,7 @@ describe("VoiceSection", () => {
     testButton(root).click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, "[role=status].live").textContent).toContain("Jarvis dit une phrase avec cette voix.");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
   });
 
   it("says why the core refused the test", async () => {

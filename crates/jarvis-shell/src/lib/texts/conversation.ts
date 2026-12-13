@@ -71,8 +71,6 @@ export const conversation = {
       sources: "Sources",
       /** Under « Sources »: what was sent to the search service. */
       query: (query: string) => `Recherche : ${query}`,
-      /** In place of the site, for a page the answer does not rest on. */
-      notOpened: "Trouvé, pas ouvert",
       /** A citation's name for a screen reader: « Source 1 : Brave Search API… ». */
       cite: (number: number, title: string) => `Source ${number} : ${title}`,
       /** A source whose address is not a web page: shown, not linked. */
@@ -125,7 +123,7 @@ export const conversation = {
       line: (n: number) => `ligne ${n}`,
       undo: "Annuler la modification",
       undoing: "Annulation…",
-      undone: (file: string) => `Modification annulée : ${file} a retrouvé sa version d'avant.`,
+      undone: "Modification annulée.",
       open: "Ouvrir le fichier",
       privacy: PRIVACY.kept_undoable,
     },
@@ -161,7 +159,6 @@ export const conversation = {
       /** A button whose surface does not name its application. */
       open: "Ouvrir dans Office",
       cancel: "Annuler",
-      rendered: "Vérifié par rendu",
       slideAdded: (slide: number, document: string) => `Diapositive ${slide} ajoutée à ${document}`,
     },
   },

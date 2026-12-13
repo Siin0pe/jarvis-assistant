@@ -60,7 +60,7 @@ describe("voices", () => {
       { value: "fr-b", label: "C (à télécharger)", disabled: true },
     ]);
     expect(voiceOptions(voices, "fr", "fr-b")[1]).toEqual({ value: "fr-b", label: "C (à télécharger)", disabled: false });
-    expect(voiceOptions(voices, "fr", "gone").at(-1)).toEqual({ value: "gone", label: "gone (absente)" });
+    expect(voiceOptions(voices, "fr", "gone").at(-1)).toEqual({ value: "gone", label: "Voix absente" });
     // The list not read: the chosen voice alone, as is.
     expect(voiceOptions(null, "fr", "fr-b")).toEqual([{ value: "fr-b", label: "fr-b" }]);
     expect(voiceOptions(null, "fr", null)).toEqual([]);

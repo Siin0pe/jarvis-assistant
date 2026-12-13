@@ -427,9 +427,7 @@ impl Orchestrator {
 fn model_down_text(lang: Lang) -> &'static str {
     match lang {
         // Also a first start that fails: nothing about earlier attempts.
-        Lang::Fr => {
-            "Le modèle local est arrêté. Choisis-le de nouveau dans les réglages pour le relancer."
-        }
-        Lang::En => "The local model is down. Choose it again in the settings to restart it.",
+        Lang::Fr => "Le modèle est arrêté. Relance-le dans les réglages.",
+        Lang::En => "The model is down. Restart it in the settings.",
     }
 }

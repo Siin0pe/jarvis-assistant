@@ -192,9 +192,7 @@ describe("the language and voice step", () => {
     find(root, ".listen button").click();
     await settled();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, ".live").textContent).toContain(
-      texts.journey.voiceStep.testing,
-    );
+    expect(find(root, ".live").textContent?.trim()).toBe("");
 
     named<HTMLButtonElement>(root, ".language", "Anglais").click();
     await settled();

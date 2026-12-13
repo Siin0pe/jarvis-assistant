@@ -15,7 +15,7 @@
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
-  import { modelStatus, profileCard, refusalText, vramLine } from "./model";
+  import { modelStatus, profileCard, refusalText } from "./model";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
@@ -31,7 +31,6 @@
   const active = $derived(hud.profile ?? (listed.kind === "ready" ? listed.active : null));
   const cards = $derived(listed.kind === "ready" ? listed.profiles.map(profileCard) : []);
   const status = $derived(modelStatus(hud.model));
-  const vram = $derived(vramLine(hud.telemetry));
   /**
    * The checked card: the core's choice, written over by a click until the
    * core answers, and set back to the core's choice on a refusal.
@@ -157,10 +156,6 @@
       <p class="note problem">{status.text}</p>
     {/if}
   </div>
-
-  {#if vram !== null}
-    <p class="note">{vram}</p>
-  {/if}
 </section>
 
 <style>

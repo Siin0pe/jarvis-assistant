@@ -44,12 +44,8 @@ impl Confirmation {
             (Self::NothingSaid, Lang::En) => "I haven't answered anything yet.",
             (Self::StillAnswering, Lang::Fr) => "Je n'ai pas fini de répondre.",
             (Self::StillAnswering, Lang::En) => "I'm not done answering yet.",
-            (Self::OnScreen, Lang::Fr) => {
-                "Celle-là, confirme-la à l'écran : elle vient de quelque chose que j'ai lu."
-            }
-            (Self::OnScreen, Lang::En) => {
-                "Confirm that one on screen: it comes from something I read."
-            }
+            (Self::OnScreen, Lang::Fr) => "Confirme celle-là à l'écran.",
+            (Self::OnScreen, Lang::En) => "Confirm that one on screen.",
             (Self::NoCardOpen, Lang::Fr) => "Je ne t'avais rien demandé.",
             (Self::NoCardOpen, Lang::En) => "I hadn't asked you anything.",
             (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
@@ -87,8 +83,8 @@ mod tests {
             ),
             (
                 Confirmation::OnScreen,
-                "Celle-là, confirme-la à l'écran : elle vient de quelque chose que j'ai lu.",
-                "Confirm that one on screen: it comes from something I read.",
+                "Confirme celle-là à l'écran.",
+                "Confirm that one on screen.",
             ),
             (
                 Confirmation::NoCardOpen,

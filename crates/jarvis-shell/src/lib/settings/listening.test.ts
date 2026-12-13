@@ -88,7 +88,7 @@ describe("shortcutOf", () => {
 
 describe("refusals and states", () => {
   it("names each refusal of shortcut.set as the core gives it", () => {
-    expect(shortcutRefusal({ code: "shortcut_invalid", keys: "KeyJ" })).toMatch(/^J : ces touches ne sont pas valables/);
+    expect(shortcutRefusal({ code: "shortcut_invalid", keys: "KeyJ" })).toBe("J : ajoute Ctrl, Alt ou Super à une autre touche.");
     expect(shortcutRefusal({ code: "shortcut_in_use", keys: "Control+Space", action: "wake" })).toBe(
       "Ctrl + Espace : ces touches sont déjà celles de « Jarvis ».",
     );
@@ -100,13 +100,13 @@ describe("refusals and states", () => {
   it("names the Super key as Linux does", () => {
     expect(currentKeySystem()).toBe("linux");
     const message = shortcutRefusal({ code: "shortcut_invalid", keys: "KeyJ" });
-    expect(message).toContain("Il faut Ctrl, Alt ou Super avec une autre touche");
+    expect(message).toContain("ajoute Ctrl, Alt ou Super à une autre touche");
   });
 
   it("says nothing of a working shortcut, and why another does not work", () => {
     expect(stateNote("active")).toBeNull();
     expect(stateNote("refused")).toMatch(/autre application/);
-    expect(stateNote("unavailable")).toMatch(/Wayland/);
+    expect(stateNote("unavailable")).toBe("Les raccourcis ne marchent pas sur ce système.");
     expect(stateNote("invalid")).toMatch(/pas valables/);
   });
 });

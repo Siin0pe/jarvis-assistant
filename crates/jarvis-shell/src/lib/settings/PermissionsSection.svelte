@@ -8,6 +8,7 @@
   // confirmed tool or a system command; rules come from the cards' answers.
   import { tick } from "svelte";
   import type { Send } from "../bridge/send";
+  import { loadPlugins } from "../fullscreen/edges/functions";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ValidationMode } from "../protocol/ValidationMode";
@@ -21,6 +22,7 @@
     accepted,
     refusalText,
     ruleLine,
+    toolNames,
     withForbidden,
     withValidation,
     withoutForbidden,
@@ -45,7 +47,9 @@
   let rulesList: HTMLElement | undefined = $state();
 
   const settings = $derived(loaded.kind === "ready" ? loaded.settings : null);
-  const lines = $derived(settings?.rules.map(ruleLine) ?? []);
+  /** The tools' names from `plugin.list`; empty until it answers, or when it cannot. */
+  let names = $state<ReadonlyMap<string, string>>(new Map());
+  const lines = $derived(settings?.rules.map((rule) => ruleLine(rule, names)) ?? []);
   const modes = VALIDATION_MODES.map((value) => ({ value, label: texts.permissions.validation[value] }));
 
   /** Reads the core's settings; `false` when they could not be read. */
@@ -145,7 +149,14 @@
     mode = settings?.validation ?? mode;
   }
 
+  /** Reads the tools' names from the plugins; the core's names stay without them. */
+  async function loadNames(): Promise<void> {
+    const plugins = await loadPlugins(send);
+    if (plugins !== null) names = toolNames(plugins);
+  }
+
   void load();
+  void loadNames();
 </script>
 
 <div class="columns" aria-busy={loaded.kind === "loading" || busy}>

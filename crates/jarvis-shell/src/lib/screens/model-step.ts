@@ -18,8 +18,6 @@ export interface ModelRow {
   name: string;
   /** « 11,6 Go », `null` for a file already on the disk. */
   download: string | null;
-  /** « 6,7 Go », `null` when the core knows no memory for it. */
-  vram: string | null;
   /** What the model does best; `null` for a brought model. */
   strength: string | null;
   /** Why it cannot be chosen, `null` when it can. */
@@ -28,13 +26,6 @@ export interface ModelRow {
   proposed: boolean;
   /** The user's own GGUF file. */
   custom: boolean;
-}
-
-const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
-/** « 14,5 Go »: a video memory in MiB, as the research note writes it. */
-export function vramText(mib: number): string {
-  return `${gigabytes.format(mib / 1024)} ${texts.telemetry.units.gigabytes}`;
 }
 
 /** The tier the card proposes, `null` before the core read the card. */
@@ -69,7 +60,6 @@ export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | n
     profile: model.profile,
     name: model.name,
     download: volumeText(model.downloadBytes),
-    vram: vramText(model.vramMib),
     strength: texts.journey.modelStep.strengths[model.strength],
     reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib),
     proposed: model.profile === proposed,
@@ -83,7 +73,6 @@ export function customRow(profile: ModelProfile): ModelRow {
     profile: profile.name,
     name: profile.modelPath === undefined ? profile.model : fileName(profile.modelPath),
     download: null,
-    vram: null,
     strength: null,
     reason: null,
     proposed: false,

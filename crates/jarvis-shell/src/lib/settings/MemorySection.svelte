@@ -131,7 +131,7 @@
       // The revision went up: read it again, so the next change is sent at it
       // even without the core's event.
       void loadSettings();
-      announced = on ? texts.memory.turnedOn : texts.memory.turnedOff;
+      announced = on ? "" : texts.memory.turnedOff;
       return;
     }
     // A conflict reads the core's newer settings; any other refusal leaves the
@@ -200,7 +200,6 @@
 
 <section aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
   <h2 id="memory-title" class="text-title">{texts.memory.title}</h2>
-  <p class="lead">{texts.memory.lead}</p>
 
   {#if shown === null}
     {#if loaded.kind === "failed"}
@@ -273,13 +272,7 @@
 
 <style>
   h2 {
-    margin: 0;
-  }
-
-  .lead {
-    margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
+    margin: 0 0 var(--space-24);
   }
 
   .items {

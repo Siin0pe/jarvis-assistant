@@ -77,7 +77,6 @@
     width={448}
     top={slideTop}
     corners="two"
-    eyebrow={t.rendered}
     title={t.slideAdded(slide.slide, changes.document)}
     {privacy}
     {motion}

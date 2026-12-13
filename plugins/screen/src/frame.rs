@@ -10,7 +10,7 @@
 pub(crate) enum CaptureError {
     /// The system has no screen capture implementation yet. Built where a
     /// system can refuse its capture.
-    #[error("screen capture is not implemented on {0} yet")]
+    #[error("screen capture is unavailable on this system: {0}")]
     Unavailable(&'static str),
     /// The system's capture failed.
     #[error("the screen could not be captured: {0}")]

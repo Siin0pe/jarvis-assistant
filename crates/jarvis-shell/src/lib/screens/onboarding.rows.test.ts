@@ -46,7 +46,7 @@ describe("installRows", () => {
     expect(installRows(mockup).map((row) => [row.label, row.state])).toEqual([
       ["Modèle de langage", "working"],
       ["Vision (pour regarder l'écran)", "waiting"],
-      ["Écoute et reconnaissance vocale", "ready"],
+      ["Écoute", "ready"],
       ["Voix française", "ready"],
     ]);
   });
@@ -77,7 +77,7 @@ describe("installRows", () => {
     expect(rows).toEqual([
       {
         key: "listening",
-        label: "Écoute et reconnaissance vocale",
+        label: "Écoute",
         state: "error",
         reason: "Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.",
         doneBytes: 15,

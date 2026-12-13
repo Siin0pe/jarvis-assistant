@@ -162,10 +162,7 @@
     }
     try {
       const outcome = await send({ type: "voice.test", lang: current.language });
-      tested =
-        outcome.status === "rejected"
-          ? testRefusalText(outcome.error)
-          : texts.journey.voiceStep.testing;
+      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
     } catch {
       tested = texts.voice.testUnreachable;
     }

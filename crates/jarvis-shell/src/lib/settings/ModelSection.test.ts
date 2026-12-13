@@ -163,19 +163,6 @@ describe("ModelSection", () => {
     expect(root.textContent).toContain("Jarvis ne répond pas");
   });
 
-  it("shows the graphics memory only once telemetry knows it", async () => {
-    const store = new HudStore({ now: () => 0 });
-    const publish = publisher(store);
-    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }).send });
-    await settle();
-    expect(root.textContent).not.toContain("Mémoire vidéo");
-    const tick = { gpuPercent: null, tokensPerSecond: null, lastFirstWordMs: null, cpuPercent: null, lastFirstTokenMs: null, contextUsedTokens: 0, contextMaxTokens: 32768 };
-    publish({ type: "telemetry.tick", vramUsedMib: null, vramTotalMib: 24576, ...tick });
-    expect(root.textContent).not.toContain("Mémoire vidéo");
-    publish({ type: "telemetry.tick", vramUsedMib: 14540, vramTotalMib: 24576, ...tick });
-    expect(root.textContent).toContain("Mémoire vidéo utilisée : 14,2 Go sur 24");
-  });
-
   it("says when the profiles cannot be read, and reads them again on demand", async () => {
     const store = new HudStore({ now: () => 0 });
     let answer: CommandOutcome = { status: "rejected", error: { code: "unavailable", command: "profile.list" } };

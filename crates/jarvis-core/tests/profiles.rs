@@ -307,7 +307,7 @@ async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
     assert_eq!(notice.plugin_id, None);
     assert_eq!(
         notice.text,
-        "Le modèle local est arrêté. Choisis-le de nouveau dans les réglages pour le relancer."
+        "Le modèle est arrêté. Relance-le dans les réglages."
     );
     // One notice for one transition: still `down`, with another reason, is
     // relayed without a second one.

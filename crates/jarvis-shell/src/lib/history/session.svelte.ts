@@ -1,10 +1,8 @@
-// The conversation open in the history, read by `history.get`,
-// and whether its model ran on this computer, read from `profile.list`.
+// The conversation open in the history, read by `history.get`.
 // Opening another conversation drops the late answer of the previous one.
 
 import type { Send } from "../bridge/send";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
-import type { ModelProfile } from "../protocol/ModelProfile";
 import type { Session } from "../protocol/Session";
 import type { SessionId } from "../protocol/SessionId";
 
@@ -24,7 +22,7 @@ export function failureOf(outcome: CommandOutcome): SessionFailure {
   return "failed";
 }
 
-/** The conversation open, and the profiles that tell where its model ran. */
+/** The conversation open. */
 export class SessionReader {
   /** The conversation asked for; `null` before the first. */
   selected: SessionId | null = $state(null);
@@ -32,8 +30,6 @@ export class SessionReader {
   session: Session | null = $state.raw(null);
   loading = $state(false);
   failure: SessionFailure | null = $state(null);
-  /** The profiles Jarvis knows; `null` until read, or when they could not be. */
-  profiles: ModelProfile[] | null = $state.raw(null);
   #opened = 0;
 
   constructor(private readonly send: Send) {}
@@ -66,23 +62,5 @@ export class SessionReader {
     this.session = null;
     this.failure = null;
     this.loading = false;
-  }
-
-  /** Reads the profiles once; without them a model is named, not placed. */
-  async loadProfiles(): Promise<void> {
-    try {
-      const outcome = await this.send({ type: "profile.list" });
-      if (outcome.status === "profiles") this.profiles = outcome.profiles;
-    } catch (e: unknown) {
-      console.error("profile.list did not reach the core", e);
-    }
-  }
-
-  /**
-   * Whether the profile `name` is marked local; `false` when Jarvis does not
-   * know it (removed since, or the profiles unread): it is then named.
-   */
-  isLocal(name: string): boolean {
-    return this.profiles?.find((p) => p.name === name)?.local ?? false;
   }
 }

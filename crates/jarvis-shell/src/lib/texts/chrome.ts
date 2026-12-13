@@ -36,7 +36,7 @@ export const chrome = {
   },
   telemetry: {
     /** The footer's telemetry, read by a screen reader as one group. */
-    label: "Télémétrie",
+    label: "Mesures",
     cpu: "CPU",
     gpu: "GPU",
     speed: "Débit",

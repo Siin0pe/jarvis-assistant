@@ -93,7 +93,7 @@ describe("FileChangePopup", () => {
   it("once undone, says so, drops the undo, folds the added line away and reads the file as it is", () => {
     const root = popup({ status: { kind: "undone", atMs: 0 } });
     expect(find(root, '[role="status"]').textContent).toBe(
-      "Modification annulée : jest.config.js a retrouvé sa version d'avant.",
+      "Modification annulée.",
     );
     expect([...root.querySelectorAll(".actions button")].map((b) => b.textContent?.trim())).toEqual(["Ouvrir le fichier"]);
     const [, removed, added] = [...root.querySelectorAll<HTMLElement>(".line")];

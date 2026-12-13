@@ -58,7 +58,7 @@ describe("plugin state", () => {
   it("names each state, a failure as a problem", () => {
     expect(stateLine({ status: "running" })).toEqual({ text: "Activée", problem: false });
     expect(stateLine({ status: "disabled" })).toEqual({ text: "Désactivée", problem: false });
-    expect(stateLine({ status: "restarting", attempt: 2 })).toEqual({ text: "Redémarrage, essai 2 sur 3", problem: false });
+    expect(stateLine({ status: "restarting", attempt: 2 })).toEqual({ text: "Redémarrage…", problem: false });
     expect(stateLine({ status: "failed", reason: "crash" })).toEqual({
       text: "Coupée après trois plantages.",
       problem: true,

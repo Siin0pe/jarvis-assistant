@@ -43,7 +43,7 @@
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
-  /** What the last « Tester la voix » gave, for the live region. */
+  /** Why the last « Tester la voix » failed, for the live region. */
   let tested: string | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
@@ -94,7 +94,7 @@
     tested = null;
     try {
       const outcome = await send({ type: "voice.test", lang: shown.language });
-      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : texts.voice.testing;
+      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
     } catch {
       tested = texts.voice.testUnreachable;
     }
@@ -245,7 +245,7 @@
       <p class="note problem">{refusal}</p>
     {/if}
     {#if tested !== null}
-      <p class="note">{tested}</p>
+      <p class="note problem">{tested}</p>
     {/if}
   </div>
 </section>

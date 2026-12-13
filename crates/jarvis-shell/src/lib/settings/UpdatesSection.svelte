@@ -232,9 +232,9 @@
       <div class="card-head">
         <div>
           <h3>{texts.updates.readyTitle(update.version)}</h3>
-          <p class="meta">
-            {texts.updates.readyLine(update.sizeBytes === null ? null : sizeText(update.sizeBytes))}
-          </p>
+          {#if update.sizeBytes !== null}
+            <p class="meta">{sizeText(update.sizeBytes)}</p>
+          {/if}
         </div>
         <Button variant="primary" aria-disabled={pendingInstall} onclick={() => void installNow()}>
           {pendingInstall ? texts.updates.installing : texts.updates.install}
@@ -245,7 +245,6 @@
   {:else if update.phase === "installed"}
     <div class="card">
       <h3>{texts.updates.installedTitle(update.version)}</h3>
-      <p class="meta">{texts.updates.installedLine}</p>
       {@render notesOf(notes)}
     </div>
   {:else if update.phase === "failed"}
@@ -274,10 +273,7 @@
     {:else}
       {#key resets}
         <Checkbox checked={autoCheck} onchange={(event) => void setAutoCheck(checked(event))}>
-          <span class="row-text">
-            <span>{texts.updates.autoCheck}</span>
-            <span class="help">{texts.updates.autoCheckHelp}</span>
-          </span>
+          {texts.updates.autoCheck}
         </Checkbox>
       {/key}
     {/if}
@@ -404,17 +400,6 @@
 
   .options {
     margin-top: var(--space-32);
-  }
-
-  .row-text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .help {
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 
   .footer {

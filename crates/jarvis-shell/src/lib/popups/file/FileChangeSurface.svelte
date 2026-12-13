@@ -46,7 +46,7 @@
   {onclose}
 >
   <Diff lines={change.lines} {status} {nowMs} openedAtMs={shownAtMs} {reducedMotion} />
-  <p class="undone" role="status">{undone ? texts.popups.file.undone(change.file) : ""}</p>
+  <p class="undone" role="status">{undone ? texts.popups.file.undone : ""}</p>
   <div class="actions-wrap">
     <PopupActions actions={popup.actions} {pluginId} {send} />
   </div>

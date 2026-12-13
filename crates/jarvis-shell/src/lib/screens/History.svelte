@@ -1,7 +1,7 @@
 <script lang="ts">
   // The history (EF-15): the conversations listed and searched on
   // the left, the one open on the right. Everything comes from the core's
-  // `history.list`, `history.get` and `profile.list`; the open one is
+  // `history.list` and `history.get`; the open one is
   // continued or deleted by `history.resume` and `history.delete`.
   import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
@@ -45,7 +45,6 @@
     const first = list.sessions[0];
     if (first !== undefined && reader.selected === null) open(first.id);
   });
-  void reader.loadProfiles();
 </script>
 
 <Frame {nav} label={texts.nav.history} showLabel={false} sideWidth="340px">

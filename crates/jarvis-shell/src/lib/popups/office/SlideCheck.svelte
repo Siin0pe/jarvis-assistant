@@ -1,6 +1,5 @@
 <script lang="ts">
-  // « Vérifié par rendu » (mockup `PopupOffice.dc.html`): the
-  // content of a second side card, the render of the slide Jarvis added and
+  // The content of a second side card (mockup `PopupOffice.dc.html`), the render of the slide Jarvis added and
   // what its check found. The render is the plugin's image, shown
   // as an image, never as markup.
   import type { SlideRendered } from "./changes";

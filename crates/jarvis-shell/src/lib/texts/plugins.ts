@@ -31,7 +31,7 @@ export const pluginTexts = {
     on: "Activée",
     off: "Désactivée",
     starting: "Démarrage…",
-    restarting: (attempt: number) => `Redémarrage, essai ${attempt} sur 3`,
+    restarting: "Redémarrage…",
     failed: "Coupée après trois plantages.",
     version: (version: string) => `Version ${version}`,
     /** The switch, read by a screen reader. */
@@ -92,8 +92,6 @@ export const pluginTexts = {
   general: {
     /** The journey opened again from the settings (ADR-0072 point 6). */
     restart: {
-      title: "Relancer l'accueil",
-      help: "Reprends le parcours du premier lancement.",
       action: "Relancer l'accueil",
       opening: "Ouverture de l'accueil…",
       refused: "Jarvis n'a pas pu rouvrir l'accueil.",

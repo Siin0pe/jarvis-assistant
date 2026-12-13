@@ -1,7 +1,7 @@
 // What the model section shows from the core's answers.
 import { describe, expect, it } from "vitest";
 import type { ModelProfile } from "../protocol/ModelProfile";
-import { modelStatus, profileCard, refusalText, vramLine } from "./model";
+import { modelStatus, profileCard, refusalText } from "./model";
 
 const profile = (over: Partial<ModelProfile>): ModelProfile => ({
   name: "standard",
@@ -14,24 +14,12 @@ const profile = (over: Partial<ModelProfile>): ModelProfile => ({
   ...over,
 });
 
-const tick = (vramUsedMib: number | null, vramTotalMib: number | null) => ({
-  vramUsedMib,
-  vramTotalMib,
-  gpuPercent: null,
-  tokensPerSecond: null,
-  lastFirstWordMs: null,
-  cpuPercent: null,
-  lastFirstTokenMs: null,
-  contextUsedTokens: 0,
-  contextMaxTokens: 32768,
-});
-
 describe("profileCard", () => {
-  it("titles a profile by its kind and describes the model it runs", () => {
+  it("titles a profile by its kind and says what it is for", () => {
     expect(profileCard(profile({}))).toEqual({
       value: "standard",
       title: "Standard",
-      description: "Qwen3.8-27B-Q4_K_M. Pour une carte graphique de 16 Go ou plus.",
+      description: "Pour une carte graphique de 16 Go ou plus.",
     });
   });
 
@@ -39,29 +27,15 @@ describe("profileCard", () => {
     expect(profileCard(profile({ name: "nuit", kind: "light", model: "small.gguf" })).title).toBe("Léger (nuit)");
   });
 
-  it("shows a GGUF file the user brought by its name and where it is", () => {
+  it("shows a GGUF file the user brought by its name", () => {
     const card = profileCard(
       profile({ name: "custom", model: "mon-modele.gguf", modelPath: "/home/me/Modeles/mon-modele.gguf" }),
     );
     expect(card).toEqual({
       value: "custom",
       title: "mon-modele",
-      description: "Modèle apporté : /home/me/Modeles/mon-modele.gguf",
+      description: "Ton modèle",
     });
-  });
-});
-
-describe("vramLine", () => {
-  it("says the graphics memory in gigabytes, as the mockup", () => {
-    expect(vramLine(tick(14540, 24576))).toBe("Mémoire vidéo utilisée : 14,2 Go sur 24");
-  });
-
-  it("is hidden while either value is unknown", () => {
-    expect([vramLine(null), vramLine(tick(null, 24576)), vramLine(tick(14540, null))]).toEqual([null, null, null]);
-  });
-
-  it("shows a zero, which is known", () => {
-    expect(vramLine(tick(0, 24576))).toBe("Mémoire vidéo utilisée : 0 Go sur 24");
   });
 });
 

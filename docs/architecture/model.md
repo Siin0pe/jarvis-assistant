@@ -9,7 +9,7 @@ profile switching is built in `jarvis-core` (`ProfileManager`, [ADR-0018](../dec
 Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
 The `down` state is announced and can be left while Jarvis runs (**built**).
-`relay_model_health` publishes `model.health`, and when the server passes to `down` it also publishes one notice, in the answers' language, said aloud like the other model notices: the local model is down, choose its profile again.
+`relay_model_health` publishes `model.health`, and when the server passes to `down` it also publishes one notice, in the answers' language, said aloud like the other model notices: the model is down, restart it in the settings.
 Not during a profile switch, which goes back to the previous model and tells its own failures. The transition is read from the last state relayed, so an unchanged `down` says it a single time.
 There is no automatic start after `down` (ADR-0013): `profile.select` of the active profile starts the server again on that profile when its state is `down`, in the background and under the one-switch-at-a-time rule, and does nothing otherwise;
 a start that fails says so with a notice. The HUD's model settings do not send the profile already active, so only another client of the core can restart the server.

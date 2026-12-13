@@ -285,7 +285,7 @@ describe("MainWindow outside the demo", () => {
     expect(root.textContent).toContain("Jarvis répond à ta voix et agit pour toi.");
   });
 
-  it("shows the machine the core read in the app window", () => {
+  it("shows what the core found of the machine in the app window", () => {
     const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });
     store.receive({
@@ -294,13 +294,12 @@ describe("MainWindow outside the demo", () => {
       turnId: null,
       event: {
         type: "onboarding.state",
-        state: { ...journey("machine", true), machine: machine() },
+        state: { ...journey("machine", true), machine: { ...machine(), driverTooOld: true } },
       },
     });
     flushSync();
 
-    const values = [...root.querySelectorAll("dd")].map((one) => one.textContent?.trim());
-    expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
+    expect(root.textContent).toContain("Ton pilote NVIDIA est trop ancien");
   });
 
   // The ready step, mounted in the real window: the shortcuts of
