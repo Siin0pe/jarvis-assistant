@@ -178,7 +178,7 @@ fn a_row_written_with_the_literal_kind_text_is_read_back() {
 }
 
 #[test]
-fn the_kinds_are_stored_as_the_text_they_always_were() {
+fn memory_kinds_are_stored_as_their_wire_text() {
     let mut db = with_session();
     let preference = MemoryItem {
         kind: MemoryKind::Preference,

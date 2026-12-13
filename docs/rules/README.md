@@ -5,7 +5,7 @@ The rules every contributor and agent follows are split by where they apply, so 
 | File | Holds |
 |---|---|
 | [AGENTS.md](../../AGENTS.md) | the root: checks that are never bypassed, commands, checklist, git workflow, and the index of the files below. Under 200 lines. |
-| [code.md](code.md) | code rules, module layout and the design rules broken before |
+| [code.md](code.md) | code rules, module layout and design rules |
 | [concurrency.md](concurrency.md) | locks, queues, tasks, spans, cancellation |
 | [tests.md](tests.md) | how a test proves something |
 | [security.md](security.md) | checks that fail closed, paths, permissions, untrusted input |
@@ -19,9 +19,9 @@ A rule is written once. `node .github/scripts/check-agent-docs.mjs` (in the loca
 
 ## Adding a rule
 
-Add one line, in the same change that fixes the mistake, to the file where someone who is about to repeat it would be reading:
+A lesson a tool can enforce becomes a type, a lint or a check first. Otherwise, add it to the file where someone about to make the mistake would be reading:
 
 1. **One zone** (a crate or the plugins): that zone's `AGENTS.md`.
-2. **Several zones, or no zone**: the theme file, chosen by what went wrong (a lock → `concurrency.md`; a test → `tests.md`; untrusted input → `security.md`; a stored value → `data-and-config.md`; CI, a lint, a dependency, a doc → `build-and-docs.md`; code layout → `code.md`; a value → `numbers.md`).
-3. The line is `- **What to do**: what went wrong (JAR-N)`. Merge it into an existing rule when one covers it, keeping every case of both.
+2. **Several zones, or no zone**: the theme file, chosen by what the rule protects (a lock → `concurrency.md`; a test → `tests.md`; untrusted input → `security.md`; a stored value → `data-and-config.md`; CI, a lint, a dependency, a doc → `build-and-docs.md`; code layout → `code.md`; a value → `numbers.md`).
+3. The line is `- **What to do**: how the code does it and why`, in the present tense, naming the type, function, check or test that holds it. No incident, no ticket number, no date: those belong in the commit and the pull request. When a rule of the same family exists, merge into it: keep the general rule and the mechanisms in force, not the cases that produced them.
 4. Search the files for the rule before you write it: `node .github/scripts/check-agent-docs.mjs` only catches an identical title.

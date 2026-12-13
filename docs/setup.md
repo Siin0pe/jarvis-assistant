@@ -59,6 +59,10 @@ Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -
 
 nextest runs each test in its own process. `.config/nextest.toml` kills a test after 30 s and runs a failed test once more: a test that passes on that second try is reported as flaky (`FLKY-FL`) and still fails the run, as a failure to fix. Plain `cargo test --workspace --all-features` still works but has no time limit.
 
+### Worktrees
+
+Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([build-and-docs.md](rules/build-and-docs.md)).
+
 One test is the exception: `crates/jarvis-model/tests/real_server.rs`, ignored by default, starts a real llama-server with a real model. A start may take up to 120 s ([ADR-0013](decisions/ADR-0013-model-server-supervision.md); the spec's 60 s cold start is a target), so `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus 30 s for the rest of the test. Run it with:
 
 ```powershell
@@ -186,6 +190,17 @@ npm run tauri dev
 ```
 
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
+
+### Wake word scripts (Python)
+
+The training and measuring scripts of `scripts/wakeword/` need torch. On Linux, torch comes from the CPU index only: PyPI's default wheel pulls CUDA (about 3 GB of `nvidia-*` packages and 1 GB of `triton`). With uv, `--extra-index-url` takes precedence over `--index-url`, so PyPI added as an extra index brings the CUDA build back: give the CPU index alone, check the plan first (every version ends in `+cpu`), and install without the cache:
+
+```sh
+uv pip install --dry-run --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu torchaudio==2.11.1+cpu
+uv pip install --no-cache --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu torchaudio==2.11.1+cpu
+```
+
+A machine with an NVIDIA GPU installs the CUDA build instead, from `requirements-tower-torch.txt` through `tower.sh` or `tower.ps1`.
 
 ## HUD mockups
 

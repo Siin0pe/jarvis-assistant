@@ -1,32 +1,37 @@
 # Code examples
 
-Patterns this repository uses, most of them taken from real fixes. Copy them instead of inventing a variant. Snippets marked *sketch* show a pattern for code that does not exist yet; names in them are illustrative. The rules behind them are in [AGENTS.md](../AGENTS.md).
+Patterns this repository uses. Copy them instead of inventing a variant. Snippets marked *sketch* show a pattern for code that does not exist yet; names in them are illustrative. The rules behind them are in [AGENTS.md](../AGENTS.md).
 
 ## Errors instead of panics
 
 Return the error to the caller; never `unwrap()` or `expect()` outside tests ([Rust Book ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html)).
 
 ```rust
-// Before: crashed the app on a startup failure.
+// Wrong: a start failure panics, and the error never reaches `main`.
 pub fn run() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
         .expect("failed to start the Tauri application");
 }
 
-// After (crates/jarvis-shell/src-tauri): the error goes up to `main`.
-/// Starts the Tauri application and blocks until the window is closed.
+// Right (crates/jarvis-shell/src-tauri): the error goes up to `main`, which
+// shows it (a release build on Windows has no console).
+/// Starts Jarvis and blocks until it ends; returns the exit code.
 ///
 /// # Errors
 ///
-/// Returns the [`tauri::Error`] when Tauri fails to create the window or the
-/// webview.
-pub fn run() -> tauri::Result<()> {
-    tauri::Builder::default().run(tauri::generate_context!())
-}
+/// Returns an error when the data folder, the logs or a service Jarvis needs
+/// cannot be set up, or when Tauri cannot build the application.
+pub fn run() -> anyhow::Result<i32> { /* … */ }
 
-fn main() -> tauri::Result<()> {
-    jarvis_shell_lib::run()
+fn main() -> anyhow::Result<()> {
+    match jarvis_shell_lib::run() {
+        Ok(code) => std::process::exit(code),
+        Err(err) => {
+            jarvis_shell_lib::show_start_failure(&err);
+            Err(err)
+        }
+    }
 }
 ```
 
@@ -41,16 +46,15 @@ let value = maybe_value.unwrap_or_default();                  // only if a defau
 A default must mean "nothing there", never "could not read it". Review every `unwrap_or*`, `.ok()` and `unwrap_or_default()` for that:
 
 ```rust
-// Before: an unreadable skills folder became "no skills"; the plugin ran half-enabled.
-let found = read_skills(dir).await.unwrap_or_else(|err| {
-    tracing::warn!(error = %err, "cannot read the skills");
+// Wrong: skills that cannot be read become "no skills", and the plugin runs half-enabled.
+let found = skills::from_docs(docs).unwrap_or_else(|reason| {
+    tracing::warn!(%reason, "cannot read the skills");
     Vec::new()
 });
 
-// After (crates/jarvis-core/src/agent.rs): the plugin is refused, before anything starts.
-let found = read_skills(dir).await.map_err(|err| EngineError::Skills {
-    plugin_id: plugin.plugin_id.clone(),
-    reason: err.to_string(),
+// Right (crates/jarvis-core/src/agent.rs): the plugin is refused whole, before anything starts.
+let found = skills::from_docs(std::mem::take(&mut plugin.skills)).map_err(|reason| {
+    EngineError::Skills { plugin_id: plugin.plugin_id.clone(), reason }
 })?;
 ```
 
@@ -82,7 +86,7 @@ pub fn check_version(peer: Hello) -> Result<(), CommandError> { /* … */ }
 
 ## Silencing a lint
 
-Only with `#[expect]` and a reason, as an attribute, never a comment and never `#[allow]` (clippy `allow_attributes` and `allow_attributes_without_reason`): an expectation that no longer suppresses anything fails the build (`unfulfilled_lint_expectations`).
+Only with `#[expect]` and a reason, as an attribute, never a comment and never `#[allow]` (clippy `allow_attributes` and `allow_attributes_without_reason`): an expectation that suppresses nothing fails the build (`unfulfilled_lint_expectations`).
 
 ```rust
 // Wrong
@@ -147,13 +151,13 @@ if protected_folders.iter().any(|p| path.starts_with(p)) {
 
 - `deny_unknown_fields` does not reject extra fields on a **unit** variant of an internally tagged enum (`{"type":"status","x":1}` is accepted). Harmless when the variant carries no data; never rely on it to carry data.
 - "Always allow" is checked, not trusted: `PermissionRule::check` refuses a rule on a whole tool that asks for confirmation.
-- A number from outside never sizes an allocation. A tool-call `index` streamed by the server would have grown a vector to its value:
+- A number from outside never sizes an allocation: a tool-call `index` streamed by the server, used as a length, grows a vector to its value.
 
 ```rust
-// Before: index 4_000_000_000 allocated without limit.
+// Wrong: index 4_000_000_000 allocates without limit.
 self.calls.resize_with(piece.index + 1, PartialCall::default);
 
-// After (crates/jarvis-model/src/chat/stream.rs): a new call takes the next index, a jump is refused.
+// Right (crates/jarvis-model/src/chat/stream.rs): a new call takes the next index, a jump is refused.
 if piece.index == self.calls.len() {
     self.calls.push(PartialCall::default());
 }
@@ -164,26 +168,30 @@ let Some(call) = self.calls.get_mut(piece.index) else {
 
 ## Files on disk
 
-A file that must never be left half written (`config.toml`, `permissions.toml`) is written to a temporary file, flushed to the disk, then renamed over the old one. From `crates/jarvis-storage/src/config.rs`:
+A file that must never be left half written (`config.toml`, `permissions.toml`) is written to a temporary file, flushed to the disk, then renamed over the old one. Every file of the data folder goes through `crates/jarvis-storage/src/atomic.rs`:
 
 ```rust
-// Before: `fs::write` then `rename`. The rename could reach the disk before
-// the data, and a power loss left an empty `config.toml`.
-// Then: a temporary file with a fixed name (`config.toml.tmp`): two saves at
-// once wrote into the same one, and one rename lost its file.
+// Wrong: `fs::write` then `rename`. The rename can reach the disk before the
+// data, and a power loss leaves an empty file.
+// Wrong: a temporary file with a fixed name (`config.toml.tmp`). Two saves at
+// once write into the same one, and one rename loses its file.
+
+// Right:
 let mut file = NamedTempFile::new_in(folder)?; // unique name, same volume
 file.write_all(bytes)?;
-file.as_file().sync_all()?; // FlushFileBuffers on Windows
-// Then: `file.persist(path)`, `MoveFileExW` on Windows, refused while a
-// reader held the file (JAR-259). `keep` clears the temporary attribute
-// first; std's rename replaces a file another std handle reads.
+file.as_file().sync_all()?;                    // FlushFileBuffers on Windows
+file.persist(path).map_err(|err| err.error)?;  // MoveFileExW on Windows
+```
+
+A file another process may hold open while Jarvis replaces it is renamed with std instead: `persist` calls `MoveFileExW`, refused (access denied) while anyone reads the file, and std renames with POSIX semantics, which replace a file opened with `FILE_SHARE_DELETE`, as std opens every file. `keep` comes first: it clears the temporary attribute `tempfile` sets on Windows, which a rename would carry over. From `plugins/reminders/src/store/file.rs`:
+
+```rust
 let kept = file.into_temp_path().keep().map_err(|err| err.error)?;
 if let Err(error) = fs::rename(&kept, path) {
-    if fs::remove_file(&kept).is_err() { /* a leftover temporary file */ }
+    if fs::remove_file(&kept).is_err() { /* a leftover temporary file is harmless */ }
     return Err(error);
 }
 ```
-(From `plugins/reminders/src/store/file.rs`; the other atomic writes still use `persist`.)
 
 - A temporary file that is not persisted is deleted by `NamedTempFile`.
 - Windows refuses (access denied) a rename while another one replaces the same file: the owner of the file serializes its saves.
@@ -193,7 +201,8 @@ if let Err(error) = fs::rename(&kept, path) {
 A value read back from storage is checked, never guessed. From `crates/jarvis-storage/src/database/sql.rs`:
 
 ```rust
-// Before: a negative value became 0 and an unknown kind became `Request`.
+// Wrong: a negative value read as 0, an unknown kind as a default kind.
+// Right: an error.
 fn from_sql(ms: i64) -> rusqlite::Result<u64> {
     u64::try_from(ms).map_err(|err| {
         rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Integer, Box::new(err))
@@ -231,7 +240,7 @@ fn migrations_are_valid() {
 
 ## OS-specific code
 
-*Sketch.* Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable but no longer checked ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md), [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)):
+Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable without CI ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md), [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)):
 
 ```rust
 // crates/jarvis-process/src/system.rs
@@ -241,6 +250,8 @@ pub(crate) mod contract; // trait System: start, kill and drop a process with al
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+mod unsupported;
 #[cfg(windows)]
 mod windows; // job object
 ```
@@ -252,14 +263,14 @@ When a library already describes the capability, pick its implementation behind 
 A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md)):
 
 ```rust
-// Before: the port used the HTTP client's types, and the adapter lived in the core,
-// so jarvis-core depended on jarvis-model and reqwest.
+// Wrong: the port uses the HTTP client's types and the adapter lives in the core,
+// so jarvis-core depends on jarvis-model and reqwest.
 // crates/jarvis-core/src/agent/ports.rs
 use jarvis_model::{ChatError, ChatRequest, LlamaClient};
 pub trait ChatModel { async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError>; }
 pub struct LocalModel { client: LlamaClient, server: Arc<dyn ModelServer> }
 
-// After: contract in the protocol, adapter beside the client.
+// Right: contract in the protocol, adapter beside the client.
 // crates/jarvis-protocol/src/traits.rs   pub trait ChatModel { … }  (types in chat.rs)
 // crates/jarvis-model/src/chat.rs        pub struct LocalModel; impl ChatModel for LocalModel { … }
 // crates/jarvis-core/Cargo.toml          jarvis-protocol only: `cargo tree -p jarvis-core` shows no jarvis-model
@@ -290,10 +301,10 @@ for tool in registered {
 Never copy a value that grows at each step; build it once and add to it, and move what is not needed any more:
 
 ```rust
-// Before: each of the up to 13 steps of a turn copied the whole conversation, images included.
+// Wrong: each step of a turn (up to 13) copies the whole conversation, images included.
 let request = ChatRequest { messages: messages.to_vec(), tools: specs.to_vec(), .. };
 
-// After (crates/jarvis-core/src/agent/run.rs): one request per turn, read by reference.
+// Right (crates/jarvis-core/src/agent/run.rs): one request per turn, read by reference.
 let mut request = ChatRequest { messages: prompt::conversation(context, &skills), tools: specs, .. };
 request.messages.push(ChatMessage::Assistant { text, tool_calls: requested }); // moved, not cloned
 let text = result_text(&result);
@@ -305,23 +316,25 @@ emit(events, EngineEvent::ToolResult(result));                                  
 Never hold a lock across a long `.await` that another call may need to cancel. Hold it only to swap the task and its cancel token:
 
 ```rust
-// Before: `stop()` waited for the lock until the model had loaded (up to 120 s).
+// Wrong: `stop()` waits for the lock until the model has loaded (up to 120 s).
 let mut supervisor = self.supervisor.lock().await;
 let running = launch_until_ready(&self.inner, profile, &cancel).await?; // lock held
 *supervisor = Some(spawn_supervision(running, cancel));
 
-// After (crates/jarvis-model/src/manager.rs): the task loads, the lock is released.
+// Right (crates/jarvis-model/src/manager.rs): the task loads, the lock is released.
 let (started, outcome) = oneshot::channel();
 {
-    let mut supervisor = self.supervisor.lock().await;
+    let mut slot = self.supervisor.lock().await;
     let cancel = CancellationToken::new();
     let task = tokio::spawn(supervise::run(inner, profile.clone(), cancel.clone(), started));
-    *supervisor = Some(Supervisor { cancel, task });
+    slot.supervisor = Some(Supervisor { cancel: cancel.drop_guard(), task });
 }
-outcome.await.unwrap_or_else(|_| Err(ModelError::Start("stopped before being ready".to_owned())))
+outcome
+    .await
+    .map_err(|_closed| ModelError::Start("stopped before being ready".to_owned()))?
 ```
 
-Inside the task, race **every** wait with the token, not only the main loop: a health check awaited outside `select!` kept `stop` waiting up to its 10 s timeout on a frozen server.
+Inside the task, race **every** wait with the token, not only the main loop: a health check awaited outside `select!` keeps `stop` waiting up to its 10 s timeout on a frozen server.
 
 ```rust
 let checked = tokio::select! {
@@ -331,25 +344,26 @@ let checked = tokio::select! {
 };
 ```
 
-Cancelling a task does not stop the side effects it already has in hand. One delta can complete several sentences; the relay gave them to the voice one by one, so after « stop » the second sentence was still spoken:
+Cancelling a task does not stop the side effects it already has in hand. One delta can complete several sentences, handed to the voice one by one: a cancel that reaches only the engine lets the second sentence be spoken after « stop ».
 
 ```rust
-// Before: the cancel only reached the engine.
+// Wrong: the cancel only reaches the engine.
 for sentence in ready {
     self.voice.speak(sentence, turn_id.clone(), lang).await?;
 }
 
-// After (crates/jarvis-core/src/orchestrator/turn.rs): checked before each one,
-// and the orchestrator stops the voice again once the task has ended.
-if self.cancel.is_cancelled() || !self.shared().config.voice_output {
-    return;
+// Right (crates/jarvis-core/src/orchestrator/turn.rs): checked before each sentence.
+fn can_speak(&self, speech: &TurnSpeech) -> bool {
+    !self.cancel.is_cancelled()
+        && !speech.voice_failed
+        && self.log.shared.lock().config.settings.voice_output
 }
 ```
 
 ## Module layout
 
 ```
-src/
+crates/jarvis-protocol/src/
   settings.rs      only settings (CoreSettings, QuietHours, AudioDevice)
   notice.rs        notices: a notice is not a setting
   update.rs        UpdateState
@@ -357,13 +371,13 @@ src/
   plugin/
     manifest.rs    the manifest types and ManifestError, built on interface/settings
     core.rs        the core plugin's id and the tools it gives the model
-    validate.rs    the validation logic, moved out once plugin.rs passed 800 lines
+    validate.rs    the validation logic (its parts in validate/)
   lib.rs           `pub use` of every public type, so moves change no caller
 ```
 
-Two siblings that need the same thing share a third module, never each other's insides: `orchestrator/turn.rs` imported `crate::agent::UI_SHOW` and so depended on the loop it only knows through `Engine`; the `ui.show` contract now sits in `jarvis-core/src/ui_show.rs`, read by both.
+Two siblings that need the same thing share a third module, never each other's insides: the orchestrator knows the agent loop only through `Engine`, so the `ui.show` contract both read sits in `jarvis-core/src/ui_show.rs`, not in `agent`.
 
-`jarvis-storage` was split the same way once `database.rs` passed 500 lines: `database.rs` keeps the connection and migrations, `database/history.rs` and `database/memory.rs` hold one domain each, and `database/sql.rs` the value conversions both use (a child imports a sibling, never its parent's helpers). Doc links that pointed to `StorageError::Sqlite` broke in the move; written as `crate::StorageError::Sqlite`, they would not have.
+In `jarvis-storage`, `database.rs` keeps the connection and migrations, `database/history.rs`, `database/memory.rs` and `database/listing.rs` hold one domain each, and `database/sql.rs` the value conversions they share (a child imports a sibling, never its parent's helpers). An intra-doc link names its full path (`crate::StorageError::Sqlite`), so a move does not break it.
 
 ## Logging
 
@@ -423,7 +437,7 @@ mod tests {
 mod fakes;
 ```
 - Every new behaviour and every bug fix gets a test that fails without the change.
-- Code that reads untrusted input (the model's stream and tool calls, a transcript) gets [`proptest`](https://docs.rs/proptest) properties next to its examples, in the same `mod tests` (JAR-55): the same output whatever the cutting of a stream (`SentenceSplitter`, `ChatStream`, cuts inside a UTF-8 character included), an oracle written from the contract (`ui_show`'s schema), and no panic on any `String` or bytes. Keep the default 256 cases; run more locally with `PROPTEST_CASES=20000`. A failing case is saved in `proptest-regressions/`: turn it into a named `#[test]` with the fix.
+- Code that reads untrusted input (the model's stream and tool calls, a transcript) gets [`proptest`](https://docs.rs/proptest) properties next to its examples, in the same `mod tests`: the same output whatever the cutting of a stream (`SentenceSplitter`, `ChatStream`, cuts inside a UTF-8 character included), an oracle written from the contract (`ui_show`'s schema), and no panic on any `String` or bytes. Keep the default 256 cases; run more locally with `PROPTEST_CASES=20000`. A failing case is saved in `proptest-regressions/`: turn it into a named `#[test]` with the fix.
 - A generator follows the format's specification, not intuition: CommonMark reads `<à@jarvis.fr>` as text, because an address autolink is ASCII only. Check the spec before calling such a failure a bug.
 
 ```rust
@@ -457,36 +471,50 @@ proptest! {
 ```json
 "security": {
   "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'",
-  "capabilities": ["default"]
+  "capabilities": ["default", "orb"]
 }
 ```
 
 - Never set `"csp": null` to make an error go away: fix the source, or add the one origin needed.
 - Without `"capabilities"`, every file in `capabilities/` is enabled. Keep the list explicit.
-- A new Tauri plugin or API adds only the permission it needs to `capabilities/default.json` (none today: the HUD calls no Tauri API yet), never a wildcard or a `default` set it does not use. A CSP source is there only for a feature that is on: `asset:` was allowed though the asset protocol is off (JAR-8).
+- A new Tauri plugin or API adds only the permission it needs to its window's capability file (`crates/jarvis-shell/src-tauri/capabilities/`), never a wildcard. A CSP source is there only for a feature that is on.
 
 ## HUD (Svelte 5)
 
-*Sketch* (the HUD bridge comes with JAR-17). Display only: state comes from core events, actions go back as commands ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)).
+Display only: state comes from core events, actions go back as commands ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)). Each window builds one `HudStore` and connects it to a `TauriSource` (`src/lib/bridge/feed.ts`): the shell sends a snapshot of the core, then the bus's events, over a Tauri `Channel` the HUD opens with the `subscribe` command, and the HUD acknowledges each message once applied (`feed_ack`), so the shell never sends faster than the HUD reads ([ADR-0045](decisions/ADR-0045-hud-event-feed.md)). From `src/App.svelte`:
 
 ```svelte
 <script lang="ts">
-  import { listen } from "@tauri-apps/api/event";
-  import type { EventEnvelope } from "./lib/protocol/EventEnvelope"; // generated by ts-rs
+  import { CoreClock, TauriSource } from "./lib/bridge/feed";
+  import { HudStore } from "./lib/stores/hud.svelte";
 
-  let listening = $state(false);                 // runes, not stores or `let` reactivity
-  let label = $derived(listening ? "Listening" : "Idle");
+  let live: HudStore | null = $state(null);     // runes, not stores or `let` reactivity
 
   $effect(() => {
-    const stop = listen<EventEnvelope>("core-event", ({ payload }) => { // event name set by JAR-17
-      if (payload.event.type === "listen.state") listening = payload.event.state === "active";
-    });
-    return () => { stop.then((unlisten) => unlisten()); };
+    const clock = new CoreClock();               // the core's time, set by each message
+    const store = new HudStore(clock);
+    live = store;
+    return store.connect(new TauriSource(clock, (message) => console.error("the core's event feed failed", message)));
   });
 </script>
+```
 
-<!-- A real button with a label, reachable with the keyboard (ENF-07). -->
-<button type="button" aria-label="Stop" onclick={interrupt}>{label}</button>
+A screen reads the store's state and sends commands through `send` (`src/lib/bridge/send.ts`), the one caller of Tauri's `invoke` for commands; it reads the `CommandOutcome`, never a resolved promise as a success:
+
+```svelte
+<script lang="ts">
+  import type { HudStore } from "../stores/hud.svelte";
+  import type { Send } from "../bridge/send";
+  import { texts } from "../texts";
+
+  let { store, send }: { store: HudStore; send: Send } = $props();
+  let listening = $derived(store.state.listen?.value === "active");
+</script>
+
+<!-- A real button with a label, reachable with the keyboard (ENF-07); its words come from `texts/`. -->
+{#if listening}
+  <button type="button" onclick={() => send({ type: "listen.pause" })}>{texts.keys.actions.pause}</button>
+{/if}
 
 <style>
   @media (prefers-reduced-motion: reduce) {
