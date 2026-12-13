@@ -16,11 +16,11 @@ mod support;
 
 use std::sync::Arc;
 
-use fakes::{Answer, FakeTools, says, text};
-use jarvis_protocol::mock::MockVoiceLink;
+use fakes::{Answer, FakeTools, profile, says, text};
+use jarvis_protocol::mock::{MockModelServer, MockVoiceLink};
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, Event, Lang, ListenState, TurnStatus, UserInput, VoiceError,
-    VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, Event, Lang, ListenState, ModelHealth, ModelServer, TurnStatus,
+    UserInput, VoiceError, VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
 };
 use support::{NOW_MS, ask, next, said, setup, setup_with, until, until_ended, wake};
 use tokio::sync::{mpsc, watch};
@@ -70,6 +70,56 @@ async fn a_spoken_request_starts_a_turn_in_its_language() {
     );
     until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;
     assert_eq!(s.voice.spoken()[0].2, Lang::En);
+}
+
+#[tokio::test]
+async fn a_spoken_request_starts_no_turn_while_the_model_is_not_ready() {
+    let mut s = setup(vec![says(&["Il est midi."])], FakeTools::new(&[]), true);
+    let server = MockModelServer::default();
+    let _relay = s.orchestrator.relay_model_health(&server);
+    next(&mut s.events).await; // model.health: stopped
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+
+    s.voice.emit(said("quelle heure est-il", Lang::Fr));
+    let seen = until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::Notice { .. })
+    })
+    .await;
+    assert!(
+        !seen
+            .iter()
+            .any(|envelope| matches!(envelope.event, Event::TurnStarted { .. })),
+        "{seen:?}"
+    );
+    let Event::Notice { notice } = &seen.last().unwrap().event else {
+        unreachable!()
+    };
+    assert_eq!(notice.text, "Le modèle n'est pas encore prêt.");
+    assert_eq!(s.model.requests(), Vec::new());
+    assert_eq!(s.orchestrator.session().turns, Vec::new());
+
+    server.start(&profile()).await.unwrap();
+    until(&mut s.events, |envelope| {
+        matches!(
+            envelope.event,
+            Event::ModelHealth {
+                health: ModelHealth::Ready
+            }
+        )
+    })
+    .await;
+    s.voice.emit(said("quelle heure est-il", Lang::Fr));
+    let started = until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await;
+    until_ended(
+        &mut s.events,
+        started.last().unwrap().turn_id.as_ref().unwrap(),
+    )
+    .await;
+    assert_eq!(s.model.requests().len(), 1);
 }
 
 #[tokio::test]

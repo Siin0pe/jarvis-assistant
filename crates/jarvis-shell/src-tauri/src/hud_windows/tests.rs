@@ -323,3 +323,18 @@ fn the_orb_stays_when_there_is_no_main_window_to_bring_back() {
     restore(None, Some(&orb));
     assert!(orb.shown.get() && orb.log.borrow().is_empty());
 }
+
+#[test]
+fn no_window_takes_the_browsers_shortcuts() {
+    // F5, Ctrl+R, Ctrl+P: WebView2's `AreBrowserAcceleratorKeysEnabled`.
+    let config: tauri::Config =
+        serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    assert_eq!(config.app.windows.len(), 2);
+    assert!(
+        config
+            .app
+            .windows
+            .iter()
+            .all(|window| !window.browser_accelerator_keys)
+    );
+}

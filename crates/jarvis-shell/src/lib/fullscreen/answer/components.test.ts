@@ -11,8 +11,9 @@ import { apply, initialState, type HudState, type TurnView } from "../../stores/
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
+import { canAnswer } from "./entry";
 import { FULL_SIZE_CHARS, answerSize } from "./size";
-import { liveState } from "./test/live.svelte";
+import { liveProps, liveState } from "./test/live.svelte";
 
 /** The state at `atMs` after a fixture's first event, and a clock stopped there. */
 async function replay(name: string, atMs: number): Promise<{ state: HudState; clock: Clock }> {
@@ -255,13 +256,17 @@ function key(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
 }
 
 describe("the keyboard entry", () => {
-  function mountComposer(turn: TurnView | null, answer: Awaited<ReturnType<Send>> = { status: "turn_started", turnId: "t2" }) {
+  function mountComposer(
+    turn: TurnView | null,
+    answer: Awaited<ReturnType<Send>> = { status: "turn_started", turnId: "t2" },
+    ready = true,
+  ) {
     const sent: Command[] = [];
     const send = vi.fn<Send>(async (command) => {
       sent.push(command);
       return answer;
     });
-    const root = render(Composer, { turn, send });
+    const root = render(Composer, { turn, send, ready });
     return { root, sent };
   }
 
@@ -303,6 +308,32 @@ describe("the keyboard entry", () => {
     expect(find<HTMLInputElement>(root, "input").value).toBe("a");
   });
 
+  it("cannot be opened or sent while the model cannot answer", async () => {
+    const { root, sent } = mountComposer(null, undefined, false);
+    key(document.body, { key: "Q" });
+    expect(root.querySelector("input")).toBeNull();
+    const opener = find<HTMLButtonElement>(root, "button.open");
+    expect(opener.disabled).toBe(true);
+    opener.click();
+    await tick();
+    expect(root.querySelector("input")).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("disables the open field and its button once the model cannot answer", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "turn_started", turnId: "t2" }));
+    const props = liveProps<{ turn: TurnView | null; send: Send; ready: boolean }>({ turn: null, send, ready: true });
+    const root = render(Composer, props);
+    key(document.body, { key: "Q" });
+    props.ready = false;
+    flushSync();
+    expect(find<HTMLInputElement>(root, "input").disabled).toBe(true);
+    expect(find<HTMLButtonElement>(root, "button[type=submit]").disabled).toBe(true);
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await tick();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("offers « Arrêter » during a turn, which interrupts that turn", async () => {
     const { state } = await replay("typed_stop", 4_000);
     const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
@@ -316,5 +347,17 @@ describe("the keyboard entry", () => {
     const { state } = await replay("typed_stop", 10_000);
     const { root } = mountComposer(turnOf(state));
     expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
+  });
+});
+
+describe("canAnswer", () => {
+  it("lets a request through only when the model is ready or degraded, as the core", () => {
+    expect(canAnswer({ state: "ready" })).toBe(true);
+    expect(canAnswer({ state: "degraded", reason: "slow" })).toBe(true);
+    expect(canAnswer(null)).toBe(true);
+    expect(canAnswer({ state: "starting" })).toBe(false);
+    expect(canAnswer({ state: "stopped" })).toBe(false);
+    expect(canAnswer({ state: "down", reason: "crashed" })).toBe(false);
+    expect(canAnswer({ state: "downloading", file: "m.gguf", doneBytes: 1, totalBytes: 2 })).toBe(false);
   });
 });

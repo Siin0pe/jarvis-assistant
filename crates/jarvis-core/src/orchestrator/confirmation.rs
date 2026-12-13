@@ -28,6 +28,8 @@ pub(super) enum Confirmation {
     VoiceOn,
     /// « oui, relance-le »: the plugin is starting again.
     Relaunching,
+    /// A spoken request while the model cannot answer it: no turn starts.
+    ModelNotReady,
 }
 
 impl Confirmation {
@@ -58,6 +60,8 @@ impl Confirmation {
             (Self::VoiceOn, Lang::En) => "My voice is back on.",
             (Self::Relaunching, Lang::Fr) => "Je le relance.",
             (Self::Relaunching, Lang::En) => "Restarting it.",
+            (Self::ModelNotReady, Lang::Fr) => "Le modèle n'est pas encore prêt.",
+            (Self::ModelNotReady, Lang::En) => "The model isn't ready yet.",
         }
     }
 }
@@ -110,6 +114,11 @@ mod tests {
                 Confirmation::Relaunching,
                 "Je le relance.",
                 "Restarting it.",
+            ),
+            (
+                Confirmation::ModelNotReady,
+                "Le modèle n'est pas encore prêt.",
+                "The model isn't ready yet.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

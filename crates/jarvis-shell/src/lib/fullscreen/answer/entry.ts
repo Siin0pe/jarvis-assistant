@@ -2,6 +2,7 @@
 // and what a refusal of the core says to the user.
 
 import type { CommandOutcome } from "../../protocol/CommandOutcome";
+import type { ModelHealth } from "../../protocol/ModelHealth";
 import { texts } from "../../texts";
 import { takesKeys } from "../keys";
 
@@ -37,5 +38,21 @@ export function refusal(outcome: CommandOutcome): string | null {
       return null;
     default:
       return texts.entry.refused;
+  }
+}
+
+/**
+ * Whether the model can answer a typed request: the core refuses one
+ * otherwise (`model_unavailable`). Before any state is known, as the core,
+ * the request goes ahead.
+ */
+export function canAnswer(health: ModelHealth | null): boolean {
+  if (health === null) return true;
+  switch (health.state) {
+    case "ready":
+    case "degraded":
+      return true;
+    default:
+      return false;
   }
 }

@@ -145,7 +145,7 @@ impl Orchestrator {
 
     /// Refuses a request while the model cannot answer it: it would only
     /// fail. Before any state is known, the request goes ahead.
-    fn model_ready(&self) -> Result<(), CommandError> {
+    pub(super) fn model_ready(&self) -> Result<(), CommandError> {
         match self.shared.lock().model {
             Some(
                 ModelHealth::Stopped
