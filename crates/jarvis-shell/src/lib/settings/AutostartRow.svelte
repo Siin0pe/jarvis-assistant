@@ -3,14 +3,16 @@
   // the system says (`autostart.get`), moved by `autostart.set`. Nothing is
   // kept here: opening the section reads the system again. A start entry
   // the system will not read shows no switch at all, never one announced
-  // off, and « Réessayer » reads it again.
+  // off, and « Réessayer » reads it again. Its help says where the icon sits
+  // on this system.
   import type { Send } from "../bridge/send";
+  import { currentKeySystem, type KeySystem } from "../platform";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { askAutostart } from "./autostart";
   import SwitchRow from "./SwitchRow.svelte";
 
-  let { send }: { send: Send } = $props();
+  let { send, system = currentKeySystem() }: { send: Send; system?: KeySystem } = $props();
 
   /** The system's state; `null` while unknown. */
   let enabled: boolean | null = $state(null);
@@ -64,7 +66,7 @@
 <div class="autostart">
   <SwitchRow
     title={texts.autostart.title}
-    description={texts.autostart.help}
+    description={texts.autostart.help[system]}
     status={problem ?? note}
     problem={problem !== null}
     checked={enabled ?? false}
