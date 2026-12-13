@@ -8,13 +8,17 @@
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
-  // marks hidden (`shownWord`): never `{@html}`.
+  // marks hidden (`shownWord`): never `{@html}`. Once it has text, the
+  // answer lights up under the pointer; a click, or Enter while it has the
+  // focus, opens it whole in a large panel (`AnswerPanel`), which follows
+  // the text as it goes on.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
@@ -120,6 +124,23 @@
     requestBelow = !atBottom(requestBox);
   }
 
+  // The whole answer, large.
+  let whole = $state(false);
+  const hintId = $props.id();
+  const openable = $derived(turn !== null && turn.text.trim() !== "");
+
+  function openWhole(): void {
+    // A click that ends a selection of words leaves them selected.
+    if (!openable || window.getSelection()?.isCollapsed === false) return;
+    whole = true;
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key !== "Enter" || event.repeat || !openable) return;
+    event.preventDefault();
+    whole = true;
+  }
+
   function endingOf(shown: TurnView | null): { text: string; failed: boolean } | null {
     if (shown?.status === "interrupted") return { text: texts.answer.interrupted, failed: false };
     if (shown?.status === "failed") return { text: texts.answer.failed, failed: true };
@@ -151,17 +172,23 @@
       </div>
     {/if}
     {#if count > 0 || running || ending !== null}
-      <!-- Focusable so a long answer scrolls with the keyboard too. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- Focusable so a long answer scrolls with the keyboard too, and opens
+           large with Enter: a region keeps its words read, which a button's
+           role would hide behind its label. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
       <div
         class="answer scroll"
         class:scrolled
         class:below={!following}
         class:compact={size === "compact"}
+        class:openable
         bind:this={box}
         {onscroll}
+        onclick={openWhole}
+        {onkeydown}
         role="region"
         aria-label={texts.answer.region}
+        aria-describedby={openable ? hintId : undefined}
         tabindex={count > 0 ? 0 : -1}
       >
         <p class="text-answer" bind:this={text}>
@@ -177,6 +204,12 @@
       </div>
     {/if}
   </div>
+  {#if openable}
+    <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
+  {/if}
+  {#if whole && openable}
+    <AnswerPanel {request} text={turn.text} onclose={() => (whole = false)} />
+  {/if}
 {/if}
 
 <style>
@@ -273,6 +306,20 @@
     --fade-top: var(--line);
     /* `size.ts` counts what the box's lines of this width hold. */
     max-width: 820px;
+  }
+
+  /* An answer that opens large: under the pointer, a faint glow of the
+     accent behind the words and on them. */
+  .answer.openable {
+    cursor: pointer;
+    transition:
+      background-color var(--duration-switch) var(--ease-fade),
+      text-shadow var(--duration-switch) var(--ease-fade);
+  }
+
+  .answer.openable:hover {
+    background-color: var(--color-accent-fill);
+    text-shadow: 0 0 var(--space-12) rgb(var(--color-accent-rgb) / 0.35);
   }
 
   /* A long answer: smaller, so more of it fits in the same box. */
