@@ -191,7 +191,7 @@ fn search_text(query: &str, report: &SearchReport) -> String {
 /// What a refused search gives: a text and the results page to open in the
 /// browser as a fallback, so the answer can offer it.
 fn search_unavailable(query: &str, error: &Error) -> Vec<ContentBlock> {
-    let title = format!("Rechercher « {query} » sur le Web");
+    let title = format!("Rechercher « {query} » sur le web");
     let link = Resource::new(browser_search_url(query), title.clone())
         .with_title(title)
         .with_description("Ouvrir cette recherche dans le navigateur");

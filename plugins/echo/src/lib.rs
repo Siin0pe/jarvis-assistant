@@ -29,7 +29,9 @@ use jarvis_protocol_derive::WireName;
 use serde::Deserialize;
 use std::process::ExitCode;
 
-use jarvis_protocol::{MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice};
+use jarvis_protocol::{
+    Localized, MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice,
+};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, CustomNotification,
     ErrorData, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -116,7 +118,10 @@ async fn notify(context: &RequestContext<RoleServer>, text: &str) -> Result<(), 
     // Written from the protocol's type: the wire format is the host's.
     let notice = PluginNotice {
         level: NoticeLevel::Info,
-        text: text.to_owned(),
+        text: Localized {
+            en: text.to_owned(),
+            fr: text.to_owned(),
+        },
         spoken: false,
         actions: Vec::new(),
         tag: None,

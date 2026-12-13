@@ -37,8 +37,8 @@ mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
 hooks = []
 tools = [
-  { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = "Enregistrer dans {/path}" },
-  { name = "search.query", readOnly = true, summary = "Chercher « {/query} »" },
+  { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = { en = "Save to {/path}", fr = "Enregistrer dans {/path}" } },
+  { name = "search.query", readOnly = true, summary = { en = 'Search "{/query}"', fr = "Chercher « {/query} »" } },
 ]
 
 [front]

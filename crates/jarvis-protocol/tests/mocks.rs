@@ -9,8 +9,8 @@ use jarvis_protocol::mock::{
     MOCK_NOTICES_KEPT, MockEngine, MockModelServer, MockSessionStore, MockVoiceLink,
 };
 use jarvis_protocol::{
-    CoreSettings, HistoryQuery, Lang, NoticeLevel, PageSize, PluginNotice, PluginNoticeMessage,
-    SessionHead, SessionStore, VoiceLevels,
+    CoreSettings, HistoryQuery, Lang, Localized, NoticeLevel, PageSize, PluginNotice,
+    PluginNoticeMessage, SessionHead, SessionStore, VoiceLevels,
 };
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
@@ -171,7 +171,10 @@ async fn plugin_notices_reach_the_core_once() {
     assert!(engine.take_notices().is_none(), "single consumer");
     let notice = PluginNotice {
         level: NoticeLevel::Info,
-        text: "Nouveau mail de Paul".into(),
+        text: Localized {
+            en: "New mail from Paul".into(),
+            fr: "Nouveau mail de Paul".into(),
+        },
         spoken: true,
         actions: vec![],
         tag: Some("mail-42".into()),
@@ -192,7 +195,10 @@ fn plugin_notices_past_the_queue_are_dropped() {
     let _notices = engine.take_notices().unwrap();
     let message = PluginNoticeMessage::Show(PluginNotice {
         level: NoticeLevel::Info,
-        text: "Nouveau mail".into(),
+        text: Localized {
+            en: "New mail".into(),
+            fr: "Nouveau mail".into(),
+        },
         spoken: false,
         actions: vec![],
         tag: None,

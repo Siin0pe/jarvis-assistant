@@ -1,6 +1,6 @@
 //! The policy of the core's own tools, which no manifest describes.
 
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, ToolCall, ToolLabel, ToolPolicy};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolCall, ToolLabel, ToolPolicy};
 
 /// A tool that only reads or shows, with nothing to confirm.
 fn reads(tool: CoreToolName) -> ToolPolicy {
@@ -37,6 +37,14 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
     }
 }
 
+/// A summary template, in English and in French.
+fn summary(en: &str, fr: &str) -> Localized {
+    Localized {
+        en: en.to_owned(),
+        fr: fr.to_owned(),
+    }
+}
+
 /// The policy of the core's own tools: they only read or show, except
 /// `settings.set` (JAR-192), `memory.remember` (JAR-177) and `plugins.enable`
 /// (JAR-176), steps like any other. « Always » covers one setting only
@@ -49,13 +57,16 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
     Some(match name {
         CoreToolName::MemoryRemember => ToolPolicy {
             read_only: false,
-            summary: Some("me souvenir de « {/text} »".to_owned()),
+            summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
             always_allow_by: Some("/text".to_owned()),
             ..reads(name)
         },
         CoreToolName::PluginsEnable => ToolPolicy {
             read_only: false,
-            summary: Some("Rallumer la fonction {/plugin}".to_owned()),
+            summary: Some(summary(
+                "Restart the plugin {/plugin}",
+                "Rallumer la fonction {/plugin}",
+            )),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolPolicy {
@@ -134,10 +145,9 @@ mod tests {
         let enable = core_policy(CoreToolName::PluginsEnable.as_str()).expect("a core tool");
         assert!(!enable.read_only, "it starts a plugin again");
         assert_eq!(enable.always_allow_by, None);
-        assert_eq!(
-            enable.summary.as_deref(),
-            Some("Rallumer la fonction {/plugin}")
-        );
+        let summary = enable.summary.expect("a summary");
+        assert_eq!(summary.en, "Restart the plugin {/plugin}");
+        assert_eq!(summary.fr, "Rallumer la fonction {/plugin}");
     }
 
     #[test]
@@ -162,8 +172,8 @@ mod tests {
         assert!(
             remember
                 .summary
-                .as_deref()
-                .is_some_and(|summary| summary.contains("{/text}")),
+                .as_ref()
+                .is_some_and(|summary| summary.both().iter().all(|text| text.contains("{/text}"))),
             "{remember:?}"
         );
         assert!(!remember.untrusted_output, "the core's own tool");

@@ -20,10 +20,10 @@ permissions = ["files"]
 [engine]
 mcp = [{ name = "study", bin = "jarvis-study" }]
 tools = [
-  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire le cours {/path}" },
-  { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = "Écrire la fiche {/path}" },
-  { name = "study.write_exercises", label = { en = "Write exercises", fr = "Écrire des exercices" }, confirm = "edit_document", paths = ["/path"], summary = "Écrire les exercices {/path} et leur corrigé" },
-  { name = "study.quiz_start", label = { en = "Start a quiz", fr = "Démarrer un quiz" }, summary = "Démarrer le quiz {/quizId}" },
-  { name = "study.quiz_answer", label = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" }, summary = "Compter la réponse au quiz {/quizId}" },
-  { name = "study.quiz_score", label = { en = "Read the quiz score", fr = "Lire le score du quiz" }, readOnly = true, summary = "Lire le score du quiz {/quizId}" },
+  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
+  { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the revision sheet {/path}", fr = "Écrire la fiche {/path}" } },
+  { name = "study.write_exercises", label = { en = "Write exercises", fr = "Écrire des exercices" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the exercises {/path} and their answers", fr = "Écrire les exercices {/path} et leur corrigé" } },
+  { name = "study.quiz_start", label = { en = "Start a quiz", fr = "Démarrer un quiz" }, summary = { en = "Start a quiz", fr = "Démarrer un quiz" } },
+  { name = "study.quiz_answer", label = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" }, summary = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" } },
+  { name = "study.quiz_score", label = { en = "Read the quiz score", fr = "Lire le score du quiz" }, readOnly = true, summary = { en = "Read the quiz score", fr = "Lire le score du quiz" } },
 ]

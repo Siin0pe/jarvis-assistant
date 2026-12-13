@@ -24,10 +24,8 @@ The card of a change showed the internal key and the raw value (Â« Changer le rÃ
 2. The card, the announcement and the notice name each setting in words, give the new value and the
    one before, and write delays in seconds, in French or English. The card is worded in the turn's
    language.
-3. The announcement is one sentence in one language: English only when every step of the plan is a
-   `settings.set`, French otherwise (the other tools' `summary` templates are French). The turn's
-   voice reads it, so on an English turn a French announcement is still read by the English voice,
-   as every announcement was before.
+3. The announcement is one sentence in one language, the turn's: every summary is worded in it
+   since [ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md).
 
 ## Consequences
 

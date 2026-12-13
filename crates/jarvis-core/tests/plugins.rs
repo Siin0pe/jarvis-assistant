@@ -17,7 +17,7 @@ mod plugin_host;
 use jarvis_core::ToolExecutor;
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, NoticeLevel, PluginId, PluginNotice,
+    Command, CommandError, CommandOutcome, Event, Localized, NoticeLevel, PluginId, PluginNotice,
     PluginNoticeMessage, PluginPermission, PluginState, ToolCall, ToolCallId, TurnId,
 };
 use serde_json::json;
@@ -198,7 +198,10 @@ async fn shows_the_notices_of_a_plugin_with_the_notify_right_only() {
     let say = |text: &str| {
         PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
-            text: text.to_owned(),
+            text: Localized {
+                en: text.to_owned(),
+                fr: text.to_owned(),
+            },
             spoken: false,
             actions: Vec::new(),
             tag: None,

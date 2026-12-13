@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
-use jarvis_protocol::{PermissionSettings, ValidationMode};
+use jarvis_protocol::{Lang, PermissionSettings, ValidationMode};
 use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
@@ -23,6 +23,7 @@ pub(super) fn permission_gate(
     exe_dir: &Path,
     plugins: &PluginSources,
     bus: &EventBus,
+    language: Lang,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
     let settings = load_permissions(&file)
@@ -49,6 +50,7 @@ pub(super) fn permission_gate(
             installation: &installation,
         },
         settings,
+        language,
     )
     .with_context(|| {
         format!(

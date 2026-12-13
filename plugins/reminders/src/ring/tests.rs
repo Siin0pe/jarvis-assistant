@@ -21,15 +21,18 @@ fn due(text: &str) -> Due {
 #[test]
 fn a_reminder_rings_with_its_two_buttons_and_its_tag() {
     let notice = notice(&due("appeler Paul"));
-    assert_eq!(notice.text, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.fr, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.en, "Reminder: appeler Paul.");
     assert_eq!(notice.level, NoticeLevel::Info);
     assert!(notice.spoken);
     assert_eq!(notice.tag.as_deref(), Some("reminder-rem-1"));
     assert_eq!(notice.actions.len(), 2);
-    assert_eq!(notice.actions[0].label, "C'est fait");
+    assert_eq!(notice.actions[0].label.fr, "C'est fait");
+    assert_eq!(notice.actions[0].label.en, "Done");
     assert_eq!(notice.actions[0].tool, "reminders.done");
     assert_eq!(notice.actions[0].arguments, json!({ "id": "rem-1" }));
-    assert_eq!(notice.actions[1].label, "Plus tard");
+    assert_eq!(notice.actions[1].label.fr, "Plus tard");
+    assert_eq!(notice.actions[1].label.en, "Later");
     assert_eq!(notice.actions[1].tool, "reminders.snooze");
     assert_eq!(
         notice.actions[1].arguments,
@@ -39,7 +42,9 @@ fn a_reminder_rings_with_its_two_buttons_and_its_tag() {
 
 #[test]
 fn a_text_that_ends_with_a_period_keeps_one() {
-    assert_eq!(notice(&due("appeler Paul.")).text, "Rappel : appeler Paul.");
+    let text = notice(&due("appeler Paul.")).text;
+    assert_eq!(text.fr, "Rappel : appeler Paul.");
+    assert_eq!(text.en, "Reminder: appeler Paul.");
 }
 
 #[test]

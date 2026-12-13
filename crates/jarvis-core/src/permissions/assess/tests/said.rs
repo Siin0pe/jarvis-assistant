@@ -45,3 +45,29 @@ fn the_spoken_step_names_files_and_folders_never_their_path() {
     let unnamed = assess_in(delete("/tmp/a"), &bare, &off, &[], &Paths);
     assert_eq!(said(unnamed), "Utiliser un outil");
 }
+
+#[test]
+fn the_spoken_step_is_in_the_turn_s_language() {
+    let off = settings(ValidationMode::Off, &[]);
+    let said = |policy: &ToolPolicy, protected: &[PathBuf]| match assess_in_lang(
+        Lang::En,
+        delete("/home/me"),
+        policy,
+        &off,
+        protected,
+        &Paths,
+    ) {
+        Assessed::Planned(_, said) => said,
+        Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
+    };
+    let ssh = [PathBuf::from("/home/me/.ssh")];
+    assert_eq!(
+        said(&delete_policy(), &ssh),
+        "Delete me, which holds the protected folder .ssh"
+    );
+    let bare = ToolPolicy {
+        summary: None,
+        ..delete_policy()
+    };
+    assert_eq!(said(&bare, &[]), "Use a tool");
+}

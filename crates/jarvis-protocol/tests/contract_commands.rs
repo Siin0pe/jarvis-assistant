@@ -208,7 +208,7 @@ fn notice_actions_run_the_plugins_tools() {
 #[test]
 fn always_allow_never_covers_a_whole_confirmed_tool() {
     let policy: ToolPolicy = toml::from_str(
-        "name = \"mail.send\"\nconfirm = \"send_mail\"\nsummary = \"Envoyer à {/to}\"",
+        "name = \"mail.send\"\nconfirm = \"send_mail\"\nsummary = { en = \"Send to {/to}\", fr = \"Envoyer à {/to}\" }",
     )
     .unwrap();
     let rule = |argument: Option<&str>, pattern: Option<&str>, effect| PermissionRule {

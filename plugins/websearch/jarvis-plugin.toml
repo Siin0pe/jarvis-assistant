@@ -3,8 +3,8 @@
 # tool's caller asked for; the settings show it as reaching any host.
 [plugin]
 id = "jarvis.websearch"
-name = "Recherche Web"
-description = "Cherche sur le Web et lit une page pour en citer les sources. Le seul plugin qui se connecte à Internet, et seulement quand on le lui demande."
+name = "Recherche web"
+description = "Cherche sur le web et lit une page pour en citer les sources."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
@@ -13,6 +13,6 @@ permissions = ["network"]
 [engine]
 mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
 tools = [
-  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, readOnly = true, untrustedOutput = true, summary = "Chercher « {/query} » sur le Web" },
-  { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, readOnly = true, untrustedOutput = true, summary = "Lire {/url}" },
+  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, readOnly = true, untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
+  { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, readOnly = true, untrustedOutput = true, summary = { en = "Read {/url}", fr = "Lire {/url}" } },
 ]

@@ -39,3 +39,34 @@ fn every_plugin_manifest_in_the_repository_parses() {
         }
     }
 }
+
+/// The last segment of each `{/pointer}` of a summary template.
+fn arguments(template: &str) -> Vec<&str> {
+    template
+        .split('{')
+        .skip(1)
+        .filter_map(|rest| rest.split_once('}'))
+        .filter_map(|(pointer, _)| pointer.rsplit('/').next())
+        .collect()
+}
+
+#[test]
+fn every_summary_is_worded_in_each_language_and_shows_no_identifier() {
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
+        let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
+        for (tool, summary) in tools.filter_map(|tool| Some((tool, tool.summary.as_ref()?))) {
+            assert_ne!(summary.en, summary.fr, "{} is worded once", tool.name);
+            for template in summary.both() {
+                for argument in arguments(template) {
+                    assert!(
+                        argument != "id" && !argument.ends_with("Id"),
+                        "{}: {template:?} shows an identifier",
+                        tool.name
+                    );
+                }
+            }
+        }
+    }
+}

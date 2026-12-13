@@ -27,9 +27,9 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionReason, PermissionRequest,
-    PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
-    ToolPlan, ToolPolicy, TurnId, UserDecision,
+    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, PermissionReason,
+    PermissionRequest, PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId,
+    ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -86,13 +86,15 @@ struct Inner {
     /// Held while saving: the saves run one at a time, each of the settings
     /// as they are once it holds it, so the last one written is the newest.
     saving: tokio::sync::Mutex<()>,
+    /// Language of the gate's notices: the answers' language (EF-03).
+    language: Lang,
 }
 
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
     /// (or the defaults), recording changes through `store`. A path in one
     /// of Jarvis's `own` folders, its data or its installation, is refused
-    /// whatever the settings say.
+    /// whatever the settings say. Its notices are in `language`.
     ///
     /// # Errors
     ///
@@ -106,6 +108,7 @@ impl PermissionGate {
         store: Arc<dyn PermissionStore>,
         own: OwnFolders<'_>,
         settings: PermissionSettings,
+        language: Lang,
     ) -> std::io::Result<Self> {
         let data_folder = resolver.canonicalize(own.data)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
@@ -140,6 +143,7 @@ impl PermissionGate {
                 changing: Mutex::new(()),
                 open: OpenCards::default(),
                 saving: tokio::sync::Mutex::new(()),
+                language,
             }),
         })
     }
@@ -228,7 +232,7 @@ impl PermissionGate {
     /// the state: resolving paths reads the file system, and no lock is held
     /// meanwhile. If that thread panics, nothing is reviewed, so nothing
     /// runs.
-    async fn assess(&self, calls: Vec<ToolCall>) -> Vec<Assessed> {
+    async fn assess(&self, calls: Vec<ToolCall>, lang: Lang) -> Vec<Assessed> {
         let state = self.inner.state.load_full();
         let resolver = Arc::clone(&self.inner.resolver);
         let data_dir = Arc::clone(&self.inner.data_dir);
@@ -249,6 +253,7 @@ impl PermissionGate {
                     assess::assess(
                         call,
                         &policy,
+                        lang,
                         state.settings.validation,
                         &state.rules,
                         &assess::Folders {
@@ -312,9 +317,19 @@ impl PermissionGate {
         tracing::warn!(%error, "permission settings not saved");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            "Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
+            not_saved(self.inner.language).to_owned(),
             Delivery::Shown,
         );
+    }
+}
+
+/// What the user reads when the permission settings could not be saved.
+fn not_saved(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => {
+            "Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis."
+        }
+        Lang::En => "I could not save the permissions: they apply until Jarvis closes.",
     }
 }
 
@@ -389,7 +404,7 @@ impl PlanGate for PermissionGate {
         let mut planned = Vec::with_capacity(calls.len());
         // Each planned step as Jarvis says it, in the same order.
         let mut said = Vec::with_capacity(calls.len());
-        for assessed in self.assess(calls).await {
+        for assessed in self.assess(calls, facts.lang).await {
             match assessed {
                 Assessed::Planned(call, spoken) => {
                     planned.push(call);

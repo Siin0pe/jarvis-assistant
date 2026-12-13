@@ -9,20 +9,14 @@ use crate::agent::PlanFacts;
 use crate::settings_tool::{self, wording};
 
 /// « Je vais … » from the steps as they are said (`said`, one per call of
-/// `calls`, in the same order). One language for the whole sentence, since
-/// a voice reads it: English when the turn is and every step is a
-/// `settings.set`, French otherwise (the other tools' templates are
-/// French, ADR-0059).
+/// `calls`, in the same order), in the turn's language: every step is said
+/// in it.
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
     said: &[String],
 ) -> String {
-    let english = facts.lang == Lang::En
-        && calls
-            .iter()
-            .all(|planned| settings_tool::is_set(&planned.call));
-    let lang = if english { Lang::En } else { Lang::Fr };
+    let lang = facts.lang;
     let steps: Vec<String> = calls
         .iter()
         .zip(said)
@@ -170,11 +164,9 @@ mod tests {
             "I will set the memory of my requests to off \
              and set the memory of my requests to off."
         );
-        // A plugin's template is French: so is the whole sentence.
         assert_eq!(
-            spoken(Lang::En, &[off(), delete("Supprimer a.txt")]),
-            "Je vais passer le réglage mémoire de mes demandes à désactivé \
-             et supprimer a.txt."
+            spoken(Lang::En, &[off(), delete("Delete a.txt")]),
+            "I will set the memory of my requests to off and delete a.txt."
         );
     }
 }

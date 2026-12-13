@@ -89,7 +89,8 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     let PluginNoticeMessage::Show(notice) = shown else {
         panic!("no notice: {shown:?}");
     };
-    assert_eq!(notice.text, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.fr, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.en, "Reminder: appeler Paul.");
     assert!(notice.spoken);
     assert!(
         notice
@@ -147,7 +148,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     let PluginNoticeMessage::Show(notice) = shown else {
         panic!("no notice: {shown:?}");
     };
-    assert_eq!(notice.text, "Rappel : sortir le linge.");
+    assert_eq!(notice.text.fr, "Rappel : sortir le linge.");
     let listed = call_tool("reminders.list", json!({})).await;
     let id = id_of(&listed);
     let snoozed = call_tool("reminders.snooze", json!({ "id": id, "minutes": 10 })).await;
@@ -213,7 +214,8 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
     let PluginNoticeMessage::Show(notice) = shown else {
         panic!("no notice: {shown:?}");
     };
-    assert_eq!(notice.text, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.fr, "Rappel : appeler Paul.");
+    assert_eq!(notice.text.en, "Reminder: appeler Paul.");
     assert_eq!(notice.tag.as_deref(), Some("reminder-rem-1"));
     session.stop().await;
 }

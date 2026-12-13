@@ -28,7 +28,7 @@ then it is `failed`, and a notice says so and asks whether to restart it, aloud 
 « oui, relance-le » or the core tool `plugins.enable` (« réactive le plugin Mail ») runs `plugin.enable`;
 a plugin given up again within 10 min of it is not asked about again (JAR-176, [ADR-0061](../decisions/ADR-0061-plugins-restarted-by-voice.md)). A panic in a plugin's task gives it up too, so it is never left `starting`.
 A plugin the user disables meanwhile is not reported as failed. `plugin.enable` starts a failed plugin again with its restarts counted anew. `PluginHost::shutdown` stops every plugin as Jarvis exits.
-The plugins' notices are shown only for a plugin with the `notify` right, said aloud only when the answers are; a tagged notice's id comes from its plugin and tag, so a tag replaces its previous notice with nothing kept per tag.
+The plugins' notices are shown only for a plugin with the `notify` right, in the settings' language (a plugin sends its text and its buttons in English and French, [ADR-0082](../decisions/ADR-0082-summaries-and-plugin-notices-in-each-language.md)), said aloud only when the answers are; a tagged notice's id comes from its plugin and tag, so a tag replaces its previous notice with nothing kept per tag.
 
 The first engine plugin beyond the echo test is **built**: `jarvis.screen` (`plugins/screen`, JAR-25) gives the model `screen.look { x, y, width, height }`.
 The four values are a zone in pixels from the primary screen's top-left corner, parsed into a flat struct with `deny_unknown_fields`; leaving all four out looks at the whole primary screen.
@@ -42,7 +42,7 @@ A plugin contributes to up to three surfaces:
 
 | Surface | What it brings | Runs as |
 |---|---|---|
-| Engine | MCP server (tools), Markdown skills, turn hooks (planned, refused for now), tool policies (confirmation, read-only, summary, path arguments) | Child process launched by the plugin host |
+| Engine | MCP server (tools), Markdown skills, turn hooks (planned, refused for now), tool policies (confirmation, read-only, summary in English and French, path arguments) | Child process launched by the plugin host |
 | Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
 | Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
 | Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the system credential store |

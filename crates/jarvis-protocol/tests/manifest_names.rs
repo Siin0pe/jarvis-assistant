@@ -85,3 +85,25 @@ fn a_server_or_widget_name_is_one_slug() {
         }
     }
 }
+
+#[test]
+fn a_summary_is_checked_in_each_language() {
+    let summary = |en: &str, fr: &str| {
+        with(
+            "alwaysAllowBy = \"/to\" }",
+            &format!("alwaysAllowBy = \"/to\", summary = {{ en = \"{en}\", fr = \"{fr}\" }} }}"),
+        )
+    };
+    assert!(summary("Send to {/to}", "Envoyer à {/to}").is_ok());
+    for (en, fr) in [
+        ("Send to {to}", "Envoyer à {/to}"),
+        ("Send to {/to}", "Envoyer à {to}"),
+        (" ", "Envoyer à {/to}"),
+        ("Send to {/to}", ""),
+    ] {
+        assert!(
+            matches!(summary(en, fr), Err(ManifestError::BadSummary(_))),
+            "{en:?} {fr:?}"
+        );
+    }
+}

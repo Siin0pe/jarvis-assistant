@@ -40,7 +40,9 @@ fn the_manifest_asks_for_a_replacement_and_keeps_the_selection_untrusted() {
     assert!(replace.paths.is_empty(), "{:?}", replace.paths);
     // The card shows the old text and the new text, so the user approves the
     // replacement itself.
-    let summary = replace.summary.as_deref().expect("a summary");
-    assert!(summary.contains("{/original}"), "{summary}");
-    assert!(summary.contains("{/text}"), "{summary}");
+    let summary = replace.summary.as_ref().expect("a summary");
+    for summary in summary.both() {
+        assert!(summary.contains("{/original}"), "{summary}");
+        assert!(summary.contains("{/text}"), "{summary}");
+    }
 }

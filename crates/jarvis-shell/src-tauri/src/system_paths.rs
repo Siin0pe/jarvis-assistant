@@ -209,6 +209,7 @@ mod tests {
                 protected_folders: vec![ssh.to_string_lossy().into_owned()],
                 forbidden_folders: Vec::new(),
             },
+            Lang::Fr,
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");

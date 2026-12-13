@@ -16,10 +16,10 @@ permissions = ["notify"]
 [engine]
 mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
 tools = [
-  { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = "Créer un rappel « {/text} »" },
-  { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, readOnly = true, summary = "Lister les rappels" },
-  { name = "reminders.update", label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = "Modifier un rappel" },
-  { name = "reminders.done", label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = "Marquer un rappel comme fait" },
-  { name = "reminders.snooze", label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = "Reporter un rappel" },
-  { name = "reminders.cancel", label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = "Annuler un rappel" },
+  { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = { en = 'Create the reminder "{/text}"', fr = "Créer le rappel « {/text} »" } },
+  { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, readOnly = true, summary = { en = "List the reminders", fr = "Lister les rappels" } },
+  { name = "reminders.update", label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" } },
+  { name = "reminders.done", label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" } },
+  { name = "reminders.snooze", label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" } },
+  { name = "reminders.cancel", label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = { en = "Cancel a reminder", fr = "Annuler un rappel" } },
 ]

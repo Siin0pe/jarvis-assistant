@@ -19,5 +19,5 @@ The activity showed a tool's technical name (`settings.set`) when it had no summ
 ## Consequences
 
 - In the activity, a labelled step no longer shows its arguments ("Search the web", not what is searched).
-- The summaries stay in French; wording them per language is not decided here.
+- The summaries stay in French; wording them per language is not decided here ([ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) does).
 - `PROTOCOL_VERSION` is 28.

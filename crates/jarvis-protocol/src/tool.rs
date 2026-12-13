@@ -6,6 +6,7 @@ use ts_rs::TS;
 
 use crate::ids::{PluginId, ToolCallId};
 use crate::verdict::Decision;
+use crate::voice::Lang;
 
 /// A tool as the model sees it (from the plugin's MCP `tools/list`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +33,36 @@ pub struct ToolLabel {
     pub fr: String,
 }
 
+/// A text the user reads, in each of Jarvis's languages: a tool's summary
+/// template, a plugin's notice and its buttons. The core picks the one of
+/// the turn or of the settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Localized {
+    /// In English.
+    pub en: String,
+    /// In French.
+    pub fr: String,
+}
+
+impl Localized {
+    /// The text in `lang`.
+    #[must_use]
+    pub fn get(&self, lang: Lang) -> &str {
+        match lang {
+            Lang::En => &self.en,
+            Lang::Fr => &self.fr,
+        }
+    }
+
+    /// Both texts, English first.
+    #[must_use]
+    pub fn both(&self) -> [&str; 2] {
+        [&self.en, &self.fr]
+    }
+}
+
 /// A tool call requested by the model.
 ///
 /// `arguments` stays untyped here; a tool parses them into its own struct
@@ -50,8 +81,9 @@ pub struct ToolCall {
     pub arguments: Value,
     /// The `PermissionGate` decision, once taken.
     pub decision: Option<Decision>,
-    /// The tool's `summary` filled with the arguments ("Chercher « météo
-    /// Lyon »"), so the HUD never shows raw JSON; `None` without a template.
+    /// The tool's `summary` filled with the arguments, in the turn's
+    /// language ("Chercher « météo Lyon »"), so the HUD never shows raw
+    /// JSON; `None` without a template.
     pub summary: Option<String>,
     /// The tool's label, set by the gate from the tool's declaration, never
     /// by the model; absent for a tool that declares none (JAR-238).
