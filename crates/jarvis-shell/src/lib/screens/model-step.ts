@@ -14,11 +14,14 @@ import { mebibytesText, volumeText } from "./volume";
 export interface ModelRow {
   /** The value `profile.select` takes. */
   profile: ModelProfileId;
+  /** What the user reads first: « Équilibré », or the file's name for a
+   * brought model. */
+  title: string;
   /** « Qwen3.5-9B », or the file's name for a brought model. */
   name: string;
   /** « 11,6 Go », `null` for a file already on the disk. */
   download: string | null;
-  /** What the model does best; `null` for a brought model. */
+  /** What the model brings, in one line; `null` for a brought model. */
   strength: string | null;
   /** Why it cannot be chosen, `null` when it can. */
   reason: string | null;
@@ -58,6 +61,7 @@ export function fileName(path: string): string {
 export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | null): ModelRow {
   return {
     profile: model.profile,
+    title: texts.journey.modelStep.titles[model.strength],
     name: model.name,
     download: volumeText(model.downloadBytes),
     strength: texts.journey.modelStep.strengths[model.strength],
@@ -69,9 +73,11 @@ export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | n
 
 /** The row of a GGUF file the user brought (`profile.add`). */
 export function customRow(profile: ModelProfile): ModelRow {
+  const name = profile.modelPath === undefined ? profile.model : fileName(profile.modelPath);
   return {
     profile: profile.name,
-    name: profile.modelPath === undefined ? profile.model : fileName(profile.modelPath),
+    title: name,
+    name,
     download: null,
     strength: null,
     reason: null,
@@ -106,6 +112,19 @@ export function modelRows(
 export function bringHint(journey: OnboardingState): string {
   const max = journey.machine?.broughtModelMaxMib ?? null;
   return texts.journey.modelStep.bringHint(max === null ? null : mebibytesText(max));
+}
+
+/**
+ * The row shown first, on its own: the card's proposed model, when it fits.
+ * `null` when the card was not read, and every row is then listed openly.
+ */
+export function recommendedRow(rows: readonly ModelRow[]): ModelRow | null {
+  return rows.find((row) => row.proposed && row.reason === null) ?? null;
+}
+
+/** The rows folded under « Autres modèles »: all but the recommended one. */
+export function otherRows(rows: readonly ModelRow[], recommended: ModelRow | null): ModelRow[] {
+  return rows.filter((row) => row !== recommended);
 }
 
 /**

@@ -16,7 +16,9 @@ import {
   fileName,
   initialModelChoice,
   modelRows,
+  otherRows,
   proposedProfile,
+  recommendedRow,
 } from "./model-step";
 
 function model(profile: string, name: string, cardGib: number, fits = true): CatalogueModel {
@@ -78,6 +80,7 @@ describe("the model step's list", () => {
   it("writes a model's size in the HUD's units", () => {
     expect(catalogueRow(MODELS[1] as CatalogueModel, "16gb")).toEqual({
       profile: "8gb",
+      title: texts.journey.modelStep.titles.balanced,
       name: "Qwen3.5-9B",
       download: "1 Go",
       strength: texts.journey.modelStep.strengths.balanced,
@@ -99,6 +102,30 @@ describe("the model step's list", () => {
     expect(rows.find((row) => row.profile === "8gb")?.reason).toBeNull();
   });
 
+  it("puts the proposed model first, and folds the others", () => {
+    const rows = modelRows(journey(), [custom()]);
+    const recommended = recommendedRow(rows);
+    expect(recommended?.profile).toBe("16gb");
+    expect(otherRows(rows, recommended).map((row) => row.profile)).toEqual([
+      "4gb",
+      "8gb",
+      "32gb",
+      "custom",
+    ]);
+  });
+
+  it("recommends nothing when the card was not read, or its proposal does not fit", () => {
+    const unread = modelRows(journey({ machine: null }), []);
+    expect(recommendedRow(unread)).toBeNull();
+    expect(otherRows(unread, null)).toHaveLength(MODELS.length);
+    const machine = journey().machine;
+    const tooBig = modelRows(
+      journey({ machine: machine === null ? null : { ...machine, proposedProfile: "32gb" } }),
+      [],
+    );
+    expect(recommendedRow(tooBig)).toBeNull();
+  });
+
   it("preselects the proposed tier on a first start, and the recorded choice after", () => {
     expect(initialModelChoice(journey(), "8gb")).toBe("16gb");
     expect(initialModelChoice(journey({ profileChosen: true }), "8gb")).toBe("8gb");
@@ -112,6 +139,7 @@ describe("the model step's list", () => {
     const rows = modelRows(journey(), [custom()]);
     expect(rows.at(-1)).toEqual({
       profile: "custom",
+      title: "mine.gguf",
       name: "mine.gguf",
       download: null,
       strength: null,
