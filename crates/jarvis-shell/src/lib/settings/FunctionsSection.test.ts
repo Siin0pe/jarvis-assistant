@@ -155,6 +155,24 @@ describe("FunctionsSection", () => {
     expect(find(root, ".access .outside").textContent).toContain("api.search.brave.com");
   });
 
+  it("lights the functions that are on and mutes those that are off, in the list and on the page", async () => {
+    const { root, store } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
+    await settle();
+    const lit = (row: Element): [boolean, boolean] => [
+      row.querySelector(".tile")?.classList.contains("on") ?? false,
+      row.querySelector(".dot")?.classList.contains("on") ?? false,
+    ];
+    const [web, files] = root.querySelectorAll(".row");
+    expect(lit(web)).toEqual([true, true]);
+    expect(lit(files)).toEqual([false, false]);
+    expect(files.classList.contains("off")).toBe(true);
+    expect(find(root, ".card .tile").classList.contains("on")).toBe(true);
+
+    publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
+    expect(lit(root.querySelectorAll(".row")[0])).toEqual([false, false]);
+    expect(find(root, ".card .tile").classList.contains("problem")).toBe(true);
+  });
+
   it("filters the list by state", async () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
