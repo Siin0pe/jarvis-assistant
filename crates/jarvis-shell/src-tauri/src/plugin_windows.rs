@@ -1,7 +1,7 @@
 //! The pages of the plugins' windows (`[front.window]`), served to the HUD
 //! under the `jarvis-plugin` scheme: `jarvis-plugin://localhost/<plugin
 //! id>/<file>`, `http://jarvis-plugin.localhost/<plugin id>/<file>` on
-//! Windows (WebView2 serves a custom scheme as `http`). Only the folder of a
+//! Windows (`WebView2` serves a custom scheme as `http`). Only the folder of a
 //! declared page is served, nothing above it, and every answer carries the
 //! page's own CSP: its scripts and styles from that folder, no connection,
 //! no frame. The HUD loads the page in a sandboxed `iframe` of an opaque
@@ -27,7 +27,7 @@ pub(crate) const PAGE_CSP: &str = "default-src 'none'; script-src 'self'; \
 
 /// Each plugin's served folder: the resolved folder of its window's page.
 #[derive(Debug, Clone, Default)]
-pub struct PluginWindows(Arc<BTreeMap<PluginId, PathBuf>>);
+pub(crate) struct PluginWindows(Arc<BTreeMap<PluginId, PathBuf>>);
 
 impl PluginWindows {
     /// The served folders of `plugins`, each `(folder name, manifest)` under
@@ -52,7 +52,7 @@ impl PluginWindows {
                     folders.insert(id, path);
                 }
                 None => {
-                    tracing::warn!(plugin = %id.as_str(), "window folder missing or outside its plugin")
+                    tracing::warn!(plugin = %id.as_str(), "window folder missing or outside its plugin");
                 }
             }
         }
