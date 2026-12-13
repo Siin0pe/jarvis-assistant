@@ -238,7 +238,7 @@ describe("VoiceSection", () => {
     await settle();
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
-    expect(root.textContent).toContain("Les réglages ont changé ailleurs");
+    expect(root.textContent).toContain("Les réglages ont changé entre-temps");
   });
 
   it("sends a second change at the revision the first one made, with no event", async () => {
@@ -345,7 +345,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : teste la voix après sa réponse.");
+    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : réessaie après sa réponse.");
   });
 
   it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {

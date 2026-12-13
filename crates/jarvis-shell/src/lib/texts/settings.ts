@@ -51,7 +51,7 @@ export const settings = {
     refused: {
       conflict: "Les réglages ont changé entre-temps : réessaie.",
       invalid: "Jarvis refuse ce réglage.",
-      unavailable: "Le service de mise à jour de cette version ne répond pas.",
+      unavailable: "Le service de mise à jour ne répond pas.",
       other: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
@@ -80,7 +80,7 @@ export const settings = {
     legend: "Choix du modèle",
     kinds: {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
-      light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
+      light: { title: "Léger", help: "Plus rapide, un peu moins précis." },
     } satisfies Record<ProfileKind, { title: string; help: string }>,
     /** A GGUF file the user brought (`profile.add`). */
     custom: "Ton modèle",
@@ -93,7 +93,7 @@ export const settings = {
     downloading: "Téléchargement du modèle…",
     stopped: "Le modèle est arrêté.",
     degraded: "Le modèle répond mal.",
-    down: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
+    down: "Le modèle ne répond plus : choisis-en un autre, ou relance Jarvis.",
     refused: {
       busy: "Un changement de modèle est déjà en cours.",
       unknown: (profile: string) => `Le modèle « ${profile} » n'existe plus.`,
@@ -116,7 +116,7 @@ export const settings = {
     voicesFailed: "Jarvis n'a pas pu lire les voix.",
     testRefused: "Jarvis n'a pas pu tester la voix.",
     /** `voice.test` while Jarvis answers. */
-    testBusy: "Jarvis répond encore : teste la voix après sa réponse.",
+    testBusy: "Jarvis répond encore : réessaie après sa réponse.",
     testUnreachable: "Jarvis ne répond pas : la voix n'a pas été testée.",
     /** The voice to test is not downloaded and the HUD has no sample of it. */
     testNotDownloaded: "Cette voix n'est pas encore téléchargée.",
@@ -134,7 +134,7 @@ export const settings = {
     loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
     refused: {
-      conflict: "Les réglages ont changé ailleurs entre-temps : relis-les et recommence.",
+      conflict: "Les réglages ont changé entre-temps : recommence.",
       invalid: "Jarvis refuse ce réglage.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le réglage n'a pas changé.",
@@ -162,15 +162,15 @@ export const settings = {
     changed: (say: string, keys: string) => `Le raccourci de ${say} est maintenant ${keys}.`,
     state: {
       invalid: "Ces touches ne sont pas valables : ce raccourci ne marche pas.",
-      refused: "Une autre application ou le système a déjà ces touches : ce raccourci ne marche pas.",
+      refused: "Ces touches sont déjà prises : ce raccourci ne marche pas.",
       unavailable: "Les raccourcis ne marchent pas sur ce système.",
     } satisfies Record<Exclude<ShortcutState, "active">, string>,
     refused: {
       invalid: (keys: string, superKey: string) =>
         `${keys} : ajoute Ctrl, Alt ou ${superKey} à une autre touche.`,
       inUse: (keys: string, say: string) => `${keys} : ces touches sont déjà celles de ${say}.`,
-      system: (keys: string) => `${keys} : une autre application ou le système a déjà ces touches.`,
-      unavailable: "Ce système ne permet pas les raccourcis globaux : les touches n'ont pas changé.",
+      system: (keys: string) => `${keys} : ces touches sont déjà prises.`,
+      unavailable: "Ce système n'accepte pas les raccourcis globaux.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le raccourci n'a pas changé.",
     },
@@ -179,7 +179,7 @@ export const settings = {
       seconds: (n: number) => (n === 1 ? "1 seconde" : `${n.toLocaleString("fr-FR")} secondes`),
       minutes: (n: number) => (n === 1 ? "1 minute" : `${n} minutes`),
       mixed: (minutes: number, seconds: number) => `${minutes} min ${seconds} s`,
-      conflict: "Les réglages ont changé entre-temps : relis la valeur et choisis de nouveau.",
+      conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
       invalid: "Jarvis refuse cette durée : choisis-en une autre.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le retour au repos n'a pas changé.",
@@ -215,7 +215,7 @@ export const settings = {
     clearConfirm: "Effacer définitivement",
     cancel: "Annuler",
     settingLoadFailed: "Jarvis n'a pas pu lire les réglages.",
-    conflict: "Les réglages ont changé entre-temps : « Retenir tes demandes » n'a pas changé.",
+    conflict: "Les réglages ont changé entre-temps : recommence.",
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
@@ -234,7 +234,7 @@ export const settings = {
       actions: "Toute action qui change quelque chose",
       all: "Chaque outil, même pour lire",
     } satisfies Record<ValidationMode, string>,
-    offWarning: "Sans validation, Jarvis supprime, envoie et lance des commandes sans te demander, même quand un texte lu sur le web ou dans un e-mail le pousse à le faire. Les dossiers protégés restent demandés à chaque fois.",
+    offWarning: "Jarvis agira sans te demander, même poussé par une page web ou un e-mail. Seuls les dossiers protégés restent demandés.",
     offConfirm: "Couper les validations",
     offCancel: "Garder les validations",
     rulesListTitle: "Règles enregistrées",
@@ -272,7 +272,7 @@ export const settings = {
     saved: "Enregistré.",
     refused: {
       conflict: "Les autorisations ont changé entre-temps. Recommence.",
-      stale: "Les autorisations ont changé entre-temps et Jarvis n'a pas pu les relire : rien n'a changé, rouvre cette page.",
+      stale: "Les autorisations ont changé entre-temps : rouvre cette page.",
       invalid: "Jarvis refuse ce changement.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

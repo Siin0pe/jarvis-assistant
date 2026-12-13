@@ -213,7 +213,7 @@ describe("the journey's frame", () => {
 
     expect(root.querySelectorAll(".fact")).toHaveLength(0);
     expect(find(root, ".advice").textContent).toBe(
-      "Jarvis n'a pas trouvé de carte NVIDIA : choisis ton modèle à l'étape suivante, les réponses seront plus lentes.",
+      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
     );
   });
 
@@ -223,7 +223,7 @@ describe("the journey's frame", () => {
 
     expect(find(root, ".fact:nth-child(2) dd").textContent).toBe("Non communiqué");
     expect(find(root, ".advice").textContent).toBe(
-      "Jarvis n'a pas pu lire la mémoire vidéo de ta carte : choisis ton modèle à l'étape suivante.",
+      "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
     );
   });
 
@@ -240,7 +240,7 @@ describe("the journey's frame", () => {
     );
 
     expect(find(root, ".advice").textContent).toBe(
-      "Ton pilote NVIDIA est trop ancien : la version 600 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
+      "Mets à jour ton pilote NVIDIA (version 600 ou plus), puis relance Jarvis.",
     );
   });
 
@@ -506,7 +506,7 @@ describe("the journey's frame", () => {
 
     expect(find(root, "h1").textContent).toBe("Le téléchargement");
     expect(root.textContent).toContain("7,4 Go sur 11,6 Go");
-    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur ne répond pas : vérifie ta connexion.");
     expect(button(root, "Suivant").disabled).toBe(true);
 
     button(root, "Réessayer").click();

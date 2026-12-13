@@ -145,11 +145,11 @@ describe("the model step's list", () => {
     );
     expect(
       addRefusal({ code: "model_too_large", path: "C:\\Modeles\\gros.gguf", sizeMib: 20_480, maxMib: 15_279 }),
-    ).toBe("gros.gguf fait 20 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.");
+    ).toBe("gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.");
     // A file a MiB past the limit never reads as small as it.
     expect(
       addRefusal({ code: "model_too_large", path: "/m.gguf", sizeMib: 15_280, maxMib: 15_279 }),
-    ).toBe("m.gguf fait 15 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.");
+    ).toBe("m.gguf fait 15 Go : ta carte en prend 14,9 Go au plus.");
     expect(addRefusal({ code: "invalid_argument", reason: "no" })).toBe(
       texts.journey.modelStep.unreadable,
     );
@@ -160,10 +160,10 @@ describe("the model step's list", () => {
 
   it("says under the button what file it takes, with the card's largest once read", () => {
     expect(bringHint(journey())).toBe(
-      "Un seul fichier .gguf, un modèle de conversation, de 14,9 Go au plus pour ta carte.",
+      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
     );
     expect(bringHint(journey({ machine: null }))).toBe(
-      "Un seul fichier .gguf, un modèle de conversation.",
+      "Un modèle de conversation, en un seul fichier .gguf.",
     );
   });
 });

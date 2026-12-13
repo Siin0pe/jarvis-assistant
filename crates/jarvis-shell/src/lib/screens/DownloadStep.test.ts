@@ -144,10 +144,10 @@ describe("the journey's download step", () => {
     const { sent, send } = sink();
     const root = render(DownloadStep, { install: failed(), send });
 
-    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur ne répond pas : vérifie ta connexion.");
     const retries = [...root.querySelectorAll("button")].filter((one) => one.textContent?.trim() === "Réessayer");
     expect(retries).toHaveLength(1);
-    expect(retries[0].getAttribute("aria-label")).toBe("Réessayer le téléchargement des modèles qui ont échoué");
+    expect(retries[0].getAttribute("aria-label")).toBe("Réessayer les modèles en échec");
     // Under the list, not under a row: the core resumes every model left.
     expect(retries[0].closest("li")).toBeNull();
     expect(root.textContent).not.toContain("Le téléchargement s'est arrêté.");

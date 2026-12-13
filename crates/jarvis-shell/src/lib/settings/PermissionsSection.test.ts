@@ -227,7 +227,7 @@ describe("PermissionsSection", () => {
     expect(find(root, "[role=status]").textContent).toContain("ont changé entre-temps");
   });
 
-  it("says nothing changed when the settings cannot be read again after a conflict", async () => {
+  it("puts the mode back and asks to reopen the page when the settings cannot be read again after a conflict", async () => {
     let reads = 0;
     const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
       if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
@@ -242,7 +242,7 @@ describe("PermissionsSection", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(select.value).toBe("sensitive");
-    expect(find(root, "[role=status]").textContent).toContain("Jarvis n'a pas pu les relire");
+    expect(find(root, "[role=status]").textContent).toContain("rouvre cette page");
     expect(find<HTMLButtonElement>(root, ".rules li button").disabled).toBe(false);
   });
 
@@ -279,7 +279,7 @@ describe("PermissionsSection", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(updates(sent)).toEqual([]);
-    expect(find(root, "[role=alert]").textContent).toContain("Sans validation");
+    expect(find(root, "[role=alert]").textContent).toContain("Jarvis agira sans te demander");
 
     [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Couper les validations"))?.click();
     await settle();

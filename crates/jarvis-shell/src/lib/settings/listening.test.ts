@@ -92,7 +92,7 @@ describe("refusals and states", () => {
     expect(shortcutRefusal({ code: "shortcut_in_use", keys: "Control+Space", action: "wake" })).toBe(
       "Ctrl + Espace : ces touches sont déjà celles de « Jarvis ».",
     );
-    expect(shortcutRefusal({ code: "shortcut_refused", keys: "Alt+F4" })).toMatch(/^Alt \+ F4 : une autre application/);
+    expect(shortcutRefusal({ code: "shortcut_refused", keys: "Alt+F4" })).toMatch(/^Alt \+ F4 : ces touches sont déjà prises/);
     expect(shortcutRefusal({ code: "shortcuts_unavailable" })).toMatch(/raccourcis globaux/);
     expect(shortcutRefusal({ code: "model_unavailable" })).toBe("Le changement n'a pas pu se faire. Réessaie dans un instant.");
   });
@@ -105,7 +105,7 @@ describe("refusals and states", () => {
 
   it("says nothing of a working shortcut, and why another does not work", () => {
     expect(stateNote("active")).toBeNull();
-    expect(stateNote("refused")).toMatch(/autre application/);
+    expect(stateNote("refused")).toMatch(/déjà prises/);
     expect(stateNote("unavailable")).toBe("Les raccourcis ne marchent pas sur ce système.");
     expect(stateNote("invalid")).toMatch(/pas valables/);
   });

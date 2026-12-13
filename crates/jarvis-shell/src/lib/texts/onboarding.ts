@@ -31,7 +31,7 @@ export const onboardingTexts = {
     model: "Choisis le modèle de langage.",
     voice: "Choisis la langue et la voix de Jarvis.",
     microphone: "Choisis ton micro, puis dis « Jarvis ».",
-    download: "Tu peux fermer Jarvis : le téléchargement reprendra où il s'est arrêté.",
+    download: "Tu peux fermer Jarvis : le téléchargement reprendra.",
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
   /** The welcome step: what Jarvis does, in one line. */
@@ -49,11 +49,11 @@ export const onboardingTexts = {
       driver: "Pilote",
     },
     advice: {
-      noCard: "Jarvis n'a pas trouvé de carte NVIDIA : choisis ton modèle à l'étape suivante, les réponses seront plus lentes.",
-      memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo de ta carte : choisis ton modèle à l'étape suivante.",
+      noCard: "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
       belowSmallest: "Ta carte est un peu juste : les réponses seront plus lentes.",
       driverTooOld: (minimum: number) =>
-        `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
+        `Mets à jour ton pilote NVIDIA (version ${minimum} ou plus), puis relance Jarvis.`,
     },
   },
   /** What a screen reader hears when the step changes. */
@@ -107,8 +107,8 @@ export const onboardingTexts = {
      */
     bringHint: (max: string | null) =>
       max === null
-        ? "Un seul fichier .gguf, un modèle de conversation."
-        : `Un seul fichier .gguf, un modèle de conversation, de ${max} au plus pour ta carte.`,
+        ? "Un modèle de conversation, en un seul fichier .gguf."
+        : `Un modèle de conversation, en un seul fichier .gguf de ${max} au plus.`,
     /** The file picker's title. */
     pickTitle: "Choisis un fichier de modèle (.gguf)",
     /** The file picker's filter. */
@@ -117,10 +117,10 @@ export const onboardingTexts = {
     custom: "Ton modèle",
     /** The core refused the file: one part of a model in several files. */
     splitGguf: (file: string) =>
-      `${file} n'est qu'une partie d'un modèle en plusieurs fichiers : choisis un modèle en un seul fichier.`,
+      `${file} n'est qu'une partie d'un modèle : choisis un modèle en un seul fichier.`,
     /** The core refused the file: larger than the card holds. */
     tooLarge: (file: string, size: string, max: string) =>
-      `${file} fait ${size}, ta carte en prend ${max} au plus : choisis un modèle plus léger.`,
+      `${file} fait ${size} : ta carte en prend ${max} au plus.`,
     /** The core refused the file: its header is not a GGUF one. */
     notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */
@@ -194,7 +194,7 @@ export const onboardingTexts = {
      * The listening models are not installed yet: nothing can hear the
      * name, so the step does not wait for it.
      */
-    installing: "Le réveil par le nom marchera après le téléchargement. Tu peux passer cette étape.",
+    installing: "Le réveil par le nom marchera après le téléchargement.",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
     /** Nothing was heard within the step's wait (`WAKE_WAIT_MS`). */

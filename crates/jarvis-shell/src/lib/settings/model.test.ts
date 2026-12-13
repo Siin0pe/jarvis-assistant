@@ -76,7 +76,7 @@ describe("modelStatus", () => {
   it("reports a server that is down, and what brings it back", () => {
     expect(modelStatus({ state: "down", reason: "gave up after 3 restarts" })).toEqual({
       kind: "problem",
-      text: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
+      text: "Le modèle ne répond plus : choisis-en un autre, ou relance Jarvis.",
     });
   });
 });

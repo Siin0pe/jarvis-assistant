@@ -20,9 +20,9 @@ export const conversation = {
     folder: "Dans",
     /** ADR-0030's warning; the sources follow. */
     untrusted: (sources: string) =>
-      `Attention : cette étape suit la lecture de ${sources}. Vérifie que c'est bien toi qui la demandes.`,
-    voiceBoth: "Tu peux aussi répondre « oui » ou « non » à voix haute.",
-    voiceNo: "Tu peux aussi répondre « non » à voix haute ; « oui » se donne ici.",
+      `Cette étape suit la lecture de ${sources} : vérifie que c'est bien ta demande.`,
+    voiceBoth: "Tu peux aussi dire « oui » ou « non ».",
+    voiceNo: "Tu peux aussi dire « non » ; « oui » se donne ici.",
     keysRun: "Entrée pour lancer, Échap pour refuser",
     keysNo: "Échap pour refuser",
     /** Shown when the core did not take the answer. */
