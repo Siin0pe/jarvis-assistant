@@ -40,12 +40,15 @@ impl Journey {
         models_dir: &Path,
         manifest: &jarvis_models::Manifest,
     ) -> Self {
+        let catalogue = jarvis_models::catalogue::models(manifest);
+        // A notice names a profile of the catalogue by its model (ADR-0082).
+        profiles.catalogue_names(&catalogue);
         let onboarding = Arc::new(Onboarding::new(
             bus.clone(),
             Arc::clone(store) as Arc<dyn SettingsStore>,
             stored,
             jarvis_models::catalogue::tiers(manifest),
-            jarvis_models::catalogue::models(manifest),
+            catalogue,
         ));
         // A profile whose model is not installed is adopted, not started:
         // the installer starts its server when the model is ready.

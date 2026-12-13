@@ -5,13 +5,14 @@
 //! [`ModelServer`]. It gets the profiles read at start and records each
 //! switch through [`ProfileStore`].
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth, ModelPart,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
+    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth,
+    ModelPart, ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
@@ -63,6 +64,9 @@ struct Inner {
     /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
+    /// The model's name of each profile of the catalogue, set at assembly:
+    /// a notice names a profile as the settings show it (ADR-0082).
+    catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -123,6 +127,7 @@ impl ProfileManager {
                 chosen: AtomicBool::new(chosen),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
+                catalogue_names: OnceLock::new(),
             }),
         })
     }
@@ -159,6 +164,19 @@ impl ProfileManager {
     pub fn model_files(&self, files: Arc<dyn ModelFiles>) {
         if self.inner.model_files.set(files).is_err() {
             tracing::warn!("the model file reader was given twice: the first one stays");
+        }
+    }
+
+    /// Gives the manager the model's name of each profile of the catalogue
+    /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »
+    /// where it said « Léger (8gb) » (ADR-0082). Set once, at assembly.
+    pub fn catalogue_names(&self, models: &[CatalogueModel]) {
+        let names = models
+            .iter()
+            .map(|model| (model.profile.clone(), model.name.clone()))
+            .collect();
+        if self.inner.catalogue_names.set(names).is_err() {
+            tracing::warn!("the catalogue's names were given twice: the first ones stay");
         }
     }
 
@@ -358,7 +376,7 @@ impl Inner {
             tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
             self.notify(
                 NoticeLevel::Error,
-                texts::restart_failed(self.language, &profile),
+                texts::restart_failed(self.language, &self.named(&profile)),
             );
         }
     }
@@ -368,10 +386,10 @@ impl Inner {
         if let Err(err) = self.server.start(&next).await {
             tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
             let text = match self.server.start(&previous).await {
-                Ok(()) => texts::stayed(self.language, &next, &previous),
+                Ok(()) => texts::stayed(self.language, &self.named(&next), &self.named(&previous)),
                 Err(err) => {
                     tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                    texts::neither(self.language, &next, &previous)
+                    texts::neither(self.language, &self.named(&next), &self.named(&previous))
                 }
             };
             self.notify(NoticeLevel::Error, text);
@@ -395,11 +413,20 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &next),
+                texts::not_recorded(self.language, &self.named(&next)),
             );
         }
         self.bus
             .publish(None, Event::ProfileChanged { profile: next.name });
+    }
+
+    /// The name of `profile` a notice says: its model's for a profile of the
+    /// catalogue.
+    fn named(&self, profile: &ModelProfile) -> texts::ShownName {
+        static NONE: std::sync::LazyLock<HashMap<ModelProfileId, String>> =
+            std::sync::LazyLock::new(HashMap::new);
+        let catalogue = self.catalogue_names.get().unwrap_or(&NONE);
+        texts::shown(self.language, profile, catalogue)
     }
 
     /// Publishes a notice of Jarvis itself, said aloud: a switch may have
@@ -432,8 +459,7 @@ mod tests {
 
     #[test]
     fn each_notice_is_written_in_the_answers_language() {
-        let light = profile("light", ProfileKind::Light);
-        let standard = profile("standard", ProfileKind::Standard);
+        let none = HashMap::new();
         for (lang, stayed, neither, not_recorded, broken) in [
             (
                 Lang::Fr,
@@ -450,6 +476,8 @@ mod tests {
                 "The model switch failed.",
             ),
         ] {
+            let light = texts::shown(lang, &profile("light", ProfileKind::Light), &none);
+            let standard = texts::shown(lang, &profile("standard", ProfileKind::Standard), &none);
             assert_eq!(texts::stayed(lang, &light, &standard), stayed, "{lang:?}");
             assert_eq!(texts::neither(lang, &light, &standard), neither, "{lang:?}");
             assert_eq!(texts::not_recorded(lang, &light), not_recorded);
@@ -459,17 +487,43 @@ mod tests {
 
     #[test]
     fn a_profile_is_named_as_the_settings_screen_names_it() {
+        let none = HashMap::new();
         let fast = profile("rapide", ProfileKind::Light);
-        assert_eq!(texts::shown(Lang::Fr, &fast), "Léger (rapide)");
+        assert_eq!(
+            texts::shown(Lang::Fr, &fast, &none).to_string(),
+            "Léger (rapide)"
+        );
         let brought = ModelProfile {
             model: "Mistral-7B.Q4.gguf".to_owned(),
             model_path: Some("/home/me/Mistral-7B.Q4.gguf".to_owned()),
             ..profile("custom-1", ProfileKind::Standard)
         };
-        assert_eq!(texts::shown(Lang::Fr, &brought), "Mistral-7B.Q4");
+        let shown = texts::shown(Lang::Fr, &brought, &none);
+        assert_eq!(shown.to_string(), "Mistral-7B.Q4");
         assert_eq!(
-            texts::restart_failed(Lang::Fr, &brought),
+            texts::restart_failed(Lang::Fr, &shown),
             "Le modèle « Mistral-7B.Q4 » n'a pas pu redémarrer."
         );
+    }
+
+    #[test]
+    fn a_profile_of_the_catalogue_is_named_by_its_model_never_its_id() {
+        // « Léger (8gb) » and « Standard (16gb-qwen4) » were said before
+        // (ADR-0082).
+        let catalogue = HashMap::from([
+            (ModelProfileId::new("8gb"), "Qwen3.5-9B".to_owned()),
+            (
+                ModelProfileId::new("16gb-qwen4"),
+                "Qwen4-35B-A3B".to_owned(),
+            ),
+        ]);
+        for (name, kind, model) in [
+            ("8gb", ProfileKind::Light, "Qwen3.5-9B"),
+            ("16gb-qwen4", ProfileKind::Standard, "Qwen4-35B-A3B"),
+        ] {
+            let shown = texts::shown(Lang::Fr, &profile(name, kind), &catalogue).to_string();
+            assert_eq!(shown, model);
+            assert!(!shown.contains("gb"), "{shown}");
+        }
     }
 }
