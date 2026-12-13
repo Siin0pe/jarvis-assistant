@@ -1,17 +1,22 @@
 //! The HTTP client, its bounded body and the decoding of a page.
 
+use std::sync::Arc;
+
 use mime::Mime;
 use reqwest::header::CONTENT_TYPE;
 
 use crate::config::MAX_REDIRECTS;
 use crate::guard::{self, PublicOnly};
+use crate::search::Pace;
 use crate::{Config, Error};
 
-/// The web search engine: one HTTP client and the limits it reads with.
+/// The web search engine: one HTTP client, the limits it reads with and
+/// the pace its searches share.
 #[derive(Debug, Clone)]
 pub struct WebSearch {
     pub(crate) client: reqwest::Client,
     pub(crate) config: Config,
+    pub(crate) pace: Arc<Pace>,
 }
 
 impl WebSearch {
@@ -33,7 +38,12 @@ impl WebSearch {
                 .dns_resolver(PublicOnly)
         };
         let client = builder.build()?;
-        Ok(Self { client, config })
+        let pace = Arc::new(Pace::new(config.search_interval));
+        Ok(Self {
+            client,
+            config,
+            pace,
+        })
     }
 }
 

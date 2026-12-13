@@ -47,4 +47,67 @@ pub enum Error {
     /// The query is past the call rule's longest request.
     #[error("the query is longer than {MAX_QUERY_CHARS} characters")]
     QueryTooLong,
+    /// The search API's answer is not the JSON it documents.
+    #[error("the search answer could not be read: {0}")]
+    BadAnswer(String),
+    /// No time is left in the search's budget for another request.
+    #[error("the search ran out of time")]
+    OutOfTime,
+    /// Neither engine gave results.
+    #[error("the search could not be done: {first}; the fallback: {fallback}")]
+    Unavailable {
+        /// Why `DuckDuckGo` gave none.
+        first: SearchFailure,
+        /// Why the fallback gave none.
+        fallback: SearchFailure,
+    },
+}
+
+impl Error {
+    /// What kind of failure this is, for the sentence the model reads.
+    #[must_use]
+    pub fn search_failure(&self) -> SearchFailure {
+        match self {
+            Self::Blocked { .. } => SearchFailure::Blocked,
+            Self::OutOfTime => SearchFailure::Slow,
+            Self::Request(error) => request_failure(error),
+            Self::Status(status) => SearchFailure::Status(*status),
+            Self::Unavailable { first, .. } => *first,
+            _ => SearchFailure::Unreadable,
+        }
+    }
+}
+
+/// What kind of failure a request that could not be sent or read is.
+fn request_failure(error: &reqwest::Error) -> SearchFailure {
+    if error.is_timeout() {
+        SearchFailure::Slow
+    } else if error.is_connect() {
+        SearchFailure::Unreachable
+    } else {
+        SearchFailure::Unreadable
+    }
+}
+
+/// Why an engine gave no results, in the few kinds the model is told about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SearchFailure {
+    /// The engine took the search for automated traffic and refused it.
+    #[error("the engine refused the search as automated traffic")]
+    Blocked,
+    /// The engine did not answer in time.
+    #[error("the engine did not answer in time")]
+    Slow,
+    /// The engine could not be reached at all.
+    #[error("the engine could not be reached")]
+    Unreachable,
+    /// The engine answered with an error status.
+    #[error("the engine answered HTTP {0}")]
+    Status(
+        /// The status it answered with.
+        u16,
+    ),
+    /// The engine's answer could not be read.
+    #[error("the engine's answer could not be read")]
+    Unreadable,
 }

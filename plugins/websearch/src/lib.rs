@@ -1,5 +1,6 @@
 //! `jarvis-websearch`, the web search plugin of Jarvis: searches
-//! `DuckDuckGo` and reads a page, with no server to host and no API key.
+//! `DuckDuckGo`, with Wikipedia as its fallback, and reads a page, with no
+//! server to host and no API key.
 //!
 //! Its MCP server is started by the plugin host as a child process
 //! ([ADR-0004](../../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
@@ -9,9 +10,10 @@
 //! and the manifest says so (`untrustedOutput`, [ADR-0030]).
 //!
 //! Every request has the 30 s a tool gets (spec §6.2); a page is read up to
-//! [`MAX_PAGE_BYTES`] and its cleaned text up to [`MAX_TEXT_BYTES`]. A search
-//! the engine refuses gives a text and a link to open the results in the
-//! browser instead of nothing.
+//! [`MAX_PAGE_BYTES`] and its cleaned text up to [`MAX_TEXT_BYTES`]. Searches
+//! to `DuckDuckGo` are spaced, a refused one is tried again, then asked of
+//! Wikipedia; a search neither engine answers gives the reason and a link to
+//! open the results in the browser instead of nothing.
 //!
 //! # Example
 //!
@@ -29,15 +31,17 @@
 #![forbid(unsafe_code)]
 mod client;
 mod config;
+mod duckduckgo;
 mod error;
 mod guard;
 mod page;
 mod search;
 mod tools;
+mod wikipedia;
 
 pub use client::WebSearch;
 pub use config::{Config, MAX_PAGE_BYTES, MAX_QUERY_CHARS, MAX_TEXT_BYTES, browser_search_url};
-pub use error::Error;
+pub use error::{Error, SearchFailure};
 pub use page::Page;
-pub use search::{SearchHit, SearchReport};
+pub use search::{SearchEngine, SearchHit, SearchReport};
 pub use tools::{READ_TOOL, SEARCH_TOOL, WebSearchServer};
