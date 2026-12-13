@@ -67,6 +67,12 @@ impl PluginHost {
         voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
+        let tool_names = plugins
+            .iter()
+            .flat_map(|plugin| &plugin.manifest.engine)
+            .flat_map(|engine| &engine.tools)
+            .map(|tool| tool.name.clone())
+            .collect();
         let plugins = plugins
             .into_iter()
             .map(|plugin| {
@@ -84,6 +90,7 @@ impl PluginHost {
                 voice_output,
                 offer: Offer::default(),
                 plugins: Mutex::new(plugins),
+                tool_names,
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
             }),
@@ -128,7 +135,12 @@ impl PluginHost {
     /// Every plugin with its state (`plugin.list`, EF-11).
     #[must_use]
     pub fn list(&self) -> Vec<PluginInfo> {
-        self.inner
+        Self::listed(&self.inner)
+    }
+
+    /// The plugins of `inner`, with their state.
+    fn listed(inner: &Inner) -> Vec<PluginInfo> {
+        inner
             .plugins
             .lock()
             .values()

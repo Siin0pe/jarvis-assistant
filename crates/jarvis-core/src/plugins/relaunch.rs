@@ -1,10 +1,11 @@
 //! Turning a plugin on again by voice: what the host answers to
-//! `plugins.enable` and to « oui, relance-le ».
+//! `plugins.enable` and to « oui, relance-le »; and the plugins it lists to
+//! `plugins.list`.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{PluginId, PluginState};
+use jarvis_protocol::{PluginId, PluginInfo, PluginState};
 
 use super::PluginHost;
 use super::state::Inner;
@@ -52,6 +53,14 @@ impl PluginHost {
 impl PluginControl for Inner {
     fn has_plugins(&self) -> bool {
         !self.plugins.lock().is_empty()
+    }
+
+    fn plugins(&self) -> Vec<PluginInfo> {
+        PluginHost::listed(self)
+    }
+
+    fn tool_names(&self) -> Arc<[String]> {
+        Arc::clone(&self.tool_names)
     }
 
     async fn enable_named(self: Arc<Self>, named: String) -> Result<String, String> {

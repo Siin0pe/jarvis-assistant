@@ -54,6 +54,8 @@ pub(super) struct Relay {
     pub(super) hush: CancellationToken,
     /// When the turn started, on tokio's clock: the wait counts from there.
     pub(super) started: tokio::time::Instant,
+    /// The plugins' tool names: a sentence that names one is not said.
+    pub(super) tools: Arc<[String]>,
 }
 
 /// The bus, subscribed before the engine started: the relay learns there of
@@ -127,7 +129,10 @@ impl Relay {
     /// `turn.ended`.
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>, mut seen: Seen) {
         let mut sentences = SentenceSplitter::new();
-        let mut speech = TurnSpeech::default();
+        let mut speech = TurnSpeech {
+            filter: SpeechFilter::new(Arc::clone(&self.tools)),
+            ..TurnSpeech::default()
+        };
         let mut first_token_ms = None;
         let mut wait = WaitAnnouncer::new(self.started);
         // The spoken announcement on screen, closed when the answer comes.

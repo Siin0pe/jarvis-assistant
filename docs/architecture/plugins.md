@@ -25,6 +25,7 @@ The registry is the agent loop's `ToolExecutor`: it starts a plugin's servers th
 The host takes the plugins the application read (`BuiltinPlugin`, the core reads no file), starts the enabled ones each on its own task, answers `plugin.list`, `plugin.enable` and `plugin.disable` without restart, records the choice through the `PluginStore` port, and publishes each `plugin.state`.
 A crash, or a start that fails or takes more than 30 s, restarts the plugin up to three times (§6.4), the count forgotten after 10 min running;
 then it is `failed`, and a notice says so and asks whether to restart it, aloud during a conversation when the answers are (`voice.output`), else only shown.
+The core tool `plugins.list` (« liste les plugins installés ») gives the model what `plugin.list` gives, read only.
 « oui, relance-le » or the core tool `plugins.enable` (« réactive le plugin Mail ») runs `plugin.enable`;
 a plugin given up again within 10 min of it is not asked about again ([ADR-0061](../decisions/ADR-0061-plugins-restarted-by-voice.md)). A panic in a plugin's task gives it up too, so it is never left `starting`.
 A plugin the user disables meanwhile is not reported as failed. `plugin.enable` starts a failed plugin again with its restarts counted anew. `PluginHost::shutdown` stops every plugin as Jarvis exits.

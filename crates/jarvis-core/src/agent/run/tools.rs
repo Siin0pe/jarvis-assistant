@@ -43,7 +43,8 @@ pub(super) fn offered_tools(
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
 /// is refused and logged), then `ui.show`, then those of `offered`: the
-/// settings' tools, `memory.remember`, `plugins.enable`, `load_skill`.
+/// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
+/// `load_skill`.
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
@@ -64,7 +65,7 @@ pub(super) fn tool_specs(
         match tool {
             CoreTool::Settings => core.extend(settings_tool::specs()),
             CoreTool::Memory => core.push(memory_tool::spec()),
-            CoreTool::Plugins => core.push(plugins_tool::spec()),
+            CoreTool::Plugins => core.extend([plugins_tool::list_spec(), plugins_tool::spec()]),
             CoreTool::Skills => core.push(ToolSpec {
                 name: LOAD_SKILL.to_owned(),
                 description: "Read a skill: instructions for a kind of task.".to_owned(),

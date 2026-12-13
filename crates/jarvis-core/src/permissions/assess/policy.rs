@@ -28,6 +28,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::SettingsGet => ("Read the settings", "Lire les réglages"),
         CoreToolName::SettingsSet => ("Change a setting", "Changer un réglage"),
         CoreToolName::MemoryRemember => ("Remember a preference", "Retenir une préférence"),
+        CoreToolName::PluginsList => ("List the plugins", "Lister les fonctions"),
         CoreToolName::PluginsEnable => ("Restart a plugin", "Rallumer une fonction"),
     };
     ToolLabel {
@@ -74,7 +75,10 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)
         },
-        CoreToolName::UiShow | CoreToolName::LoadSkill | CoreToolName::SettingsGet => reads(name),
+        CoreToolName::UiShow
+        | CoreToolName::LoadSkill
+        | CoreToolName::SettingsGet
+        | CoreToolName::PluginsList => reads(name),
     })
 }
 
@@ -122,6 +126,16 @@ mod tests {
             assert_eq!(policy.confirm, None, "{tool:?}");
             assert_eq!(policy.always_allow_by, None, "{tool:?}");
         }
+    }
+
+    #[test]
+    fn listing_the_plugins_is_a_read_with_nothing_to_confirm() {
+        let list = core_policy(CoreToolName::PluginsList.as_str()).expect("a core tool");
+        assert!(list.read_only, "it changes nothing");
+        assert_eq!(list.confirm, None);
+        assert_eq!(list.summary, None);
+        assert_eq!(list.always_allow_by, None);
+        assert!(!list.untrusted_output, "the manifests are the build's own");
     }
 
     #[test]

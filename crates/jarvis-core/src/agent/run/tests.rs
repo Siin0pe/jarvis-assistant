@@ -54,15 +54,17 @@ fn the_memory_tool_is_offered_only_when_something_answers_it() {
 }
 
 #[test]
-fn the_plugins_tool_is_offered_only_when_there_is_a_plugin() {
+fn the_plugins_tools_are_offered_only_when_there_is_a_plugin() {
     let (owners, specs) = tool_specs(Vec::new(), &[CoreTool::Plugins]);
-    assert!(names(&specs).contains(&crate::plugins_tool::PLUGINS_ENABLE));
-    assert_eq!(
-        owners.get(crate::plugins_tool::PLUGINS_ENABLE),
-        Some(&PluginId::new(CORE_PLUGIN))
-    );
     let (_, without) = tool_specs(Vec::new(), &[]);
-    assert!(!names(&without).contains(&crate::plugins_tool::PLUGINS_ENABLE));
+    for tool in [
+        crate::plugins_tool::PLUGINS_LIST,
+        crate::plugins_tool::PLUGINS_ENABLE,
+    ] {
+        assert!(names(&specs).contains(&tool), "{tool}");
+        assert_eq!(owners.get(tool), Some(&PluginId::new(CORE_PLUGIN)));
+        assert!(!names(&without).contains(&tool), "{tool}");
+    }
 }
 
 #[test]

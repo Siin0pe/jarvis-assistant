@@ -10,8 +10,8 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// a HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
 /// never the permissions, `memory.remember` keeps a lasting
-/// preference the user states, and `plugins.enable` turns a plugin
-/// on again. Reminders are a plugin (`jarvis.reminders`), not the
+/// preference the user states, `plugins.list` lists the plugins, their
+/// state and their tools, and `plugins.enable` turns a plugin on again. Reminders are a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
 /// manifests use; each is written here once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,18 +26,21 @@ pub enum CoreToolName {
     SettingsSet,
     /// `memory.remember`.
     MemoryRemember,
+    /// `plugins.list`.
+    PluginsList,
     /// `plugins.enable`.
     PluginsEnable,
 }
 
 impl CoreToolName {
     /// Every core tool, in the order the model is offered them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::UiShow,
         Self::LoadSkill,
         Self::SettingsGet,
         Self::SettingsSet,
         Self::MemoryRemember,
+        Self::PluginsList,
         Self::PluginsEnable,
     ];
 
@@ -50,6 +53,7 @@ impl CoreToolName {
             Self::SettingsGet => "settings.get",
             Self::SettingsSet => "settings.set",
             Self::MemoryRemember => "memory.remember",
+            Self::PluginsList => "plugins.list",
             Self::PluginsEnable => "plugins.enable",
         }
     }
@@ -62,8 +66,8 @@ impl CoreToolName {
 }
 
 /// The names of [`CoreToolName::ALL`].
-pub const CORE_TOOLS: [&str; 6] = {
-    let mut names = [""; 6];
+pub const CORE_TOOLS: [&str; 7] = {
+    let mut names = [""; 7];
     let mut index = 0;
     while index < names.len() {
         names[index] = CoreToolName::ALL[index].as_str();
@@ -97,6 +101,7 @@ mod tests {
                 "settings.get",
                 "settings.set",
                 "memory.remember",
+                "plugins.list",
                 "plugins.enable"
             ]
         );

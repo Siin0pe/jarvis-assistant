@@ -405,6 +405,12 @@ async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
+        if plugins_tool::is_list(call) {
+            return match plugins_tool::list(&parts.plugins_tool) {
+                Ok(text) => text_result(&call.id, text),
+                Err(reason) => error_result(&call.id, &reason),
+            };
+        }
         if plugins_tool::is_enable(call) {
             return match plugins_tool::run(&parts.plugins_tool, call).await {
                 Ok(text) => text_result(&call.id, text),

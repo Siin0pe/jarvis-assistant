@@ -38,15 +38,16 @@ pub(crate) fn system_prompt(
     // setting. The voice reads the answer in it, so the model is not told
     // to follow the language of a typed request.
     let language = match context.turn.lang {
-        Lang::Fr => "French. Say \"tu\" to the user",
+        Lang::Fr => "French. Tutoie l'utilisateur : « tu », jamais « vous »",
         Lang::En => "English",
     };
     // One short rule on the answers' form, no more: Qwen3.5-9B
     // without thinking read « one or two short sentences… no Markdown, no
     // lists… » as « answer in text », and called the right tool 3 times in
     // 21; with « You speak: keep answers brief. » it called it 30 times in
-    // 35 (S1). The voice drops the Markdown marks (`SpeechFilter`),
-    // the HUD hides them (`answer.ts`).
+    // 35 (S1). The voice drops the Markdown marks and any sentence that
+    // names a tool or writes a call (`SpeechFilter`), the HUD hides the
+    // marks (`answer.ts`).
     let mut prompt = format!(
         "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
          Answer in {language}.\n\
@@ -57,6 +58,7 @@ pub(crate) fn system_prompt(
          use the tools, then answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
+         Never write a tool's name or a call in your answer: call the tool.\n\
          When the user states a lasting preference (how they want to be called, how long the \
          answers should be), call memory.remember to keep it; never a one-off request.\n\
          It is now {now} in the user's time zone, {zone}.\n",

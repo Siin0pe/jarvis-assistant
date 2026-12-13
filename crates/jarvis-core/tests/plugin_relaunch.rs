@@ -1,6 +1,7 @@
 //! A plugin given up, turned on again by voice: « oui, relance-le »
 //! answers its notice, `plugins.enable` serves « réactive le plugin Mail »,
 //! and a plugin that fails again right away is not asked about twice.
+//! `plugins.list` serves « liste les plugins installés ».
 
 #![expect(
     clippy::unwrap_used,
@@ -19,9 +20,9 @@ mod support;
 
 use std::sync::Arc;
 
-use fakes::{FakeGate, FakeTools, calls, model, says};
+use fakes::{FakeGate, FakeTools, calls, model, says, tool_names};
 use jarvis_core::{AgentLoop, PluginLink};
-use jarvis_protocol::{Command, CommandOutcome, Event, Lang, PluginState};
+use jarvis_protocol::{ChatMessage, Command, CommandOutcome, Event, Lang, PluginState};
 use mcp::{FakeLauncher, FakePluginStore};
 use plugin_host::{notice_of, plugin, state_of};
 use support::{ask, said, setup, setup_engine, spoken_turn, until, until_ended, wake};
@@ -202,5 +203,56 @@ async fn the_models_tool_leaves_off_a_plugin_the_user_did_not_turn_on() {
 
     ask_the_model_to_turn_mail_on(&plugins).await;
 
+    assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
+}
+
+#[tokio::test]
+async fn asking_for_the_plugins_calls_the_listing_tool_which_changes_nothing() {
+    let mut mail = plugin("jarvis.mail", "mail", false, Vec::new());
+    mail.manifest.engine = Some(
+        serde_json::from_value(serde_json::json!({
+            "tools": [{
+                "name": "mail.read",
+                "readOnly": true,
+                "label": { "en": "Read a mail", "fr": "Lire un mail" },
+            }],
+        }))
+        .unwrap(),
+    );
+    let plugins = plugin_host::setup(
+        FakeLauncher::with(&[("mail", &["mail.read"])]),
+        vec![mail],
+        FakePluginStore::default(),
+    );
+    plugins.host.start();
+    let link = PluginLink::default();
+    let model = model(vec![
+        calls(&[("plugins.list", "{}")]),
+        says(&["Tu as la fonction mail, éteinte."]),
+    ]);
+    let engine = AgentLoop::new(model.clone(), FakeTools::new(&[]), FakeGate::allowing())
+        .with_plugins_tool(link.clone());
+    let (orchestrator, mut events) = setup_engine(Arc::new(engine));
+    orchestrator.answer_plugins(&plugins.host, &link);
+
+    let turn = orchestrator
+        .submit(ask("Liste les plugins installés sur ta machine."))
+        .await;
+    until_ended(&mut events, &turn).await;
+
+    let requests = model.requests();
+    assert!(tool_names(&requests[0]).contains(&"plugins.list"));
+    let listed = requests[1]
+        .messages
+        .iter()
+        .find_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .expect("the tool's result");
+    assert_eq!(
+        listed,
+        "- mail (off; only the user turns it on, in the settings). Its tools: Read a mail.\n"
+    );
     assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
 }

@@ -238,7 +238,7 @@ impl Orchestrator {
         // (ENF-01) is never this one.
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
         self.voice.stop().await;
-        let mut filter = SpeechFilter::default();
+        let mut filter = SpeechFilter::new(self.plugins.tool_names());
         let mut spoke = false;
         for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {

@@ -88,9 +88,10 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         // the settings', memory's and plugins' tools count in its budget.
         let memory = crate::memory_tool::spec();
         let plugins = crate::plugins_tool::spec();
+        let listing = crate::plugins_tool::list_spec();
         let tools: usize = crate::settings_tool::specs()
             .iter()
-            .chain([&memory, &plugins])
+            .chain([&memory, &plugins, &listing])
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
         let tokens = estimated_tokens(&prompt) + tools;
@@ -110,13 +111,27 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
     // no list of what not to write.
     assert!(!french.contains("Markdown"), "{french}");
     assert!(
-        french.contains("Answer in French. Say \"tu\" to the user.\n"),
+        french.contains("Answer in French. Tutoie l'utilisateur : « tu », jamais « vous ».\n"),
         "{french}"
     );
     context.turn.lang = Lang::En;
     let english = system_prompt(&context, &[], &[]).unwrap();
     assert!(english.contains("Answer in English.\n"), "{english}");
-    assert!(!english.contains("\"tu\""), "{english}");
+    assert!(!english.contains("Tutoie"), "{english}");
+}
+
+#[test]
+fn forbids_writing_a_tool_name_in_the_answer() {
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        let prompt = system_prompt(&context, &[], &[]).unwrap();
+        assert!(
+            prompt
+                .contains("\nNever write a tool's name or a call in your answer: call the tool.\n"),
+            "{prompt}"
+        );
+    }
 }
 
 #[test]
