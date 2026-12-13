@@ -1,23 +1,50 @@
 //! What the voice says of a sentence: its text without the Markdown. The
 //! HUD shows the answer as written; the voice never reads « astérisque »,
-//! a link's address or a code block (EF-04).
+//! a link's address or a code block (EF-04), nor a tool's name or a call
+//! the model wrote as text instead of making it.
 //!
 //! Each sentence is parsed with `pulldown-cmark`, the CommonMark parser
 //! rustdoc uses. Only what spans several sentences is tracked here: a code
-//! fence, and emphasis opened in one sentence and closed in the next.
+//! fence, a written call, and emphasis opened in one sentence and closed in
+//! the next.
 
+use std::sync::Arc;
+
+use jarvis_protocol::CORE_TOOLS;
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
+
+/// Opens and closes a call written as text, in the chat template's syntax.
+const CALL_OPEN: &str = "<tool_call>";
+const CALL_CLOSE: &str = "</tool_call>";
+
+/// The marks of a call written on one line: a function tag, or the JSON of
+/// a call.
+const CALL_MARKS: [&str; 3] = ["<function=", "\"arguments\":", "\"arguments\" :"];
 
 /// Turns the sentences of one answer into text to speak.
 #[derive(Debug, Default)]
 pub(super) struct SpeechFilter {
     /// Inside a fenced code block: nothing is spoken until it closes.
     in_code: bool,
+    /// Inside a call written as text: nothing is spoken until it closes.
+    in_call: bool,
+    /// The plugins' tool names; the core's are always known.
+    tools: Arc<[String]>,
 }
 
 impl SpeechFilter {
+    /// A filter that also knows the plugins' `tools`.
+    pub(super) fn new(tools: Arc<[String]>) -> Self {
+        Self {
+            tools,
+            ..Self::default()
+        }
+    }
+
     /// The text to speak for `sentence`, or `None` when nothing is left to
-    /// say (a code line, a fence, a rule like `---`).
+    /// say (a code line, a fence, a rule like `---`) or when it names a tool
+    /// or writes a call: a sentence cut of its tool's name would mean
+    /// nothing.
     pub(super) fn speakable(&mut self, sentence: &str) -> Option<String> {
         let line = sentence.trim();
         if line.starts_with("```") || line.starts_with("~~~") {
@@ -25,6 +52,17 @@ impl SpeechFilter {
             return None;
         }
         if self.in_code {
+            return None;
+        }
+        if self.in_call || line.contains(CALL_OPEN) {
+            self.in_call = match (line.rfind(CALL_OPEN), line.rfind(CALL_CLOSE)) {
+                (Some(open), Some(close)) => open > close,
+                (Some(_), None) => true,
+                (None, close) => close.is_none(),
+            };
+            return None;
+        }
+        if CALL_MARKS.iter().any(|mark| line.contains(mark)) || self.names_a_tool(line) {
             return None;
         }
         let mut text = plain_text(line);
@@ -37,6 +75,32 @@ impl SpeechFilter {
         // One space between words, where a removed part left two.
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
+}
+
+impl SpeechFilter {
+    /// Whether `line` names one of the tools. A name is a tool's only when
+    /// it holds a `.` or a `_`, as every tool's does: a plain word is
+    /// speech.
+    fn names_a_tool(&self, line: &str) -> bool {
+        CORE_TOOLS
+            .into_iter()
+            .chain(self.tools.iter().map(String::as_str))
+            .filter(|name| name.contains(['.', '_']))
+            .any(|name| mentions(line, name))
+    }
+}
+
+/// Whether `line` holds `name` as a word of its own: `ui.show.` at the end
+/// of a sentence, but not `menu.show` nor `ui.shows`.
+fn mentions(line: &str, name: &str) -> bool {
+    let joined = |c: char| c.is_alphanumeric() || c == '_';
+    line.match_indices(name).any(|(at, _)| {
+        let before = line[..at].chars().next_back();
+        let mut after = line[at + name.len()..].chars();
+        let next = after.next();
+        !before.is_some_and(|c| joined(c) || c == '.')
+            && !next.is_some_and(|c| joined(c) || (c == '.' && after.next().is_some_and(joined)))
+    })
 }
 
 /// The text of a line of Markdown: what a reader hears, without marks,
@@ -137,6 +201,69 @@ mod tests {
             ["Voici le code :", "Fin."]
         );
         assert_eq!(spoken(&["**", "  ", "| --- |"]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_sentence_that_names_a_core_tool_is_not_said() {
+        assert_eq!(
+            spoken(&[
+                "Vérifier les paramètres du modèle via ui.show avec la vue réglages.",
+                "Appelle `settings.get` pour voir.",
+                "Je peux lire une compétence avec load_skill.",
+                "Les réglages sont prêts.",
+            ]),
+            ["Les réglages sont prêts."]
+        );
+    }
+
+    #[test]
+    fn a_sentence_that_names_a_plugins_tool_is_not_said() {
+        let mut filter = SpeechFilter::new(Arc::from(["mail.sort".to_owned()]));
+        assert_eq!(filter.speakable("Je lance mail.sort sur ta boîte."), None);
+        assert_eq!(
+            filter.speakable("Ta boîte est triée."),
+            Some("Ta boîte est triée.".to_owned())
+        );
+        // Without the plugin, the name is unknown and said as written.
+        assert_eq!(
+            SpeechFilter::default().speakable("Je lance mail.sort."),
+            Some("Je lance mail.sort.".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_tool_name_inside_another_word_is_still_said() {
+        assert_eq!(
+            spoken(&[
+                "Le fichier menu.show est là.",
+                "Il y a ui.shows et xui.show.",
+                "Ouvre jarvis.fr ou rapport.docx.",
+            ]),
+            [
+                "Le fichier menu.show est là.",
+                "Il y a ui.shows et xui.show.",
+                "Ouvre jarvis.fr ou rapport.docx.",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_call_written_as_text_is_not_said() {
+        assert_eq!(
+            spoken(&[
+                "<tool_call>",
+                "{\"name\": \"plugins.list\", \"arguments\": {}}",
+                "</tool_call>",
+                "<function=files.read> <parameter=path>a.txt</parameter> </function>",
+                "{\"name\": \"weather\", \"arguments\": {\"city\": \"Lyon\"}}",
+                "Voilà.",
+            ]),
+            ["Voilà."]
+        );
+        assert_eq!(
+            spoken(&["<tool_call>{\"name\": \"x\"}</tool_call>", "Fini."]),
+            ["Fini."]
+        );
     }
 
     #[test]

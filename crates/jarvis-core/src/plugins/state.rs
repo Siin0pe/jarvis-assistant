@@ -53,6 +53,9 @@ pub(super) struct Inner {
     /// The plugin whose notice asks whether to restart it.
     pub(super) offer: Offer,
     pub(super) plugins: Mutex<BTreeMap<PluginId, Entry>>,
+    /// The names of every plugin's tools, from their manifests, which do
+    /// not change while Jarvis runs.
+    pub(super) tool_names: Arc<[String]>,
     /// The notice relay's task, from [`PluginHost::start`](super::PluginHost::start) to
     /// [`PluginHost::shutdown`](super::PluginHost::shutdown).
     pub(super) relay: Mutex<Option<JoinHandle<()>>>,

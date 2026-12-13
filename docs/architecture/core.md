@@ -51,6 +51,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
    The relay follows the bus for the whole turn, so every plan of it is said a single time, however late the step comes; the spoken wait announcement stays off after a plan, so the two are never doubled.
    The announcement is written to be heard, apart from the card (built, [ADR-0079](../decisions/ADR-0079-announcement-written-to-be-heard.md)): a path by its last name, a setting by its name and new value in words, « , d'accord ? » at the end when a card waits.
    The announcement goes through a Markdown filter of its own, not the one that tracks the answer's: a code block the answer opened and never closed cannot mute it.
+   The voice's filter (`SpeechFilter`) drops a sentence of the answer that names a tool, the core's or a plugin's (a name with a `.` or a `_`, as a word of its own), or writes a call as text (`<tool_call>`, `<function=`, a call's JSON): the system prompt forbids both, and the HUD still shows the answer as written.
    Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits.
    The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
@@ -272,8 +273,8 @@ Its data is `reminders.json` under `<data folder>/plugins/jarvis.reminders/`, wr
 saying a plugin's spoken notice as a turn of its own is planned too (above).
 
 The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself.
-The core's tools are `ui.show`, `load_skill`, `settings.get` and `settings.set` (`CORE_TOOLS`, see « Settings »); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }`.
-The core also gives the model `memory.remember` and, when the build has a plugin, `plugins.enable`. It gives it no tool that acts on listening ([ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)): only the user pauses it.
+The core's tools are `ui.show`, `load_skill`, `settings.get`, `settings.set`, `memory.remember`, `plugins.list` and `plugins.enable` (`CORE_TOOLS`, see « Settings »); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }`.
+The core also gives the model `memory.remember` and, when the build has a plugin, `plugins.list` and `plugins.enable`. `plugins.list` reads what `plugin.list` gives, each plugin with its state and its tools by their labels, and changes nothing: no card, and the model never turns a plugin on or changes a permission with it. It gives it no tool that acts on listening ([ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)): only the user pauses it.
 
 ## Settings
 
