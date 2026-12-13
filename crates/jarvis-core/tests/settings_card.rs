@@ -17,14 +17,15 @@ mod settings_support;
 mod support;
 
 use fakes::says;
-use gates::{decide, next_card, settings};
-use jarvis_protocol::{AlwaysOffer, Command, Lang, ToolPlan, UserDecision, ValidationMode};
+use gates::{asking, decide, next_card, settings};
+use jarvis_protocol::{AlwaysOffer, Command, Lang, PermissionSettings, ToolPlan, UserDecision};
 use settings_support::{set, setup};
 use support::ask;
 
-/// The card `settings.set` of `key` to `value` opens, for a turn in `lang`.
-async fn card(lang: Lang, mode: ValidationMode, key: &str, value: &str) -> ToolPlan {
-    let mut s = setup(vec![set(key, value), says(&["Non."])], settings(mode), "").await;
+/// The card `settings.set` of `key` to `value` opens, for a turn in `lang`,
+/// under `permissions`.
+async fn card(lang: Lang, permissions: PermissionSettings, key: &str, value: &str) -> ToolPlan {
+    let mut s = setup(vec![set(key, value), says(&["Non."])], permissions, "").await;
     let mut wanted = s.orchestrator.settings();
     wanted.language = lang;
     s.orchestrator
@@ -41,7 +42,7 @@ async fn card(lang: Lang, mode: ValidationMode, key: &str, value: &str) -> ToolP
 
 #[tokio::test]
 async fn a_french_card_names_the_setting_and_both_values_in_seconds() {
-    let plan = card(Lang::Fr, ValidationMode::Sensitive, "followUpMs", "200000").await;
+    let plan = card(Lang::Fr, settings(), "followUpMs", "200000").await;
     let asked = "Changer un réglage, écoute après une réponse : 200 s (avant : 20 s)";
     assert_eq!(plan.calls[0].summary, asked);
     assert_eq!(plan.calls[0].call.summary.as_deref(), Some(asked));
@@ -55,13 +56,7 @@ async fn a_french_card_names_the_setting_and_both_values_in_seconds() {
 
 #[tokio::test]
 async fn an_english_turn_gets_an_english_card() {
-    let plan = card(
-        Lang::En,
-        ValidationMode::Sensitive,
-        "echoCancellation",
-        "false",
-    )
-    .await;
+    let plan = card(Lang::En, settings(), "echoCancellation", "false").await;
     assert_eq!(
         plan.calls[0].summary,
         "Change a setting, echo cancellation: off (before: on)"
@@ -73,10 +68,11 @@ async fn an_english_turn_gets_an_english_card() {
 }
 
 #[tokio::test]
-async fn a_card_that_offers_always_shows_the_setting_it_would_keep() {
-    // `actions` asks for a direct setting too, with « always » for this one.
-    let plan = card(Lang::Fr, ValidationMode::Actions, "theme", "\"light\"").await;
-    assert_eq!(plan.calls[0].always, AlwaysOffer::Value);
+async fn a_setting_the_user_asks_about_shows_its_name_and_offers_no_always() {
+    // « Demander » asks for a direct setting too: the user changes that
+    // choice in « Fonctions », not on the card.
+    let plan = card(Lang::Fr, asking(&["settings.set"]), "theme", "\"light\"").await;
+    assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
     assert_eq!(plan.calls[0].value.as_deref(), Some("thème"));
     assert_eq!(
         plan.calls[0].summary,

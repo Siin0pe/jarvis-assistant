@@ -1,6 +1,6 @@
 # ADR-0057: The model keeps a preference with a tool, asked after text from outside
 
-- Status: Proposed (built in JAR-177; the choice between the tool and a model call at the close is open)
+- Status: Proposed (built in JAR-177; the choice between the tool and a model call at the close is open); « follows the validation mode » (point 3) superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): it follows its permission
 - Date: 2026-12-08
 - Tickets: JAR-177
 

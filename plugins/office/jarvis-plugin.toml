@@ -20,8 +20,8 @@ mcp = [{ name = "office", bin = "jarvis-office" }]
 tools = [
   { name = "office.list_open", label = { en = "List the open Office documents", fr = "Lister les documents Office ouverts" }, readOnly = true, untrustedOutput = true, summary = { en = "List the open Office documents", fr = "Lister les documents Office ouverts" } },
   { name = "docx.read", label = { en = "Read a Word document", fr = "Lire un document Word" }, readOnly = true, untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
-  # A write comes with a card in the default `sensitive` level too: a model
-  # must not rewrite a document without the user's « oui » (JAR-26, JAR-27).
+  # A write asks on a card by default: a model does not rewrite a document
+  # without the user's « oui ».
   { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
   # A file that is not open: its `path` is declared, so the gate canonicalizes
   # it and applies the protected folders before the plugin sees it (ADR-0065).

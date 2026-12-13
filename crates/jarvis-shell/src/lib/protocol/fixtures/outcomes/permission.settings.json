@@ -2,7 +2,6 @@
   "status": "permission_settings",
   "settings": {
     "revision": 3,
-    "validation": "sensitive",
     "rules": [
       {
         "tool": "mail.send",

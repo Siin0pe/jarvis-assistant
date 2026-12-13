@@ -5,7 +5,7 @@
 use jarvis_protocol::{
     Command, HudScreen, JarvisFolder, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep,
     PageSize, PermissionSettings, PlanId, PluginId, PopupId, SessionId, ShortcutAction, Theme,
-    TurnId, UserDecision, ValidationMode, VoiceMode,
+    TurnId, UserDecision, VoiceMode,
 };
 use serde_json::json;
 
@@ -149,7 +149,6 @@ fn commands_use_spec_names() {
             Command::PermissionUpdate {
                 settings: PermissionSettings {
                     revision: 4,
-                    validation: ValidationMode::Actions,
                     rules: vec![],
                     protected_folders: vec![r"C:\Windows".into()],
                     forbidden_folders: Vec::new(),

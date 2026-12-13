@@ -54,8 +54,8 @@ fn ended(total_ms: u32) -> Event {
     }
 }
 
-/// « Lance les tests de l'API » while listening: a system command, never
-/// allowed for good (ADR-0028), answered « Lancer » on the card.
+/// « Lance les tests de l'API » while listening: a system command, asked
+/// by its tool's default permission, answered « Lancer » on the card.
 #[must_use]
 pub fn permission_command() -> Vec<EventEnvelope> {
     let run = call(
@@ -78,7 +78,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             needs_validation: true,
             value: Some("npm test -- --timeout=20000".into()),
             folder: Some("C:\\Users\\me\\projets\\api".into()),
-            always: AlwaysOffer::Never,
+            always: AlwaysOffer::Tool,
         }],
         announcement: "Je vais lancer npm test dans api, d'accord ?".into(),
         untrusted_sources: Vec::new(),
@@ -165,7 +165,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             needs_validation: true,
             value: Some("paul@example.org".into()),
             folder: None,
-            always: AlwaysOffer::Value,
+            always: AlwaysOffer::Tool,
         }],
         announcement: "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?".into(),
         untrusted_sources: vec!["mail.read".into()],
@@ -238,11 +238,11 @@ mod tests {
             .unwrap()
     }
 
-    /// The cards offer « always » as the core would: never for a system
-    /// command, nor after text from outside.
+    /// The cards offer « always » as the core would: for the whole tool,
+    /// never after text from outside.
     #[test]
     fn the_cards_offer_always_as_the_core_would() {
-        assert_eq!(card(&permission_command()).always, AlwaysOffer::Never);
+        assert_eq!(card(&permission_command()).always, AlwaysOffer::Tool);
         assert_eq!(card(&permission_untrusted()).always, AlwaysOffer::Never);
     }
 }

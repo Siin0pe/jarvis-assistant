@@ -1,14 +1,13 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
 //! checked against Jarvis's data and installation folders, refused, and the protected folders,
 //! asked (rule 1, ADR-0028, ADR-0054), the rules applied, and whether the user
-//! validates it, given the validation mode (rule 2, ADR-0010). Nothing here
-//! waits or publishes.
+//! validates it, given its tool's permission (ADR-0084). Nothing here waits or
+//! publishes.
 
 use std::path::Path;
 
 use jarvis_protocol::{
     AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolPolicy,
-    ValidationMode,
 };
 use serde_json::Value;
 
@@ -64,14 +63,12 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
     }
 }
 
-/// Assesses `call` under `policy`, the validation `mode`, the `rules` and
-/// the `folders`, its summary in `lang`. Blocking: it resolves paths on the
-/// file system.
+/// Assesses `call` under `policy`, the `rules` and the `folders`, its
+/// summary in `lang`. Blocking: it resolves paths on the file system.
 pub(super) fn assess(
     mut call: ToolCall,
     policy: &ToolPolicy,
     lang: Lang,
-    mode: ValidationMode,
     rules: &Rules,
     folders: &Folders<'_>,
     resolver: &dyn PathResolver,
@@ -146,12 +143,12 @@ pub(super) fn assess(
         return refused(call, reason);
     }
 
-    let effect = rules.effect(&call, policy);
+    let effect = rules.effect(&call);
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    // A protected folder, a sensitive setting or a mail sent is asked in
-    // every mode, whatever a rule allows.
+    // A protected folder or a sensitive setting is asked whatever a rule
+    // allows.
     let reason = if in_protected {
         Some(PermissionReason::ProtectedFolder)
     } else if sensitive {
@@ -159,12 +156,16 @@ pub(super) fn assess(
     } else {
         confirm_reason(&call, policy)
     };
-    // « Demander », set by the user on the whole tool, asks in every mode
-    // (ADR-0084).
+    // The tool's permission (ADR-0084): « Demander » set by the user asks,
+    // « Toujours » or a rule on this precise value runs, and with neither
+    // the tool keeps its default: it asks when it has a reason to.
     let asked_by_rule = effect == Some(Decision::Ask);
     let needs_validation = reason.is_some_and(PermissionReason::this_time_only)
-        || asked_by_rule
-        || effect != Some(Decision::Allow) && mode_asks(mode, policy, reason);
+        || match effect {
+            Some(Decision::Ask) => true,
+            Some(Decision::Allow) => false,
+            Some(Decision::Deny) | None => reason.is_some(),
+        };
     let (summary, said) = sentences(lang, &call, policy, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
@@ -191,17 +192,6 @@ pub(super) fn assess(
         },
         said,
     )
-}
-
-/// Whether `mode` alone asks before a call of the tool of `policy`, for the
-/// reason `reason` (rule 2, ADR-0010).
-fn mode_asks(mode: ValidationMode, policy: &ToolPolicy, reason: Option<PermissionReason>) -> bool {
-    match mode {
-        ValidationMode::Off => false,
-        ValidationMode::Sensitive => reason.is_some(),
-        ValidationMode::Actions => reason.is_some() || !policy.read_only,
-        ValidationMode::All => true,
-    }
 }
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.

@@ -1,6 +1,6 @@
 //! The tests of the rules.
 
-use jarvis_protocol::{PermissionReason, PluginId, ToolCallId};
+use jarvis_protocol::{PluginId, ToolCallId};
 use serde_json::{Value, json};
 
 use super::*;
@@ -31,30 +31,8 @@ fn rule(
     }
 }
 
-pub(in crate::permissions) fn policy(
-    confirm: Option<PermissionReason>,
-    paths: &[&str],
-) -> ToolPolicy {
-    ToolPolicy {
-        name: "files.delete".to_owned(),
-        confirm,
-        confirm_when: None,
-        read_only: false,
-        shallow: false,
-        summary: None,
-        paths: paths.iter().map(|path| (*path).to_owned()).collect(),
-        always_allow_by: None,
-        untrusted_output: false,
-        label: None,
-    }
-}
-
-pub(in crate::permissions) fn effect(
-    rules: &[PermissionRule],
-    call: &ToolCall,
-) -> Option<Decision> {
-    let policy = policy(None, &["/path"]);
-    Rules::compile(rules).unwrap().effect(call, &policy)
+fn effect(rules: &[PermissionRule], call: &ToolCall) -> Option<Decision> {
+    Rules::compile(rules).unwrap().effect(call)
 }
 
 #[test]
@@ -77,14 +55,10 @@ fn a_pattern_stays_within_its_folder() {
 }
 
 #[test]
-fn an_allow_on_a_whole_confirmed_tool_counts_for_nothing() {
-    let rules = Rules::compile(&[rule("files.delete", None, None, Decision::Allow)]).unwrap();
+fn an_allow_on_a_whole_tool_covers_every_call() {
+    let rules = [rule("files.delete", None, None, Decision::Allow)];
     let any = call("files.delete", json!({ "path": "/home/me/a.txt" }));
-    let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
-    assert_eq!(rules.effect(&any, &confirmed), None);
-    // A tool asked only by the validation mode may be allowed whole.
-    let unconfirmed = policy(None, &["/path"]);
-    assert_eq!(rules.effect(&any, &unconfirmed), Some(Decision::Allow));
+    assert_eq!(effect(&rules, &any), Some(Decision::Allow));
 }
 
 #[test]

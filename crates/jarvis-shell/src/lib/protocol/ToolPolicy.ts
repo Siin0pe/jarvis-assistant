@@ -14,7 +14,9 @@ export type ToolPolicy = {
  */
 name: string, 
 /**
- * Why the tool needs confirmation, if it does (rule 2).
+ * Why the tool needs confirmation, if it does (rule 2). It gives the
+ * tool's default permission: « Demander » with a reason, « Toujours »
+ * without (ADR-0084).
  */
 confirm: PermissionReason | null, 
 /**
@@ -24,9 +26,9 @@ confirm: PermissionReason | null,
  */
 confirmWhen: string | null, 
 /**
- * `true` when the tool only reads: no announcement and no validation
- * in the `actions` mode. Unless it is also `shallow`, a folder that
- * holds a guarded one is judged as a change would be (ADR-0054).
+ * `true` when the tool only reads: no announcement. Unless it is also
+ * `shallow`, a folder that holds a guarded one is judged as a change
+ * would be (ADR-0054).
  */
 readOnly: boolean, 
 /**
@@ -62,11 +64,9 @@ label?: ToolLabel,
  */
 paths: Array<string>, 
 /**
- * The argument « always allow » keeps for a tool that confirms, as a
- * JSON pointer to a string, for example `/with` for an invitation:
- * « always » then allows that guest only. Without it, the first of `paths`.
- * Ignored for a system command, which is never allowed for good
- * (ADR-0028).
+ * The argument the card shows as the exact value approved, as a JSON
+ * pointer to a string, for example `/with` for an invitation. Without
+ * it, the first of `paths`, else `confirm_when`.
  */
 alwaysAllowBy: string | null, 
 /**

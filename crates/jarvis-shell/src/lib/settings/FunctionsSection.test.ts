@@ -72,7 +72,6 @@ const LIST: CommandOutcome = { status: "plugins", plugins: [WEB, FILES] };
 
 const SETTINGS: PermissionSettings = {
   revision: 4,
-  validation: "sensitive",
   rules: [{ tool: "files.delete", argument: "/path", pattern: "C:\\a.txt", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: [],
@@ -209,7 +208,7 @@ describe("FunctionsSection", () => {
     expect(root.textContent).toContain("Cette fonction n'existe plus.");
   });
 
-  it("shows each tool's permission as the mode and the rules give it", async () => {
+  it("shows each tool's permission as its default and the rules give it", async () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
     expect(levelOf(root, "Chercher sur le web")).toBe("Toujours");
@@ -217,9 +216,10 @@ describe("FunctionsSection", () => {
     row(root, "Fichiers").click();
     flushSync();
     expect(levelOf(root, "Écrire un fichier")).toBe("Toujours");
-    // A tool that asks for confirmation is asked, and offers no « Toujours ».
+    // A tool that asks for confirmation is asked by default, and offers the
+    // three choices.
     expect(levelOf(root, "Supprimer un fichier")).toBe("Demander");
-    expect(levels(root, "Supprimer un fichier")).toEqual(["Demander", "Jamais"]);
+    expect(levels(root, "Supprimer un fichier")).toEqual(["Toujours", "Demander", "Jamais"]);
     expect(root.textContent).toContain("Supprime");
   });
 
@@ -243,7 +243,7 @@ describe("FunctionsSection", () => {
     expect(levelOf(root, "Lire une page web")).toBe("Demander");
     expect(root.textContent).toContain("Enregistré.");
 
-    // Back to what the mode does: the rule goes, at the next revision.
+    // Back to the tool's default: the rule goes, at the next revision.
     button(find(root, '[role=group][aria-label="Lire une page web"]'), "Toujours").click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "permission.update", settings: { ...SETTINGS, revision: 5 } });

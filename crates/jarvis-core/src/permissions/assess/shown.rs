@@ -1,6 +1,7 @@
 //! What the card shows of one call besides its summary: the exact
-//! value the user approves, the folder it acts in, and what « always allow »
-//! would keep, so the HUD offers it only when the gate would add a rule.
+//! value the user approves, the folder it acts in, and whether « always
+//! allow » is offered, so the HUD offers it only when the gate would add a
+//! rule.
 
 use jarvis_protocol::{AlwaysOffer, PermissionReason, ToolCall, ToolPolicy};
 
@@ -13,7 +14,7 @@ pub(super) struct Shown {
     pub(super) value: Option<String>,
     /// The folder it acts in.
     pub(super) folder: Option<String>,
-    /// What « always allow » keeps.
+    /// Whether « always allow » is offered.
     pub(super) always: AlwaysOffer,
 }
 
@@ -25,7 +26,7 @@ pub(super) fn shown(
     needs_validation: bool,
     reason: Option<PermissionReason>,
 ) -> Shown {
-    // The same argument « always allow » keeps (`always::always_allow`).
+    // The argument that says what the call acts on.
     let pointer = policy
         .always_allow_by
         .as_ref()
@@ -43,17 +44,13 @@ pub(super) fn shown(
         .iter()
         .find(|path| Some(*path) != pointer)
         .and_then(|path| text(path));
-    // A protected folder (ADR-0028), a sensitive setting or a mail sent
-    // runs this time only, whatever the tool: the gate adds no rule for it
+    // A protected folder (ADR-0028) or a sensitive setting runs this time
+    // only, whatever the tool: the gate adds no rule for it
     // (`PermissionGate::verdicts`).
     let always = if !needs_validation || reason.is_some_and(PermissionReason::this_time_only) {
         AlwaysOffer::Never
     } else {
-        match always_allow(call, policy) {
-            None => AlwaysOffer::Never,
-            Some(rule) if rule.argument.is_some() => AlwaysOffer::Value,
-            Some(_) => AlwaysOffer::Tool,
-        }
+        always_allow(call).map_or(AlwaysOffer::Never, |_| AlwaysOffer::Tool)
     };
     Shown {
         value,
@@ -97,7 +94,7 @@ mod tests {
     }
 
     #[test]
-    fn a_command_shows_its_value_and_folder_and_is_never_kept() {
+    fn a_command_shows_its_value_and_folder_and_keeps_its_tool() {
         let run = call(
             "system.run",
             json!({ "command": "npm test -- --timeout=20000", "cwd": "/home/me/projets/api" }),
@@ -110,17 +107,17 @@ mod tests {
         let shown = shown(&run, &policy, true, Some(PermissionReason::SystemCommand));
         assert_eq!(shown.value.as_deref(), Some("npm test -- --timeout=20000"));
         assert_eq!(shown.folder.as_deref(), Some("/home/me/projets/api"));
-        assert_eq!(shown.always, AlwaysOffer::Never);
+        assert_eq!(shown.always, AlwaysOffer::Tool);
     }
 
     #[test]
-    fn a_deletion_keeps_its_path_and_shows_no_other_folder() {
+    fn a_deletion_shows_its_path_and_no_other_folder() {
         let delete = call("files.delete", json!({ "path": "/home/me/brouillon.docx" }));
         let policy = policy(Some(PermissionReason::DeleteFile), &["/path"], None);
         let shown = shown(&delete, &policy, true, Some(PermissionReason::DeleteFile));
         assert_eq!(shown.value.as_deref(), Some("/home/me/brouillon.docx"));
         assert_eq!(shown.folder, None);
-        assert_eq!(shown.always, AlwaysOffer::Value);
+        assert_eq!(shown.always, AlwaysOffer::Tool);
     }
 
     #[test]
@@ -137,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_asked_by_the_mode_alone_is_kept_whole() {
+    fn a_tool_with_nothing_to_confirm_is_kept_whole() {
         let snooze = call("reminders.snooze", json!({ "id": "rem-1" }));
         let policy = policy(None, &[], None);
         assert_eq!(
@@ -158,12 +155,12 @@ mod tests {
     }
 
     #[test]
-    fn a_sensitive_tool_without_a_string_value_is_never_kept() {
+    fn a_mail_sent_is_kept_for_its_whole_tool() {
         let mail = call("mail.send", json!({ "to": ["paul@example.org"] }));
         let policy = policy(Some(PermissionReason::SendMail), &[], Some("/to"));
         let shown = shown(&mail, &policy, true, Some(PermissionReason::SendMail));
         assert_eq!(shown.value, None);
-        assert_eq!(shown.always, AlwaysOffer::Never);
+        assert_eq!(shown.always, AlwaysOffer::Tool);
     }
 
     #[test]
@@ -176,7 +173,6 @@ mod tests {
         let shown = shown(&mv, &policy, true, None);
         assert_eq!(shown.value.as_deref(), Some("/home/me/a.txt"));
         assert_eq!(shown.folder.as_deref(), Some("/home/me/done/a.txt"));
-        // A tool asked only by the mode is kept whole, not by one path.
         assert_eq!(shown.always, AlwaysOffer::Tool);
     }
 
@@ -190,6 +186,6 @@ mod tests {
         let shown = shown(&invite, &policy, true, Some(PermissionReason::Invite));
         assert_eq!(shown.value.as_deref(), Some("paul@example.org"));
         assert_eq!(shown.folder, None);
-        assert_eq!(shown.always, AlwaysOffer::Value);
+        assert_eq!(shown.always, AlwaysOffer::Tool);
     }
 }

@@ -1,14 +1,13 @@
 //! Tests of `permissions.toml`: the settings read back, a record that keeps
 //! the file's comments, and the hand-edited files a record refuses.
 
-use jarvis_protocol::{Decision, PermissionRule, ValidationMode};
+use jarvis_protocol::{Decision, PermissionRule};
 
 use super::*;
 
 fn settings(revision: u32) -> PermissionSettings {
     PermissionSettings {
         revision,
-        validation: ValidationMode::Sensitive,
         rules: vec![PermissionRule {
             tool: "files.delete".to_owned(),
             argument: Some("/path".to_owned()),
@@ -140,13 +139,25 @@ fn a_record_keeps_a_comment_inside_a_folder_list() {
 fn a_file_saved_before_forbidden_folders_is_recorded_over() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
-    std::fs::write(
-        &path,
-        "revision = 0\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
-    )
-    .unwrap();
+    std::fs::write(&path, "revision = 0\nrules = []\nprotectedFolders = []\n").unwrap();
     ConfigPermissions::new(&path).save(&settings(1)).unwrap();
     assert_eq!(load_permissions(&path).unwrap(), Some(settings(1)));
+}
+
+#[test]
+fn a_validation_key_is_read_ignored_and_removed_by_the_next_record() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("permissions.toml");
+    let text = "revision = 1\nvalidation = \"off\"\nrules = []\n\
+                protectedFolders = []\nforbiddenFolders = []\n";
+    std::fs::write(&path, text).unwrap();
+    let read = load_permissions(&path).unwrap().unwrap();
+    assert_eq!(read.revision, 1);
+    assert!(read.rules.is_empty(), "{read:?}");
+    ConfigPermissions::new(&path).save(&settings(2)).unwrap();
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("validation"), "{saved}");
+    assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
 }
 
 #[test]
@@ -226,11 +237,7 @@ fn an_unwritable_file_is_an_error() {
 fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
-    std::fs::write(
-        &path,
-        "revision = 1\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
-    )
-    .unwrap();
+    std::fs::write(&path, "revision = 1\nrules = []\nprotectedFolders = []\n").unwrap();
     let settings = load_permissions(&path).unwrap().unwrap();
     assert_eq!(settings.forbidden_folders, Vec::<String>::new());
     // Another missing key is still an error.

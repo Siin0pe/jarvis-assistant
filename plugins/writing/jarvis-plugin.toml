@@ -5,8 +5,8 @@
 #
 # `writing.get_selection` is the only reader: its text comes from outside, so
 # a step the model asks for after reading it is flagged on the card
-# (ADR-0030). A replacement is a change to the user's text, asked in the
-# default `sensitive` level with the old and the new text on the card
+# (ADR-0030). A replacement is a change to the user's text, asked by
+# default with the old and the new text on the card
 # (`edit_document`), and the plugin refuses it when the selection changed in
 # the meantime. Off by default: it reads the clipboard and types into whatever
 # application has the focus.

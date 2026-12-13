@@ -1,6 +1,6 @@
 # ADR-0028: Protected folders are asked; Jarvis's data folder and the user's forbidden folders are refused
 
-- Status: Accepted
+- Status: Accepted; point 6 superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): « always allow » covers the whole tool, a system command included
 - Date: 2026-12-06
 - Tickets: JAR-122
 - Supersedes: in [ADR-0007](ADR-0007-permission-gate-and-tool-inputs.md), « a path inside a protected folder is refused » (point 1) and « the protected-folder refusal is never bypassable »; in [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md), « protected folders are refused at every level » (point 4); in [ADR-0024](ADR-0024-permission-gate.md), the refusal of point 1, its comparison of a path with a protected folder by `unicase`, and the two open questions of its consequences

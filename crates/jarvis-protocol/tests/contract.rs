@@ -1,5 +1,5 @@
 //! Wire contract with the HUD and the CLI (CDC §6.7): events, the envelope,
-//! the pipe frames, the version check and the validation settings. Commands
+//! the pipe frames, the version check and the permission settings. Commands
 //! are in `contract_commands.rs`, settings in `contract_settings.rs`.
 
 use jarvis_protocol::ToolOutcome;
@@ -9,7 +9,7 @@ use jarvis_protocol::{
     ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
     PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
     ProfileKind, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId,
-    TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
+    TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -44,7 +44,7 @@ fn planned() -> PlannedCall {
         needs_validation: true,
         value: Some("C:\\Users\\me\\a.txt".into()),
         folder: None,
-        always: AlwaysOffer::Value,
+        always: AlwaysOffer::Tool,
     }
 }
 
@@ -434,10 +434,9 @@ fn version_check() {
 }
 
 #[test]
-fn validation_settings_and_rules() {
+fn permission_settings_and_rules() {
     let settings: PermissionSettings = serde_json::from_value(json!({
         "revision": 2,
-        "validation": "actions",
         "rules": [
             { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
             { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
@@ -446,13 +445,10 @@ fn validation_settings_and_rules() {
         "forbiddenFolders": []
     }))
     .unwrap();
-    assert_eq!(settings.validation, ValidationMode::Actions);
     assert_eq!(settings.rules[1].argument, None);
-    assert_eq!(ValidationMode::default(), ValidationMode::Sensitive);
     // An unknown key is refused.
     let unknown = json!({
         "revision": 2,
-        "validation": "actions",
         "rules": [],
         "protectedFolders": [],
         "forbiddenFolders": [],

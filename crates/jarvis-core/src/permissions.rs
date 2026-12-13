@@ -28,7 +28,8 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Lang, NoticeLevel, PermissionReason, PermissionRequest,
-    PermissionSettings, PermissionStore, PlannedCall, ToolCall, TurnId, UserDecision,
+    PermissionRule, PermissionSettings, PermissionStore, PlannedCall, ToolCall, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 
@@ -193,14 +194,6 @@ impl PermissionGate {
             if settings.revision != current {
                 return Err(CommandError::Conflict { current });
             }
-            for rule in &settings.rules {
-                let policy = state
-                    .policies
-                    .iter()
-                    .find(|((_, tool), _)| *tool == rule.tool)
-                    .map(|(_, policy)| policy);
-                rule.check(policy).map_err(|err| invalid(err.to_string()))?;
-            }
             state.settings = PermissionSettings {
                 revision: current.wrapping_add(1),
                 ..settings
@@ -250,7 +243,6 @@ impl PermissionGate {
                         call,
                         &policy,
                         lang,
-                        state.settings.validation,
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
@@ -274,11 +266,12 @@ impl PermissionGate {
     /// `true` when there is a new one to record.
     fn always_allow(&self, calls: &[&ToolCall]) -> bool {
         self.change(|state| {
-            let added: Vec<_> = calls
-                .iter()
-                .filter_map(|call| always::always_allow(call, state.policy(call).as_deref()?))
-                .filter(|rule| !state.settings.rules.contains(rule))
-                .collect();
+            let mut added: Vec<PermissionRule> = Vec::new();
+            for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
+                if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
+                    added.push(rule);
+                }
+            }
             if added.is_empty() {
                 return Ok(false);
             }
@@ -343,7 +336,7 @@ impl PermissionGate {
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
             // access is taken off the list in the settings (ADR-0028). A
-            // sensitive setting and a mail sent are asked each time too.
+            // sensitive setting is asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {

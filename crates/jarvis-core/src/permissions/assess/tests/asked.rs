@@ -1,5 +1,5 @@
-//! Asked in every mode: a tool the user set to « Demander » (ADR-0084),
-//! and a mail sent, whatever a rule allows (EF-20).
+//! Each tool's permission (ADR-0084): « Demander » asks, « Toujours » runs,
+//! a mail sent and an invitation included (EF-20).
 
 use super::*;
 
@@ -22,35 +22,24 @@ fn read() -> ToolCall {
     }
 }
 
-fn whole(tool: &str, effect: Decision) -> PermissionRule {
-    PermissionRule {
-        tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
-        effect,
-    }
+#[test]
+fn a_tool_set_to_ask_is_asked_with_no_always() {
+    let rules = settings(&[whole("files.read", Decision::Ask)]);
+    let planned = planned(assess_in(read(), &read_policy(), &rules, &[], &Paths));
+    assert!(planned.needs_validation);
+    assert_eq!(planned.call.decision, Some(Decision::Ask));
+    assert_eq!(planned.always, AlwaysOffer::Never);
 }
 
 #[test]
-fn a_tool_set_to_ask_is_asked_in_every_mode_with_no_always() {
-    for mode in [
-        ValidationMode::Off,
-        ValidationMode::Sensitive,
-        ValidationMode::Actions,
-        ValidationMode::All,
-    ] {
-        let rules = settings(mode, &[whole("files.read", Decision::Ask)]);
-        let planned = planned(assess_in(read(), &read_policy(), &rules, &[], &Paths));
-        assert!(planned.needs_validation, "{mode:?}");
-        assert_eq!(planned.call.decision, Some(Decision::Ask), "{mode:?}");
-        assert_eq!(planned.always, AlwaysOffer::Never, "{mode:?}");
-    }
-}
-
-#[test]
-fn without_the_rule_the_mode_decides() {
-    let off = settings(ValidationMode::Off, &[]);
-    let planned = planned(assess_in(read(), &read_policy(), &off, &[], &Paths));
+fn a_read_runs_by_default() {
+    let planned = planned(assess_in(
+        read(),
+        &read_policy(),
+        &settings(&[]),
+        &[],
+        &Paths,
+    ));
     assert!(!planned.needs_validation);
 }
 
@@ -62,10 +51,7 @@ fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
         pattern: Some("/home/me/*".to_owned()),
         effect: Decision::Allow,
     };
-    let asked = settings(
-        ValidationMode::Off,
-        &[allowed, whole("files.delete", Decision::Ask)],
-    );
+    let asked = settings(&[allowed, whole("files.delete", Decision::Ask)]);
     let planned = planned(assess_in(
         delete("/home/me/a.txt"),
         &delete_policy(),
@@ -74,13 +60,10 @@ fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
         &Paths,
     ));
     assert!(planned.needs_validation);
-    let denied = settings(
-        ValidationMode::Off,
-        &[
-            whole("files.delete", Decision::Ask),
-            whole("files.delete", Decision::Deny),
-        ],
-    );
+    let denied = settings(&[
+        whole("files.delete", Decision::Ask),
+        whole("files.delete", Decision::Deny),
+    ]);
     let refused = assess_in(
         delete("/home/me/a.txt"),
         &delete_policy(),
@@ -125,37 +108,49 @@ fn send_policy() -> ToolPolicy {
     }
 }
 
+fn invite_policy() -> ToolPolicy {
+    ToolPolicy {
+        name: "agenda.create".to_owned(),
+        confirm: Some(PermissionReason::Invite),
+        confirm_when: Some("/with".to_owned()),
+        summary: Some(summary("Invite {/with}", "Inviter {/with}")),
+        paths: Vec::new(),
+        ..delete_policy()
+    }
+}
+
+fn invite(with: &str) -> ToolCall {
+    ToolCall {
+        tool: "agenda.create".to_owned(),
+        arguments: json!({ "title": "Point", "with": with }),
+        ..delete("/real/a.txt")
+    }
+}
+
+/// A mail sent and an invitation ask by default, offering « always » for
+/// the whole tool, and take each of the three permissions.
 #[test]
-fn a_mail_sent_is_asked_in_every_mode_whatever_a_rule_allows_and_never_always() {
-    let allow = PermissionRule {
-        tool: "mail.send".to_owned(),
-        argument: Some("/to".to_owned()),
-        pattern: Some("paul@example.org".to_owned()),
-        effect: Decision::Allow,
-    };
-    let whole = PermissionRule {
-        argument: None,
-        pattern: None,
-        ..allow.clone()
-    };
-    for mode in [
-        ValidationMode::Off,
-        ValidationMode::Sensitive,
-        ValidationMode::Actions,
-        ValidationMode::All,
+fn a_mail_sent_or_an_invitation_takes_each_of_the_three_permissions() {
+    for (tool, call, policy) in [
+        ("mail.send", send("paul@example.org"), send_policy()),
+        ("agenda.create", invite("paul@example.org"), invite_policy()),
     ] {
-        for rules in [Vec::new(), vec![allow.clone()], vec![whole.clone()]] {
-            let planned = planned(assess_in(
-                send("paul@example.org"),
-                &send_policy(),
-                &settings(mode, &rules),
-                &[],
-                &Paths,
-            ));
-            assert!(planned.needs_validation, "{mode:?} {rules:?}");
-            assert_eq!(planned.reason, Some(PermissionReason::SendMail));
-            assert_eq!(planned.call.decision, Some(Decision::Ask));
-            assert_eq!(planned.always, AlwaysOffer::Never, "{mode:?} {rules:?}");
-        }
+        let [default, always, ask] = every_permission(tool);
+        let asked = planned(assess_in(call.clone(), &policy, &default, &[], &Paths));
+        assert!(asked.needs_validation, "{tool}");
+        assert_eq!(asked.call.decision, Some(Decision::Ask), "{tool}");
+        assert_eq!(asked.always, AlwaysOffer::Tool, "{tool}");
+
+        let ran = planned(assess_in(call.clone(), &policy, &always, &[], &Paths));
+        assert!(!ran.needs_validation, "{tool}");
+        assert_eq!(ran.call.decision, Some(Decision::Allow), "{tool}");
+
+        let set_to_ask = planned(assess_in(call.clone(), &policy, &ask, &[], &Paths));
+        assert!(set_to_ask.needs_validation, "{tool}");
+        assert_eq!(set_to_ask.always, AlwaysOffer::Never, "{tool}");
+
+        let never = settings(&[whole(tool, Decision::Deny)]);
+        let refused = assess_in(call, &policy, &never, &[], &Paths);
+        assert!(matches!(refused, Assessed::Refused { .. }), "{tool}");
     }
 }

@@ -11,10 +11,10 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted |
 | [0005](ADR-0005-hud-svelte-vite.md) | HUD in Svelte 5 + Vite | Accepted |
 | [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
-| [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted, confirmation settings superseded by 0010 |
+| [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted, confirmation settings superseded by 0010, then 0084 |
 | [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted, Tauri version alignment superseded by 0011 |
 | [0009](ADR-0009-trunk-based-development.md) | Trunk-based development | Accepted |
-| [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
+| [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted, validation levels superseded by 0084 |
 | [0011](ADR-0011-tauri-version-alignment.md) | Tauri crate, CLI, API and plugin version alignment | Accepted |
 | [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted, Linux and macOS folder and secrets in 0014 |
 | [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020; output logged in part by 0088 |
@@ -32,7 +32,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0025](ADR-0025-sherpa-onnx-static-libraries.md) | sherpa-onnx linked statically in `jarvis-voice`; CI builds with `SHERPA_ONNX_LIB_DIR` from an archive checked by SHA-256, in its own cache | Accepted |
 | [0026](ADR-0026-voice-output-kept-in-config.md) | The voice output is kept in `config.toml` (`SettingsStore`, one `ConfigStore`), applied before it is recorded, one key edited at a time with `toml_edit` | Accepted |
 | [0027](ADR-0027-bounded-event-bus.md) | The event bus is one `tokio::sync::broadcast` of 1,024 events: memory bounded, a subscriber that falls behind gets `Lagged(n)` and reloads the state | Accepted |
-| [0028](ADR-0028-protected-folders-asked.md) | Protected folders asked every time and for that access only; the data folder and the user's forbidden folders refused; Linux and macOS lists; « always allow » keeps a mail's recipient, never a system command | Accepted |
+| [0028](ADR-0028-protected-folders-asked.md) | Protected folders asked every time and for that access only; the data folder and the user's forbidden folders refused; Linux and macOS lists; « always allow » keeps a mail's recipient, never a system command | Accepted, « always allow » superseded by 0084 |
 | [0029](ADR-0029-bounded-engine-queues.md) | The agent loop's events bounded at 32 with backpressure raced with the cancel; plugin notices bounded; voice events unbounded as a stated exception | Accepted |
 | [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
 | [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
@@ -57,16 +57,16 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0049](ADR-0049-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page | Proposed |
 | [0050](ADR-0050-start-with-the-computer.md) | Jarvis starts with the computer only on the user's yes, for that user only (`auto-launch` directly), read from the system each time; the entry passes `--hidden`, which opens no window while the notification area can bring it back | Proposed |
 | [0051](ADR-0051-orb-menu.md) | The orb's right-click menu is an HTML menu in the reduced window, not a native `Menu::popup`: the tray's actions as protocol commands, « Quitter » through Tauri's core `app.exit` with `core:app:allow-exit`, and the page's own keyboard (roles `menu`/`menuitem`, arrows, Enter, Escape, focus back on the orb) | Proposed |
-| [0052](ADR-0052-settings-changed-by-the-model.md) | The model changes Jarvis's settings, never the permissions | Proposed, listening settings and stop shortcut superseded by 0055 |
+| [0052](ADR-0052-settings-changed-by-the-model.md) | The model changes Jarvis's settings, never the permissions | Proposed, listening settings and stop shortcut superseded by 0055, validation mode by 0084 |
 | [0053](ADR-0053-undescribed-tools-refused.md) | A plugin tool no manifest describes never runs: refused with no question, in every mode and whatever a rule says | Proposed |
 | [0054](ADR-0054-parents-of-guarded-folders.md) | For a tool that is not read-only and shallow, a folder that holds the data folder or a forbidden one is refused, and one that holds a protected folder is asked | Proposed |
 | [0055](ADR-0055-listening-settings-asked.md) | Listening delays, echo cancellation and the stop shortcut are asked on a card when the model changes them; the model's delays are capped | Accepted |
 | [0056](ADR-0056-rules-allow-or-deny.md) | A permission rule allows or denies: an `ask` rule, which changed nothing, is refused | Superseded by 0084 |
-| [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed |
+| [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed, validation mode superseded by 0084 |
 | [0058](ADR-0058-deny-rules-and-values-not-strings.md) | A `deny` rule on an argument fails closed: a list is read element by element, and a value it cannot read refuses the call; an `allow` rule matches a string only | Proposed |
 | [0059](ADR-0059-stop-keys-and-readable-setting-card.md) | The model never takes the stop shortcut's keys, even while they are off; the settings card reads in words, with units, in the turn's language | Accepted |
 | [0060](ADR-0060-where-the-builds-plugins-are-read.md) | The build's plugins: folders in the application's resources, servers' programs beside the executable, the user's choice in `config.toml` | Proposed |
-| [0061](ADR-0061-plugins-restarted-by-voice.md) | A plugin given up is turned on again by voice: « oui, relance-le » or `plugins.enable`, never asked twice in a row | Proposed |
+| [0061](ADR-0061-plugins-restarted-by-voice.md) | A plugin given up is turned on again by voice: « oui, relance-le » or `plugins.enable`, never asked twice in a row | Proposed, validation mode superseded by 0084 |
 | [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
 | [0064](ADR-0064-tool-labels.md) | A tool has a label in each language, optional in the manifest; the HUD picks the settings' language | Proposed |
@@ -88,7 +88,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0081](ADR-0081-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Superseded by 0083 |
 | [0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) | A tool's summary and a plugin's notice in English and French; the card and the announcement in the turn's language, a notice in the settings'; no identifier in a summary | Proposed |
 | [0083](ADR-0083-rest-and-pause-on-request.md) | Jarvis goes back to rest without a word when a window ends or nothing is exchanged; 5 min without an exchange close the conversation; only « pause » and the HUD's `listen.pause` pause listening, and the model has no listening tool | Accepted |
-| [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`; an `ask` rule shows a card in every mode and covers a whole tool only | Proposed |
+| [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`, any of the three on any tool, sending a mail and inviting included; without one, « Demander » for a tool with a reason to confirm, else « Toujours »; no global validation mode; « always » on a card sets the tool | Proposed |
 | [0085](ADR-0085-mail-plugin.md) | `jarvis.mail` reads IMAP over implicit TLS, never deletes or flags a mail, moves with IMAP `MOVE` only, refuses a trash or spam destination, and records each sort to move it back; a sort asks on a card (`move_mail`); it writes from templates and sends over SMTP, each mail asked on a card in every mode, never « always » (`send_mail`) | Superseded by the MCP connections (planned) |
 | [0086](ADR-0086-agenda-plugin.md) | The agenda plugin reads `.ics` files and a CalDAV calendar with `ical-rs` and its own CalDAV client over `reqwest`; invitations are sent by the CalDAV server after a card each time; Outlook through COM is not read | Superseded by the MCP connections (planned) |
 | [0087](ADR-0087-s1-language-models-measured.md) | S1 measured the 4, 8 and 12 GB models over every tool (96 to 98 %), and confirms them; a 16 GB card gets Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS, proposed, beside the 27B, kept | Proposed |

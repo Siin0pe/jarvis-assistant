@@ -26,7 +26,7 @@ use gates::settings;
 use jarvis_core::{Profiles, ShortcutKeys};
 use jarvis_protocol::{
     CommandError, Event, EventEnvelope, LatencyStats, ModelProfile, ModelProfileId, NoticeLevel,
-    ShortcutAction, TurnStatus, ValidationMode,
+    ShortcutAction, TurnStatus,
 };
 use parking_lot::Mutex;
 use rig::{set, setup, setup_with_profiles};
@@ -42,7 +42,7 @@ fn still_answering() -> Answer {
 async fn an_interrupted_answer_leaves_the_profile() {
     let mut s = setup(
         vec![set("profile", "\"light\""), still_answering()],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;
@@ -65,7 +65,7 @@ async fn the_switch_waits_for_a_request_made_meanwhile() {
             still_answering(),
             still_answering(),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;
@@ -188,7 +188,7 @@ async fn the_last_profile_asked_in_one_answer_wins() {
             ]),
             says(&["Je reste sur standard."]),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
         Arc::new(SwitchingProfiles::new()),
     )
@@ -222,7 +222,7 @@ async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
             ]),
             says(&["Je passe au rapide."]),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
         Arc::new(SwitchingProfiles::new()),
     )
@@ -257,7 +257,7 @@ async fn a_switch_under_way_blocks_no_request() {
             says(&["Je passe au rapide."]),
             still_answering(),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
         // Never publishes `profile.changed`: the switch stays under way.
         Arc::new(SwitchingProfiles::new()),
@@ -286,7 +286,7 @@ async fn an_interrupted_later_request_leaves_the_profile() {
             set("profile", "\"light\""),
             still_answering(),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;
@@ -342,7 +342,7 @@ impl ShortcutKeys for SlowKeys {
 async fn an_interrupted_turn_never_leaves_a_change_half_done() {
     let s = setup(
         vec![set("shortcutPause", "\"Control+Alt+KeyS\"")],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;

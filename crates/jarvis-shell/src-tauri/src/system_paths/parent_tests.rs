@@ -9,7 +9,7 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
     AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
-    ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision, ValidationMode,
+    ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -44,7 +44,7 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
     }
 }
 
-/// A gate that asks nothing it may skip: validation `off`.
+/// A gate whose tools ask nothing by default: none has a reason to confirm.
 fn machine() -> Machine {
     let temp = tempfile::tempdir().unwrap();
     let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
@@ -68,7 +68,6 @@ fn machine() -> Machine {
         },
         PermissionSettings {
             revision: 0,
-            validation: ValidationMode::Off,
             rules: Vec::new(),
             protected_folders: vec![text(&dir.join("home").join(".ssh"))],
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],

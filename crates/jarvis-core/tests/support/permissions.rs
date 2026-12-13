@@ -18,9 +18,9 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
-    Command, CommandOutcome, Engine, Event, EventEnvelope, Lang, Localized, PermissionReason,
-    PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolPlan,
-    ToolPolicy, UserDecision, ValidationMode,
+    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Lang, Localized,
+    PermissionReason, PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec,
+    PluginId, StoreError, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -57,14 +57,51 @@ impl PermissionStore for Saved {
     }
 }
 
-pub(crate) fn settings(validation: ValidationMode) -> PermissionSettings {
+/// The settings with no rule: each tool keeps its default permission, and
+/// `/real/secret` is protected.
+pub(crate) fn settings() -> PermissionSettings {
+    with_rules(Vec::new())
+}
+
+/// [`settings`] with `rules`.
+pub(crate) fn with_rules(rules: Vec<PermissionRule>) -> PermissionSettings {
     PermissionSettings {
         revision: 0,
-        validation,
-        rules: Vec::new(),
+        rules,
         protected_folders: vec!["/real/secret".to_owned()],
         forbidden_folders: Vec::new(),
     }
+}
+
+/// A rule on the whole `tool`: its permission, as « Fonctions » sets it
+/// (ADR-0084).
+pub(crate) fn whole(tool: &str, effect: Decision) -> PermissionRule {
+    PermissionRule {
+        tool: tool.to_owned(),
+        argument: None,
+        pattern: None,
+        effect,
+    }
+}
+
+/// [`settings`] with each of `tools` set to « Toujours ».
+pub(crate) fn allowing(tools: &[&str]) -> PermissionSettings {
+    with_rules(
+        tools
+            .iter()
+            .map(|tool| whole(tool, Decision::Allow))
+            .collect(),
+    )
+}
+
+/// [`settings`] with each of `tools` set to « Demander ».
+pub(crate) fn asking(tools: &[&str]) -> PermissionSettings {
+    with_rules(
+        tools
+            .iter()
+            .map(|tool| whole(tool, Decision::Ask))
+            .collect(),
+    )
 }
 
 /// `files.delete` asks for confirmation; `files.read` only reads.
@@ -113,10 +150,10 @@ pub(crate) struct Setup {
     pub(crate) events: Receiver<EventEnvelope>,
 }
 
-/// The loop with `answers`, the gate in `validation` mode, and
-/// `jarvis.files` enabled.
-pub(crate) async fn setup(answers: Vec<fakes::Answer>, validation: ValidationMode) -> Setup {
-    setup_with(answers, settings(validation)).await
+/// The loop with `answers`, the gate on `settings`, and `jarvis.files`
+/// enabled.
+pub(crate) async fn setup(answers: Vec<fakes::Answer>, settings: PermissionSettings) -> Setup {
+    setup_with(answers, settings).await
 }
 
 /// [`setup`] with the gate started on `settings`, as read from

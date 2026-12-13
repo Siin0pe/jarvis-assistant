@@ -105,7 +105,7 @@ pub use onboarding::{
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
-    PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
+    PlannedCall, RuleError, ToolPlan, UserDecision,
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
