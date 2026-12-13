@@ -16,6 +16,7 @@ The notes of each release, newest first: the updater shows them in the app, so t
 - Une mise à jour prête est signalée sur l'icône des paramètres et dans le menu de la zone de notification.
 - La réponse ne s'affiche plus grisée ni décalée.
 - Plus d'erreur au démarrage sur le dossier des rappels.
+- En plein écran, chaque fonction qui a quelque chose à montrer a son bouton sur le côté. Il ouvre sa fenêtre, à commencer par celle des Rappels : la liste, ajouter, marquer fait, décaler.
 - L'orb reste seule, sans texte à côté, et Alt+F4 ne la fait plus disparaître.
 - L'installeur porte le logo de Jarvis.
 
