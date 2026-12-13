@@ -259,11 +259,12 @@ proptest! {
         names in prop::collection::vec(name(), 4),
         separators in prop::collection::vec(marks(), 4),
     ) {
-        let text = phrases
-            .iter()
-            .zip(names.iter().zip(&separators))
-            .map(|(phrase, (name, separator))| format!("{name} {phrase}{separator} "))
-            .collect::<String>();
+        let mut text = String::new();
+        for (phrase, (name, separator)) in phrases.iter().zip(names.iter().zip(&separators)) {
+            for part in [name.as_str(), " ", phrase, separator, " "] {
+                text.push_str(part);
+            }
+        }
         prop_assert_eq!(DirectCommand::recognize(&text), Some(Interrupt), "{:?}", text);
     }
 
