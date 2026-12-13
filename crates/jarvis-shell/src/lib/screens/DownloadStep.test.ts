@@ -174,17 +174,19 @@ describe("the journey's download step", () => {
     expect(sent).toEqual([{ type: "models.download" }]);
   });
 
-  it("moves the bar only while the download runs, and never with less motion", () => {
+  it("draws no sweeping glow on a paused or failed download, only on a running one", () => {
     const running = render(DownloadStep, { install: downloading(), send: sink().send });
+    expect(running.querySelector(".shine")).not.toBeNull();
     expect(find(running, ".track").classList.contains("still")).toBe(false);
 
     for (const stopped of [paused(), failed()]) {
       const root = render(DownloadStep, { install: stopped, send: sink().send });
+      expect(root.querySelector(".shine")).toBeNull();
       expect(find(root, ".track").classList.contains("still")).toBe(true);
     }
 
     const calm = render(DownloadStep, { install: downloading(), send: sink().send, reducedMotion: true });
-    expect(find(calm, ".track").classList.contains("still")).toBe(true);
+    expect(calm.querySelector(".shine")).toBeNull();
   });
 
   it("offers nothing to pause or retry once every model is ready", () => {

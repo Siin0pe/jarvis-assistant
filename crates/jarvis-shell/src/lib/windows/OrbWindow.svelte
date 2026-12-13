@@ -257,7 +257,7 @@
     place-items: center;
     border-radius: 50%;
     border: var(--stroke-hairline) solid var(--color-line);
-    background: var(--color-surface);
+    background: radial-gradient(circle, var(--color-surface-raised), var(--color-bg) 70%);
     cursor: pointer;
   }
 

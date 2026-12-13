@@ -39,6 +39,7 @@ describe("the answer", () => {
     const root = render(Answer, { turn: turnOf(state), clock });
     expect(find(root, ".request").textContent).toBe("« Cherche les derniers résultats du build et résume-moi les erreurs. »");
     expect(answerText(root)).toBe(turnOf(state).text);
+    expect(root.querySelector(".caret")).toBeNull();
   });
 
   it("writes word by word: at an instant, only the words due, the last one fading in", async () => {
@@ -49,6 +50,7 @@ describe("the answer", () => {
     expect(words.map((w) => w.textContent)).toEqual(["Deux", "tests", "d'intégration"]);
     // Shown at 1.3 s, 1.39 s and 1.48 s, each fading in over 250 ms.
     expect(words.map((w) => Number(w.style.opacity))).toEqual([230 / 250, 140 / 250, 50 / 250]);
+    expect(root.querySelector(".caret")).not.toBeNull();
   });
 
   it("shows every word at once when the core asks for less motion", async () => {
@@ -90,6 +92,7 @@ describe("the answer", () => {
     const root = render(Answer, { turn: turnOf(state), clock });
     expect(answerText(root)).toMatch(/^La réunion de lundi .* les tests$/);
     expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
+    expect(root.querySelector(".caret")).toBeNull();
   });
 
   it("keeps a status region mounted, empty, and fills it when the turn ends", async () => {

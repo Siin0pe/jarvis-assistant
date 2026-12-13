@@ -107,7 +107,7 @@
       width={448}
       top={slideTop}
       corners="two"
-      subtitle={t.rendered}
+      eyebrow={t.rendered}
       title={t.slideAdded(slideRendered.slide, slideRendered.document)}
       motion={slideMotion}
       onclose={close}

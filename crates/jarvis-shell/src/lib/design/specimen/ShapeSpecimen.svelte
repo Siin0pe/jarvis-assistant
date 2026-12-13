@@ -3,18 +3,19 @@
   import { readCssVars } from "./cssVars";
 
   const spaces = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 56, 64, 72];
-  const shadows = ["popup", "card", "window"];
+  const shadows = ["popup", "card", "window", "glow"];
   const motions = [
     "--duration-switch",
     "--duration-word",
     "--duration-fade",
     "--duration-enter",
     "--duration-draw",
+    "--duration-caret",
     "--duration-boot",
-    "--duration-slide",
+    "--duration-beat",
     "--ease-out",
     "--ease-fade",
-    "--ease-slide",
+    "--ease-pulse",
   ];
 
   // The values the page computes, so the table never goes stale.

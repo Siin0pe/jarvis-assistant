@@ -1,7 +1,7 @@
 <script lang="ts">
   // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
-  // word fading in, and how it ended
+  // word fading in, a caret after it while the turn runs, and how it ended
   // when it was stopped or failed. Each has its own box with a height of
   // whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
@@ -52,8 +52,8 @@
   const lastAt = $derived(schedule?.times.at(-1) ?? null);
   const size = $derived(answerSize(words));
   const running = $derived(isRunning(turn));
-  // Frames only while a word is due or fading, so a turn waiting on a card
-  // asks for no frame (ENF-02).
+  // Frames only while a word is due or fading: the caret blinks in CSS, so
+  // a turn waiting on a card asks for no frame (ENF-02).
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
   const ending = $derived(endingOf(turn));
@@ -73,7 +73,7 @@
     following = true;
   });
 
-  // The last word, a new line or the ending can each push the
+  // The last word, a new line, the caret or the ending can each push the
   // text down: the last line comes to the bottom, smoothly unless the user
   // asks for less motion.
   $effect(() => {
@@ -173,7 +173,7 @@
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
               settled + j,
               opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
-            )}{/each}<span
+            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
               class="ending"
               class:failed={ending?.failed ?? false}
               role="status">{ending?.text ?? ""}</span
@@ -282,6 +282,19 @@
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
+  }
+
+  /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with
+     less motion and in a hidden window (`base.css`). */
+  .caret {
+    color: var(--color-accent);
+    animation: caret var(--duration-caret) steps(1) infinite;
+  }
+
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
   }
 
   /* After the last word, in the answer's line: no line of its own to take. */

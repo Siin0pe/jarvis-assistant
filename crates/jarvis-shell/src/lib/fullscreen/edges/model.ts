@@ -6,7 +6,7 @@
 import type { ModelHealth } from "../../protocol/ModelHealth";
 import { texts } from "../../texts";
 
-/** How the line looks: `working` is the accent, `danger` is red. */
+/** How the line looks: `working` beats, `danger` is red. */
 export type ModelTone = "working" | "muted" | "warning" | "danger";
 
 /** What the header says about the model, or `null` when it says nothing. */

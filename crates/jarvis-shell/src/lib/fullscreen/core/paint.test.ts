@@ -24,7 +24,7 @@ function recorder() {
   return { g, calls, alphas };
 }
 
-const colors: Palette = { accent: "#6fd3f2", core: "#6fd3f2", bar: "#d8eef6" };
+const colors: Palette = { accent: "#6fd3f2", core: "#6fd3f2", bar: "#d8eef6", mark: "#ffb25c" };
 
 describe("paint", () => {
   it("clears the whole canvas at the device's scale, then draws every part", () => {

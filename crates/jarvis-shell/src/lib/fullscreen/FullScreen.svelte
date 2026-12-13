@@ -118,7 +118,12 @@
     height: 100%;
     min-height: 100vh;
     overflow: hidden;
-    background: var(--color-bg);
+    background: radial-gradient(
+      circle at 50% 42%,
+      var(--color-bg-glow-center) 0%,
+      var(--color-bg-glow-mid) 38%,
+      var(--color-bg) 75%
+    );
     color: var(--color-text);
   }
   .bare {

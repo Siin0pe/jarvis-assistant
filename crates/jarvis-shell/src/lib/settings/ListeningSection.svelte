@@ -15,7 +15,7 @@
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
-  import ShortcutRow from "./ShortcutRow.svelte";
+  import ShortcutCard from "./ShortcutCard.svelte";
   import { ACTIONS, autoPauseOptions, keyLabels, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
   import { newest } from "./revision";
 
@@ -128,7 +128,7 @@
   {/if}
   <div class="commands">
     {#each ACTIONS as action (action)}
-      <ShortcutRow {action} shortcut={shortcutOf(statuses, action, accepted)} onkeys={(keys) => setKeys(action, keys)} />
+      <ShortcutCard {action} shortcut={shortcutOf(statuses, action, accepted)} onkeys={(keys) => setKeys(action, keys)} />
     {/each}
   </div>
   <p class="visually-hidden" role="status">{announced}</p>
@@ -174,6 +174,7 @@
   .commands {
     display: flex;
     flex-direction: column;
+    gap: var(--space-10);
   }
 
   .rows {
