@@ -89,7 +89,12 @@ pub(crate) fn respond(windows: &PluginWindows, path: &str) -> Response<Vec<u8>> 
     let found = windows
         .file(path)
         .and_then(|file| std::fs::read(&file).ok().map(|bytes| (file, bytes)));
+    // The page's frame has an opaque origin, so its module scripts are
+    // fetched in CORS mode with `Origin: null`: its own files must say any
+    // origin may read them. They are a plugin's static files, which only
+    // the application's webviews reach.
     let builder = Response::builder()
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(header::CONTENT_SECURITY_POLICY, PAGE_CSP)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "no-store");

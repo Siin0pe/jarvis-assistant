@@ -1,12 +1,13 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import process from "node:process";
+import { pluginWindows } from "./plugin-windows.dev";
 
 const host = process.env.TAURI_DEV_HOST;
 
 // https://v2.tauri.app/start/frontend/vite/
 export default defineConfig(() => ({
-  plugins: [svelte()],
+  plugins: [svelte(), pluginWindows()],
 
   // Keep Rust errors visible in the terminal.
   clearScreen: false,

@@ -18,6 +18,7 @@
     listen,
     lang,
     appearance,
+    page = (plugin: PluginInfo) => pageUrl(plugin, currentKeySystem()),
   }: {
     plugin: PluginInfo;
     send: Send;
@@ -26,11 +27,13 @@
     lang: string;
     /** The theme drawn: a change sends the page its new look. */
     appearance: string;
+    /** Where the page is served: the shell's scheme; the demo's server in a demo. */
+    page?: (plugin: PluginInfo) => string | null;
   } = $props();
 
   let frame: HTMLIFrameElement | undefined = $state();
   let loaded = $state(false);
-  const src = $derived(pageUrl(plugin, currentKeySystem()));
+  const src = $derived(page(plugin));
   const filter = untrack(() => new EventFilter(plugin.manifest.plugin.id));
 
   function post(message: ToPage): void {

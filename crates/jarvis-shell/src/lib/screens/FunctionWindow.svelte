@@ -22,6 +22,7 @@
     send,
     listen,
     appearance,
+    page,
   }: {
     nav: Navigator;
     /** The function whose window is open. */
@@ -32,6 +33,8 @@
     listen: (listener: (envelope: EventEnvelope) => void) => () => void;
     /** The theme drawn, which the page follows. */
     appearance: string;
+    /** Where the pages are served, when not the shell's scheme (the demo). */
+    page?: (plugin: PluginInfo) => string | null;
   } = $props();
 
   let listed: PluginInfo[] | null = $state(null);
@@ -58,7 +61,7 @@
   {#if open !== null}
     <div class="page">
       {#key open.manifest.plugin.id}
-        <PluginFrame plugin={open} {send} {listen} {lang} {appearance} />
+        <PluginFrame plugin={open} {send} {listen} {lang} {appearance} {page} />
       {/key}
     </div>
   {:else if listed !== null}

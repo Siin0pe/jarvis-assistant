@@ -81,5 +81,7 @@ fn every_answer_carries_the_page_csp() {
         page.headers()[header::CONTENT_TYPE],
         "text/html; charset=utf-8"
     );
+    // Read by the module scripts of a frame of opaque origin.
+    assert_eq!(page.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     assert!(PAGE_CSP.contains("connect-src 'none'"));
 }
