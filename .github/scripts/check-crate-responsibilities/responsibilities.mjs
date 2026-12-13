@@ -175,12 +175,6 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-voice",
-    crate: "sherpa_onnx",
-    module: "jarvis_voice::tts::engine::sherpa",
-    reason: "ADR-0032: the sherpa-onnx speech engines (Coqui, Kokoro, Supertonic)",
-  },
-  {
-    pkg: "jarvis-voice",
     crate: "pocket_tts",
     module: "jarvis_voice::tts::engine::pocket",
     reason: "ADR-0042: Kyutai's Pocket TTS through the vendored model code",
