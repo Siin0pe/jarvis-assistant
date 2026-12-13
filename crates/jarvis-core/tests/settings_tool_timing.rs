@@ -35,7 +35,7 @@ use tokio::sync::Notify;
 
 /// The profile's answer, left open after the call: the turn still runs.
 fn still_answering() -> Answer {
-    Answer::Hang(fakes::text(&["Je passe"]))
+    Answer::Hang(fakes::text(&["Je passe au rapide.", " Un instant"]))
 }
 
 #[tokio::test]

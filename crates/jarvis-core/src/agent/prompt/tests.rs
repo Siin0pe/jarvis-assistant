@@ -136,6 +136,17 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
+fn tells_the_model_to_chain_its_tools_without_a_word() {
+    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    assert!(
+        prompt.contains(
+            "Write nothing between two tool calls, and never answer before their results.\n"
+        ),
+        "{prompt}"
+    );
+}
+
+#[test]
 fn tells_the_model_to_keep_a_lasting_preference() {
     let prompt = system_prompt(&context(), &[], &[]).unwrap();
     assert!(
