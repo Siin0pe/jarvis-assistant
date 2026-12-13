@@ -327,6 +327,16 @@ fn a_call_with_the_name_at_the_end_wakes_jarvis_too() {
 }
 
 #[test]
+fn the_name_heard_with_another_first_sound_before_a_request_wakes_jarvis() {
+    // « Jarvis, quelle heure est-il » as a recognizer may write it.
+    let mut rig = at_rest("Travis qu'elle aurait-il");
+    assert_eq!(
+        texts(&rig.utterance(false)),
+        ["Wake", "final: qu'elle aurait-il"]
+    );
+}
+
+#[test]
 fn the_name_alone_at_rest_wakes_jarvis_with_no_request() {
     let mut rig = at_rest("Jarvis.");
     assert_eq!(texts(&rig.utterance(false)), ["Wake"]);

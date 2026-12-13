@@ -17,8 +17,9 @@
 mod lexicon;
 
 use lexicon::{
-    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD, HYPHENATED_SUBJECTS,
-    INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, SPELLINGS, YOU,
+    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ONSETS,
+    HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, REQUEST_OPENERS,
+    SPELLINGS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
@@ -278,8 +279,8 @@ fn split(text: &str) -> Vec<Word> {
 
 /// The indices in `words` of the name, in order: each sure spelling, and
 /// the first word of a sentence after interjections only when it is a
-/// spelling glued to an interjection (« Heyjarvis ») or a heard one
-/// followed by a comma (« Javis, … »).
+/// spelling glued to an interjection (« Heyjarvis ») or a half-heard one
+/// followed by a comma or a request (« Travis, … », « Travis quelle… »).
 fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
     let mut found = Vec::new();
     let mut ends = ends.iter().peekable();
@@ -289,7 +290,7 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
             opens = true;
         }
         let key = word.key.as_str();
-        if is_name(key) || (opens && half_heard(text, word)) {
+        if is_name(key) || (opens && half_heard(text, word, words.get(i + 1))) {
             found.push(i);
         }
         opens &= is_interjection(key);
@@ -297,15 +298,35 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
     found
 }
 
-/// Whether `word` is a spelling of the name that counts only where a call
-/// stands: glued to an interjection, or heard and followed by a comma.
-fn half_heard(text: &str, word: &Word) -> bool {
+/// Whether `word`, followed by `next`, is a spelling of the name that
+/// counts only where a call stands: glued to an interjection, or one that
+/// sounds like it followed by a comma or by a word that opens a request.
+fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
     let glued = GLUED
         .iter()
         .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_name));
-    glued
-        || (HEARD.contains(&reduced(&word.key).as_str())
-            && text[word.end..].trim_start().starts_with(','))
+    let request_follows = text[word.end..].trim_start().starts_with(',')
+        || next.is_some_and(|next| {
+            REQUEST_OPENERS.contains(&next.key.as_str())
+                && text[word.end..next.start].trim().is_empty()
+        });
+    glued || (sounds_like_name(&word.key) && request_follows)
+}
+
+/// Whether a folded word sounds like « Jarvis » heard with another first
+/// sound: a sound of [`HEARD_ONSETS`], `a`, an optional `r`, `v` and an
+/// ending of [`NAME_ENDINGS`], repeated letters reduced (« Travis »,
+/// « Tavis », « Charvis »).
+fn sounds_like_name(key: &str) -> bool {
+    let reduced = reduced(key);
+    HEARD_ONSETS.iter().any(|onset| {
+        reduced
+            .strip_prefix(onset)
+            .and_then(|rest| rest.strip_prefix('a'))
+            .map(|rest| rest.strip_prefix('r').unwrap_or(rest))
+            .and_then(|rest| rest.strip_prefix('v'))
+            .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
+    })
 }
 
 /// Whether a folded word may stand before a call: an interjection, or a
@@ -395,7 +416,7 @@ fn has_letters(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressing, is_name};
+    use super::{Addressing, is_name, sounds_like_name};
 
     #[test]
     fn spellings_of_the_name_are_reduced_before_they_are_compared() {
@@ -409,6 +430,22 @@ mod tests {
             "jarret", "jardin", "jarvik", "gervais", "jervis", "arrive", "jarive",
         ] {
             assert!(!is_name(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn words_that_sound_like_the_name_with_another_first_sound_are_heard() {
+        for word in [
+            "travis", "tavis", "charvis", "chavis", "garvis", "tchavis", "zarvis", "travi",
+            "travisse", "shavis",
+        ] {
+            assert!(sounds_like_name(word), "{word}");
+        }
+        for word in [
+            "davis", "avis", "gervais", "jervis", "travail", "travers", "gravis", "marvin",
+            "service", "trav", "jarive", "chaise",
+        ] {
+            assert!(!sounds_like_name(word), "{word}");
         }
     }
 

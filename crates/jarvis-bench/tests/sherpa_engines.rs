@@ -59,6 +59,7 @@ fn the_streaming_transducer_transcribes_french() {
         lang: None,
         replay_after_text: Duration::from_secs(1),
         replay_without_text: Duration::ZERO,
+        name_boost: false,
     };
     let mut engine =
         Streaming::open(&models().join("zipformer-streaming-fr-int8"), &settings).unwrap();

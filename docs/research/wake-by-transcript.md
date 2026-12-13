@@ -1,14 +1,18 @@
 # The wake by the name in the transcript (JAR-91)
 
-How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decision is [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md); the numbers it sets are in [numbers.md](../rules/numbers.md).
+How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decisions are [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md) and [ADR-0094](../decisions/ADR-0094-name-boosted-and-heard.md); the numbers they set are in [numbers.md](../rules/numbers.md).
 
 ## `blank_penalty`
 
 sherpa-onnx 2.0.3 applies the setting to Nemotron, a NeMo transducer: `online-recognizer-transducer-nemo-impl.h` builds its greedy decoder with `config_.blank_penalty`, and `online-transducer-greedy-search-nemo-decoder.cc` subtracts it from the blank's logit before the argmax. A short name outside the model's vocabulary is then written instead of lost to the blank. The Rust crate exposes it as `OnlineRecognizerConfig::blank_penalty` (`src/online_asr.rs`); `jarvis-voice`'s `recognizer_config` sets it to 2.0, and a unit test checks it (`nemotron_is_given_the_blank_penalty_that_lets_it_write_the_name`).
 
+## The name as hotwords
+
+sherpa-onnx 2.0.3's NeMo transducer reads hotwords in its beam search only (`modified_beam_search`, `online-recognizer-transducer-nemo-impl.h`): a context graph adds `hotwords_score` to each piece of a hotword the decoder writes and takes it back from one left unfinished (`online-transducer-modified-beam-search-nemo-decoder.cc`), and the beam decoder applies `blank_penalty` too. A hotword line that starts with `▁` and whose pieces are all in `tokens.txt` is taken as given (`EncodeHotwords`, `utils.cc`), so Nemotron, packaged without its BPE model, takes « Jarvis » as its own pieces: `▁Ja r v is`, `▁Ja r vi s` and `▁j ar v is`, every one boosted since the split the model prefers is not known without the BPE model. `name_boost::hotwords` keeps only the spellings whose pieces the table holds, and `recognizer_config` gives them with the `cjkchar` unit, 4 hypotheses and a score of 1.5 (sherpa-onnx's C API defaults); unit tests check the lines and the settings (`nemotron_searches_a_beam_that_favours_the_name`).
+
 ## The chain
 
-At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: a call sends `voice.wake` and its request, a mention or a text without the name opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis), a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste), and the half-heard Charvis and Tavis only where a call stands. « J'arrive » and « Jervis » are not the name.
+At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: a call sends `voice.wake` and its request, a mention or a text without the name opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis), a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste), and the name heard with another first sound (`HEARD_ONSETS`: Travis, Tavis, Charvis, Garvis) only where a call stands, first in its sentence and followed by a comma or by a question word or an order (`REQUEST_OPENERS`: « Travis qu'elle aurait-il »). « J'arrive », « Jervis », « Gervais » and « Davis » are not the name.
 
 ## How it is measured
 
@@ -35,4 +39,5 @@ The delay to the wake is the endpointer's 800 ms after the last word plus Nemotr
 ## Open
 
 - The miss rate and false wakes per hour on real speech, at the microphone (§6.1's < 5 % and < 1 per hour).
+- The name boosted (ADR-0094), on the synthetic corpus with `tests/wake_transcript_model.rs` and `jarvis-bench stt`, with and without `name_boost` (`--no-name-boost`): the wake rate on calls, French and English, clean and in noise; the false wakes on the sentences without the name, near words included (« J'arrive », Travis, Gervais); the word error rate of the requests; the real-time factor with 2 threads under load, on the reference machine. Then `NAME_BOOST_SCORE` at 1, 1.5, 2 and 3 if the false wakes allow it.
 - The processor at rest with a television or a conversation in the room (ENF-02, an accepted risk).

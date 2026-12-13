@@ -23,6 +23,15 @@ pub const STT_MODEL_ID: &str = "nemotron-3.5-asr-streaming-1120ms-int8";
 /// (ADR-0080, `docs/research/wake-by-transcript.md`).
 pub const BLANK_PENALTY: f32 = 2.0;
 
+/// Hypotheses Nemotron's beam search keeps at each step when the name is
+/// boosted (sherpa-onnx's `max_active_paths`, 4 by default in its C API).
+pub const BEAM_PATHS: i32 = 4;
+
+/// Score added to the log-probability of each piece of « Jarvis » the beam
+/// search writes (sherpa-onnx's `hotwords_score`, 1.5 by default in its C
+/// API), taken back when the name is left unfinished (ADR-0094).
+pub const NAME_BOOST_SCORE: f32 = 1.5;
+
 /// Longest audio given again after an end of utterance: what the tail keeps.
 pub(super) const REPLAY_MAX: Duration = Duration::from_secs(5);
 
@@ -153,6 +162,11 @@ pub struct TransducerSettings {
     /// 1 s. Each replay is decoded again. At most
     /// 5 s.
     pub replay_without_text: Duration,
+    /// Whether the decoder favours « Jarvis »: a beam search of
+    /// [`BEAM_PATHS`] hypotheses with the name's pieces as hotwords
+    /// ([`NAME_BOOST_SCORE`], ADR-0094), when the model's table holds them;
+    /// otherwise the greedy search. The bench compares both.
+    pub name_boost: bool,
 }
 
 impl TransducerSettings {
@@ -172,7 +186,9 @@ impl TransducerSettings {
     ///   them the bench lost words at sentence starts (English WER 2.8 % →
     ///   6.4 %);
     /// - no language of its own: the listening thread gives the engine the
-    ///   user's language setting, never the model's guess.
+    ///   user's language setting, never the model's guess;
+    /// - the name boosted (ADR-0094): a recognizer that writes « Travis »
+    ///   for « Jarvis » does not wake Jarvis.
     ///
     /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
     pub const NEMOTRON: Self = Self {
@@ -183,6 +199,7 @@ impl TransducerSettings {
         lang: None,
         replay_after_text: Duration::from_secs(1),
         replay_without_text: Duration::from_secs(1),
+        name_boost: true,
     };
 
     pub(super) fn check(&self) -> Result<(), SttError> {
