@@ -15,7 +15,6 @@ use super::claims;
 use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL};
-use crate::listen_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::settings_tool;
@@ -384,10 +383,6 @@ async fn execute(
     if call.plugin_id.as_str() == CORE_PLUGIN {
         if call.tool == LOAD_SKILL {
             return Ok(skills::load(&parts.skills, call));
-        }
-        // The turn's relay pauses listening when it sees the call.
-        if listen_tool::is_pause(call) {
-            return Ok(text_result(&call.id, listen_tool::PAUSED.to_owned()));
         }
         // `ui.show` only checks the view here: the orchestrator opens it.
         if call.tool == UI_SHOW {

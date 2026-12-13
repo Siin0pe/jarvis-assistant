@@ -36,18 +36,18 @@ fn used(events: &[EngineEvent]) -> Vec<String> {
 #[tokio::test]
 async fn a_claimed_action_with_no_call_is_asked_again_once_with_a_short_thinking() {
     let model = fakes::model(vec![
-        says(&["Je vais mettre en pause l'écoute."]),
-        calls(&[("listen.pause", "{}")]),
-        says(&["Au revoir."]),
+        says(&["Je vais afficher l'historique."]),
+        calls(&[("ui.show", r#"{"view":"history"}"#)]),
+        says(&["Voilà."]),
     ]);
     let tools = FakeTools::new(&[]);
     let events = run(
         &agent(&model, &tools, &FakeGate::allowing()),
-        context("Laisse-moi tranquille un moment.", vec![]),
+        context("Montre-moi l'historique.", vec![]),
     )
     .await;
 
-    assert_eq!(used(&events), ["listen.pause"]);
+    assert_eq!(used(&events), ["ui.show"]);
     assert_eq!(
         thinking_of(&model),
         [Thinking::Off, Thinking::Budget(32), Thinking::Off],

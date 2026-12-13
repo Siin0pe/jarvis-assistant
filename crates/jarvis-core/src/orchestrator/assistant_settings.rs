@@ -375,7 +375,7 @@ mod tests {
                 "autoPauseMs",
                 json!(60_000),
                 json!(120_000),
-                "I changed the automatic pause from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
+                "I changed the return to rest from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
             ),
             (
                 "echoCancellation",
@@ -413,7 +413,7 @@ mod tests {
                 "autoPauseMs",
                 json!(3_600_000),
                 json!(300_000),
-                "I changed the automatic pause from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
+                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");

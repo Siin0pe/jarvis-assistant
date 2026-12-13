@@ -1,5 +1,6 @@
-//! [`ListenTimeouts`]: how long Jarvis listens without the wake word, and
-//! how long a conversation lasts without an exchange (§6.1, EF-28).
+//! [`ListenTimeouts`]: how long Jarvis listens without the wake word, how
+//! long he stays awake without an exchange, and how long a conversation
+//! lasts without one (§6.1, EF-28, ADR-0083).
 
 use std::time::Duration;
 
@@ -15,10 +16,17 @@ pub struct ListenTimeouts {
     /// After Jarvis spoke (`tts.ended`), how long it listens without the
     /// wake word (`followUpMs`, 20 s).
     pub follow_up: Duration,
-    /// Without an exchange, a request or an answer, an active conversation
-    /// pauses by itself (`autoPauseMs`, 1 min, EF-28).
+    /// Without an exchange, a request or an answer, Jarvis goes back to
+    /// rest, the conversation kept (`autoPauseMs`, 1 min, EF-28).
     pub auto_pause: Duration,
+    /// Without an exchange, the conversation closes as `listen.stop`
+    /// closes it, and the next wake opens a new one ([`SESSION_END`]).
+    pub session_end: Duration,
 }
+
+/// How long a conversation lasts without an exchange: 5 min (ADR-0083,
+/// `docs/rules/numbers.md`). Not a setting of the screen.
+pub const SESSION_END: Duration = Duration::from_mins(5);
 
 impl From<&CoreSettings> for ListenTimeouts {
     fn from(settings: &CoreSettings) -> Self {
@@ -26,12 +34,13 @@ impl From<&CoreSettings> for ListenTimeouts {
             idle: Duration::from_millis(settings.idle_timeout_ms.into()),
             follow_up: Duration::from_millis(settings.follow_up_ms.into()),
             auto_pause: Duration::from_millis(settings.auto_pause_ms.into()),
+            session_end: SESSION_END,
         }
     }
 }
 
 impl Default for ListenTimeouts {
-    /// The settings' defaults: 8 s, 20 s and 1 min.
+    /// The settings' defaults: 8 s, 20 s, 1 min and 5 min.
     fn default() -> Self {
         Self::from(&CoreSettings::default())
     }
@@ -49,6 +58,7 @@ mod tests {
                 idle: Duration::from_secs(8),
                 follow_up: Duration::from_secs(20),
                 auto_pause: Duration::from_secs(60),
+                session_end: Duration::from_secs(300),
             }
         );
     }
@@ -65,5 +75,6 @@ mod tests {
         assert_eq!(timeouts.idle, Duration::from_millis(1));
         assert_eq!(timeouts.follow_up, Duration::from_millis(2));
         assert_eq!(timeouts.auto_pause, Duration::from_millis(3));
+        assert_eq!(timeouts.session_end, SESSION_END);
     }
 }

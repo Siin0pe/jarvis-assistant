@@ -3,9 +3,12 @@
 //! changes state by itself, it is told each new state through
 //! [`VoiceLink::set_listen_state`].
 //!
-//! The session is not here: the orchestrator keeps it on a pause and closes
-//! it on a stop, so this module depends on the bus and the voice port only.
+//! The session is not here: the orchestrator keeps it at rest and in a
+//! pause, and closes it on a stop and at the conversation's end
+//! ([`ListenController::session_ended`]), so this module depends on the bus
+//! and the voice port only.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
 use jarvis_protocol::{Event, ListenState, VoiceLink, WakeSource};
@@ -19,7 +22,7 @@ mod timers;
 mod transition;
 
 use schedule::{Deadline, Timers};
-pub use timeouts::ListenTimeouts;
+pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
@@ -31,23 +34,26 @@ use transition::{Request, next};
 /// pause at rest) publishes no state and sends nothing; a wake is still
 /// published, as `listen.woke`.
 ///
-/// Out of a conversation (`Idle`) and in a pause, only the wake word and the
-/// shortcut count (EF-25). In a conversation (`Active`), Jarvis hears a
-/// request without the wake word only inside a listening window (§6.1):
-/// [`ListenTimeouts::idle`] after a wake, and
-/// [`ListenTimeouts::follow_up`] after Jarvis spoke. Outside of them the
-/// conversation stays open, but « Jarvis » must be said again. After
-/// 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without it, an
-/// answer opens no window: a television that talks in each window would
-/// start a turn in each, and Jarvis would answer it without end. Each wake
-/// starts the count again. Without an
-/// exchange for [`ListenTimeouts::auto_pause`], the conversation pauses
-/// (EF-28); never while a turn runs or Jarvis speaks. Only what addresses
-/// Jarvis counts as an exchange: a request accepted (its turn), an answer,
-/// a card answered. Speech alone holds neither the pause nor the window: a
-/// television or another voice in the room talks without end, and would keep a
-/// conversation from ever pausing. A barge-in still cuts an
-/// answer being spoken, whatever the state (EF-05).
+/// At rest (`Idle`) and in a pause, only the wake word and the shortcut
+/// count (EF-25). Awake (`Active`), Jarvis hears a request without the wake
+/// word inside a listening window (§6.1): [`ListenTimeouts::idle`] after a
+/// wake, and [`ListenTimeouts::follow_up`] after Jarvis spoke. When the
+/// window ends, Jarvis goes back to rest without a word, the conversation
+/// kept. After 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without
+/// it, an answer opens no window and Jarvis goes back to rest: a television
+/// that talks in each window would start a turn in each, and Jarvis would
+/// answer it without end. Each wake starts the count again. Without an
+/// exchange for [`ListenTimeouts::auto_pause`], Jarvis goes back to rest
+/// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
+/// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
+/// neither while a turn runs or Jarvis speaks. Only a pause asked for
+/// (« pause », `listen.pause`) leads to `Paused`, which keeps the
+/// conversation for as long as it lasts. Only what addresses Jarvis counts
+/// as an exchange: a request accepted (its turn), an answer, a card
+/// answered. Speech alone holds neither the rest nor the window: a
+/// television or another voice in the room talks without end, and would
+/// keep a conversation awake for ever. A barge-in still cuts an answer
+/// being spoken, whatever the state (EF-05).
 ///
 /// The timers run on tokio's clock, each in a task that holds the
 /// controller weakly and no lock while it waits; replacing or clearing a
@@ -72,14 +78,21 @@ pub struct ListenController {
     /// Held from reading the state to recording the new one: two requests
     /// at once reach the voice in order, each from the state the other left.
     /// Telling the voice is a short call (it sets a flag of the listening
-    /// thread). The automatic pause takes it too, from checking its timer to
-    /// applying the pause, and so does every rearm an exchange causes:
-    /// an exchange and the pause are applied one at a time, never
-    /// with a window armed between the pause's check and its `timers.clear`.
+    /// thread). Each timer takes it too, from checking its token to
+    /// applying its change, and so does every rearm an exchange causes: an
+    /// exchange and an expiry are applied one at a time, never with a
+    /// window armed between the expiry's check and its `timers.clear`.
     order: tokio::sync::Mutex<()>,
-    /// The listening window and the automatic pause. Never held with
-    /// `state`, nor across a wait.
+    /// The listening window, the return to rest and the conversation's end.
+    /// Never held with `state`, nor across a wait.
     timers: Mutex<Timers>,
+    /// Told when the conversation's end came: the orchestrator waits on it
+    /// to close the session ([`session_ended`](Self::session_ended)).
+    session_ended: tokio::sync::Notify,
+    /// The conversation's end came and its session is still to close: set
+    /// by its timer under `order`, taken by the orchestrator. A wake, an
+    /// exchange or a turn before it is taken clears it.
+    session_due: AtomicBool,
     /// The controller itself, for the timers' tasks.
     me: Weak<Self>,
 }
@@ -105,12 +118,14 @@ impl ListenController {
             state: Mutex::new(ListenState::Idle),
             order: tokio::sync::Mutex::new(()),
             timers: Mutex::new(Timers::default()),
+            session_ended: tokio::sync::Notify::new(),
+            session_due: AtomicBool::new(false),
             me: me.clone(),
         })
     }
 
-    /// New timers (`settings.update`), for the next window or
-    /// pause armed: one already running keeps its end.
+    /// New timers (`settings.update`), for the next one armed: one already
+    /// running keeps its end.
     pub fn set_timeouts(&self, timeouts: ListenTimeouts) {
         *self.timeouts.lock() = timeouts;
     }
@@ -121,16 +136,17 @@ impl ListenController {
         *self.state.lock()
     }
 
-    /// Whether Jarvis hears a request without the wake word now: in a
-    /// conversation (`Active`), inside a listening window. At rest and in a
-    /// pause, a transcript is another voice in the room (EF-25).
+    /// Whether Jarvis hears a request without the wake word now: awake
+    /// (`Active`), inside a listening window. At rest and in a pause, a
+    /// transcript is another voice in the room (EF-25).
     #[must_use]
     pub fn hears_requests(&self) -> bool {
         self.state() == ListenState::Active && self.timers.lock().window.is_some()
     }
 
-    /// Wakes Jarvis (EF-01): opens a conversation from `Idle`, resumes the
-    /// paused one (EF-26), and opens a listening window of
+    /// Wakes Jarvis (EF-01): from `Idle`, goes on with the conversation
+    /// kept at rest or opens one, resumes the paused one (EF-26), and opens
+    /// a listening window of
     /// [`ListenTimeouts::idle`] for the first word, even when already
     /// active. The utterance that carried the wake word is heard however
     /// late its transcript comes: its speech started before the wake word
@@ -154,8 +170,9 @@ impl ListenController {
         state
     }
 
-    /// Stops listening and keeps the conversation (EF-26); at rest, nothing
-    /// changes. Returns the new state.
+    /// Stops listening and keeps the conversation (EF-26), for as long as
+    /// the pause lasts: only the user asks for it (« pause »,
+    /// `listen.pause`). At rest, nothing changes. Returns the new state.
     pub async fn pause(&self) -> ListenState {
         self.apply(Request::Pause).await
     }
@@ -166,15 +183,32 @@ impl ListenController {
         self.apply(Request::Stop).await
     }
 
+    /// Returns once a conversation's end came: [`ListenTimeouts::session_end`]
+    /// without an exchange. Listening is stopped already; the caller closes
+    /// the session if [`take_session_due`](Self::take_session_due) says it
+    /// is still due. An end that came while nobody waited is kept for the
+    /// next call. Cancel safe.
+    pub async fn session_ended(&self) {
+        self.session_ended.notified().await;
+    }
+
+    /// Whether the conversation's end is still due, and from now on no
+    /// longer: a wake, an exchange or a turn since the end came keeps the
+    /// conversation.
+    #[must_use]
+    pub fn take_session_due(&self) -> bool {
+        self.session_due.swap(false, Ordering::AcqRel)
+    }
+
     /// The voice heard speech start (`voice.speech_start`). Inside a
     /// window, the utterance will be heard whenever its transcript comes,
-    /// unless the automatic pause came meanwhile. Outside, it is someone
-    /// else.
+    /// and the window's end waits for it, unless the return to rest came
+    /// meanwhile. Outside, it is someone else.
     ///
     /// Speech is not an exchange (EF-28): it may be anyone's, and a voice
-    /// that talks without end (a television) kept the conversation from
-    /// ever pausing. The pause counts from the last exchange, and
-    /// a request heard holds it through its turn.
+    /// that talks without end (a television) would keep the conversation
+    /// awake for ever. The return to rest counts from the last exchange,
+    /// and a request heard holds it through its turn.
     pub fn on_speech_start(&self) {
         let active = self.state() == ListenState::Active;
         let mut timers = self.timers.lock();
@@ -188,7 +222,7 @@ impl ListenController {
     /// A request heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were
     /// heard without the wake word, the window closes at once, so a voice
     /// that talks over the answer is not heard either, and the answer opens
-    /// none.
+    /// none: Jarvis goes back to rest.
     pub fn hears_final(&self) -> bool {
         let active = self.state() == ListenState::Active;
         let mut timers = self.timers.lock();
@@ -205,23 +239,21 @@ impl ListenController {
     }
 
     /// An exchange that is not a turn happened now (a card answered by
-    /// voice, an answer said again): in a conversation, the minute (EF-28)
-    /// starts again.
+    /// voice, an answer said again): awake, the minute (EF-28) starts
+    /// again, and out of a pause the conversation's end too.
     pub async fn on_activity(&self) {
         let _order = self.order.lock().await;
-        if self.state() == ListenState::Active {
-            let mut timers = self.timers.lock();
-            self.arm_auto_pause(&mut timers);
-        }
+        let mut timers = self.timers.lock();
+        self.arm_exchange(&mut timers);
     }
 
-    /// A turn started (a request, an exchange): the automatic pause waits
-    /// for its end, however long its tools take.
+    /// A turn started (a request, an exchange): the return to rest and the
+    /// conversation's end wait for its end, however long its tools take.
     pub async fn on_turn_started(&self) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.turn_running = true;
-        timers.auto_pause = None;
+        self.hold(&mut timers);
     }
 
     /// The turn ended: its answer is an exchange, and in a conversation a
@@ -231,16 +263,24 @@ impl ListenController {
     pub async fn on_turn_ended(&self) {
         let _order = self.order.lock().await;
         self.timers.lock().turn_running = false;
-        self.answered_in_order();
+        self.answered_in_order().await;
     }
 
-    /// Jarvis started speaking (`tts.started`): the automatic pause waits
-    /// for the end of the speech.
+    /// Jarvis started speaking (`tts.started`): the return to rest and the
+    /// conversation's end wait for the end of the speech.
     pub async fn on_tts_started(&self) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.speaking = true;
+        self.hold(&mut timers);
+    }
+
+    /// A turn or Jarvis's speech started: the timers that wait for its end
+    /// are cleared, and a conversation's end not yet applied is dropped.
+    fn hold(&self, timers: &mut Timers) {
         timers.auto_pause = None;
+        timers.session_end = None;
+        self.session_due.store(false, Ordering::Release);
     }
 
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
@@ -249,39 +289,56 @@ impl ListenController {
     pub async fn on_answer_spoken(&self) {
         let _order = self.order.lock().await;
         self.timers.lock().speaking = false;
-        self.answered_in_order();
+        self.answered_in_order().await;
     }
 
     /// An answer came (a turn's, or a command's confirmation), an exchange:
-    /// in a conversation, the minute (EF-28) starts again and the follow-up
-    /// window opens, unless 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) were heard
-    /// without the wake word since the last wake.
+    /// out of a pause, the conversation's end counts again; awake, the
+    /// minute (EF-28) starts again and the follow-up window opens, unless
+    /// 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without the wake
+    /// word since the last wake: then Jarvis goes back to rest, once no
+    /// turn runs and he no longer speaks.
     pub(crate) async fn answered(&self) {
         let _order = self.order.lock().await;
-        self.answered_in_order();
+        self.answered_in_order().await;
     }
 
     /// [`answered`](Self::answered), with `order` held by the caller.
-    fn answered_in_order(&self) {
-        if self.state() == ListenState::Active {
+    async fn answered_in_order(&self) {
+        let rest = {
             let mut timers = self.timers.lock();
-            self.arm_auto_pause(&mut timers);
-            if timers.follows_up() {
-                self.arm(
-                    &mut timers,
-                    Deadline::Window,
-                    self.timeouts.lock().follow_up,
-                );
+            self.arm_exchange(&mut timers);
+            if self.state() != ListenState::Active {
+                return;
             }
+            if timers.follows_up() {
+                let follow_up = self.timeouts.lock().follow_up;
+                self.arm(&mut timers, Deadline::Window, follow_up);
+                false
+            } else {
+                !timers.busy()
+            }
+        };
+        if rest {
+            self.apply_in_order(Request::Rest).await;
         }
     }
 
-    /// Closes the listening window (« merci », « c'est bon »): the
-    /// conversation stays open, and the next request needs « Jarvis ».
-    pub fn close_window(&self) {
-        let mut timers = self.timers.lock();
-        timers.window = None;
-        timers.utterance_in_window = false;
+    /// Closes the listening window (« merci », « c'est bon »): Jarvis goes
+    /// back to rest, the conversation kept, and the next request needs
+    /// « Jarvis ». A turn still running or an answer being spoken keeps him
+    /// awake until its end, which opens a window again.
+    pub async fn close_window(&self) {
+        let _order = self.order.lock().await;
+        let rest = {
+            let mut timers = self.timers.lock();
+            timers.window = None;
+            timers.utterance_in_window = false;
+            !timers.busy()
+        };
+        if rest {
+            self.apply_in_order(Request::Rest).await;
+        }
     }
 
     /// Tells the voice the new state, then records and publishes it.
@@ -306,10 +363,21 @@ impl ListenController {
         let mut timers = self.timers.lock();
         if after != ListenState::Active {
             timers.clear();
-        } else if request == Request::Wake {
-            timers.heard_since_wake = 0;
-            self.arm(&mut timers, Deadline::Window, self.timeouts.lock().idle);
-            self.arm_auto_pause(&mut timers);
+        }
+        match (request, after) {
+            // A pause keeps the conversation for as long as it lasts.
+            (Request::Pause, ListenState::Paused) => {
+                timers.session_end = None;
+                self.session_due.store(false, Ordering::Release);
+            }
+            (Request::Stop, _) => timers.session_end = None,
+            (Request::Wake, _) => {
+                timers.heard_since_wake = 0;
+                let idle = self.timeouts.lock().idle;
+                self.arm(&mut timers, Deadline::Window, idle);
+                self.arm_exchange(&mut timers);
+            }
+            _ => {}
         }
         after
     }

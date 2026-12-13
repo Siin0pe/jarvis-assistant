@@ -1,5 +1,5 @@
-//! An exchange and the automatic pause are applied one at a time
-//! (the listening timers), on tokio's paused clock.
+//! An exchange and the return to rest are applied one at a time (the
+//! listening timers), on tokio's paused clock.
 
 #[path = "support/time.rs"]
 mod time;
@@ -15,17 +15,17 @@ use jarvis_protocol::{
 use time::after;
 use tokio::sync::{Notify, mpsc, watch};
 
-/// The mock voice, whose `set_listen_state(Paused)` holds until the test
-/// opens it: the test can then act while the automatic pause is applied.
+/// The mock voice, whose `set_listen_state(Idle)` holds until the test
+/// opens it: the test can then act while the return to rest is applied.
 #[derive(Default)]
-struct HeldPauseVoice {
+struct HeldRestVoice {
     inner: MockVoiceLink,
     told: Notify,
     release: Notify,
 }
 
 #[async_trait::async_trait]
-impl VoiceLink for HeldPauseVoice {
+impl VoiceLink for HeldRestVoice {
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
         self.inner.speak(text, turn_id, lang).await
     }
@@ -40,7 +40,7 @@ impl VoiceLink for HeldPauseVoice {
     }
     async fn set_listen_state(&self, state: ListenState) {
         self.inner.set_listen_state(state).await;
-        if state == ListenState::Paused {
+        if state == ListenState::Idle {
             self.told.notify_one();
             self.release.notified().await;
         }
@@ -68,24 +68,24 @@ impl VoiceLink for HeldPauseVoice {
     }
 }
 
-/// An exchange that comes while the automatic pause is being
+/// An exchange that comes while the return to rest is being
 /// applied waits for it, instead of arming a follow-up window that the
-/// pause's own `timers.clear` then drops.
+/// rest's own `timers.clear` then drops.
 #[tokio::test(start_paused = true)]
-async fn an_exchange_while_the_pause_is_applied_waits_for_it() {
-    let voice = Arc::new(HeldPauseVoice::default());
+async fn an_exchange_while_the_rest_is_applied_waits_for_it() {
+    let voice = Arc::new(HeldRestVoice::default());
     let bus = EventBus::new();
     let listen = ListenController::new(voice.clone(), bus, ListenTimeouts::default());
     assert_eq!(listen.wake(WakeSource::WakeWord).await, ListenState::Active);
     after(59_999).await;
-    // The pause falls due, takes `order` and holds the voice inside it.
+    // The rest falls due, takes `order` and holds the voice inside it.
     after(2).await;
     voice.told.notified().await;
     assert_eq!(listen.state(), ListenState::Active, "still applying");
     assert!(!listen.hears_requests(), "the window long closed");
 
-    // An exchange arrives here: it must wait for the pause, never arm a
-    // window that the pause then clears.
+    // An exchange arrives here: it must wait for the rest, never arm a
+    // window that the rest then clears.
     let exchange = tokio::spawn({
         let listen = Arc::clone(&listen);
         async move { listen.on_answer_spoken().await }
@@ -93,12 +93,12 @@ async fn an_exchange_while_the_pause_is_applied_waits_for_it() {
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }
-    assert!(!exchange.is_finished(), "the exchange waited for the pause");
-    assert!(!listen.hears_requests(), "no window armed under the pause");
+    assert!(!exchange.is_finished(), "the exchange waited for the rest");
+    assert!(!listen.hears_requests(), "no window armed under the rest");
 
     voice.release.notify_one();
     exchange.await.unwrap();
-    assert_eq!(listen.state(), ListenState::Paused);
-    assert_eq!(voice.inner.listen_state(), ListenState::Paused);
+    assert_eq!(listen.state(), ListenState::Idle);
+    assert_eq!(voice.inner.listen_state(), ListenState::Idle);
     assert!(!listen.hears_requests());
 }
