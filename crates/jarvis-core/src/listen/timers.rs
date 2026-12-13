@@ -10,7 +10,7 @@ use jarvis_protocol::ListenState;
 use tokio_util::sync::CancellationToken;
 
 use super::ListenController;
-use super::schedule::{Deadline, Timers};
+use super::schedule::{Deadline, TRANSCRIPT_WAIT, Timers};
 use super::transition::Request;
 
 impl ListenController {
@@ -35,8 +35,12 @@ impl ListenController {
     }
 
     /// Arms `deadline` to fire `after` from now, replacing (and so
-    /// cancelling) the one in place.
+    /// cancelling) the one in place. A window armed ends the wait for a
+    /// transcript: the window hears it.
     pub(super) fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
+        if deadline == Deadline::Window {
+            timers.transcript = None;
+        }
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let me = Weak::clone(&self.me);
@@ -75,17 +79,36 @@ impl ListenController {
             match deadline {
                 Deadline::Window => {
                     timers.window = None;
-                    tracing::debug!("listening window closed");
-                    // A turn or Jarvis's speech decides at its end; an
-                    // utterance started in the window is heard first.
-                    !timers.busy() && !timers.utterance_in_window
+                    if timers.busy() {
+                        // A turn or Jarvis's speech decides at its end.
+                        tracing::info!("listening window ended, a turn or speech decides");
+                        false
+                    } else if timers.utterance_in_window {
+                        // An utterance started in the window is heard
+                        // first, or ends in rest without a transcript.
+                        tracing::info!("listening window ended, awaiting the utterance under way");
+                        self.arm(&mut timers, Deadline::Transcript, TRANSCRIPT_WAIT);
+                        false
+                    } else {
+                        tracing::info!("listening window ended");
+                        true
+                    }
+                }
+                Deadline::Transcript => {
+                    timers.transcript = None;
+                    timers.utterance_in_window = false;
+                    let rest = !timers.busy() && timers.window.is_none();
+                    if rest {
+                        tracing::info!("utterance under way gave no transcript, back to rest");
+                    }
+                    rest
                 }
                 Deadline::AutoPause => {
-                    tracing::debug!("no exchange, back to rest");
+                    tracing::info!("no exchange, back to rest");
                     true
                 }
                 Deadline::SessionEnd => {
-                    tracing::debug!("no exchange, conversation ended");
+                    tracing::info!("no exchange, conversation ended");
                     timers.session_end = None;
                     self.session_due.store(true, Ordering::Release);
                     false

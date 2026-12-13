@@ -24,7 +24,7 @@ async fn a_new_state_is_published_and_sent_to_the_voice() {
     let (listen, voice, mut events) = controller();
     assert_eq!(listen.state(), Idle);
     for (state, request) in [
-        (Active, Request::Wake),
+        (Active, Request::Wake(WakeSource::Shortcut)),
         (Paused, Request::Pause),
         (Idle, Request::Stop),
     ] {

@@ -2,6 +2,8 @@
 //! return to rest without an exchange and the end of the conversation,
 //! armed and expired by the controller.
 
+use std::time::Duration;
+
 use tokio_util::sync::DropGuard;
 
 /// The armed timers. All but `session_end` are `Active` only: leaving it
@@ -17,6 +19,10 @@ pub(super) struct Timers {
     /// at rest, cleared by a pause, which keeps the conversation, and by a
     /// stop.
     pub(super) session_end: Option<DropGuard>,
+    /// Armed when a window ends during an utterance that started inside it:
+    /// takes Jarvis back to rest if that utterance gives no transcript
+    /// within [`TRANSCRIPT_WAIT`]. A window armed again clears it.
+    pub(super) transcript: Option<DropGuard>,
     /// The utterance under way started inside a window: its transcript is
     /// heard even if the window closed while it was said. Utterances come
     /// one at a time, so the next start replaces it.
@@ -40,12 +46,22 @@ pub(super) struct Timers {
 /// most, then Jarvis goes back to rest.
 pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
 
+/// How long the end of a window waits for the transcript of an utterance
+/// started inside it: 22 s, the longest utterance the recognizer takes
+/// (20 s, Nemotron's `max_utterance`), its end silence and the short
+/// answer's second reading (800 ms + 250 ms), rounded up
+/// (`docs/rules/numbers.md`). An utterance the voice drops (a cough, a
+/// breath, Jarvis's echo) sends no event: without this end, Jarvis would
+/// stay awake with no window.
+pub(super) const TRANSCRIPT_WAIT: Duration = Duration::from_secs(22);
+
 impl Timers {
     pub(super) fn slot(&mut self, deadline: Deadline) -> &mut Option<DropGuard> {
         match deadline {
             Deadline::Window => &mut self.window,
             Deadline::AutoPause => &mut self.auto_pause,
             Deadline::SessionEnd => &mut self.session_end,
+            Deadline::Transcript => &mut self.transcript,
         }
     }
 
@@ -62,11 +78,12 @@ impl Timers {
         self.turn_running || self.speaking
     }
 
-    /// Clears the window, the return to rest and the requests counted
-    /// since the wake; what runs (a turn, the speech) and the
-    /// conversation's end stay.
+    /// Clears the window, the wait for a transcript, the return to rest
+    /// and the requests counted since the wake; what runs (a turn, the
+    /// speech) and the conversation's end stay.
     pub(super) fn clear(&mut self) {
         self.window = None;
+        self.transcript = None;
         self.auto_pause = None;
         self.utterance_in_window = false;
         self.heard_since_wake = 0;
@@ -82,6 +99,8 @@ pub(super) enum Deadline {
     AutoPause,
     /// The conversation without an exchange for longer, closed.
     SessionEnd,
+    /// The transcript of an utterance started in a window that ended.
+    Transcript,
 }
 
 #[cfg(test)]
@@ -104,6 +123,10 @@ mod tests {
         *timers.slot(Deadline::SessionEnd) = Some(CancellationToken::new().drop_guard());
         assert!(timers.session_end.is_some());
         assert!(timers.auto_pause.is_some() && timers.window.is_some());
+
+        *timers.slot(Deadline::Transcript) = Some(CancellationToken::new().drop_guard());
+        assert!(timers.transcript.is_some());
+        assert!(timers.session_end.is_some() && timers.window.is_some());
     }
 
     #[test]
@@ -135,6 +158,7 @@ mod tests {
             window: Some(CancellationToken::new().drop_guard()),
             auto_pause: Some(CancellationToken::new().drop_guard()),
             session_end: Some(CancellationToken::new().drop_guard()),
+            transcript: Some(CancellationToken::new().drop_guard()),
             utterance_in_window: true,
             turn_running: true,
             speaking: true,
@@ -142,6 +166,7 @@ mod tests {
         };
         timers.clear();
         assert!(timers.window.is_none());
+        assert!(timers.transcript.is_none());
         assert!(timers.auto_pause.is_none());
         assert!(!timers.utterance_in_window);
         assert_eq!(timers.heard_since_wake, 0);

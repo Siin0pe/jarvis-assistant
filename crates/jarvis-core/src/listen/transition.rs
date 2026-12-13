@@ -2,12 +2,13 @@
 //! return to rest, a pause or a stop leads to, from each state. A pure
 //! rule, tested alone.
 
-use jarvis_protocol::ListenState;
+use jarvis_protocol::{ListenState, WakeSource};
 
 /// A request to change the listening state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Request {
-    Wake,
+    /// The wake word or the shortcut, as the log names it.
+    Wake(WakeSource),
     /// A window ended, or nothing addressed Jarvis for a while: back to
     /// waiting for his name, the conversation kept.
     Rest,
@@ -22,7 +23,7 @@ pub(super) enum Request {
 /// there is nothing to pause; a stop ends it.
 pub(super) fn next(state: ListenState, request: Request) -> ListenState {
     match (state, request) {
-        (_, Request::Wake) => ListenState::Active,
+        (_, Request::Wake(_)) => ListenState::Active,
         (ListenState::Idle, Request::Pause)
         | (ListenState::Idle | ListenState::Active, Request::Rest)
         | (_, Request::Stop) => ListenState::Idle,
@@ -37,23 +38,26 @@ mod tests {
 
     use ListenState::{Active, Idle, Paused};
 
+    const WAKE: Request = Request::Wake(WakeSource::WakeWord);
+
     #[test]
     fn every_transition() {
         for (state, request, after) in [
-            (Idle, Request::Wake, Active),
+            (Idle, WAKE, Active),
             (Idle, Request::Rest, Idle),
             (Idle, Request::Pause, Idle),
             (Idle, Request::Stop, Idle),
-            (Active, Request::Wake, Active),
+            (Active, WAKE, Active),
             (Active, Request::Rest, Idle),
             (Active, Request::Pause, Paused),
             (Active, Request::Stop, Idle),
-            (Paused, Request::Wake, Active),
+            (Paused, WAKE, Active),
             (Paused, Request::Rest, Paused),
             (Paused, Request::Pause, Paused),
             (Paused, Request::Stop, Idle),
         ] {
             assert_eq!(next(state, request), after, "{state:?} + {request:?}");
         }
+        assert_eq!(next(Idle, Request::Wake(WakeSource::Shortcut)), Active);
     }
 }
