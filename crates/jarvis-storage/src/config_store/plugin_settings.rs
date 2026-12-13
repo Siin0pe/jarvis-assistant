@@ -1,0 +1,136 @@
+//! The plugins' own settings: the plain values under
+//! `[pluginSettings."<plugin id>"]` of `config.toml`, the secrets in the
+//! system credential store under `<plugin id>/<key>`, never in the file.
+
+use std::collections::BTreeMap;
+
+use jarvis_protocol::{
+    PluginId, RecordedSettings, SecretValues, SettingDecl, SettingKind, SettingValue, StoreError,
+};
+use toml_edit::Item;
+
+use super::{ConfigStore, table_in};
+use crate::config::Config;
+use crate::secrets::Secrets;
+
+/// The table of `config.toml` that holds the plugins' plain values.
+const TABLE: &str = "pluginSettings";
+
+/// The name of `key`'s secret in the credential store.
+fn secret_name(plugin_id: &PluginId, key: &str) -> String {
+    format!("{}/{key}", plugin_id.as_str())
+}
+
+/// The credential store, or why a secret cannot be kept.
+fn store(config: &ConfigStore, error: fn(String) -> StoreError) -> Result<&Secrets, StoreError> {
+    config
+        .secrets
+        .as_ref()
+        .ok_or_else(|| error("the system has no credential store for the secrets".to_owned()))
+}
+
+/// The values recorded for `decls`; see [`jarvis_protocol::PluginStore::settings`].
+pub(super) fn read(
+    config: &ConfigStore,
+    plugin_id: &PluginId,
+    decls: &[SettingDecl],
+    secrets: SecretValues,
+) -> Result<RecordedSettings, StoreError> {
+    let file = Config::load(&config.path).map_err(|err| StoreError::Read(err.to_string()))?;
+    let plain = file.plugin_settings.get(plugin_id);
+    let mut recorded = RecordedSettings::default();
+    for decl in decls {
+        if decl.kind == SettingKind::Secret {
+            let name = secret_name(plugin_id, &decl.key);
+            let value = store(config, StoreError::Read)?
+                .get(&name)
+                .map_err(|err| StoreError::Read(err.to_string()))?;
+            let Some(value) = value else { continue };
+            recorded.secrets_set.push(decl.key.clone());
+            if secrets == SecretValues::Read {
+                recorded
+                    .values
+                    .insert(decl.key.clone(), SettingValue::Text(value));
+            }
+            continue;
+        }
+        let Some(value) = plain.and_then(|values| values.get(&decl.key)) else {
+            continue;
+        };
+        if !value.fits(decl) {
+            return Err(StoreError::Read(format!(
+                "{}: the value of {:?} for {plugin_id} does not fit its setting",
+                config.path.display(),
+                decl.key
+            )));
+        }
+        recorded.values.insert(decl.key.clone(), value.clone());
+    }
+    Ok(recorded)
+}
+
+/// Records `values`; see [`jarvis_protocol::PluginStore::save_settings`].
+/// The file first, then the credential store.
+pub(super) fn save(
+    config: &ConfigStore,
+    plugin_id: &PluginId,
+    decls: &[SettingDecl],
+    values: &BTreeMap<String, Option<SettingValue>>,
+) -> Result<(), StoreError> {
+    let is_secret = |key: &str| {
+        decls
+            .iter()
+            .any(|decl| decl.key == key && decl.kind == SettingKind::Secret)
+    };
+    let (secrets, plain): (Vec<_>, Vec<_>) = values.iter().partition(|(key, _)| is_secret(key));
+    if !plain.is_empty() {
+        config.record(|document, _| {
+            let Some(table) = table_in(document.as_item_mut(), TABLE)
+                .and_then(|all| table_in(all, plugin_id.as_str()))
+                .and_then(Item::as_table_like_mut)
+            else {
+                return;
+            };
+            for (key, value) in &plain {
+                match value {
+                    Some(value) => {
+                        table.insert(key, toml_edit::value(toml_value(value)));
+                    }
+                    None => {
+                        table.remove(key);
+                    }
+                }
+            }
+        })?;
+    }
+    if secrets.is_empty() {
+        return Ok(());
+    }
+    let store = store(config, StoreError::Write)?;
+    for (key, value) in secrets {
+        let name = secret_name(plugin_id, key);
+        let done = match value {
+            Some(SettingValue::Text(text)) => store.set(&name, text),
+            Some(_) => {
+                return Err(StoreError::Write(format!(
+                    "the secret {key:?} takes a text"
+                )));
+            }
+            None => store.delete(&name).map(|_existed| ()),
+        };
+        done.map_err(|err| StoreError::Write(err.to_string()))?;
+    }
+    Ok(())
+}
+
+/// `value` as `config.toml` holds it.
+fn toml_value(value: &SettingValue) -> toml_edit::Value {
+    match value {
+        SettingValue::Bool(on) => (*on).into(),
+        SettingValue::Number(number) => (*number).into(),
+        SettingValue::Text(text) => text.as_str().into(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

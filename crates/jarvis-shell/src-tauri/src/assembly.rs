@@ -29,7 +29,7 @@ use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, GpuProbe, ModelServer, ModelStore,
     PluginStore, ProfileStore, SettingsStore, Updater, VoiceLink,
 };
-use jarvis_storage::{Config, ConfigStore, DataDir};
+use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
@@ -199,7 +199,16 @@ impl Jarvis {
         let bus = EventBus::with_theme(theme);
         // One store for every record in `config.toml`: they are made one at
         // a time.
-        let store = Arc::new(ConfigStore::new(&config_file));
+        // The plugins' secrets go to the system credential store; without
+        // one, a plugin's secret setting is refused, never kept in a file.
+        let store = match Secrets::system() {
+            Ok(secrets) => ConfigStore::new(&config_file).with_secrets(secrets),
+            Err(err) => {
+                tracing::warn!(error = %err, "no credential store: the plugins' secrets cannot be kept");
+                ConfigStore::new(&config_file)
+            }
+        };
+        let store = Arc::new(store);
         let permissions = permission_gate(data, &exe_dir()?, plugins, &bus, settings.language)?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,

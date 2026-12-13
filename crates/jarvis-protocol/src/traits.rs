@@ -25,7 +25,8 @@ use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceM
 mod stores;
 
 pub use stores::{
-    PermissionStore, PluginStore, ProfileStore, SessionStore, SettingsStore, StoreError,
+    PermissionStore, PluginStore, ProfileStore, RecordedSettings, SecretValues, SessionStore,
+    SettingsStore, StoreError,
 };
 
 /// Everything the engine needs to run one turn.

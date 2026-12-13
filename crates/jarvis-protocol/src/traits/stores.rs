@@ -2,8 +2,11 @@
 //! (`config.toml`, `permissions.toml`, `jarvis.db`), implemented by
 //! `jarvis-storage`.
 
+use std::collections::BTreeMap;
+
 use crate::history::{HistoryPage, HistoryQuery, SessionHead};
 use crate::ids::{ModelProfileId, PluginId, SessionId};
+use crate::plugin::{SettingDecl, SettingValue};
 use crate::turn::{Session, Turn};
 
 /// Where the core's `ProfileManager` records each profile switch
@@ -110,9 +113,13 @@ pub trait PermissionStore: Send + Sync {
 
 /// Where the core's `PluginHost` records which plugins the user
 /// turned on or off (`plugin.enable`, `plugin.disable`), so the next start
-/// keeps the choice. Implemented by `jarvis-storage` in `config.toml`.
+/// keeps the choice, and the values of a plugin's `[[settings]]`
+/// (`plugin.configure`). Implemented by `jarvis-storage`: the choices and
+/// the plain values in `config.toml`, the secrets in the system credential
+/// store, never in a file.
 ///
-/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+/// Small, blocking I/O (a file, the credential store): an async caller runs
+/// it on a blocking thread.
 pub trait PluginStore: Send + Sync {
     /// Records whether `plugin_id` is on, keeping the rest of the file.
     ///
@@ -120,6 +127,55 @@ pub trait PluginStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_enabled(&self, plugin_id: &PluginId, enabled: bool) -> Result<(), StoreError>;
+
+    /// The values recorded for the settings `decls` of `plugin_id`, with
+    /// the secrets' values only when `secrets` is [`SecretValues::Read`]:
+    /// a start of the plugin reads them, its settings screen never does.
+    /// A key `decls` does not declare is left out.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the file or the credential store cannot be
+    /// read, or holds a value that does not fit its setting.
+    fn settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        secrets: SecretValues,
+    ) -> Result<RecordedSettings, StoreError>;
+
+    /// Records `values`, already checked against `decls`: a value replaces
+    /// the one recorded, `None` removes it. A secret goes to the credential
+    /// store, every other value to the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file or the credential store refuses
+    /// the change.
+    fn save_settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        values: &BTreeMap<String, Option<SettingValue>>,
+    ) -> Result<(), StoreError>;
+}
+
+/// Whether [`PluginStore::settings`] reads the secrets' values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecretValues {
+    /// Their values, for the plugin's start.
+    Read,
+    /// Only which ones are set, for the settings screen.
+    Skipped,
+}
+
+/// The values [`PluginStore::settings`] read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecordedSettings {
+    /// Each value recorded, by key; a secret's only when it was read.
+    pub values: BTreeMap<String, SettingValue>,
+    /// The keys of the secrets that are set.
+    pub secrets_set: Vec<String>,
 }
 
 /// Where the core's `SessionManager` keeps the conversations
