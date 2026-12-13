@@ -19,6 +19,20 @@ body {
   overflow: hidden;
 }
 
+/* An interface, not a page: its text is not selected, except what the user
+   types. */
+html {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable="false"]) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /*
  * Scroll bars in the theme, not the system's: a thin thumb in the
  * dimmed accent on a transparent track, lit while hovered or dragged.

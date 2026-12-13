@@ -13,6 +13,7 @@
   import type { Clock } from "../clock";
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
+  import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
   import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionChips from "../fullscreen/edges/FunctionChips.svelte";
@@ -188,7 +189,7 @@
     {/if}
     {#if store !== null}
       <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} {draft} />
+      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
     {:else}
       <span></span>
     {/if}

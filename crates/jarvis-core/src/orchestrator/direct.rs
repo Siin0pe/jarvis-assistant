@@ -56,6 +56,12 @@ impl Orchestrator {
             }
         };
         if let Handled::ByTheModel(instruction) = handled {
+            // As a typed request (`turn.submit`): a model that cannot answer
+            // starts no turn, which would only fail.
+            if self.model_ready().is_err() {
+                self.confirm(Confirmation::ModelNotReady, lang);
+                return;
+            }
             self.start_with(
                 UserInput::Voice { text, lang },
                 Some(speech_end_ms),

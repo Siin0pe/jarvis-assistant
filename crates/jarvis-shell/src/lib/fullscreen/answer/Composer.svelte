@@ -3,7 +3,9 @@
   // stays out of the composition until wanted: a small « Écrire » button,
   // or any character typed in the window, opens it with that character.
   // Enter sends `turn.submit`; Escape closes it (and does not reduce the
-  // window). While a turn runs, « Arrêter » sends `turn.interrupt`.
+  // window). While a turn runs, « Arrêter » sends `turn.interrupt`. While
+  // the model cannot answer, the field and its buttons are disabled: the
+  // core would refuse the request.
   import { tick, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { CommandOutcome } from "../../protocol/CommandOutcome";
@@ -15,10 +17,13 @@
   let {
     turn,
     send,
+    ready,
     draft: initialDraft,
   }: {
     turn: TurnView | null;
     send: Send;
+    /** Whether the model can answer a request (`canAnswer`). */
+    ready: boolean;
     /** Opens the field with this text (the demo's typing). */
     draft?: string;
   } = $props();
@@ -54,7 +59,7 @@
   }
 
   function onwindowkey(event: KeyboardEvent): void {
-    if (open || event.defaultPrevented || !isTyping(event)) return;
+    if (open || !ready || event.defaultPrevented || !isTyping(event)) return;
     event.preventDefault();
     void openWith(event.key);
   }
@@ -69,7 +74,7 @@
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const text = draft.trim();
-    if (text === "" || sending) return;
+    if (text === "" || sending || !ready) return;
     const outcome = await run({ type: "turn.submit", text });
     if (outcome !== null) await close();
   }
@@ -107,17 +112,18 @@
         bind:value={draft}
         onkeydown={onfieldkey}
         placeholder={texts.entry.placeholder}
+        disabled={!ready}
         autocomplete="off"
         spellcheck="true"
         aria-invalid={error !== null ? true : undefined}
         aria-describedby={error !== null ? `${id}-error` : undefined}
       />
-      <Button type="submit" size="compact" variant="primary" disabled={sending || draft.trim() === ""}>
+      <Button type="submit" size="compact" variant="primary" disabled={sending || !ready || draft.trim() === ""}>
         {texts.entry.send}
       </Button>
     </form>
   {:else}
-    <button type="button" class="open" bind:this={opener} onclick={() => void openWith("")}>
+    <button type="button" class="open" bind:this={opener} disabled={!ready} onclick={() => void openWith("")}>
       {texts.entry.open}
     </button>
   {/if}
@@ -183,7 +189,16 @@
     cursor: pointer;
   }
 
-  .open:hover {
+  .open:disabled {
+    cursor: default;
+    opacity: var(--opacity-disabled);
+  }
+
+  input:disabled {
+    opacity: var(--opacity-disabled);
+  }
+
+  .open:hover:enabled {
     color: var(--color-text);
   }
 

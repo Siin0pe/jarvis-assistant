@@ -194,7 +194,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
 
 1. The logs start, then Jarvis is assembled.
    A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `permissions.toml` when it exists (the spec's defaults before), `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
-2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready.
+2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready, and a spoken one starts no turn: Jarvis says the model is not ready yet (JAR-348).
 3. The shell also gives the core what it would otherwise read from the system (JAR-61, [ADR-0023](../decisions/ADR-0023-core-without-system-access.md)): the wall clock (`SystemClock`, behind the core's `Clock` port), the system's name for the prompt (`OrchestratorConfig::os`) and its time zone.
    The core reads no file, no clock and no system name.
 4. The global shortcuts are registered (JAR-108, built): Ctrl+Space sends `listen.wake` (EF-01), Ctrl+Shift+P `listen.pause` (EF-26), Ctrl+Shift+S `listen.stop` (EF-27), to the orchestrator's `ListenController` (JAR-106), which publishes the listening state and passes it to the voice, keeps the session on a pause and closes it on a stop (JAR-9).
