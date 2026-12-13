@@ -1,6 +1,6 @@
 // The first-launch journey's texts (ADR-0072): the
 // seven steps' names, a short lead where one is needed, the welcome step's
-// line, the machine step's advice, the ready step's shortcuts and example, and the frame's way
+// line, the machine step's facts and advice, the ready step's shortcuts and example, and the frame's way
 // through. The core sends the list and the current step; these are the words
 // it is shown with.
 
@@ -41,8 +41,16 @@ export const onboardingTexts = {
   /** The machine step, drawn from `OnboardingState.machine`, never guessed. */
   machine: {
     reading: "Lecture de ta machine…",
+    /** A value the driver did not give: shown, never replaced by a zero. */
+    unknown: "Non communiqué",
+    facts: {
+      card: "Carte graphique",
+      memory: "Mémoire vidéo",
+      driver: "Pilote",
+    },
     advice: {
-      noCard: "Pas de carte NVIDIA : les réponses seront plus lentes.",
+      noCard: "Jarvis n'a pas trouvé de carte NVIDIA : choisis ton modèle à l'étape suivante, les réponses seront plus lentes.",
+      memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo de ta carte : choisis ton modèle à l'étape suivante.",
       belowSmallest: "Ta carte est un peu juste : les réponses seront plus lentes.",
       driverTooOld: (minimum: number) =>
         `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
