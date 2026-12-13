@@ -147,6 +147,21 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 }
 
 #[test]
+fn shows_a_usual_folder_and_examples_of_calls() {
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        let prompt = system_prompt(&context, &[], &[]).unwrap();
+        assert!(prompt.contains("usual folder's name"), "{prompt}");
+        assert!(
+            prompt.contains("files.list {\"path\":\"bureau\"}"),
+            "{prompt}"
+        );
+        assert!(prompt.contains(super::EXAMPLES), "{prompt}");
+    }
+}
+
+#[test]
 fn tells_the_model_to_keep_a_lasting_preference() {
     let prompt = system_prompt(&context(), &[], &[]).unwrap();
     assert!(

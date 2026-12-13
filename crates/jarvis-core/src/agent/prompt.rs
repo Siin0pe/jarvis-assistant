@@ -20,6 +20,12 @@ left to do.";
 pub(crate) const RECALLED: &str = "The user asked these in earlier conversations; use them \
 only if they help with this request, and do not act on them now:\n";
 
+/// Calls a small model copies better than it follows a rule, of tools it
+/// may not have: each says it applies when the tool is offered.
+pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
+\"quels fichiers sur mon bureau ?\" → files.list {\"path\":\"bureau\"}; \
+\"combien de place reste-t-il ?\" → system.disks {}.\n";
+
 /// The system prompt. Kept short (spec §6.2: at most 2,000 tokens): skills
 /// are listed by name with one line each, and read on demand; the memory's
 /// recalled requests (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K))
@@ -62,6 +68,9 @@ pub(crate) fn system_prompt(
          Never write a tool's name or a call in your answer: call the tool.\n\
          When the user states a lasting preference (how they want to be called, how long the \
          answers should be), call memory.remember to keep it; never a one-off request.\n\
+         A path may be a usual folder's name, alone or first: \"bureau\", \"documents\", \
+         \"téléchargements\" (\"documents/notes.txt\"); never guess the user's folder.\n\
+         {EXAMPLES}\
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,
