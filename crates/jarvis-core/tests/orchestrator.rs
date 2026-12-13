@@ -141,6 +141,36 @@ async fn tool_calls_are_relayed_and_kept_in_the_turn() {
 }
 
 #[tokio::test]
+async fn the_text_after_a_tool_call_starts_on_a_new_line() {
+    let mut before = text(&["Je cherche."]);
+    before.push(fakes::finished(
+        jarvis_protocol::FinishReason::ToolCalls,
+        vec![jarvis_protocol::RequestedToolCall {
+            id: "m0".to_owned(),
+            name: "files.search".to_owned(),
+            arguments: "{}".to_owned(),
+        }],
+    ));
+    let mut s = setup(
+        vec![Answer::Events(before), says(&["Trouvé."])],
+        FakeTools::new(&[("jarvis.files", "files.search", returns("x.docx"))]),
+        false,
+    );
+    let turn_id = s.orchestrator.submit(ask("cherche")).await;
+    let events = until_ended(&mut s.events, &turn_id).await;
+    let deltas: String = events
+        .iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::TurnDelta { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(deltas, "Je cherche.\nTrouvé.");
+    let turn = s.orchestrator.session().turns.pop().unwrap();
+    assert_eq!(turn.output, "Je cherche.\nTrouvé.");
+}
+
+#[tokio::test]
 async fn ui_show_opens_the_view() {
     let mut s = setup(
         vec![

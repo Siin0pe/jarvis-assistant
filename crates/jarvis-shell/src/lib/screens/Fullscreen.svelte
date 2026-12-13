@@ -13,6 +13,7 @@
   import type { Clock } from "../clock";
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
+  import ExpandAnswer from "../fullscreen/answer/ExpandAnswer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
   import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
@@ -193,8 +194,11 @@
     {:else}
       <span></span>
     {/if}
-    <!-- Keeps the footer's grid column. -->
-    <span></span>
+    {#if store !== null}
+      <ExpandAnswer {turn} />
+    {:else}
+      <span></span>
+    {/if}
   </footer>
 </div>
 

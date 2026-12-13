@@ -129,6 +129,7 @@ impl Relay {
         let mut sentences = SentenceSplitter::new();
         let mut speech = TurnSpeech::default();
         let mut first_token_ms = None;
+        let mut pieces = Pieces::default();
         let mut wait = WaitAnnouncer::new(self.started);
         // The spoken announcement on screen, closed when the answer comes.
         let mut notice = None;
@@ -161,6 +162,7 @@ impl Relay {
             };
             match event {
                 EngineEvent::TextDelta(text) => {
+                    let text = pieces.text(text);
                     wait.text(tokio::time::Instant::now());
                     self.close(&mut notice);
                     let ready = sentences.feed(&text);
@@ -170,8 +172,12 @@ impl Relay {
                     }
                 }
                 EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
-                EngineEvent::ToolUse(call) => self.on_tool_use(&mut wait, call),
+                EngineEvent::ToolUse(call) => {
+                    pieces.acted();
+                    self.on_tool_use(&mut wait, call);
+                }
                 EngineEvent::ToolRefused(call) => {
+                    pieces.acted();
                     // Kept in the turn so the history and a snapshot show it
                     // refused; it never started, so no `tool.call`.
                     log.shared.lock().record_call(&log.turn_id, call);
@@ -382,6 +388,40 @@ impl Relay {
         if speech.spoke {
             self.voice.end_turn(self.log.turn_id.clone()).await;
         }
+    }
+}
+
+/// The answer's text around the turn's actions: a piece written after a
+/// tool call starts on a line of its own, so the text before the call and
+/// the text after it never run together, on screen, in the history or in a
+/// snapshot (all read the deltas).
+#[derive(Debug, Default)]
+struct Pieces {
+    /// Text was written in this turn.
+    written: bool,
+    /// A call came after the last text written.
+    acted: bool,
+}
+
+impl Pieces {
+    /// A call of the turn, requested or refused.
+    fn acted(&mut self) {
+        self.acted = self.written;
+    }
+
+    /// A delta as it goes to the answer: after a call, on a new line.
+    fn text(&mut self, text: String) -> String {
+        if text.is_empty() {
+            return text;
+        }
+        let text = if self.acted && !text.starts_with('\n') {
+            format!("\n{text}")
+        } else {
+            text
+        };
+        self.written = true;
+        self.acted = false;
+        text
     }
 }
 
