@@ -31,6 +31,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         onboarding: None,
         custom_model: None,
         plugins: std::collections::BTreeMap::new(),
+        plugin_settings: std::collections::BTreeMap::new(),
     };
     config.save(path).unwrap();
     config

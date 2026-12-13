@@ -16,6 +16,7 @@ members = [
     "plugins/websearch",
     "plugins/office",
     "plugins/reminders",
+    "plugins/agenda",
     "plugins/study",
     "plugins/writing",
     "plugins/mail",

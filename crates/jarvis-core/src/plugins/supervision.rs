@@ -4,12 +4,13 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, PluginId, PluginState};
+use jarvis_protocol::{EngineError, Event, PluginEngineSpec, PluginId, PluginState, SettingDecl};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::builtin::BuiltinPlugin;
 use super::restarts::{AfterCrash, CALM, PLUGIN_START_LIMIT, Restarts};
+use super::settings;
 use super::state::{Entry, Inner};
 use crate::events::EventBus;
 
@@ -103,9 +104,17 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
     loop {
         let started = tokio::select! {
             () = cancel.cancelled() => return,
-            started = tokio::time::timeout(PLUGIN_START_LIMIT, inner.engine.register(spec.clone())) => started,
+            started = tokio::time::timeout(PLUGIN_START_LIMIT, start(&inner, &plugin.manifest.settings, spec)) => started,
         };
         let reason = match started {
+            Ok(Err(StartError::Settings(reason))) => {
+                tracing::warn!(plugin_id = %id, error = %reason, "plugin settings not read");
+                format!("its settings cannot be read: {reason}")
+            }
+            Ok(Err(StartError::Engine(err))) => {
+                tracing::warn!(plugin_id = %id, error = %err, "plugin did not start");
+                err.to_string()
+            }
             Ok(Ok(())) => {
                 with_restarts(&inner, &id, |restarts| {
                     restarts.started(tokio::time::Instant::now());
@@ -122,10 +131,6 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
                 tracing::warn!(plugin_id = %id, status = %exit.status, "plugin crashed");
                 inner.engine.unregister(&id).await;
                 exit.last_error_line.unwrap_or(exit.status)
-            }
-            Ok(Err(err)) => {
-                tracing::warn!(plugin_id = %id, error = %err, "plugin did not start");
-                err.to_string()
             }
             Err(_elapsed) => {
                 tracing::warn!(plugin_id = %id, limit_s = PLUGIN_START_LIMIT.as_secs(), "plugin start took too long");
@@ -149,6 +154,31 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
             }
         }
     }
+}
+
+/// Why a start failed.
+enum StartError {
+    /// The plugin's settings cannot be read.
+    Settings(String),
+    /// The engine did not register it.
+    Engine(EngineError),
+}
+
+/// Reads the plugin's settings into its servers' environment, then
+/// registers it with the engine.
+async fn start(
+    inner: &Inner,
+    decls: &[SettingDecl],
+    spec: &PluginEngineSpec,
+) -> Result<(), StartError> {
+    let spec = settings::launch_spec(&inner.store, decls, spec)
+        .await
+        .map_err(StartError::Settings)?;
+    inner
+        .engine
+        .register(spec)
+        .await
+        .map_err(StartError::Engine)
 }
 
 /// Changes `plugin_id`'s restart count under the host's lock, and gives

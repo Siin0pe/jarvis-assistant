@@ -1,5 +1,6 @@
 //! `config.toml` (spec §6.6): the settings, the model profiles, the theme,
-//! the onboarding journey and the plugins' choices.
+//! the onboarding journey, the plugins' choices and their settings' plain
+//! values.
 //!
 //! The file is parsed into its protocol type, so an unknown or mistyped key
 //! is refused. `permissions.toml` is [`permissions`](crate::permissions)'s.
@@ -10,7 +11,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PluginId, SavedProfiles, Theme,
+    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PluginId, SavedProfiles,
+    SettingValue, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -58,6 +60,11 @@ pub struct Config {
     /// `defaultEnabled`.
     #[serde(default)]
     pub plugins: BTreeMap<PluginId, bool>,
+    /// The values of the plugins' own settings (`plugin.configure`), by
+    /// plugin and key, as `[pluginSettings."jarvis.agenda"]`. Never a
+    /// secret: those are in the system credential store.
+    #[serde(default)]
+    pub plugin_settings: BTreeMap<PluginId, BTreeMap<String, SettingValue>>,
 }
 
 impl Config {

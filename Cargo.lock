@@ -2667,6 +2667,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ical-rs"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "87c99e9e61b28da43ab66a0c676ba4678b3060cd4ba6690e6295f5e0085b6496"
+dependencies = [
+ "jiff 1.1.0",
+ "jiff-tzdb 1.0.0",
+ "memchr",
+]
+
+[[package]]
 name = "ico"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2892,6 +2903,30 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jarvis-agenda"
+version = "0.1.0-beta.4"
+dependencies = [
+ "dirs 7.0.0",
+ "ical-rs",
+ "jarvis-plugins",
+ "jarvis-protocol",
+ "jarvis-protocol-derive",
+ "jiff 1.1.0",
+ "parking_lot",
+ "quick-xml",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "url",
+ "uuid",
+]
 
 [[package]]
 name = "jarvis-bench"
@@ -3407,6 +3442,7 @@ checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core 1.1.0",
  "jiff-static 1.1.0",
+ "jiff-tzdb 1.0.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",

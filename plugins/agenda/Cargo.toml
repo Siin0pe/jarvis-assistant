@@ -1,0 +1,53 @@
+[package]
+name = "jarvis-agenda"
+description = "Jarvis's agenda plugin: reads the planning of a CalDAV calendar and of the local agenda, creates events, finds free slots, imports .ics files and says an event aloud before it starts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-agenda"
+path = "src/main.rs"
+
+[dependencies]
+dirs.workspace = true
+# iCalendar (RFC 5545) read and written: recurrences expanded on instants,
+# time zones a calendar names completed from the IANA database jiff bundles
+# (`tzdb`), Outlook's Windows zone names read through CLDR. On jiff, not
+# chrono (RUSTSEC-2026-0543).
+ical-rs = { version = "0.7.3", default-features = false, features = ["parser", "tzdb"] }
+jiff.workspace = true
+jarvis-protocol.workspace = true
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+# The CalDAV server's `multistatus` answers (RFC 4918, RFC 4791), read with
+# their namespaces.
+quick-xml = "0.42"
+# CalDAV over HTTPS: `REPORT` and `PUT` on the user's calendar.
+reqwest = { workspace = true, features = ["native-tls"] }
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+parking_lot.workspace = true
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "time",
+] }
+
+[lints]
+workspace = true

@@ -4,14 +4,18 @@
 //! settings changed by a command, behind [`SettingsStore`], for the
 //! orchestrator (`voice.output`, `settings.update` and
 //! `theme.select`) and the shell (`shortcut.set`); and the
-//! plugins turned on or off, behind [`PluginStore`], for the plugin host.
+//! plugins turned on or off and their settings, behind [`PluginStore`],
+//! for the plugin host: the plain values in the file, the secrets in the
+//! system credential store ([`Secrets`]).
 //! The file is read whole at start ([`Config::into_parts`]).
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use jarvis_protocol::{
     CoreSettings, ModelProfileId, OnboardingProgress, PluginId, PluginStore, ProfileStore,
-    SettingsStore, ShortcutAction, StoreError, Theme,
+    RecordedSettings, SecretValues, SettingDecl, SettingValue, SettingsStore, ShortcutAction,
+    StoreError, Theme,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -19,7 +23,10 @@ use toml_edit::{DocumentMut, InlineTable, Item, Table};
 
 use crate::StorageError;
 use crate::config::{Config, edit};
+use crate::secrets::Secrets;
 use crate::toml_file;
+
+mod plugin_settings;
 
 /// The settings `save_settings` never writes: `revision` is counted while
 /// Jarvis runs, the shortcuts' keys are recorded one by one by
@@ -42,15 +49,26 @@ const THEME_KEYS: [&str; 2] = ["pluginId", "appearance"];
 pub struct ConfigStore {
     path: PathBuf,
     write: Mutex<()>,
+    /// Where the plugins' secrets go; `None` when the system has no
+    /// credential store, and then a secret is neither read nor recorded.
+    secrets: Option<Secrets>,
 }
 
 impl ConfigStore {
-    /// Records in the `config.toml` at `path`.
+    /// Records in the `config.toml` at `path`, with no credential store.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
             write: Mutex::new(()),
+            secrets: None,
         }
+    }
+
+    /// Keeps the plugins' secrets in `secrets`.
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: Secrets) -> Self {
+        self.secrets = Some(secrets);
+        self
     }
 
     /// Reads the file, applies `change` to its document and writes it back
@@ -103,6 +121,24 @@ impl PluginStore for ConfigStore {
                 plugins.insert(plugin_id.as_str(), toml_edit::value(enabled));
             }
         })
+    }
+
+    fn settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        secrets: SecretValues,
+    ) -> Result<RecordedSettings, StoreError> {
+        plugin_settings::read(self, plugin_id, decls, secrets)
+    }
+
+    fn save_settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        values: &BTreeMap<String, Option<SettingValue>>,
+    ) -> Result<(), StoreError> {
+        plugin_settings::save(self, plugin_id, decls, values)
     }
 }
 

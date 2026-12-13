@@ -239,6 +239,14 @@ export const RESPONSIBILITIES = [
     reason: "the IMAP server reached over implicit TLS (RFC 8314), its certificate checked by the system",
   },
 
+  // The agenda: only its CalDAV client reaches the network.
+  {
+    pkg: "jarvis-agenda",
+    crate: "reqwest",
+    module: "jarvis_agenda::caldav",
+    reason: "the user's CalDAV calendar read and written over HTTPS",
+  },
+
   // The CLI's logger: its own stderr edge, as `jarvis-storage` owns the
   // application's logger.
   {

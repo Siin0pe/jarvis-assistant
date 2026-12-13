@@ -44,6 +44,7 @@ fn splits_into_the_settings_and_the_saved_profiles() {
         onboarding: None,
         custom_model: None,
         plugins: std::collections::BTreeMap::new(),
+        plugin_settings: std::collections::BTreeMap::new(),
     };
     assert_eq!(
         config.into_parts(),
@@ -81,6 +82,7 @@ fn config_round_trips() {
         onboarding: None,
         custom_model: None,
         plugins: std::collections::BTreeMap::new(),
+        plugin_settings: std::collections::BTreeMap::new(),
     };
     config.save(&path).unwrap();
     assert_eq!(Config::load(&path).unwrap(), config);

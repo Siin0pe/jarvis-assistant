@@ -8,13 +8,13 @@
 //! side goes through the [`Engine`] (its tools to the [`ToolRegistry`], its
 //! policies to the permission gate, its skills to the loop).
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use futures::future;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Lang, NoticeLevel, PluginId, PluginInfo,
-    PluginPermission, PluginState, PluginStore,
+    PluginPermission, PluginState, PluginStore, SettingDecl, SettingValue,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -28,6 +28,7 @@ mod popups;
 mod registry;
 mod relaunch;
 mod restarts;
+mod settings;
 mod state;
 mod supervision;
 mod texts;
@@ -223,8 +224,77 @@ impl PluginHost {
         .await;
     }
 
-    /// Handles `plugin.list`, `plugin.enable` and `plugin.disable`; gives
-    /// any other command back.
+    /// The values of `plugin_id`'s settings for its settings screen
+    /// (`plugin.settings`): each one recorded or defaulted, the secrets
+    /// only named, never their values.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::UnknownPlugin`] when no plugin has this id, and
+    /// [`CommandError::Unavailable`] when the store cannot be read.
+    pub async fn settings(&self, plugin_id: &PluginId) -> Result<CommandOutcome, CommandError> {
+        let decls = self.decls(plugin_id)?;
+        let recorded = settings::screen(&self.inner.store, plugin_id, &decls).await?;
+        Ok(CommandOutcome::PluginSettings {
+            values: recorded.values,
+            secrets_set: recorded.secrets_set,
+        })
+    }
+
+    /// Changes `plugin_id`'s settings (`plugin.configure`): checked against
+    /// its manifest, recorded, then the plugin restarts if it runs, so its
+    /// servers read the new values. A plugin turned off keeps them for its
+    /// next start.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::UnknownPlugin`] when no plugin has this id,
+    /// [`CommandError::InvalidArgument`] when a value does not fit its
+    /// setting (nothing is recorded), and [`CommandError::Unavailable`]
+    /// when the store refuses them.
+    pub async fn configure(
+        &self,
+        plugin_id: &PluginId,
+        values: BTreeMap<String, Option<SettingValue>>,
+    ) -> Result<(), CommandError> {
+        let decls = self.decls(plugin_id)?;
+        settings::check(&decls, &values)?;
+        let _changing = self.inner.changes.lock().await;
+        settings::save(&self.inner.store, plugin_id, &decls, values).await?;
+        let run = {
+            let mut plugins = self.inner.plugins.lock();
+            let Some(entry) = plugins.get_mut(plugin_id) else {
+                return Err(unknown(plugin_id));
+            };
+            if entry.run.is_none() {
+                return Ok(());
+            }
+            take_run(entry)
+        };
+        stop(&self.inner, plugin_id, run).await;
+        let mut plugins = self.inner.plugins.lock();
+        if let Some(entry) = plugins.get_mut(plugin_id)
+            && entry.run.is_none()
+        {
+            entry.restarts = Restarts::default();
+            launch(&self.inner, plugin_id, entry);
+        }
+        Ok(())
+    }
+
+    /// The settings `plugin_id`'s manifest declares.
+    fn decls(&self, plugin_id: &PluginId) -> Result<Vec<SettingDecl>, CommandError> {
+        self.inner
+            .plugins
+            .lock()
+            .get(plugin_id)
+            .map(|entry| entry.plugin.manifest.settings.clone())
+            .ok_or_else(|| unknown(plugin_id))
+    }
+
+    /// Handles `plugin.list`, `plugin.enable`, `plugin.disable`,
+    /// `plugin.settings` and `plugin.configure`; gives any other command
+    /// back.
     ///
     /// # Errors
     ///
@@ -240,6 +310,13 @@ impl PluginHost {
             },
             Command::PluginEnable { plugin_id } => done(self.enable(&plugin_id).await),
             Command::PluginDisable { plugin_id } => done(self.disable(&plugin_id).await),
+            Command::PluginSettings { plugin_id } => match self.settings(&plugin_id).await {
+                Ok(outcome) => outcome,
+                Err(error) => CommandOutcome::Rejected { error },
+            },
+            Command::PluginConfigure { plugin_id, values } => {
+                done(self.configure(&plugin_id, values).await)
+            }
             other => return Err(other),
         })
     }

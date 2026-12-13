@@ -132,8 +132,8 @@ pub use tool::{
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
     ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
-    ProfileStore, SessionStore, SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext,
-    VoiceError, VoiceLink,
+    ProfileStore, RecordedSettings, SecretValues, SessionStore, SettingsStore, SkillDoc,
+    StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use update::{

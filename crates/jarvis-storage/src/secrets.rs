@@ -120,6 +120,16 @@ impl Secrets {
         }
     }
 
+    /// A store in memory, for the tests of the modules that keep secrets.
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> Self {
+        let store: Arc<CredentialStore> = match keyring_core::mock::Store::new() {
+            Ok(store) => store,
+            Err(err) => panic!("the mock credential store: {err}"),
+        };
+        Self::new(store)
+    }
+
     fn entry(&self, key: &str) -> Result<Entry> {
         Entry::new_in_store(&self.store, SERVICE, key).secret()
     }

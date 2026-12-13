@@ -6,7 +6,7 @@
     reason = "each test file uses a different part of the doubles"
 )]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -14,7 +14,8 @@ use async_trait::async_trait;
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     EngineError, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
-    ProcessExit, StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
+    ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingKind, SettingValue,
+    StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -36,6 +37,8 @@ pub(crate) struct FakeLauncher {
     crash: Mutex<HashMap<String, watch::Sender<Option<ProcessExit>>>>,
     /// The notice channel of the latest start.
     pub(crate) notices: Mutex<Option<NoticeSender>>,
+    /// The environment of the latest start.
+    pub(crate) env: Mutex<Vec<(String, String)>>,
     pub(crate) starts: AtomicUsize,
     pub(crate) stops: Arc<AtomicUsize>,
 }
@@ -81,6 +84,7 @@ impl McpLauncher for FakeLauncher {
     ) -> Result<Box<dyn McpSession>, EngineError> {
         self.starts.fetch_add(1, Ordering::SeqCst);
         *self.notices.lock() = Some(notices);
+        self.env.lock().clone_from(&server.env);
         assert!(
             !self.panic.lock().contains(&server.command),
             "the fake launcher panics on request"
@@ -184,11 +188,21 @@ impl McpSession for FakeSession {
     }
 }
 
-/// Records each choice `PluginStore::save_enabled` is given, or fails.
+/// Records each choice `PluginStore::save_enabled` is given, or fails;
+/// keeps the settings in memory, its secrets apart as the credential store
+/// does.
 #[derive(Default)]
 pub(crate) struct FakePluginStore {
     pub(crate) saved: Mutex<Vec<(String, bool)>>,
     pub(crate) fail: bool,
+    /// The plain values, by plugin and key.
+    pub(crate) values: Mutex<BTreeMap<(String, String), SettingValue>>,
+    /// The secrets, by plugin and key.
+    pub(crate) secrets: Mutex<BTreeMap<(String, String), SettingValue>>,
+    /// How many times a secret's value was read.
+    pub(crate) secret_reads: AtomicUsize,
+    /// Fails every read of the settings.
+    pub(crate) unreadable: bool,
 }
 
 impl PluginStore for FakePluginStore {
@@ -197,6 +211,61 @@ impl PluginStore for FakePluginStore {
             return Err(StoreError::Write("disk full".to_owned()));
         }
         self.saved.lock().push((plugin_id.to_string(), enabled));
+        Ok(())
+    }
+
+    fn settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        secrets: SecretValues,
+    ) -> Result<RecordedSettings, StoreError> {
+        if self.unreadable {
+            return Err(StoreError::Read("locked".to_owned()));
+        }
+        let mut recorded = RecordedSettings::default();
+        for decl in decls {
+            let key = (plugin_id.to_string(), decl.key.clone());
+            if decl.kind == SettingKind::Secret {
+                let Some(value) = self.secrets.lock().get(&key).cloned() else {
+                    continue;
+                };
+                recorded.secrets_set.push(decl.key.clone());
+                if secrets == SecretValues::Read {
+                    self.secret_reads.fetch_add(1, Ordering::SeqCst);
+                    recorded.values.insert(decl.key.clone(), value);
+                }
+            } else if let Some(value) = self.values.lock().get(&key) {
+                recorded.values.insert(decl.key.clone(), value.clone());
+            }
+        }
+        Ok(recorded)
+    }
+
+    fn save_settings(
+        &self,
+        plugin_id: &PluginId,
+        decls: &[SettingDecl],
+        values: &BTreeMap<String, Option<SettingValue>>,
+    ) -> Result<(), StoreError> {
+        if self.fail {
+            return Err(StoreError::Write("disk full".to_owned()));
+        }
+        for (key, value) in values {
+            let secret = decls
+                .iter()
+                .any(|decl| &decl.key == key && decl.kind == SettingKind::Secret);
+            let mut place = if secret {
+                self.secrets.lock()
+            } else {
+                self.values.lock()
+            };
+            let at = (plugin_id.to_string(), key.clone());
+            match value {
+                Some(value) => place.insert(at, value.clone()),
+                None => place.remove(&at),
+            };
+        }
         Ok(())
     }
 }
