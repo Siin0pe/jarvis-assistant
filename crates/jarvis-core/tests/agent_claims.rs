@@ -11,7 +11,7 @@
 mod fakes;
 
 use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, status};
-use jarvis_protocol::{EngineEvent, Thinking, TurnStatus};
+use jarvis_protocol::{EngineEvent, FinishReason, RequestedToolCall, Thinking, TurnStatus};
 
 /// The thinking of each request the model got.
 fn thinking_of(model: &fakes::MockChatModel) -> Vec<Thinking> {
@@ -28,6 +28,17 @@ fn used(events: &[EngineEvent]) -> Vec<String> {
         .iter()
         .filter_map(|event| match event {
             EngineEvent::ToolUse(call) => Some(call.tool.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Everything the turn shows and says, in order.
+fn said(events: &[EngineEvent]) -> String {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -76,6 +87,49 @@ async fn a_claim_asked_again_that_still_calls_nothing_ends_the_turn() {
 
     assert_eq!(model.requests().len(), 2, "asked again once, not more");
     assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn an_answer_asked_again_is_said_once() {
+    let answer = "Je m'arrête. Dis-moi si tu veux que je continue.";
+    let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Stop toi, en fait.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), format!("{answer}\n"));
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn the_second_try_says_nothing_before_its_call_and_the_answer_follows() {
+    let mut second = fakes::text(&["Je vais afficher l'historique. ", "Je l'affiche."]);
+    second.push(fakes::finished(
+        FinishReason::ToolCalls,
+        vec![RequestedToolCall {
+            id: "m0".to_owned(),
+            name: "ui.show".to_owned(),
+            arguments: r#"{"view":"history"}"#.to_owned(),
+        }],
+    ));
+    let model = fakes::model(vec![
+        says(&["Je vais afficher l'historique."]),
+        fakes::Answer::Events(second),
+        says(&["Voilà."]),
+    ]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Montre-moi l'historique.", vec![]),
+    )
+    .await;
+
+    assert_eq!(used(&events), ["ui.show"]);
+    assert_eq!(said(&events), "Je vais afficher l'historique.\nVoilà.");
 }
 
 #[tokio::test]

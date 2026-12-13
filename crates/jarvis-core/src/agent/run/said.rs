@@ -13,6 +13,10 @@
 //! wait there would hold the first word of every answer that calls no tool
 //! (ENF-01). The prompt keeps what they say before a tool to one sentence.
 //!
+//! The second try of an answer that claimed an action (`claims`) says
+//! nothing: the first answer was already said, and the second only counts
+//! for the tool it calls. Without a call it would say the same answer twice.
+//!
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
@@ -27,6 +31,8 @@ pub(super) struct StepText {
     /// The step streams: no tool ran yet, or the step proved to be an
     /// answer.
     open: bool,
+    /// The step says nothing, whatever it writes: a second try.
+    held: bool,
     splitter: SentenceSplitter,
 }
 
@@ -38,6 +44,7 @@ impl StepText {
             text: String::new(),
             sent: 0,
             open: !acted,
+            held: false,
             splitter: SentenceSplitter::new(),
         }
     }
@@ -47,22 +54,35 @@ impl StepText {
         Self::new(false)
     }
 
+    /// The second try of an answer: nothing of it goes out.
+    pub(super) fn held() -> Self {
+        Self {
+            held: true,
+            ..Self::new(true)
+        }
+    }
+
     /// Adds a delta; returns the text to send now, if any.
     pub(super) fn feed(&mut self, delta: &str) -> Option<String> {
         self.text.push_str(delta);
         // A sentence closed: an answer, not a word between two tools.
         self.open = self.open || !self.splitter.feed(delta).is_empty();
-        if self.open { self.take() } else { None }
+        if self.open && !self.held {
+            self.take()
+        } else {
+            None
+        }
     }
 
     /// Ends the step; returns its text and what is left to send: the
-    /// waiting text when no tool call follows it (`calls`), else nothing.
+    /// waiting text when no tool call follows it (`calls`) and the step is
+    /// not held, else nothing.
     pub(super) fn finish(mut self, calls: bool) -> (String, Option<String>) {
-        let rest = if calls {
+        let rest = if calls || self.held {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {
                 // Its size only: the text is the user's conversation.
-                tracing::debug!(bytes = dropped, "text between tool calls is not said");
+                tracing::debug!(bytes = dropped, "a step's text is not said");
             }
             None
         } else {

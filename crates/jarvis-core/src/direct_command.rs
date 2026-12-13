@@ -14,8 +14,9 @@ use unicode_normalization::char::is_combining_mark;
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DirectCommand {
-    /// « stop », « tais-toi », « attends »: stop the voice and the running
-    /// turn (EF-05). The follow-up window and the session stay open.
+    /// « stop », « arrête-toi », « tais-toi », « chut », « shut up »: stop
+    /// the voice and the running turn (EF-05), with no word said after.
+    /// The follow-up window and the session stay open.
     Interrupt,
     /// « merci », « c'est bon », « thanks »: close the follow-up window; the
     /// conversation stays open.
@@ -60,16 +61,28 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "stop",
             "stoppe",
             "stopp",
+            "stop toi",
+            "stoppe-toi",
             "tais-toi",
+            "taisez-vous",
+            "chut",
             "attends",
             "arrête",
             "arrête-toi",
+            "arrêtes",
+            "arrêtes-toi",
+            "arrêtez",
+            "arrêtez-vous",
             "silence",
             "ça suffit",
             "wait",
             "stop it",
+            "stop talking",
+            "shut up",
             "be quiet",
             "quiet",
+            "hush",
+            "shush",
             "enough",
             "that's enough",
         ],

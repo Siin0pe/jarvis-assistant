@@ -154,9 +154,10 @@ async fn stop_while_thinking(stop: &str, window_open: bool) {
         is_ended(&ended.last().unwrap().event, TurnStatus::Interrupted),
         "{stop}"
     );
-    // No new turn: « stop » never reaches the model.
+    // No new turn: « stop » never reaches the model, and nothing is said.
     assert_eq!(s.model.requests().len(), 1, "{stop}");
     assert_eq!(s.orchestrator.session().turns.len(), 1, "{stop}");
+    assert!(s.voice.spoken().is_empty(), "{stop}");
 }
 
 #[tokio::test]
@@ -170,6 +171,15 @@ async fn stop_ends_the_turn_without_asking_the_model() {
         "Stoppe !",
         "Stop, arrête.",
         "Arrete.",
+        "Stop toi.",
+        "Arrête-toi !",
+        "Arrêtez.",
+        "Tais-toi.",
+        "Chut !",
+        "Ça suffit.",
+        "Stop it!",
+        "Shut up!",
+        "Be quiet.",
     ] {
         stop_while_thinking(stop, true).await;
     }

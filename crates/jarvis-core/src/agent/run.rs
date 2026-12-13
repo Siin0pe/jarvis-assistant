@@ -145,6 +145,8 @@ async fn turn(
     // action was asked again (`claims::second_try`).
     let mut acted = false;
     let mut asked_again = false;
+    // The step being asked is that second try, which says nothing.
+    let mut second_step = false;
     let thinking = request.thinking;
     let mut reader = CallReader::new(&owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
@@ -153,7 +155,11 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
-        let step = StepText::new(acted);
+        let step = if std::mem::take(&mut second_step) {
+            StepText::held()
+        } else {
+            StepText::new(acted)
+        };
         let (text, finish) = answer(parts, &request, step, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
@@ -166,8 +172,9 @@ async fn turn(
         if requested.is_empty() {
             if let Some(second) = claims::second_try(&text, thinking, acted || asked_again) {
                 asked_again = true;
+                second_step = true;
                 request.thinking = second;
-                // Ends the first answer's sentence before the second's.
+                // Ends the first answer's sentence before the next step's.
                 emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
                 continue;
             }
