@@ -41,10 +41,6 @@ pub enum PermissionReason {
     /// default `sensitive` validation level, so a model never rewrites a
     /// document or a selection without the user's « oui ».
     EditDocument,
-    /// Mails moved between folders of the mailbox, or moved back (a sort
-    /// and its undo): asked in the default `sensitive` validation level, so
-    /// the model never rearranges the mailbox without the user's « oui ».
-    MoveMail,
     /// A path in a protected folder (ADR-0028), or a change to a
     /// folder that holds one (ADR-0054): asked in every
     /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
@@ -86,7 +82,6 @@ mod tests {
             PermissionReason::SystemCommand,
             PermissionReason::Invite,
             PermissionReason::EditDocument,
-            PermissionReason::MoveMail,
         ] {
             assert!(!reason.this_time_only(), "{reason:?}");
         }

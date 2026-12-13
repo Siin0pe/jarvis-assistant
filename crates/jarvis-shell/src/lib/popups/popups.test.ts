@@ -103,25 +103,6 @@ describe("Popups", () => {
     ]);
   });
 
-  it("draws an e-mail template, its fields, and opens it as the plugin's tool", async () => {
-    const { root, sent } = popup(await shown("popup_mail_template"));
-    expect(root.textContent).toContain("Retard de livraison");
-    expect(root.textContent).toContain("Commande n° à compléter : nouvelle date de livraison");
-    expect(root.textContent).toContain("Numéro de commande");
-    expect(root.querySelector(".privacy")).toBeNull();
-    expect(find<HTMLDialogElement>(root, "dialog").hasAttribute("aria-describedby")).toBe(false);
-    button(root, "Ouvrir dans la messagerie").click();
-    expect(sent).toEqual([
-      {
-        type: "tool.run",
-        pluginId: "jarvis.mail",
-        tool: "mail.open_draft",
-        arguments: { template: "delay" },
-        label: "Ouvrir dans la messagerie",
-      },
-    ]);
-  });
-
   it("draws the Office changes, the slide's render and its check, and opens the document", async () => {
     const { root, sent } = popup(await shown("popup_office_changes"));
     expect(root.textContent).toContain("2 modifications dans Revue T4.pptx");

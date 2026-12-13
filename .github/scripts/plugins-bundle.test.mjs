@@ -35,6 +35,19 @@ test("every folder of plugins/ is shipped or held back, with a reason", async ()
   }
 });
 
+test("the Windows installer empties the plugins' folder before it copies this version's", async () => {
+  // An update copies over the earlier version's files and deletes none: a
+  // plugin folder that version shipped would otherwise be read at the next start.
+  const tauri = join(PLUGINS, "..", "crates", "jarvis-shell", "src-tauri");
+  const config = JSON.parse(await readFile(join(tauri, "tauri.conf.json"), "utf8"));
+  const hooks = config.bundle.windows.nsis.installerHooks;
+  assert.equal(typeof hooks, "string");
+  const script = await readFile(join(tauri, hooks), "utf8");
+  const preinstall = /!macro NSIS_HOOK_PREINSTALL\b([\s\S]*?)!macroend/.exec(script);
+  assert.ok(preinstall, "the hook runs before the files are copied");
+  assert.match(preinstall[1], /^\s*RMDir \/r "\$INSTDIR\\plugins"\s*$/m);
+});
+
 test("the test plugin is never shipped (ADR-0060)", () => {
   assert.ok(!SHIPPED.includes("echo"));
 });

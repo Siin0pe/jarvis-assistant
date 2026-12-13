@@ -9,7 +9,7 @@ import { officeAppNames } from "./office/changes";
 
 /**
  * The button's words, from its role: « Annuler la modification », « Ouvrir le
- * fichier », « Ouvrir dans la messagerie », « Voir dans Word » (or Excel,
+ * fichier », « Voir dans Word » (or Excel,
  * `PowerPoint`). `app` names the Office application when the surface has one.
  */
 export function actionLabel(action: PopupAction, app?: OfficeApp): string {
@@ -18,8 +18,6 @@ export function actionLabel(action: PopupAction, app?: OfficeApp): string {
       return texts.popups.file.undo;
     case "open_file":
       return texts.popups.file.open;
-    case "open_in_mail":
-      return texts.popups.mail.open;
     case "open_in_office":
       return app === undefined ? texts.popups.office.open : texts.popups.office.showIn(officeAppNames[app]);
   }

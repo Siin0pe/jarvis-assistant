@@ -13,7 +13,7 @@
   import SlideCheck from "../popups/office/SlideCheck.svelte";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { OFFICE_TIMELINE, officeChanges, slideRendered } from "./mailOffice";
+  import { OFFICE_TIMELINE, officeChanges, slideRendered } from "./office";
   import { parseDemoParams } from "./params";
   import { ReplayClock } from "./replay";
   import { DemoTicker } from "./ticker.svelte";

@@ -233,57 +233,6 @@
     {
       "manifest": {
         "plugin": {
-          "id": "jarvis.mailtemplates",
-          "name": "Modèles d'e-mails",
-          "description": "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
-          "version": "0.1.0",
-          "api": "1",
-          "defaultEnabled": true,
-          "permissions": [
-            "files",
-            "mail"
-          ],
-          "hosts": [],
-          "icon": "mail"
-        },
-        "engine": {
-          "mcp": [
-            {
-              "name": "mailtemplates",
-              "bin": "jarvis-mailtemplates"
-            }
-          ],
-          "skills": "skills/",
-          "hooks": [],
-          "tools": [
-            {
-              "name": "mail.send",
-              "confirm": "send_mail",
-              "confirmWhen": null,
-              "readOnly": false,
-              "shallow": false,
-              "summary": null,
-              "label": {
-                "en": "mail.send",
-                "fr": "Envoyer un e-mail"
-              },
-              "paths": [],
-              "alwaysAllowBy": null,
-              "untrustedOutput": false
-            }
-          ]
-        },
-        "front": null,
-        "interface": null,
-        "settings": []
-      },
-      "state": {
-        "status": "running"
-      }
-    },
-    {
-      "manifest": {
-        "plugin": {
           "id": "jarvis.reminders",
           "name": "Rappels",
           "description": "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",

@@ -3,7 +3,7 @@
 // another on the HUD's clock, no action without the plugin, and the
 // slide's render shown as an image with its check.
 import { describe, expect, it, vi } from "vitest";
-import { officeChanges, slideRendered } from "../../demo/mailOffice";
+import { officeChanges, slideRendered } from "../../demo/office";
 import { texts } from "../../texts";
 import { find, render } from "../../ui/test/mount";
 import { ENTER } from "../motion";

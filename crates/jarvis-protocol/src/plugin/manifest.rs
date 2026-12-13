@@ -81,10 +81,6 @@ pub struct PluginMeta {
 pub enum PluginIcon {
     /// A bell: reminders, alarms.
     Bell,
-    /// A calendar: an agenda, events.
-    Calendar,
-    /// An envelope: e-mail.
-    Mail,
     /// A folder: files.
     Folder,
     /// A page of text: documents.

@@ -4,9 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::surfaces::{
-    FileChangePopup, MailTemplatePopup, OfficeChangesPopup, ScreenLookPopup, SourcesPopup,
-};
+use super::surfaces::{FileChangePopup, OfficeChangesPopup, ScreenLookPopup, SourcesPopup};
 
 /// The surfaces a popup may take, a closed list of the protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -19,8 +17,6 @@ pub enum PopupSurfaceKind {
     ScreenLook,
     /// A change made to a file, as its lines.
     FileChange,
-    /// An e-mail template, with the fields left to complete.
-    MailTemplate,
     /// Changes made in an Office document.
     OfficeChanges,
 }
@@ -64,8 +60,6 @@ pub enum PopupSurface {
     ScreenLook(ScreenLookPopup),
     /// A change to a file.
     FileChange(FileChangePopup),
-    /// An e-mail template.
-    MailTemplate(MailTemplatePopup),
     /// Changes to an Office document.
     OfficeChanges(OfficeChangesPopup),
 }
@@ -79,7 +73,6 @@ impl PopupSurface {
             Self::Sources(_) => PopupSurfaceKind::Sources,
             Self::ScreenLook(_) => PopupSurfaceKind::ScreenLook,
             Self::FileChange(_) => PopupSurfaceKind::FileChange,
-            Self::MailTemplate(_) => PopupSurfaceKind::MailTemplate,
             Self::OfficeChanges(_) => PopupSurfaceKind::OfficeChanges,
         }
     }

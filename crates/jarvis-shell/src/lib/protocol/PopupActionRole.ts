@@ -3,4 +3,4 @@
 /**
  * The buttons a surface may carry.
  */
-export type PopupActionRole = "undo" | "open_file" | "open_in_mail" | "open_in_office";
+export type PopupActionRole = "undo" | "open_file" | "open_in_office";

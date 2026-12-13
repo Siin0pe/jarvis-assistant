@@ -17,7 +17,7 @@ mod surfaces;
 pub use check::PopupError;
 pub use surface::{PopupDecl, PopupSurface, PopupSurfaceKind, PrivacyNote};
 pub use surfaces::{
-    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
-    MailTemplatePart, MailTemplatePopup, OfficeApp, OfficeChangesPopup, PopupAction,
-    PopupActionRole, ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup, WebSource,
+    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
+    OfficeChangesPopup, PopupAction, PopupActionRole, ScreenExchange, ScreenLookPopup, SlideRender,
+    SourcesPopup, WebSource,
 };

@@ -9,7 +9,7 @@ navigation and the two windows, the main window full screen with its central cor
 the orb and its six states, the notices, the orb's right-click menu, usable from the keyboard;
 the settings (functions and the light theme, model and voice, listening and memory, « Autorisations », « Confidentialité », updates), the history screen;
 the first-launch journey and its steps, the model download;
-the plugin popups' frame and their surfaces (web search, screen look, changed file, e-mail template, Office), drawn from the core's `popup.shown`. Screens: project 03 · Interface HUD.
+the plugin popups' frame and their surfaces (web search, screen look, changed file, Office), drawn from the core's `popup.shown`. Screens: project 03 · Interface HUD.
 Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design/mockups/`](../design/README.md).
 
 - Design tokens: the mockups' values, in one place, as CSS variables in `crates/jarvis-shell/src/lib/design/tokens.css` (colors, spacing, shapes, shadows, motion, type), text styles and the reduced-motion switch in `base.css`.
@@ -144,7 +144,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   The footer names only keys that work: the global shortcuts `shortcuts.state` reports active, push to talk held with Space (`voice.ptt`), typing and Escape. Space alone talks, never on a control it operates;
   a screen left or a window losing the focus releases the key. The real window shows them, and the entry, from the store the bridge feeds;
   `?demo=fullscreen&fixture=<name>` replays `answer_stream`, `long_answer`, `long_request`, `typed_stop` (dev only).
-- Plugin popups (built): one `PopupFrame` (`src/lib/popups/`) holds every popup a plugin opens, a native `<dialog>` in one of three places taken from the mockups: `center` (a modal over the HUD, the rest inert: web search, e-mail template), `orb` (a card above the orb at the bottom right: the screen looked at, a changed file) and `side` (a bracketed card at the top right, beside the application: Office).
+- Plugin popups (built): one `PopupFrame` (`src/lib/popups/`) holds every popup a plugin opens, a native `<dialog>` in one of three places taken from the mockups: `center` (a modal over the HUD, the rest inert: web search), `orb` (a card above the orb at the bottom right: the screen looked at, a changed file) and `side` (a bracketed card at the top right, beside the application: Office).
   It holds the heading, which names it and takes the focus when it opens (the focus goes back where it was when it closes), the close button and Escape, which ask its owner to close it, and the privacy line at the bottom, which describes it: it says only what left the computer, and the frame draws none for a note that nothing did (`nothing_sent`, `analyzed_locally_not_saved`).
   Its entry (0.7 s from 14 px lower, the mockups' `.up`) and its leave (0.25 s, which the mockups do not draw) are a pure function of the HUD's clock (`motion.ts`), so the capture bench steps them frame by frame;
   reduced motion shows and removes it straight away. Each surface's content is a component that receives typed data only.
@@ -154,11 +154,9 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   Its data is typed text only, `WebAnswer` (`sources.ts`), mapped from the core's `sources` surface (ADR-0067); `jarvis.websearch` is the plugin that searches.
   A link outside Jarvis opens in the system's browser, never in the webview: `bridge/external.ts` hands it to `tauri-plugin-opener`, which the main window's capability allows for http and https addresses only, never this machine's own (`localhost`, loopback, the HUD's `tauri.localhost`), with the default program;
   the plugin's page script, which would open every `_blank` or Ctrl-clicked link, is off. An address of another scheme or on this machine is shown without a link; a right click opens nothing.
-- E-mail template and Office surfaces (built): `popups/mail/` shows a template (`MailTemplate`: recipient, subject and paragraphs of text and field parts, the fields to complete) with the list of templates, the text with each empty field highlighted, and one input per field whose value shows straight away in the text;
-  « Copier le texte » puts the completed text on the clipboard, an empty field in brackets.
-  `popups/office/` lists a document's changes (`OfficeChanges`), which come in one after another on the HUD's clock, with « Accepter tout », « Voir dans Word » and « Annuler », and shows a rendered slide and its check (`SlideRendered`) in a second side card stacked under the first.
-  Both read the core's `mail_template` and `office_changes` surfaces (text only) in the app;
-  a plugin's popup gives its own buttons, sent through `tool.run` (`PopupActions.svelte`), and the demo pages keep their unavailable-action lines. The data is to come from jarvis.mail (planned, JAR-30) and jarvis.office's HUD surface (planned);
+- Office surfaces (built): `popups/office/` lists a document's changes (`OfficeChanges`), which come in one after another on the HUD's clock, with « Accepter tout », « Voir dans Word » and « Annuler », and shows a rendered slide and its check (`SlideRendered`) in a second side card stacked under the first.
+  It reads the core's `office_changes` surface (text only) in the app;
+  a plugin's popup gives its own buttons, sent through `tool.run` (`PopupActions.svelte`), and the demo pages keep their unavailable-action lines. The data is to come from jarvis.office's HUD surface (planned);
   the office engine side is built for Word, PowerPoint and Excel.
 - Screen look and changed file (built): `popups/screen/` draws the area chosen on the screen (the rest dimmed, marching ants, a scan line while Jarvis looks), its toolbar (« Zone », « Fenêtre », « Écran entier », « Regarder ») and the answer card above the orb;
   `popups/file/` draws the change Jarvis made to a file, its diff line by line (number, − or +, the kind read aloud; the lines come computed, the HUD compares nothing), « Annuler la modification » and « Ouvrir le fichier », and the undo folding the diff back into the file as it is.

@@ -29,9 +29,7 @@ pub use edges::{indicators, model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
 pub use models::first_start;
 pub use navigation::navigation;
-pub use popups::{
-    popup_file_change, popup_mail_template, popup_office_changes, popup_screen_look, popup_sources,
-};
+pub use popups::{popup_file_change, popup_office_changes, popup_screen_look, popup_sources};
 pub use profiles::profile_switch;
 pub use reduced::notice_stack;
 pub use shortcuts::shortcuts_unavailable;
@@ -83,7 +81,6 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("popup_sources", popup_sources()),
         ("popup_screen_look", popup_screen_look()),
         ("popup_file_change", popup_file_change()),
-        ("popup_mail_template", popup_mail_template()),
         ("popup_office_changes", popup_office_changes()),
         ("updates", updates()),
     ]

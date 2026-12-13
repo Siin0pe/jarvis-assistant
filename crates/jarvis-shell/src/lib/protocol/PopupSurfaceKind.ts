@@ -3,4 +3,4 @@
 /**
  * The surfaces a popup may take, a closed list of the protocol.
  */
-export type PopupSurfaceKind = "sources" | "screen_look" | "file_change" | "mail_template" | "office_changes";
+export type PopupSurfaceKind = "sources" | "screen_look" | "file_change" | "office_changes";

@@ -116,10 +116,10 @@ pub use plugin::{
     WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
-    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
-    MailTemplatePart, MailTemplatePopup, OfficeApp, OfficeChangesPopup, PopupAction,
-    PopupActionRole, PopupDecl, PopupError, PopupSurface, PopupSurfaceKind, PrivacyNote,
-    ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup, WebSource,
+    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
+    OfficeChangesPopup, PopupAction, PopupActionRole, PopupDecl, PopupError, PopupSurface,
+    PopupSurfaceKind, PrivacyNote, ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup,
+    WebSource,
 };
 pub use process::ProcessExit;
 pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsError};
@@ -147,4 +147,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 40;
+pub const PROTOCOL_VERSION: u32 = 41;

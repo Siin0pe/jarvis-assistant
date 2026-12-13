@@ -61,7 +61,7 @@ pub struct Config {
     #[serde(default)]
     pub plugins: BTreeMap<PluginId, bool>,
     /// The values of the plugins' own settings (`plugin.configure`), by
-    /// plugin and key, as `[pluginSettings."jarvis.agenda"]`. Never a
+    /// plugin and key, as `[pluginSettings."jarvis.websearch"]`. Never a
     /// secret: those are in the system credential store.
     #[serde(default)]
     pub plugin_settings: BTreeMap<PluginId, BTreeMap<String, SettingValue>>,

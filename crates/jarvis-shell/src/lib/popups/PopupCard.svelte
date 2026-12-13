@@ -7,7 +7,6 @@
   import { texts } from "../texts";
   import type { PopupView } from "../stores/hud";
   import FileChangeSurface from "./file/FileChangeSurface.svelte";
-  import MailTemplateSurface from "./mail/MailTemplateSurface.svelte";
   import { frameMotion } from "./motion";
   import OfficeSurface from "./office/OfficeSurface.svelte";
   import ScreenLookSurface from "./screen/ScreenLookSurface.svelte";
@@ -69,8 +68,6 @@
       {privacy}
       onclose={close}
     />
-  {:else if surface.kind === "mail_template"}
-    <MailTemplateSurface popup={surface} pluginId={view.pluginId} {send} {motion} {privacy} onclose={close} />
   {:else}
     <OfficeSurface
       popup={surface}
