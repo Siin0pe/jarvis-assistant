@@ -30,10 +30,9 @@ Nemotron with `blank_penalty` 2.0, Pocket TTS and Supertonic voices:
 
 The French figures count the spellings of `SPELLINGS` and the `j'` read with the name: without them, 60 % of the clean French calls wake Jarvis.
 
-The delay to the wake is the endpointer's 800 ms after the last word plus Nemotron's last chunk (1.12 s at most): a name at the end of a long sentence wakes Jarvis later than a wake word would.
+The delay to the wake is the endpointer's 800 ms after the last word plus Nemotron's last chunk (1.12 s at most): a name at the end of a long sentence wakes Jarvis later than a wake word model would.
 
 ## Open
 
 - The miss rate and false wakes per hour on real speech, at the microphone (§6.1's < 5 % and < 1 per hour).
 - The processor at rest with a television or a conversation in the room (ENF-02, an accepted risk).
-- openWakeWord's code, models and the ONNX Runtime the installer ships, used by the bench only.

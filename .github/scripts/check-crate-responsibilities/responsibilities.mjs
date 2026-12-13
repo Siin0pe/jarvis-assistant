@@ -130,8 +130,7 @@ export const RESPONSIBILITIES = [
   },
 
   // The voice's engines: sound devices, AEC3, resampling, VAD, recognition,
-  // synthesis and the wake word's ONNX Runtime (AGENTS.md names `sherpa-onnx`
-  // in the voice's engine modules).
+  // synthesis (AGENTS.md names `sherpa-onnx` in the voice's engine modules).
   {
     pkg: "jarvis-voice",
     crate: "cpal",
@@ -179,18 +178,6 @@ export const RESPONSIBILITIES = [
     crate: "sherpa_onnx",
     module: "jarvis_voice::tts::engine::sherpa",
     reason: "ADR-0032: the sherpa-onnx speech engines (Coqui, Kokoro, Supertonic)",
-  },
-  {
-    pkg: "jarvis-voice",
-    crate: "ort",
-    module: "jarvis_voice::wake::openwakeword",
-    reason: "ADR-0040: openWakeWord's models through ONNX Runtime",
-  },
-  {
-    pkg: "jarvis-voice",
-    crate: "ort",
-    module: "jarvis_voice::wake::runtime",
-    reason: "ONNX Runtime loaded by absolute path before any `ort` call",
   },
   {
     pkg: "jarvis-voice",

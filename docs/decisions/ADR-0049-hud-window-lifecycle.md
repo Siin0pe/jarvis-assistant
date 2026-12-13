@@ -8,7 +8,7 @@
 
 ## Context
 
-On Windows, closing the window left Jarvis with no visible way back. Closing must hide it to the
+On Windows, a closed window would leave Jarvis with no visible way back. Closing must hide it to the
 notification area while it goes on listening, minimizing must be an ordinary minimize, and the orb
 stays a mode the user chooses. The telemetry
 and sound levels of § 6.7 must still run only while the HUD is seen (ENF-02).

@@ -12,8 +12,8 @@ use crate::model_install::{
 use crate::voice::Lang;
 
 /// The models of `models.lock` that Jarvis needs, with their sizes: speech
-/// detection, recognition, the wake word's two models, the two voices.
-pub(crate) const NEEDED: [(&str, ModelPart, Option<Lang>, u64); 6] = [
+/// detection, recognition, the two voices.
+pub(crate) const NEEDED: [(&str, ModelPart, Option<Lang>, u64); 4] = [
     ("silero-vad-v6", ModelPart::Listening, None, 2_204_103),
     (
         "nemotron-3.5-asr-streaming-1120ms-int8",
@@ -33,13 +33,6 @@ pub(crate) const NEEDED: [(&str, ModelPart, Option<Lang>, u64); 6] = [
         Some(Lang::En),
         226_452_256,
     ),
-    (
-        "jarvis-wakeword-features",
-        ModelPart::Listening,
-        None,
-        2_434_196,
-    ),
-    ("jarvis-wakeword", ModelPart::Listening, None, 205_385),
 ];
 
 /// The installation with every model in `status`, `done` bytes of each

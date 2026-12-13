@@ -1,6 +1,6 @@
 # ADR-0025: sherpa-onnx linked statically, its libraries checked in CI
 
-- Status: Accepted; its bullet leaving `ort` out is superseded by [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md)
+- Status: Accepted; [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md), which superseded its bullet leaving `ort` out, is superseded, so that bullet stands
 - Date: 2026-12-05
 - Tickets: JAR-81 (question 8 of the voice spike JAR-42)
 
@@ -81,9 +81,9 @@ Two facts about CI:
   (ONNX Runtime 1.28.2, needs glibc 2.16) on the reference machine (Debian 12, glibc 2.36) and
   runs openWakeWord's three models, also in the same process as the static sherpa-onnx; on
   Windows, a second `onnxruntime.dll` loaded by full path would live beside the static copy
-  (PE imports are per module), at the cost of a second runtime in memory: not measured, no
-  Windows machine. The wake word ticket decides (JAR-75, JAR-12): sherpa-onnx's
-  `KeywordSpotter` needs no second runtime.
+  (PE imports are per module), at the cost of a second runtime in memory, not measured. Jarvis
+  wakes on its name read in the transcript ([ADR-0080](ADR-0080-wake-by-transcript.md)), which
+  needs no second runtime.
 
 ## Sources
 

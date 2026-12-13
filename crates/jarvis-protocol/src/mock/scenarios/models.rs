@@ -71,7 +71,7 @@ pub fn first_start() -> Vec<EventEnvelope> {
             1_000,
             state(Running, 3, Some((Downloading, 120 * MB)), Some(4_000)),
         ),
-        (1_000, state(Ready, 6, None, None)),
+        (1_000, state(Ready, 4, None, None)),
     ];
     let mut script = Script::new(None);
     for (ms, event) in steps {

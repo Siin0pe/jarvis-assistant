@@ -13,7 +13,7 @@ ADR-0032 chose Coqui VITS CSS10 for French and left English open. Since then JAR
 - English: model `english`, predefined voice `azelma`, whose pitch is the closest to estelle's (219 Hz against 229 Hz).
 - int8 for both.
 
-On a tower (Ryzen 5 5500X3D, 4 threads), the measured WER is 3.1 % in int8 against 4.7 % in fp32 (Parakeet, 12 sentences × 2, a difference within noise), and a real-time factor of about 0.27. `french_24l` sounds better, but its real-time factor is about 1.
+On a Ryzen 5 5500X3D desktop (4 threads), the measured WER is 3.1 % in int8 against 4.7 % in fp32 (Parakeet, 12 sentences × 2, a difference within noise), and a real-time factor of about 0.27. `french_24l` sounds better, but its real-time factor is about 1.
 
 JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than real time. Two reasons were found in its source:
 
@@ -71,10 +71,10 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 
    Two of the repository's checks are adapted, as agreed by the maintainers on 2026-12-06:
    - `check-file-length.mjs` does not read `vendor/`. The vendored code stays as upstream wrote it, so that its diff with upstream stays readable; it has files past 500 lines (`synth.rs`, 2,211).
-   - `check-prereleases.mjs` allows `ptts` at exactly `0.4.0-rc.3`, the fork's version, as ADR-0040 allows `ort` at `2.0.0-rc.15`. The exception goes when the vendored copy moves to a stable release.
+   - `check-prereleases.mjs` allows `ptts` at exactly `0.4.0-rc.3`, the fork's version. The exception goes when the vendored copy moves to a stable release.
 
    The vendored code builds with the workspace's MSRV (Rust 1.92) and without any warning. It is formatted by `cargo fmt`, the fork with its own `rustfmt.toml`, so formatting changes nothing in it.
-4. **Precision: int8 only where the processor has AVX2, fp32 otherwise, chosen at run time**. On the reference machine, without AVX2, fp32 is faster: 1.11 against 1.51 at ambient load, 1.25 against 1.80 under load. It is also as intelligible. On the Ryzen tower, with AVX2, int8 is faster (real-time factor about 0.27) and uses half the memory. Above 1 on the i5 is accepted, and reported as an estimate: the i5 is the floor Jarvis must run on, and latency is judged on larger machines (AGENTS.md).
+4. **Precision: int8 only where the processor has AVX2, fp32 otherwise, chosen at run time**. On the reference machine, without AVX2, fp32 is faster: 1.11 against 1.51 at ambient load, 1.25 against 1.80 under load. It is also as intelligible. On the Ryzen 5 5500X3D desktop, with AVX2, int8 is faster (real-time factor about 0.27) and uses half the memory. Above 1 on the i5 is accepted, and reported as an estimate: the i5 is the floor Jarvis must run on, and latency is judged on larger machines (AGENTS.md).
 
    xn chooses its int8 kernels **when it is compiled** (`#[cfg(target_feature = "avx")]` in `xn/src/quantized/k_quants.rs`), while its f32 matrix products (`xn-gemm`) choose theirs at run time. Hence:
    - The run-time rule is « int8 when the build has AVX2 and the CPU has it » (`cfg!(target_feature = "avx2")` and `is_x86_feature_detected!("avx2")`). A build without AVX2 has scalar int8 kernels even on a CPU that has it, so it runs fp32. On aarch64 NEON is always there, so int8 is used.
@@ -94,7 +94,7 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 - **`jarvis-voice` runs VITS only** (`SherpaLoader`). The Pocket engine is a new adapter of the `VoiceLoader` port, not a configuration of sherpa-onnx.
   - The `TtsEngine` port takes a whole sentence's speech. Pocket's first sound could come after its first frames instead of its whole first sentence, which needs a port that streams.
 - **Updating the vendored code** is a copy of the new upstream commit, or crates.io package, plus the changes `vendor/README.md` lists. The copies of `pulp`, `xn-gemm` and `tokenizers` add about 3 MB of source to the repository, and they are ours to update until their upstreams drop `paste`. A move to crates.io, once xn-ptts publishes Pocket's support, removes the copy and the pre-release exception.
-- On the reference machine French is near real time. The i5 is the floor Jarvis must run on, not a judge of latency (decision of 2026-12-06). The tower's 0.27 leaves a modern CPU four times the margin.
+- On the reference machine French is near real time. The i5 is the floor Jarvis must run on, not a judge of latency. The Ryzen 5 5500X3D desktop's 0.27 leaves a modern CPU four times the margin.
 - **Changing a voice** is now a choice among Kyutai's predefined voices of the same model. Cloning a new voice from a recording needs the gated weights and their terms: it is not part of this decision.
 - **ADR-0032's rules on threads and `min_sentence_chars`** were measured with VITS. Pocket's engine runs 4 threads of its own, generation and decoding on two more; JAR-99 measures them again in `jarvis-voice`.
 
@@ -111,7 +111,7 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 
 ## Sources
 
-- JAR-123 (6 December 2026): the listening test and the measures on the Ryzen tower; Pocket TTS everywhere, int8 only with AVX2, vendoring, the two check exceptions, no exception for `paste` but an update to `pastey`.
+- JAR-123: the listening test and the measures on the Ryzen 5 5500X3D desktop; Pocket TTS everywhere, int8 only with AVX2, vendoring, the two check exceptions, no exception for `paste` but an update to `pastey`.
 - [voice-pocket.md](../research/voice-pocket.md): sources, sherpa-onnx's code, measures on the reference machine.
 - [kyutai-labs/pocket-tts](https://github.com/kyutai-labs/pocket-tts) (code, `rust/`, PR #430), [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning), [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices) (README, section « unmute-prod-website »).
 - sherpa-onnx 2.0.3: `sherpa-onnx/csrc/offline-tts-pocket-impl.h`; [PR #4148](https://github.com/k2-fsa/sherpa-onnx/pull/4148).

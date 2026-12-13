@@ -38,7 +38,7 @@ The order is the core's: `OnboardingStep` is a closed enum of `jarvis-protocol` 
 - **Which steps may be passed** (the wake word must work for everyone, so it is not passed in silence):
   - Not passed, nothing to pass either: *Welcome*, *The machine* (it informs; no result blocks it: with no NVIDIA card, a driver older than 580 or too little video memory, the step says what to do and the journey goes on, with the smallest profile or the CPU build the release also ships ([ADR-0070](ADR-0070-llama-server-cuda-sidecar.md))), *Ready*.
   - Accepts what is preselected: *The model* (the tier of the card, JAR-262) and *Language and voice* (the system's language, its first voice in `models.lock`). Leaving *The model* requires `activeProfile` to be written in `config.toml`: the HUD sends `profile.select` for the preselected profile when the user changed nothing, so a default is never taken for a choice.
-  - May be passed: *Microphone and wake word*, by « Passer ». The microphone stays the system default and the wake word stays on its default sensitivity; *Ready* says that the wake word was not tested and that the shortcut and typing still work.
+  - May be passed: *Microphone and wake word*, by « Passer ». The microphone stays the system default and waking on the name stays on; *Ready* says that the wake word was not tested and that the shortcut and typing still work.
   - Not passed: *Download*. It ends when `models.state` is `ready`. The user may close Jarvis during it (point 5); it does not need to be left.
 
 ### 3. What the HUD does not do: the core decides

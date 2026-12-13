@@ -13,7 +13,6 @@ use jarvis_protocol::{
     CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PluginId, SavedProfiles, Theme,
 };
 use serde::de::DeserializeOwned;
-use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::{Result, StorageError};
@@ -30,15 +29,16 @@ pub struct Config {
     #[serde(default)]
     pub active_profile: Option<ModelProfileId>,
     /// Settings of Jarvis itself; a missing key takes its default, so a file
-    /// saved by an older Jarvis stays readable.
-    #[serde(default, deserialize_with = "with_defaults")]
+    /// saved by an older Jarvis stays readable, and a key of
+    /// `UNUSED_SETTINGS` is dropped.
+    #[serde(default, deserialize_with = "settings")]
     pub settings: CoreSettings,
     /// Model profiles (EF-12).
     #[serde(default)]
     pub profiles: Vec<ModelProfile>,
     /// The HUD's theme (`theme.select`); the Jarvis colors, dark,
     /// when missing, and a key the table lacks takes its default.
-    #[serde(default, deserialize_with = "with_defaults")]
+    #[serde(default, deserialize_with = "table_with_defaults")]
     pub theme: Theme,
     /// The user answered whether Jarvis starts with the computer
     /// (`autostart.set`): they are not asked again. Not whether it
@@ -92,17 +92,40 @@ impl Config {
     }
 }
 
+/// Keys of `[settings]` that no setting reads: dropped when the file is
+/// read, so a file that holds one loads. `wakeThreshold` is a wake word
+/// sensitivity: the name is read in the transcript, with no threshold
+/// (ADR-0080).
+const UNUSED_SETTINGS: &[&str] = &["wakeThreshold"];
+
+/// Parses `[settings]` over its defaults, without its `UNUSED_SETTINGS`.
+fn settings<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<CoreSettings, D::Error> {
+    let mut saved = toml::Table::deserialize(deserializer)?;
+    for key in UNUSED_SETTINGS {
+        saved.remove(*key);
+    }
+    with_defaults(saved)
+}
+
 /// Parses a table of the file (`settings`, `theme`) over its defaults: a
 /// key the file lacks takes its default, a present value is kept, and an
 /// unknown key is still refused by the protocol type, which requires every
 /// field on the wire.
-fn with_defaults<'de, D: Deserializer<'de>, T: Default + Serialize + DeserializeOwned>(
+fn with_defaults<E: serde::de::Error, T: Default + Serialize + DeserializeOwned>(
+    saved: toml::Table,
+) -> std::result::Result<T, E> {
+    let mut table = toml::Table::try_from(T::default()).map_err(E::custom)?;
+    overlay(&mut table, saved);
+    table.try_into().map_err(E::custom)
+}
+
+/// Parses a table of the file over its defaults (see [`with_defaults`]).
+fn table_with_defaults<'de, D: Deserializer<'de>, T: Default + Serialize + DeserializeOwned>(
     deserializer: D,
 ) -> std::result::Result<T, D::Error> {
-    let saved = toml::Table::deserialize(deserializer)?;
-    let mut table = toml::Table::try_from(T::default()).map_err(D::Error::custom)?;
-    overlay(&mut table, saved);
-    table.try_into().map_err(D::Error::custom)
+    with_defaults(toml::Table::deserialize(deserializer)?)
 }
 
 /// Puts each key of `saved` over `defaults`, table by table: a nested

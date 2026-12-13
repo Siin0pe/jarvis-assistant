@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use jarvis_voice::clock::Clock;
-use jarvis_voice::{AudioCapture, AudioHistory, CaptureError, SpeechDetector, SpeechEvent, Vad};
+use jarvis_voice::{AudioCapture, CaptureError, SpeechDetector, SpeechEvent, Vad};
 use serde::{Deserialize, Serialize};
 
 use super::keyword::Spotter;
@@ -15,14 +15,6 @@ use super::keyword::Spotter;
 pub trait WakeWord {
     /// Listens to 16 kHz samples: the number of wake words heard in them.
     fn push(&mut self, samples: &[f32]) -> usize;
-
-    /// With [`WakeGate::Speech`], a wake word that gates itself as Jarvis
-    /// does (`jarvis_voice::WakeListener`) hears the detector's events and
-    /// history of each read, and returns the wake words heard; `None`, the
-    /// default, has the loop gate it and call [`push`](Self::push).
-    fn hear(&mut self, _events: &[SpeechEvent], _history: &AudioHistory) -> Option<usize> {
-        None
-    }
 }
 
 impl WakeWord for Spotter {
@@ -123,13 +115,6 @@ pub fn listen<V: Vad>(
                 stats.speech_starts += 1;
                 start = start.or(Some(from));
             }
-        }
-        if gate == WakeGate::Speech
-            && let Some(heard) = wake.hear(&events, detector.history())
-        {
-            stats.wake_words += heard as u64;
-            stats.wake_seconds += clock.now().saturating_sub(waking).as_secs_f64();
-            continue;
         }
         let heard: Option<&[f32]> = match (gate, start) {
             (WakeGate::Always, _) => Some(&samples),

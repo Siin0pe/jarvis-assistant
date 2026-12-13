@@ -30,5 +30,5 @@ Each ceiling is ten times the delay's default, the fallback decided for these de
 
 - To go past a ceiling, the user sets the delay on the settings screen.
 - A delay the user set above the ceiling cannot be put back by the model.
-- Wake word, its sensitivity, the microphone and the wake and pause shortcuts stay « direct »
+- Wake word, the microphone and the wake and pause shortcuts stay « direct »
   (ADR-0052).

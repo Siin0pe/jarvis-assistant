@@ -300,7 +300,7 @@ async fn heard_at_rest(heard: &'static str, settings: &CoreSettings) -> (Vec<Voi
 
 #[tokio::test]
 async fn a_call_at_rest_wakes_jarvis_with_its_request() {
-    // ADR-0080: no wake word model, the name in the transcript.
+    // ADR-0080: the name in the transcript.
     let (seen, _) = heard_at_rest("Jarvis, quelle heure est-il ?", &CoreSettings::default()).await;
     assert!(
         matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),

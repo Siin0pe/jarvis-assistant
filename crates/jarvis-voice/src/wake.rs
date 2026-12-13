@@ -1,33 +1,9 @@
-//! The wake word « Jarvis » at rest (spec §6.1): openWakeWord's
-//! three models ([`OpenWakeWord`], through ONNX Runtime, ADR-0040), and the
-//! user's personal verifier when it is there ([`WakeStage`]), behind
-//! the [`WakeModel`] port, run only on the utterances the speech detector
-//! finds ([`WakeListener`]), and judged with the user's sensitivity
-//! ([`WakeSensitivity`], `CoreSettings::wake_threshold`), which `configure`
-//! changes without a restart ([`SharedSensitivity`]). Once it fires, the
-//! transcript of the audio around it says whether Jarvis was called or only
-//! spoken of ([`Addressing`]): only a call is to emit `voice.wake`
-//! (the listening thread applies it).
-//!
-//! Layers, from the leaves: `sensitivity`, `features` and `address` (a pure
-//! rule on text) import no sibling;
-//! `ports` holds the port and its errors, naming `sensitivity`'s stage;
-//! `listener` uses the port;
-//! `runtime` and `openwakeword` are the edge that names `ort`.
+//! The wake on the name « Jarvis » at rest (spec §6.1, ADR-0080): the
+//! listening thread transcribes each utterance the speech detector finds,
+//! and the transcript says whether Jarvis was called or only spoken of
+//! ([`Addressing`]): only a call is to emit `voice.wake` (the listening
+//! thread applies it).
 
 mod address;
-mod features;
-mod listener;
-mod openwakeword;
-mod ports;
-mod runtime;
-mod sensitivity;
 
 pub use address::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
-pub use listener::{WakeDetected, WakeListener};
-pub use openwakeword::{
-    OpenWakeWord, WAKE_FEATURES_MODEL_ID, WAKE_VERIFIER_FILE, WAKE_WORD_MODEL_ID, WakeWordFiles,
-};
-pub use ports::{WakeError, WakeModel};
-pub use runtime::onnx_runtime_library;
-pub use sensitivity::{SharedSensitivity, WakeSensitivity, WakeStage};

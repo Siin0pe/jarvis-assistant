@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A slider (the wake word's sensitivity): the native range input, so arrow
+  // A slider: the native range input, so arrow
   // keys, Page Up/Down, Home and End move it. `valueText` says the value in
   // words when the number alone means little.
   import type { HTMLInputAttributes } from "svelte/elements";

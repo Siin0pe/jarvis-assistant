@@ -22,10 +22,8 @@
 //! on the parts [`SystemVoice`] opens; its listening thread runs
 //! the canceller, the recognizer and the echo filter, and gives
 //! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
-//! `voice.final` and the barge-in. [`WakeListener`] and
-//! [`OpenWakeWord`] serve the bench. The
-//! listening states are the core's (`ListenController`), which
-//! tells the chain each one through `VoiceLink`.
+//! `voice.final` and the barge-in. The listening states are the core's
+//! (`ListenController`), which tells the chain each one through `VoiceLink`.
 //!
 //! ```
 //! use std::path::Path;
@@ -130,9 +128,5 @@ pub use tts::{
     VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
-pub use wake::{
-    Addressing, OpenWakeWord, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD, SharedSensitivity,
-    WAKE_FEATURES_MODEL_ID, WAKE_VERIFIER_FILE, WAKE_WORD_MODEL_ID, WakeDetected, WakeError,
-    WakeListener, WakeModel, WakeSensitivity, WakeStage, WakeWordFiles, onnx_runtime_library,
-};
+pub use wake::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
 pub use words::normalize_words;

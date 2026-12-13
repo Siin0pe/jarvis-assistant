@@ -1,10 +1,9 @@
 //! Whether a transcript that names « Jarvis » calls him or only speaks of
-//! him (EF-25): the rule between the wake word and `voice.wake`.
+//! him (EF-25): the rule between the transcript and `voice.wake`.
 //!
-//! openWakeWord hears « Jarvis » in the audio, not who it is said to; once
-//! it fires, the audio kept around it is transcribed and [`Addressing::read`]
-//! classifies the text. Only a [`Addressing::Call`] is to open a turn (the
-//! listening thread applies the rule): someone
+//! The listening thread transcribes each utterance at rest, and
+//! [`Addressing::read`] classifies the text. Only a [`Addressing::Call`] is
+//! to open a turn (the listening thread applies the rule): someone
 //! who speaks of Jarvis in the room (« Jarvis a dit… », « ask Jarvis »)
 //! opens nothing, and neither does a doubt. A request said before the name
 //! (« Quelle heure est-il ? Jarvis. », « What do you think, Jarvis? ») is
@@ -35,7 +34,7 @@ pub const REQUEST_CHARS: usize = 200;
 /// (« Jarvis, … »): a request dictated at length passes, about 70 words.
 pub const REQUEST_CHARS_AT_HEAD: usize = 400;
 
-/// Who a transcript that the wake word fired on speaks to.
+/// Who a transcript that names « Jarvis » speaks to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Addressing {
     /// Spoken to Jarvis: « Jarvis, quelle heure est-il ? », « What do you
@@ -51,8 +50,8 @@ pub enum Addressing {
     /// Spoken of Jarvis to someone else: « Jarvis a dit… », « avec
     /// Jarvis », « ask Jarvis ». Opens nothing.
     Mention,
-    /// Neither for sure, or no spelling of the name in the text (the wake
-    /// word heard « J'arrive »). Opens nothing.
+    /// Neither for sure, or no spelling of the name in the text
+    /// (« J'arrive »). Opens nothing.
     Doubt,
 }
 
@@ -64,8 +63,8 @@ struct Word {
 }
 
 impl Addressing {
-    /// Classifies `text`, a transcript of the audio the wake word fired on,
-    /// French or English. Each spelling of the name is read in its own
+    /// Classifies `text`, the transcript of an utterance, French or
+    /// English. Each spelling of the name is read in its own
     /// sentence, and the first call wins: « Demande à Jarvis. Jarvis,
     /// éteins la lumière. » is a call.
     #[must_use]

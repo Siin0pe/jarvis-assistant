@@ -1,9 +1,7 @@
 //! The wake word of the prototype: sherpa-onnx's `KeywordSpotter`, a small
 //! streaming transducer that listens for a list of keywords.
 //!
-//! openWakeWord's « hey jarvis », the spec's model, runs through `ort`,
-//! which exists only as release candidates that ADR-0008 refuses; the
-//! keyword spotter ships with sherpa-onnx 2.0.3, already linked. This
+//! The keyword spotter ships with sherpa-onnx 2.0.3, already linked. This
 //! prototype measures what the spotter costs while it listens, not how
 //! well it hears « Jarvis ».
 

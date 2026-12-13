@@ -47,30 +47,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 0,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -124,30 +104,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 0,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -201,30 +161,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 2204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -278,30 +218,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 42204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": 23000,
         "error": null
       }
@@ -355,30 +275,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 87204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": 21000,
         "error": null
       }
@@ -432,30 +332,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 87204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -509,30 +389,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 87204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -586,30 +446,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 132204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": 20000,
         "error": null
       }
@@ -664,30 +504,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 162204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -742,30 +562,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 162204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -819,30 +619,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 162204103,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }
@@ -896,30 +676,10 @@
             },
             "doneBytes": 0,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 507480437,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": 9000,
         "error": null
       }
@@ -973,30 +733,10 @@
             },
             "doneBytes": 120000000,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "waiting"
-            },
-            "doneBytes": 0,
-            "totalBytes": 205385
           }
         ],
         "doneBytes": 824327292,
-        "totalBytes": 933419129,
+        "totalBytes": 930779548,
         "remainingMs": 4000,
         "error": null
       }
@@ -1050,30 +790,10 @@
             },
             "doneBytes": 226452256,
             "totalBytes": 226452256
-          },
-          {
-            "modelId": "jarvis-wakeword-features",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "ready"
-            },
-            "doneBytes": 2434196,
-            "totalBytes": 2434196
-          },
-          {
-            "modelId": "jarvis-wakeword",
-            "part": "listening",
-            "lang": null,
-            "status": {
-              "state": "ready"
-            },
-            "doneBytes": 205385,
-            "totalBytes": 205385
           }
         ],
-        "doneBytes": 933419129,
-        "totalBytes": 933419129,
+        "doneBytes": 930779548,
+        "totalBytes": 930779548,
         "remainingMs": null,
         "error": null
       }

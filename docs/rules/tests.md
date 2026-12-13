@@ -15,7 +15,7 @@ How a test proves something: fixtures, measures, fakes, time, processes and muta
 ## Fixtures and helpers
 
 - **A test that writes a fixture checks what it wrote, and a missing export folder is a failure**: the protocol's fixture tests write through `jarvis-protocol/src/mock/fixtures.rs`, which fails when `TS_RS_EXPORT_DIR` is unset and reads each file back, so a broken generator cannot pass. A measure printed by a test is a bench or an example (`cargo run --example pocket_measure`). A test that is only a helper for another (`jarvis_to_kill`) is `#[ignore]`d with its reason, out of the test list, and the parent runs it with `--ignored`.
-- **Two test files that need the same fixture import it from a leaf module**: `llama-server.test.mjs` and `onnxruntime.test.mjs` import `.github/scripts/support/zip.mjs`, as `tests/support/` is to the Rust tests.
+- **Two test files that need the same fixture import it from a leaf module**: `llama-server.test.mjs` builds its archives with `.github/scripts/support/zip.mjs`, as `tests/support/` is to the Rust tests, so the next test that needs one imports it.
 - **Give every integration test that needs a feature its `required-features`, and check the tests too**: `jarvis-models`' `tests/archive.rs` and `tests/download.rs` use the `download` feature; without `required-features`, `cargo check --no-default-features --all-targets` cannot build them, and `cargo hack check --each-feature` compiles no test target.
 
 ## Fakes

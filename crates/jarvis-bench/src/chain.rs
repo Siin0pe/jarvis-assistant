@@ -3,11 +3,7 @@
 //!
 //! - [`microphone`]: a recording played in a loop at a sound card's pace,
 //!   behind [`jarvis_voice::AudioBackend`].
-//! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
-//!   word.
-//! - [`openwakeword`]: Jarvis's wake word, openWakeWord.
-//! - [`takes`]: the wake word on held-out takes of one speaker, with or
-//!   without the personal verifier.
+//! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's wake word.
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).
 //! - [`device`]: a loudspeaker rendered at a sound card's pace, which notes
@@ -20,10 +16,8 @@ pub mod device;
 pub mod keyword;
 pub mod listen;
 pub mod microphone;
-pub mod openwakeword;
 pub mod report;
 pub mod stop;
-pub mod takes;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -46,7 +40,6 @@ use crate::tts::sherpa::{Model, SherpaSettings, SherpaTts};
 use keyword::{Spotter, SpotterSettings};
 use listen::WakeGate;
 use microphone::PacedMicrophone;
-use openwakeword::Oww;
 use report::{IdleReport, SourceInfo, StopReport};
 use stop::StopPlan;
 
@@ -76,9 +69,6 @@ enum ChainCommand {
     Idle(IdleArgs),
     /// The voice stop: the delay from `tts.stop()` to silence (§6.1).
     Stop(StopArgs),
-    /// The wake word on the held-out takes of `scripts/wakeword`'s
-    /// `personal`: recall, close words and room false wakes per threshold.
-    Takes(takes::TakesArgs),
 }
 
 /// The background load of a measure.
@@ -107,20 +97,8 @@ struct IdleArgs {
     #[arg(long)]
     vad_model: PathBuf,
     /// sherpa-onnx keyword spotting model folder.
-    #[arg(
-        long,
-        required_unless_present = "wake_models",
-        conflicts_with = "wake_models"
-    )]
-    kws_model: Option<PathBuf>,
-    /// A models folder holding `jarvis-wakeword-features/` and
-    /// `jarvis-wakeword/`: Jarvis's openWakeWord instead of the spotter.
     #[arg(long)]
-    wake_models: Option<PathBuf>,
-    /// A folder holding the user's `jarvis-verifier.onnx`: it
-    /// judges after the classifier of `--wake-models`, as in the app.
-    #[arg(long, requires = "wake_models")]
-    wake_verifier: Option<PathBuf>,
+    kws_model: PathBuf,
     /// The keywords, in sherpa-onnx's `keywords.txt` format.
     #[arg(long, default_value = "▁HE Y ▁JA R VI S @HEY_JARVIS")]
     keywords: String,
@@ -189,7 +167,6 @@ pub fn run(args: &ChainArgs) -> anyhow::Result<()> {
     match &args.command {
         ChainCommand::Idle(args) => idle(args),
         ChainCommand::Stop(args) => stop_command(args),
-        ChainCommand::Takes(args) => takes::run(args),
     }
 }
 
@@ -217,25 +194,13 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         channels: 1,
     };
     // Loaded before the measure: ENF-02 is about listening, not starting.
-    let (mut wake, wake_info): (Box<dyn listen::WakeWord>, _) =
-        match (&args.wake_models, &args.kws_model) {
-            (Some(models), _) => {
-                let files = Oww::files(models, args.wake_verifier.as_deref())?;
-                (Box::new(Oww::open(&files)?), Oww::info(&files))
-            }
-            (None, Some(model_dir)) => {
-                let settings = SpotterSettings {
-                    model_dir: model_dir.clone(),
-                    keywords: args.keywords.clone(),
-                    threads: args.kws_threads,
-                };
-                (
-                    Box::new(Spotter::open(&settings)?),
-                    Spotter::info(&settings),
-                )
-            }
-            (None, None) => anyhow::bail!("--kws-model or --wake-models"),
-        };
+    let settings = SpotterSettings {
+        model_dir: args.kws_model.clone(),
+        keywords: args.keywords.clone(),
+        threads: args.kws_threads,
+    };
+    let mut wake = Spotter::open(&settings)?;
+    let wake_info = Spotter::info(&settings);
     let vad = SileroVad::open(&args.vad_model, &VAD_SETTINGS)?;
     let mut detector = SpeechDetector::new(
         vad,
@@ -255,7 +220,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         Ok(listen::listen(
             &mut capture,
             &mut detector,
-            wake.as_mut(),
+            &mut wake,
             args.gate,
             Duration::from_secs(args.seconds),
             Duration::from_millis(args.read_ms),

@@ -2,13 +2,13 @@
 
 Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The decisions it led to are listed in [The chain measured](#the-chain-measured).
 
-The wake word and the end-to-end first word are not answered yet: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
+The wake is decided by [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md): the name read in Nemotron's transcript. The end-to-end first word is not answered here: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
 
 ## The chain measured
 
-The models this spike measured are now decided: speech detection by [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), speech recognition and the voice threads' priority by [ADR-0034](../decisions/ADR-0034-voice-models.md), the voices by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md) (which replaces the French voice measured here, Coqui VITS CSS10). The wake word and its training data are in [wakeword-data.md](wakeword-data.md).
+The models this spike measured are decided: speech detection by [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), speech recognition and the voice threads' priority by [ADR-0034](../decisions/ADR-0034-voice-models.md), the voices by [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md) (which replaces the French voice measured here, Coqui VITS CSS10). The wake, the name read in Nemotron's transcript, by [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md).
 
-Every stage measured runs through sherpa-onnx 2.0.3 (openWakeWord, if JAR-91 keeps it, runs through `ort`), linked statically ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+Every stage measured runs through sherpa-onnx 2.0.3, linked statically ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
 
 ## Machine, versions and method
 
@@ -173,17 +173,6 @@ What it estimates:
 - **Under load the chain keeps up**: the CPU it takes does not change, no audio was dropped at equal priority or with the voice above, and each 32 ms read was handled in about 4 ms of wall time at equal priority.
 - Giving the wake word only detected speech brings the cost at rest without speech down to the detector's (1.8 % of one core), and keeps « Jarvis » said at the start of speech, since the wake word also reads the 1.2 s kept before it. Where people talk all the time it saves nothing: on meeting speech the gated chain took 6.8 % of one core, as much as the ungated one, and the wake word decodes up to 1.2 s at once at each start (peak 17 %). That run was measured again after a fix found in review (the wake word heard again the audio of a start close to the previous end), with the machine at 100 % CPU from other processes (load average 12, no compiler), so its stage shares are wall times inflated by waiting and it compares with the equal-priority row rather than the rest rows.
 
-### openWakeWord in place of the keyword spotter (JAR-94)
-
-The same bench, 6 December 2026, with Jarvis's wake word: `WakeListener` running openWakeWord's three models through `ort` (1 thread each), only on the speech Silero VAD v6.3 finds (`jarvis-bench chain idle --wake-models <dir> --gate speech`), with JAR-90's test classifier (recall 0.63, about 39 false wakes an hour: a test model, not the one Jarvis ships). 3 min per run, at rest under the bench lock, no compilation running; other workers kept the machine at 47 % CPU on average. Reports in `/root/.local/share/jarvis-bench/reports/jar-94` on the reference machine.
-
-| Run | Process CPU, mean / peak (% of one core) | Same, % of the 4 cores | Capture | Detector | Wake word | Speech starts / wakes |
-|---|--:|--:|--:|--:|--:|--:|
-| Meeting speech, 3 min | 5.66 % / 12.4 % | 1.42 % | 0.10 % | 1.60 % | 4.07 % | 36 / 5 |
-| Keyboard noise, 3 min | 1.83 % / 3.1 % | 0.46 % | 0.10 % | 1.49 % | 0 | 0 / 0 |
-
-An estimate on the reference machine, as above. Without speech the chain costs the detector's share; on continuous meeting speech the wake word adds about 4 % of one core. The 5 wakes on 3 min of meeting are the test classifier's false wakes, in line with its rate; the classifier trained for Jarvis by JAR-90 replaces it.
-
 ### The voice stop (§6.1)
 
 | Load | Stops / cutting sound | `stop()` → last sample heard, median / p90 / max | 100 ms or more | Device periods lost | `stop()` → `tts.ended`, median / max |
@@ -202,6 +191,6 @@ What it estimates: the queue and its stop leave the device's buffers as the main
 
 ADR-0034 is accepted; these are proposals for the tickets that wire the chain, not changes to it:
 
-1. **Wake word (JAR-91, JAR-12)**: measure the keyword spotter against openWakeWord with the CPU at rest as one criterion, since the wake word is most of it; measure it also behind the speech detector (`--gate speech`), which costs only the detector's CPU when nobody speaks; give it a canonical BPE segmentation of « Jarvis » (`text2token` with the model's `bpe.model`).
+1. **Wake (JAR-91)**: listen behind the speech detector (`--gate speech`), which costs only the detector's CPU when nobody speaks; [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md) reads the name in Nemotron's transcript of the detected speech.
 2. **Audio output (JAR-99's follow-up, the real device)**: keep the buffer between `AudioOutput::play` and the device small, about two periods (20 ms here), or flush it on a stop: the stop's delay is mostly that buffer.
 3. **ENF-02**: say whether « CPU < 3 % » is of one core or of the machine, and on which machine: the chain is 6.8 % of one i5-3470 core and 1.7 % of the machine.

@@ -23,7 +23,6 @@ Each lead was checked against primary sources (official docs, repository READMEs
 | [voice-chain-synthetic.md](voice-chain-synthetic.md) | JAR-139: the whole voice chain on the real models through a file microphone, synthetic speech: wake rate, WER, delays, « stop », false wakes; estimates to replace with JAR-117, JAR-118 and JAR-91 |
 | [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licenses, Kokoro measured |
 | [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS for French and English ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)): its licenses, why not through sherpa-onnx, measured on the reference machine |
-| [wakeword-data.md](wakeword-data.md) | JAR-89: training data of the « Jarvis » wake word, sources and licenses, CPU cost of openWakeWord's features |
 | [wake-by-transcript.md](wake-by-transcript.md) | JAR-91: the wake on « Jarvis » read in Nemotron's transcript, `blank_penalty`, the synthetic measure |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |

@@ -235,7 +235,7 @@ fn a_name_inside_a_sentence_without_commas_is_a_doubt() {
 #[test]
 fn a_text_without_the_name_is_a_doubt() {
     check(&[
-        // What the wake word must learn to ignore (the close words of the wake word data).
+        // Words close to the name that are not it.
         ("J'arrive !", Addressing::Doubt),
         ("J'arrive, attends.", Addressing::Doubt),
         ("We sailed to Jervis Bay.", Addressing::Doubt),

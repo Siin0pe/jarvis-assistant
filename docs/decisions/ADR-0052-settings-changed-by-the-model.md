@@ -20,7 +20,7 @@ also reads text from outside (web pages, mails, files), which may ask it to wide
    category, so a new setting is closed to the model until someone decides.
 3. **Three categories**:
    - direct, with a notice: language, spoken answers, voices, theme, model profile, thinking mode,
-     microphone, echo cancellation, wake word and its sensitivity, listening delays, quiet hours,
+     microphone, echo cancellation, wake word, listening delays, quiet hours,
      reduced motion, telemetry shown, shortcuts;
    - a card each time, in every validation mode, whatever a rule allows, never « always »
      (`PermissionReason::SensitiveSetting`): memory (privacy), update checks (goes online);

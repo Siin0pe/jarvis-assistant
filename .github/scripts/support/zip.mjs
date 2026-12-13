@@ -2,9 +2,9 @@
 // compression: a reference archive for their extraction, so no test downloads
 // a release's real one.
 //
-// `llama-server.test.mjs` and `onnxruntime.test.mjs` share this builder: a
-// helper two test files share lives once (docs/rules/code.md, « Module layout »: test
-// helpers shared by several test files).
+// `llama-server.test.mjs` builds its archives with it; a test helper lives in
+// `support/`, once, for every test file that needs it (docs/rules/code.md,
+// « Module layout »: test helpers shared by several test files).
 
 import { crc32 } from "node:zlib";
 
