@@ -2,8 +2,14 @@
 //! sending them to the model, in French and English, on fixed word
 //! families. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
+//! « stop » said several times, or with its other phrases (« stop, stop »,
+//! « stop, arrête »), is still a stop: it is never a request.
 
 use std::sync::LazyLock;
+
+use caseless::Caseless;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -52,6 +58,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::Interrupt,
         &[
             "stop",
+            "stoppe",
+            "stopp",
             "tais-toi",
             "attends",
             "arrête",
@@ -153,8 +161,10 @@ impl DirectCommand {
     /// The command `text` asks for, or `None` when it is anything else, to
     /// be sent to the model.
     ///
-    /// Case, punctuation, hyphens, typographic apostrophes and the
-    /// assistant's name at the start or the end do not count.
+    /// Case, accents, punctuation, hyphens, typographic apostrophes and the
+    /// assistant's name at the start or the end do not count. Phrases of
+    /// [`DirectCommand::Interrupt`] said one after the other, the name
+    /// between them or not, are one interrupt.
     ///
     /// # Example
     ///
@@ -164,6 +174,7 @@ impl DirectCommand {
     /// assert_eq!(DirectCommand::recognize("Jarvis, pause !"), Some(DirectCommand::Pause));
     /// assert_eq!(DirectCommand::recognize("C’est bon, merci."), None);
     /// assert_eq!(DirectCommand::recognize("Stop le minuteur."), None);
+    /// assert_eq!(DirectCommand::recognize("Stop, stop !"), Some(DirectCommand::Interrupt));
     /// ```
     #[must_use]
     pub fn recognize(text: &str) -> Option<Self> {
@@ -176,14 +187,55 @@ impl DirectCommand {
             .iter()
             .find(|(phrase, _)| said == phrase.as_slice())
             .map(|(_, command)| *command)
+            .or_else(|| only_interrupts(said).then_some(Self::Interrupt))
     }
 }
 
-/// The words of `text`, lowercase: letters, digits and apostrophes inside a
-/// word (« c'est »), any apostrophe written `'`. Everything else, hyphens
-/// included (« arrête-toi », « arrête toi »), separates words.
+/// Whether `said` is nothing but phrases of [`DirectCommand::Interrupt`]
+/// and the assistant's name, in any order: « stop, stop », « stop, arrête »,
+/// « tais-toi, Jarvis, tais-toi ».
+fn only_interrupts(said: &[String]) -> bool {
+    // `ends[i]`: the first `i` words are such phrases.
+    let mut ends = vec![false; said.len() + 1];
+    if let Some(start) = ends.first_mut() {
+        *start = true;
+    }
+    for start in 0..said.len() {
+        if !ends.get(start).copied().unwrap_or(false) {
+            continue;
+        }
+        let rest = said.get(start..).unwrap_or_default();
+        let lengths = SPLIT_PHRASES
+            .iter()
+            .filter(|(phrase, command)| {
+                *command == DirectCommand::Interrupt && rest.starts_with(phrase)
+            })
+            .map(|(phrase, _)| phrase.len())
+            .chain(rest.first().filter(|word| *word == NAME).map(|_| 1));
+        for length in lengths {
+            if let Some(end) = ends.get_mut(start + length) {
+                *end = true;
+            }
+        }
+    }
+    ends.last().copied().unwrap_or(false)
+}
+
+/// The words of `text`, case folded and without accents (« arrete » is
+/// « arrête »: a transcript may drop them): letters, digits and apostrophes
+/// inside a word (« c'est »), any apostrophe written `'`. Everything else,
+/// hyphens included (« arrête-toi », « arrête toi »), separates words.
+///
+/// The folding is the Unicode canonical caseless match (`caseless` for the
+/// case, `unicode-normalization` for NFD), then without combining marks.
 fn words(text: &str) -> Vec<String> {
-    text.to_lowercase()
+    let folded: String = text
+        .nfd()
+        .default_case_fold()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect();
+    folded
         .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
         .map(|word| word.trim_matches(is_apostrophe))
         .filter(|word| !word.is_empty())

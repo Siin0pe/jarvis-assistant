@@ -129,8 +129,10 @@ async fn listening_twice_is_refused() {
     assert!(s.orchestrator.listen().is_none());
 }
 
-#[tokio::test]
-async fn stop_ends_the_turn_without_asking_the_model() {
+/// Says `stop` while a turn thinks, its window open or closed by
+/// « merci », and checks that the turn ends interrupted and that nothing
+/// reaches the model.
+async fn stop_while_thinking(stop: &str, window_open: bool) {
     let mut s = setup(
         vec![Answer::Hang(text(&["Le mail parle de"]))],
         FakeTools::new(&[]),
@@ -140,16 +142,44 @@ async fn stop_ends_the_turn_without_asking_the_model() {
     wake(&s.orchestrator, &mut s.events).await;
     let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
+    if !window_open {
+        // The voice's events are handled in order: the window is closed
+        // when « stop » comes.
+        s.voice.emit(said("Merci.", Lang::Fr));
+    }
 
-    s.voice.emit(said("Jarvis, stop !", Lang::Fr));
+    s.voice.emit(said(stop, Lang::Fr));
     let ended = until_ended(&mut s.events, &turn_id).await;
-    assert!(is_ended(
-        &ended.last().unwrap().event,
-        TurnStatus::Interrupted
-    ));
+    assert!(
+        is_ended(&ended.last().unwrap().event, TurnStatus::Interrupted),
+        "{stop}"
+    );
     // No new turn: « stop » never reaches the model.
-    assert_eq!(s.model.requests().len(), 1);
-    assert_eq!(s.orchestrator.session().turns.len(), 1);
+    assert_eq!(s.model.requests().len(), 1, "{stop}");
+    assert_eq!(s.orchestrator.session().turns.len(), 1, "{stop}");
+}
+
+#[tokio::test]
+async fn stop_ends_the_turn_without_asking_the_model() {
+    for stop in [
+        "Jarvis, stop !",
+        "Stop.",
+        "stop",
+        "Stop, stop.",
+        "Stop ! Stop !",
+        "Stoppe !",
+        "Stop, arrête.",
+        "Arrete.",
+    ] {
+        stop_while_thinking(stop, true).await;
+    }
+}
+
+#[tokio::test]
+async fn stop_ends_a_turn_that_thinks_past_the_window() {
+    for stop in ["Stop.", "Stop, stop !"] {
+        stop_while_thinking(stop, false).await;
+    }
 }
 
 #[tokio::test]
