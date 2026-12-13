@@ -85,12 +85,8 @@
         motion = motion === null ? startMotion(current, now, level) : advance(motion, current, level, now);
         show(frameOf(motion, current), colors, wakeRipple(now, wokeAt(store.state), false));
       });
-    const { level: follows, moves } = MODE_MOTION[current];
-    if (!moves) {
-      // Still: one frame, then nothing until the state changes.
-      draw();
-      return;
-    }
+    // Every state moves, the pause calmly: 30 frames a second (§6.5).
+    const follows = MODE_MOTION[current].level;
     return runFrames(draw);
   });
 </script>

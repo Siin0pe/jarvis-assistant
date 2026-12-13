@@ -132,7 +132,7 @@ export function paint(g: Paint, frame: Frame, colors: Palette, scale: number, ri
     g.beginPath();
     for (let i = p; i < BAR_COUNT; i += BAR_PHASES) {
       const b = BARS[i];
-      const end = 160 + frame.length[i];
+      const end = 160 + frame.length[i] * frame.shape[i];
       g.moveTo(160 * b.sin, -160 * b.cos);
       g.lineTo(end * b.sin, -end * b.cos);
     }

@@ -14,7 +14,6 @@
     followsLevel,
     frameAt,
     LOOK,
-    moves,
     PULSE_GROUP,
     SPECTRUM_LINES,
     startSpin,
@@ -76,11 +75,11 @@
     );
   });
 
-  // Nothing to draw anew: hidden, or neither moving nor fading. Otherwise
-  // 30 frames a second on the repaints (`runFrames`), at rest too.
+  // Nothing to draw anew: hidden, or still and not fading. Otherwise 30
+  // frames a second on the repaints (`runFrames`), at rest and paused too.
   const fading = $derived(fadeFrom !== null);
   $effect(() => {
-    if (!visible || (!moves(shown, still) && !fading && (still || !ringing))) return;
+    if (!visible || (still && !fading)) return;
     return runFrames(() => {
       const t = store.clock.now();
       spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
@@ -123,7 +122,8 @@
   });
 
   // The spectrum: 24 lines out of the heart, of six lengths. Their place
-  // never changes; each frame only stretches them and sets their opacity.
+  // never changes; each frame only stretches them (the voice's reach, the
+  // drifting outline) and sets their opacity.
   const LENGTHS = [3, 6, 9, 5, 8, 4];
   const rays = Array.from({ length: SPECTRUM_LINES }, (_, i) => {
     const a = at(i / SPECTRUM_LINES, 14);
@@ -162,8 +162,8 @@
       <line
         x1={r.a.x}
         y1={r.a.y}
-        x2={r.a.x + r.dx * frame.reach}
-        y2={r.a.y + r.dy * frame.reach}
+        x2={r.a.x + r.dx * frame.reach * frame.rays[i]}
+        y2={r.a.y + r.dy * frame.reach * frame.rays[i]}
         stroke="currentColor"
         stroke-opacity={frame.spectrum * frame.pulse[i % PULSE_GROUP]}
         stroke-width="1.5"
