@@ -54,6 +54,16 @@ impl StepText {
         Self::new(false)
     }
 
+    /// The text of a step of a turn where a tool ran (`acted`), held when
+    /// it is the second try of an answer (`second_try`).
+    pub(super) fn of_step(acted: bool, second_try: bool) -> Self {
+        if second_try {
+            Self::held()
+        } else {
+            Self::new(acted)
+        }
+    }
+
     /// The second try of an answer: nothing of it goes out.
     pub(super) fn held() -> Self {
         Self {
