@@ -25,18 +25,18 @@ describe("sourcesOf", () => {
     expect(
       sourcesOf(turn([{ type: "text", text: "x" }, link("https://www.postgresql.org/docs", "Pool")], null, [link("http://jestjs.io/a")])),
     ).toEqual([
-      { title: "Pool", site: "postgresql.org" },
-      { title: "name", site: "jestjs.io" },
+      { title: "Pool", site: "postgresql.org", shownAtMs: null },
+      { title: "name", site: "jestjs.io", shownAtMs: null },
     ]);
   });
 
   it("takes a blank title for no title", () => {
-    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example" }]);
+    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example", shownAtMs: null }]);
   });
 
   it("lists an address once", () => {
     expect(sourcesOf(turn([link("https://a.example", "A")], [link("https://a.example/", "A again")]))).toEqual([
-      { title: "A", site: "a.example" },
+      { title: "A", site: "a.example", shownAtMs: null },
     ]);
   });
 
@@ -46,7 +46,7 @@ describe("sourcesOf", () => {
 
   it("lists the sections of a page as that page", () => {
     expect(sourcesOf(turn([link("https://a.example/d#one", "A"), link("https://a.example/d#two", "B")]))).toEqual([
-      { title: "A", site: "a.example" },
+      { title: "A", site: "a.example", shownAtMs: null },
     ]);
   });
 
@@ -62,7 +62,7 @@ describe("sourcesOf", () => {
 });
 
 describe("listedSources", () => {
-  const pages = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `p${i}`, site: "a.example" }));
+  const pages = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `p${i}`, site: "a.example", shownAtMs: null }));
 
   it("shows six pages and counts the others", () => {
     expect(listedSources(pages(6))).toEqual({ rows: pages(6), more: 0 });

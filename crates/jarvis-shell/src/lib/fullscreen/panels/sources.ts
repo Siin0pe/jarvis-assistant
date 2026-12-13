@@ -9,6 +9,8 @@ export interface Source {
   title: string;
   /** The site it comes from, as the mockup shows it: `jestjs.io`. */
   site: string;
+  /** When its result came, for its entrance; `null` for a page drawn in place. */
+  shownAtMs: number | null;
 }
 
 /** The rows the panel holds above the answer; the pages after are counted. */
@@ -27,7 +29,11 @@ export function sourcesOf(turn: TurnView | null): Source[] {
       if (part.type !== "resource_link") continue;
       const url = webAddress(part.uri);
       if (url !== null && !pages.has(url.href)) {
-        pages.set(url.href, { title: part.title?.trim() || part.name, site: url.hostname.replace(/^www\./, "") });
+        pages.set(url.href, {
+          title: part.title?.trim() || part.name,
+          site: url.hostname.replace(/^www\./, ""),
+          shownAtMs: step.endedAtMs ?? null,
+        });
       }
     }
   }

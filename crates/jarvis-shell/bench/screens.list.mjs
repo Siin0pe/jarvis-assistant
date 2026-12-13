@@ -776,6 +776,16 @@ export default [
     tickets: ["JAR-144"],
   },
   {
+    // The panel slides in with its first step; the second read of a file
+    // opens the tool's box, which grows with each call.
+    name: "activity-box",
+    title: "Activité : deux lectures de fichier dans une même boîte, qui grandit",
+    demo: "activity_turn",
+    t: 1500,
+    animation: { fromMs: 500, durationMs: 2000, fps: 20 },
+    tickets: ["JAR-386"],
+  },
+  {
     // « Reprendre la conversation » pressed at 1.2 s: the full screen follows.
     name: "history-resume",
     title: "Historique : reprendre la conversation (?demo=history_resume)",

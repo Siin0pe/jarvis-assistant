@@ -189,11 +189,11 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     case "tool.plan":
       turn.plan = event.plan;
       for (const planned of event.plan.calls) {
-        stepOf(turn, planned.call.id, planned.summary).label = planned.call.label;
+        stepOf(turn, planned.call.id, planned.summary, at).label = planned.call.label;
       }
       return;
     case "tool.call": {
-      const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
+      const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool, at);
       step.call = event.call;
       step.label = event.call.label;
       return;
@@ -209,6 +209,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       if (step) {
         step.result = event.result;
         step.durationMs = event.durationMs;
+        step.endedAtMs = at;
       }
       return;
     }
@@ -248,10 +249,10 @@ const WORK: ReadonlySet<TurnEvent["type"]> = new Set([
   "tool.result",
 ]);
 
-function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
+function stepOf(turn: TurnView, id: ToolCallId, summary: string, at: number): ToolStep {
   let step = turn.steps.find((s) => s.id === id);
   if (!step) {
-    step = { id, summary, call: null, progress: null, result: null, durationMs: null };
+    step = { id, summary, call: null, progress: null, result: null, durationMs: null, shownAtMs: at, endedAtMs: null };
     turn.steps.push(step);
   }
   return step;

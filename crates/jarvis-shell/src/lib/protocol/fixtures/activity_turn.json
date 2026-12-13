@@ -134,7 +134,11 @@
           "path": "logs/ci.log"
         },
         "decision": "allow",
-        "summary": "Lecture de logs/ci.log"
+        "summary": "Lire logs/ci.log",
+        "label": {
+          "en": "Read a file",
+          "fr": "Lire un fichier"
+        }
       }
     }
   },
@@ -172,7 +176,11 @@
           "path": "logs/test.log"
         },
         "decision": "allow",
-        "summary": "Lecture de logs/test.log"
+        "summary": "Lire logs/test.log",
+        "label": {
+          "en": "Read a file",
+          "fr": "Lire un fichier"
+        }
       }
     }
   },
