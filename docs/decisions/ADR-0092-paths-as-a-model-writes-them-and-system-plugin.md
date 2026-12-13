@@ -1,4 +1,4 @@
-# ADR-0090: A path is read as a model writes it before the gate checks it, and the system plugin is a closed list of commands
+# ADR-0092: A path is read as a model writes it before the gate checks it, and the system plugin is a closed list of commands
 
 - Status: Proposed
 - Date: 2026-12-13

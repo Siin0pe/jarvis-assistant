@@ -42,12 +42,12 @@ the tool is `readOnly` and its output is `untrustedOutput`, so a step the model 
 Linux and macOS refuse with a reason, their port (X11 and the PipeWire portal, ScreenCaptureKit) being planned, and choosing the zone by drawing it above the screen (the screen popup) is planned: the zone comes from the tool's arguments.
 Since the model chooses the zone and a read-only look asks no card, the plugin is off until the user turns it on in « Fonctions ».
 
-The system plugin is **built**: `jarvis.system` (`plugins/system`, [ADR-0090](../decisions/ADR-0090-paths-as-a-model-writes-them-and-system-plugin.md)) is a closed list of typed commands, never a shell.
+The system plugin is **built**: `jarvis.system` (`plugins/system`, [ADR-0092](../decisions/ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md)) is a closed list of typed commands, never a shell.
 `system.time`, `system.disks`, `system.machine` (system, processor, memory, battery) and `system.programs` (each program once, the 30 largest in memory, `untrustedOutput`) and `system.volume` only read and are `readOnly`;
 `system.set_volume { level }` (0 to 100), `system.open_app { name }` (one of the Start menu's shortcuts, uninstallers left out) and `system.open_folder { path }` (in `paths`, opened only when it is a folder) follow each tool's permission.
 Windows reads the battery with `GetSystemPowerStatus` and sets the volume through Core Audio; Linux reads the battery from `/sys/class/power_supply` and refuses the volume and the applications with a reason, their port being planned. It starts on.
 
-A path argument may be written as a model writes it: the gate's resolver (`system_paths/spelling.rs` in the shell) turns a usual folder's name in French or in English (`bureau`, `téléchargements`, `downloads`), `~`, quotes around it and a name in the wrong case into the real path before it checks it, and the tool gets that path (ADR-0090). The files plugin answers a path where nothing is with the closest paths of the nearest existing folder. Every tool of the files and system plugins carries an example of a call in its description.
+A path argument may be written as a model writes it: the gate's resolver (`system_paths/spelling.rs` in the shell) turns a usual folder's name in French or in English (`bureau`, `téléchargements`, `downloads`), `~`, quotes around it and a name in the wrong case into the real path before it checks it, and the tool gets that path (ADR-0092). The files plugin answers a path where nothing is with the closest paths of the nearest existing folder. Every tool of the files and system plugins carries an example of a call in its description.
 
 A plugin contributes to up to three surfaces:
 
