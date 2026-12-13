@@ -6,7 +6,7 @@
     { name: "text-heading", sample: "Thème clair" },
     { name: "text-section", sample: "Recherche web" },
     { name: "text-answer", sample: "Deux tests d'intégration échouent sur le délai de connexion." },
-    { name: "text-body", sample: "Passe l'interface en tons clairs, pour les bureaux lumineux." },
+    { name: "text-body", sample: "Passe l'interface en tons clairs." },
     { name: "text-small", sample: "Lecture de logs/test.log" },
     { name: "text-label", sample: "Réduire" },
     { name: "text-caption", sample: "Téléchargement des modèles" },
@@ -36,7 +36,7 @@
       {#each font.weights as weight (weight)}
         <p style:font-weight={weight}>
           <span class="text-caption">{font.label} {weight}</span>
-          Jarvis écoute, réfléchit et répond. 0123456789
+          Jarvis répond à ta voix. 0123456789
         </p>
       {/each}
     </div>

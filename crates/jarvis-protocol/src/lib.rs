@@ -35,6 +35,7 @@ pub mod command;
 pub mod cpu;
 pub mod event;
 pub mod feed;
+pub mod folder;
 pub mod gpu;
 pub mod history;
 pub mod ids;
@@ -72,6 +73,7 @@ pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use cpu::CpuProbe;
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
+pub use folder::JarvisFolder;
 pub use gpu::{GpuProbe, GpuSample};
 pub use history::{
     HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,

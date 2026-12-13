@@ -43,11 +43,11 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe("FileChangePopup", () => {
-  it("names the file, where and when it was changed, and keeps an undo", () => {
+  it("names the file, where and when it was changed", () => {
     const root = popup();
     expect(find(root, "h2").textContent).toBe("Jarvis a modifié jest.config.js");
     expect(find(root, ".subtitle").textContent).toBe("Dans ~/projets/api, il y a quelques secondes");
-    expect(find(root, ".privacy").textContent).toBe("Une copie de l'ancienne version est gardée.");
+    expect(root.querySelector(".privacy")).toBeNull();
   });
 
   it("shows the lines it is given, in order, with their number, sign and kind", () => {

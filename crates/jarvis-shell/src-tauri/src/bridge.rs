@@ -4,11 +4,11 @@
 //! The HUD's commands: one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
-//! then the [`ShortcutService`] and the start with the computer
-//! (`autostart`). `hud.visibility` goes first through the
-//! shell's [`HudPresence`], which records it under the label of the window
-//! that sent it; the core hears whether any window is seen from
-//! [`crate::presence::tell_core`]. The orb's window sends
+//! then the [`ShortcutService`], the start with the computer
+//! (`autostart`) and Jarvis's folders (`folder.open`). `hud.visibility`
+//! goes first through the shell's [`HudPresence`], which records it under
+//! the label of the window that sent it; the core hears whether any window
+//! is seen from [`crate::presence::tell_core`]. The orb's window sends
 //! only what `hud_windows::may_send` allows (its visibility, a notice, a
 //! card, its menu's items); any other from it is refused as `unavailable`. A
 //! command that no service handles yet is
@@ -30,6 +30,7 @@ use tauri::{AppHandle, Manager, Runtime, Window};
 
 use crate::autostart::AutostartService;
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
+use crate::folders::FolderService;
 use crate::hud_windows;
 use crate::presence::FromWindow;
 use crate::routing::{Handler, try_route};
@@ -56,6 +57,7 @@ pub(crate) struct Bridge {
     pub(crate) shortcuts: Arc<ShortcutService>,
     pub(crate) presence: Arc<HudPresence>,
     pub(crate) autostart: Arc<AutostartService>,
+    pub(crate) folders: Arc<FolderService>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -116,6 +118,7 @@ pub(crate) async fn command<R: Runtime>(
             bridge.jarvis.as_ref(),
             &bridge.shortcuts,
             &bridge.autostart,
+            &bridge.folders,
         ],
         command,
     )

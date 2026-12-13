@@ -49,7 +49,6 @@
 {#if ask}
   <div class="question">
     <Panel title={texts.autostart.question} ground="solid">
-      <p class="help">{texts.autostart.questionHelp}</p>
       <p class="problem" role="status">{problem ?? ""}</p>
       <div class="buttons">
         <Button variant="primary" aria-disabled={busy} onclick={() => void answer(true)}>{texts.autostart.yes}</Button>
@@ -74,10 +73,6 @@
     margin: 0;
     font-size: var(--text-small);
     line-height: 1.5;
-  }
-
-  .help {
-    color: var(--color-text-soft);
   }
 
   .problem {

@@ -1,203 +1,156 @@
 <script lang="ts">
-  // « Confidentialité » (no mockup: drawn like « Écoute et
-  // mémoire »). What leaves this computer, where the data is, the logs and
-  // where to erase, from the spec (§5 principle 5, §6.6) and the core's
-  // answers: the model's address from `profile.list`, the data folder from
-  // `permission.settings`, each plugin's right from `plugin.list` once the
-  // core lists them. It changes nothing: erasing everything at
-  // once is not offered, the spec leaves it open.
+  // « Confidentialité »: the web search's switch, the screens that erase
+  // memories and conversations, and Jarvis's folders opened in the system's
+  // file manager (`folder.open`).
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { JarvisFolder } from "../protocol/JarvisFolder";
+  import type { PluginInfo } from "../protocol/PluginInfo";
+  import type { PluginState } from "../protocol/PluginState";
+  import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { modelLine, pluginLines, type ModelLine, type PluginLine } from "./privacy";
+  import FunctionRow from "./FunctionRow.svelte";
+  import { isOn, pluginRefusal } from "./functions";
+  import { WEB_SEARCH, webSearch } from "./privacy";
 
-  let { send, nav }: { send: Send; nav: Navigator } = $props();
+  let { hud, send, nav }: { hud: HudState; send: Send; nav: Navigator } = $props();
 
-  /** `null` until the core answered. */
-  let model: ModelLine | null = $state(null);
-  let plugins: PluginLine[] | null = $state(null);
-  let dataFolder: string | null = $state(null);
+  const id = $props.id();
 
-  /** An answer, or a refusal when the core could not be reached. */
-  async function ask(command: Parameters<Send>[0]): Promise<CommandOutcome> {
+  /** `null` while the core has not listed it, or lists it not. */
+  let web: PluginInfo | null = $state(null);
+  /** The switch moved and not yet answered. */
+  let sending: boolean | null = $state(null);
+  /** A switch the core accepted, until its next `plugin.state` replaces `seen`. */
+  let asked: { on: boolean; seen: PluginState | undefined } | null = $state(null);
+  let refusal: string | null = $state(null);
+  let folderFailed = $state(false);
+
+  /** The switch's position: the move under way, then the accepted one, then the state. */
+  const webOn = $derived.by(() => {
+    if (sending !== null) return sending;
+    if (asked !== null && asked.seen === hud.plugins[WEB_SEARCH]) return asked.on;
+    return web !== null && isOn(hud.plugins[WEB_SEARCH] ?? web.state);
+  });
+
+  /** An answer, or `null` when the core could not be reached. */
+  async function ask(command: Parameters<Send>[0]): Promise<CommandOutcome | null> {
     try {
       return await send(command);
     } catch {
-      return { status: "rejected", error: { code: "unavailable", command: command.type } };
+      return null;
     }
   }
 
   async function load(): Promise<void> {
-    const [profiles, listed, permissions] = await Promise.all([
-      ask({ type: "profile.list" }),
-      ask({ type: "plugin.list" }),
-      ask({ type: "permission.settings" }),
-    ]);
-    model = modelLine(profiles);
-    plugins = pluginLines(listed);
-    dataFolder = permissions.status === "permission_settings" ? permissions.dataFolder : null;
+    const listed = await ask({ type: "plugin.list" });
+    web = listed === null ? null : webSearch(listed);
+  }
+
+  async function toggle(on: boolean): Promise<void> {
+    sending = on;
+    refusal = null;
+    const outcome = await ask({ type: on ? "plugin.enable" : "plugin.disable", pluginId: WEB_SEARCH });
+    sending = null;
+    if (outcome === null) refusal = texts.functions.refused.unreachable;
+    else if (outcome.status === "rejected") refusal = pluginRefusal(outcome.error);
+    else asked = { on, seen: hud.plugins[WEB_SEARCH] };
+  }
+
+  async function open(folder: JarvisFolder): Promise<void> {
+    folderFailed = false;
+    const outcome = await ask({ type: "folder.open", folder });
+    folderFailed = outcome?.status !== "accepted";
   }
 
   void load();
 </script>
 
-<div class="columns" aria-busy={model === null}>
-  <div class="column">
-    <section aria-labelledby="out-title">
-      <h2 id="out-title" class="text-title">{texts.privacy.outTitle}</h2>
-      <p class="lead">{model?.remote ? texts.privacy.outLeadRemote : texts.privacy.outLead}</p>
-      {#if model !== null}
-        <ul>
-          <li class="row"><span class:network={model.remote}>{model.text}</span></li>
-          {#if plugins === null}
-            <li class="row"><span class="problem">{texts.privacy.pluginsUnknown}</span></li>
-          {:else}
-            {#each plugins as plugin (plugin.id)}
-              <li class="row pair">
-                <span>{plugin.name}</span>
-                <span class:network={plugin.network} class="muted">{plugin.text}</span>
-              </li>
-            {/each}
-          {/if}
-        </ul>
-      {:else}
-        <p class="note" role="status">{texts.privacy.loading}</p>
-      {/if}
-    </section>
+<div class="page">
+  {#if web !== null}
+    <FunctionRow
+      title={texts.privacy.webSearch}
+      status={refusal}
+      problem={refusal !== null}
+      checked={webOn}
+      disabled={sending !== null}
+      onchange={(on) => void toggle(on)}
+    />
+  {/if}
 
-    <section aria-labelledby="erase-title">
-      <h2 id="erase-title" class="text-title">{texts.privacy.eraseTitle}</h2>
-      <ul class="after-title">
-        <li class="row pair">
-          <span class="name">{texts.privacy.memories}</span>
-          <Button size="compact" onclick={() => nav.open({ name: "settings", section: "listening" })}>{texts.privacy.memoriesOpen}</Button>
-        </li>
-        <li class="row pair">
-          <span class="name">{texts.privacy.conversations}</span>
-          <Button size="compact" onclick={() => nav.open({ name: "history" })}>{texts.privacy.conversationsOpen}</Button>
-        </li>
-      </ul>
-    </section>
-  </div>
+  <section aria-labelledby="{id}-erase">
+    <h2 id="{id}-erase" class="text-title">{texts.privacy.eraseTitle}</h2>
+    <ul>
+      <li class="row">
+        <span id="{id}-memories">{texts.privacy.memories}</span>
+        <Button size="compact" aria-describedby="{id}-memories" onclick={() => nav.open({ name: "settings", section: "listening" })}>
+          {texts.privacy.open}
+        </Button>
+      </li>
+      <li class="row">
+        <span id="{id}-conversations">{texts.privacy.conversations}</span>
+        <Button size="compact" aria-describedby="{id}-conversations" onclick={() => nav.open({ name: "history" })}>
+          {texts.privacy.open}
+        </Button>
+      </li>
+    </ul>
+  </section>
 
-  <div class="column">
-    <section aria-labelledby="where-title">
-      <h2 id="where-title" class="text-title">{texts.privacy.whereTitle}</h2>
-      {#if model !== null}
-        {#if dataFolder === null}
-          <p class="lead problem">{texts.privacy.whereUnknown}</p>
-        {:else}
-          <p class="lead">{texts.privacy.whereLead}</p>
-          <p class="folder">{dataFolder}</p>
-        {/if}
-      {:else}
-        <p class="lead">{texts.privacy.loading}</p>
-      {/if}
-      <ul>
-        {#each texts.privacy.files as [file, what] (file)}
-          <li class="row pair"><span class="file">{file}</span><span class="muted">{what}</span></li>
-        {/each}
-      </ul>
-      <p class="note">{texts.privacy.secrets}</p>
-    </section>
-
-    <section aria-labelledby="logs-title">
-      <h2 id="logs-title" class="text-title">{texts.privacy.logsTitle}</h2>
-      <ul class="after-title">
-        <li class="row"><span>{texts.privacy.logsRotation}</span></li>
-        <li class="row"><span>{texts.privacy.logsContent}</span></li>
-      </ul>
-    </section>
-  </div>
+  <section aria-labelledby="{id}-folders">
+    <h2 id="{id}-folders" class="text-title">{texts.privacy.foldersTitle}</h2>
+    <ul>
+      <li class="row">
+        <span id="{id}-data">{texts.privacy.dataFolder}</span>
+        <Button size="compact" aria-describedby="{id}-data" onclick={() => void open("data")}>{texts.privacy.open}</Button>
+      </li>
+      <li class="row">
+        <span id="{id}-logs">{texts.privacy.logs}</span>
+        <Button size="compact" aria-describedby="{id}-logs" onclick={() => void open("logs")}>{texts.privacy.open}</Button>
+      </li>
+    </ul>
+    {#if folderFailed}
+      <p class="problem" role="alert">{texts.privacy.openFailed}</p>
+    {/if}
+  </section>
 </div>
 
 <style>
-  /* « Écoute et mémoire »'s two columns. */
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-56);
-    align-content: start;
-  }
-
-  .column {
+  .page {
     display: flex;
     flex-direction: column;
     gap: var(--space-32);
+    max-width: 560px;
   }
 
   h2 {
     margin: 0;
   }
 
-  .lead {
-    margin: var(--space-8) 0 var(--space-18);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
-  }
-
   ul {
     list-style: none;
-    margin: 0;
+    margin: var(--space-14) 0 0;
     padding: 0;
   }
 
-  .after-title {
-    margin-top: var(--space-14);
-  }
-
   .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-16);
+    align-items: center;
     padding: var(--space-10) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
-    font-size: var(--text-small);
-    line-height: 1.4;
+    font-size: var(--text-body);
   }
 
   .row:last-child {
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-  }
-
-  .name {
-    display: block;
-    font-size: var(--text-body);
-  }
-
-  .muted {
-    color: var(--color-text-muted);
-  }
-
-  .network {
-    color: var(--color-warning);
-  }
-
-  .folder,
-  .file {
-    font-family: var(--font-condensed);
-    letter-spacing: 0.02em;
-    overflow-wrap: anywhere;
-  }
-
-  .folder {
-    margin: 0 0 var(--space-12);
-    font-size: var(--text-small);
-  }
-
-  .note {
+  .problem {
     margin: var(--space-14) 0 0;
     font-size: var(--text-small);
-    color: var(--color-text-muted);
-  }
-
-  .problem {
     color: var(--color-danger);
   }
 </style>

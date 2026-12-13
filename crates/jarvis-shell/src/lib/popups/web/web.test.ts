@@ -40,7 +40,7 @@ describe("WebSearchPopup", () => {
     const aside = find(root, "section.aside");
     expect(find(aside, "h3").textContent).toBe("Sources");
     expect(aside.textContent).toContain("Recherche : serveur MCP recherche web gratuit");
-    expect(aside.textContent).toContain("Seule la recherche est sortie, vers le service de recherche.");
+    expect(aside.querySelector(".privacy")).toBeNull();
   });
 
   it("makes each citation a named button", () => {

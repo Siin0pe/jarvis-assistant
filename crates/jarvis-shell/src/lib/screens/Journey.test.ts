@@ -184,13 +184,10 @@ async function settled(): Promise<void> {
 }
 
 describe("the journey's frame", () => {
-  it("says what Jarvis does and what goes online", () => {
+  it("says what Jarvis does", () => {
     const root = render(Journey, { journey: journey("welcome") });
 
-    expect(root.textContent).toContain(
-      "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
-    );
-    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, l'e-mail et l'agenda.");
+    expect(root.textContent).toContain("Jarvis répond à ta voix et agit pour toi.");
     expect(root.querySelector(".lead")).toBeNull();
   });
 

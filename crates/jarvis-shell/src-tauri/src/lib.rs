@@ -13,6 +13,7 @@ mod builtin_plugins;
 mod clock;
 mod cpu;
 mod feed;
+mod folders;
 mod gpu;
 mod hud_windows;
 mod launch;
@@ -121,6 +122,21 @@ fn system_plugins(resources: Option<PathBuf>) -> anyhow::Result<PluginSources> {
         programs: assembly::exe_dir()?,
         launcher: Arc::new(StdioLauncher),
     })
+}
+
+/// Jarvis's folders, opened by the system's file manager through the opener
+/// plugin.
+fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::FolderService> {
+    let opener = app.clone();
+    folders::FolderService::new(
+        data.root().to_path_buf(),
+        data.logs_dir(),
+        Box::new(move |path: &str| {
+            tauri_plugin_opener::OpenerExt::opener(&opener)
+                .open_path(path, None::<&str>)
+                .map_err(anyhow::Error::new)
+        }),
+    )
 }
 
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
@@ -235,6 +251,7 @@ pub fn run() -> anyhow::Result<i32> {
             hud_windows::refresh(app.handle());
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
+                folders: system_folders(app.handle(), &data),
                 shortcuts,
                 presence,
                 autostart: AutostartService::new(

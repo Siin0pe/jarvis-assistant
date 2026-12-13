@@ -7,7 +7,7 @@
 [plugin]
 id = "jarvis.reminders"
 name = "Rappels"
-description = "Crée, liste, modifie et reporte des rappels, à la voix ou au texte, et les fait sonner à l'heure locale."
+description = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true

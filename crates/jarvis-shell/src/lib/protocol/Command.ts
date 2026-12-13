@@ -2,6 +2,7 @@
 import type { CoreSettings } from "./CoreSettings";
 import type { HistoryCursor } from "./HistoryCursor";
 import type { HudScreen } from "./HudScreen";
+import type { JarvisFolder } from "./JarvisFolder";
 import type { Lang } from "./Lang";
 import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryId } from "./MemoryId";
@@ -196,4 +197,8 @@ enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go",
 /**
  * The step to go to.
  */
-step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" };
+step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" } | { "type": "folder.open", 
+/**
+ * Which folder.
+ */
+folder: JarvisFolder, };

@@ -49,7 +49,7 @@
     tone?: "title" | "question";
     /** A line under the heading: where, when, what was asked. */
     subtitle?: string;
-    /** What left the computer, said at the bottom (« Seule la recherche est sortie, vers le service de recherche. »); none when nothing did. */
+    /** What left the computer, said at the bottom; none when nothing did. */
     privacy?: string | null;
     motion: FrameMotion;
     /** The close button or Escape: the owner plays the leave, then unmounts. */

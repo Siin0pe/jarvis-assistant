@@ -3,7 +3,7 @@
 [plugin]
 id = "jarvis.screen"
 name = "Écran"
-description = "Regarde une zone de l'écran et donne l'image au modèle."
+description = "Regarde une zone de l'écran."
 version = "0.1.0"
 api = "1"
 # Off until the user draws the zone: the model chooses it today, and a look

@@ -118,7 +118,6 @@
 
 <section aria-labelledby="listening-title" aria-busy={statuses === null && listed.kind === "loading"}>
   <h2 id="listening-title" class="text-title">{texts.listening.title}</h2>
-  <p class="lead">{texts.listening.lead}</p>
 
   {#if statuses === null && listed.kind === "failed"}
     <p class="note problem" role="alert">{texts.listening.loadFailed}</p>
@@ -162,13 +161,7 @@
 
 <style>
   h2 {
-    margin: 0;
-  }
-
-  .lead {
-    margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-lead);
-    color: var(--color-text-muted);
+    margin: 0 0 var(--space-24);
   }
 
   .commands {

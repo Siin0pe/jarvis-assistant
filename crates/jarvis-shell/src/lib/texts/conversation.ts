@@ -145,7 +145,6 @@ export const conversation = {
             ? "Il manque une information"
             : `Il manque ${count < numberWords.length ? numberWords[count] : count} informations`,
       dictate: "Tu peux aussi les dicter.",
-      nothingSent: "Jarvis n'envoie rien : le message s'ouvre dans ta messagerie.",
       open: "Ouvrir dans la messagerie",
       copy: "Copier le texte",
       copied: "Texte copié.",
@@ -155,7 +154,7 @@ export const conversation = {
     office: {
       changes: (count: number, document: string) =>
         `${count} modification${count > 1 ? "s" : ""} dans ${document}`,
-      tracked: "En suivi des modifications. Mise en forme d'origine conservée.",
+      tracked: "En suivi des modifications.",
       list: "Modifications",
       acceptAll: "Accepter tout",
       showIn: (app: string) => `Voir dans ${app}`,

@@ -14,6 +14,7 @@ use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
 use crate::autostart::Autostart;
+use crate::folder::JarvisFolder;
 use crate::history::{HistoryCursor, PageSize, SessionSummary};
 use crate::onboarding::{OnboardingState, OnboardingStep};
 use crate::plugin::{PluginInfo, SettingValue};
@@ -372,6 +373,12 @@ pub enum Command {
     /// Opens the journey again at its first step, writing nothing.
     #[serde(rename = "onboarding.restart")]
     OnboardingRestart,
+    /// Opens one of Jarvis's folders in the system's file manager.
+    #[serde(rename = "folder.open")]
+    FolderOpen {
+        /// Which folder.
+        folder: JarvisFolder,
+    },
 }
 
 /// The core's answer to a command.
