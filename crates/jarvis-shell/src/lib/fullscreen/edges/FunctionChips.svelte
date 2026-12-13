@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The full screen's chips (mockup `Main`): one per plugin the core
-  // lists with something to show, the one in use filled. The settings and the
-  // history are two icons in the header's corner, not chips. A
-  // chip opens the functions page of the settings.
+  // The full screen's chips (mockup `Main`), small buttons down its side:
+  // one per plugin the core lists with a window, the one in use filled. The
+  // settings and the history are two icons in the header's corner, not
+  // chips. A chip opens its function's window.
   import type { PluginId } from "../../protocol/PluginId";
   import { texts } from "../../texts";
   import Chip from "../../ui/Chip.svelte";
@@ -31,8 +31,8 @@
 <style>
   .chips {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-12);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-8);
   }
 </style>

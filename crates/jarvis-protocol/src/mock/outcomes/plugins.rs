@@ -6,7 +6,7 @@ use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
     EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
-    PluginPermission, PluginState, ToolPolicy, Widget, WidgetSlot,
+    PluginPermission, PluginState, PluginWindow, ToolPolicy,
 };
 use crate::tool::ToolLabel;
 use crate::verdict::PermissionReason;
@@ -31,8 +31,7 @@ fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>
     }
 }
 
-/// One built-in plugin of `plugin.list`, running, with one MCP server and
-/// one widget.
+/// One built-in plugin of `plugin.list`, running, with one MCP server.
 fn plugin(
     name: &str,
     title: &str,
@@ -62,21 +61,42 @@ fn plugin(
                 hooks: Vec::new(),
                 tools,
             }),
-            front: Some(FrontSurface {
-                widgets: vec![Widget {
-                    id: "popup".to_owned(),
-                    entry: "widget.js".to_owned(),
-                    slot: WidgetSlot::PanelLeft,
-                    events: Vec::new(),
-                    commands: Vec::new(),
-                }],
-                popups: Vec::new(),
-            }),
+            front: None,
             interface: None,
             settings: Vec::new(),
         },
         state: PluginState::Running,
     }
+}
+
+/// The reminders plugin, with its window.
+fn reminders() -> PluginInfo {
+    let mut reminders = plugin(
+        "reminders",
+        "Rappels",
+        "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+        vec![PluginPermission::Notify],
+        &[],
+        vec![
+            tool("reminders.list", "Lister les rappels", true, None),
+            tool("reminders.create", "Créer un rappel", false, None),
+            tool("reminders.update", "Modifier un rappel", false, None),
+            tool(
+                "reminders.done",
+                "Marquer un rappel comme fait",
+                false,
+                None,
+            ),
+        ],
+    );
+    reminders.manifest.front = Some(FrontSurface {
+        widgets: Vec::new(),
+        popups: Vec::new(),
+        window: Some(PluginWindow {
+            page: "window/index.html".to_owned(),
+        }),
+    });
+    reminders
 }
 
 /// `plugin.list`: the built-in plugins, all running.
@@ -144,6 +164,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
                     Some(SendMail),
                 )],
             ),
+            reminders(),
         ],
     }
 }
@@ -158,7 +179,7 @@ mod tests {
         let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
             panic!("plugin.list answers plugins");
         };
-        assert_eq!(plugins.len(), 4);
+        assert_eq!(plugins.len(), 5);
         for plugin in plugins {
             plugin.manifest.validate().unwrap();
         }

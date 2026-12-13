@@ -20,6 +20,7 @@ use crate::plugins_tool;
 use crate::settings_tool;
 use crate::ui_show::{self, UI_SHOW};
 
+mod action;
 mod parts;
 mod tools;
 
@@ -49,7 +50,11 @@ pub(crate) async fn run(
     events: mpsc::Sender<EngineEvent>,
 ) {
     let mut usage = None;
-    let done = match turn(&parts, &context, &cancel, &events, &mut usage).await {
+    let outcome = match &context.action {
+        Some(action) => action::run(&parts, &context.turn, action, &cancel, &events).await,
+        None => turn(&parts, &context, &cancel, &events, &mut usage).await,
+    };
+    let done = match outcome {
         Ok(()) => EngineEvent::Done {
             status: TurnStatus::Done,
             error: None,

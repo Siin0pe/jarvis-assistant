@@ -9,7 +9,8 @@ use std::collections::HashSet;
 // parent.
 use super::core::CORE_PLUGIN;
 use super::interface::{
-    EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
+    EventScope, InterfaceSurface, PluginWindow, RadialAction, THEME_TOKENS, WIDGET_COMMANDS,
+    event_scope,
 };
 use super::manifest::{
     DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
@@ -22,6 +23,25 @@ mod syntax;
 use self::syntax::{
     Dots, is_hex_color, is_host, is_shortcut, is_slug, is_template, name_check, relative,
 };
+
+/// A window's page stays inside the plugin, is an HTML file, and sits in a
+/// folder of its own: the HUD serves that folder, so a page at the plugin's
+/// root would serve its manifest and skills with it.
+fn window_page(window: &PluginWindow) -> Result<(), ManifestError> {
+    relative(&window.page)?;
+    match window.split() {
+        // Lower case: the HUD serves `.html` as a page, nothing else.
+        Some((folder, page))
+            if !folder.is_empty()
+                && std::path::Path::new(page)
+                    .extension()
+                    .is_some_and(|extension| extension == "html") =>
+        {
+            Ok(())
+        }
+        _ => Err(ManifestError::BadWindowPage(window.page.clone())),
+    }
+}
 
 impl PluginManifest {
     /// Parses and validates a `jarvis-plugin.toml`.
@@ -89,7 +109,7 @@ impl PluginManifest {
         let front = self
             .front
             .as_ref()
-            .filter(|f| !f.widgets.is_empty() || !f.popups.is_empty());
+            .filter(|f| !f.widgets.is_empty() || !f.popups.is_empty() || f.window.is_some());
         let interface = self
             .interface
             .as_ref()
@@ -102,6 +122,9 @@ impl PluginManifest {
             validate_engine(engine)?;
         }
         if let Some(front) = &self.front {
+            if let Some(window) = &front.window {
+                window_page(window)?;
+            }
             unique(
                 DuplicateKind::Popup,
                 front.popups.iter().map(|p| p.id.as_str()),

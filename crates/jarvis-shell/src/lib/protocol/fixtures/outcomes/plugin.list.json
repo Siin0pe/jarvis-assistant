@@ -59,18 +59,7 @@
             }
           ]
         },
-        "front": {
-          "widgets": [
-            {
-              "id": "popup",
-              "entry": "widget.js",
-              "slot": "panel.left",
-              "events": [],
-              "commands": []
-            }
-          ],
-          "popups": []
-        },
+        "front": null,
         "interface": null,
         "settings": []
       },
@@ -166,18 +155,7 @@
             }
           ]
         },
-        "front": {
-          "widgets": [
-            {
-              "id": "popup",
-              "entry": "widget.js",
-              "slot": "panel.left",
-              "events": [],
-              "commands": []
-            }
-          ],
-          "popups": []
-        },
+        "front": null,
         "interface": null,
         "settings": []
       },
@@ -241,18 +219,7 @@
             }
           ]
         },
-        "front": {
-          "widgets": [
-            {
-              "id": "popup",
-              "entry": "widget.js",
-              "slot": "panel.left",
-              "events": [],
-              "commands": []
-            }
-          ],
-          "popups": []
-        },
+        "front": null,
         "interface": null,
         "settings": []
       },
@@ -302,17 +269,106 @@
             }
           ]
         },
-        "front": {
-          "widgets": [
+        "front": null,
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.reminders",
+          "name": "Rappels",
+          "description": "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "notify"
+          ],
+          "hosts": []
+        },
+        "engine": {
+          "mcp": [
             {
-              "id": "popup",
-              "entry": "widget.js",
-              "slot": "panel.left",
-              "events": [],
-              "commands": []
+              "name": "reminders",
+              "bin": "jarvis-reminders"
             }
           ],
-          "popups": []
+          "skills": "skills/",
+          "hooks": [],
+          "tools": [
+            {
+              "name": "reminders.list",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "reminders.list",
+                "fr": "Lister les rappels"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "reminders.create",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "reminders.create",
+                "fr": "Créer un rappel"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "reminders.update",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "reminders.update",
+                "fr": "Modifier un rappel"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "reminders.done",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "reminders.done",
+                "fr": "Marquer un rappel comme fait"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
+        },
+        "front": {
+          "widgets": [],
+          "popups": [],
+          "window": {
+            "page": "window/index.html"
+          }
         },
         "interface": null,
         "settings": []

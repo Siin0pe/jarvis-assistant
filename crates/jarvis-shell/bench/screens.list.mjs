@@ -715,6 +715,22 @@ export default [
     tickets: ["JAR-156"],
   },
   {
+    // The reminders' page, served by `npm run dev` as the shell serves it,
+    // in the frame of the history and the settings.
+    name: "function-window",
+    title: "Fenêtre d'une fonction : les rappels (?demo=function_window)",
+    demo: "function_window",
+    t: 0,
+    tickets: ["JAR-362"],
+  },
+  {
+    name: "function-window-light",
+    title: "Fenêtre d'une fonction en thème clair (?demo=function_window_light)",
+    demo: "function_window_light",
+    t: 0,
+    tickets: ["JAR-362"],
+  },
+  {
     name: "history-unavailable",
     title: "Historique illisible (?demo=history_unavailable)",
     demo: "history_unavailable",

@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
-    NoticeLevel, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
+    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput,
+    VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -297,16 +298,18 @@ impl Orchestrator {
     /// Starts a turn, after interrupting the running one. `speech_end_ms`
     /// is when a spoken request ended, for its first word (ENF-01).
     async fn start(&self, input: UserInput, speech_end_ms: Option<u64>) -> TurnId {
-        self.start_with(input, speech_end_ms, None).await
+        self.start_with(input, speech_end_ms, None, None).await
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
-    /// prompt of this turn only (« plus court »).
+    /// prompt of this turn only (« plus court »), or `action`, the one call
+    /// the turn runs without the model (`tool.run`).
     async fn start_with(
         &self,
         input: UserInput,
         speech_end_ms: Option<u64>,
         instruction: Option<&'static str>,
+        action: Option<RequestedAction>,
     ) -> TurnId {
         // Held while one turn replaces another: the wait inside is the end
         // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
@@ -325,6 +328,7 @@ impl Orchestrator {
         context
             .extra_context
             .extend(instruction.filter(|_| answered).map(str::to_owned));
+        context.action = action;
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause waits for the

@@ -111,9 +111,9 @@ pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
     HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginInfo,
-    PluginManifest, PluginMeta, PluginPermission, PluginState, RadialAction, RadialEntry,
-    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS,
-    Widget, WidgetSlot, event_scope,
+    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
+    RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolPolicy,
+    WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
@@ -132,8 +132,8 @@ pub use tool::{
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
     ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
-    ProfileStore, RecordedSettings, SecretValues, SessionStore, SettingsStore, SkillDoc,
-    StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore, SettingsStore,
+    SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use update::{
@@ -147,4 +147,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 38;
+pub const PROTOCOL_VERSION: u32 = 39;

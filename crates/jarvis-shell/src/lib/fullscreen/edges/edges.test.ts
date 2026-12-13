@@ -116,20 +116,15 @@ describe("modelLine", () => {
   });
 });
 
-function plugin(id: string, name: string, permissions: PluginPermission[], widgets = 1): PluginInfo {
+function plugin(id: string, name: string, permissions: PluginPermission[], window = true): PluginInfo {
   return {
     manifest: {
       plugin: { id, name, description: "", version: "0.1.0", api: "1", defaultEnabled: true, permissions, hosts: [] },
       engine: null,
       front: {
-        widgets: Array.from({ length: widgets }, (_, i) => ({
-          id: `w${i}`,
-          entry: "w.js",
-          slot: "panel.left" as const,
-          events: [],
-          commands: [],
-        })),
+        widgets: [],
         popups: [],
+        ...(window ? { window: { page: "window/index.html" } } : {}),
       },
       interface: null,
       settings: [],
@@ -140,10 +135,10 @@ function plugin(id: string, name: string, permissions: PluginPermission[], widge
 
 const WEB = plugin("jarvis.web", "Web", ["network"]);
 const FILES = plugin("jarvis.files", "Fichiers", ["files"]);
-const REMINDERS = plugin("jarvis.reminders", "Rappels", ["notify"], 0);
+const REMINDERS = plugin("jarvis.reminders", "Rappels", ["notify"], false);
 
 describe("functionChips", () => {
-  it("lists the plugins with a widget, in the core's order", () => {
+  it("lists the plugins that declare a window, in the core's order", () => {
     expect(functionChips([WEB, REMINDERS, FILES], {})).toEqual([
       { id: "jarvis.web", name: "Web" },
       { id: "jarvis.files", name: "Fichiers" },

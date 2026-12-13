@@ -1,0 +1,35 @@
+# ADR-0089: A plugin's window is its own page, in a sandboxed frame, that runs only its own tools
+
+- Status: Proposed
+- Date: 2026-12-13
+- Ticket: JAR-362
+
+## Context
+
+The full screen's function chips opened the functions page of the settings, and no plugin could show anything of its own: the widgets of the specification (§6.4, « Front ») were declared and never mounted. A function such as the reminders has something to show and to act on (the reminders to come, one to add, one done or later), and only the plugin knows how to show it.
+
+The HUD's own windows, the history and the settings, share one frame (`Frame.svelte`): a side navigation, a heading, the content, Escape and « Revenir à Jarvis » to go back.
+
+## Decision
+
+- **Declared in the manifest.** `[front.window]` has a `page`, an `.html` file in a folder of the plugin (`window/index.html`). That folder is the window's whole content; a page at the plugin's root is refused (`ManifestError::BadWindowPage`), so the manifest and the skills are never served.
+- **A small button on the side.** The full screen's chips are small buttons down its left side, one per plugin on, starting or restarting that declares a window; a chip opens its window. A plugin without a window works by voice alone and has no chip.
+- **The same frame.** The window is a screen of the main window (`{ name: "function", plugin }`) drawn in the frame of the history and the settings: its side lists the functions with a window, its heading is the function's name, Escape and « Revenir à Jarvis » go back to the full screen.
+- **Served by the shell, with its own CSP.** The shell serves each declared page folder under the `jarvis-plugin` scheme (`http://jarvis-plugin.localhost/<plugin id>/<file>` on Windows, `jarvis-plugin://localhost/…` elsewhere), resolved inside the folder, a path that leaves it answered 404, every answer with the page's CSP: scripts, styles, images and fonts from its own folder, `connect-src 'none'`, no frame, no form. The HUD's CSP allows that scheme in `frame-src` only.
+- **Sandboxed.** The HUD loads the page in an `iframe` with `sandbox="allow-scripts"`: an opaque origin, so the page reaches neither the HUD's page nor its IPC. It speaks to the HUD through `postMessage` alone, and the HUD reads only the messages of that frame.
+- **Its own tools, nothing else.** The page sends `{ type: "tool.run", requestId, tool, arguments, label }`; the HUD refuses a tool its manifest does not list and sets the plugin's id itself (`function-window/host.ts`). The core's `tool.run` starts a turn (`UserInput::Action`) whose engine runs that one call, reviewed by the gate, announced and validated like any other, without the model (`agent/run/action.rs`), and fails the turn for a tool that is not a running tool of that plugin. The model's health does not hold it: no model is asked.
+- **Its own calls' events.** The HUD forwards the page `tool.plan`, `tool.call`, `tool.progress` and `tool.result` of its plugin's calls, and `turn.ended` of the turns it started; nothing of the conversation.
+- **Jarvis's look.** At load and at each change of theme the HUD sends `{ type: "jarvis.hello", lang, theme }`, the values of a fixed list of its tokens (colours, type scale, spacing, shapes); the page sets them on its root. The fonts' names come with them, not their files.
+- **First window: the reminders.** `plugins/reminders/window/` lists the reminders from `reminders.list`'s text, adds one (`reminders.create`), marks one done (`reminders.done`) and moves one an hour or a day after its next occurrence (`reminders.update`), and lists them again when its change's turn ended.
+
+## Consequences
+
+- `PROTOCOL_VERSION` is 39: `FrontSurface` has `window`.
+- Each action of a window is a turn of the conversation, kept in the history, and it interrupts a turn that runs, as a typed request does.
+- The release stages a plugin's window folder with its manifest and checks it in the built installer (`plugins-bundle/plan.mjs`).
+- The widgets of the four slots stay planned; a window is the way a plugin shows its own content.
+
+## Not decided here
+
+- A page that hears its plugin's calls made by voice and lists them again: it would need the end of turns it did not start.
+- The fonts' files in the page's origin.

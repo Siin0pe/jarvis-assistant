@@ -8,6 +8,7 @@
     "types": ["svelte"],
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "allowJs": true,
@@ -18,5 +19,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "vitest.config.ts", "svelte.config.js"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "plugin-windows.dev.ts", "vitest.config.ts", "svelte.config.js"]
 }

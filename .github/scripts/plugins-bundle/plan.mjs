@@ -5,12 +5,12 @@
 
 /**
  * What the bundle needs from a plugin's `jarvis-plugin.toml`: the programs of
- * its MCP servers (`bin = "…"`) and its skills folder (`skills = "…"`), if
- * any. Not a TOML parser: the manifests write each key on one line with a
+ * its MCP servers (`bin = "…"`), its skills folder (`skills = "…"`) and the
+ * folder of its window's page (`page = "<folder>/<file>"`), if any. Not a TOML parser: the manifests write each key on one line with a
  * basic string, and a value it cannot read fails rather than being skipped.
  *
  * @param {string} text The manifest.
- * @returns {{ programs: string[], skills: string | null }}
+ * @returns {{ programs: string[], skills: string | null, window: string | null }}
  */
 export function manifestNeeds(text) {
   const lines = text.split(/\r?\n/).filter((line) => !line.trimStart().startsWith("#"));
@@ -36,7 +36,15 @@ export function manifestNeeds(text) {
   if (skills.length > 1) {
     throw new Error("the manifest names more than one skills folder");
   }
-  return { programs, skills: skills[0] ?? null };
+  const pages = strings("page");
+  if (pages.length > 1) {
+    throw new Error("the manifest names more than one window page");
+  }
+  const window = pages.length === 0 ? null : pages[0].slice(0, Math.max(0, pages[0].lastIndexOf("/")));
+  if (window === "" || window?.split("/").includes("..")) {
+    throw new Error(`the window page ${pages[0]} must sit in a folder of the plugin`);
+  }
+  return { programs, skills: skills[0] ?? null, window };
 }
 
 /** The suffix of a program on `triple`'s system. */
@@ -49,10 +57,10 @@ export function exeSuffix(triple) {
  * repository's `plugins/` (sources) and to `src-tauri` (destinations), and the
  * `bundle` part of the configuration naming them. A program is a sidecar
  * (`binaries/<name>-<triple>`, which Tauri writes beside the executable as
- * `<name>`); a manifest and its skills are resources under `plugins/<folder>/`,
+ * `<name>`); a manifest, its skills and its window's folder are resources under `plugins/<folder>/`,
  * the folder the application reads (ADR-0060).
  *
- * @param {Array<{ folder: string, programs: string[], skills: string | null }>} plugins
+ * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null }>} plugins
  * @param {string} triple The Rust target the installer is built for.
  * @returns {{ programs: Array<{ program: string, destination: string }>,
  *   folders: Array<{ source: string, destination: string }>,
@@ -65,7 +73,9 @@ export function stagingPlan(plugins, triple) {
   );
   const folders = plugins.flatMap((plugin) => [
     { source: `${plugin.folder}/jarvis-plugin.toml`, destination: `resources/plugins/${plugin.folder}/jarvis-plugin.toml` },
-    ...(plugin.skills ? [{ source: `${plugin.folder}/${plugin.skills}`, destination: `resources/plugins/${plugin.folder}/${plugin.skills}` }] : []),
+    ...[plugin.skills, plugin.window]
+      .filter((sub) => typeof sub === "string")
+      .map((sub) => ({ source: `${plugin.folder}/${sub}`, destination: `resources/plugins/${plugin.folder}/${sub}` })),
   ]);
   const resources = Object.fromEntries(
     folders.map(({ destination }) => [destination, destination.slice("resources/".length)]),
@@ -106,14 +116,14 @@ const LAYOUTS = {
 
 /**
  * The shipped files `entries` lacks: each plugin's manifest under
- * `plugins/<folder>/` of the resources, its skills folder when it has one,
- * and each program beside the executable. `entries` are the installer's
+ * `plugins/<folder>/` of the resources, its skills and window folders when
+ * it has them, and each program beside the executable. `entries` are the installer's
  * paths with `/` separators; an NSIS listing may put a prefix such as
  * `$INSTDIR/` before every one, which the check finds from the first
  * program, so that a file elsewhere in the archive does not count.
  *
  * @param {string[]} entries The files of the built installer.
- * @param {Array<{ folder: string, programs: string[], skills: string | null }>} plugins
+ * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null }>} plugins
  * @param {"nsis" | "appimage" | "deb"} format
  * @returns {string[]} The missing files, as the installer would hold them.
  */
@@ -135,9 +145,10 @@ export function missingFrom(entries, plugins, format) {
     }
     const manifest = `${layout.resources}plugins/${plugin.folder}/jarvis-plugin.toml`;
     if (!has(manifest)) missing.push(manifest);
-    if (plugin.skills) {
-      const skills = `${layout.resources}plugins/${plugin.folder}/${plugin.skills}`;
-      if (!hasFolder(skills)) missing.push(`${skills}/`);
+    for (const sub of [plugin.skills, plugin.window]) {
+      if (typeof sub !== "string") continue;
+      const folder = `${layout.resources}plugins/${plugin.folder}/${sub}`;
+      if (!hasFolder(folder)) missing.push(`${folder}/`);
     }
   }
   return missing;

@@ -35,6 +35,7 @@ use jarvis_voice::{VoiceParts, VoiceServiceClient};
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
 use crate::gpu;
+use crate::plugin_windows::PluginWindows;
 use crate::routing::try_route;
 use config::{shown_theme, system_time_zone};
 use database::open_database;
@@ -114,6 +115,8 @@ pub struct Jarvis {
     updates: UpdateManager,
     /// The build's plugins (`plugin.list`, `enable`, `disable`).
     plugins: PluginHost,
+    /// The folders of the plugins' window pages, served to the HUD.
+    windows: PluginWindows,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -255,7 +258,7 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
-        let plugins = plugin_host(
+        let (plugins, windows) = plugin_host(
             plugins,
             &plugin_choices,
             engine,
@@ -310,7 +313,14 @@ impl Jarvis {
             gpu,
             journey_host: journey.host,
             plugins,
+            windows,
         })
+    }
+
+    /// The folders of the plugins' window pages, which the
+    /// `jarvis-plugin` scheme serves.
+    pub(crate) fn plugin_windows(&self) -> &PluginWindows {
+        &self.windows
     }
 
     /// The orchestrator: `turn.submit` and the other commands go to it.

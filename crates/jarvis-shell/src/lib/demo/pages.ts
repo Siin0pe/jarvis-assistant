@@ -9,6 +9,7 @@ import AutostartDemo from "./AutostartDemo.svelte";
 import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import FullscreenDemo from "./FullscreenDemo.svelte";
+import FunctionWindowDemo from "./FunctionWindowDemo.svelte";
 import EdgesDemo from "./EdgesDemo.svelte";
 import HistoryDemo from "./HistoryDemo.svelte";
 import JourneyDemo from "./JourneyDemo.svelte";
@@ -102,6 +103,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   // Resuming and deleting a conversation.
   history_resume: HistoryDemo,
   history_delete: HistoryDemo,
+  // A function's window: the reminders' page, in each theme.
+  function_window: FunctionWindowDemo,
+  function_window_light: FunctionWindowDemo,
   // The first launch's model download, on the demo's install stream.
   onboarding: OnboardingDemo,
   // The first-launch journey's frame, a step at a time.

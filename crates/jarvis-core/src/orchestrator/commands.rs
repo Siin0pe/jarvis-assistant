@@ -5,11 +5,11 @@
 //! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
 //! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
 //! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
-//! `voice.list`, `voice.test`, `theme.select`, `hud.show`.
+//! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, UserInput,
-    WakeSource,
+    Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
+    UserInput, WakeSource,
 };
 
 use super::Orchestrator;
@@ -133,9 +133,47 @@ impl Orchestrator {
                     },
                 },
             },
+            Command::ToolRun {
+                plugin_id,
+                tool,
+                arguments,
+                label,
+            } => self.run_action(plugin_id, tool, arguments, label).await,
             other => return Err(other),
         };
         Ok(outcome)
+    }
+
+    /// `tool.run`: a turn that runs the one call, reviewed by the gate and
+    /// announced like any other, without the model, so it starts whatever
+    /// the model's health. The engine refuses a tool that is not the
+    /// plugin's own, or whose plugin does not run.
+    async fn run_action(
+        &self,
+        plugin_id: jarvis_protocol::PluginId,
+        tool: String,
+        arguments: serde_json::Value,
+        label: String,
+    ) -> CommandOutcome {
+        if !arguments.is_object() {
+            return CommandOutcome::Rejected {
+                error: CommandError::InvalidArgument {
+                    reason: "the arguments are not an object".to_owned(),
+                },
+            };
+        }
+        let input = UserInput::Action {
+            plugin_id: plugin_id.clone(),
+            text: label,
+        };
+        let action = RequestedAction {
+            plugin_id,
+            tool,
+            arguments,
+        };
+        CommandOutcome::TurnStarted {
+            turn_id: self.start_with(input, None, None, Some(action)).await,
+        }
     }
 
     /// Whether `config.toml` has the profile `name`.

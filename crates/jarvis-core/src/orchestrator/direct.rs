@@ -66,6 +66,7 @@ impl Orchestrator {
                 UserInput::Voice { text, lang },
                 Some(speech_end_ms),
                 instruction,
+                None,
             )
             .await;
         }

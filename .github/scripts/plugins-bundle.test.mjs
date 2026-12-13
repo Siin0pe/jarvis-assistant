@@ -67,14 +67,40 @@ test("a manifest names its programs and its skills folder", () => {
     'skills = "skills"',
     'tools = [{ name = "x.do", label = { en = "Do", fr = "Faire" } }]',
   ].join("\n");
-  assert.deepEqual(manifestNeeds(manifest), { programs: ["jarvis-x", "jarvis-y"], skills: "skills" });
-  assert.deepEqual(manifestNeeds('mcp = [{ name = "x", bin = "jarvis-x" }]'), { programs: ["jarvis-x"], skills: null });
+  assert.deepEqual(manifestNeeds(manifest), { programs: ["jarvis-x", "jarvis-y"], skills: "skills", window: null });
+  assert.deepEqual(manifestNeeds('mcp = [{ name = "x", bin = "jarvis-x" }]'), {
+    programs: ["jarvis-x"],
+    skills: null,
+    window: null,
+  });
 });
 
 test("a manifest value it cannot read fails rather than being skipped", () => {
   assert.throws(() => manifestNeeds("mcp = [{ name = \"x\", bin = 'jarvis-x' }]"), /not a plain string/);
   assert.throws(() => manifestNeeds('mcp = [{ name = "x", bin = "../evil" }]'), /bare name/);
   assert.throws(() => manifestNeeds('mcp = [{ name = "x", bin = "jarvis-x.exe" }]'), /bare name/);
+});
+
+test("a manifest names the folder of its window's page", () => {
+  const manifest = '[front.window]\npage = "window/index.html"\n[engine]\nmcp = [{ name = "x", bin = "jarvis-x" }]';
+  assert.equal(manifestNeeds(manifest).window, "window");
+  assert.throws(() => manifestNeeds('page = "index.html"'), /in a folder/);
+  assert.throws(() => manifestNeeds('page = "../index.html"'), /in a folder/);
+});
+
+test("a window's folder is staged and checked in the installer", () => {
+  const plugins = [{ folder: "notes", programs: ["jarvis-notes"], skills: null, window: "window" }];
+  assert.deepEqual(stagingPlan(plugins, WINDOWS).folders[1], {
+    source: "notes/window",
+    destination: "resources/plugins/notes/window",
+  });
+  assert.deepEqual(missingFrom(["jarvis-notes.exe", "plugins/notes/jarvis-plugin.toml"], plugins, "nsis"), [
+    "plugins/notes/window/",
+  ]);
+  assert.deepEqual(
+    missingFrom(["jarvis-notes.exe", "plugins/notes/jarvis-plugin.toml", "plugins/notes/window/index.html"], plugins, "nsis"),
+    [],
+  );
 });
 
 test("the plan names each program as a sidecar and each folder as a resource", () => {

@@ -142,6 +142,7 @@ impl Shared {
             time_zone: self.config.time_zone.clone(),
             os: self.config.os.clone(),
             thinking: self.config.settings.thinking,
+            action: None,
         }
     }
 
