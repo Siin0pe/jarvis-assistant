@@ -16,8 +16,6 @@ path = "src/main.rs"
 jarvis-protocol.workspace = true
 anyhow.workspace = true
 clap = { version = "4", features = ["derive"] }
-# The data folder of `JARVIS_DATA_DIR` on Linux and macOS, for the socket.
-dirs.workspace = true
 futures.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = [
@@ -30,6 +28,10 @@ tokio = { workspace = true, features = [
 tokio-util = { workspace = true, features = ["codec"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
+
+[target.'cfg(unix)'.dependencies]
+# The data folder of `JARVIS_DATA_DIR`, for the socket.
+dirs.workspace = true
 
 [dev-dependencies]
 # `mock::outcomes`, the core's state and answers in the tests.
