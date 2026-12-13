@@ -77,7 +77,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
             Event::ToolResult {
                 result: ToolResult {
                     call_id,
-                    content: text("shown"),
+                    content: text("Shown."),
                     outcome: ToolOutcome::Done,
                     undo: None,
                 },

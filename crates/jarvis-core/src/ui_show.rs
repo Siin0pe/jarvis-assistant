@@ -11,6 +11,57 @@ use serde_json::json;
 /// Name of the core tool that opens a HUD view.
 pub(crate) const UI_SHOW: &str = CoreToolName::UiShow.as_str();
 
+/// The page the HUD opens when none, or one it does not know, is asked for.
+const MODEL_PAGE: (&str, &str) = (
+    "model",
+    "the model and the voice: the model used, Jarvis's voice and a test of it, the answers \
+     read aloud or not, the microphone, and waking Jarvis by saying its name",
+);
+
+/// The settings pages, in the HUD's order (`SETTINGS_SECTIONS` of
+/// `nav/screen.ts`), each with what the user sets there: the result of
+/// `ui.show` gives it to the model, so it can tell the user what the page
+/// changes and go on with the rest of the request.
+const PAGES: [(&str, &str); 7] = [
+    (
+        "functions",
+        "the plugins: each one turned on or off, its settings and what its tools may do",
+    ),
+    (
+        "general",
+        "the light theme, where the function bar sits, starting with the computer, and the \
+         first-launch journey again",
+    ),
+    MODEL_PAGE,
+    (
+        "listening",
+        "the listening and the memory: the keys of the listening commands (Jarvis, pause, \
+         stop), how long before Jarvis rests with no exchange, remembering the requests or \
+         not, and the memories to forget",
+    ),
+    (
+        "permissions",
+        "what Jarvis asks before doing, the saved rules, and the forbidden and protected \
+         folders",
+    ),
+    (
+        "updates",
+        "the version running, checking for updates by hand or automatically, and installing one",
+    ),
+    (
+        "privacy",
+        "where to erase the memories and the conversations, and the folders of Jarvis's data \
+         and logs",
+    ),
+];
+
+/// The page the HUD opens for `page`: its own, or the model page for none or
+/// one it does not know.
+fn page(page: Option<&str>) -> (&'static str, &'static str) {
+    page.and_then(|asked| PAGES.iter().copied().find(|(name, _)| *name == asked))
+        .unwrap_or(MODEL_PAGE)
+}
+
 /// The arguments of `ui.show`, parsed strictly: the model's output is
 /// untrusted (ADR-0007). The same fields as [`spec`]'s schema.
 #[derive(Debug, Deserialize)]
@@ -26,17 +77,37 @@ struct Args {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: UI_SHOW.to_owned(),
-        description: "Open a view of the HUD: the orb, full screen, the settings or the history; back closes the settings or the history and returns to the view they were opened from."
+        description: "Open a view of the HUD: the orb, full screen, the settings or the history; back closes the settings or the history and returns to the view they were opened from. Its result says what the opened settings page holds."
             .to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
                 "view": { "type": "string", "enum": ["orb", "fullscreen", "settings", "history", "back"] },
-                "page": { "type": "string", "description": "Settings page: functions, general, model, listening, permissions, updates or privacy." },
+                "page": {
+                    "type": "string",
+                    "enum": PAGES.map(|(name, _)| name),
+                    "description": "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions.",
+                },
             },
             "required": ["view"],
             "additionalProperties": false,
         }),
+    }
+}
+
+/// What the model reads once `view` is open: for the settings, the page
+/// opened and what the user sets there.
+pub(crate) fn result(view: &HudView) -> String {
+    match view {
+        HudView::Settings { page: asked } => {
+            let (name, holds) = page(asked.as_deref());
+            format!("Shown: the settings page {name}, which holds {holds}.")
+        }
+        HudView::Orb
+        | HudView::Fullscreen
+        | HudView::History
+        | HudView::Back
+        | HudView::Widget { .. } => "Shown.".to_owned(),
     }
 }
 
@@ -96,6 +167,68 @@ mod tests {
             HudView::Back
         );
         assert!(is_ui_show(&call(json!({}))));
+    }
+
+    #[test]
+    fn the_result_of_a_settings_page_says_what_it_holds() {
+        let voice = result(&HudView::Settings {
+            page: Some("model".into()),
+        });
+        assert!(
+            voice.starts_with("Shown: the settings page model"),
+            "{voice}"
+        );
+        for holds in [
+            "Jarvis's voice",
+            "microphone",
+            "read aloud",
+            "saying its name",
+        ] {
+            assert!(voice.contains(holds), "{voice}");
+        }
+        let memory = result(&HudView::Settings {
+            page: Some("listening".into()),
+        });
+        assert!(memory.contains("memories to forget"), "{memory}");
+        assert_eq!(result(&HudView::History), "Shown.");
+    }
+
+    #[test]
+    fn a_settings_page_the_hud_does_not_know_reads_as_the_model_page() {
+        let model = result(&HudView::Settings {
+            page: Some("model".into()),
+        });
+        for page in [None, Some("voice".to_owned())] {
+            assert_eq!(result(&HudView::Settings { page }), model);
+        }
+    }
+
+    #[test]
+    fn the_pages_are_the_huds_settings_sections_in_its_order() {
+        let screen = include_str!("../../jarvis-shell/src/lib/nav/screen.ts");
+        let list = screen
+            .split_once("SETTINGS_SECTIONS = [")
+            .and_then(|(_, rest)| rest.split_once(']'))
+            .map(|(list, _)| list)
+            .expect("the HUD lists its settings sections");
+        let sections: Vec<&str> = list
+            .split(',')
+            .map(|entry| entry.trim().trim_matches('"'))
+            .filter(|entry| !entry.is_empty())
+            .collect();
+        let pages: Vec<&str> = PAGES.iter().map(|(name, _)| *name).collect();
+        assert_eq!(pages, sections);
+        assert_eq!(MODEL_PAGE.0, "model", "the HUD's DEFAULT_SECTION");
+        assert!(screen.contains("DEFAULT_SECTION: SettingsSection = \"model\""));
+    }
+
+    #[test]
+    fn the_schema_offers_the_settings_pages() {
+        let schema = spec().input_schema;
+        assert_eq!(
+            schema["properties"]["page"]["enum"],
+            json!(PAGES.map(|(name, _)| name))
+        );
     }
 
     #[test]
