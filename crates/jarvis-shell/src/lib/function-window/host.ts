@@ -91,24 +91,66 @@ export function runCommand(plugin: PluginId, request: RunRequest): Command {
   };
 }
 
+/** The events held while the core has not yet answered a `tool.run`: a
+ * window's turn is one call, a handful of events. Past it the oldest goes. */
+const MAX_HELD = 64;
+
 /**
  * What a window hears of the core's events: the plan, the calls, their
  * progress and results when they are its plugin's, and the end of a turn
  * it started. A result names only its call, so the calls seen are kept.
+ *
+ * The core starts a turn, then answers the `tool.run` that asked it, so
+ * the turn's first events can reach the HUD ahead of the answer that
+ * names it. While a `tool.run` waits for its answer, the events of a turn
+ * not yet known are held, and given back in order once the answer came:
+ * the page hears a turn's events after the answer that tells it the turn
+ * is its own.
  */
 export class EventFilter {
   readonly #calls = new Set<string>();
   readonly #turns = new Set<string>();
+  #waiting = 0;
+  #held: EventEnvelope[] = [];
 
   constructor(readonly plugin: PluginId) {}
 
-  /** A turn the window started (`tool.run` answered `turn_started`). */
-  started(turnId: string): void {
-    this.#turns.add(turnId);
+  /** A `tool.run` sent to the core, its answer not come yet. */
+  asked(): void {
+    this.#waiting += 1;
   }
 
-  /** Whether the window hears `envelope`. */
+  /**
+   * The core's answer to a `tool.run`, `null` when it never came: returns
+   * the held events the page hears at once, in the order they came.
+   */
+  answered(outcome: CommandOutcome | null): EventEnvelope[] {
+    this.#waiting = Math.max(0, this.#waiting - 1);
+    if (outcome?.status === "turn_started") this.#turns.add(outcome.turnId);
+    const held = this.#held;
+    this.#held = [];
+    return held.filter((envelope) => this.admits(envelope));
+  }
+
+  /**
+   * Whether the window hears `envelope` at once; an event of a turn that may
+   * be the answer still awaited is held and `false` returned.
+   */
   admits(envelope: EventEnvelope): boolean {
+    if (!this.#ofPlugin(envelope)) return false;
+    const turn = envelope.turnId;
+    if (this.#waiting > 0 && turn !== null && !this.#turns.has(turn)) {
+      this.#hold(envelope);
+      return false;
+    }
+    if (envelope.event.type !== "turn.ended") return true;
+    if (turn === null || !this.#turns.has(turn)) return false;
+    this.#turns.delete(turn);
+    return true;
+  }
+
+  /** Whether `envelope` is one of the events a window may hear at all. */
+  #ofPlugin(envelope: EventEnvelope): boolean {
     const event = envelope.event;
     switch (event.type) {
       case "tool.plan":
@@ -121,15 +163,16 @@ export class EventFilter {
         return this.#calls.has(event.callId);
       case "tool.result":
         return this.#calls.has(event.result.callId);
-      case "turn.ended": {
-        const turn = envelope.turnId;
-        if (turn === null || !this.#turns.has(turn)) return false;
-        this.#turns.delete(turn);
+      case "turn.ended":
         return true;
-      }
       default:
         return false;
     }
+  }
+
+  #hold(envelope: EventEnvelope): void {
+    this.#held.push(envelope);
+    if (this.#held.length > MAX_HELD) this.#held.shift();
   }
 }
 

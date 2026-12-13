@@ -22,15 +22,17 @@ export function start(doc, port, now = () => new Date()) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (doc.getElementById(id));
   const list = $("list");
   const status = $("status");
-  const form = /** @type {HTMLFormElement} */ ($("add"));
+  const add = $("add-button");
   const what = /** @type {HTMLInputElement} */ ($("what"));
   const when = /** @type {HTMLInputElement} */ ($("when"));
   let w = words("fr");
   let greeted = false;
   let nextRequest = 1;
+  /** @type {string} what went wrong with the last change, kept until the next one */
+  let problem = "";
   /** @type {Map<number, string>} what each request asked: `list` or a change */
   const requests = new Map();
-  /** @type {Map<string, string>} the same, by the turn the core started */
+  /** @type {Map<string, { kind: string, done: boolean }>} the same, by the turn the core started, with whether its call succeeded */
   const turns = new Map();
 
   /**
@@ -46,7 +48,7 @@ export function start(doc, port, now = () => new Date()) {
   }
 
   function refresh() {
-    status.textContent = w.loading;
+    if (problem === "") status.textContent = w.loading;
     run("reminders.list", {}, w.list, "list");
   }
 
@@ -70,6 +72,8 @@ export function start(doc, port, now = () => new Date()) {
   function change(tool, args, label) {
     if (busy()) return;
     setBusy(true);
+    problem = "";
+    status.textContent = "";
     run(tool, args, label, "change");
   }
 
@@ -118,7 +122,13 @@ export function start(doc, port, now = () => new Date()) {
         return item;
       }),
     );
-    status.textContent = reminders.length === 0 ? w.none : "";
+    status.textContent = problem !== "" ? problem : reminders.length === 0 ? w.none : "";
+  }
+
+  /** @param {string} text */
+  function fail(text) {
+    problem = text;
+    status.textContent = text;
   }
 
   function retitle() {
@@ -130,17 +140,29 @@ export function start(doc, port, now = () => new Date()) {
   }
 
   /**
-   * @param {string} kind
+   * @param {{ kind: string, done: boolean }} turn
    * @param {Result} result
    */
-  function onresult(kind, result) {
-    const text = result.content.find((part) => part.type === "text")?.text ?? "";
-    if (kind === "list") {
-      if (result.outcome === "done") render(parseList(text));
-      else status.textContent = w.failed;
-    } else if (result.outcome !== "done") {
-      status.textContent = w.refused;
+  function onresult(turn, result) {
+    turn.done = result.outcome === "done";
+    if (turn.kind === "list" && turn.done) {
+      render(parseList(result.content.find((part) => part.type === "text")?.text ?? ""));
     }
+  }
+
+  /**
+   * A turn of the window ended: a list that gave nothing says so, a change
+   * that did not succeed says so, and the list is read again after a change.
+   * @param {{ kind: string, done: boolean }} turn
+   */
+  function onended(turn) {
+    if (turn.kind === "list") {
+      if (!turn.done) status.textContent = w.failed;
+      return;
+    }
+    if (!turn.done) fail(w.refused);
+    setBusy(false);
+    refresh();
   }
 
   port.listen((data) => {
@@ -160,36 +182,49 @@ export function start(doc, port, now = () => new Date()) {
       requests.delete(data.requestId);
       if (kind === undefined) return;
       if (data.outcome?.status === "turn_started") {
-        turns.set(data.outcome.turnId, kind);
+        turns.set(data.outcome.turnId, { kind, done: false });
         return;
       }
       if (kind === "list") status.textContent = w.failed;
       else {
-        status.textContent = w.refused;
+        fail(w.refused);
         setBusy(false);
       }
     } else if (data.type === "jarvis.event") {
-      const kind = turns.get(data.event.turnId);
-      if (kind === undefined) return;
+      const turn = turns.get(data.event?.turnId);
+      if (turn === undefined) return;
       const event = data.event.event;
-      if (event.type === "tool.result") onresult(kind, event.result);
-      if (event.type === "turn.ended") {
+      if (event?.type === "tool.result") onresult(turn, event.result);
+      if (event?.type === "turn.ended") {
         turns.delete(data.event.turnId);
-        if (kind === "change") {
-          setBusy(false);
-          refresh();
-        }
+        onended(turn);
       }
     }
   });
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  // A button, not a form's submit: the page's sandboxed frame allows no
+  // form, and its browser drops a form's submit unheard by any script.
+  function create() {
     const text = what.value.trim();
-    if (text === "" || when.value === "") return;
+    if (text === "" || when.value === "") {
+      status.textContent = w.missing;
+      return;
+    }
+    if (busy()) return;
     change("reminders.create", { text, at: when.value }, w.create(text));
-    form.reset();
-  });
+    what.value = "";
+    when.value = "";
+  }
+
+  add.addEventListener("click", create);
+  for (const input of [what, when]) {
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        create();
+      }
+    });
+  }
 }
 
 // In the HUD's frame: the HUD is the parent window, the only one it speaks to.
