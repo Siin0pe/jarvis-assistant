@@ -1,0 +1,40 @@
+// The request's box and the answer's scroll only past their lines: a box
+// whose text overflows by the height of its glyph boxes scrolls with every
+// line in view, takes the fade of a hidden line (`.scrolled`) and draws its
+// first line faded. Read from the component's style, since happy-dom lays
+// out no text.
+import { describe, expect, it } from "vitest";
+import source from "./Answer.svelte?raw";
+
+const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** The declarations of the block whose selector is exactly `selector`. */
+function declarations(selector: string): Record<string, string> {
+  const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+    ([, head]) => head.replace(/\s+/g, " ").trim() === selector,
+  );
+  if (block === undefined) throw new Error(`no block for ${selector}`);
+  return Object.fromEntries(
+    block[2]
+      .split(";")
+      .map((line) => line.split(":").map((part) => part.trim()))
+      .filter(([name]) => name),
+  );
+}
+
+describe("the answer's style", () => {
+  it("keeps the text of each box as tall as its lines, so a text that fits never scrolls", () => {
+    expect(declarations(".scroll > p").overflow).toBe("clip");
+  });
+
+  it("fades the top line only once the box scrolled", () => {
+    expect(declarations(".scroll")["--top"]).toBe("black");
+    expect(declarations(".scroll.scrolled")["--top"]).toBe("transparent");
+  });
+
+  it("writes the answer in the text's colour and the request muted", () => {
+    expect(declarations(".answer").color).toBeUndefined();
+    expect(declarations(".text-answer").color).toBeUndefined();
+    expect(declarations(".request").color).toBe("var(--color-text-muted)");
+  });
+});
