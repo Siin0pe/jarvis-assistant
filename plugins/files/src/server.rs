@@ -127,7 +127,9 @@ fn tools() -> Vec<Tool> {
                 } }),
                 ),
                 FilesTool::Move => (
-                    "Move a file or folder to a new path. Nothing is overwritten.",
+                    "Move a file or folder of any type to a new path. Nothing is overwritten. \
+                     Call it when the user asks to move, put or file a file or folder somewhere \
+                     else.",
                     json!({ "from": path(), "to": path() }),
                 ),
                 FilesTool::Delete => (

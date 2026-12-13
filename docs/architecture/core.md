@@ -140,7 +140,7 @@ An answer the model cut at its length limit (`FinishReason::Length`) keeps its t
 
 The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` with `stream: true`, the API key as a bearer token, `stream_options.include_usage`, thinking on or off through `chat_template_kwargs.enable_thinking`, and, when tools are sent, `parallel_tool_calls` (the calls of one answer form one plan).
 Images go as `image_url` data URIs.
-It streams text and thinking, rebuilds tool calls from their pieces, and ends with the finish reason, the tool calls with their arguments as raw text (the loop parses them and retries a malformed call once), and the token counts and speed.
+It streams text and thinking, rebuilds tool calls from their pieces, and ends with the finish reason, the tool calls with their arguments as raw text (the loop parses them and retries a malformed call once), and the token counts and speed. An answer that says it acts (« je vais… », « c'est noté ») or that it cannot (« je ne peux pas… ») and calls no tool, before any tool ran in the turn and with the thinking mode off, is asked again once with a thinking of 32 tokens (`agent/claims.rs`, `Thinking::Budget`, JAR-317): the model knew the tool but wrote the intention as text.
 Dropping the stream closes the request.
 
 The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sentences for `tts.speak` (EF-04): a sentence ends at `.`, `!`, `?` or `…` (or a run of them) with its closing quotes once whitespace follows, or at a line break so list items are spoken one by one;
@@ -270,7 +270,7 @@ saying a plugin's spoken notice as a turn of its own is still planned above.
 
 The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself.
 The core's tools are `ui.show`, `load_skill`, `settings.get` and `settings.set` (`CORE_TOOLS`, see « Settings »); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }` (JAR-47).
-The core also gives the model `memory.remember` (JAR-177) and, when the build has a plugin, `plugins.enable` (JAR-176). It always gives it `listen.pause` (JAR-297, [ADR-0077](../decisions/ADR-0077-listening-paused-by-the-model.md)): a request to stop worded freely pauses listening as « pause » does, from the turn's relay, with no card; the answer is still said, and its end opens no follow-up window.
+The core also gives the model `memory.remember` (JAR-177) and, when the build has a plugin, `plugins.enable` (JAR-176). It always gives it `listen.pause` (JAR-297, [ADR-0081](../decisions/ADR-0081-listening-paused-by-the-model.md)): a request to stop worded freely pauses listening as « pause » does, from the turn's relay, with no card; the answer is still said, and its end opens no follow-up window.
 
 ## Settings
 

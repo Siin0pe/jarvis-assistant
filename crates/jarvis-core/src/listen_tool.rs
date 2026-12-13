@@ -32,7 +32,7 @@ struct PauseArgs {}
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: LISTEN_PAUSE.to_owned(),
-        description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.".to_owned(),
+        description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering, to stop listening or to leave them alone.".to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {},

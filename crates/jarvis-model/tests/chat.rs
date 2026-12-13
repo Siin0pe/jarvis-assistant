@@ -58,7 +58,7 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
             description: "Search files".into(),
             input_schema: json!({ "type": "object" }),
         }],
-        thinking: false,
+        thinking: jarvis_protocol::Thinking::Off,
     };
     collect(&endpoint, &request).await.unwrap();
     let Received { head, body } = received.await.unwrap();
@@ -109,12 +109,36 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
 async fn without_tools_sends_neither_tools_nor_parallel_calls() {
     let (endpoint, received) = serve("200 OK", sse(&[finish("stop")], true), 64).await;
     let mut request = request();
-    request.thinking = true;
+    request.thinking = jarvis_protocol::Thinking::Unlimited;
     collect(&endpoint, &request).await.unwrap();
     let body = received.await.unwrap().body;
     assert!(body.get("tools").is_none());
     assert!(body.get("parallel_tool_calls").is_none());
     assert_eq!(body["chat_template_kwargs"]["enable_thinking"], true);
+}
+
+#[tokio::test]
+async fn a_thinking_budget_is_sent_with_thinking_on_and_only_then() {
+    let (endpoint, received) = serve("200 OK", sse(&[finish("stop")], true), 64).await;
+    let mut budget = request();
+    budget.thinking = jarvis_protocol::Thinking::Budget(32);
+    collect(&endpoint, &budget).await.unwrap();
+    let body = received.await.unwrap().body;
+    assert_eq!(body["chat_template_kwargs"]["enable_thinking"], true);
+    assert_eq!(body["thinking_budget_tokens"], 32);
+
+    let (endpoint, received) = serve("200 OK", sse(&[finish("stop")], true), 64).await;
+    let mut unlimited = request();
+    unlimited.thinking = jarvis_protocol::Thinking::Unlimited;
+    collect(&endpoint, &unlimited).await.unwrap();
+    assert!(
+        received
+            .await
+            .unwrap()
+            .body
+            .get("thinking_budget_tokens")
+            .is_none()
+    );
 }
 
 #[tokio::test]

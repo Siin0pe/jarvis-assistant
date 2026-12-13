@@ -100,10 +100,16 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
 }
 
 #[test]
-fn asks_for_short_spoken_answers_in_the_turn_language() {
+fn asks_for_brief_spoken_answers_in_the_turn_language() {
     let mut context = context();
     let french = system_prompt(&context, &[], &[]).unwrap();
-    assert!(french.contains("give the answer first"), "{french}");
+    assert!(
+        french.contains("\nYou speak: keep answers brief.\n"),
+        "{french}"
+    );
+    // Any longer rule on the form stopped the model from calling its tools
+    // (JAR-317): no list of what not to write.
+    assert!(!french.contains("Markdown"), "{french}");
     assert!(
         french.contains("Answer in French. Say \"tu\" to the user.\n"),
         "{french}"
@@ -133,7 +139,7 @@ fn tells_the_model_to_pause_listening_when_asked_in_any_words() {
     assert!(
         prompt.contains(
             "When the user asks you, in any words, to be quiet, to stop answering or to stop \
-             listening, call listen.pause, then say a short goodbye."
+             listening, call listen.pause."
         ),
         "{prompt}"
     );

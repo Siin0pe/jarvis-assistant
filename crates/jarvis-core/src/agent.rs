@@ -21,6 +21,7 @@ use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
 mod calls;
+mod claims;
 mod ports;
 mod prompt;
 mod run;

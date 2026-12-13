@@ -52,7 +52,27 @@ pub struct ChatRequest {
     /// answer are allowed: they form one plan (ADR-0010).
     pub tools: Vec<ToolSpec>,
     /// Thinking mode (spec §6.2: off by default, for voice latency).
-    pub thinking: bool,
+    pub thinking: Thinking,
+}
+
+/// Whether the model thinks before it answers, and for how long.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Thinking {
+    /// It answers at once (the default, for voice latency).
+    Off,
+    /// It thinks as long as it needs (the user's « mode réflexion »).
+    Unlimited,
+    /// It thinks for at most this many tokens, then answers: the second try
+    /// of an answer that said it acted and called no tool (JAR-317).
+    Budget(u32),
+}
+
+impl Thinking {
+    /// Thinking on, unlimited, or off, as the user's setting says.
+    #[must_use]
+    pub fn from_setting(on: bool) -> Self {
+        if on { Self::Unlimited } else { Self::Off }
+    }
 }
 
 /// A tool call the model asked for.

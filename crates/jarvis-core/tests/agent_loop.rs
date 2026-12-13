@@ -36,7 +36,7 @@ async fn answers_with_text_and_ends_done() {
 
     let request = &model.requests()[0];
     assert_eq!(request.model, "standard");
-    assert!(!request.thinking);
+    assert_eq!(request.thinking, jarvis_protocol::Thinking::Off);
     // Only the core tools always offered, without plugins or skills.
     assert_eq!(tool_names(request), ["ui.show", "listen.pause"]);
     let system = text_of(&request.messages[0]);
@@ -46,7 +46,10 @@ async fn answers_with_text_and_ends_done() {
         system.contains("on the user's computer (freebsd)"),
         "{system}"
     );
-    assert!(system.contains("no Markdown"), "{system}");
+    assert!(
+        system.contains("You speak: keep answers brief."),
+        "{system}"
+    );
     // 08:30 UTC is given as Paris time: the model does no conversion.
     assert!(
         system.contains("2026-12-04 09:30 (UTC+01:00) in the user's time zone, Europe/Paris"),

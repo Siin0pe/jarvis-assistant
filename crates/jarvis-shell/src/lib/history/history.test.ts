@@ -319,7 +319,7 @@ describe("History", () => {
         sessionId: "s",
         input: { source: "text", text: "<b>gras</b>" },
         lang: "fr",
-        output: "<img src=x onerror=alert(1)>",
+        output: "**Voici** <img src=x onerror=alert(1)>",
         status: "done",
         toolCalls: [],
         toolResults: [],
@@ -330,7 +330,8 @@ describe("History", () => {
       return { status: "session", session: { id: "s", profile: "standard", createdAtMs: at, updatedAtMs: at, turns: [turn] } };
     });
     expect(root.querySelector("img")).toBeNull();
-    expect(find(root, ".answer").textContent).toBe("<img src=x onerror=alert(1)>");
+    // The Markdown marks hidden as in the full screen (JAR-317), the HTML as text.
+    expect(find(root, ".answer").textContent).toBe("Voici <img src=x onerror=alert(1)>");
     expect(find(root, ".meta").textContent).toContain("modèle « standard »");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
-import { addDelta, emptyAnswer, type Answer } from "./answer";
+import { addDelta, emptyAnswer, shownText, shownWord, type Answer } from "./answer";
 import { apply, initialState } from "./hud";
 
 function words(answer: Answer): string[] {
@@ -59,3 +59,38 @@ describe("an answer is put together from its deltas", () => {
     expect(new Set(times).size).toBeGreaterThan(10);
   });
 });
+
+describe("a word is shown without the model's Markdown marks (JAR-317)", () => {
+  it("hides emphasis and inline code marks at its edges, before punctuation too", () => {
+    for (const [written, shown] of [
+      ["**Risotto**", "Risotto"],
+      ["**Risotto**:", "Risotto:"],
+      ["*vraiment*,", "vraiment,"],
+      ["***très***", "très"],
+      ["`settings.get`", "settings.get"],
+      ["**un", "un"],
+      ["essai**.", "essai."],
+    ]) {
+      expect(shownWord(written)).toBe(shown);
+    }
+  });
+
+  it("shows nothing for a heading's mark or a rule", () => {
+    for (const written of ["#", "##", "######", "---", "***", "___"]) {
+      expect(shownWord(written)).toBe("");
+    }
+  });
+
+  it("keeps a list's mark, a word with an inner mark, and plain words", () => {
+    for (const word of ["-", "1.", "2*3", "C#", "#1", "l'heure", "15", "a_b"]) {
+      expect(shownWord(word)).toBe(word);
+    }
+  });
+});
+
+describe("a whole answer is shown without its marks, its layout kept", () => {
+  it("hides each word's marks and keeps the spaces and line breaks", () => {
+    expect(shownText("Voici :\n\n1. **Risotto** : *simple*.\n## Fin")).toBe("Voici :\n\n1. Risotto : simple.\n Fin");
+  });
+});
+

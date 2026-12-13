@@ -44,7 +44,9 @@ impl Screen {
         vec![Tool::new(
             ScreenTool::Look.name(),
             "Looks at a zone of the primary screen and returns its image to the model. \
-             Omit x, y, width and height to look at the whole primary screen.",
+             Omit x, y, width and height to look at the whole primary screen. You cannot see \
+             the screen otherwise: call it whenever the user talks about what is on the \
+             screen (« à l'écran », « ce que je vois », an error or a window shown).",
             look::schema(),
         )]
     }

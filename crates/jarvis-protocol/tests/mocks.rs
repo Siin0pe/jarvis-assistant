@@ -257,7 +257,7 @@ async fn chat_model_plays_its_answers_and_records_requests() {
         model: "standard".into(),
         messages: Vec::new(),
         tools: Vec::new(),
-        thinking: false,
+        thinking: jarvis_protocol::Thinking::Off,
     };
 
     let mut answer = model.chat(&request).await.unwrap();
