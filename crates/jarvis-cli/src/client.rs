@@ -242,6 +242,7 @@ where
                 CommandOutcome::Rejected { error } => return Err(error.into()),
                 CommandOutcome::Accepted
                 | CommandOutcome::TurnStarted { .. }
+                | CommandOutcome::ToolAnswered { .. }
                 | CommandOutcome::Profiles { .. }
                 | CommandOutcome::Plugins { .. }
                 | CommandOutcome::Memory { .. }

@@ -3,8 +3,9 @@
 /**
  * A window whose content the plugin builds: its page, loaded in a
  * sandboxed frame of its own origin, with its own CSP. The page only runs
- * its own plugin's tools (`tool.run`, announced and validated like any
- * call) and only hears the events of its own calls.
+ * its own plugin's tools (`tool.run`, judged by the gate like any call) and
+ * hears only their results and when its plugin's data may have changed
+ * (ADR-0093).
  */
 export type PluginWindow = { 
 /**

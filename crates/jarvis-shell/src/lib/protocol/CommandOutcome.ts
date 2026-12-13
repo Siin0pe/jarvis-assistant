@@ -16,6 +16,7 @@ import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutStatus } from "./ShortcutStatus";
+import type { ToolResult } from "./ToolResult";
 import type { TurnId } from "./TurnId";
 import type { VoiceInfo } from "./VoiceInfo";
 
@@ -26,7 +27,11 @@ export type CommandOutcome = { "status": "accepted" } | { "status": "turn_starte
 /**
  * The new turn.
  */
-turnId: TurnId, } | { "status": "status", 
+turnId: TurnId, } | { "status": "tool_answered", 
+/**
+ * What the tool returned, `done` or `failed`.
+ */
+result: ToolResult, } | { "status": "status", 
 /**
  * The state. Boxed: the largest answer by far, it would make every
  * `CommandOutcome` as big.

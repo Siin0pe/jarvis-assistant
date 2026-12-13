@@ -1,5 +1,5 @@
-//! A turn started by `tool.run`: the one call of a plugin's window or
-//! button, reviewed by the gate, without the model.
+//! `tool.run`: the one call of a plugin's window or button, run without
+//! the model, unseen when the gate lets a read run so, else in a turn.
 
 #![expect(
     clippy::expect_used,
@@ -10,7 +10,10 @@
 mod fakes;
 
 use fakes::{FakeGate, FakeTools, agent, context, returns, run, status};
-use jarvis_protocol::{EngineEvent, PluginId, RequestedAction, ToolContent, TurnStatus, UserInput};
+use jarvis_protocol::{
+    Engine, EngineEvent, Lang, PluginId, RequestedAction, ToolContent, ToolOutcome, TurnStatus,
+    UserInput,
+};
 use serde_json::json;
 
 /// A turn of the reminders' window running `tool` of `plugin`.
@@ -122,4 +125,83 @@ async fn a_refused_run_tool_does_not_run() {
             .any(|event| matches!(event, EngineEvent::ToolRefused(_))),
         "{events:?}"
     );
+}
+
+/// What the reminders' window asks: `tool` of `plugin`, no argument.
+fn asked(plugin: &str, tool: &str) -> RequestedAction {
+    RequestedAction {
+        plugin_id: PluginId::new(plugin),
+        tool: tool.to_owned(),
+        arguments: json!({}),
+    }
+}
+
+#[tokio::test]
+async fn a_read_the_gate_lets_run_unseen_runs_outside_any_turn() {
+    let model = fakes::model(vec![]);
+    let tools = FakeTools::new(&[(
+        "jarvis.reminders",
+        "reminders.list",
+        returns("- r1: « Appeler Paul »"),
+    )]);
+    let gate = std::sync::Arc::new(FakeGate {
+        unseen: vec!["reminders.list".to_owned()],
+        ..FakeGate::default()
+    });
+    let result = agent(&model, &tools, &gate)
+        .run_unseen(&asked("jarvis.reminders", "reminders.list"), Lang::Fr)
+        .await
+        .expect("run unseen");
+
+    assert_eq!(result.outcome, ToolOutcome::Done);
+    assert_eq!(
+        result.content,
+        [ToolContent::Text {
+            text: "- r1: « Appeler Paul »".to_owned()
+        }]
+    );
+    assert_eq!(tools.called(), ["reminders.list"]);
+    assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
+    assert!(model.requests().is_empty(), "the model was asked");
+}
+
+#[tokio::test]
+async fn a_call_the_gate_would_show_does_not_run_unseen() {
+    let model = fakes::model(vec![]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.done", returns("done"))]);
+    let gate = FakeGate::allowing();
+    let result = agent(&model, &tools, &gate)
+        .run_unseen(&asked("jarvis.reminders", "reminders.done"), Lang::Fr)
+        .await;
+
+    assert_eq!(result, None);
+    assert_eq!(tools.called(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn another_plugins_tool_never_runs_unseen() {
+    let model = fakes::model(vec![]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.list", returns("")),
+        ("jarvis.files", "files.list", returns("secret.txt")),
+    ]);
+    let gate = std::sync::Arc::new(FakeGate {
+        unseen: vec!["files.list".to_owned()],
+        ..FakeGate::default()
+    });
+    let loop_ = agent(&model, &tools, &gate);
+
+    assert_eq!(
+        loop_
+            .run_unseen(&asked("jarvis.reminders", "files.list"), Lang::Fr)
+            .await,
+        None
+    );
+    assert_eq!(
+        loop_
+            .run_unseen(&asked("jarvis.mail", "files.list"), Lang::Fr)
+            .await,
+        None
+    );
+    assert_eq!(tools.called(), Vec::<String>::new());
 }

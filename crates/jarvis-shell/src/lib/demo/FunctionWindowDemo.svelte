@@ -3,9 +3,9 @@
   // `_right`): the full screen with its bar of functions on that side and
   // the reminders' window opened beside its icon, its page served by
   // `npm run dev` as the shell serves it (`plugin-windows.dev.ts`), against
-  // a core played here: each
-  // `tool.run` of the page starts a turn whose call and result reach the
-  // page as the core's events would, on a list kept in memory. The plugins
+  // a core played here, on a list kept in memory: the page's reads come
+  // back as the core's answer, and each change is a turn whose events reach
+  // the HUD as the core's would. The plugins
   // are listed by Rust's `plugin.list` outcome, the state by the
   // `web_search` fixture. Dev only.
   import { onDestroy, tick } from "svelte";
@@ -67,6 +67,10 @@
     const turnId = `w${++turns}`;
     const args = command.arguments as Record<string, unknown>;
     const text = answer(command.tool, args);
+    if (command.tool === "reminders.list") {
+      const result = { callId: `${turnId}.1`, content: [{ type: "text", text }], outcome: "done", undo: null };
+      return { status: "tool_answered", result } as Awaited<ReturnType<Send>>;
+    }
     // As the core does: the turn starts and runs, then the outcome comes.
     const call = { id: `${turnId}.1`, pluginId: REMINDERS, tool: command.tool, arguments: args, decision: null, summary: null };
     emit(turnId, { type: "tool.call", call });

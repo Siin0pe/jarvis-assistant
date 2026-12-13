@@ -144,10 +144,11 @@ impl Orchestrator {
         Ok(outcome)
     }
 
-    /// `tool.run`: a turn that runs the one call, reviewed by the gate and
-    /// announced like any other, without the model, so it starts whatever
-    /// the model's health. The engine refuses a tool that is not the
-    /// plugin's own, or whose plugin does not run.
+    /// `tool.run`: a read the gate lets run unseen runs at once and its
+    /// result is the answer; any other call is a turn that runs it,
+    /// reviewed by the gate and announced like any other. Neither asks the
+    /// model, so both run whatever the model's health. The engine refuses a
+    /// tool that is not the plugin's own, or whose plugin does not run.
     async fn run_action(
         &self,
         plugin_id: jarvis_protocol::PluginId,
@@ -162,14 +163,18 @@ impl Orchestrator {
                 },
             };
         }
-        let input = UserInput::Action {
-            plugin_id: plugin_id.clone(),
-            text: label,
-        };
         let action = RequestedAction {
             plugin_id,
             tool,
             arguments,
+        };
+        let lang = self.shared.lock().config.settings.language;
+        if let Some(result) = self.engine.run_unseen(&action, lang).await {
+            return CommandOutcome::ToolAnswered { result };
+        }
+        let input = UserInput::Action {
+            plugin_id: action.plugin_id.clone(),
+            text: label,
         };
         CommandOutcome::TurnStarted {
             turn_id: self.start_with(input, None, None, Some(action)).await,
