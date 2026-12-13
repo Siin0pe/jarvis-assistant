@@ -5,8 +5,10 @@ import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Command } from "../protocol/Command";
 import type { Notice } from "../protocol/Notice";
+import type { UpdateState } from "../protocol/UpdateState";
 import { find, render } from "../ui/test/mount";
 import NoticeStack from "./NoticeStack.svelte";
+import type { ClosedVersion } from "./update";
 
 function notice(id: string, extra: Partial<Notice> = {}): Notice {
   return { id, pluginId: null, level: "info", text: `texte ${id}`, spoken: false, actions: [], ...extra };
@@ -159,5 +161,93 @@ describe("NoticeStack", () => {
     await Promise.resolve();
     flushSync();
     expect(find(root, ".refused").textContent).toBe("Jarvis n'a pas pu le faire. Réessaie dans un instant.");
+  });
+});
+
+describe("the update's notice", () => {
+  const ready: UpdateState = { phase: "ready", version: "0.2.0", notes: "", sizeBytes: null };
+
+  /** A kept closed version, `closed` at first. */
+  function closedAt(closed: string | null): ClosedVersion & { kept: string | null } {
+    const memory = {
+      kept: closed,
+      read: () => memory.kept,
+      write: (version: string) => void (memory.kept = version),
+    };
+    return memory;
+  }
+
+  it("names the version and installs on a click only", async () => {
+    const { send, sent } = fakeSend();
+    const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closedAt(null) });
+    expect(find(root, ".update .text").textContent).toBe("Version 0.2.0 prête");
+    expect(sent).toEqual([]);
+    find(root, ".update .actions button").click();
+    await Promise.resolve();
+    expect(sent).toEqual([{ type: "update.install" }]);
+  });
+
+  it("comes after the core's notices, by the orb", () => {
+    const { send } = fakeSend();
+    const root = render(NoticeStack, {
+      notices: [notice("a")],
+      send,
+      actions: true,
+      update: ready,
+      closedUpdate: closedAt(null),
+    });
+    expect(root.querySelector(".notice:last-child")?.classList.contains("update")).toBe(true);
+  });
+
+  it("closes once for its version, without a command, and comes back for the next", () => {
+    const { send, sent } = fakeSend();
+    const closed = closedAt(null);
+    const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closed });
+    find(root, 'button[aria-label="Fermer : Version 0.2.0 prête"]').click();
+    flushSync();
+    expect(root.querySelector(".update")).toBeNull();
+    expect(closed.kept).toBe("0.2.0");
+    expect(sent).toEqual([]);
+
+    const next = render(NoticeStack, {
+      notices: [],
+      send,
+      actions: true,
+      update: { ...ready, version: "0.3.0" },
+      closedUpdate: closed,
+    });
+    expect(find(next, ".update .text").textContent).toBe("Version 0.3.0 prête");
+  });
+
+  it("stays closed at the next start for the version closed", () => {
+    const { send } = fakeSend();
+    const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closedAt("0.2.0") });
+    expect(root.querySelector(".update")).toBeNull();
+  });
+
+  it("is not shown by the orb, which may not install, nor before the download ends", () => {
+    const { send } = fakeSend();
+    const orb = render(NoticeStack, { notices: [], send, update: ready, closedUpdate: closedAt(null) });
+    expect(orb.querySelector(".update")).toBeNull();
+    const downloading = render(NoticeStack, {
+      notices: [],
+      send,
+      actions: true,
+      update: { phase: "downloading", version: "0.2.0", doneBytes: 1, totalBytes: 2 },
+      closedUpdate: closedAt(null),
+    });
+    expect(downloading.querySelector(".update")).toBeNull();
+  });
+
+  it("shows why the core did not install", async () => {
+    const send = vi.fn(
+      async () => ({ status: "rejected", error: { code: "unavailable", command: "update.install" } }) as const,
+    );
+    const root = render(NoticeStack, { notices: [], send, actions: true, update: ready, closedUpdate: closedAt(null) });
+    find(root, ".update .actions button").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    flushSync();
+    expect(find(root, ".update .refused").textContent).toBe("Le service de mise à jour de cette version ne répond pas.");
   });
 });

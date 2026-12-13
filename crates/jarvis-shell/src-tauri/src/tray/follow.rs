@@ -1,7 +1,8 @@
 //! What the tray icon runs and shows: an item chosen goes to the
-//! core as a command, or ends Jarvis; and the listening item and the
-//! tooltip follow the core's `listen.state`. No Tauri here: the native menu
-//! is a [`Shown`], the core a [`CommandSink`].
+//! core as a command, or ends Jarvis; the listening item and the
+//! tooltip follow the core's `listen.state`, and « Redémarrer et installer »
+//! its `update.state`. No Tauri here: the native menu is a [`Shown`], the
+//! core a [`CommandSink`].
 
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use jarvis_protocol::{Event, EventEnvelope, Lang, ListenState};
 use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
 
-use super::menu::{Choice, Item, choose};
+use super::menu::{Choice, Item, choose, update_waits};
 use crate::shortcuts::CommandSink;
 
 /// What of the tray follows the listening state: the listening item's
@@ -21,6 +22,19 @@ pub(crate) trait Shown: Send + Sync {
     /// no longer says). Never waits: the native menu changes on the main
     /// thread, after the call.
     fn show(&self, actions: &Arc<Actions>, listen: ListenState);
+
+    /// Puts « Redémarrer et installer » in the menu while `waits`, and takes
+    /// it out otherwise. Never waits, as [`show`](Self::show).
+    fn show_update(&self, waits: bool);
+}
+
+/// What the tray reads of the core after a lag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Seen {
+    /// The listening state.
+    pub(crate) listen: ListenState,
+    /// Whether a downloaded update waits for a restart.
+    pub(crate) update_waits: bool,
 }
 
 /// Runs the items chosen, and keeps the listening state the menu shows.
@@ -73,38 +87,44 @@ impl Actions {
     }
 }
 
-/// Follows the core's listening state on `events` until the bus closes:
-/// each `listen.state` sets what `actions` choose and what `shown` shows.
-/// After a lag, the state is read again from `status`, since the lost
-/// events may have changed it. `events` is subscribed before `actions` read
-/// their first state, so no change falls between.
+/// Follows the core on `events` until the bus closes: each `listen.state`
+/// sets what `actions` choose and what `shown` shows, each `update.state`
+/// whether `shown` holds « Redémarrer et installer ». After a lag, both are
+/// read again from `status`, since the lost events may have changed them.
+/// `events` is subscribed before the first state is read, so no change
+/// falls between.
 pub(crate) async fn follow(
     mut events: broadcast::Receiver<EventEnvelope>,
-    status: impl Fn() -> ListenState + Send,
+    status: impl Fn() -> Seen + Send,
     actions: Arc<Actions>,
     shown: Arc<dyn Shown>,
 ) {
     loop {
-        let listen = match events.recv().await {
+        match events.recv().await {
             Ok(EventEnvelope {
                 event: Event::ListenState { state },
                 ..
-            }) => state,
-            Ok(_) => continue,
+            }) => shown.show(&actions, state),
+            Ok(EventEnvelope {
+                event: Event::UpdateState { state },
+                ..
+            }) => shown.show_update(update_waits(Some(&state))),
+            Ok(_) => {}
             Err(RecvError::Lagged(missed)) => {
                 tracing::debug!(missed, "the tray fell behind the bus, reading the state");
-                status()
+                let seen = status();
+                shown.show(&actions, seen.listen);
+                shown.show_update(seen.update_waits);
             }
             Err(RecvError::Closed) => return,
-        };
-        shown.show(&actions, listen);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{Command, HudScreen};
+    use jarvis_protocol::{Command, HudScreen, UpdateState};
 
     /// The commands sent and the times « Quitter » ran.
     #[derive(Default)]
@@ -125,12 +145,29 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct FakeShown(Mutex<Vec<(Lang, ListenState)>>);
+    struct FakeShown {
+        listen: Mutex<Vec<(Lang, ListenState)>>,
+        update: Mutex<Vec<bool>>,
+    }
 
     impl Shown for FakeShown {
         fn show(&self, actions: &Arc<Actions>, listen: ListenState) {
             actions.settle(listen);
-            self.0.lock().push((actions.lang(), listen));
+            self.listen.lock().push((actions.lang(), listen));
+        }
+
+        fn show_update(&self, waits: bool) {
+            self.update.lock().push(waits);
+        }
+    }
+
+    fn ready(version: &str) -> Event {
+        Event::UpdateState {
+            state: UpdateState::Ready {
+                version: version.to_owned(),
+                notes: String::new(),
+                size_bytes: None,
+            },
         }
     }
 
@@ -203,7 +240,8 @@ mod tests {
         drop(bus);
         follower.await.unwrap();
 
-        assert_eq!(*shown.0.lock(), [(Lang::Fr, ListenState::Paused)]);
+        assert_eq!(*shown.listen.lock(), [(Lang::Fr, ListenState::Paused)]);
+        assert!(shown.update.lock().is_empty());
         // Paused, the item resumes.
         actions.run(Item::Listen);
         assert_eq!(*core.commands.lock(), [Command::ListenWake]);
@@ -224,14 +262,47 @@ mod tests {
         drop(bus);
         follow(
             events,
-            || ListenState::Active,
+            || Seen {
+                listen: ListenState::Active,
+                update_waits: true,
+            },
             Arc::clone(&actions),
             Arc::clone(&shown) as _,
         )
         .await;
 
-        assert_eq!(*shown.0.lock(), [(Lang::Fr, ListenState::Active)]);
+        assert_eq!(*shown.listen.lock(), [(Lang::Fr, ListenState::Active)]);
+        assert_eq!(*shown.update.lock(), [true]);
         actions.run(Item::Listen);
         assert_eq!(*core.commands.lock(), [Command::ListenPause]);
+    }
+
+    #[tokio::test]
+    async fn install_is_in_the_menu_while_the_downloaded_update_waits() {
+        let core = Arc::new(FakeCore::default());
+        let actions = actions(&core, ListenState::Idle);
+        let shown = Arc::new(FakeShown::default());
+        let (bus, events) = broadcast::channel(8);
+        let follower = tokio::spawn(follow(
+            events,
+            || panic!("no lag"),
+            Arc::clone(&actions),
+            Arc::clone(&shown) as _,
+        ));
+        bus.send(envelope(1, ready("0.2.0"))).unwrap();
+        bus.send(envelope(
+            2,
+            Event::UpdateState {
+                state: UpdateState::Checking,
+            },
+        ))
+        .unwrap();
+        drop(bus);
+        follower.await.unwrap();
+
+        assert_eq!(*shown.update.lock(), [true, false]);
+        assert!(shown.listen.lock().is_empty());
+        actions.run(Item::Install);
+        assert_eq!(*core.commands.lock(), [Command::UpdateInstall]);
     }
 }
