@@ -100,7 +100,7 @@ async fn the_chosen_model_is_downloaded_when_the_setting_changes_and_no_other() 
     installer.start().await;
     // The speech detector and the light model, both installed.
     ready(&installer, 2).await;
-    assert!(store.0.lock().is_empty());
+    assert_eq!(store.0.lock().len(), 0);
 
     let settings = CoreSettings {
         recognition_model: RecognitionModel::Heavy,

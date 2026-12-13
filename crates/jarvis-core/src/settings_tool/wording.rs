@@ -88,11 +88,13 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("left"), Target::Core("/functionBar")) => words("gauche", "left"),
         (_, Some("top"), Target::Core("/functionBar")) => words("haut", "top"),
         (_, Some("right"), Target::Core("/functionBar")) => words("droite", "right"),
-        (_, Some("light"), Target::Core("/recognitionModel")) => words("léger", "light"),
         (_, Some("medium"), Target::Core("/recognitionModel")) => words("moyen", "medium"),
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
-        // A profile by its name on the settings screen.
-        (_, Some("light"), Target::Profile) => words("léger", "light"),
+        // A profile by its name on the settings screen, and the light
+        // recognition model.
+        (_, Some("light"), Target::Profile | Target::Core("/recognitionModel")) => {
+            words("léger", "light")
+        }
         (_, Some("standard"), Target::Profile) => words("standard", "standard"),
         (_, _, Target::Core("/quietHours")) => {
             quiet_hours(lang, value).unwrap_or_else(|| value.to_string())

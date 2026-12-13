@@ -119,9 +119,10 @@ mod tests {
         whole.push(&vec![0.1; whole.longest]);
         assert!(!whole.over);
         whole.push(&[0.1]);
-        assert!(whole.over && whole.audio.is_empty());
+        assert!(whole.over);
+        assert_eq!(whole.audio.len(), 0);
         whole.push(&[0.1; 10]);
-        assert!(whole.audio.is_empty());
+        assert_eq!(whole.audio.len(), 0);
 
         whole.clear();
         whole.push(&[0.1; 10]);

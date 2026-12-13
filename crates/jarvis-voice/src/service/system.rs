@@ -163,8 +163,7 @@ fn installed_recognition(
 ) -> RecognitionModel {
     let installed = manifest
         .model(chosen.model_id())
-        .ok()
-        .is_some_and(|model| jarvis_models::installed(models_dir, model).unwrap_or(false));
+        .is_ok_and(|model| jarvis_models::installed(models_dir, model).unwrap_or(false));
     if installed {
         chosen
     } else {
