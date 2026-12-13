@@ -13,6 +13,8 @@ The CI, the lints, crates and their licenses, documentation, git and how a chang
 
 ## Files and docs
 
+- **Write in English everything GitHub publishes**: the code, its comments, the docs, the CI's messages, the pull requests, the commits and the release notes (`RELEASE_NOTES.md`, which the updater also shows in the app), so anyone can read the project. French stays in what Jarvis says and shows (`texts/`, the prompts, the notices) and in test data that speaks it.
+
 - **Check file length before you finish**: a file past about 500 lines is split in the same change (see [Module layout](code.md#module-layout)). Measure every file the change touches, tests included, not only the ones you wrote most of: a few lines added to a long file push it past the limit; `find crates -name '*.rs' | xargs wc -l` lists them all.
 - **Split a file that is at the limit before its next test has nowhere to go**: a file near 500 lines with helpers inline moves them to child modules first (`jarvis-shell`'s `assembly/{config,database,permissions}.rs`), then takes the test.
 - **Prove a move by its normalised lines, then look for what depended on the old place**: a split's removed and added lines must match once whitespace is ignored, except `use`, `mod`, visibility and a rustfmt re-wrap (`git diff --color-moved` shows it); the compiler then finds what named the old path, but not an assertion that reads the file name (compare a panic location with `file!()`) nor a rustdoc link to an item that stayed in the parent (`[`Child::take_stdin`]` in `program.rs` needs `crate::Child::take_stdin`; CI builds the docs with warnings denied).
