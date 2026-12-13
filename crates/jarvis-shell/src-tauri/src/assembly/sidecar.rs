@@ -3,6 +3,32 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use anyhow::Context;
+
+/// Environment variable naming the llama-server program, for a development
+/// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
+pub const LLAMA_SERVER_ENV: &str = "JARVIS_LLAMA_SERVER";
+
+/// The llama-server program: [`LLAMA_SERVER_ENV`] when set and not empty,
+/// else `llama-server` next to the Jarvis executable, where Tauri puts a
+/// sidecar.
+///
+/// # Errors
+///
+/// When the Jarvis executable cannot be located.
+pub fn llama_server_program() -> anyhow::Result<PathBuf> {
+    let from_env = std::env::var_os(LLAMA_SERVER_ENV);
+    Ok(llama_server_in(from_env.as_deref(), &exe_dir()?))
+}
+
+/// The folder of the executable, where Tauri puts the sidecars.
+pub(crate) fn exe_dir() -> anyhow::Result<PathBuf> {
+    let exe = std::env::current_exe().context("cannot locate the Jarvis executable")?;
+    exe.parent()
+        .map(Path::to_path_buf)
+        .context("the Jarvis executable has no parent folder")
+}
+
 /// The llama-server program for a given `JARVIS_LLAMA_SERVER` and executable
 /// folder: the variable when it is set and not empty, else `llama-server`
 /// next to the Jarvis executable. Tauri puts a sidecar there under the name
@@ -10,7 +36,7 @@ use std::path::{Path, PathBuf};
 /// stages `binaries/llama-server-x86_64-pc-windows-msvc.exe`, and the
 /// installer writes `llama-server.exe` beside `jarvis-shell.exe`, with its
 /// DLLs as resources (`.github/scripts/llama-server.mjs`).
-pub(super) fn llama_server_in(from_env: Option<&OsStr>, exe_dir: &Path) -> PathBuf {
+fn llama_server_in(from_env: Option<&OsStr>, exe_dir: &Path) -> PathBuf {
     match from_env.filter(|path| !path.is_empty()) {
         Some(path) => PathBuf::from(path),
         None => exe_dir.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)),
