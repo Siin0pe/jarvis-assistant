@@ -46,6 +46,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::aec::ReferenceReader;
 use crate::levels::Levels;
+use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
 use control::{Command, CommandSender};
 use listening::Listening;
@@ -243,7 +244,9 @@ impl State {
 impl VoiceLink for VoiceServiceClient {
     /// Refuses a language without a voice at once (ADR-0035): the core
     /// then shows the rest of the turn, with one warning, instead of the
-    /// synthesis thread failing on every sentence.
+    /// synthesis thread failing on every sentence. The voice and the echo
+    /// filter get the sentence with its numbers, dates, times, units and
+    /// Roman numerals in words (`reading`).
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
         let speaker = {
             let state = self.state.lock();
@@ -256,11 +259,15 @@ impl VoiceLink for VoiceServiceClient {
             }
             state.speaker()?
         };
+        // The voice reads numbers and Roman numerals in words; the HUD
+        // keeps the sentence as written.
+        let text = spoken(&text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
         speaker
             .speak(text.clone(), turn_id.clone(), lang)
             .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
-        // Its echo may come back: the listening thread's filter knows it.
+        // Its echo may come back: the listening thread's filter knows the
+        // words it hears.
         self.to_listening(Command::Said {
             turn_id,
             text,

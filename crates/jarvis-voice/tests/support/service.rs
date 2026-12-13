@@ -47,6 +47,8 @@ pub(crate) struct FakeParts {
     /// No listening model is installed: the listening part fails to open.
     /// Read at each opening, as `no_recognizer`.
     pub(crate) models_missing: Arc<AtomicBool>,
+    /// The sentences the voice was given to synthesize.
+    pub(crate) synthesized: Arc<Mutex<Vec<String>>>,
 }
 
 impl FakeParts {
@@ -62,6 +64,7 @@ impl FakeParts {
             loading: Arc::default(),
             no_recognizer: Arc::default(),
             models_missing: Arc::default(),
+            synthesized: Arc::default(),
         }
     }
 }
@@ -73,7 +76,10 @@ impl VoiceParts for FakeParts {
                 "the fake voice is not installed".to_owned(),
             )),
             _ => Ok(SpeechParts {
-                engine: Box::new(FakeEngine(self.sentence)),
+                engine: Box::new(FakeEngine {
+                    sentence: self.sentence,
+                    synthesized: Arc::clone(&self.synthesized),
+                }),
                 output: Box::new(FakeOutput),
                 switch: None,
             }),
@@ -120,12 +126,17 @@ impl VoiceParts for FakeParts {
 }
 
 /// Each sentence lasts the given time, in silence: the echo canceller has
-/// nothing to remove from the test's microphone.
-pub(crate) struct FakeEngine(Duration);
+/// nothing to remove from the test's microphone. The texts it is given
+/// are kept.
+pub(crate) struct FakeEngine {
+    sentence: Duration,
+    synthesized: Arc<Mutex<Vec<String>>>,
+}
 
 impl TtsEngine for FakeEngine {
-    fn synthesize(&mut self, _text: &str, _lang: Lang) -> Result<Speech, TtsError> {
-        let samples = usize::try_from(self.0.as_millis()).unwrap() * 16;
+    fn synthesize(&mut self, text: &str, _lang: Lang) -> Result<Speech, TtsError> {
+        self.synthesized.lock().push(text.to_owned());
+        let samples = usize::try_from(self.sentence.as_millis()).unwrap() * 16;
         Ok(Speech {
             samples: vec![0.0; samples],
             sample_rate: 16_000,

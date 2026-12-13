@@ -84,6 +84,7 @@ mod history;
 mod kernels;
 mod levels;
 mod priority;
+mod reading;
 mod resample;
 mod service;
 mod silero;
