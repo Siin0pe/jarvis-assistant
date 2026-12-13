@@ -90,6 +90,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0083](ADR-0083-rest-and-pause-on-request.md) | Jarvis goes back to rest without a word when a window ends or nothing is exchanged; 5 min without an exchange close the conversation; only « pause » and the HUD's `listen.pause` pause listening, and the model has no listening tool | Accepted |
 | [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`; an `ask` rule shows a card in every mode and covers a whole tool only | Proposed |
 | [0085](ADR-0085-mail-plugin.md) | `jarvis.mail` reads IMAP over implicit TLS, never deletes or flags a mail, moves with IMAP `MOVE` only, refuses a trash or spam destination, and records each sort to move it back; a sort asks on a card (`move_mail`) | Proposed |
+| [0086](ADR-0086-agenda-plugin.md) | The agenda plugin reads `.ics` files and a CalDAV calendar with `ical-rs` and its own CalDAV client over `reqwest`; invitations are sent by the CalDAV server after a card each time; Outlook through COM is not read | Proposed |
 | [0087](ADR-0087-s1-language-models-measured.md) | S1 measured the 4, 8 and 12 GB models over every tool (96 to 98 %), and confirms them; a 16 GB card gets Qwen4-35B-A3B in ISTA-DASLab's GSQ-RCO IQ3_XXS, proposed, beside the 27B, kept | Proposed |
 
 ## Template

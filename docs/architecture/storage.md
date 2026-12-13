@@ -17,6 +17,7 @@ All local, under `Jarvis` in the system's local data folder by default (`%LOCALA
 | Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
 | Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn`, written alone as it ends (`HistoryStore`) |
 | Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |
+| Plugin settings | `config.toml`, table `[pluginSettings."<id>"]`; a `secret` setting in the credential store as `<plugin id>/<key>` | Each value checked against its declaration when read; one Jarvis cannot read keeps the plugin from starting (`ConfigStore`'s `PluginStore`) |
 | Plugin data | `plugins/<id>/` | Each plugin's own |
 | Models | `models/<id>/` | GGUF and ONNX files listed in `models.lock`, size and SHA-256 checked before they go into place; `.<name>.sha256` beside a file records the digest it is checked with, so a start does not hash it again; `.partial/` keeps unfinished downloads |
 | Logs | `logs/jarvis.log`, then `jarvis.log.1` (newest) to `jarvis.log.4` | JSON Lines, rotated past 10 MB, 5 files kept (the one being written included, about 50 MB) |

@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.agenda`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -40,6 +40,12 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
+- `agenda/`: `jarvis.agenda` reads the local agenda (`.ics` files in its own
+  folder) and the CalDAV calendar of its settings, creates an event, finds
+  free periods, imports a `.ics` file as a copy, and says each event aloud
+  before it starts. An event with attendees goes to the CalDAV server, which
+  sends the invitations, after a card each time; nothing is deleted
+  ([ADR-0086](../docs/decisions/ADR-0086-agenda-plugin.md)).
 
 ## How Jarvis finds a plugin
 

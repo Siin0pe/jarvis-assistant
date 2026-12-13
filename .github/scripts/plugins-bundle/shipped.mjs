@@ -20,6 +20,7 @@ export const SHIPPED = ["reminders", "websearch", "files"];
  * plugin stays out until it is decided.
  */
 export const HELD = {
+  agenda: "to decide: not yet tried on an installed build against a real CalDAV server",
   echo: "the test plugin, never shipped (ADR-0060)",
   mail: "to decide: its account is entered in the plugin's settings, and it is not yet tried on an installed build",
   office: "to decide: its HUD surface is a follow-up, and it drives Office through COM, on Windows only",

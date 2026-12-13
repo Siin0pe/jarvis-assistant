@@ -37,10 +37,12 @@ export const ALLOWED = [
   { from: "jarvis-bench", to: "jarvis-voice", confirm: true, reason: "tool to adapter, to confirm: a development tool that measures the real voice chain" },
   { from: "jarvis-echo", to: "jarvis-protocol", reason: "the test plugin's manifest and notices" },
   { from: "jarvis-reminders", to: "jarvis-protocol", reason: "the plugin's notices and manifest types" },
+  { from: "jarvis-agenda", to: "jarvis-protocol", reason: "the plugin's spoken notices" },
   { from: "jarvis-files", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-writing", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-screen", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-echo", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
+  { from: "jarvis-agenda", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-reminders", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-study", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-websearch", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
@@ -63,6 +65,7 @@ export const ALLOWED = [
  * code may not.
  */
 export const ALLOWED_DEV = [
+  { from: "jarvis-agenda", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
   { from: "jarvis-echo", to: "jarvis-plugins", reason: "its tests start it through the launcher" },
   { from: "jarvis-files", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
   { from: "jarvis-files", to: "jarvis-protocol", reason: "its manifest test" },
