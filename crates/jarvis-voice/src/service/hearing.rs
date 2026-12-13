@@ -21,7 +21,10 @@
 //! Barge-in comes from the text: as soon as the text of an utterance
 //! heard over Jarvis's voice is not his own echo, Jarvis stops. Speech
 //! alone is not enough: what AEC3 leaves of his voice (ADR-0036) still
-//! reaches the speech detector.
+//! reaches the speech detector. For the same reason the user's words often
+//! come in an utterance that began on his echo: the words already judged
+//! his are left out, and only the words heard after them are judged, cut
+//! him, and make the request or the call.
 
 use std::time::{Duration, Instant};
 
@@ -29,11 +32,12 @@ use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
 use super::config::READ_EVERY;
 use crate::answer::JarvisVoice;
-use crate::echo::{EchoFilter, Heard};
+use crate::echo::{EchoFilter, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
+use over_voice::{AfterEcho, after_echo};
 
 /// One block the listening thread read.
 #[derive(Debug, Clone, Copy)]
@@ -76,6 +80,9 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
+    /// Words that open the utterance's text and were judged Jarvis's echo:
+    /// the user's words come after them.
+    echo_words: usize,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
     /// What the endpointer was last told for the short answers:
@@ -125,6 +132,7 @@ impl Hearing {
             quiet_limit: samples_in(longest, SAMPLE_RATE).map_or(u64::MAX, |n| n as u64),
             judged_at: None,
             barged: false,
+            echo_words: 0,
             speech_start: None,
             short_answers: None,
             audio: Vec::new(),
@@ -217,6 +225,7 @@ impl Hearing {
             self.quiet = 0;
             self.judged_at = None;
             self.barged = false;
+            self.echo_words = 0;
             Block {
                 samples: &self.audio,
                 speech: &replay,
@@ -226,9 +235,10 @@ impl Hearing {
         };
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
-                self.judge_final(event, read, out);
+                self.judge_final(&event, read, out);
                 self.judged_at = None;
                 self.barged = false;
+                self.echo_words = 0;
             }
             Ok(None) => self.judge_partial(read.now, out),
             Err(error) => tracing::warn!(%error, "speech recognition failed"),
@@ -301,7 +311,7 @@ impl Hearing {
                     requests: true,
                     names: false,
                 };
-                self.judge_final(event, &read, out);
+                self.judge_final(&event, &read, out);
             }
             Ok(None) => tracing::debug!("utterance without text dropped"),
             Err(error) => tracing::warn!(%error, "speech recognition failed"),
@@ -332,7 +342,8 @@ impl Hearing {
     }
 
     /// While Jarvis's voice sounds, a text that is not his echo cuts it,
-    /// once per utterance.
+    /// once per utterance. Once words of the utterance were judged his echo,
+    /// the words after them decide alone ([`after_echo`]).
     fn judge_partial(&mut self, now: Instant, out: &mut Vec<VoiceEvent>) {
         if self.barged || self.sounding.is_none() {
             return;
@@ -342,13 +353,21 @@ impl Hearing {
             return;
         }
         self.judged_at = at;
+        let text = self.endpointer.heard();
         // A partial text has no language yet: Jarvis's echo would be in his.
-        if self
-            .filter
-            .judge(&self.endpointer.heard(), self.said_lang, now)
-            == Heard::User
-        {
-            self.barge_in(out);
+        let lang = self.said_lang;
+        if self.echo_words == 0 {
+            match self.filter.judge(&text, lang, now) {
+                Heard::User => self.barge_in(out),
+                Heard::Echo => self.echo_words = words(&text, lang).len(),
+                Heard::Nothing => {}
+            }
+            return;
+        }
+        match after_echo(&self.filter, self.echo_words, &text, lang, now) {
+            AfterEcho::Echo(count) => self.echo_words = count,
+            AfterEcho::Unsure => {}
+            AfterEcho::User => self.barge_in(out),
         }
     }
 
@@ -356,16 +375,27 @@ impl Hearing {
     /// and are a request if the gate is open; at rest, a call by his name
     /// sends `voice.wake` (EF-25). His echo is dropped either way: Jarvis
     /// saying his own name never wakes him.
-    fn judge_final(&mut self, event: VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
+    fn judge_final(&mut self, event: &VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
         let VoiceEvent::Final {
             text,
             lang,
             speech_end_ms,
-        } = &event
+        } = event
         else {
             return;
         };
-        match self.filter.judge(text, *lang, read.now) {
+        // An utterance that began on Jarvis's echo is the user's when his
+        // words after the echo cut Jarvis, or would have.
+        let heard = if self.echo_words == 0 {
+            self.filter.judge(text, *lang, read.now)
+        } else if self.barged
+            || after_echo(&self.filter, self.echo_words, text, *lang, read.now) == AfterEcho::User
+        {
+            Heard::User
+        } else {
+            Heard::Echo
+        };
+        match heard {
             // Never the transcript: it is what was said (ENF-10).
             Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
             Heard::Nothing => tracing::debug!("transcript without words dropped"),
@@ -373,15 +403,22 @@ impl Hearing {
                 if self.sounding.is_some() && !self.barged {
                     self.barge_in(out);
                 }
+                // The user's words, without the echo of Jarvis's voice that
+                // opened the utterance.
+                let said = after_words(text, self.echo_words, *lang);
                 if read.requests {
                     // Called again during a conversation: the window opens
-                    // again, and the whole text is the request.
-                    if read.names && matches!(Addressing::read(text), Addressing::Call { .. }) {
+                    // again, and all the user's words are the request.
+                    if read.names && matches!(Addressing::read(said), Addressing::Call { .. }) {
                         out.push(VoiceEvent::Wake);
                     }
-                    out.push(event);
+                    out.push(VoiceEvent::Final {
+                        text: said.to_owned(),
+                        lang: *lang,
+                        speech_end_ms: *speech_end_ms,
+                    });
                 } else if read.names {
-                    self.addressed(text, *lang, *speech_end_ms, out);
+                    self.addressed(said, *lang, *speech_end_ms, out);
                 }
             }
         }
@@ -431,5 +468,6 @@ fn quiet_limit(settings: &EndpointSettings) -> Duration {
         .saturating_add(READ_EVERY)
 }
 
+mod over_voice;
 #[cfg(test)]
 mod tests;

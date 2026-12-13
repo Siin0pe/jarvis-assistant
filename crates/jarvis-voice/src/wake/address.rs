@@ -81,6 +81,12 @@ impl Addressing {
         }
         first.unwrap_or(Self::Doubt)
     }
+
+    /// Whether `text` holds a spelling of the name, a call or not.
+    #[must_use]
+    pub(crate) fn names(text: &str) -> bool {
+        !names(text, &words(text), &sentence_ends(text)).is_empty()
+    }
 }
 
 /// Classifies the name at `words[at]` by its sentence.

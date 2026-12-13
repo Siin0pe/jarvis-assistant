@@ -25,6 +25,8 @@
 
 mod words;
 
+pub(crate) use words::words;
+
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -188,13 +190,62 @@ impl EchoFilter {
                 Heard::Nothing
             };
         }
+        self.judge_words(&words::words(text, lang))
+    }
+
+    /// What the words of `text` heard in `lang` at `now` after its first
+    /// `echo` words are, those being Jarvis's echo already: the rest of an
+    /// utterance that began on his voice is judged as a transcript of its
+    /// own. The speech detector hears what the echo canceller leaves of his
+    /// voice as speech, so the user's words often come in the utterance of
+    /// his echo, and judged with it, one new word among ten of his would be
+    /// echo.
+    #[must_use]
+    pub fn judge_after(&self, text: &str, echo: usize, lang: Lang, now: Instant) -> Heard {
         let heard = words::words(text, lang);
+        match heard.get(echo..) {
+            Some([]) | None if heard.is_empty() => Heard::Nothing,
+            Some([]) | None => Heard::Echo,
+            Some(rest) if self.echo_possible(now) => self.judge_words(rest),
+            Some(_) => Heard::User,
+        }
+    }
+
+    /// The words of `text`, heard in `lang`, and how many past its first
+    /// `skip` are not Jarvis's: neither in what he says or has just said, or
+    /// « stop » in one of its spellings, which is the user's whatever he
+    /// said.
+    #[must_use]
+    pub fn unsaid_after(&self, text: &str, skip: usize, lang: Lang) -> (usize, usize) {
+        let heard = words::words(text, lang);
+        let unsaid = heard
+            .get(skip..)
+            .unwrap_or_default()
+            .iter()
+            .filter(|word| {
+                ShortAnswer::of_word(word) == Some(ShortAnswer::Stop) || !self.said_word(word)
+            })
+            .count();
+        (heard.len(), unsaid)
+    }
+
+    /// Whether Jarvis says or has just said `word`.
+    fn said_word(&self, word: &str) -> bool {
+        self.current
+            .iter()
+            .chain(&self.earlier)
+            .any(|said| said == word)
+    }
+
+    /// What `heard`, words of a transcript heard while Jarvis's echo can
+    /// arrive, is.
+    fn judge_words(&self, heard: &[String]) -> Heard {
         if heard.is_empty() {
             return Heard::Nothing;
         }
         // One word only: Jarvis's own « Non, non. » heard back stays under
         // the short phrase rule below.
-        if let [word] = heard.as_slice()
+        if let [word] = heard
             && let Some(answer) = ShortAnswer::of_word(word)
         {
             let voice = if matches!(self.voice, Voice::Speaking(_)) {
@@ -208,10 +259,7 @@ impl EchoFilter {
                 Heard::Echo
             };
         }
-        let found = heard
-            .iter()
-            .filter(|word| self.current.contains(word) || self.earlier.contains(word))
-            .count();
+        let found = heard.iter().filter(|word| self.said_word(word)).count();
         // A short phrase is echo only when all its words are Jarvis's.
         let needed = if heard.len() <= SHORT_PHRASE_WORDS {
             1.0
@@ -253,4 +301,28 @@ impl EchoFilter {
             Voice::Stopped(_, at) => now.saturating_duration_since(*at) < self.settings.tail,
         }
     }
+}
+
+/// `text` without its first `skip` words as the [`EchoFilter`] counts them
+/// in `lang`: from the first whitespace-separated piece that holds a word
+/// past them, so a piece cut into several words (« l'heure ») is kept whole.
+/// Empty when `text` has no more words.
+#[must_use]
+pub(crate) fn after_words(text: &str, skip: usize, lang: Lang) -> &str {
+    if skip == 0 {
+        return text;
+    }
+    let mut counted = 0;
+    let mut rest = text;
+    while let Some(start) = rest.find(|c: char| !c.is_whitespace()) {
+        let piece = &rest[start..];
+        let end = piece.find(char::is_whitespace).unwrap_or(piece.len());
+        let in_piece = words::words(&piece[..end], lang).len();
+        if counted + in_piece > skip {
+            return piece;
+        }
+        counted += in_piece;
+        rest = &piece[end..];
+    }
+    ""
 }
