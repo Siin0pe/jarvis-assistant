@@ -2940,6 +2940,7 @@ dependencies = [
  "anyhow",
  "clap",
  "hound",
+ "jarvis-models",
  "jarvis-protocol",
  "jarvis-voice",
  "jiff 1.1.0",

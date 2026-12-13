@@ -12,11 +12,11 @@
 
 use std::collections::BTreeMap;
 
-use jarvis_protocol::{CommandError, CommandOutcome, Lang};
+use jarvis_protocol::{CommandError, CommandOutcome, Lang, voice_sample};
 
 use super::Orchestrator;
 use super::running::Running;
-use super::voice_replies::{Refusal, sample, test_speech_id};
+use super::voice_replies::{Refusal, test_speech_id};
 
 impl Orchestrator {
     /// `voice.list`: the voices, or why the voice chain cannot read them.
@@ -30,7 +30,7 @@ impl Orchestrator {
         }
     }
 
-    /// `voice.test`: says [`sample`] in `lang`, with the voice the settings
+    /// `voice.test`: says [`voice_sample`] in `lang`, with the voice the settings
     /// chose for it. Said with the voice cut too (`voiceOutput` false): the
     /// user asked to hear it, and the setting cuts the answers, not this.
     ///
@@ -47,7 +47,7 @@ impl Orchestrator {
         let speech_id = test_speech_id();
         let spoken = self
             .voice
-            .speak(sample(lang).to_owned(), speech_id.clone(), lang)
+            .speak(voice_sample(lang).to_owned(), speech_id.clone(), lang)
             .await;
         drop(running);
         if let Err(error) = spoken {

@@ -142,6 +142,7 @@ pub use update::{
 };
 pub use voice::{
     Lang, ListenState, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels, VoiceMode, WakeSource,
+    voice_sample,
 };
 
 /// Version of the protocol exchanged between components.

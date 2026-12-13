@@ -16,6 +16,8 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap = { version = "4", features = ["derive"] }
 hound = "3.5"
+# The voices `models.lock` lists, each spoken into its sample.
+jarvis-models.workspace = true
 jarvis-protocol.workspace = true
 # The sentence queue and its `TtsEngine` port, the speech detector and its
 # `Vad` port, and the streaming recognizer, measured as Jarvis runs them

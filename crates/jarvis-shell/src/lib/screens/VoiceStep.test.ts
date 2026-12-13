@@ -2,8 +2,9 @@
 // The « Langue et voix » step: the language and the voice of that
 // language are written as one setting each through `settings.update`, the
 // voices come from `voice.list` and never from a list in the code, a voice
-// still to download cannot be chosen, and the test listen goes to the core
-// with the chosen language (`voice.test`).
+// still to download cannot be chosen and its test plays the sample the HUD
+// ships, and the test listen of an installed voice goes to the core with the
+// chosen language (`voice.test`).
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
@@ -201,15 +202,36 @@ describe("the language and voice step", () => {
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "en" });
   });
 
-  it("says a voice still to download and sends nothing when the test is asked", async () => {
+  it("plays the sample of a voice still to download, offline, and asks the core nothing", async () => {
     const downloading = VOICES.map((voice) =>
       voice.lang === "fr" ? { ...voice, installed: false } : voice,
     );
     const { send, sent } = core(downloading);
-    const root = render(VoiceStep, { settings: SETTINGS, send });
+    const played: string[] = [];
+    const playSample = async (id: string) => {
+      played.push(id);
+      return true;
+    };
+    const root = render(VoiceStep, { settings: SETTINGS, send, playSample });
     await settled();
 
     expect(root.textContent).toContain(texts.journey.voiceStep.notDownloaded("Estelle"));
+    find(root, ".listen button").click();
+    await settled();
+
+    expect(played).toEqual(["estelle"]);
+    expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
+    expect(find(root, ".live").textContent?.trim()).toBe("");
+  });
+
+  it("says a voice still to download is not downloaded when the HUD has no sample of it", async () => {
+    const downloading = VOICES.map((voice) =>
+      voice.lang === "fr" ? { ...voice, installed: false } : voice,
+    );
+    const { send, sent } = core(downloading);
+    const root = render(VoiceStep, { settings: SETTINGS, send, playSample: async () => false });
+    await settled();
+
     find(root, ".listen button").click();
     await settled();
 

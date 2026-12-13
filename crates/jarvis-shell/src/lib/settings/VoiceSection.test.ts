@@ -54,6 +54,11 @@ const VOICES: CommandOutcome = {
   ],
 };
 
+/** `VOICES` while the French voices are still to download. */
+const downloading = VOICES.status === "voices"
+  ? VOICES.voices.map((voice) => (voice.lang === "fr" ? { ...voice, installed: false } : voice))
+  : [];
+
 /** A core that reads `SETTINGS`, `DEVICES` and `VOICES`, and answers the rest with `answer`. */
 function core(answer: CommandOutcome | Error = { status: "accepted" }): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
@@ -302,6 +307,37 @@ describe("VoiceSection", () => {
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
     expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+  });
+
+  it("plays the sample of a voice still to download, and asks the core nothing", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+      if (command.type === "audio.devices") return DEVICES;
+      if (command.type === "voice.list") return { status: "voices", voices: downloading };
+      return { status: "accepted" };
+    };
+    const played: string[] = [];
+    const playSample = async (id: string) => {
+      played.push(id);
+      return played.length === 1;
+    };
+    const store = new HudStore({ now: () => 0 });
+    const root = render(VoiceSection, { hud: store.state, send, playSample });
+    await settle();
+
+    testButton(root).click();
+    await settle();
+    expect(played).toEqual(["pocket-tts-fr-estelle"]);
+    expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+
+    // A HUD without the voice's sample says the voice is not downloaded.
+    testButton(root).click();
+    await settle();
+    expect(find(root, "[role=status].live").textContent).toContain("Cette voix n'est pas encore téléchargée.");
+    expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
   });
 
   it("says why the core refused the test", async () => {

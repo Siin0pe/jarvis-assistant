@@ -129,8 +129,8 @@ export const onboardingTexts = {
     /** The test listen's button. */
     test: "Écouter un essai",
     /**
-     * The chosen voice is not downloaded: the button says it and sends
-     * nothing, so the core is never asked for a voice it cannot speak.
+     * The chosen voice is not downloaded: under the test button, and in its
+     * place when the HUD has no sample of that voice.
      */
     notDownloaded: (name: string) =>
       `La voix ${name} n'est pas encore téléchargée.`,
