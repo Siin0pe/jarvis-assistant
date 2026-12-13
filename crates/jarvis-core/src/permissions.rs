@@ -347,7 +347,7 @@ impl PermissionGate {
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
             // access is taken off the list in the settings (ADR-0028). A
-            // sensitive setting is asked each time too.
+            // sensitive setting and a mail sent are asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {

@@ -15,6 +15,11 @@ pub enum MailError {
         "no mail account is set: the user enters the IMAP server, the user name and the password in the Mail plugin's settings"
     )]
     NoAccount,
+    /// The settings name no SMTP server, so nothing can be sent.
+    #[error(
+        "no SMTP server is set: the user enters it in the Mail plugin's settings to send mails"
+    )]
+    NoSender,
     /// A setting holds a value the plugin cannot use.
     #[error("the setting {key} is not usable: {reason}")]
     Setting {
@@ -65,6 +70,12 @@ pub enum MailError {
     /// The server said something this build cannot read.
     #[error("the mail server sent a response this build cannot read")]
     Protocol,
+    /// The SMTP server did not take the mail: nothing was sent.
+    #[error("the mail was not sent: {reason}")]
+    NotSent {
+        /// What failed, from the status code alone.
+        reason: String,
+    },
     /// The server lacks a capability the plugin needs.
     #[error("{0}")]
     Unsupported(&'static str),

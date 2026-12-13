@@ -86,6 +86,11 @@ async fn without_an_account_the_tools_say_what_to_set_and_rules_are_kept() {
             "mail.rule_remove",
             "mail.sort",
             "mail.undo",
+            "mail.templates",
+            "mail.template_add",
+            "mail.template_remove",
+            "mail.draft",
+            "mail.send",
         ]
     );
 

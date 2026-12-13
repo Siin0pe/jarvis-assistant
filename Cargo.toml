@@ -189,6 +189,10 @@ imap-proto = "0.17"
 nom = "8"
 tokio-native-tls = "0.3"
 mail-parser = { version = "0.11", default-features = false, features = ["full_encoding"] }
+# The mail plugin's sending: SMTP over implicit TLS or STARTTLS through the
+# system's TLS (`tokio1-native-tls`, as IMAP), and the message builder that
+# encodes headers and text. MIT, no `chrono`.
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-native-tls"] }
 
 # Tests
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`

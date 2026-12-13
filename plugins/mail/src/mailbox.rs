@@ -94,6 +94,11 @@ pub(crate) struct Mail {
     /// The first mail of its thread: the first `References` id, else
     /// `In-Reply-To`, else its own `Message-ID`.
     pub(crate) root: Option<String>,
+    /// Where a reply goes: its `Reply-To`, `Name <address>`, empty when
+    /// absent.
+    pub(crate) reply_to: String,
+    /// The `References` ids, without angle brackets, oldest first.
+    pub(crate) references: Vec<String>,
     /// The body as plain text, when it was read.
     pub(crate) text: Option<String>,
 }

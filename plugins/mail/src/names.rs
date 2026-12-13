@@ -24,4 +24,14 @@ pub(crate) enum MailTool {
     Sort,
     #[serde(rename = "mail.undo")]
     Undo,
+    #[serde(rename = "mail.templates")]
+    Templates,
+    #[serde(rename = "mail.template_add")]
+    TemplateAdd,
+    #[serde(rename = "mail.template_remove")]
+    TemplateRemove,
+    #[serde(rename = "mail.draft")]
+    Draft,
+    #[serde(rename = "mail.send")]
+    Send,
 }

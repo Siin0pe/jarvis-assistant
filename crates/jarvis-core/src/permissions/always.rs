@@ -184,17 +184,17 @@ mod tests {
     }
 
     #[test]
-    fn always_allow_keeps_a_mails_recipient() {
-        let mail = call(
-            "mail.send",
-            json!({ "to": "paul@example.org", "body": "Bonjour" }),
+    fn always_allow_keeps_the_argument_the_manifest_names() {
+        let invite = call(
+            "agenda.create",
+            json!({ "with": "paul@example.org", "title": "Point" }),
         );
-        let send = ToolPolicy {
-            always_allow_by: Some("/to".to_owned()),
-            ..policy(Some(PermissionReason::SendMail), &[])
+        let create = ToolPolicy {
+            always_allow_by: Some("/with".to_owned()),
+            ..policy(Some(PermissionReason::Invite), &[])
         };
-        let added = always_allow(&mail, &send).unwrap();
-        assert_eq!(added.argument.as_deref(), Some("/to"));
+        let added = always_allow(&invite, &create).unwrap();
+        assert_eq!(added.argument.as_deref(), Some("/with"));
         assert_eq!(added.pattern.as_deref(), Some("paul@example.org"));
     }
 

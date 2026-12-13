@@ -1,4 +1,5 @@
-//! A tool the user set to « Demander »: asked in every mode (ADR-0084).
+//! Asked in every mode: a tool the user set to « Demander » (ADR-0084),
+//! and a mail sent, whatever a rule allows (EF-20).
 
 use super::*;
 
@@ -100,4 +101,61 @@ fn an_ask_rule_on_a_value_is_refused() {
     };
     let err = Rules::compile(&[rule]).expect_err("an ask rule on a value was taken");
     assert!(err.contains("covers a whole tool"), "{err}");
+}
+
+fn send(to: &str) -> ToolCall {
+    ToolCall {
+        tool: "mail.send".to_owned(),
+        arguments: json!({ "to": to, "subject": "Devis", "body": "Bonjour" }),
+        ..delete("/real/a.txt")
+    }
+}
+
+fn send_policy() -> ToolPolicy {
+    ToolPolicy {
+        name: "mail.send".to_owned(),
+        confirm: Some(PermissionReason::SendMail),
+        summary: Some(summary(
+            "Send {/subject} to {/to}",
+            "Envoyer {/subject} à {/to}",
+        )),
+        paths: Vec::new(),
+        always_allow_by: Some("/to".to_owned()),
+        ..delete_policy()
+    }
+}
+
+#[test]
+fn a_mail_sent_is_asked_in_every_mode_whatever_a_rule_allows_and_never_always() {
+    let allow = PermissionRule {
+        tool: "mail.send".to_owned(),
+        argument: Some("/to".to_owned()),
+        pattern: Some("paul@example.org".to_owned()),
+        effect: Decision::Allow,
+    };
+    let whole = PermissionRule {
+        argument: None,
+        pattern: None,
+        ..allow.clone()
+    };
+    for mode in [
+        ValidationMode::Off,
+        ValidationMode::Sensitive,
+        ValidationMode::Actions,
+        ValidationMode::All,
+    ] {
+        for rules in [Vec::new(), vec![allow.clone()], vec![whole.clone()]] {
+            let planned = planned(assess_in(
+                send("paul@example.org"),
+                &send_policy(),
+                &settings(mode, &rules),
+                &[],
+                &Paths,
+            ));
+            assert!(planned.needs_validation, "{mode:?} {rules:?}");
+            assert_eq!(planned.reason, Some(PermissionReason::SendMail));
+            assert_eq!(planned.call.decision, Some(Decision::Ask));
+            assert_eq!(planned.always, AlwaysOffer::Never, "{mode:?} {rules:?}");
+        }
+    }
 }

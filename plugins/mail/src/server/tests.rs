@@ -1,5 +1,6 @@
-//! The tools on a simulated mailbox: a sort and its undo, the checks that
-//! move nothing, a thread, and the rules kept on disk.
+//! The tools on a simulated mailbox and outbox: a sort and its undo, the
+//! checks that move nothing, a thread, the rules kept on disk, and a draft
+//! from a template sent as an answer.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -8,12 +9,16 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use super::args::{MoveArg, NoArgs, RuleAddArgs, SortArgs, ThreadArgs, UndoArgs};
+use super::args::{
+    DraftArgs, MoveArg, NoArgs, ReplyArg, RuleAddArgs, SendArgs, SortArgs, TemplateAddArgs,
+    ThreadArgs, UndoArgs,
+};
 use super::{Deadline, MailServer, tools};
 use crate::book::Book;
 use crate::error::MailError;
 use crate::mailbox::{Folder, Mail, Mailbox, Role, Session};
 use crate::names::MailTool;
+use crate::outbox::{Outbox, Outgoing, Sent};
 
 #[derive(Default)]
 struct Boxes {
@@ -134,6 +139,7 @@ fn mail(folder: &str, uid: u32, id: Option<&str>, root: &str, subject: &str, at:
         message_id: id.map(str::to_owned),
         root: Some(root.to_owned()),
         text: Some(format!("text of {subject}")),
+        ..Mail::default()
     }
 }
 
@@ -177,10 +183,36 @@ fn mailbox() -> FakeMailbox {
     fake
 }
 
+/// Records each mail it is asked to send.
+#[derive(Clone, Default)]
+struct FakeOutbox(Arc<Mutex<Vec<Outgoing>>>);
+
+#[async_trait]
+impl Outbox for FakeOutbox {
+    async fn send(&self, mail: &Outgoing) -> Result<Sent, MailError> {
+        self.0.lock().push(mail.clone());
+        Ok(Sent {
+            recipients: vec![mail.to.clone()],
+        })
+    }
+}
+
 fn server(fake: &FakeMailbox) -> (MailServer, tempfile::TempDir) {
     let folder = tempfile::tempdir().unwrap();
     let server =
-        MailServer::with_mailbox(folder.path().to_path_buf(), Arc::new(fake.clone())).unwrap();
+        MailServer::with_mailbox(folder.path().to_path_buf(), Arc::new(fake.clone()), None)
+            .unwrap();
+    (server, folder)
+}
+
+fn server_sending(fake: &FakeMailbox, outbox: &FakeOutbox) -> (MailServer, tempfile::TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let server = MailServer::with_mailbox(
+        folder.path().to_path_buf(),
+        Arc::new(fake.clone()),
+        Some(Arc::new(outbox.clone())),
+    )
+    .unwrap();
     (server, folder)
 }
 
@@ -337,4 +369,126 @@ fn the_tools_served_are_the_enum_s() {
     let served: Vec<String> = tools::list().iter().map(|t| t.name.to_string()).collect();
     let named: Vec<&str> = MailTool::ALL.iter().map(MailTool::name).collect();
     assert_eq!(served, named);
+}
+
+fn reply_to(uid: u32) -> ReplyArg {
+    ReplyArg {
+        folder: "INBOX".to_owned(),
+        uid,
+    }
+}
+
+#[tokio::test]
+async fn a_draft_from_a_template_answers_a_mail_and_sends_nothing() {
+    let fake = mailbox();
+    let outbox = FakeOutbox::default();
+    let (server, _folder) = server_sending(&fake, &outbox);
+    let added = server
+        .template_add(TemplateAddArgs {
+            name: "Facture reçue".to_owned(),
+            subject: "Facture {mois}".to_owned(),
+            body: "Bonjour {prénom},\nbien reçu la facture de {mois}.".to_owned(),
+        })
+        .await
+        .unwrap();
+    let id = added
+        .split("id ")
+        .nth(1)
+        .and_then(|rest| rest.split(',').next())
+        .unwrap()
+        .to_owned();
+    let draft = |fields: &[(&str, &str)]| DraftArgs {
+        to: None,
+        cc: None,
+        subject: None,
+        body: None,
+        reply: Some(reply_to(2)),
+        template: Some(id.clone()),
+        fields: fields
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+    };
+    let missing = server
+        .draft(&deadline(), draft(&[("prénom", "Paul")]))
+        .await
+        .unwrap_err();
+    assert!(missing.to_string().contains("mois"), "{missing}");
+    let text = server
+        .draft(
+            &deadline(),
+            draft(&[("prénom", "Paul"), ("mois", "novembre")]),
+        )
+        .await
+        .unwrap();
+    assert!(text.contains("To: Paul <paul@example.org>"), "{text}");
+    // An answer keeps the answered mail's subject.
+    assert!(text.contains("Subject: Re: Facture EDF"), "{text}");
+    assert!(
+        text.contains("Bonjour Paul,\nbien reçu la facture de novembre."),
+        "{text}"
+    );
+    assert!(text.contains("mail.send"), "{text}");
+    assert_eq!(outbox.0.lock().len(), 0, "a draft sends nothing");
+}
+
+#[tokio::test]
+async fn a_mail_sent_as_an_answer_goes_in_its_thread() {
+    let fake = mailbox();
+    let outbox = FakeOutbox::default();
+    let (server, _folder) = server_sending(&fake, &outbox);
+    let text = server
+        .send(
+            &deadline(),
+            SendArgs {
+                to: "Paul <paul@example.org>".to_owned(),
+                cc: String::new(),
+                subject: "Re: Réunion".to_owned(),
+                body: "D'accord pour jeudi.".to_owned(),
+                reply: Some(reply_to(4)),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(text.contains("sent to Paul <paul@example.org>"), "{text}");
+    let sent = outbox.0.lock();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].in_reply_to.as_deref(), Some("re2@x"));
+    assert_eq!(sent[0].references, ["re2@x"]);
+    assert_eq!(sent[0].body, "D'accord pour jeudi.");
+}
+
+#[tokio::test]
+async fn without_an_smtp_server_or_with_a_bad_mail_nothing_is_sent() {
+    let fake = mailbox();
+    let (server, _folder) = server(&fake);
+    let send = |subject: &str| SendArgs {
+        to: "paul@example.org".to_owned(),
+        cc: String::new(),
+        subject: subject.to_owned(),
+        body: "Bonjour".to_owned(),
+        reply: None,
+    };
+    let error = server.send(&deadline(), send("Devis")).await.unwrap_err();
+    assert!(matches!(error, MailError::NoSender), "{error:?}");
+
+    let outbox = FakeOutbox::default();
+    let (server, _folder) = server_sending(&fake, &outbox);
+    let error = server
+        .send(&deadline(), send("Devis\r\nBcc: tous@example.org"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, MailError::Invalid(_)), "{error:?}");
+    let error = server
+        .send(
+            &deadline(),
+            SendArgs {
+                reply: Some(reply_to(99)),
+                ..send("Devis")
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("uid 99"), "{error}");
+    assert_eq!(outbox.0.lock().len(), 0);
 }

@@ -43,6 +43,8 @@ pub(crate) fn read(folder: &str, uid: u32, seen: bool, raw: &[u8], with_text: bo
         subject: message.subject().unwrap_or_default().to_owned(),
         message_id,
         root,
+        reply_to: message.reply_to().map(people).unwrap_or_default(),
+        references: ids(message.references()),
         text: with_text.then(|| text(&message)),
     }
 }
@@ -82,6 +84,15 @@ fn first_id(value: &HeaderValue<'_>) -> Option<String> {
     }
 }
 
+/// Every message id of a header that lists them.
+fn ids(value: &HeaderValue<'_>) -> Vec<String> {
+    match value {
+        HeaderValue::Text(id) => vec![bare(id)],
+        HeaderValue::TextList(ids) => ids.iter().map(|id| bare(id)).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// A message id without spaces or angle brackets.
 fn bare(id: &str) -> String {
     id.trim()
@@ -101,6 +112,7 @@ Date: Fri, 11 Dec 2026 09:30:00 +0100\r\n\
 Message-ID: <reply-2@example.org>\r\n\
 In-Reply-To: <reply-1@example.org>\r\n\
 References: <root@example.org> <reply-1@example.org>\r\n\
+Reply-To: Bureau <bureau@example.org>\r\n\
 Content-Type: text/plain; charset=utf-8\r\n\
 Content-Transfer-Encoding: quoted-printable\r\n\
 \r\n\
@@ -114,6 +126,8 @@ D'accord pour jeudi =C3=A0 10 h.\r\n";
         assert_eq!(mail.subject, "Re: Réunion");
         assert_eq!(mail.message_id.as_deref(), Some("reply-2@example.org"));
         assert_eq!(mail.root.as_deref(), Some("root@example.org"));
+        assert_eq!(mail.references, ["root@example.org", "reply-1@example.org"]);
+        assert_eq!(mail.reply_to, "Bureau <bureau@example.org>");
         assert_eq!(mail.date, "2026-12-11T09:30:00+01:00");
         assert!(mail.timestamp.is_some());
         assert_eq!(

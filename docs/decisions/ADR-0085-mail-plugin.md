@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-13
-- Tickets: JAR-29
+- Tickets: JAR-29, JAR-30
 
 ## Context
 
@@ -19,18 +19,22 @@ Every IMAP client crate on crates.io (`async-imap`, `imap`, `imap-types` with `i
 5. **A sort is checked whole before anything moves**: every folder exists, every mail exists and has a `Message-ID`. The `Message-ID` finds the mail again after the move, since its UID changes; `mail.undo` moves the mails of a sort back, and reports those moved elsewhere meanwhile.
 6. **The rules are the user's sentences**, kept as written in the plugin's own file with the latest sorts (`mail.json`); the model reads them and decides each move. No rule runs by itself.
 7. **Permissions**: the readers are read-only, `mail.list` and `mail.thread` return untrusted output; `mail.sort` and `mail.undo` ask on a card (`move_mail`, asked in the default `sensitive` level). Off by default.
-8. **The account is the plugin's settings** (`host`, `port`, `username`, `password` as a secret), read from `JARVIS_SETTING_<KEY>`; without them the mailbox tools say what to set and the rules stay usable.
+8. **Writing and sending (EF-20).** Templates are the user's subject and text with fields in braces, `{prénom}`, kept in `mail.json`; `mail.draft` fills one, or takes a text, and sends nothing. `mail.send` sends over SMTP with `lettre`: implicit TLS on port 465 by default (RFC 8314), STARTTLS required on 587, the system's TLS, the same user name and password as IMAP. Each mail is asked on a card that shows its recipients, copies, subject and text: `send_mail` is asked in every validation mode, whatever a rule allows, and the card offers no « always », so no rule ever sends a mail for the user. Each recipient piece holds one address, a subject one line, so the mail goes only where the card says. An answer carries `In-Reply-To` and `References`, so it stays in its thread.
+9. **The account is the plugin's settings** (`host`, `port`, `username`, `password` as a secret, and for sending `smtp_host`, `smtp_port` and `address` when the user name is not an address), read from `JARVIS_SETTING_<KEY>`; without them the mailbox tools say what to set and the rules and templates stay usable.
 
 ## Consequences
 
 - Any IMAP provider with a password or an application password works; one with OAuth only does not.
 - A thread is the mails of the same folder and of the sent folder that reference its first mail; a reply whose client dropped `References` is missed.
 - Outlook through COM is not built: it would be a second backend of the same port, in a module per system.
+- A mail sent is not copied into the sent folder: a provider that copies it itself (Gmail) shows it there, another does not.
+- A draft is the tool's answer, not a mail saved in the drafts folder.
 - A sort's undo is a tool the model calls on « annule »; the HUD's « Annuler » button is not offered, as a plugin result carries no `undo` yet.
 
 ## Sources
 
 - RFC 3501 (IMAP4rev1): sections 2.2, 4.3, 5.1.3, 6.2.2, 7.
+- RFC 5321 (SMTP), RFC 6409 (submission, port 587), RFC 5322 section 3.6.4 (`In-Reply-To`, `References`).
 - RFC 6851 (IMAP `MOVE`), RFC 6154 (special-use folders), RFC 8314 (implicit TLS, port 993), RFC 4616 (SASL `PLAIN`).
 - [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543): `chrono` unmaintained.
 - `imap-proto` 0.17 and `async-imap` 0.12 manifests on crates.io (the latter's `chrono` dependency).
