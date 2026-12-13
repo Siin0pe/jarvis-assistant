@@ -51,7 +51,7 @@ open on every tool.
   outside still names its sources and offers no « always ».
 - The settings screen « Autorisations » lists the rules and the folders; the permissions are set in
   « Fonctions ».
-- `PROTOCOL_VERSION` is 41: `PermissionSettings` loses `validation`, `AlwaysOffer` loses `value`.
+- `PROTOCOL_VERSION` is 43: `PermissionSettings` loses `validation`, `AlwaysOffer` loses `value`.
 
 ## Considered and rejected
 
