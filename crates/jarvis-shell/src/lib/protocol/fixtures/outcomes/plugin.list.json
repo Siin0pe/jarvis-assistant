@@ -26,7 +26,38 @@
           ],
           "skills": "skills/",
           "hooks": [],
-          "tools": []
+          "tools": [
+            {
+              "name": "websearch.search",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "websearch.search",
+                "fr": "Chercher sur le web"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "websearch.read",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "websearch.read",
+                "fr": "Lire une page web"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
         },
         "front": {
           "widgets": [
@@ -72,7 +103,68 @@
           ],
           "skills": "skills/",
           "hooks": [],
-          "tools": []
+          "tools": [
+            {
+              "name": "files.read",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "files.read",
+                "fr": "Lire un fichier"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "files.write",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "files.write",
+                "fr": "Écrire un fichier"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "files.delete",
+              "confirm": "delete_file",
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "files.delete",
+                "fr": "Supprimer un fichier"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "system.run",
+              "confirm": "system_command",
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "system.run",
+                "fr": "Lancer une commande"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
         },
         "front": {
           "widgets": [
@@ -116,7 +208,38 @@
           ],
           "skills": "skills/",
           "hooks": [],
-          "tools": []
+          "tools": [
+            {
+              "name": "docx.read",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "docx.read",
+                "fr": "Lire un Word"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "docx.edit",
+              "confirm": "edit_document",
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "docx.edit",
+                "fr": "Modifier un Word"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
         },
         "front": {
           "widgets": [
@@ -161,7 +284,23 @@
           ],
           "skills": "skills/",
           "hooks": [],
-          "tools": []
+          "tools": [
+            {
+              "name": "mail.send",
+              "confirm": "send_mail",
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "mail.send",
+                "fr": "Envoyer un e-mail"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
         },
         "front": {
           "widgets": [

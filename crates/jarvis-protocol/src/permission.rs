@@ -185,7 +185,12 @@ pub enum UserDecision {
 
 /// A rule of `permissions.toml` (spec §6.6), for example "always allow
 /// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
-/// or "always allow `web.search`" (no argument, no pattern).
+/// "always allow `web.search`" (no argument, no pattern), or "always ask
+/// before `files.write`".
+///
+/// A rule with no argument is the tool's own permission, set in the
+/// settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
+/// `deny` (« Jamais ») for every call of the tool (ADR-0084).
 ///
 /// Applied by the core's `PermissionGate`, never by the plugin. Fields are
 /// `camelCase`, like the rest of `permissions.toml`.
@@ -207,8 +212,10 @@ pub struct PermissionRule {
     /// follows a list by index or through each element, and matches what it
     /// cannot follow: a value that is no object (ADR-0058).
     pub pattern: Option<String>,
-    /// What to do when it matches: `allow` or `deny`, `ask` is refused
-    /// ([`Self::check`]).
+    /// What to do when it matches. `deny` wins over `ask`, which wins over
+    /// `allow`. An `ask` covers a whole tool only, and asks in every
+    /// validation mode, `off` included (ADR-0084); one on an argument is
+    /// refused ([`Self::check`]).
     pub effect: Decision,
 }
 
@@ -229,10 +236,10 @@ pub enum RuleError {
     /// `tool` is blank or has spaces around it: no call has that name.
     #[error("rule for {0:?}: the tool must be a tool's name")]
     NoTool(String),
-    /// An `ask` rule: it would ask nothing the validation mode does not
-    /// already ask (ADR-0056).
-    #[error("rule for {0}: a rule allows or denies, it cannot ask")]
-    Ask(String),
+    /// An `ask` rule on an argument: a tool is asked as a whole or not at
+    /// all (ADR-0084).
+    #[error("rule for {0}: an ask rule covers a whole tool")]
+    AskValue(String),
 }
 
 impl PermissionRule {
@@ -242,7 +249,7 @@ impl PermissionRule {
     /// # Errors
     ///
     /// - [`RuleError::NoTool`] when `tool` is blank or padded with spaces;
-    /// - [`RuleError::Ask`] for an `ask` rule;
+    /// - [`RuleError::AskValue`] for an `ask` rule on an argument;
     /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
     /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
     ///   is set, or the pattern is blank;
@@ -252,8 +259,8 @@ impl PermissionRule {
         if self.tool.is_empty() || self.tool.trim() != self.tool {
             return Err(RuleError::NoTool(self.tool.clone()));
         }
-        if self.effect == Decision::Ask {
-            return Err(RuleError::Ask(self.tool.clone()));
+        if self.effect == Decision::Ask && (self.argument.is_some() || self.pattern.is_some()) {
+            return Err(RuleError::AskValue(self.tool.clone()));
         }
         match (&self.argument, &self.pattern) {
             (Some(argument), Some(pattern)) => {
@@ -400,8 +407,33 @@ mod tests {
         ));
     }
 
+    /// « Demander » is a whole tool's permission (ADR-0084).
+    #[test]
+    fn an_ask_rule_covers_a_whole_tool_only() {
+        let whole = PermissionRule {
+            tool: "files.write".into(),
+            argument: None,
+            pattern: None,
+            effect: Decision::Ask,
+        };
+        assert_eq!(whole.check(None), Ok(()));
+        let on_a_value = PermissionRule {
+            argument: Some("/path".into()),
+            pattern: Some("/home/me/*".into()),
+            ..whole
+        };
+        assert_eq!(
+            on_a_value.check(None),
+            Err(RuleError::AskValue("files.write".into()))
+        );
+    }
+
     #[test]
     fn a_refused_rule_says_what_to_fix() {
+        assert_eq!(
+            RuleError::AskValue("files.write".into()).to_string(),
+            "rule for files.write: an ask rule covers a whole tool"
+        );
         assert_eq!(
             RuleError::Incomplete("files.delete".into()).to_string(),
             "rule for files.delete: argument and pattern go together"

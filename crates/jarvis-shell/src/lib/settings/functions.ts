@@ -1,48 +1,28 @@
-// What the « Fonctions » section shows of each plugin, read from its manifest
-// and its state. Pure: the section only renders these. Nothing is
-// written here about a given plugin: every line comes from `plugin.list`.
+// What « Fonctions » shows of each plugin, read from its manifest and its
+// state. Pure: the section only renders these. Nothing is written here
+// about a given plugin: every line comes from `plugin.list`.
 
 import type { CommandError } from "../protocol/CommandError";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
+import type { PluginPermission } from "../protocol/PluginPermission";
 import type { PluginState } from "../protocol/PluginState";
 import { texts } from "../texts";
-import { ONLINE, goesOnline } from "./rights";
-
-/** Where a plugin's work goes, as its manifest declares it (EF-11). */
-export interface Reach {
-  /** The line under the description; none for a plugin that reaches nothing here. */
-  text: string | null;
-  /** `true` when it leaves the computer: the line is amber. */
-  outside: boolean;
-}
-
-/**
- * « Se connecte à api.search.brave.com » for a plugin with a right that
- * reaches the internet (`network`, `mail` or `agenda`, spec §5 principle 5),
- * its hosts named when the manifest lists them; otherwise what it reaches
- * on the computer, or nothing.
- */
-export function reach(meta: PluginMeta): Reach {
-  const local = meta.permissions.filter((p) => !ONLINE.includes(p)).map((p) => texts.functions.rights[p]);
-  if (goesOnline(meta.permissions)) {
-    const hosts = meta.hosts.length > 0 ? meta.hosts.join(", ") : texts.functions.anyHost;
-    return { text: texts.functions.connects(hosts, local), outside: true };
-  }
-  return { text: texts.functions.reaches(local), outside: false };
-}
+import type { PluginFilter } from "../texts/plugins";
+import { ONLINE } from "./rights";
 
 /** Whether the plugin is on: running, or on its way there. */
 export function isOn(state: PluginState): boolean {
   return state.status !== "disabled" && state.status !== "failed";
 }
 
-/** What the row says of a plugin's state, when it is not simply on or off. */
-export function stateLine(state: PluginState): { text: string; problem: boolean } | null {
+/** What the page says of a plugin's state, and whether it is a problem. */
+export function stateLine(state: PluginState): { text: string; problem: boolean } {
   switch (state.status) {
     case "running":
+      return { text: texts.functions.on, problem: false };
     case "disabled":
-      return null;
+      return { text: texts.functions.off, problem: false };
     case "starting":
       return { text: texts.functions.starting, problem: false };
     case "restarting":
@@ -52,17 +32,48 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
   }
 }
 
-/** One row of the section. */
-export interface PluginRow {
-  id: string;
-  title: string;
-  description: string;
-  reach: Reach;
+/** The plugins `filter` keeps, in the list's order. */
+export function filtered(
+  plugins: readonly PluginInfo[],
+  filter: PluginFilter,
+  stateOf: (info: PluginInfo) => PluginState,
+): PluginInfo[] {
+  if (filter === "all") return [...plugins];
+  return plugins.filter((info) => isOn(stateOf(info)) === (filter === "on"));
 }
 
-export function pluginRow(info: PluginInfo): PluginRow {
-  const meta = info.manifest.plugin;
-  return { id: meta.id, title: meta.name, description: meta.description, reach: reach(meta) };
+/** One access the page shows: what it reaches, and how. */
+export interface Access {
+  right: PluginPermission;
+  title: string;
+  /** « Oui », « Non », or the hosts its network reaches. */
+  value: string;
+  granted: boolean;
+  /** It leaves the computer (spec §5 principle 5): drawn amber. */
+  outside: boolean;
+}
+
+/** The accesses every page shows, granted or not, as the mockup lists them. */
+const ALWAYS_SHOWN: readonly PluginPermission[] = ["files", "network", "notify", "clipboard"];
+
+/**
+ * The plugin's accesses from its manifest's `permissions`: files, network,
+ * notifications and clipboard always, then any other it declares. The
+ * network names the hosts the manifest lists.
+ */
+export function accesses(meta: PluginMeta): Access[] {
+  const others = meta.permissions.filter((right) => !ALWAYS_SHOWN.includes(right));
+  return [...ALWAYS_SHOWN, ...others].map((right) => {
+    const granted = meta.permissions.includes(right);
+    const hosts = right === "network" && granted && meta.hosts.length > 0 ? meta.hosts.join(", ") : null;
+    return {
+      right,
+      title: texts.functions.access.rights[right],
+      value: hosts ?? (granted ? texts.functions.access.yes : texts.functions.access.no),
+      granted,
+      outside: granted && ONLINE.includes(right),
+    };
+  });
 }
 
 /** Why `plugin.enable` or `plugin.disable` was refused, for the user. */

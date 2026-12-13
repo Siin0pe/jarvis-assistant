@@ -18,8 +18,8 @@
   /** Why `onboarding.restart` was refused, for the user. */
   function refusal(error: CommandError): string {
     return error.code === "onboarding_refused"
-      ? texts.functions.restart.refused
-      : texts.functions.restart.other;
+      ? texts.general.restart.refused
+      : texts.general.restart.other;
   }
 
   async function restart(): Promise<void> {
@@ -30,7 +30,7 @@
       const outcome = await send({ type: "onboarding.restart" });
       if (outcome.status === "rejected") problem = refusal(outcome.error);
     } catch {
-      problem = texts.functions.restart.unreachable;
+      problem = texts.general.restart.unreachable;
     } finally {
       busy = false;
     }
@@ -39,13 +39,13 @@
 
 <div class="row restart">
   <div class="text">
-    <p class="label">{texts.functions.restart.title}</p>
-    <p class="description">{texts.functions.restart.help}</p>
+    <p class="label">{texts.general.restart.title}</p>
+    <p class="description">{texts.general.restart.help}</p>
     <p class="status problem" role="status">{problem ?? ""}</p>
   </div>
   <div class="action">
     <Button aria-disabled={busy} onclick={() => void restart()}>
-      {busy ? texts.functions.restart.opening : texts.functions.restart.action}
+      {busy ? texts.general.restart.opening : texts.general.restart.action}
     </Button>
   </div>
 </div>

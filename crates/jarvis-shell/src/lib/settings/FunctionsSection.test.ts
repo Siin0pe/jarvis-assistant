@@ -1,25 +1,40 @@
 // @vitest-environment happy-dom
-// « Fonctions » against a fake core: a plugin switched off and on,
-// a refusal, the section when the core lists none, and the light theme.
+// « Fonctions » against a fake core: the plugins listed and filtered, one
+// switched off, a refusal, a tool's permission sent as a rule, and the
+// section when the core lists none.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
-import type { CoreStatus } from "../protocol/CoreStatus";
 import type { Event } from "../protocol/Event";
+import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { PluginInfo } from "../protocol/PluginInfo";
+import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { HudStore } from "../stores/hud.svelte";
-import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
-import { ThemeChoice } from "./theme.svelte";
+
+const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["confirm"] = null): ToolPolicy => ({
+  name,
+  confirm,
+  confirmWhen: null,
+  readOnly,
+  shallow: false,
+  summary: null,
+  label: { en: name, fr },
+  paths: [],
+  alwaysAllowBy: null,
+  untrustedOutput: false,
+});
 
 const plugin = (
   id: string,
   name: string,
+  tools: ToolPolicy[],
   permissions: PluginInfo["manifest"]["plugin"]["permissions"] = ["network"],
   hosts: string[] = ["api.search.brave.com"],
+  status: PluginInfo["state"] = { status: "running" },
 ): PluginInfo => ({
   manifest: {
     plugin: {
@@ -32,20 +47,38 @@ const plugin = (
       permissions,
       hosts,
     },
-    engine: null,
+    engine: { mcp: [], skills: null, hooks: [], tools },
     front: null,
     interface: null,
     settings: [],
   },
-  state: { status: "running" },
+  state: status,
 });
 
-const LIST: CommandOutcome = { status: "plugins", plugins: [plugin("jarvis.websearch", "Recherche web")] };
+const WEB = plugin("jarvis.websearch", "Recherche web", [
+  tool("websearch.search", "Chercher sur le web", true),
+  tool("websearch.read", "Lire une page web", true),
+]);
+const FILES = plugin(
+  "jarvis.files",
+  "Fichiers",
+  [tool("files.write", "Écrire un fichier", false), tool("files.delete", "Supprimer un fichier", false, "delete_file")],
+  ["files"],
+  [],
+  { status: "disabled" },
+);
 
-const STATUS = {
-  status: "status",
-  core: { theme: { pluginId: null, appearance: "dark" } } as CoreStatus,
-} satisfies CommandOutcome;
+const LIST: CommandOutcome = { status: "plugins", plugins: [WEB, FILES] };
+
+const SETTINGS: PermissionSettings = {
+  revision: 4,
+  validation: "sensitive",
+  rules: [{ tool: "files.delete", argument: "/path", pattern: "C:\\a.txt", effect: "allow" }],
+  protectedFolders: [],
+  forbiddenFolders: [],
+};
+
+const PERMISSIONS: CommandOutcome = { status: "permission_settings", settings: SETTINGS, dataFolder: "C:\\data" };
 
 type Answers = Partial<Record<Command["type"], CommandOutcome | Error>>;
 
@@ -67,13 +100,11 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
-function mount(answers: Answers): { root: HTMLElement; sent: Command[]; store: HudStore; theme: ThemeChoice } {
+function mount(answers: Answers): { root: HTMLElement; sent: Command[]; store: HudStore } {
   const store = new HudStore({ now: () => 0 });
-  const { send, sent } = core({ status: STATUS, ...answers });
-  const theme = new ThemeChoice(send);
-  void theme.load();
-  const root = render(FunctionsSection, { hud: store.state, send, theme });
-  return { root, sent, store, theme };
+  const { send, sent } = core(answers);
+  const root = render(FunctionsSection, { hud: store.state, send });
+  return { root, sent, store };
 }
 
 function publish(store: HudStore, event: Event): void {
@@ -82,57 +113,69 @@ function publish(store: HudStore, event: Event): void {
   flushSync();
 }
 
-/** The switches by their label. */
-function switches(root: HTMLElement): Record<string, boolean> {
-  return Object.fromEntries(
-    [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].map((input) => [
-      root.querySelector(`label[for="${input.id}"]`)?.textContent ?? "",
-      input.checked,
-    ]),
-  );
+function button(root: ParentNode, label: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll("button")].find((one) => one.textContent?.trim().startsWith(label));
+  if (found === undefined) throw new Error(`no button ${label}`);
+  return found;
 }
 
-function click(root: HTMLElement, label: string): void {
-  const input = [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].find(
-    (i) => root.querySelector(`label[for="${i.id}"]`)?.textContent === label,
+/** The pressed level of the tool named `title`. */
+function levelOf(root: HTMLElement, title: string): string | undefined {
+  const group = find(root, `[role=group][aria-label="${title}"]`);
+  return group.querySelector('button[aria-pressed="true"]')?.textContent?.trim();
+}
+
+function levels(root: HTMLElement, title: string): string[] {
+  const group = find(root, `[role=group][aria-label="${title}"]`);
+  return [...group.querySelectorAll("button")].map((one) => one.textContent?.trim() ?? "");
+}
+
+function row(root: HTMLElement, name: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find(
+    (one) => one.querySelector(".name")?.textContent === name,
   );
-  if (input === undefined) throw new Error(`no switch ${label}`);
-  input.click();
-  flushSync();
+  if (found === undefined) throw new Error(`no row ${name}`);
+  return found;
+}
+
+function rowNames(root: HTMLElement): string[] {
+  return [...root.querySelectorAll(".row .name")].map((name) => name.textContent ?? "");
 }
 
 describe("FunctionsSection", () => {
-  it("shows each plugin from its manifest, with its reach in amber", async () => {
-    const { root } = mount({ "plugin.list": LIST });
+  it("lists the plugins with their state, and opens the first one's page", async () => {
+    const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
-    // This core has no `autostart.get`: no switch is drawn for it.
-    expect(switches(root)).toEqual({ "Recherche web": true, "Thème clair": false });
-    expect(root.textContent).toContain("Recherche web fait une chose.");
-    expect(find(root, ".note.outside").textContent).toBe("Se connecte à api.search.brave.com");
+    expect(rowNames(root)).toEqual(["Recherche web", "Fichiers"]);
+    expect(root.textContent).toContain("1 activée sur 2");
+    expect(root.textContent).toContain("2 outils · Activée");
+    expect(find(root, "h3").textContent).toBe("Recherche web");
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
+    // Its network reaches the hosts its manifest names, in amber.
+    expect(find(root, ".access .outside").textContent).toContain("api.search.brave.com");
   });
 
-  it("shows a mail or agenda plugin as leaving the computer, in amber (spec §5, principle 5)", async () => {
-    const mail = plugin("jarvis.mail", "Mail", ["mail"], []);
-    const agenda = plugin("jarvis.agenda", "Agenda", ["agenda"], []);
-    const { root } = mount({ "plugin.list": { status: "plugins", plugins: [mail, agenda] } });
+  it("filters the list by state", async () => {
+    const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
-    const notes = [...root.querySelectorAll(".note")];
-    expect(notes.map((note) => note.textContent)).toEqual(["Se connecte à internet", "Se connecte à internet"]);
-    expect(notes.every((note) => note.classList.contains("outside"))).toBe(true);
-    expect(root.textContent).not.toContain("Reste sur cet ordinateur");
+    button(root, "Désactivées").click();
+    flushSync();
+    expect(rowNames(root)).toEqual(["Fichiers"]);
+    button(root, "Activées").click();
+    flushSync();
+    expect(rowNames(root)).toEqual(["Recherche web"]);
   });
 
   it("disables a plugin, keeps the core's answer, then follows plugin.state", async () => {
     const { root, sent, store } = mount({ "plugin.list": LIST, "plugin.disable": { status: "accepted" } });
     await settle();
-    click(root, "Recherche web");
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "plugin.disable", pluginId: "jarvis.websearch" });
-    expect(switches(root)["Recherche web"]).toBe(false);
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(false);
 
-    // The core then turns it back on (a later enable, say): its event wins.
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "starting" } });
-    expect(switches(root)["Recherche web"]).toBe(true);
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
     expect(root.textContent).toContain("Démarrage…");
   });
 
@@ -142,93 +185,83 @@ describe("FunctionsSection", () => {
       "plugin.disable": { status: "rejected", error: { code: "unknown_plugin", pluginId: "jarvis.websearch" } },
     });
     await settle();
-    click(root, "Recherche web");
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
     await settle();
-    expect(switches(root)["Recherche web"]).toBe(true);
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
     expect(root.textContent).toContain("Cette fonction n'existe plus.");
+  });
+
+  it("shows each tool's permission as the mode and the rules give it", async () => {
+    const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
+    await settle();
+    expect(levelOf(root, "Chercher sur le web")).toBe("Toujours");
+    expect(root.textContent).toContain("Lecture");
+    row(root, "Fichiers").click();
+    flushSync();
+    expect(levelOf(root, "Écrire un fichier")).toBe("Toujours");
+    // A tool that asks for confirmation is asked, and offers no « Toujours ».
+    expect(levelOf(root, "Supprimer un fichier")).toBe("Demander");
+    expect(levels(root, "Supprimer un fichier")).toEqual(["Demander", "Jamais"]);
+    expect(root.textContent).toContain("Supprime");
+  });
+
+  it("sends a tool's permission as a rule on the whole tool, at the core's revision", async () => {
+    const { root, sent } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "accepted" },
+    });
+    await settle();
+    const group = find(root, '[role=group][aria-label="Lire une page web"]');
+    button(group, "Demander").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({
+      type: "permission.update",
+      settings: {
+        ...SETTINGS,
+        rules: [...SETTINGS.rules, { tool: "websearch.read", argument: null, pattern: null, effect: "ask" }],
+      },
+    });
+    expect(levelOf(root, "Lire une page web")).toBe("Demander");
+    expect(root.textContent).toContain("Enregistré.");
+
+    // Back to what the mode does: the rule goes, at the next revision.
+    button(find(root, '[role=group][aria-label="Lire une page web"]'), "Toujours").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "permission.update", settings: { ...SETTINGS, revision: 5 } });
+  });
+
+  it("keeps the permission and says why when the core refuses it", async () => {
+    const { root } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
+    });
+    await settle();
+    button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais").click();
+    await settle();
+    expect(levelOf(root, "Lire une page web")).toBe("Toujours");
+    expect(root.textContent).toContain("Jarvis refuse ce changement.");
+  });
+
+  it("asks before every tool of the plugin with one change", async () => {
+    const { root, sent } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "accepted" },
+    });
+    await settle();
+    button(root, "Tout demander").click();
+    await settle();
+    expect(sent.filter((command) => command.type === "permission.update")).toHaveLength(1);
+    expect(levelOf(root, "Chercher sur le web")).toBe("Demander");
+    expect(levelOf(root, "Lire une page web")).toBe("Demander");
   });
 
   it("says in one line that the functions are not there while the core lists none", async () => {
     const { root } = mount({});
     await settle();
     expect(find(root, "p.note").textContent).toBe("Les fonctions ne sont pas disponibles.");
-    expect(Object.keys(switches(root))).toEqual(["Thème clair"]);
-  });
-
-  it("asks the core for the light theme and keeps the plugin colors in use", async () => {
-    const { root, sent, theme } = mount({ "theme.select": { status: "accepted" } });
-    await settle();
-    theme.follow({ pluginId: "jarvis.neon", appearance: "dark" });
-    flushSync();
-    click(root, "Thème clair");
-    await settle();
-    expect(sent.at(-1)).toEqual({ type: "theme.select", theme: { pluginId: "jarvis.neon", appearance: "light" } });
-    expect(theme.appearance).toBe("light");
-    expect(switches(root)["Thème clair"]).toBe(true);
-  });
-
-  it("keeps the theme when the core refuses it", async () => {
-    const { root, theme } = mount({
-      "theme.select": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
-    });
-    await settle();
-    click(root, "Thème clair");
-    await settle();
-    expect(theme.appearance).toBe("dark");
-    expect(switches(root)["Thème clair"]).toBe(false);
-    expect(root.textContent).toContain("Le thème n'a pas changé. Réessaie dans un instant.");
-  });
-
-  /** « Relancer l'accueil », the row's own button. */
-  function restartButton(root: HTMLElement): HTMLButtonElement {
-    const found = [...root.querySelectorAll("button")].find(
-      (one) => one.textContent?.trim() === texts.functions.restart.action,
-    );
-    if (found === undefined) throw new Error("nothing says Relancer l'accueil");
-    return found;
-  }
-
-  it("offers « Relancer l'accueil », which asks the core to reopen the journey", async () => {
-    const { root, sent } = mount({
-      "plugin.list": LIST,
-      "onboarding.restart": {
-        status: "onboarding",
-        onboarding: {
-          steps: ["welcome", "machine", "model", "voice", "microphone", "download", "ready"],
-          step: "welcome",
-          open: true,
-          relaunched: true,
-          machine: null,
-          models: [],
-          profileChosen: false,
-        },
-      },
-    });
-    await settle();
-
-    restartButton(root).click();
-    await settle();
-
-    expect(sent.at(-1)).toEqual({ type: "onboarding.restart" });
-  });
-
-  it("says why the welcome could not be reopened", async () => {
-    const { root } = mount({
-      "plugin.list": LIST,
-      "onboarding.restart": { status: "rejected", error: { code: "onboarding_refused", step: "welcome", reason: "x" } },
-    });
-    await settle();
-
-    restartButton(root).click();
-    await settle();
-
-    expect(root.textContent).toContain(texts.functions.restart.refused);
-  });
-
-  it("waits for the core's theme before the switch can move", async () => {
-    const { root } = mount({ status: new Error("no core") });
-    await settle();
-    expect(find<HTMLInputElement>(root, "input[role=switch]").disabled).toBe(true);
-    expect(root.textContent).toContain("Jarvis n'a pas pu lire le thème en cours.");
+    expect(root.querySelector("input[role=switch]")).toBeNull();
   });
 });

@@ -652,24 +652,30 @@ export default [
   },
   {
     name: "settings-functions",
-    title: "Réglages · Fonctions, les plugins de plugin.list et « Relancer l'accueil » (?demo=settings_theme), face à la planche Réglages",
-    demo: "settings_theme",
+    title: "Réglages · Fonctions, la liste des plugins et la fiche du premier (?demo=settings_theme_functions)",
+    demo: "settings_theme_functions",
     t: 0,
-    mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
-    tickets: ["JAR-154", "JAR-269"],
+    tickets: ["JAR-154", "JAR-351"],
   },
   {
-    // « Relancer l'accueil » sits below the plugin rows: the demo scrolls to
+    name: "settings-general",
+    title: "Réglages · Général, le thème, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
+    demo: "settings_theme",
+    t: 0,
+    tickets: ["JAR-154", "JAR-269", "JAR-351"],
+  },
+  {
+    // « Relancer l'accueil » sits below the other rows: the demo scrolls to
     // it, as the bench captures no scrolling.
     name: "settings-restart",
-    title: "Réglages · Fonctions : « Relancer l'accueil » (?demo=settings_restart)",
+    title: "Réglages · Général : « Relancer l'accueil » (?demo=settings_restart)",
     demo: "settings_restart",
     t: 500,
     tickets: ["JAR-269"],
   },
   {
     name: "settings-light-restart",
-    title: "Réglages · Fonctions en thème clair : « Relancer l'accueil » (?demo=settings_restart)",
+    title: "Réglages · Général en thème clair : « Relancer l'accueil » (?demo=settings_restart)",
     demo: "settings_restart",
     t: 2000,
     tickets: ["JAR-269"],
@@ -684,12 +690,12 @@ export default [
     animation: { fromMs: 500, durationMs: 4000, fps: 15 },
     tickets: ["JAR-154"],
   },
-  ...["functions", "model", "listening", "permissions", "updates", "privacy"].map((section) => ({
+  ...["functions", "general", "model", "listening", "permissions", "updates", "privacy"].map((section) => ({
     name: `settings-light-${section}`,
     title: `Réglages en thème clair · ${section} (?demo=settings_theme_${section})`,
     demo: `settings_theme_${section}`,
     t: 2000,
-    tickets: section === "functions" ? ["JAR-154", "JAR-269"] : ["JAR-154"],
+    tickets: section === "general" ? ["JAR-154", "JAR-269"] : section === "functions" ? ["JAR-154", "JAR-351"] : ["JAR-154"],
   })),
   {
     // The demo's day is 7 December 2026 in Paris (`mock::history`): the

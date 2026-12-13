@@ -20,8 +20,9 @@ impl Rules {
     ///
     /// Why, for the first rule that could never match (its argument not a
     /// JSON pointer, only one of argument and pattern, a blank pattern),
-    /// that names no tool, that asks, or whose pattern is not a valid glob:
-    /// it is refused, not kept as a rule that silently matches nothing.
+    /// that names no tool, that asks on an argument, or whose pattern is not
+    /// a valid glob: it is refused, not kept as a rule that silently matches
+    /// nothing.
     pub(super) fn compile(rules: &[PermissionRule]) -> Result<Self, String> {
         rules
             .iter()
@@ -42,7 +43,8 @@ impl Rules {
     }
 
     /// The effect of the rules matching `call`, `None` when none does. A
-    /// `deny` rule wins over an `allow` one. A rule its tool's `policy`
+    /// `deny` rule wins over an `ask` one, which wins over an `allow` one, a
+    /// narrower one included: « Demander » asks every time (ADR-0084). A rule its tool's `policy`
     /// refuses (`PermissionRule::check`: « always allow » on a whole tool
     /// that asks for confirmation) counts for nothing: the call is asked.
     /// It is checked here, at each call, because a rule can be read from
@@ -54,7 +56,17 @@ impl Rules {
                 matches(rule, glob.as_ref(), call) && rule.check(Some(policy)).is_ok()
             })
             .map(|(rule, _)| rule.effect)
-            .max_by_key(|effect| *effect == Decision::Deny)
+            .max_by_key(|effect| strength(*effect))
+    }
+}
+
+/// How strongly `effect` holds against another matching rule: `deny`, then
+/// `ask`, then `allow`.
+const fn strength(effect: Decision) -> u8 {
+    match effect {
+        Decision::Allow => 0,
+        Decision::Ask => 1,
+        Decision::Deny => 2,
     }
 }
 

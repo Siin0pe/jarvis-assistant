@@ -59,7 +59,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_permissions: SettingsPermissionsDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
-  // « Fonctions » at « Relancer l'accueil ».
+  // « Général » at « Relancer l'accueil ».
   settings_restart: SettingsRestartDemo,
   // The update found, downloaded and ready.
   settings_updates: SettingsUpdatesDemo,
@@ -108,7 +108,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The first-launch journey's frame, a step at a time.
   journey: JourneyDemo,
   // The start with the computer: the first launch's question, and its switch
-  // in « Fonctions ».
+  // in « Général ».
   autostart_question: AutostartDemo,
   autostart_setting: AutostartDemo,
 };

@@ -7,7 +7,8 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
+    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolPolicy,
+    ValidationMode,
 };
 use serde_json::Value;
 
@@ -158,15 +159,13 @@ pub(super) fn assess(
     } else {
         confirm_reason(&call, policy)
     };
+    // « Demander », set by the user on the whole tool, asks in every mode
+    // (ADR-0084).
+    let asked_by_rule = effect == Some(Decision::Ask);
     let needs_validation = in_protected
         || sensitive
-        || effect != Some(Decision::Allow)
-            && match mode {
-                ValidationMode::Off => false,
-                ValidationMode::Sensitive => reason.is_some(),
-                ValidationMode::Actions => reason.is_some() || !policy.read_only,
-                ValidationMode::All => true,
-            };
+        || asked_by_rule
+        || effect != Some(Decision::Allow) && mode_asks(mode, policy, reason);
     let (summary, said) = sentences(lang, &call, policy, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
@@ -174,7 +173,12 @@ pub(super) fn assess(
     } else {
         Decision::Allow
     });
-    let shown = shown(&call, policy, needs_validation, reason);
+    let mut shown = shown(&call, policy, needs_validation, reason);
+    // The rule « always » would add counts for nothing beside the user's
+    // « Demander ».
+    if asked_by_rule {
+        shown.always = AlwaysOffer::Never;
+    }
     Assessed::Planned(
         PlannedCall {
             call,
@@ -188,6 +192,17 @@ pub(super) fn assess(
         },
         said,
     )
+}
+
+/// Whether `mode` alone asks before a call of the tool of `policy`, for the
+/// reason `reason` (rule 2, ADR-0010).
+fn mode_asks(mode: ValidationMode, policy: &ToolPolicy, reason: Option<PermissionReason>) -> bool {
+    match mode {
+        ValidationMode::Off => false,
+        ValidationMode::Sensitive => reason.is_some(),
+        ValidationMode::Actions => reason.is_some() || !policy.read_only,
+        ValidationMode::All => true,
+    }
 }
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.

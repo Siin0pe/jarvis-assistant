@@ -1,6 +1,6 @@
 <script lang="ts">
   // `?demo=autostart_question&t=<ms>`: the first launch's question on the
-  // full screen. `autostart_setting` is « Fonctions » with the
+  // full screen. `autostart_setting` is « Général » with the
   // switch off, turned on at `PRESS_MS`. As the capture bench steps a GIF,
   // each frame is a fresh page which plays the user's moves up to its `t`;
   // the answers are the ones `jarvis-protocol` wrote, over its `rest` stream.
@@ -76,7 +76,7 @@
 
 <div bind:this={root} aria-busy={busy} class="contents">
   {#if store !== null}
-    <MainWindow {store} {send} {windows} screen={setting ? { name: "settings", section: "functions" } : undefined} />
+    <MainWindow {store} {send} {windows} screen={setting ? { name: "settings", section: "general" } : undefined} />
   {/if}
 </div>
 

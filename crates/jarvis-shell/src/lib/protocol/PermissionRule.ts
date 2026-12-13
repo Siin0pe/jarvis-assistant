@@ -4,7 +4,12 @@ import type { Decision } from "./Decision";
 /**
  * A rule of `permissions.toml` (spec §6.6), for example "always allow
  * `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
- * or "always allow `web.search`" (no argument, no pattern).
+ * "always allow `web.search`" (no argument, no pattern), or "always ask
+ * before `files.write`".
+ *
+ * A rule with no argument is the tool's own permission, set in the
+ * settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
+ * `deny` (« Jamais ») for every call of the tool (ADR-0084).
  *
  * Applied by the core's `PermissionGate`, never by the plugin. Fields are
  * `camelCase`, like the rest of `permissions.toml`.
@@ -31,7 +36,9 @@ argument: string | null,
  */
 pattern: string | null, 
 /**
- * What to do when it matches: `allow` or `deny`, `ask` is refused
- * ([`Self::check`]).
+ * What to do when it matches. `deny` wins over `ask`, which wins over
+ * `allow`. An `ask` covers a whole tool only, and asks in every
+ * validation mode, `off` included (ADR-0084); one on an argument is
+ * refused ([`Self::check`]).
  */
 effect: Decision, };

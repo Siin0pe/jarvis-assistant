@@ -8,7 +8,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { askAutostart } from "./autostart";
-  import FunctionRow from "./FunctionRow.svelte";
+  import SwitchRow from "./SwitchRow.svelte";
 
   let { send }: { send: Send } = $props();
 
@@ -62,7 +62,7 @@
 </script>
 
 <div class="autostart">
-  <FunctionRow
+  <SwitchRow
     title={texts.autostart.title}
     description={texts.autostart.help}
     status={problem ?? note}

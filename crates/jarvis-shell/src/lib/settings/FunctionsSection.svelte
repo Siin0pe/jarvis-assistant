@@ -1,32 +1,37 @@
 <script lang="ts">
-  // « Fonctions » (mockup `Plugins`): one switch per built-in plugin
-  // of `plugin.list`, sending `plugin.enable` or `plugin.disable`, then the
-  // light theme's switch (`theme.select`), the start with the computer
-  // and « Relancer l'accueil ». Everything shown of a
-  // plugin comes from its manifest and its state; a core that lists none
-  // gets one line that says so. The theme sits
-  // here as in the mockup: no other section is about how Jarvis looks.
+  // « Fonctions »: the installed plugins of `plugin.list` on the left, with
+  // their state and a filter, and the chosen one's page on the right: its
+  // switch (`plugin.enable`, `plugin.disable`), its accesses, its tools with
+  // their permission and its own settings. Everything shown of a plugin
+  // comes from its manifest and its state. A tool's permission is a rule of
+  // `permission.settings`, sent whole with `permission.update` on the core's
+  // revision (ADR-0084): only the user changes it, here (JAR-192).
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
+  import type { ToolPolicy } from "../protocol/ToolPolicy";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import type { PluginFilter, ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
-  import AutostartRow from "./AutostartRow.svelte";
-  import FunctionRow from "./FunctionRow.svelte";
-  import { isOn, pluginRefusal, pluginRow, stateLine } from "./functions";
-  import RestartJourneyRow from "./RestartJourneyRow.svelte";
-  import type { ThemeChoice } from "./theme.svelte";
+  import FunctionCard from "./FunctionCard.svelte";
+  import FunctionList from "./FunctionList.svelte";
+  import { filtered, isOn, pluginRefusal } from "./functions";
+  import { accepted, refusalText } from "./permissions";
+  import { allAsked, withLevel } from "./tools";
 
-  let { hud, send, theme }: { hud: HudState; send: Send; theme: ThemeChoice } = $props();
+  let { hud, send }: { hud: HudState; send: Send } = $props();
 
   type Listed =
     | { kind: "loading" }
     | { kind: "missing" }
     | { kind: "failed" }
     | { kind: "ready"; plugins: PluginInfo[] };
+
+  type Permissions = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: PermissionSettings };
 
   /** A switch the core accepted, until its next `plugin.state` replaces `seen`. */
   interface Asked {
@@ -35,12 +40,22 @@
   }
 
   let listed = $state<Listed>({ kind: "loading" });
+  let permissions = $state<Permissions>({ kind: "loading" });
+  let filter = $state<PluginFilter>("all");
+  let chosen = $state<PluginId | null>(null);
   /** Switches moved and not yet answered. */
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
   let refusals = $state<Record<PluginId, string>>({});
+  /** A permission change is on its way to the core. */
+  let busy = $state(false);
+  let notice: { text: string; problem: boolean } | null = $state(null);
 
-  const rows = $derived(listed.kind === "ready" ? listed.plugins.map((info) => ({ ...pluginRow(info), info })) : []);
+  const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
+  const shown = $derived(filtered(plugins, filter, stateOf));
+  const selected = $derived(
+    plugins.find((info) => info.manifest.plugin.id === chosen) ?? shown[0] ?? plugins[0] ?? null,
+  );
 
   /** The plugin's state: the last `plugin.state`, or the list's. */
   function stateOf(info: PluginInfo): PluginState {
@@ -67,6 +82,19 @@
     }
   }
 
+  /** Reads the permissions; `false` when they could not be read. */
+  async function loadPermissions(): Promise<boolean> {
+    try {
+      const outcome = await send({ type: "permission.settings" });
+      if (outcome.status !== "permission_settings") throw new Error(outcome.status);
+      permissions = { kind: "ready", settings: outcome.settings };
+      return true;
+    } catch {
+      if (permissions.kind !== "ready") permissions = { kind: "failed" };
+      return false;
+    }
+  }
+
   async function toggle(pluginId: PluginId, on: boolean): Promise<void> {
     sending[pluginId] = on;
     delete refusals[pluginId];
@@ -83,7 +111,40 @@
     else asked[pluginId] = { on, seen: hud.plugins[pluginId] };
   }
 
+  /** Sends the permissions `change` makes, whole, on the core's revision. */
+  async function update(change: (current: PermissionSettings) => PermissionSettings): Promise<void> {
+    if (busy || permissions.kind !== "ready") return;
+    const next = change(permissions.settings);
+    busy = true;
+    notice = null;
+    try {
+      let outcome: CommandOutcome;
+      try {
+        outcome = await send({ type: "permission.update", settings: next });
+      } catch {
+        notice = { text: texts.permissions.refused.unreachable, problem: true };
+        return;
+      }
+      if (outcome.status !== "rejected") {
+        permissions = { kind: "ready", settings: accepted(next) };
+        notice = { text: texts.functions.saved, problem: false };
+      } else if (outcome.error.code === "conflict" && (await loadPermissions())) {
+        notice = { text: texts.permissions.refused.conflict, problem: true };
+      } else {
+        notice = { text: refusalText(outcome.error), problem: true };
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  function choose(id: PluginId): void {
+    chosen = id;
+    notice = null;
+  }
+
   void load();
+  void loadPermissions();
 </script>
 
 {#if listed.kind === "loading"}
@@ -93,43 +154,49 @@
 {:else if listed.kind === "failed"}
   <p class="note problem" role="alert">{texts.functions.loadFailed}</p>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
-{:else if rows.length === 0}
+{:else if plugins.length === 0}
   <p class="note">{texts.functions.none}</p>
+{:else}
+  <div class="manager">
+    <FunctionList
+      {plugins}
+      {shown}
+      {filter}
+      selected={selected?.manifest.plugin.id ?? null}
+      {stateOf}
+      {onOf}
+      onfilter={(next) => (filter = next)}
+      onchoose={choose}
+    />
+    {#if selected !== null}
+      {@const id = selected.manifest.plugin.id}
+      <FunctionCard
+        info={selected}
+        pluginState={stateOf(selected)}
+        on={onOf(selected)}
+        switching={sending[id] !== undefined}
+        refusal={refusals[id] ?? null}
+        settings={permissions.kind === "ready" ? permissions.settings : null}
+        permissionsFailed={permissions.kind === "failed"}
+        {busy}
+        {notice}
+        {send}
+        ontoggle={(on) => void toggle(id, on)}
+        onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
+        onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
+        onretry={() => void loadPermissions()}
+      />
+    {/if}
+  </div>
 {/if}
 
-<div class="rows">
-  {#each rows as row (row.id)}
-    {@const state = stateLine(stateOf(row.info))}
-    <FunctionRow
-      title={row.title}
-      description={row.description}
-      note={row.reach.text}
-      outside={row.reach.outside}
-      status={refusals[row.id] ?? state?.text ?? null}
-      problem={refusals[row.id] !== undefined || (state?.problem ?? false)}
-      checked={onOf(row.info)}
-      disabled={sending[row.id] !== undefined}
-      onchange={(on) => void toggle(row.id, on)}
-    />
-  {/each}
-  <FunctionRow
-    title={texts.theme.title}
-    status={theme.problem}
-    problem={theme.problem !== null}
-    checked={theme.appearance === "light"}
-    disabled={theme.current === null || theme.busy}
-    onchange={(on) => void theme.select(on ? "light" : "dark")}
-  />
-  <AutostartRow {send} />
-  <RestartJourneyRow {send} />
-</div>
-
 <style>
-
-  .rows {
-    display: flex;
-    flex-direction: column;
-    margin-top: var(--space-20);
+  /* The mockup's list column, then the chosen plugin's page. */
+  .manager {
+    display: grid;
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+    gap: var(--space-20);
+    align-items: start;
   }
 
   .note {
