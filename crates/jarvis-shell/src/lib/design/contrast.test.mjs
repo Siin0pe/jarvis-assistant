@@ -101,9 +101,12 @@ for (const [theme, selector] of Object.entries(THEMES)) {
     }
   });
 
-  test(`${theme}: text on the accent reads`, () => {
-    const ratio = contrast(colors["on-accent"], colors.accent);
-    assert.ok(ratio >= MINIMUM, `${theme}: --color-on-accent on --color-accent is ${ratio.toFixed(2)}:1`);
+  test(`${theme}: text on the accent, and on a filled success or danger, reads`, () => {
+    // A tool's held permission is filled with the accent, the success or the danger colour.
+    for (const fill of ["accent", "success", "danger"]) {
+      const ratio = contrast(colors["on-accent"], colors[fill]);
+      assert.ok(ratio >= MINIMUM, `${theme}: --color-on-accent on --color-${fill} is ${ratio.toFixed(2)}:1`);
+    }
   });
 }
 

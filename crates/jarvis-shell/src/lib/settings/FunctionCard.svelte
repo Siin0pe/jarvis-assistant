@@ -1,8 +1,9 @@
 <script lang="ts">
-  // One plugin's page (mockup `Plugins`, right column): its name, what it
-  // does, its version and state, its switch; its accesses from its
-  // manifest's `permissions`; then its tools with their permission, and its
-  // own settings when its manifest declares some.
+  // One plugin's page (mockup `Plugins`, right column), a bracketed panel of
+  // the HUD: its mark, name, what it does, its version and state, its
+  // switch; its accesses from its manifest's `permissions`, the granted
+  // ones framed; then its tools with their permission, and its own settings
+  // when its manifest declares some.
   import type { Send } from "../bridge/send";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -10,7 +11,9 @@
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
+  import Corners from "../ui/Corners.svelte";
   import Switch from "../ui/Switch.svelte";
+  import FunctionTile from "./FunctionTile.svelte";
   import { accesses, stateLine } from "./functions";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
   import ToolTable from "./ToolTable.svelte";
@@ -71,8 +74,9 @@
 </script>
 
 <section class="card" aria-labelledby="{id}-name">
+  <Corners />
   <div class="head">
-    <span class="tile" aria-hidden="true">{meta.name.charAt(0)}</span>
+    <FunctionTile name={meta.name} on={on && !line.problem} problem={line.problem} size="large" />
     <div class="text">
       <h3 id="{id}-name">{meta.name}</h3>
       <p class="description">{meta.description}</p>
@@ -94,7 +98,7 @@
   </div>
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
-  <h4 class="visually-hidden">{texts.functions.access.title}</h4>
+  <h4 class="section-title text-section">{texts.functions.access.title}</h4>
   <ul class="access">
     {#each accesses(meta) as access (access.right)}
       <li class:granted={access.granted} class:outside={access.outside}>
@@ -122,7 +126,7 @@
       {/each}
     </div>
   {:else}
-    <h4 class="pane-title">{texts.functions.tabs.tools(tools.length)}</h4>
+    <h4 class="section-title pane-title text-section">{texts.functions.tabs.tools(tools.length)}</h4>
   {/if}
 
   <div
@@ -143,9 +147,10 @@
 
 <style>
   .card {
-    background: var(--color-ground);
+    position: relative;
+    background: var(--color-panel-glass);
     border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
+    box-shadow: var(--shadow-glow);
   }
 
   .head {
@@ -153,19 +158,7 @@
     grid-template-columns: 48px minmax(0, 1fr) auto;
     gap: var(--space-16);
     align-items: center;
-    padding: var(--space-20) var(--space-20) 0;
-  }
-
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-accent);
-    font-size: var(--text-section);
-    font-weight: var(--weight-semibold);
+    padding: var(--space-24) var(--space-24) 0;
   }
 
   h3,
@@ -179,11 +172,13 @@
     font-size: var(--text-title);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-title);
   }
 
   .description {
-    margin-top: var(--space-4);
+    margin-top: var(--space-6);
     font-size: var(--text-body);
+    line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
@@ -192,12 +187,14 @@
     flex-wrap: wrap;
     gap: var(--space-6) var(--space-14);
     margin-top: var(--space-8);
+    font-family: var(--font-condensed);
     font-size: var(--text-caption);
+    letter-spacing: var(--tracking-condensed);
     color: var(--color-text-muted);
   }
 
   .refusal {
-    padding: 0 var(--space-20);
+    padding: 0 var(--space-24);
     font-size: var(--text-small);
     color: var(--color-danger);
   }
@@ -206,26 +203,46 @@
     padding-top: var(--space-10);
   }
 
+  .section-title {
+    padding: var(--space-20) var(--space-24) var(--space-10);
+    line-height: var(--leading-title);
+  }
+
   .access {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: var(--space-10);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-8);
     list-style: none;
     margin: 0;
-    padding: var(--space-16) var(--space-20);
+    padding: 0 var(--space-24) var(--space-20);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .access li {
-    padding: var(--space-10) var(--space-12);
-    border-radius: var(--radius);
-    background: var(--color-surface);
+    padding: var(--space-8) var(--space-12);
+    border: var(--stroke-hairline) solid transparent;
+    border-left-color: var(--color-line-faint);
+  }
+
+  .access li.granted {
+    background: var(--color-accent-fill);
+    border-color: var(--color-line);
+    border-left-color: var(--color-accent);
+  }
+
+  .access li.outside {
+    border-left-color: var(--color-warning);
   }
 
   .access-title {
     display: block;
     font-size: var(--text-small);
     font-weight: var(--weight-medium);
+    color: var(--color-text-soft);
+  }
+
+  .granted .access-title {
+    color: var(--color-text);
   }
 
   .access-value {
@@ -246,15 +263,17 @@
   .tabs {
     display: flex;
     gap: var(--space-4);
-    padding: 0 var(--space-20);
+    padding: var(--space-8) var(--space-24) 0;
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .tabs button {
     min-height: var(--target-min);
     padding: var(--space-10) var(--space-12);
-    font: inherit;
-    font-size: var(--text-body);
+    font-family: var(--font-condensed);
+    font-size: var(--text-section);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-condensed);
     color: var(--color-text-muted);
     background: transparent;
     border: 0;
@@ -262,19 +281,21 @@
     cursor: pointer;
   }
 
-  .tabs button[aria-selected="true"] {
+  .tabs button:hover {
     color: var(--color-text);
+  }
+
+  .tabs button[aria-selected="true"] {
+    color: var(--color-accent);
     border-bottom-color: var(--color-accent);
   }
 
   .pane-title {
-    padding: var(--space-16) var(--space-20) 0;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
+    padding-bottom: 0;
   }
 
   .pane {
-    padding: var(--space-8) var(--space-20) var(--space-20);
+    padding: var(--space-8) var(--space-24) var(--space-24);
   }
 
   .problem {

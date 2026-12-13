@@ -1,11 +1,15 @@
 <script lang="ts">
-  // The installed plugins (mockup `Plugins`, left column): how many are on,
-  // a filter, then one row per plugin with its tools and its state.
+  // The installed plugins (mockup `Plugins`, left column), in a panel of the
+  // HUD: how many are on, a filter, then one row per plugin with its mark,
+  // its tools and its state. A function that is on is lit, one that is off
+  // is muted, so the list reads at a glance.
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
   import { texts } from "../texts";
   import type { PluginFilter } from "../texts/plugins";
+  import Corners from "../ui/Corners.svelte";
+  import FunctionTile from "./FunctionTile.svelte";
   import { stateLine } from "./functions";
 
   let {
@@ -35,8 +39,9 @@
 </script>
 
 <section class="list" aria-labelledby="functions-title">
+  <Corners count="two" />
   <header>
-    <h2 id="functions-title">{texts.settings.functions}</h2>
+    <h2 id="functions-title" class="text-section">{texts.settings.functions}</h2>
     <span class="count">{texts.functions.count(onCount, plugins.length)}</span>
   </header>
   <div class="filters" role="group" aria-label={texts.functions.filterLabel}>
@@ -53,21 +58,23 @@
       {#each shown as info (info.manifest.plugin.id)}
         {@const meta = info.manifest.plugin}
         {@const line = stateLine(stateOf(info))}
+        {@const lit = onOf(info) && !line.problem}
         <li>
           <button
             type="button"
             class="row"
+            class:off={!lit && !line.problem}
             aria-current={meta.id === selected ? "true" : undefined}
             onclick={() => onchoose(meta.id)}
           >
-            <span class="tile" aria-hidden="true">{meta.name.charAt(0)}</span>
+            <FunctionTile name={meta.name} on={lit} problem={line.problem} />
             <span class="text">
               <span class="name">{meta.name}</span>
               <span class="detail" class:problem={line.problem}>
                 {texts.functions.tools(info.manifest.engine?.tools.length ?? 0)} · {line.text}
               </span>
             </span>
-            <span class="dot" class:on={onOf(info) && !line.problem} class:problem={line.problem} aria-hidden="true"></span>
+            <span class="dot" class:on={lit} class:problem={line.problem} aria-hidden="true"></span>
           </button>
         </li>
       {/each}
@@ -77,10 +84,10 @@
 
 <style>
   .list {
-    background: var(--color-ground);
+    position: relative;
+    padding-bottom: var(--space-8);
+    background: var(--color-panel-glass);
     border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    overflow: hidden;
   }
 
   header {
@@ -88,92 +95,119 @@
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-8);
-    padding: var(--space-14) var(--space-16) var(--space-10);
+    padding: var(--space-18) var(--space-18) var(--space-12);
   }
 
   h2 {
     margin: 0;
-    font-family: var(--font-condensed);
-    font-size: var(--text-section);
-    font-weight: var(--weight-semibold);
+    line-height: var(--leading-title);
   }
 
   .count {
+    font-family: var(--font-condensed);
     font-size: var(--text-caption);
+    letter-spacing: var(--tracking-condensed);
     color: var(--color-text-muted);
   }
 
+  /* A segmented control, as a tool's permission levels: the held filter
+     filled and chamfered on `::before`, so the focus outline stays whole. */
   .filters {
     display: flex;
-    gap: var(--space-4);
-    padding: 0 var(--space-12) var(--space-10);
+    gap: var(--space-2);
+    margin: 0 var(--space-18) var(--space-14);
+    padding: var(--space-2);
+    border: var(--stroke-hairline) solid var(--color-line);
   }
 
   .filters button {
+    position: relative;
+    isolation: isolate;
     flex: 1;
     min-height: var(--target-compact);
-    font: inherit;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
+    padding: 0 var(--space-6);
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    letter-spacing: var(--tracking-condensed);
+    color: var(--color-text-soft);
     background: transparent;
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
+    border: 0;
     cursor: pointer;
   }
 
+  .filters button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: var(--clip-chamfer-sm);
+  }
+
+  .filters button:hover::before {
+    background: var(--color-accent-fill);
+  }
+
+  .filters button:focus-visible {
+    outline-offset: var(--focus-offset-chamfer);
+  }
+
   .filters button[aria-pressed="true"] {
-    color: var(--color-text);
-    background: var(--color-surface-raised);
-    border-color: var(--color-line);
+    color: var(--color-on-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .filters button[aria-pressed="true"]::before {
+    background: var(--color-accent);
   }
 
   ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: 0 var(--space-8);
   }
 
   .row {
+    position: relative;
     display: grid;
     grid-template-columns: 32px minmax(0, 1fr) auto;
     gap: var(--space-12);
     align-items: center;
     width: 100%;
     min-height: var(--target-min);
-    padding: var(--space-12) var(--space-16);
+    padding: var(--space-10) var(--space-10);
     font: inherit;
     color: var(--color-text);
     text-align: left;
     background: transparent;
     border: 0;
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
     cursor: pointer;
   }
 
-  .row:hover,
-  .row[aria-current="true"] {
-    background: var(--color-surface-raised);
+  .row:hover {
+    background: var(--color-accent-fill);
   }
 
   .row[aria-current="true"] {
+    background: var(--color-accent-fill);
     box-shadow: inset 2px 0 0 var(--color-accent);
   }
 
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    color: var(--color-accent);
-    font-weight: var(--weight-semibold);
+  .row:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: calc(-1 * var(--focus-offset));
   }
 
   .name {
     display: block;
     font-size: var(--text-body);
     font-weight: var(--weight-medium);
+  }
+
+  .off .name {
+    color: var(--color-text-soft);
   }
 
   .detail {
@@ -186,14 +220,16 @@
   }
 
   .dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--color-text-muted);
+    border: var(--stroke-hairline) solid var(--color-text-muted);
   }
 
   .dot.on {
-    background: var(--color-success);
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    box-shadow: 0 0 8px var(--color-accent);
   }
 
   .problem {
@@ -201,12 +237,13 @@
   }
 
   .dot.problem {
+    border-color: var(--color-danger);
     background: var(--color-danger);
   }
 
   .empty {
     margin: 0;
-    padding: var(--space-16);
+    padding: var(--space-8) var(--space-18) var(--space-12);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }

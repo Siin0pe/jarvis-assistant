@@ -646,7 +646,7 @@ export default [
     title: "Réglages · Fonctions, la liste des plugins et la fiche du premier (?demo=settings_theme_functions)",
     demo: "settings_theme_functions",
     t: 0,
-    tickets: ["JAR-154", "JAR-351"],
+    tickets: ["JAR-154", "JAR-351", "JAR-372"],
   },
   {
     name: "settings-general",
@@ -686,7 +686,7 @@ export default [
     title: `Réglages en thème clair · ${section} (?demo=settings_theme_${section})`,
     demo: `settings_theme_${section}`,
     t: 2000,
-    tickets: section === "general" ? ["JAR-154", "JAR-269"] : section === "functions" ? ["JAR-154", "JAR-351"] : ["JAR-154"],
+    tickets: section === "general" ? ["JAR-154", "JAR-269"] : section === "functions" ? ["JAR-154", "JAR-351", "JAR-372"] : ["JAR-154"],
   })),
   {
     // The demo's day is 7 December 2026 in Paris (`mock::history`): the
