@@ -69,6 +69,7 @@ fn tiers() -> Vec<CatalogueTier> {
         ("4gb", 4),
         ("8gb", 8),
         ("12gb", 12),
+        ("16gb-qwen4", 16),
         ("16gb", 16),
         ("32gb", 32),
     ]
@@ -100,11 +101,11 @@ fn the_largest_tier_the_memory_reaches_is_proposed_at_its_boundaries() {
     assert_eq!(proposed(Some(11_775)).as_deref(), Some("8gb"));
     assert_eq!(proposed(Some(11_776)).as_deref(), Some("12gb"));
     assert_eq!(proposed(Some(15_871)).as_deref(), Some("12gb"));
-    assert_eq!(proposed(Some(15_872)).as_deref(), Some("16gb"));
-    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb"));
+    assert_eq!(proposed(Some(15_872)).as_deref(), Some("16gb-qwen4"));
+    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
     // 24 GiB is no tier: the largest rung it reaches is 16 GiB.
-    assert_eq!(proposed(Some(24_576)).as_deref(), Some("16gb"));
-    assert_eq!(proposed(Some(32_255)).as_deref(), Some("16gb"));
+    assert_eq!(proposed(Some(24_576)).as_deref(), Some("16gb-qwen4"));
+    assert_eq!(proposed(Some(32_255)).as_deref(), Some("16gb-qwen4"));
     assert_eq!(proposed(Some(32_256)).as_deref(), Some("32gb"));
     assert_eq!(proposed(Some(32_760)).as_deref(), Some("32gb"));
 }
@@ -118,8 +119,8 @@ fn the_cards_the_human_named_get_the_tier_of_their_size() {
         (8_192, "8gb"),
         (10_240, "8gb"),
         (12_288, "12gb"),
-        (16_303, "16gb"),
-        (24_576, "16gb"),
+        (16_303, "16gb-qwen4"),
+        (24_576, "16gb-qwen4"),
         (32_760, "32gb"),
     ] {
         assert_eq!(
@@ -169,7 +170,10 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
     assert_eq!(machine.card, Some(card));
     assert_eq!(machine.driver_minimum, MINIMUM_DRIVER_MAJOR);
     assert!(machine.driver_too_old);
-    assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
+    assert_eq!(
+        machine.proposed_profile,
+        Some(ModelProfileId::new("16gb-qwen4"))
+    );
     assert!(!machine.below_smallest_tier);
 }
 
@@ -216,4 +220,11 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     assert!(!fits(&model("8gb", 8), Some(&no_card)));
     // The card is not read yet: no model is refused.
     assert!(fits(&model("32gb", 32), None));
+}
+
+#[test]
+fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
+    // A 16 GB card (16,303 MiB, as a driver reports it) gets Qwen4, listed
+    // first, never the 27B beside it (ADR-0082).
+    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
 }

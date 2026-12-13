@@ -93,10 +93,15 @@ const TIERS: [Tier; 6] = [
         kind: ProfileKind::Standard,
         model_id: "qwen4-35b-a3b-gsq-iq3-xxs",
         mmproj_id: "qwen4-35b-a3b-mmproj",
-        // VRAM_MEASURE
+        // An estimate, not measured, rounded up for margin (ADR-0082): the
+        // 14.03 GB its model card puts on the GPU (13,380 MiB), the projector
+        // (586 MiB) and the 1,422 MiB the 27B row leaves for its KV cache and
+        // compute make 14,966 MiB, an upper bound as only Qwen4's 10
+        // sparse-attention layers hold a KV cache; 15 GiB shown. It is shown
+        // only: the proposal reads the card size, never this.
         size_gib: 16,
         model_name: "Qwen4-35B-A3B",
-        vram_mib: 0,
+        vram_mib: 15_360,
         strength: ModelStrength::FastLarge,
     },
     Tier {

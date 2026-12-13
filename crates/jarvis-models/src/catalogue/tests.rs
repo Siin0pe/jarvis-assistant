@@ -90,7 +90,7 @@ fn an_active_size_of_the_catalogue_is_kept_and_an_unknown_one_is_not_invented() 
 #[test]
 fn the_catalogue_has_one_profile_per_size_and_unique_names() {
     let names: Vec<_> = TIERS.iter().map(|tier| tier.name).collect();
-    assert_eq!(names, ["4gb", "8gb", "12gb", "16gb", "32gb"]);
+    assert_eq!(names, ["4gb", "8gb", "12gb", "16gb-qwen4", "16gb", "32gb"]);
 }
 
 #[test]
@@ -115,12 +115,15 @@ fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
             ("4gb".to_owned(), 4),
             ("8gb".to_owned(), 8),
             ("12gb".to_owned(), 12),
+            ("16gb-qwen4".to_owned(), 16),
             ("16gb".to_owned(), 16),
             ("32gb".to_owned(), 32),
         ]
     );
+    // The name starts with the card size; a second model for one size
+    // says which after it (ADR-0082).
     for (name, size) in &sizes {
-        assert_eq!(name, &format!("{size}gb"));
+        assert!(name.starts_with(&format!("{size}gb")), "{name}");
     }
 }
 
@@ -185,6 +188,14 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
                 ModelStrength::Precision
             ),
             (
+                "16gb-qwen4".to_owned(),
+                "Qwen4-35B-A3B".to_owned(),
+                15_537_914_144 + 21_760_487_616 + 614_194_208,
+                15_360,
+                16,
+                ModelStrength::FastLarge
+            ),
+            (
                 "16gb".to_owned(),
                 "Qwen3.8-27B".to_owned(),
                 13_146_393_504 + 927_607_488,
@@ -203,7 +214,7 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
         ]
     );
     // The GiB the research note gives, in tenths, is what the MiB holds.
-    for (model, tenths) in models.iter().zip([42, 67, 98, 145, 212]) {
+    for (model, tenths) in models.iter().zip([42, 67, 98, 150, 145, 212]) {
         assert_eq!(
             (u64::from(model.vram_mib) * 10 + 512) / 1024,
             tenths,

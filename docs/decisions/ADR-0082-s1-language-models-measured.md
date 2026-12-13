@@ -61,6 +61,12 @@ The system prompt, 7 tools and « Bonjour. » make 1,137 prompt tokens, under §
 - **The 16 and 32 GB profiles.** Neither fits in the 12 GB of the bench machine, so a measure there would be wrong. The human chose to trust the GSQ build's published results, with the 27B kept beside it (2026-12-13).
 - **The risk is the format of Qwen4's tool calls.** ADR-0071 noted that Qwen4's Jinja template is « for backward compatibility only ». A wrong format would show at once on a 16 GB card as no tool called at all, and the tools bench (`tools-bench.mjs`) runs as is on such a card.
 - The vision projector with the GSQ build.
+- **The GSQ model's video memory.** The catalogue shows 15,360 MiB (15.0 GiB), rounded up for margin from an estimate of 14,966 MiB. The figure is shown only: the proposal reads the card size, never it. The estimate adds:
+  - 14.03 GB of weights on the GPU, from its model card;
+  - Qwen4's projector;
+  - the 1,422 MiB of KV cache and compute that the 27B row leaves, an upper bound, since only Qwen4's 10 sparse-attention layers hold a KV cache.
+
+  The human chose not to measure it on the bench machine (2026-12-13).
 - MTP speculative decoding.
 
 ## Consequences
