@@ -138,7 +138,7 @@ fn a_manifest_link_leading_nowhere_is_refused() {
     let found = read(root.path()).unwrap();
 
     assert_eq!(names(&found), (vec![], vec!["broken"]));
-    assert!(found.without_manifest.is_empty());
+    assert_eq!(found.without_manifest, Vec::<String>::new());
 }
 
 #[test]
