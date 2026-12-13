@@ -49,7 +49,7 @@ export function manifestNeeds(text) {
 
 /**
  * The `[plugin]` section's `id` and `requires` (the plugins it needs, by
- * id, ADR-0091), as the manifests write them: each key on one line, `id` a
+ * id, ADR-0095), as the manifests write them: each key on one line, `id` a
  * basic string, `requires` an array of them. `id` is null when the section
  * names none; a value it cannot read fails rather than being skipped.
  *

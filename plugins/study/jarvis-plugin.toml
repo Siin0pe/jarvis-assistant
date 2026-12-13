@@ -17,7 +17,7 @@ icon = "book"
 defaultEnabled = false
 permissions = ["files"]
 # The course open in Word is found, and the sheet written changed, with
-# Bureautique's tools: turning Révisions on turns it on (ADR-0091).
+# Bureautique's tools: turning Révisions on turns it on (ADR-0095).
 requires = ["jarvis.office"]
 
 [engine]

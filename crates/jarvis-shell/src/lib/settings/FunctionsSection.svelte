@@ -7,7 +7,7 @@
   // `permission.settings`, sent whole with `permission.update` on the core's
   // revision (ADR-0084): only the user changes it, here (JAR-192). The
   // core turns on what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0091): the page says the first, and asks first for the
+  // turned off (ADR-0095): the page says the first, and asks first for the
   // second.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";

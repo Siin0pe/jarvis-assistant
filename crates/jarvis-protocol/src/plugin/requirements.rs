@@ -1,5 +1,5 @@
 //! What the plugins of a build need of one another (`[plugin] requires`,
-//! ADR-0091): which plugins turning one on turns on, which turning one off
+//! ADR-0095): which plugins turning one on turns on, which turning one off
 //! turns off, and the sets refused, a plugin needed and absent or a cycle.
 
 use std::collections::{BTreeMap, BTreeSet};

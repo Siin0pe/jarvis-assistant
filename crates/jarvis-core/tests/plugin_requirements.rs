@@ -1,4 +1,4 @@
-//! The plugins a plugin needs (`[plugin] requires`, ADR-0091): turning it on
+//! The plugins a plugin needs (`[plugin] requires`, ADR-0095): turning it on
 //! turns them on, turning one of them off turns it off, and a plugin needed
 //! and absent, or a cycle, leaves everything off.
 

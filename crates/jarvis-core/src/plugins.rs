@@ -3,7 +3,7 @@
 //! three times then given up with a notice, their state published as
 //! `plugin.state` and listed by `plugin.list`. Turning a plugin on turns on
 //! the plugins it needs; turning one off turns off the plugins that need it
-//! (`[plugin] requires`, ADR-0091).
+//! (`[plugin] requires`, ADR-0095).
 //!
 //! The application reads the manifests and skills and gives them
 //! ([`BuiltinPlugin`]): the core reads no file (ADR-0023). A plugin's engine

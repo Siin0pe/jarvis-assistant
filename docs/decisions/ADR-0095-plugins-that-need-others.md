@@ -1,4 +1,4 @@
-# ADR-0091: A plugin names the plugins it needs, turned on and off with it
+# ADR-0095: A plugin names the plugins it needs, turned on and off with it
 
 - Status: Proposed
 - Date: 2026-12-13
@@ -21,7 +21,7 @@ Some requests take the tools of several plugins: a revision sheet of the course 
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 42: `PluginMeta` has `requires`, `CommandError` has `plugin_requirement_missing` and `plugin_requirement_cycle`.
+- `PROTOCOL_VERSION` is 43: `PluginMeta` has `requires`, `CommandError` has `plugin_requirement_missing` and `plugin_requirement_cycle`.
 - A plugin turned on for another stays on when that other is turned off: the user turns it off in its own page.
 - A plugin given up after its crashes does not turn off those that need it; their calls to its tools fail as for any plugin off.
 - The study plugin ships a skills folder, staged and checked in the installer like any other.

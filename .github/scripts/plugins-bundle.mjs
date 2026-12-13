@@ -44,7 +44,7 @@ export const PLUGINS = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".
  * The shipped plugins, as their manifests name them. A folder with no
  * manifest fails: the installer would ship a plugin the application refuses.
  * So does a plugin that requires one not shipped: it could never be turned
- * on (ADR-0091).
+ * on (ADR-0095).
  */
 export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED) {
   const plugins = await Promise.all(

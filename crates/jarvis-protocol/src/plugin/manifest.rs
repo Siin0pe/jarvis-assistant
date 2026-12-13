@@ -66,7 +66,7 @@ pub struct PluginMeta {
     #[serde(default)]
     pub hosts: Vec<String>,
     /// The plugins it needs, as `jarvis.office`: turning it on turns them
-    /// on, turning one of them off turns it off (ADR-0091).
+    /// on, turning one of them off turns it off (ADR-0095).
     #[serde(default)]
     pub requires: Vec<PluginId>,
     /// Its icon, drawn by the HUD; required with a window
