@@ -20,11 +20,17 @@ export interface ActivityRow {
   /** What the step does, from the core's events. */
   label: string;
   state: StepState;
-  /** Its duration in ms, once it ended. */
+  /** Its duration in ms, once it ended, from {@link SHOWN_FROM_MS}. */
   durationMs: number | null;
   /** Its progress, `done` of `total`, while it runs and the tool counts. */
   progress: { done: number; total: number } | null;
 }
+
+/**
+ * The shortest duration a row shows: the panel writes one decimal of a
+ * second, so a step under a tenth would read « 0,0 s ».
+ */
+export const SHOWN_FROM_MS = 100;
 
 /** At most this many rows: the latest ones, the earlier counted. */
 export const ROWS_SHOWN = 6;
@@ -40,8 +46,7 @@ export function activityRows(
 }
 
 function row(turn: TurnView, step: ToolStep, language: Lang | null | undefined): ActivityRow {
-  const durationMs =
-    step.startedAtMs !== null && step.endedAtMs !== null ? Math.max(0, step.endedAtMs - step.startedAtMs) : null;
+  const durationMs = step.durationMs !== null && step.durationMs >= SHOWN_FROM_MS ? step.durationMs : null;
   const progress =
     step.result === null && step.progress?.progress != null && step.progress.total != null
       ? { done: step.progress.progress, total: step.progress.total }

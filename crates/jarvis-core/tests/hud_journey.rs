@@ -58,8 +58,9 @@ fn names(events: &[EventEnvelope]) -> Vec<&'static str> {
 /// `events` as reproducible JSON, for the fixture: numbered from 1, a step
 /// of [`FIXTURE_STEP_MS`] apart, and the turn's id, which the tool calls'
 /// ids are built from (`agent/calls.rs`), replaced by `turn-1` wherever it
-/// appears. The latency measures run on the machine's clock: the fixture
-/// gives the turn a first token at 400 ms and an end at 1,800 ms instead.
+/// appears. The latency measures and the tool's run are timed on the
+/// machine's clock: the fixture gives the turn a first token at 400 ms and
+/// an end at 1,800 ms, and the tool a run of 1,200 ms, instead.
 fn reproducible(events: &[EventEnvelope], turn_id: &TurnId) -> String {
     let events: Vec<EventEnvelope> = events
         .iter()
@@ -77,6 +78,10 @@ fn reproducible(events: &[EventEnvelope], turn_id: &TurnId) -> String {
                         total_ms: 1_800,
                     },
                     error: error.clone(),
+                },
+                Event::ToolResult { result, .. } => Event::ToolResult {
+                    result: result.clone(),
+                    duration_ms: Some(1_200),
                 },
                 event => event.clone(),
             },

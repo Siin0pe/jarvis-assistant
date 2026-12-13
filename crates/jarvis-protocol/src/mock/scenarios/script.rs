@@ -25,9 +25,19 @@ impl Script {
         }
     }
 
-    pub(super) fn after(mut self, ms: u64, event: Event) -> Self {
+    /// Appends `event`, `ms` after the previous one. A result whose call
+    /// ran in the script lasts, as the core measures it, from its call to
+    /// its result.
+    pub(super) fn after(mut self, ms: u64, mut event: Event) -> Self {
         self.seq += 1;
         self.ts_ms += ms;
+        if let Event::ToolResult {
+            result,
+            duration_ms: duration_ms @ None,
+        } = &mut event
+        {
+            *duration_ms = self.started_ms(&result.call_id).map(|at| self.ts_ms - at);
+        }
         let turn_id = if outside_turn(&event) {
             None
         } else {
@@ -48,6 +58,17 @@ impl Script {
     pub(super) fn first_sound(self, ms: u64, after_ms: u32) -> Self {
         self.after(ms, Event::TurnFirstWord { after_ms })
             .after(0, Event::SpeechState { speaking: true })
+    }
+
+    /// When the call `id` started, if it ran in the script.
+    fn started_ms(&self, id: &ToolCallId) -> Option<u64> {
+        self.events
+            .iter()
+            .rev()
+            .find_map(|envelope| match &envelope.event {
+                Event::ToolCall { call } if &call.id == id => Some(envelope.ts_ms),
+                _ => None,
+            })
     }
 
     /// Following events belong to another turn.
@@ -126,5 +147,6 @@ pub(super) fn tool_result(id: &str, content: &str, outcome: ToolOutcome) -> Even
             outcome,
             undo: None,
         },
+        duration_ms: None,
     }
 }

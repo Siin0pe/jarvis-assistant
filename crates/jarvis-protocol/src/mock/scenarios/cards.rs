@@ -122,6 +122,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
                     outcome: ToolOutcome::Done,
                     undo: None,
                 },
+                duration_ms: None,
             },
         )
         .after(
@@ -196,6 +197,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
                     outcome: ToolOutcome::Done,
                     undo: None,
                 },
+                duration_ms: None,
             },
         )
         .after(700, Event::ToolPlan { plan })

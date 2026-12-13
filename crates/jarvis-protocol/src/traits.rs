@@ -6,6 +6,7 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::stream::BoxStream;
@@ -85,7 +86,7 @@ pub use crate::chat::TokenUsage;
 /// answer itself. Only the calls it allows are run and streamed as
 /// [`EngineEvent::ToolUse`]; a refused one is reported by
 /// [`EngineEvent::ToolRefused`], so the turn keeps it without showing it as
-/// started, and gets a refused [`EngineEvent::ToolResult`].
+/// started, and gets a refused [`EngineEvent::ToolResult`] with no duration.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
     /// New answer text (`text_delta`).
@@ -111,7 +112,13 @@ pub enum EngineEvent {
         total: Option<f64>,
     },
     /// A tool returned (`tool_result`).
-    ToolResult(ToolResult),
+    ToolResult {
+        /// The result.
+        result: ToolResult,
+        /// How long the tool ran, measured around the call; `None` for a
+        /// call that never ran.
+        duration: Option<Duration>,
+    },
     /// Last event of the stream (`done`).
     Done {
         /// How the turn ended.

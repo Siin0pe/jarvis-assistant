@@ -6,13 +6,13 @@
 
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
     EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TokenUsage,
-    ToolCall, TurnId, TurnStatus, VoiceLink,
+    ToolCall, ToolResult, TurnId, TurnStatus, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -198,11 +198,8 @@ impl Relay {
                     progress,
                     total,
                 }),
-                EngineEvent::ToolResult(result) => {
-                    log.shared
-                        .lock()
-                        .record_result(&log.turn_id, result.clone());
-                    log.publish(Event::ToolResult { result });
+                EngineEvent::ToolResult { result, duration } => {
+                    self.on_tool_result(result, duration);
                 }
                 EngineEvent::Done {
                     status,
@@ -247,6 +244,18 @@ impl Relay {
         if let Some(Ok(view)) = view {
             log.publish(Event::UiShow { view });
         }
+    }
+
+    /// Records a call's result and publishes it with how long the tool ran.
+    fn on_tool_result(&self, result: ToolResult, duration: Option<Duration>) {
+        let log = &self.log;
+        log.shared
+            .lock()
+            .record_result(&log.turn_id, result.clone());
+        log.publish(Event::ToolResult {
+            result,
+            duration_ms: duration.map(clock::millis),
+        });
     }
 
     /// Waits for the engine's next event, a plan on the bus or the next

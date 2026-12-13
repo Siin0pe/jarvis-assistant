@@ -8,6 +8,7 @@ use jarvis_protocol::{
     Thinking, TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
 };
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
@@ -317,20 +318,25 @@ async fn run_plan(
 
     let mut images = Vec::new();
     for (model_id, call) in calls {
-        let result = match reviewed.iter().find(|review| review.call.id == call.id) {
+        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
             Some(Reviewed {
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
+                // Timed here, where the tool runs: the events reach the bus
+                // when the orchestrator reads them, a call and its result
+                // possibly together.
+                let started = Instant::now();
                 let result = execute(parts, turn_id, allowed, cancel).await?;
+                let duration = started.elapsed();
                 // Read by the model from here on, whatever it says.
                 if parts.gate.untrusted_output(allowed)
                     && !untrusted_sources.contains(&allowed.tool)
                 {
                     untrusted_sources.push(allowed.tool.clone());
                 }
-                result
+                (result, Some(duration))
             }
             Some(Reviewed {
                 call: refused,
@@ -340,13 +346,13 @@ async fn run_plan(
                 // refused; it never started, so no `tool_use` goes out. The
                 // reviewed call carries the summary the gate filled.
                 emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
-                refused_result(&call.id, reason)
+                (refused_result(&call.id, reason), None)
             }
             // Never run a call the gate did not see, and let the turn show
             // why.
             None => {
                 emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
-                refused_result(&call.id, "the call was not reviewed")
+                (refused_result(&call.id, "the call was not reviewed"), None)
             }
         };
         let text = result_text(&result);
@@ -358,7 +364,7 @@ async fn run_plan(
                 .cloned(),
         );
         // The result moves into its event: only its images were copied.
-        emit(events, cancel, EngineEvent::ToolResult(result)).await?;
+        emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
         messages.push(ChatMessage::Tool {
             call_id: model_id,
             text,

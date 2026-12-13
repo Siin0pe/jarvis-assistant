@@ -65,7 +65,7 @@
       const call = { id: `${turnId}.1`, pluginId: REMINDERS, tool: command.tool, arguments: args, decision: null, summary: null };
       emit(turnId, { type: "tool.call", call });
       const result = { callId: call.id, content: [{ type: "text", text }], outcome: "done", undo: null };
-      emit(turnId, { type: "tool.result", result });
+      emit(turnId, { type: "tool.result", result, durationMs: null });
       emit(turnId, { type: "turn.ended", status: "done", latency: {}, error: null });
     });
     return { status: "turn_started", turnId } as Awaited<ReturnType<Send>>;

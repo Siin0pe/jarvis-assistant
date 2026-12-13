@@ -131,7 +131,7 @@ fn sourced_result() -> Event {
         ),
     ];
     let mut event = tool_result("call-a1", "Build 412 : 2 tests en échec.", Done);
-    if let Event::ToolResult { result } = &mut event {
+    if let Event::ToolResult { result, .. } = &mut event {
         result
             .content
             .extend(pages.map(|(uri, title)| ToolContent::ResourceLink {

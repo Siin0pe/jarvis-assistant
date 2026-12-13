@@ -128,7 +128,7 @@ async fn a_plugin_enabled_from_the_hud_runs_the_models_call_and_stays_enabled() 
         "{outcome:?}"
     );
     let content = until(&mut events, |event| match event {
-        Event::ToolResult { result } => Some(result.content.clone()),
+        Event::ToolResult { result, .. } => Some(result.content.clone()),
         _ => None,
     })
     .await;

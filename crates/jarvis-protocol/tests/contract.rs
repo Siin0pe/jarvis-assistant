@@ -91,6 +91,7 @@ fn events_use_spec_names() {
                         label: "Restaurer a.txt".into(),
                     }),
                 },
+                duration_ms: Some(1_200),
             },
             "tool.result",
         ),

@@ -99,9 +99,8 @@ function stepsOf(turn: Turn): ToolStep[] {
     call,
     progress: null,
     result: turn.toolResults.find((r) => r.callId === call.id) ?? null,
-    // The history keeps neither when a call ran nor a card's answer: unknown
-    // times, and a call shows as its result says.
-    startedAtMs: null,
-    endedAtMs: null,
+    // The history keeps neither how long a call ran nor a card's answer: no
+    // duration, and a call shows as its result says.
+    durationMs: null,
   }));
 }

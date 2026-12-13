@@ -50,7 +50,7 @@ async fn a_run_tool_is_reviewed_and_run_without_the_model() {
     let result = events
         .iter()
         .find_map(|event| match event {
-            EngineEvent::ToolResult(result) => Some(result),
+            EngineEvent::ToolResult { result, .. } => Some(result),
             _ => None,
         })
         .expect("a result");

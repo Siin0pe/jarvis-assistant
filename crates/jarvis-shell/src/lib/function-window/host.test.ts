@@ -95,7 +95,7 @@ describe("EventFilter", () => {
     expect(filter.admits(envelope({ type: "tool.call", call: call("c1", "jarvis.reminders") }))).toBe(true);
     expect(filter.admits(envelope({ type: "tool.call", call: call("c2", "jarvis.files") }))).toBe(false);
     const result = (callId: string) =>
-      envelope({ type: "tool.result", result: { callId, content: [], outcome: "done", undo: null } });
+      envelope({ type: "tool.result", result: { callId, content: [], outcome: "done", undo: null }, durationMs: null });
     expect(filter.admits(result("c1"))).toBe(true);
     expect(filter.admits(result("c2"))).toBe(false);
   });

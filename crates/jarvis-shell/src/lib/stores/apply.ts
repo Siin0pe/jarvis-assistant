@@ -196,7 +196,6 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
       step.call = event.call;
       step.label = event.call.label;
-      step.startedAtMs = at;
       return;
     }
     case "tool.progress": {
@@ -209,7 +208,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       const step = turn.steps.find((s) => s.id === event.result.callId);
       if (step) {
         step.result = event.result;
-        step.endedAtMs = at;
+        step.durationMs = event.durationMs;
       }
       return;
     }
@@ -252,7 +251,7 @@ const WORK: ReadonlySet<TurnEvent["type"]> = new Set([
 function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
   let step = turn.steps.find((s) => s.id === id);
   if (!step) {
-    step = { id, summary, call: null, progress: null, result: null, startedAtMs: null, endedAtMs: null };
+    step = { id, summary, call: null, progress: null, result: null, durationMs: null };
     turn.steps.push(step);
   }
   return step;
