@@ -115,32 +115,22 @@ impl<R: Runtime> Shown for NativeShown<R> {
     }
 }
 
-/// Puts Jarvis's icon in the notification area, in `lang`, its commands
-/// going to `jarvis`'s orchestrator. Call it in `setup`, on the main
-/// thread.
-///
-/// # Errors
-///
-/// When the system has no notification area Tauri can use, or the menu
-/// cannot be built.
-pub(crate) fn install<R: Runtime>(
-    app: &AppHandle<R>,
-    jarvis: &Arc<Jarvis>,
-    lang: Lang,
-) -> anyhow::Result<()> {
-    // Subscribed before the first state is read: no change falls between.
-    let events = jarvis.bus().subscribe();
-    let listen = jarvis.orchestrator().listen_state();
-    let waits = update_waits(jarvis.status().update.as_ref());
-    let sink: CommandSink = to_core(Arc::clone(jarvis.orchestrator()), "tray");
-    let exit = app.clone();
-    let actions = Arc::new(Actions::new(
-        lang,
-        listen,
-        sink,
-        Box::new(move || exit.exit(0)),
-    ));
+/// The native menu, built in `lang` while Jarvis is `listen`, with
+/// « Redémarrer et installer » first when an update `waits`.
+struct Built<R: Runtime> {
+    menu: Menu<R>,
+    listen: MenuItem<R>,
+    install: MenuItem<R>,
+    install_shown: Arc<AtomicBool>,
+}
 
+/// Builds the tray's menu.
+fn build_menu<R: Runtime>(
+    app: &AppHandle<R>,
+    lang: Lang,
+    listen: ListenState,
+    waits: bool,
+) -> anyhow::Result<Built<R>> {
     let item = |item: Item| {
         MenuItem::with_id(
             app,
@@ -169,6 +159,46 @@ pub(crate) fn install<R: Runtime>(
         }
     }
     let listen_item = listen_item.ok_or_else(|| anyhow::anyhow!("no listening item"))?;
+    Ok(Built {
+        menu: tray_menu,
+        listen: listen_item,
+        install: install_item,
+        install_shown,
+    })
+}
+
+/// Puts Jarvis's icon in the notification area, in `lang`, its commands
+/// going to `jarvis`'s orchestrator. Call it in `setup`, on the main
+/// thread.
+///
+/// # Errors
+///
+/// When the system has no notification area Tauri can use, or the menu
+/// cannot be built.
+pub(crate) fn install<R: Runtime>(
+    app: &AppHandle<R>,
+    jarvis: &Arc<Jarvis>,
+    lang: Lang,
+) -> anyhow::Result<()> {
+    // Subscribed before the first state is read: no change falls between.
+    let events = jarvis.bus().subscribe();
+    let listen = jarvis.orchestrator().listen_state();
+    let waits = update_waits(jarvis.status().update.as_ref());
+    let sink: CommandSink = to_core(Arc::clone(jarvis.orchestrator()), "tray");
+    let exit = app.clone();
+    let actions = Arc::new(Actions::new(
+        lang,
+        listen,
+        sink,
+        Box::new(move || exit.exit(0)),
+    ));
+
+    let Built {
+        menu: tray_menu,
+        listen: listen_item,
+        install: install_item,
+        install_shown,
+    } = build_menu(app, lang, listen, waits)?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&tray_menu)
