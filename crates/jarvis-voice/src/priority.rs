@@ -5,7 +5,8 @@
 //! without administrator rights ([ADR-0035]):
 //!
 //! - Windows: `THREAD_PRIORITY_ABOVE_NORMAL`, one step above the other
-//!   threads of its priority class.
+//!   threads of its priority class, and the whole process at the high
+//!   quality of service, whatever window has the focus.
 //! - Linux: nice [`VOICE_NICE`], set by the thread itself with
 //!   `CAP_SYS_NICE`, else asked of rtkit over D-Bus, else the lowest the
 //!   process's `RLIMIT_NICE` allows (often none: the thread then stays at
