@@ -9,6 +9,9 @@
   // keys as keys and names the action beside them, in a chamfered frame
   // lined with the accent, as the cards. It fades in and out, still under
   // `prefers-reduced-motion`.
+  // While a downloaded update waits, the gear carries a small square in the
+  // accent, the still mark of `StatusBadge`, and its name says so; the page
+  // decides where the gear leads.
   // The gear is the `settings` path of Feather Icons (MIT, © Cole Bemis).
   import { texts } from "../../texts";
   import Kbd from "../../ui/Kbd.svelte";
@@ -18,12 +21,17 @@
     onsettings,
     onhistory,
     hints = [],
+    updateReady = false,
   }: {
     onsettings: () => void;
     onhistory: () => void;
     /** The keys that work, as the help lists them; no help without one. */
     hints?: readonly KeyHint[];
+    /** Whether a downloaded update waits for a restart. */
+    updateReady?: boolean;
   } = $props();
+
+  const settingsLabel = $derived(updateReady ? texts.nav.settingsUpdate : texts.nav.settings);
 
   let helpOpen = $state(false);
   const helpId = $props.id();
@@ -44,14 +52,15 @@
 </script>
 
 <div class="corner" {onfocusout}>
-  <button type="button" class="action" aria-label={texts.nav.settings} onclick={onsettings}>
+  <button type="button" class="action" aria-label={settingsLabel} onclick={onsettings}>
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="3.1"></circle>
       <path
         d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
       ></path>
     </svg>
-    <span class="tooltip" aria-hidden="true">{texts.nav.settings}</span>
+    {#if updateReady}<span class="mark" aria-hidden="true"></span>{/if}
+    <span class="tooltip" aria-hidden="true">{settingsLabel}</span>
   </button>
   <button type="button" class="action" aria-label={texts.nav.history} onclick={onhistory}>
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -129,6 +138,16 @@
   /* The ring is a box on the 44 px target, not on the 20 px drawing. */
   .action:focus-visible {
     outline-offset: calc(-1 * var(--focus-offset));
+  }
+
+  /* `StatusBadge`'s still square, by the gear's top right. */
+  .mark {
+    position: absolute;
+    top: var(--space-10);
+    right: var(--space-10);
+    width: var(--space-6);
+    height: var(--space-6);
+    background: var(--color-accent);
   }
 
   svg {

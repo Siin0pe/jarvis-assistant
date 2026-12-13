@@ -6,7 +6,8 @@
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. The core's notices
-  // pile up at the top right, with their buttons.
+  // pile up at the top right, with their buttons, and a downloaded update's
+  // with them; while it waits, the gear leads to « Mises à jour ».
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -22,6 +23,7 @@
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionChips, loadPlugins, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
+  import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
@@ -133,6 +135,7 @@
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
+  const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
 </script>
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
@@ -147,9 +150,10 @@
     {lang}
     model={hud?.model ?? null}
     {wallClock}
-    onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
+    onsettings={() => nav.open({ name: "settings", section: updateReady ? "updates" : DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
     {hints}
+    {updateReady}
   />
 
   {#if children !== undefined}
@@ -177,7 +181,7 @@
 
   {#if store !== null}
     <div class="notices">
-      <NoticeStack notices={store.state.notices} {send} actions />
+      <NoticeStack notices={store.state.notices} {send} actions update={store.state.update} />
     </div>
   {/if}
 

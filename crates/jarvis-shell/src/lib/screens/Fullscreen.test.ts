@@ -86,6 +86,39 @@ describe("the full screen's corner actions", () => {
   });
 });
 
+describe("a downloaded update", () => {
+  /** The full screen on a store whose update is `ready`, version 0.2.0. */
+  function waiting(): { nav: Navigator; root: HTMLElement } {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({
+      ...snapshot,
+      status: { ...snapshot.status, update: { phase: "ready", version: "0.2.0", notes: "", sizeBytes: null } },
+    });
+    const nav = navigator();
+    const root = render(Fullscreen, { nav, store, send: async () => noPlugins() });
+    return { nav, root };
+  }
+
+  it("marks the gear, which opens « Mises à jour »", () => {
+    const { nav, root } = waiting();
+    const gear = find(root, 'button[aria-label="Réglages · mise à jour prête"]');
+    expect(gear.querySelector(".mark")).not.toBeNull();
+    gear.click();
+    expect(nav.screen).toEqual({ name: "settings", section: "updates" });
+  });
+
+  it("shows its notice by the core's", () => {
+    const { root } = waiting();
+    expect(find(root, ".notice.update .text").textContent).toBe("Version 0.2.0 prête");
+  });
+
+  it("leaves the gear plain and its page the default one while none waits", () => {
+    const { root } = fullscreen();
+    expect(root.querySelector(".mark")).toBeNull();
+  });
+});
+
 describe("a fresh start", () => {
   it("reads the recorded settings and shortcuts from the first snapshot", () => {
     const store = new HudStore({ now: () => 0 });

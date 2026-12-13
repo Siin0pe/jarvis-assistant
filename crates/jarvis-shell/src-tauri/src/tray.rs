@@ -1,7 +1,8 @@
 //! Jarvis's icon in the notification area, built with Tauri's
 //! tray (`tray-icon` feature): a left click opens the main window, the
 //! right click's menu opens it, reduces Jarvis to the orb, pauses or
-//! resumes listening, opens the settings, or quits.
+//! resumes listening, opens the settings, or quits; while a downloaded
+//! update waits, its first item restarts on it.
 //!
 //! The shell decides nothing here: an item is a protocol command for the
 //! core ([`menu::choose`]), queued in order in a bounded queue like the
@@ -19,6 +20,7 @@ mod follow;
 mod menu;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jarvis_protocol::{Lang, ListenState};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -28,8 +30,8 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::Jarvis;
 use crate::shortcuts::{CommandSink, to_core};
-use follow::{Actions, Shown, follow};
-use menu::Item;
+use follow::{Actions, Seen, Shown, follow};
+use menu::{Item, update_waits};
 
 /// The tray icon's id.
 const TRAY_ID: &str = "jarvis";
@@ -42,11 +44,38 @@ pub(crate) struct Tray<R: Runtime> {
 }
 
 /// The listening item and the icon, whose words follow the listening
-/// state.
+/// state, and « Redémarrer et installer », in the menu while an update
+/// waits.
 struct NativeShown<R: Runtime> {
     app: AppHandle<R>,
     listen: MenuItem<R>,
     icon: TrayIcon<R>,
+    menu: Menu<R>,
+    install: MenuItem<R>,
+    /// Whether `install` is in `menu`; changed on the main thread only.
+    install_shown: Arc<AtomicBool>,
+}
+
+/// Puts `install` first in `menu` while `waits`, takes it out otherwise.
+/// On the main thread, where the native menu lives.
+fn place_install<R: Runtime>(
+    menu: &Menu<R>,
+    install: &MenuItem<R>,
+    shown: &AtomicBool,
+    waits: bool,
+) {
+    if shown.load(Ordering::Relaxed) == waits {
+        return;
+    }
+    let placed = if waits {
+        menu.insert(install, 0)
+    } else {
+        menu.remove(install)
+    };
+    match placed {
+        Ok(()) => shown.store(waits, Ordering::Relaxed),
+        Err(err) => tracing::warn!(error = %err, "the tray menu's install item could not change"),
+    }
 }
 
 impl<R: Runtime> Shown for NativeShown<R> {
@@ -72,6 +101,18 @@ impl<R: Runtime> Shown for NativeShown<R> {
             tracing::debug!(error = %err, "the tray menu cannot follow: the application ends");
         }
     }
+
+    fn show_update(&self, waits: bool) {
+        let menu = self.menu.clone();
+        let install = self.install.clone();
+        let shown = Arc::clone(&self.install_shown);
+        let changed = self
+            .app
+            .run_on_main_thread(move || place_install(&menu, &install, &shown, waits));
+        if let Err(err) = changed {
+            tracing::debug!(error = %err, "the tray menu cannot follow: the application ends");
+        }
+    }
 }
 
 /// Puts Jarvis's icon in the notification area, in `lang`, its commands
@@ -90,6 +131,7 @@ pub(crate) fn install<R: Runtime>(
     // Subscribed before the first state is read: no change falls between.
     let events = jarvis.bus().subscribe();
     let listen = jarvis.orchestrator().listen_state();
+    let waits = update_waits(jarvis.status().update.as_ref());
     let sink: CommandSink = to_core(Arc::clone(jarvis.orchestrator()), "tray");
     let exit = app.clone();
     let actions = Arc::new(Actions::new(
@@ -109,8 +151,14 @@ pub(crate) fn install<R: Runtime>(
         )
     };
     let tray_menu = Menu::new(app)?;
+    let install_item = item(Item::Install)?;
+    let install_shown = Arc::new(AtomicBool::new(false));
+    place_install(&tray_menu, &install_item, &install_shown, waits);
     let mut listen_item = None;
     for each in Item::ALL {
+        if each.while_update_waits() {
+            continue;
+        }
         if each == Item::Quit {
             tray_menu.append(&PredefinedMenuItem::separator(app)?)?;
         }
@@ -167,9 +215,20 @@ pub(crate) fn install<R: Runtime>(
         app: app.clone(),
         listen: listen_item,
         icon: icon.clone(),
+        menu: tray_menu,
+        install: install_item,
+        install_shown,
     });
-    let orchestrator = Arc::clone(jarvis.orchestrator());
-    let following = follow(events, move || orchestrator.listen_state(), actions, shown);
+    let status = Arc::clone(jarvis);
+    let following = follow(
+        events,
+        move || Seen {
+            listen: status.orchestrator().listen_state(),
+            update_waits: update_waits(status.status().update.as_ref()),
+        },
+        actions,
+        shown,
+    );
     let stopped = cancel.clone();
     tauri::async_runtime::spawn(async move {
         tokio::select! {

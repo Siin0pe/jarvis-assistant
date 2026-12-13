@@ -50,6 +50,8 @@ export const chrome = {
     /** The way back to the full screen, from every other screen. */
     back: "Revenir à Jarvis",
     settings: "Réglages",
+    /** The gear while a downloaded update waits: it opens « Mises à jour ». */
+    settingsUpdate: "Réglages · mise à jour prête",
     history: "Historique",
     /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",

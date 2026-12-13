@@ -4,30 +4,73 @@
   // line, a count of the older ones. A notice leaves when the core closes it
   // (`notice.closed`); « Fermer » only asks the core (`notice.dismiss`). A
   // plugin's buttons run its tool (`tool.run`) where `actions` allows it:
-  // the full screen, not the orb (`hud_windows.rs`, `may_send`). The live
-  // region reads each new notice aloud; nothing here takes the focus.
+  // the full screen, not the orb (`hud_windows.rs`, `may_send`). There too,
+  // a downloaded update has its notice, newest, with « Redémarrer et
+  // installer » (`update.install`); closed, it stays closed for that version
+  // (`update.ts`). The live region reads each new notice aloud; nothing here
+  // takes the focus.
+  import { untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { Notice } from "../protocol/Notice";
   import type { NoticeLevel } from "../protocol/NoticeLevel";
   import type { NoticeAction } from "../protocol/NoticeAction";
+  import type { UpdateState } from "../protocol/UpdateState";
+  import { commandRefusal } from "../settings/updates";
   import Button from "../ui/Button.svelte";
   import { texts } from "../texts";
   import { stackOf } from "./stack";
+  import { noticeVersion, storedClosedVersion, type ClosedVersion } from "./update";
 
   let {
     notices,
     send,
     actions = false,
+    update = null,
+    closedUpdate = storedClosedVersion,
   }: {
     /** The open notices, oldest first, as the store keeps them. */
     notices: readonly Notice[];
     /** Sends `notice.dismiss` and the buttons' `tool.run`; without it, no button. */
     send?: Send;
-    /** Whether a plugin's buttons are shown. */
+    /** Whether a plugin's buttons, and the update's notice, are shown. */
     actions?: boolean;
+    /** The core's last `update.state`; `null` before one. */
+    update?: UpdateState | null;
+    /** Where the version whose update notice was closed is kept. */
+    closedUpdate?: ClosedVersion;
   } = $props();
+
+  /** The version whose notice the user closed, read once at the start. */
+  let closed: string | null = $state(untrack(() => closedUpdate).read());
+  const updateVersion = $derived(actions && send !== undefined ? noticeVersion(update, closed) : null);
+  /** Whether `update.install` waits for the core's answer. */
+  let installing = $state(false);
+  /** Why the core did not install, or did not answer. */
+  let installRefused: string | null = $state(null);
+
+  function closeUpdate(version: string): void {
+    closedUpdate.write(version);
+    closed = version;
+    installRefused = null;
+  }
+
+  /** Asks the core to restart on the update: once at a time. */
+  async function install(): Promise<void> {
+    if (send === undefined || installing) return;
+    installing = true;
+    installRefused = null;
+    try {
+      const outcome = await send({ type: "update.install" });
+      if (outcome.status === "rejected") installRefused = commandRefusal(outcome.error);
+    } catch (e: unknown) {
+      console.error("update.install did not reach the core", e);
+      installRefused = texts.updates.refused.unreachable;
+    } finally {
+      installing = false;
+    }
+  }
 
   const stack = $derived(stackOf(notices));
 
@@ -91,6 +134,32 @@
   {#each stack.open as notice (notice.id)}
     {@render item(notice, false)}
   {/each}
+  {#if updateVersion !== null}
+    {@const version = updateVersion}
+    {@const title = texts.updates.readyTitle(version)}
+    <article class="notice update">
+      <p class="text">{title}</p>
+      <div class="actions">
+        <Button size="compact" aria-disabled={installing} onclick={() => void install()}>
+          {installing ? texts.updates.installing : texts.updates.install}
+        </Button>
+      </div>
+      {#if installRefused !== null}
+        <p class="refused">{installRefused}</p>
+      {/if}
+      <button
+        type="button"
+        class="dismiss"
+        aria-disabled={installing}
+        aria-label="{texts.notices.dismiss} : {title}"
+        onclick={() => {
+          if (!installing) closeUpdate(version);
+        }}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </article>
+  {/if}
 </section>
 
 {#snippet item(notice: Notice, folded: boolean)}

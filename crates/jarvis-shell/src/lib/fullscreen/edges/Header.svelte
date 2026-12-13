@@ -23,6 +23,7 @@
     onsettings,
     onhistory,
     hints = [],
+    updateReady = false,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -36,6 +37,8 @@
     onhistory: () => void;
     /** The keys that work, listed by the corner's help. */
     hints?: readonly KeyHint[];
+    /** Whether a downloaded update waits: the gear carries its mark. */
+    updateReady?: boolean;
   } = $props();
 
   let now = $state(0);
@@ -68,7 +71,7 @@
 <header>
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} /></div>
+    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} {updateReady} /></div>
   </div>
   <div class="end">
     <time class="clock" datetime={clock.datetime}>
