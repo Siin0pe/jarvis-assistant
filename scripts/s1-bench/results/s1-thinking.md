@@ -2,7 +2,7 @@
 
 ## 1. Tool calls
 - « Cherche mes fichiers qui parlent de facture. » → files.search({"query":"facture"}); finish_reason tool_calls; 6 tool_call deltas; first token 1993 ms; text «  »
-- « Rappelle-moi demain à 9 heures d'appeler le garage. » → reminders.create({"text":"Appeler le garage","at":"2026-12-13T09:00:00+01:00"}); finish_reason tool_calls; 35 tool_call deltas; first token 3578 ms; text « Je t'ai bien rappelé pour demain à 9 heures d'appeler le garage.
+- « Rappelle-moi demain à 9 heures d'appeler le garage. » → reminders.create({"text":"Appeler le garage","at":"2026-12-13T09:00:00+00:00"}); finish_reason tool_calls; 35 tool_call deltas; first token 3578 ms; text « Je t'ai bien rappelé pour demain à 9 heures d'appeler le garage.
 
 Je vais maintenant créer ce rappel pour toi. »
 - « Ouvre les réglages de l'écoute. » → ui.show({"view":"settings","page":"listening"}); finish_reason tool_calls; 8 tool_call deltas; first token 1192 ms; text «  »

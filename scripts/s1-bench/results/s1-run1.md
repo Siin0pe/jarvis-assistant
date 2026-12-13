@@ -2,7 +2,7 @@
 
 ## 1. Tool calls
 - « Cherche mes fichiers qui parlent de facture. » → no call; finish_reason stop; 0 tool_call deltas; first token 629 ms; text « Je cherche les fichiers qui parlent de facture sur ton ordinateur. »
-- « Rappelle-moi demain à 9 heures d'appeler le garage. » → reminders.create({"text":"Appeler le garage","at":"2026-12-13T09:00:00+01:00"}); finish_reason tool_calls; 35 tool_call deltas; first token 162 ms; text « C'est noté, je te rappellerai demain à 9 heures d'appeler le garage. Je vais créer ce rappel maintenant. »
+- « Rappelle-moi demain à 9 heures d'appeler le garage. » → reminders.create({"text":"Appeler le garage","at":"2026-12-13T09:00:00+00:00"}); finish_reason tool_calls; 35 tool_call deltas; first token 162 ms; text « C'est noté, je te rappellerai demain à 9 heures d'appeler le garage. Je vais créer ce rappel maintenant. »
 - « Ouvre les réglages de l'écoute. » → no call; finish_reason stop; 0 tool_call deltas; first token 160 ms; text « J'ouvre les réglages de l'écoute pour toi. »
 
 ## 3. Prompt size

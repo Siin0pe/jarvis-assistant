@@ -22,7 +22,7 @@ Never announce what you are about to do ("je vais regarder…", "let me check"):
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
 When the user states a lasting preference (how they want to be called, how long the answers should be), call memory.remember to keep it; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
-It is now 2026-12-12 19:30 (UTC+01:00) in the user's time zone, Europe/Paris.
+It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
