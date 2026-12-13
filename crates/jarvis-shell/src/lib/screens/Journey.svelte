@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The first-launch journey's frame (ADR-0072): the rail of the
-  // steps the core sends, the current step's title and what it settles,
-  // « Précédent », « Suivant » and « Terminer », and the discreet line of the
-  // language model's download during the steps that follow the choice. It
-  // decides no rule: it sends `onboarding.go`, `profile.select` for the
-  // model the step holds when the model step is left (the card's proposal
+  // The first-launch journey's frame (ADR-0072): the app's logo and name above
+  // the rail of the steps the core sends, the current step's title and what it
+  // settles, « Précédent », « Suivant » and « Terminer », and the discreet
+  // line of the language model's download during the steps that follow the
+  // choice. It decides no rule: it sends `onboarding.go`, `profile.select` for
+  // the model the step holds when the model step is left (the card's proposal
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
   // (ADR-0005). Each step's own controls live in its file: the welcome and
@@ -26,6 +26,7 @@
   import { stillMotion } from "../still";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import logo from "../../../src-tauri/icons/icon.svg";
   import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
   import Machine from "./journey/Machine.svelte";
   import Welcome from "./journey/Welcome.svelte";
@@ -196,6 +197,10 @@
 
 <main class="journey">
   <aside class="rail">
+    <p class="brand">
+      <img class="logo" src={logo} alt="" width="32" height="32" />{texts.brand.name}
+    </p>
+
     <nav aria-label={texts.journey.rail}>
       <ol class="steps">
         {#each journey.steps as step, index (step)}
@@ -312,8 +317,9 @@
 
 <style>
   /* One content plane: the window itself, split by a rail and a rule, with
-     no card and no decoration. Four text sizes: the title, the lead, the
-     steps and buttons, the download's caption. */
+     no card and no decoration beyond the app's logo. Four text sizes: the
+     title, the lead and the app's name, the steps and buttons, the
+     download's caption. */
   .journey {
     height: 100%;
     display: grid;
@@ -328,9 +334,25 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-40);
-    padding: var(--space-64) var(--space-40);
+    padding: var(--space-32) var(--space-40) var(--space-64);
     box-sizing: border-box;
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    margin: 0;
+    font-size: var(--text-lead);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-list);
+    color: var(--color-text);
+  }
+
+  .logo {
+    flex: none;
+    display: block;
   }
 
   .steps {
