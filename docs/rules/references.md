@@ -1,7 +1,6 @@
 # Official references
 
-The sources the code follows. When unsure how to write something, look it up there. Part of the rules of [AGENTS.md](../../AGENTS.md): every rule here was violated by generated code once, and a new one is added in the same change that fixes the mistake ([how](README.md#adding-a-rule)).
-Code follows these sources. When unsure how to write something, look it up there, not in memory or in a blog.
+The sources the code follows. When unsure how to write something, look it up there, not in memory or in a blog. Part of the rules of [AGENTS.md](../../AGENTS.md).
 
 | Topic | Reference |
 |---|---|
