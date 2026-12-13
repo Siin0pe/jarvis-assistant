@@ -29,7 +29,7 @@ MODELS = Path(os.environ.get("JARVIS_BENCH_MODELS", "~/.local/share/jarvis-bench
 
 BUDGET_BYTES = int(os.environ.get("JARVIS_WAKEWORD_BUDGET_BYTES", "2000000000"))
 """The data folder may hold 2 GB at most (decided for JAR-89: the disk is shared and nearly full).
-The human's tower, which has room, raises it (`tower.py`, JAR-124)."""
+The tower, which has room, raises it (`tower.py`, JAR-124)."""
 
 TOWER_BUDGET_BYTES = 200_000_000_000
 """The tower's data budget (`tower.py`, `wakeword.py build` and `negatives`): MUSAN's archive alone is

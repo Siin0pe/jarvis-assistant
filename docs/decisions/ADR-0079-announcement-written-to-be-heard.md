@@ -4,7 +4,6 @@
 - Date: 2026-12-12
 - Ticket: JAR-335
 - Amends: [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md) point 1 (the announcement was built from the card's summaries) and [ADR-0059](ADR-0059-stop-keys-and-readable-setting-card.md) point 2 (the announcement gave the value before)
-- Decided by the human, 2026-12-12
 
 ## Context
 

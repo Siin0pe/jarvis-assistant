@@ -49,10 +49,9 @@ pub struct EventBus {
 }
 
 /// Events kept for a subscriber that has not read them yet: 1,024, the
-/// default of NATS's .NET client for a subscription's bounded channel
-/// (decided by the user, 2026-12-05). At about 30 events a second while the
-/// model answers, a subscriber falls that far behind only after more than
-/// 30 s without reading.
+/// default of NATS's .NET client for a subscription's bounded channel. At
+/// about 30 events a second while the model answers, a subscriber falls that
+/// far behind only after more than 30 s without reading.
 pub const EVENTS_KEPT: usize = 1024;
 
 // `broadcast` rounds its capacity up to a power of two: any other value

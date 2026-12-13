@@ -37,8 +37,8 @@ impl WakeStage {
     #[must_use]
     pub fn margin(self) -> f64 {
         match self {
-            // 0.98: recall 0.58 on the human's held-out takes, no false wake
-            // in 0.16 h of room (proposed by JAR-90).
+            // 0.98: recall 0.58 on held-out takes of one speaker, no false
+            // wake in 0.16 h of room (proposed by JAR-90).
             Self::Model => 0.02,
             // 0.995: recall 0.81, no close word, 0.39 false wakes per hour of
             // held-out real speech (essai2's chosen threshold).

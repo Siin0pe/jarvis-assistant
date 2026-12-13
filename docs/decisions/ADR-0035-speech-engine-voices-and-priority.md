@@ -7,11 +7,11 @@
 
 ## Context
 
-JAR-99 builds the engine behind `jarvis-voice`'s `TtsEngine` port. The ticket asks for a catalog of voices per language, the choice from `CoreSettings.voices` changed without a restart, and a voice warmed up at start. ADR-0032 chose the French voice and left the English one to the human: the engine must not name an English voice in code, and a language without a voice must not be spoken by another language's voice. ADR-0032 also asks that the synthesis and playback threads run above other programs: under `stress-ng --cpu 4` at the same priority, Coqui's first sound was 377 ms; with the load niced to 10, 145 ms.
+JAR-99 builds the engine behind `jarvis-voice`'s `TtsEngine` port. The ticket asks for a catalog of voices per language, the choice from `CoreSettings.voices` changed without a restart, and a voice warmed up at start. ADR-0032 chose the French voice and left the English one open: the engine must not name an English voice in code, and a language without a voice must not be spoken by another language's voice. ADR-0032 also asks that the synthesis and playback threads run above other programs: under `stress-ng --cpu 4` at the same priority, Coqui's first sound was 377 ms; with the load niced to 10, 145 ms.
 
 ## Decision
 
-1. **The catalog is `models.lock`.** A model Jarvis speaks with has a `[models.voice]` table: `lang`, `engine` (`vits`, the only sherpa-onnx engine Jarvis runs without a GPL phonemizer) and `speaker`. `jarvis-models` reads it (unknown language, engine or field refused); `jarvis-voice`'s `VoiceCatalog::from_manifest` lists those models with their folder `<models>/<id>/`. Only `vits-coqui-fr-css10` has one today: English has no voice until the human decides. Adding a voice is a manifest entry, not code.
+1. **The catalog is `models.lock`.** A model Jarvis speaks with has a `[models.voice]` table: `lang`, `engine` (`vits`, the only sherpa-onnx engine Jarvis runs without a GPL phonemizer) and `speaker`. `jarvis-models` reads it (unknown language, engine or field refused); `jarvis-voice`'s `VoiceCatalog::from_manifest` lists those models with their folder `<models>/<id>/`. Only `vits-coqui-fr-css10` has one today: English has no voice until one is chosen. Adding a voice is a manifest entry, not code.
 2. **One voice per language, never a fallback across languages.** The voice of a language is the one `CoreSettings.voices` names, else the language's first voice in the manifest. A choice that names no voice (`UnknownVoice`) or a voice of another language (`WrongLanguage`) is refused. A language with no voice in the catalog gets `TtsError::NoVoice` at synthesis.
 3. **A voice change does not stop speech.** `Voices` (the engine given to the `Speaker`) reads the voices in use from an `arc_swap::ArcSwap` snapshot; its `VoiceSwitch` checks the choices first, loads and warms up only the voices not already in use, then swaps. A refused choice or a voice that fails to load changes nothing. Two switches at once apply one after the other (a mutex held from the check to the swap; nothing waits on it but another switch). The switch keeps the voices it replaced until the next one, so a model (about 67 MB with its runtime) is freed on a switch's thread, not on the synthesis thread between two sentences (EF-04).
 4. **At start, each language loads on its own**: a choice that names an unknown voice is refused, but a voice that fails to load or warm up (a model not downloaded yet, before the first-run download of JAR-37) leaves only its language without a voice, listed in `StartedVoices::unavailable`; the other languages speak.
@@ -35,7 +35,7 @@ JAR-99 builds the engine behind `jarvis-voice`'s `TtsEngine` port. The ticket as
 
 - `CoreSettings.voices` holds model ids of `models.lock`; its doc no longer names Piper.
 - The shell wires `Voices` and `VoiceSwitch` in the voice link (JAR-15, JAR-16): `Voices::start` and `VoiceSwitch::select` block for seconds and run off the async threads; `configure` calls `select` on `settings.changed`.
-- When the human picks an English voice, it is a `[models.voice]` entry with `lang = "en"`; Supertonic would also need its engine in `VoiceEngine` and the loader.
+- When an English voice is chosen, it is a `[models.voice]` entry with `lang = "en"`; Supertonic would also need its engine in `VoiceEngine` and the loader.
 - On a Linux desktop without rtkit, `CAP_SYS_NICE` or a raised `RLIMIT_NICE` the voice threads keep nice 0: ADR-0032's gain under load holds on Windows and macOS, and on Linux only where the limit allows.
 
 ## Sources

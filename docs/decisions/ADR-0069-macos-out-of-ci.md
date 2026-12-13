@@ -1,6 +1,6 @@
 # ADR-0069: macOS is no longer built nor tested in CI; Jarvis stays multi-OS by design
 
-- Status: Accepted (2026-12-09, decided by the human)
+- Status: Accepted
 - Date: 2026-12-09
 - Ticket: JAR-256
 - Supersedes: the macOS part of [ADR-0014](ADR-0014-windows-linux-macos.md) (macOS aarch64 as a target checked by CI, its jobs and its development bundle)
@@ -12,7 +12,7 @@
 - Upkeep: the loaded `macos-latest` runners were the source of most timing failures of the voice tests (the rules of AGENTS.md that cite a « loaded macOS runner »), each one a fix or a new bound to write, and a third Rust and Tauri cache per manifest change.
 - No release: Jarvis has no Apple signing nor notarization, so a macOS build cannot be shipped, and JAR-251 already decided that releases publish Windows and Linux only.
 
-The human decided on 2026-12-09 to stop building and testing macOS in CI (JAR-256).
+CI therefore stops building and testing macOS (JAR-256).
 
 ## Decision
 
@@ -23,7 +23,7 @@ The human decided on 2026-12-09 to stop building and testing macOS in CI (JAR-25
 
 ## Consequences
 
-- CI runs two systems: five Windows jobs and two Linux jobs are the required checks on `main`. The ruleset and the branch protection of `main` drop the two macOS checks (a repository setting, changed by the human).
+- CI runs two systems: five Windows jobs and two Linux jobs are the required checks on `main`. The ruleset and the branch protection of `main` drop the two macOS checks (a repository setting).
 - AGENTS.md's « Keep all three compiling » becomes: Windows and Linux are checked by CI; macOS is not, and no change may make it impossible to port. The lessons that cite macOS CI stay: they hold for a future port.
 - `.github/scripts/sherpa-onnx.mjs` keeps its macOS arm64 archive, for a local macOS build.
 - Old macOS cache entries are no longer restored; GitHub evicts them after 7 days without use.

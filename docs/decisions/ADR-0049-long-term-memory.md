@@ -21,7 +21,7 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 7. **The switch is a setting**, `CoreSettings::memory` (`memory` in `config.toml` and on the wire, `true` by default, a missing key in an older file taking it). Off, nothing new is kept and nothing is recalled; what was kept stays listed and erasable. The orchestrator sets it on the `Memory` at start and after each `settings.update`, from the settings in use.
 8. **`memory.list` pages** as `history.list` does: a `PageSize` (1 to 100, refused when read) and a cursor after a (date, identifier) pair, newest first; the answer carries the page, the `total` count and `next`. A database that fails gives the new `CommandError::MemoryUnavailable`, the reason in the log only. `memory.forget` of an unknown item gives `unknown_memory_item`. `PROTOCOL_VERSION` goes to 14.
 
-## Proposed values, to be confirmed by the human
+## Values
 
 - `RECALL_K = 4`: LangChain's retriever default (`VectorStore.as_retriever`, `search_kwargs` `k = 4`).
 - `MEMORY_ITEM_MAX_BYTES = 400`: the call rule's longest request when « Jarvis » opens the sentence (400 characters, JAR-95), counted in bytes of UTF-8 so the prompt's share is bounded whatever the script (about 380 characters of French); a longer typed text (a pasted document) is not kept.

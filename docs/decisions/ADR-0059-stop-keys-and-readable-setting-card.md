@@ -4,7 +4,6 @@
 - Date: 2026-12-08
 - Ticket: JAR-214
 - Completes [ADR-0055](ADR-0055-listening-settings-asked.md): the wake and pause shortcuts stay « direct »
-- Decided by the orchestrator on the user's delegation, 2026-12-08
 
 ## Context
 

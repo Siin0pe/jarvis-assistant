@@ -1,19 +1,19 @@
 # ADR-0042: Kyutai's Pocket TTS speaks French (estelle) and English (azelma)
 
-- Status: Accepted (by the human, 2026-12-06)
+- Status: Accepted
 - Date: 2026-12-06
 - Ticket: JAR-123; JAR-99 and JAR-100 build the engine
 - Supersedes: [ADR-0032](ADR-0032-speech-synthesis-voices.md), its choice of voices (Coqui VITS CSS10 for French, English open). Its rules on threads, priority and `min_sentence_chars` stay until the Pocket engine is measured in `jarvis-voice`.
 
 ## Context
 
-ADR-0032 chose Coqui VITS CSS10 for French and left English open. Since then JAR-123 has measured Kokoro for English. On 6 December 2026 the human listened to the voices and rejected all three: VITS CSS10, Supertonic 3 and Kokoro. He chose Kyutai's Pocket TTS as Kyutai publishes it (Python package `pocket-tts`):
+ADR-0032 chose Coqui VITS CSS10 for French and left English open. Since then JAR-123 has measured Kokoro for English. A listening test of 6 December 2026 rejected all three: VITS CSS10, Supertonic 3 and Kokoro. Jarvis uses Kyutai's Pocket TTS as Kyutai publishes it (Python package `pocket-tts`):
 
 - French: model `french`, predefined voice `estelle`.
 - English: model `english`, predefined voice `azelma`, whose pitch is the closest to estelle's (219 Hz against 229 Hz).
 - int8 for both.
 
-On his tower (Ryzen 5 5500X3D, 4 threads) he measured a WER of 3.1 % in int8 against 4.7 % in fp32 (Parakeet, 12 sentences × 2, a difference within noise), and a real-time factor of about 0.27. `french_24l` sounds better, but its real-time factor is about 1.
+On a tower (Ryzen 5 5500X3D, 4 threads), the measured WER is 3.1 % in int8 against 4.7 % in fp32 (Parakeet, 12 sentences × 2, a difference within noise), and a real-time factor of about 0.27. `french_24l` sounds better, but its real-time factor is about 1.
 
 JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than real time. Two reasons were found in its source:
 
@@ -61,20 +61,20 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
    - the French start token;
    - a source build of sherpa-onnx.
 
-   **Vendored, not a git dependency** (the human's decision of 2026-12-06). `deny.toml` keeps refusing git sources (`allow-git = []`). The code is copied into `vendor/`, with its licenses, pinned to the commits below and listed in `vendor/README.md` with every change made to it:
+   **Vendored, not a git dependency.** `deny.toml` keeps refusing git sources (`allow-git = []`). The code is copied into `vendor/`, with its licenses, pinned to the commits below and listed in `vendor/README.md` with every change made to it:
    - `vendor/xn-ptts/`: the `ptts` crate of the fork [gabrieldemarmiesse/xn-ptts](https://github.com/gabrieldemarmiesse/xn-ptts) at commit `7efa26973f81bba42cf2ace8da2c1eb9b605d54d`, the one Kyutai's port pins. MIT OR Apache-2.0.
    - `vendor/pocket-tts/`: the model code of Kyutai's port (`rust/src/`) at commit `e6d97d446bb145d0f188088e8f589753354ffe09`, as a library. MIT. The crate is not on crates.io upstream (`publish = false`).
 
    Neither folder is a workspace member: workspace members use them as path dependencies (`pocket-tts` in `[workspace.dependencies]`). `xn` and every other dependency come from crates.io. `cargo deny check` passes on licenses, bans and sources.
 
-   **No `paste`, updated ourselves** (the human's decision of 2026-12-06, who refused an exception for the advisory). `paste` 1.0.15 is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)), and three crates of the model's tree used it: `pulp` and the `xn-gemm` crates (xn's matrix products), and `tokenizers`. None had a stable release without it: `pulp` 0.22.3 and `xn-gemm` 0.20.2 are the latest, and only `tokenizers` 1.0's release candidates drop it. So the crates that used or declared it are copied into `vendor/` at their locked versions (`pulp` 0.22.3, seven `xn-gemm*` 0.20.2, `tokenizers` 0.23.2; MIT, and Apache-2.0 for `tokenizers`). They take [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork with the same macro, in place of `paste`. They keep their names and versions through `[patch.crates-io]`: an update, not a mask. `cargo tree -i paste` is empty and the advisory is gone, with no exception in `deny.toml`. The day a release drops `paste`, its copy goes.
+   **No `paste`, updated ourselves**, with no exception for the advisory. `paste` 1.0.15 is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)), and three crates of the model's tree used it: `pulp` and the `xn-gemm` crates (xn's matrix products), and `tokenizers`. None had a stable release without it: `pulp` 0.22.3 and `xn-gemm` 0.20.2 are the latest, and only `tokenizers` 1.0's release candidates drop it. So the crates that used or declared it are copied into `vendor/` at their locked versions (`pulp` 0.22.3, seven `xn-gemm*` 0.20.2, `tokenizers` 0.23.2; MIT, and Apache-2.0 for `tokenizers`). They take [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork with the same macro, in place of `paste`. They keep their names and versions through `[patch.crates-io]`: an update, not a mask. `cargo tree -i paste` is empty and the advisory is gone, with no exception in `deny.toml`. The day a release drops `paste`, its copy goes.
 
-   Two of the repository's checks are adapted, with the human's agreement of 2026-12-06:
+   Two of the repository's checks are adapted, as agreed by the maintainers on 2026-12-06:
    - `check-file-length.mjs` does not read `vendor/`. The vendored code stays as upstream wrote it, so that its diff with upstream stays readable; it has files past 500 lines (`synth.rs`, 2,211).
    - `check-prereleases.mjs` allows `ptts` at exactly `0.4.0-rc.3`, the fork's version, as ADR-0040 allows `ort` at `2.0.0-rc.15`. The exception goes when the vendored copy moves to a stable release.
 
    The vendored code builds with the workspace's MSRV (Rust 1.92) and without any warning. It is formatted by `cargo fmt`, the fork with its own `rustfmt.toml`, so formatting changes nothing in it.
-4. **Precision: int8 only where the processor has AVX2, fp32 otherwise, chosen at run time** (the human's decision of 2026-12-06). On the reference machine, without AVX2, fp32 is faster: 1.11 against 1.51 at ambient load, 1.25 against 1.80 under load. It is also as intelligible. On the human's tower, with AVX2, int8 is faster (real-time factor about 0.27) and uses half the memory. Above 1 on the i5 is accepted, and reported as an estimate: the i5 is the floor Jarvis must run on, and latency is judged on larger machines (AGENTS.md).
+4. **Precision: int8 only where the processor has AVX2, fp32 otherwise, chosen at run time**. On the reference machine, without AVX2, fp32 is faster: 1.11 against 1.51 at ambient load, 1.25 against 1.80 under load. It is also as intelligible. On the Ryzen tower, with AVX2, int8 is faster (real-time factor about 0.27) and uses half the memory. Above 1 on the i5 is accepted, and reported as an estimate: the i5 is the floor Jarvis must run on, and latency is judged on larger machines (AGENTS.md).
 
    xn chooses its int8 kernels **when it is compiled** (`#[cfg(target_feature = "avx")]` in `xn/src/quantized/k_quants.rs`), while its f32 matrix products (`xn-gemm`) choose theirs at run time. Hence:
    - The run-time rule is « int8 when the build has AVX2 and the CPU has it » (`cfg!(target_feature = "avx2")` and `is_x86_feature_detected!("avx2")`). A build without AVX2 has scalar int8 kernels even on a CPU that has it, so it runs fp32. On aarch64 NEON is always there, so int8 is used.
@@ -111,10 +111,9 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 
 ## Sources
 
-- The human's decision of 6 December 2026 (JAR-123), relayed by the orchestrator, with his measures on the tower.
+- JAR-123 (6 December 2026): the listening test and the measures on the Ryzen tower; Pocket TTS everywhere, int8 only with AVX2, vendoring, the two check exceptions, no exception for `paste` but an update to `pastey`.
 - [voice-pocket.md](../research/voice-pocket.md): sources, sherpa-onnx's code, measures on the reference machine.
 - [kyutai-labs/pocket-tts](https://github.com/kyutai-labs/pocket-tts) (code, `rust/`, PR #430), [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning), [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices) (README, section « unmute-prod-website »).
 - sherpa-onnx 2.0.3: `sherpa-onnx/csrc/offline-tts-pocket-impl.h`; [PR #4148](https://github.com/k2-fsa/sherpa-onnx/pull/4148).
 - [xn](https://crates.io/crates/xn) 0.2.12: `src/quantized/k_quants.rs`, `src/lib.rs`.
-- The human's decisions of 6 December 2026, relayed by the orchestrator: Pocket TTS everywhere, int8 only with AVX2, vendoring, the two check exceptions, no exception for `paste` but an update to `pastey`.
 - The crates.io index of `pulp`, `xn-gemm`, `xn-gemm-common` and `tokenizers` (2026-12-06), for which versions depend on `paste`.

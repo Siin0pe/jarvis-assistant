@@ -1,4 +1,4 @@
-# The human's NVIDIA tower under Windows (JAR-124): the main environment, installed by tower.ps1
+# The NVIDIA tower under Windows (JAR-124): the main environment, installed by tower.ps1
 # before requirements-tower-torch.txt. Features (onnxruntime-gpu 1.32.0, PyPI, CUDA 13, with
 # CUDA and cuDNN from its extras and cuBLAS 13: torch's Windows wheel bundles its own CUDA) and
 # JAR-90's `build`, whose sherpa-onnx (VAD, Parakeet) runs on the CPU. The synthesis runs in its

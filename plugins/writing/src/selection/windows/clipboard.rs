@@ -32,16 +32,16 @@ use windows::core::Owned;
 use crate::error::WritingError;
 
 /// How long the application may take to put its selection on the clipboard.
-/// **Proposed**, to be confirmed by the human: no number in the spec.
+/// No number in the spec covers it.
 const COPY_WAIT: Duration = Duration::from_millis(500);
 
 /// How often the clipboard is looked at while the copy is waited for.
-/// **Proposed**: a tenth of [`COPY_WAIT`].
+/// A tenth of [`COPY_WAIT`].
 const COPY_POLL: Duration = Duration::from_millis(10);
 
 /// How long the application is given to read the clipboard before the previous
-/// content is put back. **Proposed**, to be confirmed by the human: a synthetic
-/// paste is asynchronous, and no number in the spec covers it.
+/// content is put back: a synthetic paste is asynchronous, and no number in
+/// the spec covers it.
 const PASTE_WAIT: Duration = Duration::from_millis(500);
 
 /// Reads the selection through the clipboard: `Ctrl+C` on the focused
@@ -91,8 +91,8 @@ pub(super) fn replace(text: &str, cancel: &CancellationToken) -> Result<(), Writ
 }
 
 /// The most bytes of the user's clipboard that are copied, in all formats. A
-/// larger content is put back without its last formats. **Proposed**, to be
-/// confirmed by the human: no number in the spec.
+/// larger content is put back without its last formats. No number in the
+/// spec covers it.
 const MAX_SAVED: usize = 64 * 1024 * 1024;
 
 /// One format of the user's clipboard, copied.

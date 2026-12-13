@@ -100,7 +100,7 @@ struct Queue {
     /// streams them, and a full queue must never make its async thread wait
     /// on a synthesis that lasts as long as a sentence. It never blocks and
     /// never drops. ADR-0029's exception covers the voice events, not this
-    /// queue: bounding it is a proposal for the human (JAR-280).
+    /// queue: bounding it is proposed in JAR-280.
     commands: Option<Sender<ToSynthesis>>,
     /// Wakes the playback thread at a stop. `None` only while dropping:
     /// the playback thread ends once every sender is gone.

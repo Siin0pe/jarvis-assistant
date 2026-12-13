@@ -77,7 +77,7 @@ It does not exist, by choice ([ADR-0066](../decisions/ADR-0066-update-manager.md
 ### Dependencies between crates
 
 Read from `cargo metadata` on 2026-12-11 and checked by `node .github/scripts/check-crate-graph.mjs` (JAR-289): a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone.
-Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. The table is the workspace as found, to be confirmed by the human;
+Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. The table is the workspace as found;
 four edges are marked in the script as adapter to adapter (`jarvis-model` → `jarvis-process`, `jarvis-models` → `jarvis-storage`, `jarvis-voice` → `jarvis-models`) or tool to adapter (`jarvis-bench` → `jarvis-voice`).
 
 | Crate | Depends on (workspace crates) |

@@ -7,11 +7,11 @@
 
 ## Context
 
-ADR-0007 refused any path in a protected folder, with no way around it. In use, that refusal blocks what the user asks for on purpose (« modifie mon fichier hosts », « lis ma configuration SSH »): Jarvis cannot do it, and the only way out was to edit the list by hand. The user decided on 2026-12-06 that a request the user makes is asked, not refused, and that lasting access is the user's to give in the settings.
+ADR-0007 refused any path in a protected folder, with no way around it. In use, that refusal blocks what the user asks for on purpose (« modifie mon fichier hosts », « lis ma configuration SSH »): Jarvis cannot do it, and the only way out was to edit the list by hand. A request the user makes is now asked, not refused, and lasting access is the user's to give in the settings.
 
 Asking is not refusing, and the risk the refusal guarded against stays: the model also reads text the user did not write (a mail, a web page, a file), and such a text can steer it toward a protected file (prompt injection). OWASP's « Excessive Agency » (LLM06:2025) names the defense: a person approves each high-impact action, and authorization is enforced outside the model. Two places therefore stay out of reach of a single « oui »: the access is granted for this call only, and Jarvis's own data folder, which holds its permissions, is never reachable from a conversation, or one obtained « oui » could rewrite them.
 
-ADR-0024 left two questions for the specification, answered the same day by the user, with the proposals of that ADR: the protected folders of Linux and macOS, and what « always allow » keeps for a mail or a system command.
+ADR-0024 left two questions for the specification, answered the same day with the proposals of that ADR: the protected folders of Linux and macOS, and what « always allow » keeps for a mail or a system command.
 
 ## Decision
 

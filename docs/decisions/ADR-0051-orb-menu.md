@@ -8,7 +8,7 @@
 
 ## Context
 
-The human found that the orb had no menu of its own on a right click. JAR-188 asks for
+The orb had no menu of its own on a right click. JAR-188 asks for
 the tray icon's actions there: open the full screen, pause or resume listening,
 stop the voice, open the settings, quit; with the keyboard too (the Menu key or
 Shift+F10, arrows, Enter, Escape), ARIA `menu` and `menuitem` roles, and the focus

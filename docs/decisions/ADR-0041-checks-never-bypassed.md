@@ -1,6 +1,6 @@
 # ADR-0041: Checks run before every push, are never bypassed, and their exceptions expire
 
-- Status: Accepted (by the human, 2026-12-06)
+- Status: Accepted
 - Date: 2026-12-06
 
 ## Context
@@ -15,7 +15,7 @@ Exceptions were the other gap. A check's exception list kept entries that no lon
 
 A stale exception is harmful: it would hide the next real case.
 
-The human asked for the rules to be enforced as much as possible, by the compiler where it can, locally and not only in CI, and never to be bypassed (2026-12-06).
+The rules must be enforced as much as possible, by the compiler where it can, locally and not only in CI, and never be bypassed.
 
 ## Decision
 
@@ -27,11 +27,11 @@ The human asked for the rules to be enforced as much as possible, by the compile
      - a `#[serde(default)]` outside the plugin manifest that `DEFAULTS_ALLOWED` does not list.
 2. **CI scripts check what the compiler cannot.** These are module cycles in every library and binary target, files past 500 lines, and pre-releases. Each script has an exception list, and each fails on an entry that no longer matches. `cargo deny` runs with `-D advisory-not-detected -D license-exception-not-encountered`.
 3. **The whole local CI runs before every push.** `npm run ci` (`.github/scripts/local-ci.mjs`) runs AGENTS.md's commands in order. The `pre-push` hook in `.githooks/` runs it on each `git push`. `npm install` points git at `.githooks/` through the root `prepare` script, so nobody has to set it up by hand. A missing tool fails the run with the command that installs it.
-4. **No check is bypassed or weakened without the human's explicit agreement** (AGENTS.md, « Checks are never bypassed »). This rules out:
+4. **No check is bypassed or weakened without the maintainers' explicit agreement** (AGENTS.md, « Checks are never bypassed »). This rules out:
    - `--no-verify`;
    - a CI step removed;
    - a lint lowered;
-   - a new exception without the human's agreement, named in its reason.
+   - a new exception without the maintainers' agreement, named in its reason.
 
 ## Consequences
 

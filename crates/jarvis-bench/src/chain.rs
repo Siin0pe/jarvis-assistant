@@ -7,7 +7,7 @@
 //! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
 //!   word.
 //! - [`openwakeword`]: Jarvis's wake word, openWakeWord (JAR-94).
-//! - [`takes`]: the wake word on the human's held-out takes, with or
+//! - [`takes`]: the wake word on held-out takes of one speaker, with or
 //!   without the personal verifier (JAR-130).
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).

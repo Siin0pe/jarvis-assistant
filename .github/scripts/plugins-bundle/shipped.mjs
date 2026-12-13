@@ -8,15 +8,16 @@
 
 /**
  * The folders of `plugins/` the installers ship, on every system the release
- * builds (Windows NSIS, Linux AppImage), proposed and awaiting a decision:
- * the two plugins on by default, and `files`, off by default, which the
- * recipe on a clean machine turns on in Réglages, « Fonctions ». The installation folder is guarded first (ADR-0077).
+ * builds (Windows NSIS, Linux AppImage), from JAR-296: the two plugins on by
+ * default, and `files`, off by default, which the recipe on a clean machine
+ * turns on in Réglages, « Fonctions ». The installation folder is guarded
+ * first (ADR-0077).
  */
 export const SHIPPED = ["reminders", "websearch", "files"];
 
 /**
- * The folders held back, each with its reason, proposed and awaiting a
- * decision for the unfinished plugins.
+ * The folders held back, each with its reason (JAR-296): an unfinished
+ * plugin stays out until it is decided.
  */
 export const HELD = {
   echo: "the test plugin, never shipped (ADR-0060)",

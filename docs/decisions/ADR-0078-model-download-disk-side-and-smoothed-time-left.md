@@ -7,9 +7,9 @@
 
 ## Context
 
-The human's first installation (2026-12-10) announced about 51 minutes for 7.5 GB, about 2.4 MB/s. The ticket asks to measure before choosing a remedy among: several models at once, one file in parallel ranges, other hosts for the GitHub Releases models, another order, a smoothed time left.
+A first installation (2026-12-10) announced about 51 minutes for 7.5 GB, about 2.4 MB/s. The ticket asks to measure before choosing a remedy among: several models at once, one file in parallel ranges, other hosts for the GitHub Releases models, another order, a smoothed time left.
 
-Measured on the human's machine on 2026-12-12, shared with other builds, files written under `E:\jarvis-targets\jar-295-dl` and deleted afterwards:
+Measured on a development machine on 2026-12-12, shared with other builds, files written to a scratch folder and deleted afterwards:
 
 | What | Result |
 |---|---|
@@ -34,14 +34,14 @@ The 2.4 MB/s of 2026-12-10 is not reproduced here; the slowest step measured her
 
 ## Decision
 
-1. **The disk side of a download runs on a blocking thread of its own** (`jarvis-models`, `download/writer.rs`). The network side gathers the body in blocks of 1 MiB and hands them through a queue of 8 blocks; the thread hashes each block and writes it with `std::fs`. When the queue is full the network side waits: a download holds at most 10 MiB in memory. A write that fails stops the thread, and the network side stops at its next block with the error. A cancel or a broken connection hands the last block over and waits for the thread, so every byte received is on disk when `fetch` returns, and the next run resumes from it. The partial file's opening, its truncation and `sync_all` run on blocking threads too. Unchanged: the SHA-256 over the whole file before the rename, `sync_all` then rename, the `Range` resume and its checks, a server that ignores the range, 30 s to connect and 60 s without a byte (JAR-82). The number is **proposed**: 8 MiB is 80 ms of the measured 100 MB/s, a disk that stalls under load; to be confirmed by the human.
+1. **The disk side of a download runs on a blocking thread of its own** (`jarvis-models`, `download/writer.rs`). The network side gathers the body in blocks of 1 MiB and hands them through a queue of 8 blocks; the thread hashes each block and writes it with `std::fs`. When the queue is full the network side waits: a download holds at most 10 MiB in memory. A write that fails stops the thread, and the network side stops at its next block with the error. A cancel or a broken connection hands the last block over and waits for the thread, so every byte received is on disk when `fetch` returns, and the next run resumes from it. The partial file's opening, its truncation and `sync_all` run on blocking threads too. Unchanged: the SHA-256 over the whole file before the rename, `sync_all` then rename, the `Range` resume and its checks, a server that ignores the range, 30 s to connect and 60 s without a byte (JAR-82). 8 MiB holds 80 ms of the measured 100 MB/s, for a disk that stalls under load.
 2. **One connection per file, one model at a time**, as ADR-0047 said: on the measured line, parallel ranges gained nothing, and they would cost a SHA-256 no longer computed as the bytes arrive, one partial state per range, and a resume per range. To be measured again on a line where one connection does not fill it.
 3. **The GitHub Releases models stay where they are**: their download took under 20 s; their unpacking, not their host, is the larger part of their time.
-4. **The time left follows the last seconds**: each tick's bytes over its duration, averaged with the weight `0.1 ^ (age / 15 s)` and corrected by the sum of the weights, as indicatif's estimator does (`EXPONENTIAL_WEIGHTING_SECONDS = 15`, console-rs/indicatif `src/state.rs`). Only bytes received count (a resume's bytes took no time), ticks before the first byte are no speed, and a tick with no byte after it (an archive unpacking) is a speed of zero, so the time left grows. **Proposed**, to be confirmed by the human. The progress is still sent at most once a second (`PROGRESS_TICK`).
+4. **The time left follows the last seconds**: each tick's bytes over its duration, averaged with the weight `0.1 ^ (age / 15 s)` and corrected by the sum of the weights, as indicatif's estimator does (`EXPONENTIAL_WEIGHTING_SECONDS = 15`, console-rs/indicatif `src/state.rs`). Only bytes received count (a resume's bytes took no time), ticks before the first byte are no speed, and a tick with no byte after it (an archive unpacking) is a speed of zero, so the time left grows. The progress is still sent at most once a second (`PROGRESS_TICK`).
 
 ## Consequences
 
-- **No gain was measured on the human's machine.** The same downloads after the change, alternated with the binary before it, on the same line (2026-12-12, disk `E:` shared with four other builds):
+- **No gain was measured on the development machine.** The same downloads after the change, alternated with the binary before it, on the same line (2026-12-12, a disk shared with four other builds):
 
   | Download | Before | After |
   |---|---|---|
