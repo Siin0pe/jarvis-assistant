@@ -27,6 +27,10 @@ pub(super) struct Timers {
     /// heard even if the window closed while it was said. Utterances come
     /// one at a time, so the next start replaces it.
     pub(super) utterance_in_window: bool,
+    /// The window open, or the last one, was opened by an answer, not by a
+    /// wake: only a transcript that answers the conversation is heard in it
+    /// ([`FollowUp`](super::FollowUp)).
+    pub(super) after_answer: bool,
     /// A turn runs: the return to rest and the conversation's end wait for
     /// its end.
     pub(super) turn_running: bool,
@@ -86,6 +90,7 @@ impl Timers {
         self.transcript = None;
         self.auto_pause = None;
         self.utterance_in_window = false;
+        self.after_answer = false;
         self.heard_since_wake = 0;
     }
 }

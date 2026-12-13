@@ -14,7 +14,7 @@ mod time;
 
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState};
 use time::after;
@@ -83,7 +83,7 @@ async fn jarvis_said_alone_listens_8_s_then_goes_back_to_rest() {
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
     rested(&mut s);
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -91,7 +91,7 @@ async fn the_request_said_with_the_name_is_heard() {
     let mut s = setup();
     // « Jarvis, quelle heure est-il ? »: `voice.wake`, then its request.
     woken(&mut s).await;
-    assert!(s.listen.hears_final().await);
+    assert!(s.listen.hears_final(FollowUp::Answers).await);
     assert_eq!(s.listen.state(), ListenState::Active);
 }
 
@@ -144,7 +144,7 @@ async fn after_a_cough_in_the_window_the_next_request_is_never_dropped_while_awa
     // at its start, and shows it, rather than drop it while awake.
     s.listen.on_speech_start().await;
     rested(&mut s);
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
     assert_eq!(s.listen.state(), ListenState::Idle);
 }
 
@@ -158,7 +158,7 @@ async fn a_transcript_not_heard_while_awake_takes_jarvis_back_to_rest() {
     after(7_000).await;
     s.listen.on_speech_start().await;
     after(2_000).await;
-    assert!(s.listen.hears_final().await);
-    assert!(!s.listen.hears_final().await);
+    assert!(s.listen.hears_final(FollowUp::Answers).await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
     rested(&mut s);
 }

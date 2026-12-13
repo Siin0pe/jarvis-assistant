@@ -241,7 +241,7 @@ fn only_interrupts(said: &[String]) -> bool {
 ///
 /// The folding is the Unicode canonical caseless match (`caseless` for the
 /// case, `unicode-normalization` for NFD), then without combining marks.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     let folded: String = text
         .nfd()
         .default_case_fold()
