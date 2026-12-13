@@ -76,19 +76,20 @@ pub const NOTICE_FILE: &str = "NOTICE.txt";
 /// and where its model comes from, as `models.lock` gives them.
 #[must_use]
 pub fn notice(manifest: &Manifest) -> String {
-    let mut text = String::from(
-        "Speech synthesized by Jarvis with the voices below; no recording of a person.\n",
-    );
-    for (model, voice) in manifest.voices() {
-        text.push_str(&format!(
+    let voices = manifest.voices().map(|(model, voice)| {
+        format!(
             "\n{id}.ogg: {name}\n  License: {license}\n  Source: {homepage}\n",
             id = model.id,
             name = voice.name,
             license = model.license,
             homepage = model.homepage,
-        ));
-    }
-    text
+        )
+    });
+    std::iter::once(String::from(
+        "Speech synthesized by Jarvis with the voices below; no recording of a person.\n",
+    ))
+    .chain(voices)
+    .collect()
 }
 
 /// Prints the id of each voice of `manifest`, one per line.
