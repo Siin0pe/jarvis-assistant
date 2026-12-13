@@ -21,7 +21,7 @@ import { coreTexts, texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import MainWindow from "./MainWindow.svelte";
 
-const windows = { reduce: async () => {}, restore: async () => {} };
+const windows = { reduce: async () => {}, restore: async () => {}, reduced: async () => false };
 const refuse = async (command: Command): Promise<CommandOutcome> => ({
   status: "rejected",
   error: { code: "unavailable", command: command.type },

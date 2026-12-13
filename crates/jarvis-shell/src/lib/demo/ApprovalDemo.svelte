@@ -24,7 +24,7 @@
 
   const params = parseDemoParams(location.search);
   const page = params === null ? undefined : pages[params.name];
-  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {} };
+  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {}, reduced: async () => false };
 
   let store: HudStore | null = $state(null);
   let stop = () => {};

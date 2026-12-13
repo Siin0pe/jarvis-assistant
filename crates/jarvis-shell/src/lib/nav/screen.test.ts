@@ -36,6 +36,13 @@ describe("fromView", () => {
     });
   });
 
+  it("closes the settings and the history, and nothing else", () => {
+    expect(fromView({ name: "settings", section: "model" }, { view: "back" })).toEqual({ kind: "back" });
+    expect(fromView({ name: "history" }, { view: "back" })).toEqual({ kind: "back" });
+    expect(fromView(FULLSCREEN, { view: "back" })).toEqual({ kind: "stay" });
+    expect(fromView({ name: "onboarding" }, { view: "back" })).toEqual({ kind: "stay" });
+  });
+
   it("leaves a widget to the full screen", () => {
     expect(fromView(FULLSCREEN, { view: "widget", pluginId: "jarvis.web", widgetId: "results" })).toEqual({ kind: "stay" });
   });
@@ -48,9 +55,9 @@ describe("fromKey", () => {
     expect(fromKey(FULLSCREEN, "Escape")).toEqual({ kind: "reduce" });
   });
 
-  it("goes back to the full screen from settings and history", () => {
-    expect(fromKey(settings, "Escape")).toEqual({ kind: "show", screen: FULLSCREEN });
-    expect(fromKey({ name: "history" }, "Escape")).toEqual({ kind: "show", screen: FULLSCREEN });
+  it("closes the settings and the history", () => {
+    expect(fromKey(settings, "Escape")).toEqual({ kind: "back" });
+    expect(fromKey({ name: "history" }, "Escape")).toEqual({ kind: "back" });
   });
 
   it("reduces the journey on Escape, without ending it", () => {

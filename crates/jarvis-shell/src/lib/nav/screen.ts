@@ -33,6 +33,11 @@ export type Move =
   | { kind: "show"; screen: Screen }
   /** Hide the main window and show the orb. */
   | { kind: "reduce" }
+  /**
+   * Close the settings or the history: back to the full screen or the orb,
+   * the one they were opened from.
+   */
+  | { kind: "back" }
   /** Nothing to do. */
   | { kind: "stay" };
 
@@ -63,6 +68,8 @@ export function fromView(screen: Screen, view: HudView): Move {
       return { kind: "show", screen: { name: "settings", section: section(view.page) } };
     case "history":
       return { kind: "show", screen: { name: "history" } };
+    case "back":
+      return closes(screen) ? { kind: "back" } : { kind: "stay" };
     case "widget":
       // A plugin's widget sits in the full screen's slots: the
       // core never asks for one through `ui.show` today.
@@ -70,11 +77,17 @@ export function fromView(screen: Screen, view: HudView): Move {
   }
 }
 
+/** Whether `screen` is one a `back` closes: the settings and the history. */
+export function closes(screen: Screen): boolean {
+  return screen.name === "settings" || screen.name === "history";
+}
+
 /**
  * The move a key asks for on `screen`. Escape reduces the full screen and the
- * journey to the orb (the mockup's « Échap pour réduire »), and goes back to
- * the full screen from settings and history. A reduced journey stays open at
- * the step it shows: bringing the window back returns to it.
+ * journey to the orb (the mockup's « Échap pour réduire »), and closes the
+ * settings and the history, back to where they were opened from. A reduced
+ * journey stays open at the step it shows: bringing the window back returns
+ * to it.
  */
 export function fromKey(screen: Screen, key: string): Move {
   if (key !== "Escape") return { kind: "stay" };
@@ -84,6 +97,6 @@ export function fromKey(screen: Screen, key: string): Move {
       return { kind: "reduce" };
     case "settings":
     case "history":
-      return { kind: "show", screen: FULLSCREEN };
+      return { kind: "back" };
   }
 }

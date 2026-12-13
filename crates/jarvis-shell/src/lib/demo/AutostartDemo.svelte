@@ -24,7 +24,7 @@
   // Not started with the computer until the user's move.
   const send: Send = (command) =>
     command.type === "autostart.get" ? Promise.resolve(ask as CommandOutcome) : demoSend(command);
-  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {} };
+  const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {}, reduced: async () => false };
 
   let busy = $state(true);
   let store: HudStore | null = $state(null);

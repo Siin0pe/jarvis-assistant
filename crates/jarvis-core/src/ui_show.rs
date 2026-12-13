@@ -26,12 +26,12 @@ struct Args {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: UI_SHOW.to_owned(),
-        description: "Open a view of the HUD: the orb, full screen, the settings or the history."
+        description: "Open a view of the HUD: the orb, full screen, the settings or the history; back closes the settings or the history and returns to the view they were opened from."
             .to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
-                "view": { "type": "string", "enum": ["orb", "fullscreen", "settings", "history"] },
+                "view": { "type": "string", "enum": ["orb", "fullscreen", "settings", "history", "back"] },
                 "page": { "type": "string", "description": "Settings page: functions, general, model, listening, permissions, updates or privacy." },
             },
             "required": ["view"],
@@ -91,6 +91,10 @@ mod tests {
                 page: Some("model".into())
             }
         );
+        assert_eq!(
+            view(&call(json!({ "view": "back" }))).unwrap(),
+            HudView::Back
+        );
         assert!(is_ui_show(&call(json!({}))));
     }
 
@@ -126,6 +130,7 @@ mod tests {
                 "fullscreen",
                 "settings",
                 "history",
+                "back",
                 "widget",
                 "Orb",
                 ""
@@ -173,6 +178,7 @@ mod tests {
             ("orb", None) => Some(HudView::Orb),
             ("fullscreen", None) => Some(HudView::Fullscreen),
             ("history", None) => Some(HudView::History),
+            ("back", None) => Some(HudView::Back),
             _ => None,
         }
     }

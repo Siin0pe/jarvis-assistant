@@ -58,7 +58,7 @@ async function mount(side: FunctionBar = "left", storage: Storage = memory()) {
       ? (structuredClone(list) as CommandOutcome)
       : { status: "rejected", error: { code: "unavailable", command: command.type } },
   );
-  const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) });
+  const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false });
   const root = render(Fullscreen, { nav, store, send, page: () => null, places: new WindowPlaces(storage) });
   await settle();
   return { root, storage };

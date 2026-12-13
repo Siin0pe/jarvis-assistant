@@ -29,7 +29,7 @@
   const side: FunctionBar = demo.endsWith("_top") ? "top" : demo.endsWith("_right") ? "right" : "left";
   // The page reads the tokens of the document's root, as in the app.
   document.documentElement.dataset.theme = light ? "light" : "dark";
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "fullscreen" });
+  const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false }, { name: "fullscreen" });
   /** No place kept: each capture opens the window beside its icon. */
   const places = new WindowPlaces(null);
 

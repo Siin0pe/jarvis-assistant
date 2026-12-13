@@ -163,7 +163,7 @@ describe("AutostartQuestion", () => {
 describe("the main window", () => {
   it("asks on the full screen of the app", async () => {
     const { send, sent } = core({ "autostart.get": [state(false, true)] });
-    const root = render(MainWindow, { send, windows: { reduce: async () => {}, restore: async () => {} } });
+    const root = render(MainWindow, { send, windows: { reduce: async () => {}, restore: async () => {}, reduced: async () => false } });
     await settle();
     expect(sent.map((c) => c.type)).toContain("autostart.get");
     expect(root.textContent).toContain(texts.autostart.question);

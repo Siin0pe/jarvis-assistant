@@ -40,7 +40,7 @@
 
   const shown = CASES[new URLSearchParams(location.search).get("demo") ?? ""] ?? CASES.edges;
   const send: Send = shown.plugins ? demoSend : refuseAll;
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} });
+  const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
 
   void (async () => {
     const params = parseDemoParams(location.search);

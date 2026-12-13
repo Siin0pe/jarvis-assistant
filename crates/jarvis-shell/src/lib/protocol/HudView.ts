@@ -9,7 +9,7 @@ export type HudView = { "view": "orb" } | { "view": "fullscreen" } | { "view": "
 /**
  * The page.
  */
-page: string | null, } | { "view": "history" } | { "view": "widget", 
+page: string | null, } | { "view": "history" } | { "view": "back" } | { "view": "widget", 
 /**
  * The plugin.
  */
