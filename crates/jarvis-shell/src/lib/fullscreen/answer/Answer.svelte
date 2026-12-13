@@ -11,7 +11,6 @@
   // marks hidden (`shownWord`): never `{@html}`.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
-  import type { UserInput } from "../../protocol/UserInput";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { stillMotion } from "../../still";
@@ -19,6 +18,7 @@
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
+  import { requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
   let {
@@ -118,11 +118,6 @@
     if (requestBox === undefined) return;
     requestScrolled = requestBox.scrollTop > 0;
     requestBelow = !atBottom(requestBox);
-  }
-
-  /** What the user asked, as they said or typed it; a notice is Jarvis's own words. */
-  function requestOf(input: UserInput): string | null {
-    return input.source === "notice" ? null : input.text;
   }
 
   function endingOf(shown: TurnView | null): { text: string; failed: boolean } | null {

@@ -55,6 +55,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
    Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits.
    The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
+   The text written after a tool call, requested or refused, starts on a new line (its first `turn.delta` begins with `\n`): the pieces of an answer around its actions never run together.
    A turn that takes time is announced (built, [ADR-0031](../decisions/ADR-0031-wait-announcement.md)): with no text for 1.5 s, or as soon as a tool is called or a plan announced, `turn.working` puts the orb in « je m'en occupe » without a word, until the next `turn.delta`;
    with still no answer 6 s after the start, a spoken notice says it a single time. Never over an answer under way, after a plan (« Je vais … »), or after `speech.stop` silences the turn; the timers end with the turn, interrupted or not.
 6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 200 ms (spec §6.2) with its partial answer kept, open cards close, and a new request starts the next turn in the same session.
