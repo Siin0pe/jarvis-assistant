@@ -105,6 +105,18 @@ async fn emit(
         .map_err(|_dropped| Stop::Interrupted)
 }
 
+/// The turn's failure when the model's tool calls are malformed again.
+fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
+    let problems: Vec<&str> = read
+        .iter()
+        .filter_map(|call| call.as_ref().err().map(String::as_str))
+        .collect();
+    Stop::Failed(format!(
+        "the model sent malformed tool calls twice: {}",
+        problems.join("; ")
+    ))
+}
+
 async fn turn(
     parts: &Parts,
     context: &TurnContext,
@@ -124,12 +136,8 @@ async fn turn(
         race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
 
     let (owners, specs) = offered_tools(parts, registered, !skills.is_empty());
-    // Named in the prompt only while `plugins.enable` can turn them on.
-    let off = if parts.plugins_tool.offers_tool() {
-        parts.plugins_tool.off()
-    } else {
-        Vec::new()
-    };
+    // Each is named in the prompt, for `plugins.enable` to turn it on.
+    let off = parts.plugins_tool.off();
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
@@ -208,14 +216,7 @@ async fn turn(
         }
         // One new try per turn (spec §6.2), then the turn fails.
         if retried {
-            let problems: Vec<&str> = read
-                .iter()
-                .filter_map(|call| call.as_ref().err().map(String::as_str))
-                .collect();
-            return Err(Stop::Failed(format!(
-                "the model sent malformed tool calls twice: {}",
-                problems.join("; ")
-            )));
+            return Err(malformed_twice(&read));
         }
         retried = true;
         request.messages.extend(not_run(model_ids, read));
