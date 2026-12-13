@@ -9,7 +9,10 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   only.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
-- `websearch/`: `jarvis.websearch`, the Web search and page reader.
+- `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
+  page, with no API key, and reads one public page as its article text and a
+  source link; on by default, read-only, its output untrusted
+  ([its README](websearch/README.md)).
 - `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, gathers a
   mail's conversation for its summary, keeps the user's sorting rules written
   as sentences, moves mails into folders by those rules with IMAP `MOVE`, and
