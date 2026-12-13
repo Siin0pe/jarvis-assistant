@@ -1,15 +1,18 @@
 //! The HUD's two windows, declared in `tauri.conf.json`: `main`
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
-//! the orb at the bottom right of the primary screen, and turns a close of
-//! the orb (Alt+F4 once focused) into a way back to the main window, full
-//! screen.
+//! the orb at the bottom right of the primary screen.
 //!
-//! Closing the main window hides it (ADR-0049): Jarvis goes on
-//! listening, and its icon in the notification area brings it back. Without
-//! that icon, closing it ends Jarvis, which would otherwise run with no way
-//! back. Minimizing is the system's, and shows no orb. Either way the shell
-//! tells [`HudPresence`] which windows are on screen.
+//! The orb is Jarvis's lasting presence (ADR-0049): a request to close its
+//! window (Alt+F4, the task bar, the system) is refused and changes nothing.
+//! A request to close the main window brings the orb back, as Escape does.
+//! Jarvis ends only by « Quitter Jarvis » (the notification area's icon, the
+//! orb's menu), `AppHandle::exit`, which asks no window to close; a session
+//! that ends or a system that shuts down is never held either, since neither
+//! asks a window to close: tao 0.38.0 leaves `WM_QUERYENDSESSION` to Windows
+//! and ends the process on `WM_ENDSESSION`. Minimizing is the system's, and
+//! shows no orb. Either way the shell tells [`HudPresence`] which windows are
+//! on screen.
 //!
 //! The main window fills the screen: `fullscreen: true` in
 //! `tauri.conf.json` on Windows and Linux, and the shell's [`try_fill_screen`]
@@ -26,7 +29,6 @@ use jarvis_protocol::{Command, HudScreen};
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
-use crate::tray::Tray;
 
 mod hidden;
 mod names;
@@ -141,9 +143,9 @@ pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
 }
 
 /// Brings the main window back and hides the orb, which would stay on top of
-/// it: what closing the orb does, a second launch of Jarvis and a
-/// start with no visible window. `None` for a window that is missing; a
-/// refusal is logged, and the orb stays while the main window is not back.
+/// it: what a second launch of Jarvis and a start with no visible window do.
+/// `None` for a window that is missing; a refusal is logged, and the orb
+/// stays while the main window is not back.
 pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
     let Some(main) = main else {
         tracing::warn!("the main window is missing");
@@ -181,10 +183,30 @@ pub(crate) fn try_fill_screen<W: HudWindow>(main: &W) {
     }
 }
 
-/// Hides `main`, closed by the user, and counts it hidden once its page was
-/// told: GTK hides it after this returns, so asking the window now would
-/// still say shown.
-pub(crate) fn hide_to_tray<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
+/// Shows the orb, then hides `main`: what a request to close the main window
+/// does, as Escape does in the HUD (`switch.ts`). The orb shows first, so the
+/// HUD never vanishes in between; a refusal is logged, and `main` stays while
+/// the orb is not shown. `None` for a window that is missing.
+pub(crate) fn reduce<W: HudWindow>(main: &W, orb: Option<&W>, presence: Option<&HudPresence>) {
+    let Some(orb) = orb else {
+        tracing::warn!("the orb window is missing");
+        return;
+    };
+    if let Err(err) = orb.show() {
+        tracing::warn!(error = %err, "the orb could not be shown");
+        return;
+    }
+    if set_page(ORB_WINDOW, orb, true)
+        && let Some(presence) = presence
+    {
+        presence.set_on_screen(ORB_WINDOW, true);
+    }
+    hide_main(main, presence);
+}
+
+/// Hides `main` and counts it hidden once its page was told: GTK hides it
+/// after this returns, so asking the window now would still say shown.
+fn hide_main<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
     if let Err(err) = main.hide() {
         tracing::warn!(error = %err, "the main window could not be hidden");
         return;
@@ -237,29 +259,36 @@ pub(crate) enum WindowAction {
     None,
     /// End Jarvis: the main window is gone.
     Exit,
-    /// Keep the main window and hide it: the notification area brings it
-    /// back.
-    Hide,
-    /// Keep the orb's window, show the main one and hide the orb: closing
-    /// the orb would leave Jarvis running with no window.
-    Restore,
+    /// Keep the orb's window as it is: the orb is Jarvis's lasting presence.
+    Stay,
+    /// Keep the main window, show the orb and hide the main window, as
+    /// Escape does.
+    Reduce,
+}
+
+impl WindowAction {
+    /// Whether the window asked to close stays: Tauri is told to
+    /// `prevent_close`.
+    pub(crate) fn keeps_the_window(&self) -> bool {
+        matches!(self, Self::Stay | Self::Reduce)
+    }
 }
 
 /// How a window is going away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Closing {
-    /// The user asks to close it (a close button, Alt+F4).
+    /// Someone asks to close it (Alt+F4, the task bar, the system).
     Requested,
     /// It is gone.
     Destroyed,
 }
 
 /// What `closing` the window `label` asks of the shell.
-pub(crate) fn action(label: &str, closing: Closing, way_back: WayBack) -> WindowAction {
-    match (label, closing, way_back) {
-        (MAIN_WINDOW, Closing::Requested, WayBack::Tray) => WindowAction::Hide,
-        (MAIN_WINDOW, Closing::Destroyed, _) => WindowAction::Exit,
-        (ORB_WINDOW, Closing::Requested, _) => WindowAction::Restore,
+pub(crate) fn action(label: &str, closing: Closing) -> WindowAction {
+    match (label, closing) {
+        (MAIN_WINDOW, Closing::Requested) => WindowAction::Reduce,
+        (MAIN_WINDOW, Closing::Destroyed) => WindowAction::Exit,
+        (ORB_WINDOW, Closing::Requested) => WindowAction::Stay,
         _ => WindowAction::None,
     }
 }
@@ -275,30 +304,25 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         WindowEvent::Resized(_) | WindowEvent::Focused(_) => return refresh(app),
         _ => return,
     };
-    let way_back = if app.try_state::<Tray<R>>().is_some() {
-        WayBack::Tray
-    } else {
-        WayBack::None
-    };
-    let action = action(window.label(), closing, way_back);
+    let action = action(window.label(), closing);
     if let WindowEvent::CloseRequested { api, .. } = event
-        && matches!(action, WindowAction::Hide | WindowAction::Restore)
+        && action.keeps_the_window()
     {
         api.prevent_close();
     }
     match action {
-        WindowAction::None => {}
+        WindowAction::None | WindowAction::Stay => {}
         WindowAction::Exit => app.exit(0),
-        WindowAction::Hide => {
+        WindowAction::Reduce => {
             let presence = app.try_state::<Arc<HudPresence>>();
             if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
-                hide_to_tray(&main, presence.as_ref().map(|state| state.as_ref()));
+                reduce(
+                    &main,
+                    app.get_webview_window(ORB_WINDOW).as_ref(),
+                    presence.as_ref().map(|state| state.as_ref()),
+                );
             }
         }
-        WindowAction::Restore => restore(
-            app.get_webview_window(MAIN_WINDOW).as_ref(),
-            app.get_webview_window(ORB_WINDOW).as_ref(),
-        ),
     }
 }
 

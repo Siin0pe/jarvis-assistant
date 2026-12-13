@@ -91,13 +91,23 @@ fn look_both(main: &FakeWindow, orb: &FakeWindow, presence: &HudPresence) {
 }
 
 #[test]
-fn a_closed_main_window_is_hidden_shows_no_orb_and_counts_as_hidden() {
+fn closing_the_main_window_shows_the_orb_then_hides_the_main_window() {
     let (main, orb, presence) = hud();
-    assert!(presence.is_visible());
-    hide_to_tray(&main, Some(&presence));
+    reduce(&main, Some(&orb), Some(&presence));
+    assert_eq!(*orb.log.borrow(), ["show"]);
     assert_eq!(*main.log.borrow(), ["hide"]);
-    assert!(!orb.shown.get());
-    assert!(!presence.is_visible());
+    assert_eq!(orb.page.get(), Some(true));
+    assert_eq!(main.page.get(), Some(false));
+    assert!(presence.on_screen(ORB_WINDOW) && !presence.on_screen(MAIN_WINDOW));
+    assert!(presence.is_visible());
+}
+
+#[test]
+fn the_main_window_stays_while_the_orb_cannot_show() {
+    let (main, _orb, presence) = hud();
+    reduce(&main, None, Some(&presence));
+    assert!(main.log.borrow().is_empty());
+    assert!(main.shown.get());
 }
 
 #[test]
@@ -146,30 +156,30 @@ fn a_refused_full_screen_still_brings_the_main_window_back() {
 }
 
 #[test]
-fn closing_the_main_window_hides_it_while_the_notification_area_brings_it_back() {
-    let close = |way_back| action(MAIN_WINDOW, Closing::Requested, way_back);
-    assert_eq!(close(WayBack::Tray), WindowAction::Hide);
-    // No icon: the window closes, and its end ends Jarvis.
-    assert_eq!(close(WayBack::None), WindowAction::None);
+fn a_request_to_close_the_main_window_brings_the_orb_back() {
+    assert_eq!(
+        action(MAIN_WINDOW, Closing::Requested),
+        WindowAction::Reduce
+    );
 }
 
 #[test]
 fn only_the_main_window_gone_ends_jarvis() {
-    for way_back in [WayBack::Tray, WayBack::None] {
-        let gone = |label| action(label, Closing::Destroyed, way_back);
-        assert_eq!(gone(MAIN_WINDOW), WindowAction::Exit);
-        assert_eq!(gone(ORB_WINDOW), WindowAction::None);
-    }
+    assert_eq!(action(MAIN_WINDOW, Closing::Destroyed), WindowAction::Exit);
+    assert_eq!(action(ORB_WINDOW, Closing::Destroyed), WindowAction::None);
 }
 
 #[test]
-fn closing_the_orb_brings_the_main_window_back() {
-    for way_back in [WayBack::Tray, WayBack::None] {
-        assert_eq!(
-            action(ORB_WINDOW, Closing::Requested, way_back),
-            WindowAction::Restore
-        );
+fn a_request_to_close_the_orb_changes_nothing() {
+    assert_eq!(action(ORB_WINDOW, Closing::Requested), WindowAction::Stay);
+}
+
+#[test]
+fn a_request_to_close_either_window_keeps_it() {
+    for label in [MAIN_WINDOW, ORB_WINDOW] {
+        assert!(action(label, Closing::Requested).keeps_the_window());
     }
+    assert!(!action(MAIN_WINDOW, Closing::Destroyed).keeps_the_window());
 }
 
 #[test]
@@ -296,8 +306,8 @@ fn a_page_that_refused_its_state_is_told_again_at_the_next_look() {
 
 #[test]
 fn a_hidden_main_window_s_page_stops_drawing_at_once() {
-    let (main, _orb, presence) = hud();
-    hide_to_tray(&main, Some(&presence));
+    let (main, orb, presence) = hud();
+    reduce(&main, Some(&orb), Some(&presence));
     // GTK hides the window after `hide` returns, so its page is told now.
     assert_eq!(main.page.get(), Some(false));
 }
