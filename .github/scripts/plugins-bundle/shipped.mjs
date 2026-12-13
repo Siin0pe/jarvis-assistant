@@ -21,6 +21,7 @@ export const SHIPPED = ["reminders", "websearch", "files"];
  */
 export const HELD = {
   echo: "the test plugin, never shipped (ADR-0060)",
+  mail: "to decide: its account is entered in the plugin's settings, and it is not yet tried on an installed build",
   office: "to decide: its HUD surface is a follow-up, and it drives Office through COM, on Windows only",
   screen: "to decide: the model chooses the zone and a look asks no card",
   study: "to decide: not yet tried on an installed build",

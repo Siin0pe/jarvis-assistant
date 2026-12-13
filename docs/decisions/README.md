@@ -89,6 +89,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) | A tool's summary and a plugin's notice in English and French; the card and the announcement in the turn's language, a notice in the settings'; no identifier in a summary | Proposed |
 | [0083](ADR-0083-rest-and-pause-on-request.md) | Jarvis goes back to rest without a word when a window ends or nothing is exchanged; 5 min without an exchange close the conversation; only « pause » and the HUD's `listen.pause` pause listening, and the model has no listening tool | Accepted |
 | [0084](ADR-0084-tool-permission-set-by-the-user.md) | Each tool has a permission the user sets in the plugin page: a rule with no argument, `allow`, `ask` or `deny`; an `ask` rule shows a card in every mode and covers a whole tool only | Proposed |
+| [0085](ADR-0085-mail-plugin.md) | `jarvis.mail` reads IMAP over implicit TLS, never deletes or flags a mail, moves with IMAP `MOVE` only, refuses a trash or spam destination, and records each sort to move it back; a sort asks on a card (`move_mail`) | Proposed |
 
 ## Template
 

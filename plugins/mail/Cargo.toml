@@ -1,0 +1,40 @@
+[package]
+name = "jarvis-mail"
+description = "Jarvis's mail plugin: reads an IMAP mailbox, sorts its mails into folders by rules written as sentences, and undoes a sort."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-mail"
+path = "src/main.rs"
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+dirs.workspace = true
+jarvis-protocol-derive.workspace = true
+imap-proto.workspace = true
+mail-parser.workspace = true
+nom.workspace = true
+parking_lot.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-native-tls.workspace = true
+tokio-util.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+jarvis-protocol.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -10,6 +10,14 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
 - `websearch/`: `jarvis.websearch`, the Web search and page reader.
+- `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, gathers a
+  mail's conversation for its summary, keeps the user's sorting rules written
+  as sentences, moves mails into folders by those rules with IMAP `MOVE`, and
+  moves a sort's mails back. It sends no command that deletes or flags a
+  mail and never moves one into a trash or spam folder; a sort and its undo
+  ask on a card. The account is its settings, the password in the system
+  credential store; its rules and latest sorts are its own file
+  ([ADR-0085](../docs/decisions/ADR-0085-mail-plugin.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers
   reminders in the user's local time zone, rings them as spoken notices with
   « C'est fait » and « Plus tard », and rings the missed ones at start. Its
