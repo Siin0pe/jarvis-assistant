@@ -1,0 +1,340 @@
+//! The tools on a simulated mailbox: a sort and its undo, the checks that
+//! move nothing, a thread, and the rules kept on disk.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
+
+use super::args::{MoveArg, NoArgs, RuleAddArgs, SortArgs, ThreadArgs, UndoArgs};
+use super::{Deadline, MailServer, tools};
+use crate::book::Book;
+use crate::error::MailError;
+use crate::mailbox::{Folder, Mail, Mailbox, Role, Session};
+use crate::names::MailTool;
+
+#[derive(Default)]
+struct Boxes {
+    folders: BTreeMap<String, (Option<Role>, Vec<Mail>)>,
+}
+
+#[derive(Clone, Default)]
+struct FakeMailbox(Arc<Mutex<Boxes>>);
+
+#[async_trait]
+impl Mailbox for FakeMailbox {
+    async fn open(&self) -> Result<Box<dyn Session>, MailError> {
+        Ok(Box::new(self.clone()))
+    }
+}
+
+#[async_trait]
+impl Session for FakeMailbox {
+    async fn folders(&mut self) -> Result<Vec<Folder>, MailError> {
+        Ok(self
+            .0
+            .lock()
+            .folders
+            .iter()
+            .map(|(name, (role, _))| Folder {
+                name: name.clone(),
+                role: *role,
+                selectable: true,
+            })
+            .collect())
+    }
+
+    async fn recent(
+        &mut self,
+        folder: &str,
+        limit: usize,
+        unread_only: bool,
+    ) -> Result<Vec<Mail>, MailError> {
+        let boxes = self.0.lock();
+        let mut mails: Vec<Mail> = boxes.folders[folder]
+            .1
+            .iter()
+            .filter(|m| !unread_only || !m.seen)
+            .cloned()
+            .collect();
+        mails.sort_by_key(|m| std::cmp::Reverse(m.uid));
+        mails.truncate(limit);
+        Ok(mails)
+    }
+
+    async fn mails(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+        with_text: bool,
+    ) -> Result<Vec<Mail>, MailError> {
+        let boxes = self.0.lock();
+        Ok(boxes.folders[folder]
+            .1
+            .iter()
+            .filter(|m| uids.contains(&m.uid))
+            .map(|m| Mail {
+                text: if with_text { m.text.clone() } else { None },
+                ..m.clone()
+            })
+            .collect())
+    }
+
+    async fn thread(&mut self, folder: &str, root: &str) -> Result<Vec<u32>, MailError> {
+        let boxes = self.0.lock();
+        Ok(boxes.folders[folder]
+            .1
+            .iter()
+            .filter(|m| m.root.as_deref() == Some(root))
+            .map(|m| m.uid)
+            .collect())
+    }
+
+    async fn find(&mut self, folder: &str, message_id: &str) -> Result<Option<u32>, MailError> {
+        let boxes = self.0.lock();
+        Ok(boxes.folders[folder]
+            .1
+            .iter()
+            .filter(|m| m.message_id.as_deref() == Some(message_id))
+            .map(|m| m.uid)
+            .min())
+    }
+
+    async fn move_mails(&mut self, folder: &str, uids: &[u32], to: &str) -> Result<(), MailError> {
+        let mut boxes = self.0.lock();
+        let source = &mut boxes.folders.get_mut(folder).unwrap().1;
+        let (moved, kept): (Vec<Mail>, Vec<Mail>) =
+            source.drain(..).partition(|m| uids.contains(&m.uid));
+        *source = kept;
+        let target = &mut boxes.folders.get_mut(to).unwrap().1;
+        let first = target.iter().map(|m| m.uid).max().unwrap_or(0) + 100;
+        for (uid, mut mail) in (first..).zip(moved) {
+            mail.uid = uid;
+            mail.folder = to.to_owned();
+            target.push(mail);
+        }
+        Ok(())
+    }
+
+    async fn close(self: Box<Self>) {}
+}
+
+fn mail(folder: &str, uid: u32, id: Option<&str>, root: &str, subject: &str, at: i64) -> Mail {
+    Mail {
+        folder: folder.to_owned(),
+        uid,
+        seen: false,
+        from: "Paul <paul@example.org>".to_owned(),
+        to: "ana@example.org".to_owned(),
+        date: format!("t{at}"),
+        timestamp: Some(at),
+        subject: subject.to_owned(),
+        message_id: id.map(str::to_owned),
+        root: Some(root.to_owned()),
+        text: Some(format!("text of {subject}")),
+    }
+}
+
+fn mailbox() -> FakeMailbox {
+    let fake = FakeMailbox::default();
+    {
+        let mut boxes = fake.0.lock();
+        boxes.folders.insert(
+            "INBOX".to_owned(),
+            (
+                None,
+                vec![
+                    mail("INBOX", 1, Some("root@x"), "root@x", "Réunion", 10),
+                    mail("INBOX", 2, Some("bill@x"), "bill@x", "Facture EDF", 20),
+                    mail("INBOX", 3, None, "lost@x", "Sans identifiant", 30),
+                    mail("INBOX", 4, Some("re2@x"), "root@x", "Re: Réunion", 50),
+                ],
+            ),
+        );
+        boxes.folders.insert(
+            "Envoyés".to_owned(),
+            (
+                Some(Role::Sent),
+                vec![mail(
+                    "Envoyés",
+                    9,
+                    Some("re1@x"),
+                    "root@x",
+                    "Re: Réunion",
+                    40,
+                )],
+            ),
+        );
+        boxes
+            .folders
+            .insert("Factures".to_owned(), (None, Vec::new()));
+        boxes
+            .folders
+            .insert("Corbeille".to_owned(), (None, Vec::new()));
+    }
+    fake
+}
+
+fn server(fake: &FakeMailbox) -> (MailServer, tempfile::TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let server =
+        MailServer::with_mailbox(folder.path().to_path_buf(), Arc::new(fake.clone())).unwrap();
+    (server, folder)
+}
+
+fn deadline() -> Deadline {
+    Deadline::new(CancellationToken::new())
+}
+
+fn one_move(uid: u32, to: &str) -> SortArgs {
+    SortArgs {
+        moves: vec![MoveArg {
+            folder: "INBOX".to_owned(),
+            uid,
+            to: to.to_owned(),
+        }],
+    }
+}
+
+fn subjects(fake: &FakeMailbox, folder: &str) -> Vec<String> {
+    fake.0.lock().folders[folder]
+        .1
+        .iter()
+        .map(|m| m.subject.clone())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_sort_is_recorded_and_its_undo_puts_the_mails_back() {
+    let fake = mailbox();
+    let (server, folder) = server(&fake);
+    let sorted = server
+        .sort(&deadline(), one_move(2, "Factures"))
+        .await
+        .unwrap();
+    assert!(sorted.contains("1 mails moved"), "{sorted}");
+    assert_eq!(subjects(&fake, "Factures"), ["Facture EDF"]);
+    let stored = Book::load(folder.path()).unwrap();
+    assert_eq!(stored.sorts.len(), 1);
+    assert_eq!(stored.sorts[0].moves[0].message_id, "bill@x");
+
+    let undone = server
+        .undo(&deadline(), UndoArgs { sort: None })
+        .await
+        .unwrap();
+    assert!(undone.contains("Put back 1 mails"), "{undone}");
+    assert_eq!(subjects(&fake, "Factures"), Vec::<String>::new());
+    assert!(subjects(&fake, "INBOX").contains(&"Facture EDF".to_owned()));
+    assert_eq!(Book::load(folder.path()).unwrap().sorts, []);
+    let again = server.undo(&deadline(), UndoArgs { sort: None }).await;
+    assert!(matches!(again, Err(MailError::Invalid(_))), "{again:?}");
+}
+
+#[tokio::test]
+async fn a_trash_destination_an_unknown_mail_or_a_mail_without_id_moves_nothing() {
+    let fake = mailbox();
+    let (server, folder) = server(&fake);
+    for args in [
+        one_move(2, "Corbeille"),
+        one_move(2, "Nulle part"),
+        SortArgs {
+            moves: vec![
+                MoveArg {
+                    folder: "INBOX".into(),
+                    uid: 2,
+                    to: "Factures".into(),
+                },
+                MoveArg {
+                    folder: "INBOX".into(),
+                    uid: 77,
+                    to: "Factures".into(),
+                },
+            ],
+        },
+        one_move(3, "Factures"),
+    ] {
+        let refused = server.sort(&deadline(), args).await;
+        assert!(matches!(refused, Err(MailError::Invalid(_))), "{refused:?}");
+    }
+    assert_eq!(subjects(&fake, "INBOX").len(), 4);
+    assert_eq!(subjects(&fake, "Factures"), Vec::<String>::new());
+    assert_eq!(Book::load(folder.path()).unwrap().sorts, []);
+}
+
+#[tokio::test]
+async fn an_undo_leaves_a_mail_moved_elsewhere_meanwhile() {
+    let fake = mailbox();
+    let (server, _folder) = server(&fake);
+    server
+        .sort(&deadline(), one_move(2, "Factures"))
+        .await
+        .unwrap();
+    // The user moves it on by hand.
+    let uid = fake.0.lock().folders["Factures"].1[0].uid;
+    let mut session = fake.clone();
+    session
+        .move_mails("Factures", &[uid], "Corbeille")
+        .await
+        .unwrap();
+    let undone = server
+        .undo(&deadline(), UndoArgs { sort: None })
+        .await
+        .unwrap();
+    assert!(undone.contains("Put back 0 mails"), "{undone}");
+    assert!(
+        undone.contains("« Facture EDF » is no longer in Factures"),
+        "{undone}"
+    );
+    assert_eq!(subjects(&fake, "Corbeille"), ["Facture EDF"]);
+}
+
+#[tokio::test]
+async fn a_thread_gathers_the_replies_and_the_sent_ones_oldest_first() {
+    let fake = mailbox();
+    let (server, _folder) = server(&fake);
+    let text = server
+        .thread(
+            &deadline(),
+            ThreadArgs {
+                folder: "INBOX".into(),
+                uid: 4,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(text.starts_with("Thread « Réunion »: 3 mails"), "{text}");
+    let first = text.find("text of Réunion").unwrap();
+    let sent = text.find("Envoyés uid 9").unwrap();
+    let last = text.find("INBOX uid 4").unwrap();
+    assert!(first < sent && sent < last, "{text}");
+}
+
+#[tokio::test]
+async fn without_an_account_the_mailbox_tools_say_what_to_set_and_rules_still_work() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = MailServer::open(folder.path(), Ok(None)).unwrap();
+    let listed = server.folders(&deadline(), NoArgs {}).await;
+    assert!(matches!(listed, Err(MailError::NoAccount)), "{listed:?}");
+    let added = server
+        .rule_add(RuleAddArgs {
+            text: "Les factures d'EDF vont dans Factures".into(),
+        })
+        .await
+        .unwrap();
+    assert!(added.contains("Les factures d'EDF"), "{added}");
+    let rules = server.rules(NoArgs {}).await.unwrap();
+    assert!(
+        rules.contains("Les factures d'EDF vont dans Factures"),
+        "{rules}"
+    );
+    assert_eq!(Book::load(folder.path()).unwrap().rules.len(), 1);
+}
+
+#[test]
+fn the_tools_served_are_the_enum_s() {
+    let served: Vec<String> = tools::list().iter().map(|t| t.name.to_string()).collect();
+    let named: Vec<&str> = MailTool::ALL.iter().map(MailTool::name).collect();
+    assert_eq!(served, named);
+}

@@ -230,6 +230,15 @@ export const RESPONSIBILITIES = [
     reason: "DuckDuckGo searched and a page read over HTTP",
   },
 
+  // Mail: the only module of the plugin that opens a connection, through
+  // the system's TLS.
+  {
+    pkg: "jarvis-mail",
+    crate: "tokio_native_tls",
+    module: "jarvis_mail::imap::tls",
+    reason: "the IMAP server reached over implicit TLS (RFC 8314), its certificate checked by the system",
+  },
+
   // The CLI's logger: its own stderr edge, as `jarvis-storage` owns the
   // application's logger.
   {

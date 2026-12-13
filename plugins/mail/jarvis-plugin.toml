@@ -1,0 +1,54 @@
+# Jarvis's mail plugin (spec §6.4.2, EF-19): reads an IMAP mailbox over
+# implicit TLS, keeps the user's sorting rules written as sentences, moves
+# mails into folders by those rules with IMAP MOVE, and moves a sort's mails
+# back. It has no tool that deletes a mail, and a sort never moves one into a
+# trash or spam folder. Reading marks no mail as read. The mails it reads are
+# untrusted output, and a sort or its undo asks on a card (`move_mail`). The
+# account is the plugin's settings: the password goes to the system
+# credential store, and the server reads them as `JARVIS_SETTING_<KEY>`.
+[plugin]
+id = "jarvis.mail"
+name = "Mail"
+description = "Lit ta boîte mail IMAP, résume un fil et range les mails dans des dossiers selon tes règles."
+version = "0.1.0"
+api = "1"
+# The user turns it on once the account is set: it reaches a mail server.
+defaultEnabled = false
+permissions = ["mail", "network"]
+
+[engine]
+mcp = [{ name = "mail", bin = "jarvis-mail" }]
+tools = [
+  { name = "mail.folders", label = { en = "List the mail folders", fr = "Lister les dossiers mail" }, readOnly = true, summary = { en = "List the mail folders", fr = "Lister les dossiers mail" } },
+  { name = "mail.list", label = { en = "List mails", fr = "Lister des mails" }, readOnly = true, untrustedOutput = true, summary = { en = "List the mails of {/folder}", fr = "Lister les mails de {/folder}" } },
+  { name = "mail.thread", label = { en = "Read a mail thread", fr = "Lire un fil de mails" }, readOnly = true, untrustedOutput = true, summary = { en = "Read a mail thread", fr = "Lire un fil de mails" } },
+  { name = "mail.rules", label = { en = "List the sorting rules", fr = "Lister les règles de tri" }, readOnly = true, summary = { en = "List the sorting rules", fr = "Lister les règles de tri" } },
+  { name = "mail.rule_add", label = { en = "Add a sorting rule", fr = "Ajouter une règle de tri" }, summary = { en = 'Add the sorting rule "{/text}"', fr = "Ajouter la règle de tri « {/text} »" } },
+  { name = "mail.rule_remove", label = { en = "Remove a sorting rule", fr = "Retirer une règle de tri" }, summary = { en = "Remove a sorting rule", fr = "Retirer une règle de tri" } },
+  { name = "mail.sort", label = { en = "Sort mails into folders", fr = "Ranger des mails" }, confirm = "move_mail", summary = { en = "Move mails into folders", fr = "Ranger des mails dans des dossiers" } },
+  { name = "mail.undo", label = { en = "Undo a mail sort", fr = "Annuler un rangement" }, confirm = "move_mail", summary = { en = "Move a sort's mails back", fr = "Remettre les mails d'un rangement à leur place" } },
+]
+
+[[settings]]
+key = "host"
+label = "Serveur IMAP"
+kind = "text"
+required = true
+
+[[settings]]
+key = "port"
+label = "Port"
+kind = "number"
+default = 993
+
+[[settings]]
+key = "username"
+label = "Identifiant"
+kind = "text"
+required = true
+
+[[settings]]
+key = "password"
+label = "Mot de passe"
+kind = "secret"
+required = true
