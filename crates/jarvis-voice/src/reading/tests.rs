@@ -1,0 +1,142 @@
+use jarvis_protocol::Lang;
+
+use super::{roman, spoken};
+
+fn fr(text: &str) -> String {
+    spoken(text, Lang::Fr)
+}
+
+fn en(text: &str) -> String {
+    spoken(text, Lang::En)
+}
+
+#[test]
+fn a_sovereign_s_numeral_is_read_after_the_name() {
+    assert_eq!(
+        fr("Louis XIV a régné longtemps."),
+        "Louis quatorze a régné longtemps."
+    );
+    assert_eq!(
+        fr("Napoléon Ier et Élisabeth II."),
+        "Napoléon premier et Élisabeth deux."
+    );
+    assert_eq!(
+        en("Louis XIV ruled France."),
+        "Louis the fourteenth ruled France."
+    );
+    assert_eq!(
+        en("Henry VIII had six wives."),
+        "Henry the eighth had six wives."
+    );
+    assert_eq!(en("Elizabeth I."), "Elizabeth the first.");
+}
+
+#[test]
+fn a_roman_ordinal_is_read_with_its_suffix() {
+    assert_eq!(fr("Le XXe siècle."), "Le vingtième siècle.");
+    assert_eq!(fr("Au XIXe siècle."), "Au dix-neuvième siècle.");
+    assert_eq!(
+        fr("La Ve République date de 1958."),
+        "La cinquième République date de mille neuf cent cinquante-huit."
+    );
+}
+
+#[test]
+fn a_roman_numeral_after_a_keyword_is_a_number() {
+    assert_eq!(
+        fr("Relis le chapitre IV, puis le tome XII."),
+        "Relis le chapitre quatre, puis le tome douze."
+    );
+    assert_eq!(
+        en("World War II ended in 1945."),
+        "World War two ended in nineteen forty-five."
+    );
+}
+
+#[test]
+fn capitals_that_only_look_like_numerals_stay_words() {
+    for text in [
+        "Le chat dort.",
+        "Ces livres sont à moi.",
+        "Prends une prise type C.",
+        "Mme Durand arrive.",
+    ] {
+        assert_eq!(fr(text), text);
+    }
+    for text in ["Then I went home.", "Washington DC is far.", "It works."] {
+        assert_eq!(en(text), text);
+    }
+}
+
+#[test]
+fn ordinals_are_read_in_words() {
+    assert_eq!(fr("Le 1er janvier."), "Le premier janvier.");
+    assert_eq!(en("The 21st century."), "The twenty-first century.");
+}
+
+#[test]
+fn times_are_read_in_words() {
+    assert_eq!(
+        fr("Rendez-vous à 14h30."),
+        "Rendez-vous à quatorze heures trente."
+    );
+    assert_eq!(fr("Rendez-vous à 1 h 05."), "Rendez-vous à une heure cinq.");
+    assert_eq!(fr("Il part à 21 h."), "Il part à vingt et une heures.");
+    assert_eq!(en("Meet me at 2:30 pm."), "Meet me at two thirty p m.");
+    assert_eq!(
+        en("The train leaves at 14:05."),
+        "The train leaves at fourteen oh five."
+    );
+    assert_eq!(en("It is 3 pm."), "It is three p m.");
+}
+
+#[test]
+fn dates_are_read_in_words() {
+    assert_eq!(
+        fr("Le 13/12/2026, tout est prêt."),
+        "Le treize décembre deux mille vingt-six, tout est prêt."
+    );
+    assert_eq!(
+        en("On 2026-12-13, we ship."),
+        "On December thirteenth twenty twenty-six, we ship."
+    );
+    assert_eq!(
+        en("The 1990s were loud."),
+        "The nineteen nineties were loud."
+    );
+}
+
+#[test]
+fn units_are_read_with_their_number() {
+    assert_eq!(
+        fr("Le trajet fait 12,5 km, soit 21 minutes."),
+        "Le trajet fait douze virgule cinq kilomètres, soit vingt et une minutes."
+    );
+    assert_eq!(
+        fr("Ça coûte 12,50 €, soit 30 % de moins."),
+        "Ça coûte douze euros cinquante, soit trente pour cent de moins."
+    );
+    assert_eq!(fr("Il fait -5 °C."), "Il fait moins cinq degrés Celsius.");
+    assert_eq!(en("It costs $12.50."), "It costs twelve dollars fifty.");
+    assert_eq!(en("Speed: 90 km/h."), "Speed: ninety kilometres per hour.");
+    assert_eq!(en("It weighs 1 kg."), "It weighs one kilogram.");
+    assert_eq!(en("Wait 1.5 s."), "Wait one point five seconds.");
+}
+
+#[test]
+fn numbers_against_letters_are_read_apart() {
+    assert_eq!(
+        fr("Un fichier MP3 en 4K."),
+        "Un fichier MP trois en quatre K."
+    );
+    assert_eq!(fr("Le code est 007."), "Le code est zéro zéro sept.");
+}
+
+#[test]
+fn only_canonical_roman_numerals_have_a_value() {
+    assert_eq!(roman::value("XIV"), Some(14));
+    assert_eq!(roman::value("MCMXCIV"), Some(1994));
+    assert_eq!(roman::value("IIII"), None);
+    assert_eq!(roman::value("IC"), None);
+    assert_eq!(roman::value("Le"), None);
+}

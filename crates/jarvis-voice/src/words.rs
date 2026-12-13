@@ -82,8 +82,8 @@ fn tokenize(text: &str, lang: Lang) -> Vec<Token> {
     while i < chars.len() {
         let c = chars[i];
         if c.is_ascii_digit() {
-            let (token, next) = read_number(&chars, i, lang);
-            tokens.push(token);
+            let (int, frac, next) = read_number(&chars, i, lang);
+            tokens.push(Token::Number { int, frac });
             i = next;
         } else if c.is_alphanumeric() {
             let start = i;
@@ -112,8 +112,14 @@ fn digits_at(chars: &[char], from: usize) -> usize {
 
 /// Reads a number from `chars[i]`: groups of thousands separated by a
 /// no-break space, or by a dot in French and a comma in English, then a
-/// decimal part after a comma in French and a dot in English.
-fn read_number(chars: &[char], mut i: usize, lang: Lang) -> (Token, usize) {
+/// decimal part after a comma in French and a dot in English. Returns the
+/// digits of the integer part, those of the decimal part if any, and the
+/// index past the number.
+pub(crate) fn read_number(
+    chars: &[char],
+    mut i: usize,
+    lang: Lang,
+) -> (String, Option<String>, usize) {
     let (group, decimal) = match lang {
         Lang::Fr => ('.', ','),
         Lang::En => (',', '.'),
@@ -154,7 +160,7 @@ fn read_number(chars: &[char], mut i: usize, lang: Lang) -> (Token, usize) {
             break;
         }
     }
-    (Token::Number { int, frac }, i)
+    (int, frac, i)
 }
 
 /// An integer spelled out; the digits themselves past `u64`. A `u64` is
@@ -187,7 +193,7 @@ fn integer_words(digits: &str, lang: Lang) -> String {
 
 /// A decimal spelled out: « 3,05 » is « trois virgule zéro cinq » in French,
 /// « 3.05 » is « three point zero five » in English.
-fn decimal_words(int: &str, frac: &str, lang: Lang) -> String {
+pub(crate) fn decimal_words(int: &str, frac: &str, lang: Lang) -> String {
     let mut spelled = integer_words(int, lang);
     match lang {
         Lang::Fr => {
