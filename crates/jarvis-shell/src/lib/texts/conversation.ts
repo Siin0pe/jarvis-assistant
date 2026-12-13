@@ -36,8 +36,8 @@ export const conversation = {
   answer: {
     /** The answer's scrolling region, read by a screen reader. */
     region: "Réponse de Jarvis",
-    /** The button that opens the whole answer in a large panel. */
-    expand: "Agrandir",
+    /** How the answer opens whole in a large panel, read by a screen reader. */
+    open: "Entrée pour l'ouvrir en grand",
     /** The request's scrolling region, read by a screen reader. */
     request: "Ta demande",
     /** A turn stopped before its end (`turn.ended` interrupted). */
