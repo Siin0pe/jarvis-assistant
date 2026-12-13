@@ -22,7 +22,7 @@ use anyhow::{Context, bail};
 use jarvis_core::{
     EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding, Orchestrator,
     OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    RecognitionChoice, SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -40,7 +40,6 @@ use crate::routing::try_route;
 use config::{shown_theme, system_time_zone};
 use database::open_database;
 use engine::agent_loop;
-use listening::VoiceListening;
 use permissions::permission_gate;
 use plugins::plugin_host;
 use updates::update_manager;
@@ -92,6 +91,8 @@ pub struct Jarvis {
     gpu: Arc<dyn GpuProbe>,
     /// What links the journey to the profiles and the installer.
     journey_host: Arc<JourneyHost>,
+    /// The recognition model chosen, which the installer follows.
+    recognition: Arc<RecognitionChoice>,
     /// The updates of Jarvis (`update.check`, `update.install`).
     updates: UpdateManager,
     /// The build's plugins (`plugin.list`, `enable`, `disable`).
@@ -259,6 +260,7 @@ impl Jarvis {
         );
         let gpu: Arc<dyn GpuProbe> = gpu::system();
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, Arc::clone(&gpu));
+        let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
         let journey = journey::Journey::assemble(
             &bus,
             &store,
@@ -268,6 +270,8 @@ impl Jarvis {
             program,
             &models_dir,
             &manifest,
+            Arc::clone(&recognition),
+            &voice,
         );
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
@@ -275,11 +279,6 @@ impl Jarvis {
             orchestrator.sleep();
             profiles.sleep();
         }
-        // The listening models installed after the voice started: the voice
-        // opens its listening then.
-        journey
-            .installer
-            .on_listening_ready(Arc::new(VoiceListening(Arc::clone(&voice))));
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
             orchestrator,
@@ -299,6 +298,7 @@ impl Jarvis {
             onboarding: journey.onboarding,
             gpu,
             journey_host: journey.host,
+            recognition,
             plugins,
             windows,
         })
@@ -431,6 +431,8 @@ impl Jarvis {
             &self.bus,
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
+        // And the recognition model chosen in the settings (ADR-0100).
+        Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {

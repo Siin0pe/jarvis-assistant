@@ -2,7 +2,8 @@
   // The listening section (mockup `EcouteMemoire`, left column):
   // the three spoken commands with their keys (`shortcut.list`, then
   // `shortcuts.state`), « Modifier » sending `shortcut.set`, and the
-  // automatic pause (`autoPauseMs`, by `settings.update`). The screen
+  // automatic pause (`autoPauseMs`, by `settings.update`) and the
+  // recognition model (`RecognitionRow`). The screen
   // follows the core: accepted keys show until the core reports its state,
   // a refusal is shown as the core gives it, and nothing is checked here.
   import { untrack } from "svelte";
@@ -15,6 +16,7 @@
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
+  import RecognitionRow from "./RecognitionRow.svelte";
   import ShortcutCard from "./ShortcutCard.svelte";
   import { ACTIONS, autoPauseOptions, keyLabels, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
   import { newest } from "./revision";
@@ -149,6 +151,7 @@
         {/if}
       {/snippet}
     </SettingRow>
+    <RecognitionRow settings={hud.settings} models={hud.models} {send} />
   </div>
   <div class="live" role="status">
     {#if pauseRefusal !== null}

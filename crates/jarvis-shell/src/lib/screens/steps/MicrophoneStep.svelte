@@ -8,15 +8,17 @@
   // transcript (ADR-0080), and says « entendu »; after 8 s it offers to
   // retry or pass. Before the listening models are installed
   // (`models.state`) nothing can hear the name: the step shows the level,
-  // waits for no « Jarvis » and can be passed. It decides no choice of its
-  // own: the settings carry the microphone, and the core records what it is
-  // sent.
+  // waits for no « Jarvis » and can be passed. Under the microphone, the
+  // recognition model (`RecognitionRow`, ADR-0100). It decides no choice of
+  // its own: the settings carry the microphone and the model, and the core
+  // records what it is sent.
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { AudioDevice } from "../../protocol/AudioDevice";
   import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { WakeSource } from "../../protocol/WakeSource";
+  import RecognitionRow from "../../settings/RecognitionRow.svelte";
   import { inputDevice, microphoneOptions, refusalText } from "../../settings/voice";
   import { stillMotion } from "../../still";
   import type { Since } from "../../stores/hud";
@@ -212,6 +214,8 @@
         onchange={(event) => void change(valueOf(event))}
       />
     </div>
+
+    <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} />
 
     {#if trouble !== null}
       <p class="note problem" role="alert">{trouble}</p>

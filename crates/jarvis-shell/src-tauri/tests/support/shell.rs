@@ -86,7 +86,10 @@ impl VoiceParts for NoVoiceModels {
         ))
     }
 
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+    fn listening(
+        &self,
+        _recognition: jarvis_protocol::RecognitionModel,
+    ) -> Result<ListeningParts, VoiceStartError> {
         Err(VoiceStartError::Manifest("the fake detector".to_owned()))
     }
 

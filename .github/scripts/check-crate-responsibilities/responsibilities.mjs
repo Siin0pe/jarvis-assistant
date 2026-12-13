@@ -175,6 +175,12 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-voice",
+    crate: "sherpa_onnx",
+    module: "jarvis_voice::stt::second_pass",
+    reason: "ADR-0100: the offline second pass (Canary, Parakeet) through sherpa-onnx",
+  },
+  {
+    pkg: "jarvis-voice",
     crate: "pocket_tts",
     module: "jarvis_voice::tts::engine::pocket",
     reason: "ADR-0042: Kyutai's Pocket TTS through the vendored model code",

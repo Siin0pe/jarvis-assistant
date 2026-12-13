@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
+use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, vad_settings};
@@ -108,6 +108,7 @@ impl Listening {
         let device = wanted.device;
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
+        let recognition = parts.recognition;
         let lang = wanted.lang;
         // The microphone opens once the recognizer has loaded (Nemotron:
         // 17.5 s on the reference machine), and the start waits for it:
@@ -125,6 +126,7 @@ impl Listening {
                     canceller,
                     detector,
                     hearing: None,
+                    recognition: None,
                     meter,
                     gate,
                     speech_ready,
@@ -136,7 +138,10 @@ impl Listening {
                 };
                 // Without a recognizer, requests are typed: the HUD says why.
                 match recognizer.map(|load| hearing(load, lang)) {
-                    Some(Ok(hearing)) => thread.hearing = Some(hearing),
+                    Some(Ok(hearing)) => {
+                        thread.hearing = Some(hearing);
+                        thread.recognition = Some(recognition);
+                    }
                     Some(Err(reason)) => thread.unheard = Some(VoiceHealth::Failed { reason }),
                     None => {}
                 }
@@ -196,6 +201,8 @@ struct Thread {
     detector: SpeechDetector<Box<dyn Vad>>,
     /// `None` without a recognizer.
     hearing: Option<Hearing>,
+    /// The recognition model `hearing` reads, `None` without one.
+    recognition: Option<RecognitionModel>,
     meter: InputMeter,
     gate: Gate,
     speech_ready: bool,
@@ -352,11 +359,11 @@ impl Thread {
                 }
                 return;
             }
-            Command::Recognizer(load) => {
-                if self.hearing.is_none()
-                    && let Some(load) = load.take()
+            Command::Recognizer(recognizer) => {
+                if self.recognition != Some(recognizer.model)
+                    && let Some(load) = recognizer.take()
                 {
-                    self.load_recognizer(load);
+                    self.load_recognizer(load, recognizer.model);
                 }
                 return;
             }
@@ -414,17 +421,34 @@ impl Thread {
 
     /// Reports the microphone's state, only while the voice speaks: when
     /// speech failed, `voice.health` keeps saying why.
-    /// Loads the recognizer installed after the start: Jarvis
-    /// hears requests and his name from then on.
-    fn load_recognizer(&mut self, load: LoadRecognizer) {
+    /// Loads `model`'s recognizer, installed after the start or chosen in
+    /// the settings: Jarvis hears requests and his name with it from then
+    /// on. It replaces another model's, and the utterance under way, heard
+    /// by that one, is dropped with it. A model that fails to load leaves
+    /// the recognizer in place, if there is one. The thread reads no
+    /// microphone while the model loads: the capture ring holds 4 s, and
+    /// the audio past them is dropped and counted.
+    fn load_recognizer(&mut self, load: LoadRecognizer, model: RecognitionModel) {
         match hearing(load, self.lang) {
             Ok(hearing) => {
+                if self.hearing.is_some() {
+                    self.end_audio();
+                    tracing::info!(?model, "speech recognition changed model");
+                } else {
+                    tracing::info!(
+                        ?model,
+                        "speech recognition loaded once its model was installed"
+                    );
+                }
                 self.hearing = Some(hearing);
+                self.recognition = Some(model);
                 self.unheard = None;
-                tracing::info!("speech recognition loaded once its model was installed");
                 if self.capture.is_some() {
                     self.report(VoiceHealth::Ready);
                 }
+            }
+            Err(reason) if self.hearing.is_some() => {
+                tracing::warn!(?model, %reason, "the recognition model chosen did not load");
             }
             Err(reason) => {
                 let health = VoiceHealth::Failed { reason };

@@ -163,6 +163,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     ok("quietHours", json!({ "startMin": 1320, "endMin": 420 }));
     ok("updateChannel", json!("beta"));
     ok("functionBar", json!("right"));
+    ok("recognitionModel", json!("heavy"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -171,6 +172,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("theme", json!("blue")),
         ("updateChannel", json!("nightly")),
         ("functionBar", json!("bottom")),
+        ("recognitionModel", json!("huge")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (

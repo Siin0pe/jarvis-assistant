@@ -6,6 +6,7 @@ import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ProfileKind } from "../protocol/ProfileKind";
+import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import { pluginTexts } from "./plugins";
@@ -182,6 +183,21 @@ export const settings = {
       unreachable: "Jarvis ne répond pas : le retour au repos n'a pas changé.",
       loadFailed: "Jarvis n'a pas pu lire les réglages.",
     },
+  },
+  /** « Modèle de reconnaissance » (`CoreSettings::recognitionModel`, ADR-0100). */
+  recognition: {
+    label: "Modèle de reconnaissance",
+    help: "Le moyen et le lourd relisent chaque demande : Jarvis te comprend mieux, répond un peu plus tard et prend plus de mémoire.",
+    models: {
+      light: "Léger",
+      medium: "Moyen (150 Mo à télécharger)",
+      heavy: "Lourd (490 Mo à télécharger)",
+    } satisfies Record<RecognitionModel, string>,
+    downloading: (percent: number) => `Téléchargement du modèle : ${percent} %. Le modèle léger écoute en attendant.`,
+    downloadFailed: "Le téléchargement du modèle a échoué. Le modèle léger écoute en attendant.",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
   },
   memory: {
     title: "Mémoire",

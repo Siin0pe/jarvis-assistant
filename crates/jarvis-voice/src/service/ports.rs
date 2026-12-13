@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{Lang, VoiceHealth, VoiceInfo};
+use jarvis_protocol::{Lang, RecognitionModel, VoiceHealth, VoiceInfo};
 
 use crate::capture::{AudioBackend, CaptureError};
 use crate::silero::VadError;
@@ -25,12 +25,14 @@ pub trait VoiceParts: Send + Sync {
     fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError>;
 
     /// The listening chain: the microphones, the speech detector and the
-    /// recognizer, which also hears Jarvis's name at rest (ADR-0080).
+    /// recognizer, which also hears Jarvis's name at rest (ADR-0080). The
+    /// recognizer reads `recognition`, the model chosen in the settings,
+    /// once it is installed, and the light model until then (ADR-0100).
     ///
     /// # Errors
     ///
     /// A [`VoiceStartError`] when the speech detector cannot load.
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError>;
+    fn listening(&self, recognition: RecognitionModel) -> Result<ListeningParts, VoiceStartError>;
 
     /// The voices that [`speech`](Self::speech) chooses from, in their
     /// order, each with whether its model is installed (`voice.list`).
@@ -74,12 +76,16 @@ pub struct ListeningParts {
     /// detected (`voice.speech_start`), never answered: only the shortcut
     /// wakes Jarvis.
     pub recognizer: Option<LoadRecognizer>,
+    /// The recognition model `recognizer` loads: the one chosen, or the
+    /// light one while the chosen one is not installed.
+    pub recognition: RecognitionModel,
 }
 
 impl std::fmt::Debug for ListeningParts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ListeningParts")
             .field("recognizer", &self.recognizer.is_some())
+            .field("recognition", &self.recognition)
             .finish_non_exhaustive()
     }
 }

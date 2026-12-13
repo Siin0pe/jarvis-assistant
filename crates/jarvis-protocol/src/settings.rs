@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
-use crate::voice::Lang;
+use crate::voice::{Lang, RecognitionModel};
 
 /// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -85,6 +85,10 @@ pub struct CoreSettings {
     /// does not suit, such as a headset or a device that cancels echo
     /// itself. Read by the listening thread, which runs the canceller.
     pub echo_cancellation: bool,
+    /// The speech recognition model, light by default (ADR-0100). A model
+    /// not installed yet is downloaded, and the light one transcribes until
+    /// it is ready; the change applies without a restart.
+    pub recognition_model: RecognitionModel,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
     /// Jarvis remembers the requests of a closed conversation and recalls
@@ -128,6 +132,7 @@ impl Default for CoreSettings {
             voices: BTreeMap::new(),
             voice_output: true,
             echo_cancellation: true,
+            recognition_model: RecognitionModel::Light,
             thinking: false,
             memory: true,
             quiet_hours: None,

@@ -193,6 +193,7 @@
     voices: {},
     voiceOutput: true,
     echoCancellation: true,
+    recognitionModel: "light",
     thinking: false,
     memory: true,
     quietHours: null,

@@ -141,11 +141,11 @@ pub use update::{
     UpdaterError,
 };
 pub use voice::{
-    Lang, ListenState, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels, VoiceMode, WakeSource,
-    voice_sample,
+    Lang, ListenState, RecognitionModel, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels,
+    VoiceMode, WakeSource, voice_sample,
 };
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 45;
+pub const PROTOCOL_VERSION: u32 = 46;
