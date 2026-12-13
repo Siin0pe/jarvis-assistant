@@ -440,3 +440,46 @@ fn a_short_answer_decoded_past_the_silence_limit_is_still_heard() {
     events.extend(rig.read(10_000, false, true));
     assert_eq!(texts(&events), ["final: oui"]);
 }
+
+/// A rig whose stream hears nothing and whose short take, held 150 blocks
+/// (4.8 s), reads « stop » while turn `t1` sounds.
+fn stop_read_slowly() -> (Rig, Vec<VoiceEvent>) {
+    let mut rig = rig_of(
+        ScriptedStt::new(
+            Vec::new(),
+            Duration::from_millis(200),
+            Duration::from_secs(30),
+        )
+        .hearing_short(&["stop"])
+        .holding_short(150),
+    );
+    let turn = TurnId::new("t1");
+    rig.hearing
+        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
+    rig.hearing.sounds(turn, rig.now);
+    let mut events = rig.read(2_000, false, true);
+    events.extend(rig.read(1_000, true, true));
+    (rig, events)
+}
+
+#[test]
+fn a_stop_read_slowly_cuts_the_answer_it_was_said_over() {
+    let (mut rig, mut events) = stop_read_slowly();
+    events.extend(rig.read(10_000, false, true));
+    assert_eq!(texts(&events), ["BargeIn", "final: stop"]);
+}
+
+#[test]
+fn a_stop_read_once_the_next_answer_sounds_never_cuts_it() {
+    let (mut rig, mut events) = stop_read_slowly();
+    // The first answer stopped, the next one sounds while the take goes
+    // on.
+    let first = TurnId::new("t1");
+    let next = TurnId::new("t2");
+    rig.hearing.silent(&first, rig.now);
+    rig.hearing
+        .said(&next, "Il est midi et quart.", Lang::Fr, rig.now);
+    rig.hearing.sounds(next, rig.now);
+    events.extend(rig.read(10_000, false, true));
+    assert_eq!(texts(&events), ["final: stop"]);
+}

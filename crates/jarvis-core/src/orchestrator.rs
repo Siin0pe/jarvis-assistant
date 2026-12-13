@@ -343,6 +343,7 @@ impl Orchestrator {
             .extend(instruction.filter(|_| answered).map(str::to_owned));
         context.action = action;
         let turn_id = context.turn.id.clone();
+        let started_at_ms = context.turn.started_at_ms;
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause waits for the
         // turn's end.
@@ -385,6 +386,7 @@ impl Orchestrator {
         let task = relay.spawn(stream, seen, span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
+            started_at_ms,
             cancel: cancel.drop_guard(),
             task,
         });
@@ -409,6 +411,26 @@ impl Orchestrator {
         drop(self.interrupt_held().await);
     }
 
+    /// « stop », its speech ended at `said_at_ms`: interrupts the turn said
+    /// over, as [`interrupt_current`](Self::interrupt_current)
+    /// does. A turn that started after it answers a later request, typed or
+    /// said, and goes on: its transcript can come once that turn runs (the
+    /// end of the utterance, a short word read again).
+    async fn interrupt_said(&self, said_at_ms: u64) {
+        let mut running = self.running.lock().await;
+        if running
+            .as_ref()
+            .is_some_and(|current| current.started_at_ms > said_at_ms)
+        {
+            tracing::debug!("stop said ahead of the running turn, the turn goes on");
+            return;
+        }
+        match running.take() {
+            Some(current) => self.stop(current).await,
+            None => self.voice.stop().await,
+        }
+    }
+
     /// Interrupts whatever turn runs, as [`interrupt_current`](Self::interrupt_current)
     /// does, and keeps the running lock: no turn starts until the caller,
     /// which changes the session, drops it.
@@ -431,6 +453,7 @@ impl Orchestrator {
             turn_id,
             cancel,
             task,
+            ..
         } = running;
         cancel.disarm().cancel();
         self.voice.stop().await;

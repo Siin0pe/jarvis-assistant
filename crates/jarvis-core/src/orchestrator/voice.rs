@@ -75,7 +75,7 @@ impl Orchestrator {
                     self.on_said(text, lang, speech_end_ms).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
-                    self.interrupt_current().await;
+                    self.interrupt_said(speech_end_ms).await;
                 } else {
                     // Never the transcript: it is what the user said (ENF-10).
                     tracing::info!(state = ?self.listen.state(), "not listening, voice ignored");

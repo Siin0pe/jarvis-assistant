@@ -10,6 +10,9 @@ use tokio_util::sync::DropGuard;
 #[derive(Debug)]
 pub(super) struct Running {
     pub(super) turn_id: TurnId,
+    /// When it started, on the core's clock: a « stop » whose speech ends
+    /// earlier is for an earlier turn.
+    pub(super) started_at_ms: u64,
     pub(super) cancel: DropGuard,
     pub(super) task: JoinHandle<()>,
 }
