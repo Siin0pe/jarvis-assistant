@@ -52,6 +52,10 @@ pub enum ModelStrength {
     LargeDense,
     /// The most capable model of the catalogue (Qwen4-35B-A3B).
     MostCapable,
+    /// A newer and faster model for a 16 GB card: Qwen4-35B-A3B at 3.25
+    /// bits, ISTA-DASLab's GSQ-RCO IQ3_XXS, about 3 B parameters active a
+    /// token where the 27B is dense (ADR-0082).
+    FastLarge,
 }
 
 /// One language model the journey offers: its profile, its name,

@@ -104,8 +104,9 @@ fn whole_gib(vram_mib: u32) -> u32 {
 }
 
 /// The tier the catalogue proposes for a card of `vram_mib` of video memory:
-/// the largest whose card size the memory reaches, so the room
-/// the catalogue left for the desktop stays. The smallest tier when none
+/// the largest whose card size the memory reaches, so the room the catalogue
+/// left for the desktop stays; of two tiers for one card size, the first of
+/// the catalogue (ADR-0085). The smallest tier when none
 /// fits or when the memory is unknown (no card, or a driver that did not
 /// give it), so the journey goes on; [`below_smallest_tier`] says the card
 /// is too small.
@@ -114,8 +115,11 @@ pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option
     let smallest = smallest_tier(tiers)?;
     let fits = vram_mib.and_then(|total| {
         let gib = whole_gib(total);
+        // Reversed: `max_by_key` keeps the last of equal sizes, and the first
+        // of the catalogue is the one proposed.
         tiers
             .iter()
+            .rev()
             .filter(|tier| tier.size_gib <= gib)
             .max_by_key(|tier| tier.size_gib)
     });

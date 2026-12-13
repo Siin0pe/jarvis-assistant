@@ -4,4 +4,4 @@
  * What a model of the catalogue does best. The journey's « Le modèle » step names each
  * one in the HUD's text module.
  */
-export type ModelStrength = "toolUse" | "balanced" | "precision" | "largeDense" | "mostCapable";
+export type ModelStrength = "toolUse" | "balanced" | "precision" | "largeDense" | "mostCapable" | "fastLarge";

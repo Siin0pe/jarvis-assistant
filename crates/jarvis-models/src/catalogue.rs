@@ -50,7 +50,7 @@ struct Tier {
     strength: ModelStrength,
 }
 
-const TIERS: [Tier; 5] = [
+const TIERS: [Tier; 6] = [
     Tier {
         name: "4gb",
         kind: ProfileKind::Light,
@@ -83,6 +83,21 @@ const TIERS: [Tier; 5] = [
         model_name: "Qwen3.5-9B",
         vram_mib: 10_035,
         strength: ModelStrength::Precision,
+    },
+    // Two models for a 16 GB card (ADR-0082): Qwen4-35B-A3B in ISTA-DASLab's
+    // GSQ-RCO IQ3_XXS first, the one proposed (the first of a card size
+    // wins), and the 27B dense model the profile `16gb` already named, so a
+    // profile chosen before keeps its model.
+    Tier {
+        name: "16gb-qwen4",
+        kind: ProfileKind::Standard,
+        model_id: "qwen4-35b-a3b-gsq-iq3-xxs",
+        mmproj_id: "qwen4-35b-a3b-mmproj",
+        // VRAM_MEASURE
+        size_gib: 16,
+        model_name: "Qwen4-35B-A3B",
+        vram_mib: 0,
+        strength: ModelStrength::FastLarge,
     },
     Tier {
         name: "16gb",
