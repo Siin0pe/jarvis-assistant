@@ -5,6 +5,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 ## 0.1.0-beta.6
 
 - Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
+- Mail templates: keep the emails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and sends it through your Gmail or Outlook connection once you approve it. Turn it on in "Fonctions".
 
 ## 0.1.0-beta.5
 

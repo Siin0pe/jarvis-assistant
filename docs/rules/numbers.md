@@ -45,6 +45,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Plugin start | 30 s at most for its servers to start and list their tools, else counted as a crash | the 30 s a tool gets (§6.2) | proposed |
 | Plugin notices waiting for the core | 64, then a new notice is dropped and logged | the protocol mock's capacity, ADR-0029's rule (`PLUGIN_NOTICES_KEPT`) | proposed |
 | `jarvis.files` limits | a file read, written or compared up to 256 KiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, not measured ([ADR-0063](../decisions/ADR-0063-files-plugin.md)) | proposed |
+| `jarvis.mail_templates` limits | 20 templates (`MAX_TEMPLATES`) of 4,000 characters, subject and text together (`TEXT_MAX_CHARS`), named in 80 characters (`NAME_MAX_CHARS`), a field's name in 40 (`FIELD_MAX_CHARS`) | round bounds, not measured ([ADR-0098](../decisions/ADR-0098-mail-templates-plugin.md)) | proposed |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 | confirmed |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 | confirmed |
 | Indicators' curves (CPU, GPU, tokens per second) | the ticks of the last 60 s | project default: one minute of the telemetry's ticks | confirmed |
