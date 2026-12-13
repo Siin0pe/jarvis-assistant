@@ -2,7 +2,6 @@
 // Pure: `Navigator` applies these moves, the windows carry them.
 
 import type { HudView } from "../protocol/HudView";
-import type { PluginId } from "../protocol/PluginId";
 
 /** The settings' sections, in the mockup's order. */
 export const SETTINGS_SECTIONS = [
@@ -26,8 +25,6 @@ export type Screen =
   | { name: "fullscreen" }
   | { name: "settings"; section: SettingsSection }
   | { name: "history" }
-  /** A function's window, in the frame of the settings and the history. */
-  | { name: "function"; plugin: PluginId }
   | { name: "onboarding" };
 
 /** What a request asks of the windows. */
@@ -76,7 +73,7 @@ export function fromView(screen: Screen, view: HudView): Move {
 /**
  * The move a key asks for on `screen`. Escape reduces the full screen and the
  * journey to the orb (the mockup's « Échap pour réduire »), and goes back to
- * the full screen from settings, history and a function's window. A reduced journey stays open at
+ * the full screen from settings and history. A reduced journey stays open at
  * the step it shows: bringing the window back returns to it.
  */
 export function fromKey(screen: Screen, key: string): Move {
@@ -87,7 +84,6 @@ export function fromKey(screen: Screen, key: string): Move {
       return { kind: "reduce" };
     case "settings":
     case "history":
-    case "function":
       return { kind: "show", screen: FULLSCREEN };
   }
 }

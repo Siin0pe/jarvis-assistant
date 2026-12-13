@@ -23,6 +23,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     updateChannel: "live",
     reducedMotion: false,
     showTelemetry: true,
+    functionBar: "left",
     shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
     ...overrides,
   };

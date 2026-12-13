@@ -13,6 +13,7 @@ name = "Révisions"
 description = "Lit tes cours, écrit une fiche et des exercices corrigés, et te fait réviser par un quiz oral."
 version = "0.1.0"
 api = "1"
+icon = "book"
 # The user turns it on: it reads course files and writes documents.
 defaultEnabled = false
 permissions = ["files"]

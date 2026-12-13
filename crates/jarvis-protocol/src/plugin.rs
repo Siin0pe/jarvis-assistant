@@ -20,7 +20,7 @@ pub use interface::{
     THEME_TOKENS, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use manifest::{
-    DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API,
+    DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon,
     PluginManifest, PluginMeta, PluginPermission, ToolPolicy,
 };
 pub use settings::{SettingDecl, SettingKind, SettingValue};

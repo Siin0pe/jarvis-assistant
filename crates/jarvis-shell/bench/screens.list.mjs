@@ -650,10 +650,10 @@ export default [
   },
   {
     name: "settings-general",
-    title: "Réglages · Général, le thème, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
+    title: "Réglages · Général, le thème, la barre des fonctions, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
     demo: "settings_theme",
     t: 0,
-    tickets: ["JAR-154", "JAR-269", "JAR-351"],
+    tickets: ["JAR-154", "JAR-269", "JAR-351", "JAR-368"],
   },
   {
     // « Relancer l'accueil » sits below the other rows: the demo scrolls to
@@ -715,20 +715,34 @@ export default [
     tickets: ["JAR-156"],
   },
   {
-    // The reminders' page, served by `npm run dev` as the shell serves it,
-    // in the frame of the history and the settings.
+    // The bar of functions on the left and the reminders' window opened
+    // beside its icon, its page served by `npm run dev` as the shell serves it.
     name: "function-window",
-    title: "Fenêtre d'une fonction : les rappels (?demo=function_window)",
+    title: "Barre des fonctions à gauche, fenêtre des rappels (?demo=function_window)",
     demo: "function_window",
     t: 0,
-    tickets: ["JAR-362"],
+    tickets: ["JAR-362", "JAR-368"],
   },
   {
     name: "function-window-light",
-    title: "Fenêtre d'une fonction en thème clair (?demo=function_window_light)",
+    title: "Barre des fonctions et fenêtre en thème clair (?demo=function_window_light)",
     demo: "function_window_light",
     t: 0,
-    tickets: ["JAR-362"],
+    tickets: ["JAR-362", "JAR-368"],
+  },
+  {
+    name: "function-window-top",
+    title: "Barre des fonctions en haut (?demo=function_window_top)",
+    demo: "function_window_top",
+    t: 0,
+    tickets: ["JAR-368"],
+  },
+  {
+    name: "function-window-right",
+    title: "Barre des fonctions à droite (?demo=function_window_right)",
+    demo: "function_window_right",
+    t: 0,
+    tickets: ["JAR-368"],
   },
   {
     name: "history-unavailable",

@@ -11,6 +11,7 @@ name = "Fichiers"
 description = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers."
 version = "0.1.0"
 api = "1"
+icon = "folder"
 # Off by default: the user turns it on in « Fonctions ». The core guards the
 # installation folder since JAR-296 (ADR-0077), so it may ship.
 defaultEnabled = false

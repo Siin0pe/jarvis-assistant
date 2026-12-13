@@ -20,6 +20,22 @@ pub struct QuietHours {
     pub end_min: u16,
 }
 
+/// Where the full screen's bar of functions sits, one icon per function
+/// with a window: down the left side, across the top, or down the right
+/// side.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum FunctionBar {
+    /// Down the left side, the default.
+    #[default]
+    Left,
+    /// Across the top, between the header's corners.
+    Top,
+    /// Down the right side.
+    Right,
+}
+
 /// Settings of Jarvis itself, in `config.toml` (`settings.get`,
 /// `settings.update`). Plugins have their own (`plugin.settings`).
 ///
@@ -90,6 +106,9 @@ pub struct CoreSettings {
     /// The model's telemetry at the bottom of the full screen (EF-13):
     /// graphics memory, speed and context; `true` by default.
     pub show_telemetry: bool,
+    /// Where the full screen's bar of functions sits; on the left by
+    /// default.
+    pub function_bar: FunctionBar,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -116,6 +135,7 @@ impl Default for CoreSettings {
             update_channel: UpdateChannel::default(),
             reduced_motion: false,
             show_telemetry: true,
+            function_bar: FunctionBar::Left,
             shortcuts: Shortcuts::default(),
         }
     }

@@ -16,6 +16,7 @@ name = "Rédaction"
 description = "Corrige, reformule, raccourcit ou change le ton du texte que tu sélectionnes."
 version = "0.1.0"
 api = "1"
+icon = "pen"
 defaultEnabled = false
 permissions = ["clipboard"]
 

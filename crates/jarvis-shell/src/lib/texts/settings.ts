@@ -4,6 +4,7 @@
 
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
+import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ProfileKind } from "../protocol/ProfileKind";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
@@ -56,6 +57,17 @@ export const settings = {
     },
   },
   ...pluginTexts,
+  functionBar: {
+    title: "Barre des fonctions",
+    sides: { left: "À gauche", top: "En haut", right: "À droite" } satisfies Record<FunctionBar, string>,
+    /** The settings could not be read: the list waits for them. */
+    unknown: "Jarvis n'a pas pu lire la place de la barre.",
+    refused: {
+      conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+      other: "La barre n'a pas bougé. Réessaie dans un instant.",
+      unreachable: "Jarvis ne répond pas : la barre n'a pas bougé.",
+    },
+  },
   theme: {
     title: "Thème clair",
     /** The core's theme could not be read: the switch waits for it. */

@@ -1,0 +1,170 @@
+// @vitest-environment happy-dom
+// The functions' windows over the full screen, on the plugins the core
+// lists: the bar on the side the settings say, a window opened from its
+// icon and closed by its cross or Escape with the focus back on the icon,
+// moved with the mouse or the arrows, and opened again where it was left.
+import { flushSync } from "svelte";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Send } from "../bridge/send";
+import { systemClock } from "../clock";
+import { PLACES_KEY, WindowPlaces } from "../function-window/place";
+import { Navigator } from "../nav/navigator.svelte";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { FunctionBar } from "../protocol/FunctionBar";
+import list from "../protocol/fixtures/outcomes/plugin.list.json";
+import { HudStore } from "../stores/hud.svelte";
+import { settings } from "../stores/test/settings";
+import { find, render } from "../ui/test/mount";
+import Fullscreen from "./Fullscreen.svelte";
+
+/** A storage in memory, as `localStorage` behaves. */
+function memory(): Storage {
+  const items = new Map<string, string>();
+  return {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => void items.delete(key),
+    setItem: (key, value) => void items.set(key, value),
+  };
+}
+
+// happy-dom lays nothing out: the full screen takes the reference
+// machine's 1440 × 900.
+const sizes = { clientWidth: 1440, clientHeight: 900 };
+beforeAll(() => {
+  for (const [name, value] of Object.entries(sizes)) {
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
+  }
+});
+afterAll(() => {
+  for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+});
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  flushSync();
+}
+
+/** The full screen on a core that lists Rust's built-in plugins, the bar on `side`. */
+async function mount(side: FunctionBar = "left", storage: Storage = memory()) {
+  const store = new HudStore(systemClock);
+  store.state.settings = settings({ functionBar: side });
+  const send = vi.fn<Send>(async (command) =>
+    command.type === "plugin.list"
+      ? (structuredClone(list) as CommandOutcome)
+      : { status: "rejected", error: { code: "unavailable", command: command.type } },
+  );
+  const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) });
+  const root = render(Fullscreen, { nav, store, send, page: () => null, places: new WindowPlaces(storage) });
+  await settle();
+  return { root, storage };
+}
+
+function icon(root: HTMLElement): HTMLButtonElement {
+  return find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.reminders"]');
+}
+
+function windowOf(root: HTMLElement): HTMLElement | null {
+  return root.querySelector<HTMLElement>("[role=dialog]");
+}
+
+function corner(element: HTMLElement): { x: number; y: number } {
+  return { x: parseFloat(element.style.left), y: parseFloat(element.style.top) };
+}
+
+describe("the bar of functions", () => {
+  it("shows an icon for each function with a window, on the side the settings say", async () => {
+    for (const side of ["left", "top", "right"] as const) {
+      const { root } = await mount(side);
+      expect(find(root, ".side").classList.contains(side)).toBe(true);
+      expect([...root.querySelectorAll(".bar button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels"]);
+      document.body.innerHTML = "";
+    }
+  });
+});
+
+describe("a function's window", () => {
+  it("opens from its icon, named by its function, and closes from its cross with the focus back on the icon", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const opened = windowOf(root);
+    expect(opened).not.toBeNull();
+    expect(find(opened!, "h2").textContent).toBe("Rappels");
+    expect(icon(root).getAttribute("aria-pressed")).toBe("true");
+
+    find<HTMLButtonElement>(opened!, ".close").click();
+    flushSync();
+    expect(windowOf(root)).toBeNull();
+    expect(document.activeElement).toBe(icon(root));
+  });
+
+  it("closes on Escape before the full screen hears it", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    const heard = vi.fn();
+    window.addEventListener("keydown", heard);
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    find(windowOf(root)!, ".close").dispatchEvent(escape);
+    flushSync();
+    window.removeEventListener("keydown", heard);
+    expect(windowOf(root)).toBeNull();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("closes from its icon too", async () => {
+    const { root } = await mount();
+    icon(root).click();
+    flushSync();
+    icon(root).click();
+    flushSync();
+    expect(windowOf(root)).toBeNull();
+  });
+
+  it("moves with the arrows on its handle, and opens again where it was left", async () => {
+    const { root, storage } = await mount();
+    icon(root).click();
+    flushSync();
+    const before = corner(windowOf(root)!);
+    const handle = find(windowOf(root)!, ".handle");
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    flushSync();
+    const after = corner(windowOf(root)!);
+    expect(after).toEqual({ x: before.x + 16, y: before.y + 16 });
+    expect(JSON.parse(storage.getItem(PLACES_KEY) ?? "{}")).toEqual({ "jarvis.reminders": after });
+
+    find<HTMLButtonElement>(windowOf(root)!, ".close").click();
+    flushSync();
+    icon(root).click();
+    flushSync();
+    expect(corner(windowOf(root)!)).toEqual(after);
+  });
+
+  it("follows the mouse that drags its title bar, and keeps where it stopped", async () => {
+    const { root, storage } = await mount();
+    icon(root).click();
+    flushSync();
+    const before = corner(windowOf(root)!);
+    const bar = find(windowOf(root)!, "header");
+    bar.setPointerCapture = () => {};
+    const pointer = (type: string, x: number, y: number) =>
+      bar.dispatchEvent(new PointerEvent(type, { button: 0, clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+    pointer("pointerdown", before.x + 50, before.y + 10);
+    pointer("pointermove", before.x + 90, before.y + 70);
+    flushSync();
+    expect(corner(windowOf(root)!)).toEqual({ x: before.x + 40, y: before.y + 60 });
+    expect(storage.getItem(PLACES_KEY)).toBeNull();
+    pointer("pointerup", before.x + 90, before.y + 70);
+    flushSync();
+    expect(JSON.parse(storage.getItem(PLACES_KEY) ?? "{}")).toEqual({
+      "jarvis.reminders": { x: before.x + 40, y: before.y + 60 },
+    });
+  });
+});

@@ -15,12 +15,11 @@ export type PluginFilter = "all" | "on" | "off";
 export const pluginTexts = {
   /** A function's window, whose content the function builds. */
   functionWindow: {
-    /** The side's landmark: the functions with a window. */
-    side: "Fonctions",
     /** The frame of the page, read by a screen reader. */
     frame: (name: string) => `Fenêtre de ${name}`,
-    /** The function is off or gone. */
-    unavailable: "Cette fonction est coupée.",
+    /** The handle that moves the window, with the mouse or the arrows. */
+    move: (name: string) => `Déplacer ${name}`,
+    close: (name: string) => `Fermer ${name}`,
   },
   functions: {
     /** The full screen's chips' landmark. */

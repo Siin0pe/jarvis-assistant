@@ -124,6 +124,9 @@ impl PluginManifest {
         if let Some(front) = &self.front {
             if let Some(window) = &front.window {
                 window_page(window)?;
+                if meta.icon.is_none() {
+                    return Err(ManifestError::WindowWithoutIcon);
+                }
             }
             unique(
                 DuplicateKind::Popup,

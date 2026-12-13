@@ -15,7 +15,8 @@
           ],
           "hosts": [
             "api.search.brave.com"
-          ]
+          ],
+          "icon": "search"
         },
         "engine": {
           "mcp": [
@@ -81,7 +82,8 @@
             "screen",
             "system_commands"
           ],
-          "hosts": []
+          "hosts": [],
+          "icon": "folder"
         },
         "engine": {
           "mcp": [
@@ -175,7 +177,8 @@
           "permissions": [
             "office"
           ],
-          "hosts": []
+          "hosts": [],
+          "icon": "document"
         },
         "engine": {
           "mcp": [
@@ -240,7 +243,8 @@
             "files",
             "mail"
           ],
-          "hosts": []
+          "hosts": [],
+          "icon": "mail"
         },
         "engine": {
           "mcp": [
@@ -289,7 +293,8 @@
           "permissions": [
             "notify"
           ],
-          "hosts": []
+          "hosts": [],
+          "icon": "bell"
         },
         "engine": {
           "mcp": [

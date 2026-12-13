@@ -1,8 +1,8 @@
 <script lang="ts">
   // The full screen: the header with the clock, the model's state
-  // and the corner actions, the function chips on the side, each opening its
-  // function's window, and the telemetry with the
-  // keyboard hints. At the bottom, the request and the
+  // and the corner actions, the bar of functions on the side the settings
+  // say, each icon opening its function's window over the full screen,
+  // and the telemetry with the keyboard hints. At the bottom, the request and the
   // answer word by word, the keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
@@ -18,17 +18,21 @@
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
   import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
-  import FunctionChips from "../fullscreen/edges/FunctionChips.svelte";
+  import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
-  import { activeFunction, functionChips, loadPlugins, unlisted } from "../fullscreen/edges/functions";
+  import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
+  import FunctionWindow from "../function-window/FunctionWindow.svelte";
+  import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
+  import type { EventEnvelope } from "../protocol/EventEnvelope";
+  import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
@@ -40,6 +44,10 @@
     send,
     draft,
     wallClock = machineClock,
+    appearance = "dark",
+    page,
+    places = new WindowPlaces(),
+    listen,
   }: {
     nav: Navigator;
     /** The core's state; `null` until the bridge feeds one. */
@@ -56,6 +64,14 @@
     wallClock?: Clock;
     /** What the full screen shows between its frame's parts. */
     children?: Snippet;
+    /** The theme drawn, which the functions' pages follow. */
+    appearance?: string;
+    /** Where the functions' pages are served, when not the shell's scheme (the demo). */
+    page?: (plugin: PluginInfo) => string | null;
+    /** Where the user left each function's window. */
+    places?: WindowPlaces;
+    /** Hears the core's events for the functions' pages; the store's when not given (the demo plays its own). */
+    listen?: (listener: (envelope: EventEnvelope) => void) => () => void;
   } = $props();
 
   const turn = $derived(store?.state.turn ?? null);
@@ -97,7 +113,7 @@
   // release would never be seen, the microphone left in push to talk.
   onDestroy(release);
 
-  /** The chips say they load (`aria-busy`) until the first answer of `plugin.list`. */
+  /** The bar says it loads (`aria-busy`) until the first answer of `plugin.list`. */
   let loading = $state(true);
   /** The core's plugins; `null` while unknown (loading, refused, out of reach). */
   let listed: PluginInfo[] | null = $state(null);
@@ -122,7 +138,8 @@
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
-  const chips = $derived(functionChips(plugins, states));
+  const entries = $derived(functionEntries(plugins, states));
+  const side = $derived(hud?.settings?.functionBar ?? "left");
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
   $effect(() => {
@@ -130,6 +147,64 @@
   });
   const active = $derived(activeFunction(hud?.turn ?? null));
   let height = $state(900);
+  let width = $state(1440);
+  let root: HTMLDivElement | undefined = $state();
+
+  /** The open windows, in the order they opened, each at its top left corner. */
+  let windows: { id: PluginId; at: Point }[] = $state([]);
+  /**
+   * The open windows from the back to the front: the last one is on top.
+   * Drawn as `z-index`, never by reordering the windows: a frame moved in
+   * the page loads its page again.
+   */
+  let stack: PluginId[] = $state([]);
+  const room = $derived({ width, height });
+  const size = $derived(fit(room));
+  // A function turned off takes its window with it.
+  const shown = $derived(
+    windows.flatMap((w) => {
+      const plugin = windowed(plugins, states).find((p) => p.manifest.plugin.id === w.id);
+      return plugin === undefined ? [] : [{ ...w, plugin, at: inside(w.at, size, room) }];
+    }),
+  );
+
+  /** Opens `id`'s window where it was left, or beside its icon; closes it when open. */
+  function toggle(id: PluginId, button: HTMLElement): void {
+    if (windows.some((w) => w.id === id)) {
+      close(id);
+      return;
+    }
+    const base = root?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const icon = button.getBoundingClientRect();
+    const box = { x: icon.left - base.left, y: icon.top - base.top, width: icon.width, height: icon.height };
+    const at = places.get(id) ?? besideIcon(side, box, size, room);
+    windows = [...windows, { id, at: inside(at, size, room) }];
+    stack = [...stack, id];
+  }
+
+  /** Closes `id`'s window and gives the focus back to its icon. */
+  function close(id: PluginId): void {
+    windows = windows.filter((w) => w.id !== id);
+    stack = stack.filter((s) => s !== id);
+    root?.querySelector<HTMLElement>(`.bar [data-plugin="${CSS.escape(id)}"]`)?.focus();
+  }
+
+  function front(id: PluginId): void {
+    if (stack.at(-1) !== id) stack = [...stack.filter((s) => s !== id), id];
+  }
+
+  function move(id: PluginId, to: Point): void {
+    windows = windows.map((w) => (w.id === id ? { id, at: inside(to, size, room) } : w));
+  }
+
+  function nudge(id: PluginId, by: Point): void {
+    windows = windows.map((w) => (w.id === id ? { id, at: inside({ x: w.at.x + by.x, y: w.at.y + by.y }, size, room) } : w));
+  }
+
+  function moved(id: PluginId): void {
+    const kept = windows.find((w) => w.id === id);
+    if (kept !== undefined) places.set(id, kept.at);
+  }
   const scale = $derived(stageScale(height));
   const offset = $derived(stageOffset(height));
   // A window either shrinks the core or moves it down, never both.
@@ -141,7 +216,13 @@
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
 
-<div class="fullscreen" bind:clientHeight={height} style:--chips-from-bottom="{CHIPS_FROM_BOTTOM}px">
+<div
+  class="fullscreen"
+  bind:this={root}
+  bind:clientHeight={height}
+  bind:clientWidth={width}
+  style:--chips-from-bottom="{CHIPS_FROM_BOTTOM}px"
+>
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
     <div class="stage" style:transform={place}><Stage {store} framed /></div>
@@ -161,8 +242,8 @@
     <div class="content">{@render children()}</div>
   {/if}
 
-  <div class="side" aria-busy={loading}>
-    <FunctionChips {chips} {active} onfunction={(plugin) => nav.open({ name: "function", plugin })} />
+  <div class="side {side}" aria-busy={loading}>
+    <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
   </div>
 
   <div class="bottom">
@@ -170,6 +251,26 @@
       <Answer {turn} clock={store.clock} {reducedMotion} />
     {/if}
   </div>
+
+  {#each shown as open (open.id)}
+    <div class="window" style:z-index={stack.indexOf(open.id) + 1}>
+      <FunctionWindow
+        plugin={open.plugin}
+        at={open.at}
+        {size}
+        send={send ?? coreSend}
+        listen={listen ?? ((listener) => store?.listen(listener) ?? (() => {}))}
+        {lang}
+        {appearance}
+        {page}
+        onmove={(to) => move(open.id, to)}
+        onnudge={(by) => nudge(open.id, by)}
+        onmoved={() => moved(open.id)}
+        onclose={() => close(open.id)}
+        onfront={() => front(open.id)}
+      />
+    </div>
+  {/each}
 
   {#if store !== null && send !== undefined}
     <div class="approval">
@@ -244,12 +345,42 @@
     gap: var(--space-12);
   }
 
-  /* The functions' buttons, small, on the left side, midway down. */
+  /* The bar of functions, midway down a side, or across the top between
+     the header's corners, its icons on the line of the corner actions. */
   .side {
     position: absolute;
-    left: var(--space-24);
+  }
+
+  .side.left,
+  .side.right {
     top: 50%;
     transform: translateY(-50%);
+  }
+
+  .side.left {
+    left: var(--space-24);
+  }
+
+  .side.right {
+    right: var(--space-24);
+  }
+
+  .side.top {
+    top: var(--space-20);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* The windows' layer: over the core and the bar, under the card and the
+     messages, which wait for an answer. */
+  .window {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .window > :global(*) {
+    pointer-events: auto;
   }
 
   .approval {

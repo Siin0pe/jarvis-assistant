@@ -103,9 +103,11 @@ export const demoPages: Partial<Record<string, Component>> = {
   // Resuming and deleting a conversation.
   history_resume: HistoryDemo,
   history_delete: HistoryDemo,
-  // A function's window: the reminders' page, in each theme.
+  // The bar of functions on each side, and the reminders' window opened from it.
   function_window: FunctionWindowDemo,
   function_window_light: FunctionWindowDemo,
+  function_window_top: FunctionWindowDemo,
+  function_window_right: FunctionWindowDemo,
   // The first launch's model download, on the demo's install stream.
   onboarding: OnboardingDemo,
   // The first-launch journey's frame, a step at a time.
