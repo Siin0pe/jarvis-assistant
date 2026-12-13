@@ -10,7 +10,7 @@ use rmcp::ServiceExt;
 /// Name of the plugin, which is also its folder under the data folder.
 const PLUGIN: &str = "jarvis.reminders";
 
-/// The folder of the plugin's own data, `plugins/jarvis.reminders/` of the
+/// The folder of the plugin's own data, `plugin-data/jarvis.reminders/` of the
 /// data folder: `JARVIS_DATA_DIR` when set, the same default the rest of
 /// Jarvis uses otherwise (ADR-0012).
 fn folder() -> Result<PathBuf, String> {
@@ -20,7 +20,7 @@ fn folder() -> Result<PathBuf, String> {
             .map(|base| base.join("Jarvis"))
             .ok_or_else(|| "the system reports no local data folder".to_owned())?,
     };
-    Ok(data.join("plugins").join(PLUGIN))
+    Ok(data.join("plugin-data").join(PLUGIN))
 }
 
 #[expect(

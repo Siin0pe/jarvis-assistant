@@ -11,7 +11,7 @@
 //! `notifications/jarvis/notice_clear` once the user answers.
 //!
 //! The data is the plugin's own: `reminders.json` under
-//! `<data folder>/plugins/jarvis.reminders/`, written on a temporary file,
+//! `<data folder>/plugin-data/jarvis.reminders/`, written on a temporary file,
 //! synced and renamed into place, so a crash never leaves half a file. The
 //! HUD's list widget is a follow-up: this build has no widget.
 //!

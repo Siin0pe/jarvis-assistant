@@ -80,8 +80,9 @@ pub(crate) struct Loaded {
 
 /// Reads the plugins of `sources`, each on or off as `choices` records it,
 /// else as its manifest's `defaultEnabled` says. A refused plugin is logged
-/// and named in [`Loaded::refused`]; the others are loaded. Blocking file
-/// I/O.
+/// and named in [`Loaded::refused`]; the others are loaded. A folder holding
+/// no manifest is no plugin: logged only, the user is not told. Blocking
+/// file I/O.
 ///
 /// # Errors
 ///
@@ -95,6 +96,9 @@ pub(crate) fn load(
     };
     let found = plugins::read(manifests)?;
     let mut loaded = Loaded::default();
+    for folder in found.without_manifest {
+        tracing::info!(%folder, "folder without a plugin manifest left out");
+    }
     for refused in found.refused {
         tracing::warn!(folder = %refused.folder, error = %refused.error, "plugin refused");
         loaded.refused.push(refused.folder);
@@ -265,6 +269,22 @@ mod tests {
 
         assert_eq!(enabled(&loaded), [("jarvis.a", true)]);
         assert_eq!(loaded.refused, ["jarvis.gone"]);
+    }
+
+    /// A folder without a manifest beside the plugins, such as a plugin's
+    /// data folder, loads nothing and refuses nothing: the user is not told.
+    #[test]
+    fn a_folder_without_a_manifest_is_not_refused() {
+        let (_temp, sources) = sources(&[("jarvis.a", "jarvis-here", true)]);
+        let manifests = sources.manifests.clone().unwrap();
+        let data = manifests.join("jarvis.reminders");
+        fs::create_dir_all(&data).unwrap();
+        fs::write(data.join("reminders.json"), "{}").unwrap();
+
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        assert_eq!(enabled(&loaded), [("jarvis.a", true)]);
+        assert!(loaded.refused.is_empty(), "{:?}", loaded.refused);
     }
 
     #[cfg(unix)]

@@ -88,7 +88,6 @@ fn a_bad_folder_is_refused_and_the_others_read() {
         "typo",
         &manifest("jarvis.typo", "readonly = 1"),
     );
-    fs::create_dir(root.path().join("empty")).unwrap();
     let skills = folder(
         root.path(),
         "noskills",
@@ -98,14 +97,48 @@ fn a_bad_folder_is_refused_and_the_others_read() {
 
     let found = read(root.path()).unwrap();
 
-    assert_eq!(
-        names(&found),
-        (vec!["good"], vec!["empty", "noskills", "typo"])
-    );
+    assert_eq!(names(&found), (vec!["good"], vec!["noskills", "typo"]));
     assert!(matches!(
-        found.refused[2].error,
+        found.refused[1].error,
         StorageError::Manifest { .. }
     ));
+}
+
+/// A folder with no manifest, such as a plugin's data folder when the data
+/// folder and the installation are one, is set aside: no plugin, no refusal.
+#[test]
+fn a_folder_without_a_manifest_is_set_aside_not_refused() {
+    let root = tempfile::tempdir().unwrap();
+    folder(
+        root.path(),
+        "reminders",
+        &manifest("jarvis.reminders", SERVER),
+    );
+    let data = root.path().join("jarvis.reminders");
+    fs::create_dir(&data).unwrap();
+    fs::write(data.join("reminders.json"), "{}").unwrap();
+    fs::create_dir(root.path().join("empty")).unwrap();
+
+    let found = read(root.path()).unwrap();
+
+    assert_eq!(names(&found), (vec!["reminders"], vec![]));
+    assert_eq!(found.without_manifest, ["empty", "jarvis.reminders"]);
+}
+
+/// A manifest that is a link leading nowhere is a manifest Jarvis cannot
+/// read: the folder is refused, never set aside as holding none.
+#[cfg(unix)]
+#[test]
+fn a_manifest_link_leading_nowhere_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("broken");
+    fs::create_dir(&dir).unwrap();
+    std::os::unix::fs::symlink(root.path().join("gone"), dir.join(MANIFEST_FILE)).unwrap();
+
+    let found = read(root.path()).unwrap();
+
+    assert_eq!(names(&found), (vec![], vec!["broken"]));
+    assert!(found.without_manifest.is_empty());
 }
 
 #[test]
