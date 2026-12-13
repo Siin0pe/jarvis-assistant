@@ -1,4 +1,4 @@
-# ADR-0082: The language models measured by S1, and two models for 16 GB cards
+# ADR-0087: The language models measured by S1, and two models for 16 GB cards
 
 - Status: Proposed
 - Date: 2026-12-13
