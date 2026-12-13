@@ -2,6 +2,11 @@
 //! plugin, reads the filled mail, then sends it with the mail connection's
 //! tool, which the gate reviews as a plan of its own.
 
+#![expect(
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
 #[path = "support/fakes.rs"]
 mod fakes;
 
