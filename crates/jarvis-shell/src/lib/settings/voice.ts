@@ -88,7 +88,7 @@ export function voiceOptions(
         : { value: voice.id, label: texts.voice.toDownload(voice.name), disabled: voice.id !== chosen },
     );
   if (chosen !== null && !options.some((option) => option.value === chosen)) {
-    options.push({ value: chosen, label: texts.voice.absentVoice(chosen) });
+    options.push({ value: chosen, label: texts.voice.absentVoice });
   }
   return options;
 }

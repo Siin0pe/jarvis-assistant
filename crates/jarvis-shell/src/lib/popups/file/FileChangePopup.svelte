@@ -51,7 +51,7 @@
   {onclose}
 >
   <Diff lines={change.lines} {status} {nowMs} {openedAtMs} {reducedMotion} />
-  <p class="undone" role="status">{undone ? texts.popups.file.undone(change.file) : ""}</p>
+  <p class="undone" role="status">{undone ? texts.popups.file.undone : ""}</p>
   <div class="actions" bind:this={actions}>
     {#if !undone}
       <!-- `aria-disabled` while the plugin restores the file: the button keeps the focus. -->

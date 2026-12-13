@@ -16,7 +16,6 @@ import {
   initialModelChoice,
   modelRows,
   proposedProfile,
-  vramText,
 } from "./model-step";
 
 function model(profile: string, name: string, cardGib: number, fits = true): CatalogueModel {
@@ -74,13 +73,11 @@ const custom = (path = "/home/me/Modeles/mine.gguf"): ModelProfile => ({
 });
 
 describe("the model step's list", () => {
-  it("writes a model's size and memory in the HUD's units", () => {
-    expect(vramText(14_848)).toBe("14,5 Go");
+  it("writes a model's size in the HUD's units", () => {
     expect(catalogueRow(MODELS[1] as CatalogueModel, "16gb")).toEqual({
       profile: "8gb",
       name: "Qwen3.5-9B",
       download: "1 Go",
-      vram: "8 Go",
       strength: texts.journey.modelStep.strengths.balanced,
       reason: null,
       proposed: false,
@@ -115,7 +112,6 @@ describe("the model step's list", () => {
       profile: "custom",
       name: "mine.gguf",
       download: null,
-      vram: null,
       strength: null,
       reason: null,
       proposed: false,

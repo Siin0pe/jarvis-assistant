@@ -25,9 +25,8 @@ export const firstLaunch = {
     retry: "Réessayer",
   },
   onboarding: {
-    /** The first launch's heading and lead (mockup 04, top board). */
+    /** The first launch's heading (mockup 04, top board). */
     title: "Jarvis s'installe",
-    lead: "Téléchargement des modèles.",
     /** The progress bar's accessible name. */
     download: "Téléchargement des modèles",
     /** « 8,1 Go sur 13,4 Go »; each size already carries its unit. */
@@ -85,7 +84,7 @@ export const firstLaunch = {
     parts: {
       language: "Modèle de langage",
       vision: "Vision (pour regarder l'écran)",
-      listening: "Écoute et reconnaissance vocale",
+      listening: "Écoute",
       voice: "Voix",
       voiceFr: "Voix française",
       voiceEn: "Voix anglaise",

@@ -6,14 +6,16 @@
 import type { CommandError } from "../protocol/CommandError";
 import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
+import type { PluginInfo } from "../protocol/PluginInfo";
 import type { ValidationMode } from "../protocol/ValidationMode";
 import { texts } from "../texts";
+import { toolLabel } from "../tool-label";
 
 /** One line of the rules' list. */
 export interface RuleLine {
   /** The value the rule allows, or the tool when it covers every call. */
   title: string;
-  /** Which tool and argument, or « every call ». */
+  /** Which tool, by the name its plugin gives it, or « every call ». */
   detail: string;
   /** « Toujours autorisé », « Toujours refusé », « Toujours demandé ». */
   effect: string;
@@ -35,17 +37,29 @@ export function patternText(pattern: string): string {
   return /[*?[\]{}]/.test(unescaped) ? pattern : pattern.replace(ESCAPED, "$1");
 }
 
-/** The line of `rule`. */
-export function ruleLine(rule: PermissionRule): RuleLine {
-  const effect = texts.permissions.effects[rule.effect];
-  if (rule.argument === null || rule.pattern === null) {
-    return { title: rule.tool, detail: texts.permissions.wholeTool, effect };
+/**
+ * The tools' names for the user, from the labels the plugins declare
+ * (`engine.tools`), in the HUD's French; a tool without one is absent.
+ */
+export function toolNames(plugins: readonly PluginInfo[]): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const plugin of plugins) {
+    for (const tool of plugin.manifest.engine?.tools ?? []) {
+      const label = toolLabel(tool.label, "fr");
+      if (label !== null) names.set(tool.name, label);
+    }
   }
-  return {
-    title: patternText(rule.pattern),
-    detail: texts.permissions.ruleDetail(rule.tool, rule.argument),
-    effect,
-  };
+  return names;
+}
+
+/** The line of `rule`, its tool named by `names`, else as the core gives it. */
+export function ruleLine(rule: PermissionRule, names: ReadonlyMap<string, string> = new Map()): RuleLine {
+  const effect = texts.permissions.effects[rule.effect];
+  const tool = names.get(rule.tool) ?? rule.tool;
+  if (rule.argument === null || rule.pattern === null) {
+    return { title: tool, detail: texts.permissions.wholeTool, effect };
+  }
+  return { title: patternText(rule.pattern), detail: tool, effect };
 }
 
 /** The validation modes, from the least asked to the most, as the select lists them. */

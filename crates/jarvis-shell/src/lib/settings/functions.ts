@@ -26,7 +26,7 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
     case "starting":
       return { text: texts.functions.starting, problem: false };
     case "restarting":
-      return { text: texts.functions.restarting(state.attempt), problem: false };
+      return { text: texts.functions.restarting, problem: false };
     case "failed":
       return { text: texts.functions.failed, problem: true };
   }

@@ -101,7 +101,7 @@ describe("the journey's download step", () => {
     expect(root.textContent).toContain("7,4 Go sur 11,6 Go");
     expect(root.textContent).toContain("Vision (pour regarder l'écran)");
     expect(root.textContent).toContain("0 Go sur 1,1 Go");
-    expect(root.textContent).toContain("Écoute et reconnaissance vocale");
+    expect(root.textContent).toContain("Écoute");
     expect(root.textContent).toContain("0,5 Go");
     expect(root.textContent).toContain("Voix française");
     expect(root.textContent).toContain("0,2 Go");

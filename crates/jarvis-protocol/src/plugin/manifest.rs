@@ -61,9 +61,8 @@ pub struct PluginMeta {
     /// Rights shown in the settings (EF-11).
     #[serde(default)]
     pub permissions: Vec<PluginPermission>,
-    /// The hosts its network access reaches, as `api.search.brave.com`,
-    /// shown in the settings (« Se connecte à … »); needs the
-    /// `network` permission. Empty with `network`: any host.
+    /// The hosts its network access reaches, as `api.search.brave.com`;
+    /// needs the `network` permission. Empty with `network`: any host.
     #[serde(default)]
     pub hosts: Vec<String>,
 }

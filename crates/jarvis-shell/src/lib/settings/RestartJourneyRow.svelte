@@ -38,25 +38,18 @@
 </script>
 
 <div class="row restart">
-  <div class="text">
-    <p class="label">{texts.general.restart.title}</p>
-    <p class="description">{texts.general.restart.help}</p>
-    <p class="status problem" role="status">{problem ?? ""}</p>
-  </div>
-  <div class="action">
-    <Button aria-disabled={busy} onclick={() => void restart()}>
-      {busy ? texts.general.restart.opening : texts.general.restart.action}
-    </Button>
-  </div>
+  <Button aria-disabled={busy} onclick={() => void restart()}>
+    {busy ? texts.general.restart.opening : texts.general.restart.action}
+  </Button>
+  <p class="status problem" role="status">{problem ?? ""}</p>
 </div>
 
 <style>
-  /* The mockup's row, with a button where the others put their switch. */
+  /* The button alone on its row, where the others put a label and a switch. */
   .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-24);
-    align-items: start;
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
     padding: var(--space-16) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
@@ -65,32 +58,12 @@
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
-  p {
-    margin: 0;
-  }
-
-  .label {
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-  }
-
-  .description {
-    margin: var(--space-6) 0 0;
-    font-size: var(--text-body);
-    line-height: 1.5;
-    color: var(--color-text-soft);
-  }
-
   .status {
-    margin-top: var(--space-6);
+    margin: 0;
     font-size: var(--text-small);
   }
 
   .problem {
     color: var(--color-danger);
-  }
-
-  .action {
-    padding-top: var(--space-2);
   }
 </style>

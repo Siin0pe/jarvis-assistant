@@ -93,8 +93,8 @@ impl WaitAnnouncer {
 /// The spoken announcement, in the turn's language.
 pub(super) fn spoken_text(lang: Lang) -> &'static str {
     match lang {
-        Lang::Fr => "Ça prend un peu plus de temps, je m'en occupe.",
-        Lang::En => "This is taking a little longer, I'm on it.",
+        Lang::Fr => "Ça prend un peu plus de temps.",
+        Lang::En => "This is taking a little longer.",
     }
 }
 

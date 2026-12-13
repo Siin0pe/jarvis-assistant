@@ -23,17 +23,25 @@ describe("permissions", () => {
     expect(patternText("/home/a[*]/*.txt")).toBe("/home/a[*]/*.txt");
   });
 
-  it("reads a rule on one value, and one on a whole tool", () => {
-    expect(ruleLine(SETTINGS.rules[0])).toEqual({
+  it("reads a rule on one value, and one on a whole tool, each tool by its name", () => {
+    const names = new Map([
+      ["mail.send", "Envoyer un e-mail"],
+      ["web.search", "Chercher sur le web"],
+    ]);
+    expect(ruleLine(SETTINGS.rules[0], names)).toEqual({
       title: "paul@exemple.fr",
-      detail: "mail.send, valeur de /to",
+      detail: "Envoyer un e-mail",
       effect: "Toujours autorisé",
     });
-    expect(ruleLine({ tool: "web.search", argument: null, pattern: null, effect: "deny" })).toEqual({
-      title: "web.search",
+    expect(ruleLine({ tool: "web.search", argument: null, pattern: null, effect: "deny" }, names)).toEqual({
+      title: "Chercher sur le web",
       detail: "Tous les appels de cet outil",
       effect: "Toujours refusé",
     });
+  });
+
+  it("keeps the core's name for a tool no plugin names", () => {
+    expect(ruleLine(SETTINGS.rules[0]).detail).toBe("mail.send");
   });
 
   it("takes the next revision once accepted, wrapping as a u32", () => {

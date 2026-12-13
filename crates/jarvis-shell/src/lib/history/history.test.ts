@@ -70,7 +70,7 @@ describe("History", () => {
       "Ouvrir logs/test.log",
       "Lancer « npm test », avec ton accord",
     ]);
-    expect(find(root, ".meta").textContent).toMatch(/^Aujourd'hui à \d{1,2} h \d{2}, modèle sur cet ordinateur$/);
+    expect(find(root, ".meta").textContent).toMatch(/^Aujourd'hui à \d{1,2} h \d{2}$/);
   });
 
   it("opens the conversation chosen", async () => {
@@ -332,6 +332,5 @@ describe("History", () => {
     expect(root.querySelector("img")).toBeNull();
     // The Markdown marks hidden as in the full screen (JAR-317), the HTML as text.
     expect(find(root, ".answer").textContent).toBe("Voici <img src=x onerror=alert(1)>");
-    expect(find(root, ".meta").textContent).toContain("modèle « standard »");
   });
 });

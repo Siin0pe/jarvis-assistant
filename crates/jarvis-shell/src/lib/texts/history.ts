@@ -16,10 +16,6 @@ export const history = {
     time: (hour: string, minute: string) => `${hour} h ${minute}`,
     /** When a conversation happened: « Aujourd'hui à 9 h 42 ». */
     when: (day: string, time: string) => `${day} à ${time}`,
-    /** The model of a profile marked local. */
-    localModel: "modèle sur cet ordinateur",
-    /** The model of a profile Jarvis no longer has, or could not read. */
-    namedModel: (name: string) => `modèle « ${name} »`,
     loading: "Chargement de l'historique…",
     loadingMore: "Chargement des conversations plus anciennes…",
     empty: "Aucune conversation pour l'instant.",

@@ -24,7 +24,7 @@ export const settings = {
   /** « Mises à jour »: the version that runs, what the core reports of the update, and the one option. */
   updates: {
     title: "Mises à jour",
-    currentVersion: (version: string) => `Tu utilises la version ${version}.`,
+    currentVersion: (version: string) => `Version ${version}`,
     versionUnknown: "La version qui tourne n'est pas encore connue.",
     unknown: "L'état des mises à jour n'est pas encore connu.",
     check: "Vérifier les mises à jour",
@@ -35,12 +35,9 @@ export const settings = {
     upToDate: "Jarvis est à jour.",
     checkedAt: (date: string) => `Dernière vérification : ${date}.`,
     readyTitle: (version: string) => `Version ${version} prête`,
-    readyLine: (size: string | null) =>
-      size === null ? "Téléchargée, signature vérifiée." : `Téléchargée, signature vérifiée. ${size}.`,
     install: "Redémarrer et installer",
     installing: "Installation…",
     installedTitle: (version: string) => `Version ${version} installée`,
-    installedLine: "Elle tourne depuis ce démarrage.",
     failedTitle: "La mise à jour a échoué",
     failedLine: "Vérifie ta connexion, puis réessaie.",
     unavailableTitle: "Cette version de Jarvis ne peut pas se mettre à jour",
@@ -50,7 +47,6 @@ export const settings = {
     loadingSettings: "Lecture des options…",
     settingsFailed: "Jarvis n'a pas pu lire les options.",
     autoCheck: "Vérifier automatiquement",
-    autoCheckHelp: "Toutes les 6 heures, et à chaque démarrage.",
     refused: {
       conflict: "Les réglages ont changé entre-temps : réessaie.",
       invalid: "Jarvis refuse ce réglage.",
@@ -75,16 +71,14 @@ export const settings = {
       light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
     } satisfies Record<ProfileKind, { title: string; help: string }>,
     /** A GGUF file the user brought (`profile.add`). */
-    custom: (path: string) => `Modèle apporté : ${path}`,
+    custom: "Ton modèle",
     loading: "Lecture des modèles…",
     loadFailed: "Jarvis n'a pas pu lire les modèles.",
     retry: "Réessayer",
     /** Applies the card chosen with the arrow keys. */
     apply: "Utiliser ce modèle",
-    /** « Mémoire vidéo utilisée : 14,2 Go sur 24 ». */
-    vram: (used: string, total: string) => `Mémoire vidéo utilisée : ${used} Go sur ${total}`,
     restarting: "Le modèle redémarre…",
-    downloading: (file: string) => `Téléchargement de ${file}`,
+    downloading: "Téléchargement du modèle…",
     stopped: "Le modèle est arrêté.",
     degraded: "Le modèle répond mal.",
     down: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
@@ -100,15 +94,14 @@ export const settings = {
     wakeWord: "Réveiller Jarvis en disant son nom",
     voiceOutput: "Réponses à voix haute",
     /** Waking on the name is off: nothing is transcribed at rest. */
-    wakeWordOff: "Le réveil par le nom est coupé : le raccourci réveille toujours Jarvis.",
+    wakeWordOff: "Le raccourci réveille toujours Jarvis.",
     voice: "Voix de Jarvis",
     /** A voice of `models.lock` whose model is not downloaded. */
     toDownload: (name: string) => `${name} (à télécharger)`,
     /** A voice the settings name but the core no longer lists. */
-    absentVoice: (id: string) => `${id} (absente)`,
+    absentVoice: "Voix absente",
     noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
     voicesFailed: "Jarvis n'a pas pu lire les voix.",
-    testing: "Jarvis dit une phrase avec cette voix.",
     testRefused: "Jarvis n'a pas pu tester la voix.",
     /** `voice.test` while Jarvis answers. */
     testBusy: "Jarvis répond encore : teste la voix après sa réponse.",
@@ -119,7 +112,7 @@ export const settings = {
     defaultDevice: (name: string) => `${name} (par défaut)`,
     /** A microphone the settings name but the system no longer lists. */
     absentDevice: (id: string) => `${id} (absent)`,
-    noMicrophone: "Aucun micro trouvé : Jarvis suit celui du système dès qu'il en voit un.",
+    noMicrophone: "Aucun micro trouvé : branches-en un.",
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",
@@ -156,11 +149,11 @@ export const settings = {
     state: {
       invalid: "Ces touches ne sont pas valables : ce raccourci ne marche pas.",
       refused: "Une autre application ou le système a déjà ces touches : ce raccourci ne marche pas.",
-      unavailable: "Ce système ne permet pas les raccourcis globaux (par exemple sous Wayland).",
+      unavailable: "Les raccourcis ne marchent pas sur ce système.",
     } satisfies Record<Exclude<ShortcutState, "active">, string>,
     refused: {
       invalid: (keys: string, superKey: string) =>
-        `${keys} : ces touches ne sont pas valables. Il faut Ctrl, Alt ou ${superKey} avec une autre touche, et pas Ctrl + Alt avec une lettre ou un chiffre, qui tape un caractère.`,
+        `${keys} : ajoute Ctrl, Alt ou ${superKey} à une autre touche.`,
       inUse: (keys: string, say: string) => `${keys} : ces touches sont déjà celles de ${say}.`,
       system: (keys: string) => `${keys} : une autre application ou le système a déjà ces touches.`,
       unavailable: "Ce système ne permet pas les raccourcis globaux : les touches n'ont pas changé.",
@@ -181,11 +174,10 @@ export const settings = {
   },
   memory: {
     title: "Mémoire",
-    lead: "Ce que Jarvis retient d'une conversation à l'autre.",
     /** « Retenir tes demandes » (`CoreSettings::memory`, EF-29). */
     remember: "Retenir tes demandes",
-    turnedOn: "Jarvis se souviendra de tes demandes.",
-    turnedOff: "Jarvis ne retiendra plus tes demandes ; les souvenirs déjà gardés restent ci-dessous.",
+    /** Said once « Retenir tes demandes » is turned off. */
+    turnedOff: "Les souvenirs gardés restent ci-dessous.",
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => `Retenu le ${day}`,
     forget: "Oublier",
@@ -220,7 +212,7 @@ export const settings = {
   },
   permissions: {
     rulesTitle: "Autorisations",
-    rulesLead: "Ce que Jarvis fait sans te demander. Un « Toujours autoriser » vaut pour une valeur précise, jamais pour tout un outil qui demande confirmation.",
+    rulesLead: "Ce que Jarvis fait sans te demander.",
     validationLabel: "Jarvis te demande avant",
     validation: {
       off: "Jamais (déconseillé)",
@@ -240,8 +232,6 @@ export const settings = {
     } satisfies Record<Decision, string>,
     /** A rule on every call of a tool. */
     wholeTool: "Tous les appels de cet outil",
-    /** « mail.send, valeur de /to ». */
-    ruleDetail: (tool: string, argument: string) => `${tool}, valeur de ${argument}`,
     remove: "Retirer",
     /** Names the button for a screen reader: « Retirer la règle paul@… ». */
     removeRule: (what: string) => `Retirer la règle ${what}`,
@@ -249,7 +239,7 @@ export const settings = {
     removed: (what: string) => `Règle retirée : ${what}.`,
     foldersTitle: "Dossiers",
     forbiddenTitle: "Interdits",
-    forbiddenHelp: "Refusés sans question, quoi que disent les règles et la validation.",
+    forbiddenHelp: "Toujours refusés.",
     forbiddenEmpty: "Aucun dossier interdit.",
     forbiddenField: "Dossier à interdire",
     forbiddenPlaceholder: "Par exemple D:\\Banque",
@@ -258,7 +248,7 @@ export const settings = {
     forbiddenRemoved: (folder: string) => `Dossier de nouveau permis : ${folder}.`,
     alreadyListed: "Ce dossier est déjà interdit.",
     protectedTitle: "Protégés",
-    protectedHelp: "Jarvis demande à chaque fois, pour cet accès seulement, même sans validation.",
+    protectedHelp: "Jarvis demande à chaque fois.",
     protectedEmpty: "Aucun dossier protégé.",
     dataTitle: "Données de Jarvis",
     dataHelp: "Toujours refusé.",
@@ -267,7 +257,7 @@ export const settings = {
     retry: "Réessayer",
     saved: "Enregistré.",
     refused: {
-      conflict: "Les autorisations ont changé entre-temps (une réponse « Toujours autoriser », par exemple) : voici les nouvelles, recommence si besoin.",
+      conflict: "Les autorisations ont changé entre-temps. Recommence.",
       stale: "Les autorisations ont changé entre-temps et Jarvis n'a pas pu les relire : rien n'a changé, rouvre cette page.",
       invalid: "Jarvis refuse ce changement.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",

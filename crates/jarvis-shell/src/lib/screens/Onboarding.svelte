@@ -53,7 +53,6 @@
   <section class="card" aria-labelledby="onboarding-title">
     <MiniCore size={48} />
     <h1 id="onboarding-title" class="text-display" tabindex="-1" use:focusOnMount>{texts.onboarding.title}</h1>
-    <p class="lead">{texts.onboarding.lead}</p>
 
     <ModelProgress {install} {send} />
 
@@ -89,14 +88,6 @@
 
   h1 {
     margin: var(--space-40) 0 0;
-  }
-
-  .lead {
-    max-width: 600px;
-    margin: var(--space-12) 0 0;
-    font-size: var(--text-lead);
-    line-height: var(--leading-body);
-    color: var(--color-text-soft);
   }
 
   .problem {

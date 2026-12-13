@@ -41,7 +41,7 @@
         <span class="number" aria-hidden="true">{number}</span>
         <span class="text">
           <span class="title">{source.title}</span>
-          <span class="domain text-caption">{source.opened ? source.domain : texts.popups.web.notOpened}</span>
+          <span class="domain text-caption">{source.domain}</span>
         </span>
       {/snippet}
       {#if href}

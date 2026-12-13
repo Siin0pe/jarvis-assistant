@@ -98,7 +98,7 @@ describe("a fresh start", () => {
     });
 
     // `showTelemetry` is false in `config.toml`: the footer must not show it.
-    expect(root.querySelector('dl[aria-label="Télémétrie"]')).toBeNull();
+    expect(root.querySelector('dl[aria-label="Mesures"]')).toBeNull();
     // The language is English, not the HUD's French default.
     expect(find(root, "time .date").textContent).toContain("December");
     // The help names the shortcuts the shell registered, not an empty list.

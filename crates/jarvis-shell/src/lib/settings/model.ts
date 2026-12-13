@@ -4,7 +4,6 @@
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelProfile } from "../protocol/ModelProfile";
-import type { Telemetry } from "../stores/hud";
 import { texts } from "../texts";
 
 /** One card of the model choice. */
@@ -22,7 +21,7 @@ function modelName(file: string): string {
 
 /**
  * The card of `profile`: its kind's title, the profile's own name beside it
- * when it is not the kind's, then the model it runs and the kind's help.
+ * when it is not the kind's, then the kind's help.
  */
 export function profileCard(profile: ModelProfile): ProfileCard {
   // A GGUF file the user brought: its own name, not a kind.
@@ -30,29 +29,15 @@ export function profileCard(profile: ModelProfile): ProfileCard {
     return {
       value: profile.name,
       title: modelName(profile.model),
-      description: texts.model.custom(profile.modelPath),
+      description: texts.model.custom,
     };
   }
   const kind = texts.model.kinds[profile.kind];
   return {
     value: profile.name,
     title: profile.name === profile.kind ? kind.title : `${kind.title} (${profile.name})`,
-    description: `${modelName(profile.model)}. ${kind.help}`,
+    description: kind.help,
   };
-}
-
-const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
-/**
- * « Mémoire vidéo utilisée : 14,2 Go sur 24 », from the last
- * `telemetry.tick`; `null` while either value is unknown, so the line is
- * hidden rather than guessed.
- */
-export function vramLine(telemetry: Telemetry | null): string | null {
-  const used = telemetry?.vramUsedMib;
-  const total = telemetry?.vramTotalMib;
-  if (used == null || total == null) return null;
-  return texts.model.vram(gigabytes.format(used / 1024), gigabytes.format(total / 1024));
 }
 
 /** The model server's state while it is not simply running. */
@@ -71,7 +56,7 @@ export function modelStatus(health: ModelHealth | null): ModelStatus | null {
     case "downloading":
       return {
         kind: "progress",
-        text: texts.model.downloading(health.file),
+        text: texts.model.downloading,
         share: health.totalBytes ? health.doneBytes / health.totalBytes : undefined,
       };
     case "stopped":

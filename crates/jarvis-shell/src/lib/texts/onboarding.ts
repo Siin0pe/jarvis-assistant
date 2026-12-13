@@ -1,7 +1,6 @@
 // The first-launch journey's texts (ADR-0072): the
 // seven steps' names, a short lead where one is needed, the welcome step's
-// line, the machine step's facts and
-// advice, the ready step's shortcuts and example, and the frame's way
+// line, the machine step's advice, the ready step's shortcuts and example, and the frame's way
 // through. The core sends the list and the current step; these are the words
 // it is shown with.
 
@@ -42,18 +41,9 @@ export const onboardingTexts = {
   /** The machine step, drawn from `OnboardingState.machine`, never guessed. */
   machine: {
     reading: "Lecture de ta machine…",
-    /** A value the driver did not give: shown, never replaced by a zero. */
-    unknown: "Non communiqué",
-    facts: {
-      card: "Carte graphique",
-      memory: "Mémoire vidéo",
-      driver: "Pilote",
-    },
     advice: {
-      noCard:
-        "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement.",
-      belowSmallest:
-        "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement.",
+      noCard: "Pas de carte NVIDIA : les réponses seront plus lentes.",
+      belowSmallest: "Ta carte est un peu juste : les réponses seront plus lentes.",
       driverTooOld: (minimum: number) =>
         `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
     },
@@ -88,8 +78,6 @@ export const onboardingTexts = {
     list: "Modèles de langage",
     /** The download size, on a row. */
     download: (size: string) => `Téléchargement ${size}`,
-    /** The video memory the model uses, on a row. */
-    vram: (size: string) => `${size} de mémoire vidéo`,
     /** The proposed model's sober mark. */
     proposed: "Proposé pour ta carte",
     /** Why a model larger than the card cannot be chosen. */
@@ -110,8 +98,6 @@ export const onboardingTexts = {
     pickFilter: "Fichier de modèle (.gguf)",
     /** The brought model's name before the user picks a file. */
     custom: "Ton modèle",
-    /** A brought model sits on the disk, nothing to download. */
-    customOnDisk: "Sur ton disque, rien à télécharger.",
     /** The core refused the file: its header is not a GGUF one. */
     notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */
@@ -141,8 +127,6 @@ export const onboardingTexts = {
     absent: "Absente",
     /** The test listen's button. */
     test: "Écouter un essai",
-    /** What the test listen says once the core took it. */
-    testing: "Jarvis dit une phrase avec cette voix.",
     /**
      * The chosen voice is not downloaded: the button says it and sends
      * nothing, so the core is never asked for a voice it cannot speak.
@@ -187,8 +171,7 @@ export const onboardingTexts = {
      * The listening models are not installed yet: nothing can hear the
      * name, so the step does not wait for it.
      */
-    installing:
-      "Le réveil par le nom attend les modèles d'écoute. Tu peux passer cette étape.",
+    installing: "Le réveil par le nom marchera après le téléchargement. Tu peux passer cette étape.",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
     /** Nothing was heard within the step's wait (`WAKE_WAIT_MS`). */

@@ -140,7 +140,7 @@ fn tool_call() -> ToolCall {
 /// The spoken announcement of a French turn, as seen.
 fn spoken_notice(spoken: bool) -> Seen {
     Seen::Notice {
-        text: "Ça prend un peu plus de temps, je m'en occupe.".into(),
+        text: "Ça prend un peu plus de temps.".into(),
         spoken,
         of_turn: true,
     }

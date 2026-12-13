@@ -8,6 +8,8 @@ import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
+import type { PluginInfo } from "../protocol/PluginInfo";
+import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { find, render } from "../ui/test/mount";
 import PermissionsSection from "./PermissionsSection.svelte";
 
@@ -24,6 +26,45 @@ const SETTINGS: PermissionSettings = {
 };
 const DATA = "/home/lea/.local/share/jarvis";
 
+const tool = (name: string, fr?: string): ToolPolicy => ({
+  name,
+  confirm: null,
+  confirmWhen: null,
+  readOnly: false,
+  shallow: false,
+  summary: null,
+  ...(fr === undefined ? {} : { label: { en: name, fr } }),
+  paths: [],
+  alwaysAllowBy: null,
+  untrustedOutput: false,
+});
+
+/** A plugin that names two of the rules' tools and leaves `files.delete` unnamed. */
+const PLUGIN: PluginInfo = {
+  manifest: {
+    plugin: {
+      id: "jarvis.x",
+      name: "X",
+      description: "Fait une chose.",
+      version: "0.1.0",
+      api: "1",
+      defaultEnabled: true,
+      permissions: [],
+      hosts: [],
+    },
+    engine: {
+      mcp: [],
+      skills: null,
+      hooks: [],
+      tools: [tool("mail.send", "Envoyer un e-mail"), tool("web.search", "Chercher sur le web"), tool("files.delete")],
+    },
+    front: null,
+    interface: null,
+    settings: [],
+  },
+  state: { status: "running" },
+};
+
 type Answer = CommandOutcome | ((command: Command) => CommandOutcome);
 
 /** A core that answers `permission.settings` with `listed`, then each update with the next of `updates`. */
@@ -31,6 +72,7 @@ function core(updates: Answer[], listed: PermissionSettings[] = [SETTINGS]): { s
   const sent: Command[] = [];
   const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
     sent.push(command);
+    if (command.type === "plugin.list") return { status: "plugins", plugins: [PLUGIN] };
     if (command.type === "permission.settings") {
       const settings = listed.length > 1 ? (listed.shift() as PermissionSettings) : listed[0];
       return { status: "permission_settings", settings, dataFolder: DATA };
@@ -65,8 +107,12 @@ describe("PermissionsSection", () => {
   it("shows the rules by their value, the folders and the data folder", async () => {
     const root = render(PermissionsSection, { send: core([]).send });
     await settle();
-    expect(texts(root, ".rules .title")).toEqual(["paul@exemple.fr", "/home/lea/brouillon*.txt", "web.search"]);
-    expect(texts(root, ".rules .detail")[2]).toBe("Toujours autorisé · Tous les appels de cet outil");
+    expect(texts(root, ".rules .title")).toEqual(["paul@exemple.fr", "/home/lea/brouillon*.txt", "Chercher sur le web"]);
+    expect(texts(root, ".rules .detail")).toEqual([
+      "Toujours autorisé · Envoyer un e-mail",
+      "Toujours autorisé · files.delete",
+      "Toujours autorisé · Tous les appels de cet outil",
+    ]);
     expect(texts(root, ".path")).toEqual(["/home/lea/Banque", DATA, "/etc", "/home/lea/.ssh"]);
     expect(find<HTMLSelectElement>(root, "select").value).toBe("sensitive");
   });
@@ -78,7 +124,7 @@ describe("PermissionsSection", () => {
     button(root, "Retirer la règle paul@exemple.fr").click();
     await settle();
     expect(updates(sent)).toEqual([{ ...SETTINGS, rules: SETTINGS.rules.slice(1) }]);
-    expect(texts(root, ".rules .title")).toEqual(["/home/lea/brouillon*.txt", "web.search"]);
+    expect(texts(root, ".rules .title")).toEqual(["/home/lea/brouillon*.txt", "Chercher sur le web"]);
     expect(find(root, "[role=status]").textContent).toContain("Règle retirée : paul@exemple.fr.");
     // The focus stays in the list, on the rule that took the place.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Retirer la règle /home/lea/brouillon*.txt");

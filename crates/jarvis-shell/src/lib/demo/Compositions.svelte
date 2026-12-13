@@ -99,7 +99,7 @@
     <h3 id="b-full" class="text-caption">Plein écran · panneaux et raccourcis</h3>
     <div class="panels">
       <Panel title="Recherche web">
-        <p class="text-caption flush">3 pages lues pour cette réponse</p>
+        <p class="text-caption flush">3 pages</p>
       </Panel>
       <Panel title="Documents Office" corners="two" ground="solid">
         <p class="text-caption flush">Deux crochets, fond plein</p>

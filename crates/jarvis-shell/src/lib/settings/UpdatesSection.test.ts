@@ -59,7 +59,7 @@ describe("UpdatesSection", () => {
     const root = render(UpdatesSection, { hud: store.state, send });
     await settle();
 
-    expect(root.textContent).toContain("Tu utilises la version 0.1.0.");
+    expect(root.textContent).toContain("Version 0.1.0");
     expect(root.textContent).toContain("Jarvis est à jour.");
     expect(root.textContent).toContain("Dernière vérification : 1 décembre 2026 à 09:42.");
     find(root, "button").click();
@@ -93,7 +93,7 @@ describe("UpdatesSection", () => {
     const root = render(UpdatesSection, { hud: hud(READY).state, send: core().send });
     await settle();
     expect(root.textContent).toContain("Version 0.2.0 prête");
-    expect(root.textContent).toContain("Téléchargée, signature vérifiée. 84 Mo.");
+    expect(root.textContent).toContain("84 Mo");
     expect(root.textContent).toContain("Les pièces jointes arrivent");
     expect(root.textContent).toContain("Le modèle ne change pas.");
     expect(root.querySelector("h3")?.textContent).toContain("Version 0.2.0 prête");

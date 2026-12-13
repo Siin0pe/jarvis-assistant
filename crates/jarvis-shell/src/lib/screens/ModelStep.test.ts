@@ -134,7 +134,6 @@ describe("the model step", () => {
     expect(inputs["8gb"]?.checked).toBe(false);
     expect(root.textContent).toContain("Qwen3.5-9B");
     expect(root.textContent).toContain("Téléchargement 6,6 Go");
-    expect(root.textContent).toContain("6,7 Go de mémoire vidéo");
     expect(root.textContent).toContain(texts.journey.modelStep.strengths.balanced);
     expect(root.textContent).toContain(texts.journey.modelStep.proposed);
   });
@@ -203,7 +202,6 @@ describe("the model step", () => {
     expect(sent).toContainEqual({ type: "profile.add", path: CUSTOM.modelPath });
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(root.textContent).toContain("mine.gguf");
-    expect(root.textContent).toContain(texts.journey.modelStep.customOnDisk);
     expect(radios(root)["custom"]).toBeDefined();
   });
 

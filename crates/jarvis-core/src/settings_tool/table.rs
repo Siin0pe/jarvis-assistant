@@ -202,8 +202,8 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "showTelemetry",
         Target::Core("/showTelemetry"),
         BOOL,
-        "télémétrie affichée",
-        "telemetry shown",
+        "mesures CPU et GPU affichées",
+        "CPU and GPU readings shown",
     ),
     direct(
         "shortcutWake",

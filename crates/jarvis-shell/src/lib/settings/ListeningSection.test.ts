@@ -136,7 +136,7 @@ describe("ListeningSection", () => {
     flushSync();
 
     await press(pause, "KeyJ");
-    expect(pause.textContent).toContain("J : ces touches ne sont pas valables");
+    expect(pause.textContent).toContain("J : ajoute Ctrl, Alt ou");
     await press(pause, "Space", { ctrlKey: true });
     expect(pause.textContent).toContain("Ctrl + Espace : ces touches sont déjà celles de « Jarvis ».");
     await press(pause, "F4", { altKey: true });
@@ -184,7 +184,7 @@ describe("ListeningSection", () => {
         { action: "stop", keys: "Control+Shift+KeyS", state: "active" },
       ],
     });
-    expect(card(root, "« Jarvis »").textContent).toContain("ne permet pas les raccourcis globaux");
+    expect(card(root, "« Jarvis »").textContent).toContain("Les raccourcis ne marchent pas sur ce système.");
     expect(keysOf(card(root, "« Jarvis, pause »"))).toEqual(["Alt", "P"]);
     expect(card(root, "« Jarvis, pause »").textContent).toContain("Une autre application ou le système a déjà ces touches");
     expect(card(root, "« Jarvis, stop »").querySelector(".problem")).toBeNull();

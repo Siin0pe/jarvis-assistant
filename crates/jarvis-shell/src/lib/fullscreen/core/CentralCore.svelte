@@ -105,10 +105,6 @@
       <span class="title" aria-live="polite">{center.title}</span>
       {#if center.caption !== null}<span class="caption">{center.caption}</span>{/if}
     </p>
-    {#if still}
-      <!-- Frozen on purpose (ENF-07): say why, or the user thinks it hangs. -->
-      <p class="still">{coreTexts.stillMotion}</p>
-    {/if}
   </div>
 </section>
 
@@ -154,13 +150,6 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-12);
-  }
-  .still {
-    margin: 0;
-    max-width: 190px;
-    text-align: center;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
   .mode-speaking .center {
     will-change: transform;

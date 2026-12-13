@@ -27,7 +27,7 @@ describe("coreCenter", () => {
   it("says each state in words, with its own caption", async () => {
     const cases: [string, number, string, string | null][] = [
       ["rest", Infinity, "Au repos", "Dis « Jarvis » pour commencer"],
-      ["paused", Infinity, "En pause", "La conversation est gardée"],
+      ["paused", Infinity, "En pause", "Dis « Jarvis » pour reprendre"],
       ["listening", 1_000, "Je t'écoute", "Parle"],
       ["thinking", Infinity, "Je réfléchis", null],
       ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
