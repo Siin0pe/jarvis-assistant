@@ -1,5 +1,5 @@
 //! What the engine needs to load a voice: a loader and the model it gives,
-//! sherpa-onnx's and Pocket TTS's in production, fakes in tests.
+//! Pocket TTS's in production, fakes in tests.
 
 use tokio_util::sync::CancellationToken;
 

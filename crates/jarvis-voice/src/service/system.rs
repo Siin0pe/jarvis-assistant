@@ -17,12 +17,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::priority::SystemPriority;
 use crate::silero::SileroVad;
 use crate::stt::{StreamingTransducer, SttEngine};
-use crate::tts::{
-    AudioOutput, OutputError, SherpaSettings, SystemOutput, VoiceCatalog, VoiceSetupError, Voices,
-};
-
-/// Inference threads of each voice (ADR-0032).
-const VOICE_THREADS: u32 = 2;
+use crate::tts::{AudioOutput, OutputError, SystemOutput, VoiceCatalog, VoiceSetupError, Voices};
 
 /// The speech detection model (ADR-0033) and its file.
 const VAD_MODEL: &str = "silero-vad-v6";
@@ -81,13 +76,7 @@ fn manifest() -> Result<Manifest, VoiceStartError> {
 impl VoiceParts for SystemVoice {
     fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
         let catalog = VoiceCatalog::from_manifest(&manifest()?, &self.models_dir);
-        let started = Voices::start(
-            catalog,
-            &SherpaSettings {
-                threads: VOICE_THREADS,
-            },
-            voices,
-        )?;
+        let started = Voices::start(catalog, voices)?;
         if started.switch.selected().is_empty() {
             let reasons: Vec<String> = started
                 .unavailable
@@ -177,6 +166,20 @@ mod tests {
     }
 
     #[test]
+    fn a_voice_choice_the_manifest_does_not_list_starts_the_default_voice() {
+        // Nothing installed: the start fails for want of the default French
+        // voice's files, as with no choice, never on the choice itself.
+        let empty = tempfile::tempdir().unwrap();
+        let voice = SystemVoice::new(empty.path());
+        let choices = BTreeMap::from([(Lang::Fr, "an-unlisted-voice".to_owned())]);
+        let speech = voice.speech(&choices).unwrap_err();
+        assert!(
+            matches!(&speech, VoiceStartError::NoVoice(reason) if reason.contains("pocket-tts-fr-estelle")),
+            "{speech}"
+        );
+    }
+
+    #[test]
     fn the_voices_are_the_manifests_with_the_ones_installed() {
         // Read from models.lock, never a list in code; a voice is installed
         // once each of its files is there with its size and the record of
@@ -203,12 +206,6 @@ mod tests {
                     "pocket-tts-en-azelma".to_owned(),
                     Lang::En,
                     "Azelma".to_owned(),
-                    false,
-                ),
-                (
-                    "vits-coqui-fr-css10".to_owned(),
-                    Lang::Fr,
-                    "Coqui CSS10".to_owned(),
                     false,
                 ),
             ]

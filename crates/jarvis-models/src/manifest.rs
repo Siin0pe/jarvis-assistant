@@ -51,15 +51,15 @@ pub struct Model {
     /// The files to download. An archive is the model's only file.
     pub files: Vec<ModelFile>,
     /// The voice of speech synthesis this model is, if Jarvis speaks with
-    /// it (`[models.voice]`). A model a bench only measures has
-    /// none.
+    /// it (`[models.voice]`): always with the part `voice`, so every voice
+    /// the settings list is one the application installs itself. A model a
+    /// bench only measures has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<Voice>,
     /// What this model is for in Jarvis, when the application installs it
     /// itself, at first start or when its SHA-256 changes (`app`):
     /// `listening`, `voice` (with a `[models.voice]` table), `language` or
-    /// `vision`. A model only the benches or a choice in the settings use
-    /// has none.
+    /// `vision`. A model only the benches use has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<ModelPart>,
 }
@@ -199,8 +199,9 @@ impl Model {
                 "model {id}: an archive must be the model's only file"
             )));
         }
-        // A voice the application installs is one Jarvis can speak with.
-        if (self.app == Some(ModelPart::Voice)) != (self.app.is_some() && self.voice.is_some()) {
+        // A voice the settings list is one the application installs: a
+        // voice it never downloads would be shown and never usable.
+        if (self.app == Some(ModelPart::Voice)) != self.voice.is_some() {
             return Err(invalid(format!(
                 "model {id}: the part voice goes with a [models.voice] table, and only it"
             )));
@@ -410,32 +411,53 @@ mod tests {
         );
     }
 
+    /// The model of `manifest_with` as a voice named `name`, with `app`
+    /// (a line, or nothing).
+    fn voice_model(app: &str, name: &str) -> Result<Manifest> {
+        let homepage = "homepage = \"https://example.com\"";
+        manifest_with(
+            homepage,
+            &format!(
+                "{homepage}\n{app}\n[models.voice]\nname = \"{name}\"\nlang = \"en\"\nengine = \"pocket\"\nspeaker = 3"
+            ),
+        )
+    }
+
     #[test]
     fn the_voices_are_the_models_with_a_voice_table() {
-        let sha = format!("sha256 = \"{DIGEST}\"");
-        let manifest = manifest_with(
-            &sha,
-            &format!("{sha}\n[models.voice]\nname = \"Ann\"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"),
-        )
-        .unwrap();
+        let manifest = voice_model("app = \"voice\"", "Ann").unwrap();
         let voices: Vec<_> = manifest
             .voices()
             .map(|(model, voice)| (model.id.as_str(), voice.lang, voice.speaker))
             .collect();
         assert_eq!(voices, [("silero-vad-v5", Lang::En, 3)]);
-        assert_eq!(manifest_with(&sha, &sha).unwrap().voices().count(), 0);
+        assert_eq!(manifest_with("", "").unwrap().voices().count(), 0);
         // The settings show the name: a blank one is refused.
-        let blank = format!(
-            "{sha}\n[models.voice]\nname = \" \"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"
-        );
-        assert!(manifest_with(&sha, &blank).is_err());
+        assert!(voice_model("app = \"voice\"", " ").is_err());
     }
 
     #[test]
-    fn the_bundled_manifest_lists_pocket_first_then_vits() {
+    fn a_voice_is_always_one_the_application_installs() {
+        // Listed in the settings, a voice nobody downloads could never be
+        // chosen: without the part voice, the manifest is refused.
+        assert!(matches!(
+            voice_model("", "Ann"),
+            Err(ModelsError::Invalid(reason)) if reason.contains("part voice")
+        ));
+        assert!(voice_model("app = \"language\"", "Ann").is_err());
+        let homepage = "homepage = \"https://example.com\"";
+        assert!(manifest_with(homepage, &format!("{homepage}\napp = \"voice\"")).is_err());
+        assert!(manifest_with(homepage, &format!("{homepage}\napp = \"language\"")).is_ok());
+        let manifest = Manifest::bundled().unwrap();
+        for (model, _) in manifest.voices() {
+            assert_eq!(model.app, Some(ModelPart::Voice), "{}", model.id);
+        }
+    }
+
+    #[test]
+    fn the_bundled_manifest_speaks_pocket_in_each_language() {
         // ADR-0042: Pocket TTS speaks French (estelle) and English
-        // (azelma), each language's default; Coqui VITS CSS10 stays in the
-        // catalog, a French voice to choose.
+        // (azelma), each language's default.
         let manifest = Manifest::bundled().unwrap();
         let voices: Vec<_> = manifest
             .voices()
@@ -446,7 +468,6 @@ mod tests {
             [
                 ("pocket-tts-fr-estelle", Lang::Fr, VoiceEngine::Pocket),
                 ("pocket-tts-en-azelma", Lang::En, VoiceEngine::Pocket),
-                ("vits-coqui-fr-css10", Lang::Fr, VoiceEngine::Vits),
             ]
         );
     }

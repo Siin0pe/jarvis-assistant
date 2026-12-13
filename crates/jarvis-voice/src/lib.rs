@@ -124,9 +124,9 @@ pub use stt::{
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};
 pub use tts::{
-    AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
-    Speech, StartedVoices, SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError,
-    VoiceSwitch, Voices,
+    AudioOutput, CatalogVoice, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech,
+    StartedVoices, SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch,
+    Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use wake::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};

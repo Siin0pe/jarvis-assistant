@@ -51,20 +51,6 @@ export const TEST_FILES = [
 ];
 
 /**
- * Model archives of the ignored tests, unpacked in <folder>: the variable
- * names the archive's top folder. Digests: the same as `models.lock`.
- */
-export const TEST_ARCHIVES = [
-  {
-    // The French voice of the speech engine (ADR-0032).
-    variable: "JARVIS_TEST_VOICE_FR",
-    name: "vits-coqui-fr-css10",
-    url: `${RELEASES}/tts-models/vits-coqui-fr-css10.tar.bz2`,
-    sha256: "a11143ec2420583466bada28e194494134900761dc4147ac9305857754976699",
-  },
-];
-
-/**
  * Returns the static library archive of a system.
  *
  * @param {string} platform `process.platform`.

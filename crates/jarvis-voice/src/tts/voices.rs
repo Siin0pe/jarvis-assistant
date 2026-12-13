@@ -40,12 +40,6 @@ pub struct VoiceCatalog {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum VoiceSetupError {
-    /// No voice of the catalog has this id.
-    #[error("unknown voice {id:?}")]
-    UnknownVoice {
-        /// The id asked for.
-        id: String,
-    },
     /// The voice asked for a language reads another one.
     #[error("voice {id:?} reads {speaks:?}, not {lang:?}")]
     WrongLanguage {
@@ -69,19 +63,9 @@ pub enum VoiceSetupError {
         /// The system's reason.
         reason: String,
     },
-    /// A path is not UTF-8, which sherpa-onnx's C API and Pocket TTS's
-    /// model code need.
+    /// A path is not UTF-8, which Pocket TTS's model code needs.
     #[error("path is not UTF-8: {}", .0.display())]
     Path(PathBuf),
-    /// The model's folder holds no `.onnx` file, or several.
-    #[error("{} must hold exactly one .onnx file", .0.display())]
-    OnnxFile(PathBuf),
-    /// sherpa-onnx refused the model.
-    #[error("sherpa-onnx cannot load the voice {id:?}")]
-    Load {
-        /// The voice.
-        id: String,
-    },
     /// A Pocket TTS voice's folder holds no voice state, or several: the
     /// `.safetensors` file of the voice besides `model.safetensors`.
     #[error("{} must hold exactly one voice state (.safetensors) besides model.safetensors", .0.display())]
@@ -110,9 +94,6 @@ pub enum VoiceSetupError {
         /// The voice.
         id: String,
     },
-    /// A setting does not fit sherpa-onnx's C API.
-    #[error("{0} is out of range")]
-    OutOfRange(&'static str),
     /// The voice failed its warm-up sentence.
     #[error("voice {id:?} failed its warm-up: {reason}")]
     WarmUp {
@@ -156,13 +137,14 @@ impl VoiceCatalog {
     }
 
     /// The voice of each language: the one `choices` names, else the
-    /// language's first voice. A language the catalog has no voice for is
-    /// left out.
+    /// language's first voice. A choice that names no voice of the catalog
+    /// (a voice `models.lock` does not list, kept in `config.toml`) gets
+    /// the language's first voice too: the user hears the default voice,
+    /// never silence. A language the catalog has no voice for is left out.
     ///
     /// # Errors
     ///
-    /// [`VoiceSetupError::UnknownVoice`] when a choice names no voice of the
-    /// catalog, [`VoiceSetupError::WrongLanguage`] when it reads another
+    /// [`VoiceSetupError::WrongLanguage`] when a choice reads another
     /// language.
     pub fn choose(
         &self,
@@ -170,9 +152,10 @@ impl VoiceCatalog {
     ) -> Result<BTreeMap<Lang, &CatalogVoice>, VoiceSetupError> {
         let mut chosen = BTreeMap::new();
         for (lang, id) in choices {
-            let voice = self
-                .voice(id)
-                .ok_or_else(|| VoiceSetupError::UnknownVoice { id: id.clone() })?;
+            let Some(voice) = self.voice(id) else {
+                tracing::warn!(?lang, voice = %id, "voice not in the catalog: the default one speaks");
+                continue;
+            };
             if voice.lang != *lang {
                 return Err(VoiceSetupError::WrongLanguage {
                     id: id.clone(),
@@ -197,7 +180,7 @@ mod tests {
         CatalogVoice {
             id: id.to_owned(),
             lang,
-            engine: VoiceEngine::Vits,
+            engine: VoiceEngine::Pocket,
             speaker: 0,
             dir: PathBuf::from(id),
         }
@@ -221,9 +204,8 @@ mod tests {
     }
 
     #[test]
-    fn the_bundled_catalog_speaks_pocket_and_keeps_vits_to_choose() {
-        // ADR-0042: Pocket TTS is each language's default voice,
-        // and VITS CSS10 a French voice to choose.
+    fn the_bundled_catalog_speaks_pocket_in_each_language() {
+        // ADR-0042: Pocket TTS is each language's default voice.
         let manifest = Manifest::bundled().unwrap();
         let catalog = VoiceCatalog::from_manifest(&manifest, Path::new("/models"));
         let chosen = catalog.choose(&BTreeMap::new()).unwrap();
@@ -238,10 +220,11 @@ mod tests {
             chosen[&Lang::Fr].dir,
             Path::new("/models").join("pocket-tts-fr-estelle")
         );
-        let vits = BTreeMap::from([(Lang::Fr, "vits-coqui-fr-css10".to_owned())]);
-        let chosen = catalog.choose(&vits).unwrap();
-        assert_eq!(chosen[&Lang::Fr].engine, VoiceEngine::Vits);
-        assert_eq!(chosen[&Lang::En].id, "pocket-tts-en-azelma");
+        assert!(
+            chosen
+                .values()
+                .all(|voice| voice.engine == VoiceEngine::Pocket)
+        );
     }
 
     #[test]
@@ -259,11 +242,18 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_voice_or_one_of_another_language_is_refused() {
-        let unknown = BTreeMap::from([(Lang::Fr, "nope".to_owned())]);
-        let error = catalog().choose(&unknown).unwrap_err();
-        assert!(matches!(&error, VoiceSetupError::UnknownVoice { id } if id == "nope"));
-        assert_eq!(error.to_string(), "unknown voice \"nope\"");
+    fn a_voice_the_catalog_does_not_list_gives_the_default_voice() {
+        let unknown =
+            BTreeMap::from([(Lang::Fr, "nope".to_owned()), (Lang::En, "en-a".to_owned())]);
+        let chosen = catalog().choose(&unknown).unwrap();
+        assert_eq!(
+            ids(&chosen),
+            [(Lang::Fr, "fr-a".to_owned()), (Lang::En, "en-a".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_voice_of_another_language_is_refused() {
         let wrong = BTreeMap::from([(Lang::En, "fr-a".to_owned())]);
         assert!(matches!(
             catalog().choose(&wrong),

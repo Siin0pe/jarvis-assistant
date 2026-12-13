@@ -243,7 +243,7 @@ pub fn accepted() -> CommandOutcome {
 }
 
 /// The voices of `models.lock`, as `voice.list` gives them on a machine
-/// that downloaded the default ones and not Coqui's.
+/// that downloaded the French one, the English one still to download.
 #[must_use]
 pub fn voices() -> Vec<VoiceInfo> {
     let voice = |id: &str, lang, name: &str, installed| VoiceInfo {
@@ -254,8 +254,7 @@ pub fn voices() -> Vec<VoiceInfo> {
     };
     vec![
         voice("pocket-tts-fr-estelle", Lang::Fr, "Estelle", true),
-        voice("pocket-tts-en-azelma", Lang::En, "Azelma", true),
-        voice("vits-coqui-fr-css10", Lang::Fr, "Coqui CSS10", false),
+        voice("pocket-tts-en-azelma", Lang::En, "Azelma", false),
     ]
 }
 
