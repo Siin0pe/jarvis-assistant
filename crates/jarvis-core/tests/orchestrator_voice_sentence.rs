@@ -79,7 +79,7 @@ async fn an_answer_with_nothing_to_read_shows_whole() {
     let mut s = setup(vec![says(&["---"])], FakeTools::new(&[]), true);
     let turn_id = s.orchestrator.submit(ask("salut")).await;
     let events = until_ended(&mut s.events, &turn_id).await;
-    assert!(s.voice.spoken().is_empty());
+    assert_eq!(s.voice.spoken(), Vec::new());
     let released: Vec<&EventEnvelope> = events
         .iter()
         .filter(|envelope| matches!(envelope.event, Event::SpeechSentence { .. }))
