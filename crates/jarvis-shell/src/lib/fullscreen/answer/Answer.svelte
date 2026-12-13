@@ -225,6 +225,16 @@
     );
   }
 
+  /* The text is as tall as its lines. Saira's glyph boxes are taller than
+     its leading (39 px for a line of 35 px at 25 px), and each word's span
+     would add the difference under the last line: the box would scroll
+     that far with every line in view, take the fade of a hidden line, and
+     draw its first line faded and raised. The glyphs' ink stays inside the
+     lines, so nothing visible is cut. */
+  .scroll > p {
+    overflow: clip;
+  }
+
   /* WebKitGTK and older WebView2 read only the prefixed rule. */
   .scroll::-webkit-scrollbar {
     display: none;
