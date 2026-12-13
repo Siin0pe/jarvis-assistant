@@ -189,7 +189,7 @@ export JARVIS_MOCKUPS_DIR=/root/.local/share/jarvis-bench/maquettes
 
 ## App icon
 
-The app icon's source is [`crates/jarvis-shell/src-tauri/icons/icon.svg`](../crates/jarvis-shell/src-tauri/icons/icon.svg). After a change to it, regenerate the icons with `npx tauri icon src-tauri/icons/icon.svg -o <folder>` from `crates/jarvis-shell`, then copy into `src-tauri/icons/` only the files already there (the Android and iOS folders it also writes are not used).
+The app icon's source is [`crates/jarvis-shell/src-tauri/icons/icon.svg`](../crates/jarvis-shell/src-tauri/icons/icon.svg). After a change to it, regenerate the icons with `npx tauri icon src-tauri/icons/icon.svg -o <folder>` from `crates/jarvis-shell`, then copy into `src-tauri/icons/` only the files already there (the Android and iOS folders it also writes are not used). Then run `node scripts/installer-images.mjs` from `crates/jarvis-shell`: it redraws the NSIS installer's header and sidebar images (`src-tauri/icons/installer-*.bmp`) from `icon.png`.
 
 ## HUD captures
 

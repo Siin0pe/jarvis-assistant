@@ -59,7 +59,13 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "nsis": { "languages": ["French", "English"] }
+      "nsis": {
+        "languages": ["French", "English"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer-header.bmp",
+        "sidebarImage": "icons/installer-sidebar.bmp"
+      }
     }
   },
   "plugins": {
