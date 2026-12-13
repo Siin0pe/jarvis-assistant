@@ -19,6 +19,15 @@ llama-server.
     quiz start's real result; `THINKING=1` turns thinking on.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
+- Diagnosis, the tools that found the line of the prompt that kept the
+  model from calling tools: `s1.mjs` (tool calls streamed, a closed
+  connection, the prompt's tokens), `ablate.mjs` (the prompt without one line
+  at a time), `variants.mjs` and `placement.mjs` (wordings of a line and
+  where it goes), `answers.mjs` (the plain answers' length and Markdown),
+  `budget.mjs` (the per-request thinking budget), `tpl.mjs` (the chat
+  template llama-server renders).
+- `prompt-*.txt`: the prompts compared; `results/`: the raw outputs of each
+  run, whose figures are in ADR-0087.
 - `prompt.txt`: the system prompt measured. The core's prompt is in
   `crates/jarvis-core/src/agent/prompt.rs`: keep the two in step.
 
