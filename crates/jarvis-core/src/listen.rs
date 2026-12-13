@@ -24,7 +24,7 @@ mod transition;
 
 pub(crate) use follow_up::Exchange;
 pub use follow_up::FollowUp;
-use schedule::{Deadline, Timers};
+use schedule::{Deadline, Opener, Timers};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, next};
 
@@ -272,7 +272,8 @@ impl ListenController {
             let mut timers = self.timers.lock();
             let in_window = active && (timers.window.is_some() || timers.utterance_in_window);
             timers.utterance_in_window = false;
-            let elsewhere = in_window && timers.after_answer && follow_up != FollowUp::Answers;
+            let elsewhere =
+                in_window && timers.opened_by == Opener::Answer && follow_up != FollowUp::Answers;
             if elsewhere {
                 tracing::info!(?follow_up, "transcript from elsewhere in the room, ignored");
             }
@@ -370,7 +371,7 @@ impl ListenController {
             if timers.follows_up() {
                 let follow_up = self.timeouts.lock().follow_up;
                 self.arm(&mut timers, Deadline::Window, follow_up);
-                timers.after_answer = true;
+                timers.opened_by = Opener::Answer;
                 false
             } else {
                 !timers.busy()
@@ -434,7 +435,7 @@ impl ListenController {
             (Request::Stop, _) => timers.session_end = None,
             (Request::Wake(source), _) => {
                 timers.heard_since_wake = 0;
-                timers.after_answer = false;
+                timers.opened_by = Opener::Wake;
                 if source == WakeSource::WakeWord {
                     // The utterance that called him ended with its
                     // transcript: none of it is still to come.
