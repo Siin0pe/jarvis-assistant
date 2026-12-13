@@ -6,7 +6,7 @@ use jarvis_protocol::Lang;
 pub(super) fn given_up(lang: Lang, name: &str) -> String {
     match lang {
         Lang::Fr => format!(
-            "Le plugin {name} ne répond plus, je l'ai désactivé. Tu veux que je le relance ?"
+            "La fonction {name} ne répond plus, je l'ai coupée. Tu veux que je la relance ?"
         ),
         Lang::En => format!(
             "The {name} plugin stopped answering, I turned it off. Do you want me to restart it?"
@@ -19,7 +19,7 @@ pub(super) fn given_up(lang: Lang, name: &str) -> String {
 pub(super) fn given_up_again(lang: Lang, name: &str) -> String {
     match lang {
         Lang::Fr => {
-            format!("Le plugin {name} a replanté aussitôt relancé : je le laisse désactivé.")
+            format!("La fonction {name} a replanté aussitôt relancée : je la laisse coupée.")
         }
         Lang::En => format!("The {name} plugin crashed again right away: I'm leaving it off."),
     }
@@ -27,7 +27,9 @@ pub(super) fn given_up_again(lang: Lang, name: &str) -> String {
 
 pub(super) fn not_recorded(lang: Lang, name: &str) -> String {
     match lang {
-        Lang::Fr => format!("Je n'ai pas pu enregistrer ce choix pour le plugin {name}."),
-        Lang::En => format!("I could not save this choice for the {name} plugin."),
+        Lang::Fr => {
+            format!("La fonction {name} reprendra son ancien réglage au prochain démarrage.")
+        }
+        Lang::En => format!("The {name} plugin will go back to its old setting at the next start."),
     }
 }

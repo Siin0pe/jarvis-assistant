@@ -338,8 +338,8 @@ fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> Stri
 
 fn profile_refused(lang: Lang) -> String {
     match lang {
-        Lang::Fr => "Je n'ai pas pu changer de profil du modèle.".to_owned(),
-        Lang::En => "I could not switch the model profile.".to_owned(),
+        Lang::Fr => "Je n'ai pas pu changer de modèle.".to_owned(),
+        Lang::En => "I could not switch the model.".to_owned(),
     }
 }
 

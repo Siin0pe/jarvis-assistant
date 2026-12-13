@@ -282,7 +282,7 @@ describe("MainWindow outside the demo", () => {
     });
     flushSync();
 
-    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
+    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, l'e-mail et l'agenda.");
   });
 
   it("shows the machine the core read in the app window", () => {

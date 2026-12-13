@@ -190,7 +190,7 @@ describe("the journey's frame", () => {
     expect(root.textContent).toContain(
       "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
     );
-    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
+    expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, l'e-mail et l'agenda.");
     expect(root.querySelector(".lead")).toBeNull();
   });
 

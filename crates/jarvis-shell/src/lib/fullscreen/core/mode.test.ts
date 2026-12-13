@@ -31,7 +31,7 @@ describe("coreCenter", () => {
       ["listening", 1_000, "Je t'écoute", "Parle"],
       ["thinking", Infinity, "Je réfléchis", null],
       ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
-      ["permission_ask", 1_000, "Jarvis attend ta réponse", "Dis « oui » ou « non »"],
+      ["permission_ask", 1_000, "J'attends ta réponse", "Dis « oui » ou « non »"],
     ];
     for (const [fixture, atMs, title, caption] of cases) {
       const state = await stateAt(fixture, atMs);

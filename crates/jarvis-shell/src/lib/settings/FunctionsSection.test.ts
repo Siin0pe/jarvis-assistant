@@ -229,6 +229,6 @@ describe("FunctionsSection", () => {
     const { root } = mount({ status: new Error("no core") });
     await settle();
     expect(find<HTMLInputElement>(root, "input[role=switch]").disabled).toBe(true);
-    expect(root.textContent).toContain("Le thème en cours n'a pas pu être lu.");
+    expect(root.textContent).toContain("Jarvis n'a pas pu lire le thème en cours.");
   });
 });

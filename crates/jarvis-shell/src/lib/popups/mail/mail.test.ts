@@ -97,6 +97,6 @@ describe("MailTemplatePopup", () => {
     const failing = popup({ copy: () => Promise.reject(new Error("denied")) });
     [...failing.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Copier le texte")?.click();
     await settled();
-    expect(find(failing, "[role='status']").textContent?.trim()).toBe("Le texte n'a pas pu être copié.");
+    expect(find(failing, "[role='status']").textContent?.trim()).toBe("Jarvis n'a pas pu copier le texte.");
   });
 });

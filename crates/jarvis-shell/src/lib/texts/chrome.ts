@@ -22,7 +22,7 @@ export const chrome = {
     indeterminate: "En cours",
   },
   brand: {
-    name: "JARVIS",
+    name: "Jarvis",
   },
   /** The model's state in the full screen's header. */
   modelState: {
@@ -40,7 +40,7 @@ export const chrome = {
     cpu: "CPU",
     gpu: "GPU",
     speed: "Débit",
-    units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
+    units: { gigabytes: "Go", tokensPerSecond: "jetons/s", percent: "%" },
   },
   bridge: {
     /** Shown when the core's event feed does not open; its reason goes to the log. */
@@ -65,7 +65,7 @@ export const chrome = {
     ptt: { keys: ["Espace"], action: "Parler, touche maintenue" },
     /** Typing a letter opens the field (window key, always there). */
     type: { keys: ["A…Z"], action: "Écrire une demande" },
-    /** Escape reduces the window to the orb (the tray's « Mode orbe »). */
+    /** Escape reduces the window to the orb (the tray's « Passer en mode orbe »). */
     reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
     /** What each global shortcut does, beside its keys. */
     actions: {
@@ -95,7 +95,7 @@ export const chrome = {
   /** The core's notices, by the orb and on the full screen. */
   notices: {
     /** The live region's name, read by a screen reader. */
-    region: "Notices de Jarvis",
+    region: "Messages de Jarvis",
     /** The word of a level that asks for attention, so it is not told by its color alone. */
     level: {
       warning: "Attention",
@@ -109,15 +109,15 @@ export const chrome = {
     unreachable: UNREACHABLE,
     /** The folded oldest notice's button, to read it whole. */
     unfold: "Déplier",
-    /** Notices past the ones shown: « 2 autres notices ». */
-    more: (count: number) => (count === 1 ? "1 autre notice" : `${count} autres notices`),
+    /** Notices past the ones shown: « 2 autres messages ». */
+    more: (count: number) => (count === 1 ? "1 autre message" : `${count} autres messages`),
   },
   orb: {
     /** What the orb shows, read aloud by a screen reader (the mockup's captions). */
     states: {
       rest: "Au repos, attend « Jarvis »",
       paused: "En pause, garde la conversation",
-      listening: "T’écoute",
+      listening: "T'écoute",
       thinking: "Réfléchit",
       speaking: "Parle",
       waiting: "Attend ta réponse",
@@ -126,15 +126,15 @@ export const chrome = {
     captions: {
       rest: "Au repos, attend « Jarvis »",
       paused: "En pause, garde la conversation",
-      listening: "T’écoute, le spectre suit ta voix",
-      thinking: "Réfléchit, l’anneau accélère",
+      listening: "T'écoute, le spectre suit ta voix",
+      thinking: "Réfléchit, l'anneau accélère",
       speaking: "Parle, le cœur bat",
-      waiting: "Attend ta réponse, passe à l’ambre",
+      waiting: "Attend ta réponse, passe à l'ambre",
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
     /** Said by a screen reader at each wake (`listen.woke`). */
-    woke: "Jarvis t’a entendu",
+    woke: "Jarvis t'a entendu",
     /** The orb's right-click menu, the tray icon's actions too. */
     menu: {
       /** The menu's name, read by a screen reader. */

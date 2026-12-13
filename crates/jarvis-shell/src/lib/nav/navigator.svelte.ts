@@ -36,7 +36,7 @@ export class Navigator {
     this.screen = screen;
   }
 
-  /** Hides the main window for the orb (Escape, the tray's « Mode orbe » through `ui.show`). */
+  /** Hides the main window for the orb (Escape, the tray's « Passer en mode orbe » through `ui.show`). */
   reduce(): Promise<void> {
     return this.#switch(() => this.windows.reduce());
   }

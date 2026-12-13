@@ -82,8 +82,8 @@ pub(crate) fn choose(item: Item, listen: ListenState) -> Choice {
 /// The words of `item` while Jarvis is `listen`, in `lang`.
 pub(crate) const fn label(lang: Lang, item: Item, listen: ListenState) -> &'static str {
     match (lang, item) {
-        (Lang::Fr, Item::Open) => "Ouvrir Jarvis",
-        (Lang::Fr, Item::Orb) => "Mode orbe",
+        (Lang::Fr, Item::Open) => "Ouvrir en plein écran",
+        (Lang::Fr, Item::Orb) => "Passer en mode orbe",
         (Lang::Fr, Item::Settings) => "Réglages",
         (Lang::Fr, Item::Quit) => "Quitter Jarvis",
         (Lang::Fr, Item::Listen) => match listen {
@@ -109,7 +109,7 @@ pub(crate) const fn tooltip(lang: Lang, listen: ListenState) -> &'static str {
     match (lang, listen) {
         (Lang::Fr, ListenState::Active) => "Jarvis · à l'écoute",
         (Lang::Fr, ListenState::Paused) => "Jarvis · écoute en pause",
-        (Lang::Fr, ListenState::Idle) => "Jarvis · en veille",
+        (Lang::Fr, ListenState::Idle) => "Jarvis · au repos",
         (Lang::En, ListenState::Active) => "Jarvis · listening",
         (Lang::En, ListenState::Paused) => "Jarvis · listening paused",
         (Lang::En, ListenState::Idle) => "Jarvis · standing by",

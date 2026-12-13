@@ -44,7 +44,7 @@ export function profileCard(profile: ModelProfile): ProfileCard {
 const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
 /**
- * « Mémoire graphique utilisée : 14,2 Go sur 24 », from the last
+ * « Mémoire vidéo utilisée : 14,2 Go sur 24 », from the last
  * `telemetry.tick`; `null` while either value is unknown, so the line is
  * hidden rather than guessed.
  */

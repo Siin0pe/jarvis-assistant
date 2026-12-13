@@ -125,7 +125,7 @@ export const onboardingTexts = {
     /** The file cannot be read, or its path is not one Jarvis accepts. */
     unreadable: "Jarvis n'a pas pu lire ce fichier : choisis-en un autre.",
     /** `profile.list` could not be read (its reason is in the log). */
-    failed: "Les modèles n'ont pas pu être lus.",
+    failed: "Jarvis n'a pas pu lire les modèles.",
     retry: "Réessayer",
     /** `profile.add` while the core checks the file. */
     checking: "Vérification du fichier…",
@@ -165,7 +165,7 @@ export const onboardingTexts = {
     /** `voice.list` while it is read. */
     loading: "Lecture des voix…",
     /** `voice.list` could not be read (its reason is in the log). */
-    failed: "Les voix n'ont pas pu être lues.",
+    failed: "Jarvis n'a pas pu lire les voix.",
     retry: "Réessayer",
   },
   /** The discreet line the frame carries during the steps after the choice. */
@@ -205,9 +205,9 @@ export const onboardingTexts = {
     /** `audio.devices` listed nothing. */
     noMicrophone: "Aucun micro trouvé. Branche un micro, puis réessaie.",
     /** `audio.devices` was refused or did not answer. */
-    devicesFailed: "Les micros n'ont pas pu être lus.",
+    devicesFailed: "Jarvis n'a pas pu lire les micros.",
     /** The settings, where the chosen microphone is kept, could not be read. */
-    settingsFailed: "Le micro choisi n'a pas pu être lu.",
+    settingsFailed: "Jarvis n'a pas pu lire le micro choisi.",
     loading: "Lecture du micro…",
   },
   /** The last step: the user's own shortcuts, an example, the end. */

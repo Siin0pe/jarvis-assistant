@@ -440,14 +440,14 @@ mod tests {
                 Lang::Fr,
                 "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard ».",
                 "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus.",
-                "Je suis passé au modèle « Léger », mais je n'ai pas pu enregistrer ce choix.",
+                "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage.",
                 "Le changement de modèle a échoué.",
             ),
             (
                 Lang::En,
                 "The model “Light” could not start, I am staying on “Standard”.",
                 "Neither the model “Light” nor “Standard” could start.",
-                "I switched to the model “Light”, but could not save this choice.",
+                "I switched to the model “Light”, but I will be back on the old one at the next start.",
                 "The model switch failed.",
             ),
         ] {

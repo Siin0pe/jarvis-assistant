@@ -39,7 +39,7 @@ describe("the orb at a wake", () => {
 
 describe("the orb at a wake, said to a screen reader", () => {
   it("says Jarvis heard, then its state again", () => {
-    expect(orbAt(WOKE_AT).querySelector('[role="status"]')?.textContent).toBe("Jarvis t’a entendu");
-    expect(orbAt(WOKE_AT + WAKE_RIPPLE_MS).querySelector('[role="status"]')?.textContent).toBe("T’écoute");
+    expect(orbAt(WOKE_AT).querySelector('[role="status"]')?.textContent).toBe("Jarvis t'a entendu");
+    expect(orbAt(WOKE_AT + WAKE_RIPPLE_MS).querySelector('[role="status"]')?.textContent).toBe("T'écoute");
   });
 });

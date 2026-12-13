@@ -429,8 +429,8 @@ fn model_down_text(lang: Lang) -> &'static str {
     match lang {
         // Also a first start that fails: nothing about earlier attempts.
         Lang::Fr => {
-            "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
+            "Le modèle local est arrêté. Choisis-le de nouveau dans les réglages pour le relancer."
         }
-        Lang::En => "The local model is down. Choose its profile again to restart it.",
+        Lang::En => "The local model is down. Choose it again in the settings to restart it.",
     }
 }

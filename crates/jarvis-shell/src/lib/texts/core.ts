@@ -7,11 +7,11 @@ export const coreTexts = {
   listening: { title: "Je t'écoute", caption: "Parle" },
   thinking: { title: "Je réfléchis", caption: null },
   speaking: { title: "Je parle", caption: "Dis « stop » pour m'arrêter" },
-  waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
+  waiting: { title: "J'attends ta réponse", caption: "Dis « oui » ou « non »" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
   /** Under the core when less motion is asked, by the system or the setting (ENF-07). */
-  stillMotion: "Animations figées : moins de mouvement demandé",
+  stillMotion: "Animations coupées",
 } as const;
 
 /** The full screen's panels. */

@@ -46,7 +46,7 @@ describe("the approval card", () => {
     advance(3_000);
     const dialog = find(root, "[role=dialog]");
     expect(document.activeElement).toBe(dialog);
-    expect(dialog.textContent).toContain("Jarvis attend ta réponse");
+    expect(dialog.textContent).toContain("J'attends ta réponse");
     expect(find(root, "h2").textContent).toBe("Lancer npm test dans projets\\api ?");
     expect(find(root, ".value").textContent).toBe("npm test -- --timeout=20000");
     expect(find(root, ".folder").textContent).toContain("C:\\Users\\me\\projets\\api");

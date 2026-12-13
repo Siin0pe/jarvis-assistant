@@ -324,7 +324,7 @@ describe("VoiceSection", () => {
     expect([...control<HTMLSelectElement>(root, VOICE).options].map((o) => o.text)).toEqual(["fr-other"]);
     answer({ status: "rejected", error: { code: "voice_unavailable", reason: "Les voix installées ne peuvent pas être lues." } });
     await settle();
-    expect(root.textContent).toContain("Les voix n'ont pas pu être lues.");
+    expect(root.textContent).toContain("Jarvis n'a pas pu lire les voix.");
     expect([...control<HTMLSelectElement>(root, VOICE).options].map((o) => o.text)).toEqual(["fr-other"]);
   });
 
@@ -345,7 +345,7 @@ describe("VoiceSection", () => {
       command.type === "settings.get" ? { status: "settings", settings: SETTINGS } : { status: "audio_devices", devices: [] };
     const { root } = await mounted(send);
     expect(root.textContent).toContain("Aucun micro trouvé");
-    expect(root.textContent).not.toContain("n'ont pas pu être lus");
+    expect(root.textContent).not.toContain("Jarvis n'a pas pu lire les micros");
     expect(control<HTMLSelectElement>(root, MICROPHONE).disabled).toBe(false);
   });
 
@@ -361,7 +361,7 @@ describe("VoiceSection", () => {
     };
     const { root } = await mounted(send);
     const select = control<HTMLSelectElement>(root, MICROPHONE);
-    expect(root.textContent).toContain("Les micros n'ont pas pu être lus.");
+    expect(root.textContent).toContain("Jarvis n'a pas pu lire les micros.");
     expect(root.textContent).not.toContain("Aucun micro trouvé");
     expect([...select.options].map((o) => o.text)).not.toContain("mic-b (absent)");
     expect(select.disabled).toBe(true);
@@ -377,7 +377,7 @@ describe("VoiceSection", () => {
     let answer: CommandOutcome = { status: "rejected", error: { code: "unavailable", command: "settings.get" } };
     const send: Send = async (command) => (command.type === "audio.devices" ? DEVICES : answer);
     const { root } = await mounted(send);
-    expect(find(root, "[role=alert]").textContent).toBe("Les réglages n'ont pas pu être lus.");
+    expect(find(root, "[role=alert]").textContent).toBe("Jarvis n'a pas pu lire les réglages.");
     answer = { status: "settings", settings: SETTINGS };
     find(root, "button").click();
     await settle();

@@ -255,7 +255,7 @@ async fn a_voice_output_not_recorded_still_applies_and_says_so() {
     assert!(!notice.spoken);
     assert_eq!(
         notice.text,
-        "Ma voix est coupée, mais je n'ai pas pu enregistrer ce choix."
+        "Ma voix est coupée, mais elle reviendra au prochain démarrage."
     );
 }
 

@@ -18,7 +18,7 @@ export const firstLaunch = {
     declined: "Jarvis ne se lancera pas au démarrage.",
     /** A development build, or no core. */
     unavailable: "Cette version de Jarvis ne peut pas se lancer au démarrage.",
-    loadFailed: "Le démarrage automatique n'a pas pu être lu.",
+    loadFailed: "Jarvis n'a pas pu lire le démarrage automatique.",
     changeFailed: "Le système a refusé le changement.",
     /** The system answers with the position it had. */
     kept: "Le système a gardé l'ancien réglage.",

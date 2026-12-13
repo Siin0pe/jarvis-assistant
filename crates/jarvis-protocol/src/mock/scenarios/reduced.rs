@@ -126,7 +126,7 @@ pub fn notice_stack() -> Vec<EventEnvelope> {
                 "notice-m1",
                 None,
                 NoticeLevel::Warning,
-                "Le plugin Mail a redémarré après une erreur.",
+                "La fonction Mail a redémarré après une erreur.",
                 Vec::new(),
             ),
         )
@@ -136,7 +136,7 @@ pub fn notice_stack() -> Vec<EventEnvelope> {
                 "notice-a1",
                 None,
                 NoticeLevel::Error,
-                "Le plugin Agenda est arrêté : il a planté trois fois de suite.",
+                "La fonction Agenda est coupée : elle a planté trois fois de suite.",
                 Vec::new(),
             ),
         )

@@ -27,7 +27,7 @@ use plugin_host::{notice_of, plugin, state_of};
 use support::{ask, said, setup, setup_engine, spoken_turn, until, until_ended, wake};
 
 const QUESTION: &str =
-    "Le plugin mail ne répond plus, je l'ai désactivé. Tu veux que je le relance ?";
+    "La fonction mail ne répond plus, je l'ai coupée. Tu veux que je la relance ?";
 
 fn mail(enabled: bool) -> plugin_host::Setup {
     plugin_host::setup(
@@ -91,7 +91,7 @@ async fn yes_restart_it_relaunches_once_and_a_new_failure_is_not_asked_about() {
     crash_until_given_up(&mut plugins).await;
     assert_eq!(
         notice_of(&mut plugins.events).await.text,
-        "Le plugin mail a replanté aussitôt relancé : je le laisse désactivé."
+        "La fonction mail a replanté aussitôt relancée : je la laisse coupée."
     );
     // Nothing is asked any more: the words are a request for the model.
     spoken_turn(&mut s, "Relance-le.", Lang::Fr).await;

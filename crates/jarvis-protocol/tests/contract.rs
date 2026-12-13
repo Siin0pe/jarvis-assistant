@@ -188,7 +188,7 @@ fn events_use_spec_names() {
                     id: NoticeId::new("n1"),
                     plugin_id: None,
                     level: NoticeLevel::Warning,
-                    text: "Le plugin Mail a été désactivé après trois arrêts.".into(),
+                    text: "La fonction Mail a été coupée après trois arrêts.".into(),
                     spoken: false,
                     actions: vec![],
                 },

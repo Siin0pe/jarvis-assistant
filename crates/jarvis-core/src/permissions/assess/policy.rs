@@ -28,7 +28,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::SettingsGet => ("Read the settings", "Lire les réglages"),
         CoreToolName::SettingsSet => ("Change a setting", "Changer un réglage"),
         CoreToolName::MemoryRemember => ("Remember a preference", "Retenir une préférence"),
-        CoreToolName::PluginsEnable => ("Restart a plugin", "Réactiver un plugin"),
+        CoreToolName::PluginsEnable => ("Restart a plugin", "Rallumer une fonction"),
         CoreToolName::ListenPause => ("Pause listening", "Mettre l'écoute en pause"),
     };
     ToolLabel {
@@ -55,7 +55,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         },
         CoreToolName::PluginsEnable => ToolPolicy {
             read_only: false,
-            summary: Some("Réactiver le plugin {/plugin}".to_owned()),
+            summary: Some("Rallumer la fonction {/plugin}".to_owned()),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolPolicy {
@@ -136,7 +136,7 @@ mod tests {
         assert_eq!(enable.always_allow_by, None);
         assert_eq!(
             enable.summary.as_deref(),
-            Some("Réactiver le plugin {/plugin}")
+            Some("Rallumer la fonction {/plugin}")
         );
     }
 

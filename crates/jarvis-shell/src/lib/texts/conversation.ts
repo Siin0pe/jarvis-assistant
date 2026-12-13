@@ -12,7 +12,7 @@ const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "
 export const conversation = {
   approval: {
     /** The card's kicker (mockup 02). */
-    waiting: "Jarvis attend ta réponse",
+    waiting: "J'attends ta réponse",
     run: "Lancer",
     no: "Non",
     /** « Toujours », for the precise value shown (ADR-0010). */
@@ -31,7 +31,7 @@ export const conversation = {
     /** Shown when the core did not take the answer. */
     refused: "La réponse n'a pas été prise. Réessaie dans un instant.",
     /** Shown when the answer could not reach the core. */
-    unsent: "La réponse n'a pas pu être envoyée.",
+    unsent: "Jarvis n'a pas reçu ta réponse.",
   },
   answer: {
     /** The answer's scrolling region, read by a screen reader. */
@@ -149,7 +149,7 @@ export const conversation = {
       open: "Ouvrir dans la messagerie",
       copy: "Copier le texte",
       copied: "Texte copié.",
-      copyFailed: "Le texte n'a pas pu être copié.",
+      copyFailed: "Jarvis n'a pas pu copier le texte.",
     },
     /** The Office surfaces. */
     office: {

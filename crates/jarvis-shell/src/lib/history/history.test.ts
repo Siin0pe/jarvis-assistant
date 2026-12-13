@@ -123,7 +123,7 @@ describe("History", () => {
     const pages = () => sent.filter((c) => c.type === "history.list" && c.after !== null).length;
     expect(pages()).toBe(1);
     const list = find(root, "[data-history-list]");
-    expect(find(list, "[role=alert]").textContent).toContain("Les conversations plus anciennes n'ont pas pu être chargées.");
+    expect(find(list, "[role=alert]").textContent).toContain("Jarvis n'a pas pu charger les conversations plus anciennes.");
     scrolled();
     await settle();
     expect(pages()).toBe(1);
@@ -152,7 +152,7 @@ describe("History", () => {
   it("says when the history cannot be read, and tries again on demand", async () => {
     const { root, sent } = await screen("history_unavailable");
     const alert = find(root, "[data-history-list] [role=alert]");
-    expect(alert.textContent).toContain("L'historique ne peut pas être lu pour l'instant.");
+    expect(alert.textContent).toContain("Jarvis ne peut pas lire l'historique pour l'instant.");
     const count = sent.filter((c) => c.type === "history.list").length;
     find<HTMLButtonElement>(alert, "button").click();
     await settle();
