@@ -6,6 +6,7 @@ use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, ErrorData};
 
 use crate::StudyError;
 use crate::course::Course;
+use crate::document::Format;
 
 /// What a cancelled call answers to the client that stopped reading it.
 const CANCELLED: &str = "the call was cancelled";
@@ -40,6 +41,47 @@ pub(super) fn course_text(source: &str, course: &Course) -> String {
     if course.truncated {
         text.push_str("\n\n[The course text was cut at the tool's size limit.]");
     }
+    text
+}
+
+/// A document written, as the model is told of it.
+#[derive(Debug)]
+pub(super) struct Written {
+    /// What was written: « the revision sheet ».
+    pub(super) what: &'static str,
+    /// Its title.
+    pub(super) title: String,
+    /// Its format.
+    pub(super) format: Format,
+    /// Whether it opened, when it was to open.
+    pub(super) opened: Option<std::io::Result<()>>,
+    /// Its file.
+    pub(super) path: String,
+    /// The correction's file, for exercises.
+    pub(super) correction: Option<String>,
+}
+
+/// What a written document gives the model: where it is, whether it opened,
+/// and how to tell the user.
+pub(super) fn written(done: &Written) -> String {
+    let mut text = format!(
+        "Wrote {} {:?} as {} to {}",
+        done.what,
+        done.title,
+        done.format.label(),
+        done.path
+    );
+    if let Some(correction) = &done.correction {
+        write!(text, " and their correction to {correction}").ok();
+    }
+    match &done.opened {
+        Some(Ok(())) => text.push_str(", and opened it."),
+        Some(Err(error)) => {
+            write!(text, ". It could not be opened: {error}.").ok();
+        }
+        None => text.push('.'),
+    }
+    text.push_str(" Tell the user in one short sentence, without reading the document aloud.");
     text
 }
 

@@ -10,21 +10,25 @@ use tokio_util::sync::CancellationToken;
 
 use crate::StudyError;
 use crate::course::{self, Course};
-use crate::exercises;
+use crate::exercises::{self, ExercisesArgs};
+use crate::opening;
+use crate::output;
 use crate::quiz::{Question, QuizStore};
-use crate::sheet;
+use crate::sheet::SheetArgs;
 
-use super::answers::{cancelled, course_text, quiz_response, task_failed, tool_error};
+use super::answers::{
+    Written, cancelled, course_text, quiz_response, task_failed, tool_error, written,
+};
 use super::tools::StudyTool;
 
 /// One parsed request, so the blocking work takes only typed values.
 enum Job {
     /// Read a course file.
     Read(ReadArgs),
-    /// Write the sheet the model composed.
-    Write(WriteArgs),
+    /// Write the sheet the model filled.
+    Write(SheetArgs),
     /// Write the exercises and their correction.
-    WriteExercises(WriteExercisesArgs),
+    WriteExercises(ExercisesArgs),
     /// Start an oral quiz.
     QuizStart(QuizStartArgs),
     /// Record the model's judgment of one answer.
@@ -38,25 +42,6 @@ enum Job {
 #[serde(deny_unknown_fields)]
 struct ReadArgs {
     path: String,
-}
-
-/// The arguments of `study.write_sheet`, from the model.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct WriteArgs {
-    path: String,
-    title: String,
-    content: String,
-}
-
-/// The arguments of `study.write_exercises`, from the model.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WriteExercisesArgs {
-    path: String,
-    title: String,
-    exercises: String,
-    answers: String,
 }
 
 /// The arguments of `study.quiz_start`, from the model.
@@ -151,48 +136,55 @@ async fn read(args: ReadArgs, cancel: CancellationToken) -> Result<CallToolRespo
     }
 }
 
-/// Writes the sheet on the blocking pool. The task checks the token before
-/// the write, then the file is written whole: a cancel that arrives while the
-/// write runs cannot undo it, so the call answers with what happened.
-async fn write(args: WriteArgs, cancel: CancellationToken) -> Result<CallToolResponse, ErrorData> {
-    let path = args.path.clone();
-    let title = args.title.clone();
-    let task = tokio::task::spawn_blocking(move || {
-        sheet::write(&args.path, &args.title, &args.content, &cancel)
+/// Writes the sheet on the blocking pool, then opens it. The task checks
+/// the token before the write, then the file is written whole: a cancel that
+/// arrives while the write runs cannot undo it, so the call answers with what
+/// happened.
+async fn write(args: SheetArgs, cancel: CancellationToken) -> Result<CallToolResponse, ErrorData> {
+    let task = tokio::task::spawn_blocking(move || -> Result<Written, StudyError> {
+        let document = args.document()?;
+        if cancel.is_cancelled() {
+            return Err(StudyError::Cancelled);
+        }
+        output::write(&args.path, args.format, &document)?;
+        Ok(Written {
+            what: "the revision sheet",
+            title: document.title,
+            format: args.format,
+            opened: args.open.then(|| opening::open(&args.path)),
+            path: args.path,
+            correction: None,
+        })
     });
-    match task.await.map_err(task_failed)? {
-        Ok(()) => Ok(CallToolResult::success(vec![ContentBlock::text(format!(
-            "Wrote the revision sheet {title:?} to {path}."
-        ))])
-        .into()),
-        Err(StudyError::Cancelled) => Err(cancelled()),
-        Err(error) => Ok(tool_error(&error)),
-    }
+    respond(task.await.map_err(task_failed)?)
 }
 
-/// Writes the exercises and their correction on the blocking pool. Both
-/// contents are checked before the first file; a cancel before it writes
-/// nothing, and a failure on the second file is reported as a partial pair.
+/// Writes the exercises and their correction on the blocking pool, then
+/// opens the exercises. Both documents are checked before the first file; a
+/// cancel before it writes nothing, and a failure on the second file is
+/// reported as a partial pair.
 async fn write_exercises(
-    args: WriteExercisesArgs,
+    args: ExercisesArgs,
     cancel: CancellationToken,
 ) -> Result<CallToolResponse, ErrorData> {
-    let path = args.path.clone();
-    let title = args.title.clone();
-    let task = tokio::task::spawn_blocking(move || {
-        exercises::write(
-            &args.path,
-            &args.title,
-            &args.exercises,
-            &args.answers,
-            &cancel,
-        )
+    let task = tokio::task::spawn_blocking(move || -> Result<Written, StudyError> {
+        let correction = exercises::write(&args, &cancel)?;
+        Ok(Written {
+            what: "the exercises",
+            title: args.title.trim().to_owned(),
+            format: args.format,
+            opened: args.open.then(|| opening::open(&args.path)),
+            path: args.path,
+            correction: Some(correction),
+        })
     });
-    match task.await.map_err(task_failed)? {
-        Ok(correction) => Ok(CallToolResult::success(vec![ContentBlock::text(format!(
-            "Wrote the exercises {title:?} to {path} and their correction to {correction}."
-        ))])
-        .into()),
+    respond(task.await.map_err(task_failed)?)
+}
+
+/// What a writer's outcome gives the model.
+fn respond(result: Result<Written, StudyError>) -> Result<CallToolResponse, ErrorData> {
+    match result {
+        Ok(done) => Ok(CallToolResult::success(vec![ContentBlock::text(written(&done))]).into()),
         Err(StudyError::Cancelled) => Err(cancelled()),
         Err(error) => Ok(tool_error(&error)),
     }

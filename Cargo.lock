@@ -3233,6 +3233,7 @@ dependencies = [
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "lopdf",
+ "open",
  "parking_lot",
  "rmcp",
  "serde",

@@ -312,6 +312,15 @@ export const RESPONSIBILITIES = [
     reason: "the Windows Known Folders API, never an environment variable",
   },
 
+  // The study plugin opens the document it wrote with the system's program,
+  // from one module.
+  {
+    pkg: "jarvis-study",
+    crate: "open",
+    module: "jarvis_study::opening",
+    reason: "a written document opens with the program the system gives its type, never a command line built here",
+  },
+
   // The plugins whose subject is an OS API or a window capture. The `windows`
   // crate re-exports the types of `windows-core` and `windows-result`, which
   // are the crates an item resolves to (`cargo modules` on the Windows target).
