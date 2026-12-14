@@ -69,6 +69,45 @@ markup parser, its consent page and its terms of use; it was not chosen for V1.
 The plugin's fallback (open the search in the browser) is what the measured
 blocks make necessary.
 
+## From a home connection: the block is a rate limit
+
+Measured on 2026-12-14 from a home connection in France (Windows, `curl`
+with the plugin's browser `User-Agent`), on the queries of two refused
+searches reported by a tester:
+
+| Requests | Status | What came back |
+|---|---|---|
+| 2 searches, 2 s apart | 200, 200 | 82 and 101 `result` blocks |
+| 8 searches back to back (about 0.6 s each) | 200, 200, 200, then 202 × 5 | the first three: 10 results each; then `challenge-form`, `anomaly.js` in 0.12 s |
+| `lite.duckduckgo.com/lite/`, right after | 202 | the same challenge |
+| the HTML endpoint again, one search a minute | 202 for more than 7 minutes | the same challenge |
+
+So the endpoint takes a burst of searches (three within 2 s were answered,
+the fourth refused) for automated traffic, and refuses the address, the lite
+endpoint included, for more than 7 minutes. The headers are not what it
+refuses: the same requests, spaced, were answered. A model that searches
+several times in one turn makes such a burst. The plugin therefore spaces
+its requests to `DuckDuckGo` (2 s at least), tries a refused one once more,
+and has a second engine for when the block holds.
+
+## The fallback engine: terms that allow a program
+
+Asked on 2026-12-14 for an engine a program may query with no key:
+
+| Engine | What its terms or docs say | Measured (home, while blocked by `DuckDuckGo`) | Verdict |
+|---|---|---|---|
+| Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | chosen: the only one allowed with no key; encyclopedic results, not the whole Web |
+| Mojeek | Its terms forbid scraping without consent; automated use is for its API users, with a key and paid credits | 200 with a CAPTCHA page | refused by its terms |
+| Marginalia (`api2.marginalia-search.com`) | The shared `public` key is for trying an integration, often rate-limited; keys are free for non-commercial use under CC-BY-NC-SA 4.0, by email | 504 on the deprecated API | not for a shipped client without its own key |
+| Brave Search | Points programs to its Search API, with a key | 429 | refused |
+| Bing | Its results page answered, but no keyless route it offers to programs was found; its search API was retired | 200, 10 `b_algo` results | left aside |
+| Startpage, Yahoo | — | 200 with a challenge; 500 | do not answer |
+
+Wikipedia gives an article, not a page of the Web: for a news query it gives
+the encyclopedic pages nearest the words. It is a fallback, and the answer
+still offers the same search in the browser, where `DuckDuckGo`'s block does
+not apply.
+
 ## Crates surveyed
 
 crates.io on 2026-12-08:
@@ -93,9 +132,15 @@ crates.io on 2026-12-08:
   `y.js` advertisements dropped, one address once, at most ten results.
 - `dom_smoothie` (with `TextMode::Formatted`) to clean a page: its title, its
   site name and its article text, with scripts, navigation and footers gone.
-- A browser fallback (`https://duckduckgo.com/?q=…`) as text plus an MCP
-  `resource_link` when a search is blocked or unreachable.
-- The 30 s a tool gets (spec §6.2) as the whole request's timeout; a page is
+- Requests to `DuckDuckGo` spaced by 2 s at least, sent with a browser's
+  headers (`Accept-Language`, `Origin`, `Referer`), and a refused or failed
+  one tried once more.
+- French Wikipedia's search as the fallback when both tries fail, and a
+  browser link (`https://duckduckgo.com/?q=…`) as an MCP `resource_link`
+  whenever `DuckDuckGo` gave nothing; the text says the cause in one
+  sentence.
+- A search request bounded by 8 s and a whole search by 27 s, inside the
+  30 s a tool gets (spec §6.2); a page read has the 30 s as its timeout; a page is
   read up to 2 MiB and its text kept up to 96 KiB (proposed; see below); a
   query is refused past 400 characters, the call rule's longest request
   (JAR-95).
@@ -107,12 +152,14 @@ crates.io on 2026-12-08:
 
 ## Open points
 
-- **Block rate on a user's address** is unmeasured. This container was blocked
-  4 of 4; a home connection usually is not. The fallback covers it; a later
-  version may try `lite.duckduckgo.com` or another engine.
+- **The pace** of 2 s is the measured edge (three searches within 2 s
+  answered); a user who still sees blocks after spaced searches would show
+  that the endpoint counts over a longer window. A datacenter address is
+  blocked from its first request (4 of 4 above); only the fallback helps
+  there.
 - **Client cookies and `vqd`**: `ddgs` keeps a session; this client sends one
-  request. If a user sees frequent challenges, a cookie jar and the token flow
-  are the next step.
+  request. The block measured follows the rate, not the session, so a cookie
+  jar is not part of the fix.
 - **JavaScript pages** give little text: no browser is run, so a single-page
   application may clean to its shell. The tool says when it has no readable
   text.
@@ -122,9 +169,11 @@ crates.io on 2026-12-08:
   runaway page reaches it; 96 KiB is the whole 32,768-token context at the
   core's one token per three bytes (JAR-201), and the core cuts a tool result
   to half of it anyway.
-- **One engine, no API key**: a search that is blocked offers the browser
-  rather than a second engine. Adding Bing or a SearXNG instance is a later
-  choice, with its own markup and terms.
+- **The fallback's reach**: Wikipedia covers encyclopedic questions, not news
+  or shopping. A keyed engine (Brave, Mojeek, Marginalia) would need the
+  user's key or the project's, a choice for the settings.
+- **The fallback's language**: the plugin does not know the turn's language
+  and asks French Wikipedia.
 
 ## Sources
 
@@ -133,5 +182,9 @@ crates.io on 2026-12-08:
 - crates.io API metadata and versions, 2026-12-08.
 - HTTP Archive, page weight (median HTML document): the 2 MiB proposal's
   reference point.
+- Wikimedia, « Wikimedia APIs/Rate limits » and the API access policy (read
+  2026-12-14): tiers, 200 requests a minute with a compliant `User-Agent`.
+- Mojeek, terms of service and API page; Marginalia, « API » article; Brave,
+  Search API pages (read 2026-12-14).
 - Project specification §6.2 (30 s per tool); JAR-95 (400-character request);
   JAR-170 (`resource_link`); JAR-201 (token estimate and the half result cut).

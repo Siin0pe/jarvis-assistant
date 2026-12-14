@@ -10,7 +10,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
-  page, with no API key, and reads one public page as its article text and a
+  page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
   ([its README](websearch/README.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers

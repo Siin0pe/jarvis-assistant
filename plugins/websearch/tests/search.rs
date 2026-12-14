@@ -1,6 +1,6 @@
-//! `websearch.search`: the `DuckDuckGo` HTML page, its results and its
-//! fallback when the engine refuses. Every test uses a local fake
-//! server, never the network.
+//! `websearch.search`: the `DuckDuckGo` HTML page and its results, the
+//! second try, the Wikipedia fallback and the pace between searches. Every
+//! test uses a local fake server, never the network.
 
 #![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]
 #![allow(
@@ -12,9 +12,13 @@
 mod http;
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
-use http::{FakeServer, Response};
-use jarvis_websearch::{Config, Error, WebSearch, browser_search_url};
+use http::{FakeServer, Request, Response};
+use jarvis_websearch::{Config, Error, SearchEngine, SearchFailure, WebSearch, browser_search_url};
+use tokio::time::Instant;
 use url::Url;
 
 /// The markup `html.duckduckgo.com/html/` answers with: two results (one
@@ -50,10 +54,45 @@ const CHALLENGE: &str = r#"<html><body>
 <form id="challenge-form" action="//duckduckgo.com/anomaly.js" method="POST"></form>
 </body></html>"#;
 
+/// What French Wikipedia's `list=search` answers in `formatversion=2`.
+const WIKIPEDIA: &str = r#"{"batchcomplete":true,"continue":{"sroffset":10,"continue":"-||"},
+"query":{"searchinfo":{"totalhits":206},"search":[
+{"ns":0,"title":"Clavier d'ordinateur","pageid":8720,"snippet":"Un <span class=\"searchmatch\">clavier</span> ergonomique réduit la fatigue."},
+{"ns":0,"title":"Ergonomie","pageid":4242,"snippet":""}]}}"#;
+
+/// The pace of the tests: short, so a second try does not slow the suite.
+const INTERVAL: Duration = Duration::from_millis(20);
+
+/// An engine whose two endpoints are paths of `server`.
 fn engine(server: &FakeServer) -> WebSearch {
+    engine_with(server, |_config| {})
+}
+
+fn engine_with(server: &FakeServer, adjust: impl FnOnce(&mut Config)) -> WebSearch {
     let mut config = Config::duckduckgo().expect("the default configuration");
     config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
+    config.fallback_endpoint = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    config.search_interval = INTERVAL;
+    adjust(&mut config);
     WebSearch::new(config).expect("the client builds")
+}
+
+/// Whether `request` went to the fallback.
+fn to_wikipedia(request: &Request) -> bool {
+    request.path.starts_with("/w/api.php")
+}
+
+/// The fallback's answer, and `first` for `DuckDuckGo`.
+fn with_wikipedia(
+    first: impl Fn() -> Response + Send + Sync + 'static,
+) -> impl Fn(&Request) -> Response + Send + Sync + 'static {
+    move |request| {
+        if to_wikipedia(request) {
+            Response::html(WIKIPEDIA).typed("application/json; charset=utf-8")
+        } else {
+            first()
+        }
+    }
 }
 
 #[tokio::test]
@@ -83,26 +122,216 @@ async fn a_search_posts_the_query_and_reads_its_results() {
         .collect();
     assert_eq!(form.get("q").map(String::as_str), Some("rust book & tests"));
     assert_eq!(form.get("b").map(String::as_str), Some(""));
+    // Sent as the endpoint's own form is sent by a browser.
+    let origin = server.url("");
+    assert_eq!(request.headers.get("origin"), Some(&origin));
+    assert_eq!(request.headers.get("referer"), Some(&format!("{origin}/")));
+    assert!(
+        request
+            .headers
+            .get("accept-language")
+            .is_some_and(|value| value.starts_with("fr")),
+        "{:?}",
+        request.headers
+    );
+    assert!(
+        request
+            .headers
+            .get("user-agent")
+            .is_some_and(|value| value.starts_with("Mozilla/5.0")),
+        "{:?}",
+        request.headers
+    );
 }
 
 #[tokio::test]
-async fn a_refused_search_is_reported_as_blocked() {
-    let server = FakeServer::start(|_request| Response::status(202).typed("text/html")).await;
-    let error = engine(&server)
-        .search("rust")
+async fn a_blocked_search_is_tried_again_then_asked_of_wikipedia() {
+    let server =
+        FakeServer::start(with_wikipedia(|| Response::status(202).typed("text/html"))).await;
+    let report = engine(&server)
+        .search("clavier ergonomique")
         .await
-        .expect_err("a 202 is a block");
-    assert!(matches!(error, Error::Blocked { status: 202 }), "{error}");
+        .expect("the fallback answers");
+
+    assert_eq!(report.engine, SearchEngine::Wikipedia);
+    assert_eq!(report.refused, Some(SearchFailure::Blocked));
+    assert_eq!(report.hits.len(), 2, "{:?}", report.hits);
+    assert_eq!(report.hits[0].title, "Clavier d'ordinateur");
+    assert_eq!(report.hits[0].url, server.url("/wiki/Clavier_d'ordinateur"));
+    assert_eq!(
+        report.hits[0].snippet,
+        "Un clavier ergonomique réduit la fatigue."
+    );
+    assert_eq!(report.hits[1].snippet, "");
+
+    let requests = server.requests();
+    let paths: Vec<&str> = requests
+        .iter()
+        .map(|request| request.path.split('?').next().unwrap_or_default())
+        .collect();
+    assert_eq!(paths, ["/html/", "/html/", "/w/api.php"]);
+    let fallback = &requests[2];
+    assert_eq!(fallback.method, "GET");
+    let query: HashMap<String, String> = Url::parse(&server.url(&fallback.path))
+        .expect("the request's address")
+        .query_pairs()
+        .into_owned()
+        .collect();
+    assert_eq!(query.get("action").map(String::as_str), Some("query"));
+    assert_eq!(query.get("list").map(String::as_str), Some("search"));
+    assert_eq!(
+        query.get("srsearch").map(String::as_str),
+        Some("clavier ergonomique")
+    );
+    // Wikimedia's User-Agent policy: the client and a contact address.
+    assert!(
+        fallback
+            .headers
+            .get("user-agent")
+            .is_some_and(|value| value.starts_with("Jarvis/") && value.contains("https://")),
+        "{:?}",
+        fallback.headers
+    );
 }
 
 #[tokio::test]
 async fn a_challenge_page_with_status_200_is_also_a_block() {
-    let server = FakeServer::start(|_request| Response::html(CHALLENGE)).await;
+    let server = FakeServer::start(with_wikipedia(|| Response::html(CHALLENGE))).await;
+    let report = engine(&server)
+        .search("rust")
+        .await
+        .expect("the fallback answers");
+    assert_eq!(report.engine, SearchEngine::Wikipedia);
+    assert_eq!(report.refused, Some(SearchFailure::Blocked));
+}
+
+#[tokio::test]
+async fn a_rate_limit_is_also_a_block() {
+    let server = FakeServer::start(with_wikipedia(|| Response::status(429))).await;
+    let report = engine(&server)
+        .search("rust")
+        .await
+        .expect("the fallback answers");
+    assert_eq!(report.refused, Some(SearchFailure::Blocked));
+}
+
+#[tokio::test]
+async fn a_search_refused_once_succeeds_on_its_second_try() {
+    let tries = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&tries);
+    let server = FakeServer::start(move |request| {
+        if to_wikipedia(request) {
+            return Response::status(500);
+        }
+        if counted.fetch_add(1, Ordering::SeqCst) == 0 {
+            Response::status(202).typed("text/html")
+        } else {
+            Response::html(RESULTS)
+        }
+    })
+    .await;
+    let report = engine(&server)
+        .search("rust book")
+        .await
+        .expect("the second try succeeds");
+    assert_eq!(report.engine, SearchEngine::DuckDuckGo);
+    assert_eq!(report.refused, None);
+    assert_eq!(report.hits.len(), 2);
+    assert_eq!(tries.load(Ordering::SeqCst), 2);
+    assert!(
+        server
+            .requests()
+            .iter()
+            .all(|request| !to_wikipedia(request))
+    );
+}
+
+#[tokio::test]
+async fn a_slow_engine_is_given_up_for_wikipedia_within_the_budget() {
+    let server = FakeServer::start(with_wikipedia(|| {
+        Response::html(RESULTS).delayed(Duration::from_secs(5))
+    }))
+    .await;
+    let engine = engine_with(&server, |config| {
+        config.search_timeout = Duration::from_millis(300);
+        config.search_budget = Duration::from_secs(2);
+    });
+    let started = Instant::now();
+    let report = engine.search("rust").await.expect("the fallback answers");
+    assert_eq!(report.engine, SearchEngine::Wikipedia);
+    assert_eq!(report.refused, Some(SearchFailure::Slow));
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn neither_engine_answering_says_why_for_each() {
+    let server = FakeServer::start(|request| {
+        if to_wikipedia(request) {
+            Response::status(503)
+        } else {
+            Response::status(202).typed("text/html")
+        }
+    })
+    .await;
     let error = engine(&server)
         .search("rust")
         .await
-        .expect_err("the challenge is a block");
-    assert!(matches!(error, Error::Blocked { status: 200 }), "{error}");
+        .expect_err("no engine answers");
+    assert!(
+        matches!(
+            error,
+            Error::Unavailable {
+                first: SearchFailure::Blocked,
+                fallback: SearchFailure::Status(503),
+            }
+        ),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn a_wikipedia_error_answer_is_an_unreadable_fallback() {
+    let server = FakeServer::start(|request| {
+        if to_wikipedia(request) {
+            Response::html(r#"{"error":{"code":"badvalue","info":"Unrecognized value"}}"#)
+                .typed("application/json")
+        } else {
+            Response::status(202).typed("text/html")
+        }
+    })
+    .await;
+    let error = engine(&server)
+        .search("rust")
+        .await
+        .expect_err("no engine answers");
+    assert!(
+        matches!(
+            error,
+            Error::Unavailable {
+                fallback: SearchFailure::Unreadable,
+                ..
+            }
+        ),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn searches_in_a_row_are_spaced_by_the_pace() {
+    let interval = Duration::from_millis(300);
+    let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
+    let engine = engine_with(&server, |config| config.search_interval = interval);
+    let started = Instant::now();
+    for _ in 0..3 {
+        engine.search("rust").await.expect("the search succeeds");
+    }
+    // Three requests: the second and the third each wait for their slot.
+    assert!(started.elapsed() >= interval * 2, "{:?}", started.elapsed());
+    assert_eq!(server.requests().len(), 3);
 }
 
 #[tokio::test]
