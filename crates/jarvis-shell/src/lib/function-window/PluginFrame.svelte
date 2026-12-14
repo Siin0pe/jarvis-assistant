@@ -13,7 +13,7 @@
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
-  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, WINDOW_API, WindowHost, type ToPage } from "./host";
+  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, placeOf, WINDOW_API, WindowHost, type Place, type ToPage } from "./host";
 
   let {
     plugin,
@@ -22,6 +22,7 @@
     lang,
     appearance,
     page = (plugin: PluginInfo) => pageUrl(plugin, currentKeySystem()),
+    onopen = () => {},
   }: {
     plugin: PluginInfo;
     send: Send;
@@ -32,6 +33,8 @@
     appearance: string;
     /** Where the page is served: the shell's scheme; the demo's server in a demo. */
     page?: (plugin: PluginInfo) => string | null;
+    /** The page asks for a place of the HUD (`open`). */
+    onopen?: (place: Place) => void;
   } = $props();
 
   let frame: HTMLIFrameElement | undefined = $state();
@@ -53,8 +56,15 @@
 
   function onmessage(event: MessageEvent): void {
     if (frame === undefined || event.source !== frame.contentWindow || event.origin !== PAGE_ORIGIN) return;
-    if (isReady(event.data)) ready = true;
-    else void host.onPage(event.data);
+    if (isReady(event.data)) {
+      ready = true;
+      return;
+    }
+    const place = placeOf(event.data);
+    if (place === null) void host.onPage(event.data);
+    // Only while the frame has the focus, which a click in the page gives
+    // it: a page never moves the HUD on its own.
+    else if (document.activeElement === frame) onopen(place);
   }
 
   const stop = untrack(() => listen((envelope) => host.onEvent(envelope)));

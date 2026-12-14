@@ -10,7 +10,7 @@ import type { PluginInfo } from "../protocol/PluginInfo";
 import type { ToolCall } from "../protocol/ToolCall";
 import type { ToolResult } from "../protocol/ToolResult";
 import KIT from "./kit.css?raw";
-import { isReady, lookOf, pageUrl, readMessage, runCommand, THEME_TOKENS, WindowHost, type ToPage } from "./host";
+import { isReady, lookOf, pageUrl, placeOf, readMessage, runCommand, THEME_TOKENS, WindowHost, type ToPage } from "./host";
 
 function plugin(id: string, tools: string[], page: string | null = "window/index.html", reads: string[] = []): PluginInfo {
   return {
@@ -296,5 +296,15 @@ describe("isReady", () => {
     expect(isReady({ type: "call" })).toBe(false);
     expect(isReady("ready")).toBe(false);
     expect(isReady(null)).toBe(false);
+  });
+});
+
+describe("placeOf", () => {
+  it("reads a place of the HUD a page may open, and nothing else", () => {
+    expect(placeOf({ type: "open", place: "privacy" })).toBe("privacy");
+    expect(placeOf({ type: "open", place: "models" })).toBeNull();
+    expect(placeOf({ type: "open" })).toBeNull();
+    expect(placeOf({ type: "call", place: "privacy" })).toBeNull();
+    expect(placeOf(null)).toBeNull();
   });
 });

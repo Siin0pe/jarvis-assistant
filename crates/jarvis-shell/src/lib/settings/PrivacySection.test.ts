@@ -144,6 +144,23 @@ describe("PrivacySection", () => {
     expect(find(root, "[role=alert]").textContent).toBe("Jarvis n'a pas pu ouvrir le dossier.");
   });
 
+  it("scrolls to the folders Jarvis may reach once drawn, only when opened for them", async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      const plain = permissionMount(permissionCore([]).send);
+      await settle();
+      expect(scroll).not.toHaveBeenCalled();
+      plain.remove();
+      render(PrivacySection, { send: permissionCore([]).send, nav: nav(), folders: true });
+      expect(scroll).not.toHaveBeenCalled();
+      await settle();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toHaveProperty("className", expect.stringContaining("access"));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it("shows the forbidden folders, Jarvis's data folder and the protected ones", async () => {
     const root = permissionMount(permissionCore([]).send);
     await settle();

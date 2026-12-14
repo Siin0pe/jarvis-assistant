@@ -79,6 +79,47 @@ fn plugin(
     }
 }
 
+/// The files plugin, with its window of the last changes.
+fn files() -> PluginInfo {
+    use PermissionReason::{DeleteFile, SystemCommand};
+    use PluginPermission::{Files, Screen, SystemCommands};
+    let mut files = plugin(
+        "files",
+        "Fichiers et écran",
+        "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+        vec![Files, Screen, SystemCommands],
+        &[],
+        vec![
+            ToolPolicy {
+                changes_nothing: true,
+                ..tool("files.search", "Chercher des fichiers", false, None)
+            },
+            tool("files.read", "Lire un fichier", true, None),
+            tool("files.write", "Écrire un fichier", false, None),
+            tool(
+                "files.delete",
+                "Supprimer un fichier",
+                false,
+                Some(DeleteFile),
+            ),
+            tool(
+                "system.run",
+                "Lancer une commande",
+                false,
+                Some(SystemCommand),
+            ),
+            tool(
+                "files.recent",
+                "Lister les derniers changements de fichiers",
+                true,
+                None,
+            ),
+        ],
+    );
+    files.manifest.front = Some(window());
+    files
+}
+
 /// The page every window of the demo's plugins names.
 fn window() -> FrontSurface {
     FrontSurface {
@@ -156,8 +197,8 @@ fn reminders() -> PluginInfo {
 /// `plugin.list`: the built-in plugins, all running.
 #[must_use]
 pub(super) fn plugin_list() -> CommandOutcome {
-    use PermissionReason::{DeleteFile, EditDocument, SystemCommand};
-    use PluginPermission::{Files, Network, Office, Screen, SystemCommands};
+    use PermissionReason::EditDocument;
+    use PluginPermission::{Network, Office};
     CommandOutcome::Plugins {
         plugins: vec![
             plugin(
@@ -171,33 +212,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
                     tool("websearch.read", "Lire une page web", true, None),
                 ],
             ),
-            plugin(
-                "files",
-                "Fichiers et écran",
-                "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
-                vec![Files, Screen, SystemCommands],
-                &[],
-                vec![
-                    ToolPolicy {
-                        changes_nothing: true,
-                        ..tool("files.search", "Chercher des fichiers", false, None)
-                    },
-                    tool("files.read", "Lire un fichier", true, None),
-                    tool("files.write", "Écrire un fichier", false, None),
-                    tool(
-                        "files.delete",
-                        "Supprimer un fichier",
-                        false,
-                        Some(DeleteFile),
-                    ),
-                    tool(
-                        "system.run",
-                        "Lancer une commande",
-                        false,
-                        Some(SystemCommand),
-                    ),
-                ],
-            ),
+            files(),
             plugin(
                 "office",
                 "Documents Office",

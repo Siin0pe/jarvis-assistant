@@ -276,6 +276,7 @@
         onmoved={() => moved(open.id)}
         onclose={() => close(open.id)}
         onfront={() => front(open.id)}
+        onopen={(place) => nav.open({ name: "settings", section: place, folders: true })}
       />
     </div>
   {/each}

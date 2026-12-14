@@ -113,6 +113,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0107](ADR-0107-tool-that-changes-nothing.md) | A manifest tool may say `changesNothing`: « Fonctions » shows it as « Lit seulement », the gate never reads it; refused beside `readOnly` or `confirm`; `files.search` says it and stays announced | Proposed |
 | [0108](ADR-0108-slow-tool-says-its-wait.md) | A `readOnly` tool declares `slow = { en, fr }` in its manifest: the core says that sentence as the call starts, in the spoken wait announcement's place, never the model, once per turn and never over an answer | Accepted |
 | [0109](ADR-0109-permissions-shown-where-they-act.md) | No settings page « Autorisations »: a rule on one value shows under its tool in « Fonctions », with « Retirer »; the forbidden, protected and data folders show in « Confidentialité »; same `permission.settings` and `permission.update` | Proposed |
+| [0110](ADR-0110-files-window-journal-and-open.md) | `jarvis.files` keeps a journal of its last 50 changes (paths and kind, never a content, on this computer), read by `files.recent`; its window lists it, and a page may ask the HUD to open « Confidentialité » on the user's click (`open`) | Proposed |
 
 ## Template
 

@@ -23,8 +23,9 @@ export const DEFAULT_SECTION: SettingsSection = "model";
 /** A screen of the main window. */
 export type Screen =
   | { name: "fullscreen" }
-  /** `plugin`: the function whose page « Fonctions » opens on. */
-  | { name: "settings"; section: SettingsSection; plugin?: PluginId }
+  /** `plugin`: the function whose page « Fonctions » opens on; `folders`:
+   * « Confidentialité » opens on the folders Jarvis may reach. */
+  | { name: "settings"; section: SettingsSection; plugin?: PluginId; folders?: boolean }
   | { name: "history" }
   | { name: "onboarding" };
 

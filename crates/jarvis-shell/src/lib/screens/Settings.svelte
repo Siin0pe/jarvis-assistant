@@ -28,6 +28,7 @@
     nav,
     section,
     plugin,
+    folders = false,
     hud,
     send,
     theme,
@@ -37,6 +38,8 @@
     section: SettingsSection;
     /** The function whose page « Fonctions » opens on. */
     plugin?: PluginId;
+    /** « Confidentialité » opens on the folders Jarvis may reach. */
+    folders?: boolean;
     hud: HudState;
     send: Send;
     theme: ThemeChoice;
@@ -75,7 +78,7 @@
       <MemorySection {hud} {send} {clock} />
     </div>
   {:else if section === "privacy"}
-    <PrivacySection {send} {nav} />
+    <PrivacySection {send} {nav} {folders} />
   {:else if section === "updates"}
     <UpdatesSection {hud} {send} />
   {/if}

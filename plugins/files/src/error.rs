@@ -53,6 +53,14 @@ pub enum FilesError {
         /// The system's reason.
         source: io::Error,
     },
+    /// The plugin's journal is not one this build can read.
+    #[error("{path:?} is not a readable journal: {reason}")]
+    Unreadable {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong with it.
+        reason: String,
+    },
     /// A batch stopped part way.
     #[error("{done} renamed, then {source}")]
     Partly {

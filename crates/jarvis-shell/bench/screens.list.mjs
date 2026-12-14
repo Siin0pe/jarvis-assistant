@@ -795,6 +795,22 @@ export default [
     tickets: ["JAR-439"],
   },
   {
+    // The files' window: the plugin's journal of its last changes, and the
+    // way to the folders' settings.
+    name: "files-window",
+    title: "Fenêtre des fichiers, derniers changements (?demo=files_window)",
+    demo: "files_window",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
+    name: "files-window-light",
+    title: "Fenêtre des fichiers en thème clair (?demo=files_window_light)",
+    demo: "files_window_light",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
     name: "history-unavailable",
     title: "Historique illisible (?demo=history_unavailable)",
     demo: "history_unavailable",

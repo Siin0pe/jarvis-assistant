@@ -6,6 +6,9 @@
 # (ADR-0063), and it says it changes nothing, which the HUD shows (ADR-0107).
 # `files.read` is a file: a tool that is read-only without being shallow is
 # judged on a parent folder as a change would be (ADR-0054).
+# `files.recent` reads the plugin's own journal of the changes it made (paths
+# and kind of change, never a content, the last 50, on this computer only),
+# which its window (`window/`) shows (ADR-0110).
 [plugin]
 id = "jarvis.files"
 name = "Fichiers"
@@ -18,6 +21,9 @@ icon = "folder"
 defaultEnabled = false
 permissions = ["files"]
 
+[front.window]
+page = "window/index.html"
+
 [engine]
 mcp = [{ name = "files", bin = "jarvis-files" }]
 tools = [
@@ -28,4 +34,5 @@ tools = [
   { name = "files.rename", label = { en = "Rename files", fr = "Renommer des fichiers" }, untrustedOutput = true, paths = ["/folder"], summary = { en = "Rename files in {/folder}", fr = "Renommer des fichiers dans {/folder}" } },
   { name = "files.move", label = { en = "Move a file", fr = "Déplacer un fichier" }, untrustedOutput = true, paths = ["/from", "/to"], summary = { en = "Move {/from} to {/to}", fr = "Déplacer {/from} vers {/to}" } },
   { name = "files.delete", label = { en = "Delete a file", fr = "Supprimer un fichier" }, confirm = "delete_file", untrustedOutput = true, paths = ["/path"], summary = { en = "Delete {/path}", fr = "Supprimer {/path}" } },
+  { name = "files.recent", label = { en = "List the last changes to files", fr = "Lister les derniers changements de fichiers" }, readOnly = true, untrustedOutput = true, summary = { en = "List the last changes to files", fr = "Lister les derniers changements de fichiers" } },
 ]

@@ -11,12 +11,14 @@
 #![forbid(unsafe_code)]
 mod change;
 mod error;
+mod journal;
 mod look;
 mod path;
 mod server;
 
 pub use change::{Rename, delete, move_to, rename, write};
 pub use error::FilesError;
+pub use journal::{Action, Change, JOURNAL_MAX};
 pub use look::{SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
 pub use path::{LIST_MAX, READ_MAX_BYTES};
 pub use server::FilesServer;

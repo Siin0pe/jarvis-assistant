@@ -2979,6 +2979,7 @@ dependencies = [
 name = "jarvis-files"
 version = "0.1.0-beta.7"
 dependencies = [
+ "dirs 7.0.0",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",

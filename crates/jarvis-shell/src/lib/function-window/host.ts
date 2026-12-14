@@ -53,7 +53,28 @@ export type FromPage =
    * running is interrupted. */
   | { type: "cancel"; id: number }
   /** The page took the look of the last `hello`: its frame shows. */
-  | { type: "ready" };
+  | { type: "ready" }
+  /** Open a place of the HUD the page cannot show itself, on the user's
+   * click: only those of `PLACES`. */
+  | { type: "open"; place: Place };
+
+/** The places of the HUD a page may open: the settings of the folders
+ * Jarvis may reach (« Confidentialité »). */
+export const PLACES = ["privacy"] as const;
+
+/** A place of the HUD a page may open. */
+export type Place = (typeof PLACES)[number];
+
+/**
+ * The place a page asks to open, or `null` for any other message, or a place
+ * not in `PLACES`.
+ */
+export function placeOf(data: unknown): Place | null {
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as { type?: unknown; place?: unknown };
+  if (message.type !== "open") return null;
+  return PLACES.find((place) => place === message.place) ?? null;
+}
 
 /**
  * Whether the page says it took the HUD's look (`ready`): its frame stays

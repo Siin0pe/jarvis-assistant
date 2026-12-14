@@ -1,10 +1,27 @@
 //! `jarvis-files`, the files plugin's MCP server on stdio.
 
 #![forbid(unsafe_code)]
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use jarvis_files::FilesServer;
 use rmcp::ServiceExt;
+
+/// Name of the plugin, which is also its folder under the data folder.
+const PLUGIN: &str = "jarvis.files";
+
+/// The folder of the plugin's own data, `plugin-data/jarvis.files/` of the
+/// data folder: `JARVIS_DATA_DIR` when set, the same default the rest of
+/// Jarvis uses otherwise (ADR-0012). Its journal is there.
+fn folder() -> Result<PathBuf, String> {
+    let data = match std::env::var_os("JARVIS_DATA_DIR") {
+        Some(folder) if !folder.is_empty() => PathBuf::from(folder),
+        _ => dirs::data_local_dir()
+            .map(|base| base.join("Jarvis"))
+            .ok_or_else(|| "the system reports no local data folder".to_owned())?,
+    };
+    Ok(data.join("plugin-data").join(PLUGIN))
+}
 
 #[expect(
     clippy::print_stderr,
@@ -17,7 +34,14 @@ fn fail(message: &str) -> ExitCode {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let running = match FilesServer.serve(rmcp::transport::stdio()).await {
+    let folder = match folder() {
+        Ok(folder) => folder,
+        Err(reason) => return fail(&reason),
+    };
+    let running = match FilesServer::open(folder)
+        .serve(rmcp::transport::stdio())
+        .await
+    {
         Ok(running) => running,
         Err(error) => return fail(&format!("could not start: {error}")),
     };

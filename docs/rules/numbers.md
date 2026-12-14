@@ -49,6 +49,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Connection address and texts | an address of 2,048 bytes at most; a name or publisher of 1 to 80 characters on one line | RFC 9110 §4.1's 8,000-octet floor for a request line, a round bound below it; a round bound for a label | proposed |
 | Sign-in redirect | a request head of 8 KiB at most, 10 s to send it, 8 connections read at once | nginx's `large_client_header_buffers` (8 KiB); round bounds, not measured | proposed |
 | `jarvis.files` limits | a file read, written or compared up to 256 KiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, not measured ([ADR-0063](../decisions/ADR-0063-files-plugin.md)) | proposed |
+| `jarvis.files` journal | the last 50 changes (`JOURNAL_MAX`), the oldest dropped; kind, paths and time only | a round bound, not measured: the window's list in a few screens, a file of a few KiB ([ADR-0110](../decisions/ADR-0110-files-window-journal-and-open.md)) | proposed |
 | `jarvis.mail_templates` limits | 20 templates (`MAX_TEMPLATES`) of 4,000 characters, subject and text together (`TEXT_MAX_CHARS`), named in 80 characters (`NAME_MAX_CHARS`), a field's name in 40 (`FIELD_MAX_CHARS`) | round bounds, not measured ([ADR-0098](../decisions/ADR-0098-mail-templates-plugin.md)) | proposed |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 | confirmed |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 | confirmed |

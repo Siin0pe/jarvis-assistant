@@ -30,6 +30,8 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ("files.rename", false, vec!["/folder"]),
             ("files.move", false, vec!["/from", "/to"]),
             ("files.delete", false, vec!["/path"]),
+            // Its own journal: no path, so read without a question.
+            ("files.recent", true, vec![]),
         ]
     );
     // Only the listing stays at one folder's level; the gate judges any other
