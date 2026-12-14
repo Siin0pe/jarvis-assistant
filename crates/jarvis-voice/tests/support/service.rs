@@ -269,6 +269,7 @@ pub(crate) fn microphone() -> AudioDevice {
         id: "mic".to_owned(),
         name: "Microphone".to_owned(),
         is_default: true,
+        processed: false,
     }
 }
 

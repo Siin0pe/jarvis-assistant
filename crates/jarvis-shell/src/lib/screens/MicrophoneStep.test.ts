@@ -21,8 +21,8 @@ const SETTINGS = settings({ revision: 4 });
 const DEVICES: CommandOutcome = {
   status: "audio_devices",
   devices: [
-    { id: "mic-a", name: "Micro interne", isDefault: true },
-    { id: "mic-b", name: "Casque USB", isDefault: false },
+    { id: "mic-a", name: "Micro interne", isDefault: true, processed: false },
+    { id: "mic-b", name: "Casque USB", isDefault: false, processed: false },
   ],
 };
 
@@ -114,6 +114,29 @@ describe("the microphone step", () => {
     expect(select.value).toBe("mic-a");
     expect(select.disabled).toBe(false);
     expect(root.textContent).toContain(texts.journey.microphone.waiting);
+  });
+
+  it("says a processed microphone is heard badly and takes the direct one in one click", async () => {
+    const { send, sent, setDevices } = core();
+    setDevices({
+      status: "audio_devices",
+      devices: [
+        { id: "mic-nb", name: "Microphone (NVIDIA Broadcast)", isDefault: true, processed: true },
+        { id: "mic-a", name: "Micro interne", isDefault: false, processed: false },
+      ],
+    });
+    const root = render(MicrophoneFixture, { send });
+    await settle();
+
+    expect(root.textContent).toContain(texts.voice.processed);
+    click(root, "Utiliser Micro interne");
+    await settle();
+
+    expect(sent.filter((command) => command.type === "settings.update")).toEqual([
+      { type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-a" } },
+    ]);
+    expect(find<HTMLSelectElement>(root, "#journey-microphone").value).toBe("mic-a");
+    expect(root.textContent).not.toContain(texts.voice.processed);
   });
 
   it("follows the system default again when its entry is chosen", async () => {

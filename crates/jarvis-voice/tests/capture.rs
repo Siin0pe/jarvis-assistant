@@ -47,6 +47,7 @@ impl FakeAudio {
             id: id.to_owned(),
             name: format!("Microphone {id}"),
             is_default,
+            processed: false,
         };
         self.devices.lock().push((device, format));
     }

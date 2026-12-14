@@ -168,6 +168,7 @@ impl VoiceLink for MockVoiceLink {
             id: "default".into(),
             name: "Microphone".into(),
             is_default: true,
+            processed: false,
         }]
     }
 

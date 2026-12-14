@@ -200,6 +200,10 @@ pub struct AudioDevice {
     pub name: String,
     /// The system default.
     pub is_default: bool,
+    /// A noise suppressor reshapes the voice on this microphone (a known
+    /// virtual device, or a signal gated to digital silence between the
+    /// words): Jarvis hears it badly, and the HUD offers a direct one.
+    pub processed: bool,
 }
 
 #[cfg(test)]

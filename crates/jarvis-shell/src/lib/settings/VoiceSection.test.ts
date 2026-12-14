@@ -40,8 +40,8 @@ const SETTINGS: CoreSettings = {
 const DEVICES: CommandOutcome = {
   status: "audio_devices",
   devices: [
-    { id: "mic-a", name: "Micro interne", isDefault: true },
-    { id: "mic-b", name: "Casque USB", isDefault: false },
+    { id: "mic-a", name: "Micro interne", isDefault: true, processed: false },
+    { id: "mic-b", name: "Casque USB", isDefault: false, processed: false },
   ],
 };
 
@@ -386,6 +386,40 @@ describe("VoiceSection", () => {
     expect(control<HTMLSelectElement>(root, VOICE).disabled).toBe(true);
     expect(testButton(root).disabled).toBe(true);
     expect(root.textContent).toContain("Aucune voix pour cette langue");
+  });
+
+  it("says a processed microphone is heard badly and takes the direct one in one click", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+      if (command.type === "audio.devices") {
+        return {
+          status: "audio_devices",
+          devices: [
+            { id: "mic-nb", name: "Microphone (NVIDIA Broadcast)", isDefault: true, processed: true },
+            { id: "mic-a", name: "Micro interne", isDefault: false, processed: false },
+          ],
+        };
+      }
+      return { status: "accepted" };
+    };
+    const { root } = await mounted(send);
+    expect(root.textContent).toContain("Ce micro filtre ta voix et Jarvis l'entend mal.");
+    const direct = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Utiliser Micro interne");
+    if (!direct) throw new Error("no direct microphone offered");
+    direct.click();
+    await settle();
+    expect(last(sent, "settings.update")).toEqual({
+      type: "settings.update",
+      settings: { ...SETTINGS, inputDevice: "mic-a" },
+    });
+    expect(root.textContent).not.toContain("Jarvis l'entend mal");
+  });
+
+  it("says nothing of a direct microphone", async () => {
+    const { root } = await mounted(core().send);
+    expect(root.textContent).not.toContain("Jarvis l'entend mal");
   });
 
   it("says no microphone was found when the core lists none", async () => {

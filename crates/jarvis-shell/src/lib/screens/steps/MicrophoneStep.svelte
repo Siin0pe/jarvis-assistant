@@ -9,7 +9,9 @@
   // retry or pass. Before the listening models are installed
   // (`models.state`) nothing can hear the name: the step shows the level,
   // waits for no « Jarvis » and can be passed. Under the microphone, the
-  // recognition model (`RecognitionRow`, ADR-0100). It decides no choice of
+  // recognition model (`RecognitionRow`, ADR-0100). A microphone whose
+  // noise suppressor reshapes the voice gets the line that offers the direct
+  // one (`ProcessedMicrophone`). It decides no choice of
   // its own: the settings carry the microphone and the model, and the core
   // records what it is sent.
   import { onDestroy, onMount, untrack } from "svelte";
@@ -18,6 +20,7 @@
   import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { WakeSource } from "../../protocol/WakeSource";
+  import ProcessedMicrophone from "../../settings/ProcessedMicrophone.svelte";
   import RecognitionRow from "../../settings/RecognitionRow.svelte";
   import { inputDevice, microphoneOptions, refusalText } from "../../settings/voice";
   import { stillMotion } from "../../still";
@@ -214,6 +217,7 @@
         onchange={(event) => void change(valueOf(event))}
       />
     </div>
+    <ProcessedMicrophone devices={listed} chosen={settings?.inputDevice ?? null} choose={(id) => void change(id)} />
 
     <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} />
 

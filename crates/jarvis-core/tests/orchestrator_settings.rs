@@ -265,6 +265,7 @@ async fn audio_devices_lists_the_voices_microphones() {
                 id: "default".into(),
                 name: "Microphone".into(),
                 is_default: true,
+                processed: false,
             }]
         }
     );
