@@ -174,5 +174,5 @@ async fn a_request_that_cannot_fit_the_context_is_never_sent() {
     assert_eq!(ended, TurnStatus::Failed);
     let error = error.expect("a failed turn says why");
     assert!(error.contains("context"), "{error}");
-    assert!(model.requests().is_empty());
+    assert_eq!(model.requests().len(), 0, "the request went to the model");
 }
