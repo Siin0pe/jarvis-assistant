@@ -41,6 +41,17 @@ const button = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
 describe("AutostartRow", () => {
+  it("says on Windows that the icon may sit under the clock's arrow", async () => {
+    const { send } = core({ "autostart.get": [state(true)] });
+    const root = render(AutostartRow, { send, system: "windows" });
+    await settle();
+    expect(root.textContent).toContain("sous la flèche ^");
+    const linux = render(AutostartRow, { send, system: "linux" });
+    await settle();
+    expect(linux.textContent).toContain(texts.autostart.help.linux);
+    expect(linux.textContent).not.toContain("flèche");
+  });
+
   it("reads the system again after a failed change", async () => {
     const { send } = core({
       "autostart.get": [state(false), state(true)],

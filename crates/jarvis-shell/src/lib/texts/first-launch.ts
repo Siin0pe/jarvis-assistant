@@ -8,7 +8,12 @@ import { UNREACHABLE } from "./shared";
 export const firstLaunch = {
   autostart: {
     title: "Lancer au démarrage",
-    help: "Sans fenêtre, dans la zone de notification.",
+    /** Where Jarvis waits, by system: Windows puts a new icon under the clock's arrow. */
+    help: {
+      windows: "Sans fenêtre : son icône est près de l'horloge, parfois sous la flèche ^.",
+      macos: "Sans fenêtre, dans la barre des menus.",
+      linux: "Sans fenêtre, dans la zone de notification.",
+    },
     /** The first launch's question. */
     question: "Lancer Jarvis au démarrage ?",
     yes: "Oui, au démarrage",
