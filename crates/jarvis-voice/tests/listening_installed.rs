@@ -191,7 +191,16 @@ async fn another_recognition_model_chosen_is_loaded_without_a_restart_and_only_o
     settings.recognition_model = RecognitionModel::Heavy;
     voice.configure(&settings).await.unwrap();
     loaded(&loads, &[RecognitionModel::Light, RecognitionModel::Heavy]).await;
-    let seen = call(&sink, &mut events).await;
+    // The recognizer swapped, the voice says it is ready again.
+    let mut seen = call(&sink, &mut events).await;
+    seen.retain(|event| {
+        !matches!(
+            event,
+            VoiceEvent::Health {
+                health: VoiceHealth::Ready
+            }
+        )
+    });
     assert!(woke(&seen), "{seen:?}");
 
     // The same model again, and its install reported: nothing reloads.
