@@ -81,3 +81,22 @@ fn every_summary_is_worded_in_each_language_and_shows_no_identifier() {
         }
     }
 }
+
+#[test]
+fn a_look_at_the_screen_says_its_wait_in_each_language() {
+    let mut slow = Vec::new();
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
+        for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
+            if let Some(said) = &tool.slow {
+                assert_ne!(said.en, said.fr, "{} is worded once", tool.name);
+                slow.push((tool.name.clone(), said.fr.clone()));
+            }
+        }
+    }
+    assert!(
+        slow.contains(&("screen.look".to_owned(), "Je regarde ton écran.".to_owned())),
+        "{slow:?}"
+    );
+}

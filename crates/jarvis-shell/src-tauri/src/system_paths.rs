@@ -250,6 +250,7 @@ mod tests {
                 paths: vec!["/path".to_owned()],
                 always_allow_by: None,
                 untrusted_output: false,
+                slow: None,
                 label: None,
             }],
         );

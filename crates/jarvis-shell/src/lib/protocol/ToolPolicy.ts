@@ -84,4 +84,14 @@ alwaysAllowBy: string | null,
  * Jarvis nor the user wrote: a mail, a web page, a file. A step the
  * model asks for after reading it is flagged on the card (ADR-0030).
  */
-untrustedOutput: boolean, };
+untrustedOutput: boolean, 
+/**
+ * The sentence Jarvis says as the tool starts, in each language, when
+ * the tool takes long enough for the user to wonder, for example
+ * `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
+ * It takes the place of the spoken wait announcement, at the call
+ * rather than seconds later; the core says it, never the model
+ * (ADR-0108). Only for a `read_only` tool: any other has its plan
+ * announced already.
+ */
+slow?: Localized, };

@@ -154,6 +154,12 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
+    /// The sentence that says the wait of `call`, in `lang`, when its tool
+    /// is slow (its manifest's `slow`, ADR-0108). By default, none.
+    fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
+        None
+    }
+
     /// Learns the permission metadata of a plugin's tools (its manifest's
     /// `tools`), when the plugin is enabled.
     fn register(&self, _plugin_id: &PluginId, _tools: &[ToolPolicy]) {}
