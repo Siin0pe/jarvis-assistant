@@ -160,12 +160,27 @@ fn without_an_exchange_a_reply_answers() {
     );
 }
 
+/// Whether `said` holds only sounds, read with the words the rule reads:
+/// folded, accents dropped, so « àh » is the sound « ah ».
+fn sounds_only(said: &str) -> bool {
+    words(said)
+        .iter()
+        .all(|word| lexicon::SOUNDS.contains(&word.as_str()))
+}
+
+#[test]
+fn a_sound_written_with_an_accent_is_no_reply() {
+    assert!(sounds_only("àh"));
+    assert_eq!(FollowUp::read("àh", Some(WEATHER)), FollowUp::Empty);
+    assert_eq!(FollowUp::read("Àh !", None), FollowUp::Empty);
+}
+
 proptest! {
     /// A transcript of a few words answers, whatever they are, once one of
     /// them is not a sound.
     #[test]
     fn any_few_words_answer(
-        word in "[a-zéèàç]{1,12}".prop_filter("a word, not a sound", |w| !lexicon::SOUNDS.contains(&w.as_str())),
+        word in "[a-zéèàç]{1,12}".prop_filter("a word, not a sound", |w| !sounds_only(w)),
         others in proptest::collection::vec("[a-zéèàç]{1,12}", 0..REPLY_WORDS),
     ) {
         let said = std::iter::once(word).chain(others).collect::<Vec<_>>().join(" ");
