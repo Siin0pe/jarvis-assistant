@@ -8,8 +8,9 @@
 //! m'écouter » pauses, what is said next opens no turn, and the pause keeps
 //! the conversation however long it lasts; after three requests in a row
 //! without the wake word, the answer takes Jarvis back to rest; five
-//! minutes without an exchange close the conversation (ADR-0083); a video
-//! talking in a follow-up window starts no turn.
+//! minutes without an exchange close the conversation (ADR-0083); a reply
+//! with no cue in a follow-up window starts its turn, a flow of speech
+//! none; a last request that starts nothing takes Jarvis back to rest.
 
 #![expect(
     clippy::unwrap_used,
@@ -281,17 +282,21 @@ async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
 #[tokio::test(start_paused = true)]
 async fn a_voice_talking_in_the_room_does_not_hold_the_return_to_rest() {
     // A television after one « Jarvis ». Its speech starts inside the
-    // window, and none of its utterances gives a transcript there: the
-    // first speech after the window takes Jarvis back to rest, and its
-    // transcript is never a request.
+    // window and goes on, and none of its utterances gives a transcript:
+    // the utterance started in the window is awaited 22 s past its end,
+    // never longer, and what it says after is never a request.
     let (s, _listener) = woken().await;
-    for _ in 0..12 {
+    for _ in 0..42 {
         s.voice.emit(VoiceEvent::SpeechStart);
         after(700).await;
     }
-    // 12 starts, 700 ms apart: the clock is at 8.4 s, the window ended.
+    // 42 starts, 700 ms apart: the clock is at 29.4 s, the window ended
+    // at 8 s.
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
-    s.voice.emit(VoiceEvent::SpeechStart);
+    for _ in 0..2 {
+        s.voice.emit(VoiceEvent::SpeechStart);
+        after(700).await;
+    }
     s.voice.emit(said("Et voici la météo.", Lang::Fr));
     eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     assert_eq!(s.voice.listen_state(), ListenState::Idle);
@@ -410,28 +415,51 @@ async fn a_wake_lets_jarvis_hear_three_requests_without_it_again() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_video_talking_in_the_follow_up_window_starts_no_turn() {
+async fn a_reply_with_no_cue_in_the_follow_up_window_starts_its_turn() {
     let (mut s, _listener) = woken_for(&[
         "Demain à Lyon, il fera 12 degrés avec de la pluie.",
-        "À Paris, 9 degrés.",
+        "Canberra.",
     ])
     .await;
     s.voice
         .emit(said("Quel temps fera-t-il demain à Lyon ?", Lang::Fr));
     turn_for(&mut s, "Quel temps fera-t-il demain à Lyon ?").await;
-    for line in [
-        "Bonjour à tous et bienvenue dans cette nouvelle vidéo sur la cuisine japonaise.",
-        "Aujourd'hui on va voir ensemble comment préparer des sushis maison facilement.",
-    ] {
-        after(1_000).await;
-        s.voice.emit(VoiceEvent::SpeechStart);
-        s.voice.emit(said(line, Lang::Fr));
-    }
-    // The reply on the weather is heard: the first turn to start after the
-    // video's sentences is its own.
+    after(1_000).await;
+    s.voice.emit(VoiceEvent::SpeechStart);
     s.voice
-        .emit(said("Et à Paris, il fera combien de degrés ?", Lang::Fr));
-    turn_for(&mut s, "Et à Paris, il fera combien de degrés ?").await;
+        .emit(said("C'est quoi la capitale de l'Australie ?", Lang::Fr));
+    turn_for(&mut s, "C'est quoi la capitale de l'Australie ?").await;
     assert_eq!(s.model.requests().len(), 2);
-    assert_eq!(s.orchestrator.session().turns.len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_flow_of_speech_in_the_follow_up_window_starts_no_turn() {
+    let (mut s, _listener) = woken_for(&["Voilà.", "C'est allumé."]).await;
+    s.voice.emit(said("Allume la lumière.", Lang::Fr));
+    turn_for(&mut s, "Allume la lumière.").await;
+    after(1_000).await;
+    s.voice.emit(VoiceEvent::SpeechStart);
+    let flow = "Bonjour à tous et bienvenue dans cette nouvelle vidéo. ".repeat(4);
+    s.voice.emit(said(&flow, Lang::Fr));
+    // The next reply is heard: the first turn to start after the flow is
+    // its own.
+    s.voice.emit(said("Et la cuisine aussi.", Lang::Fr));
+    turn_for(&mut s, "Et la cuisine aussi.").await;
+    assert_eq!(s.model.requests().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_last_request_that_starts_nothing_takes_jarvis_back_to_rest() {
+    let (mut s, _listener) = woken_for(&["1", "2", "3"]).await;
+    for line in ["Un.", "Deux.", "Trois."] {
+        s.voice.emit(said(line, Lang::Fr));
+        turn_for(&mut s, line).await;
+    }
+    // The third request without « Jarvis » is a « stop » read once Jarvis
+    // is silent: it closes the window and starts nothing.
+    s.voice.emit(said("Stop.", Lang::Fr));
+    after(10).await;
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+    assert_eq!(s.voice.listen_state(), ListenState::Idle);
+    assert_eq!(s.model.requests().len(), 3);
 }

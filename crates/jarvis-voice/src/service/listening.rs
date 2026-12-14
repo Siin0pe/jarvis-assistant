@@ -388,6 +388,11 @@ impl Thread {
         } else if self.capture.is_none() && self.started {
             self.open();
         }
+        if !was_open && self.gate.open() && self.detector.is_speaking() {
+            // The gate opened during an utterance (the shortcut, the key):
+            // it starts for the core as the gate opens, in its window.
+            self.send(VoiceEvent::SpeechStart);
+        }
         if was_open && !self.gate.open() && self.gate.mode == VoiceMode::Ptt {
             // The key released ends the utterance where the audio stops; a
             // gate closed otherwise drops it at the next block.

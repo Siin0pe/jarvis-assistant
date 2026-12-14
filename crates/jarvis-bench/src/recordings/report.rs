@@ -102,7 +102,7 @@ impl RecordingsReport {
             .collect();
         md.push(format!("| Measure | {} |", columns.join(" | ")));
         md.push(format!("|---|{}", "---:|".repeat(columns.len())));
-        let rows: [Row; 9] = [
+        let rows: [Row; 16] = [
             ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
             ("Name alone: a call in a conversation", |t| {
                 share(t.name_clips_called)
@@ -128,6 +128,32 @@ impl RecordingsReport {
                     t.trap_words.reference_words
                 )
             }),
+            (
+                "Traps' transcripts: speech started again before them",
+                |t| share(t.trap_starts_again),
+            ),
+            (
+                "Traps, conversation opened at the middle: speech start told",
+                |t| share(t.opened_started),
+            ),
+            (
+                "Traps, conversation opened at the middle: transcript",
+                |t| share(t.opened_heard),
+            ),
+            ("Traps over Jarvis's voice: cut him", |t| {
+                share(t.over_barged)
+            }),
+            ("Traps over Jarvis's voice: transcript", |t| {
+                share(t.over_heard)
+            }),
+            (
+                "Traps over Jarvis's voice: transcripts past 200 characters",
+                |t| share(t.over_flow),
+            ),
+            (
+                "Traps over Jarvis's voice: transcripts with his words kept",
+                |t| share(t.over_extra_words),
+            ),
         ];
         for (name, cell) in rows {
             let cells: Vec<String> = tallies.iter().map(cell).collect();
@@ -149,6 +175,11 @@ impl RecordingsReport {
              audio time, the chain's own time aside. A trap whose words read as a call even \
              written right is a rule's verdict, not the recognizer's. The word error rate \
              compares each trap's sentence with the requests a conversation heard of it. \
+             A trap replayed with the conversation opened at its middle stands for the \
+             shortcut pressed while the user speaks. A trap over Jarvis's voice starts \
+             1.5 s after it, through a simulated room and the echo canceller, Jarvis cut \
+             100 ms after the barge-in; his words kept are more than 2 words beyond the \
+             sentence. \
              Real-time factor: time inside the chain / audio given.\n"
                 .to_owned(),
         );

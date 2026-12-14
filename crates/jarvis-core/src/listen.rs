@@ -17,16 +17,20 @@ use parking_lot::Mutex;
 use crate::events::EventBus;
 
 mod follow_up;
+mod journal;
+mod rest;
 mod schedule;
 mod timeouts;
 mod timers;
 mod transition;
+mod utterance;
 
 pub(crate) use follow_up::Exchange;
-pub use follow_up::FollowUp;
-use schedule::{Deadline, Opener, Timers};
+pub use follow_up::{Cue, FollowUp, Said};
+use journal::{Marks, OnSpeech, OnTranscript};
+use schedule::{Deadline, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
-use transition::{Request, next};
+use transition::{Request, Rest, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
 /// shortcuts, the HUD's commands and the voice's direct commands, and their
@@ -42,13 +46,14 @@ use transition::{Request, next};
 /// word inside a listening window (§6.1): [`ListenTimeouts::idle`] after a
 /// wake, and [`ListenTimeouts::follow_up`] after Jarvis spoke. When the
 /// window ends, Jarvis goes back to rest without a word, the conversation
-/// kept. After 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without
+/// kept; an utterance started in it, or under way when a shortcut opened
+/// it, is still heard. After 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without
 /// it, an answer opens no window and Jarvis goes back to rest: a television
 /// that talks in each window would start a turn in each, and Jarvis would
 /// answer it without end. Each wake starts the count again. In a window an
-/// answer opened, only a transcript that answers the conversation is heard
-/// ([`FollowUp`]): a video, a television or people talking among themselves
-/// are ignored, and the window keeps its end. Without an
+/// answer opened, a flow of speech longer than any reply is ignored
+/// ([`FollowUp::Flow`]), and the window keeps its end. Each decision on an
+/// utterance is logged with its marks, never its words (`journal`). Without an
 /// exchange for [`ListenTimeouts::auto_pause`], Jarvis goes back to rest
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
@@ -228,7 +233,11 @@ impl ListenController {
 
     /// The voice heard speech start (`voice.speech_start`). Inside a
     /// window, the utterance will be heard whenever its transcript comes,
-    /// and the window's end waits for it (22 s at most).
+    /// and the window's end waits for it (22 s at most). Once the window
+    /// ended while such an utterance was said, a start is the same
+    /// utterance going on after a pause (the speech detector starts again
+    /// inside one utterance of the recognizer): its transcript is still
+    /// awaited, within the same 22 s.
     /// Awake outside a window, with no turn running and Jarvis silent, the
     /// utterance awaited ended without a transcript (a cough, a breath, his
     /// echo), since utterances come one at a time: Jarvis goes back to
@@ -240,61 +249,97 @@ impl ListenController {
     /// and a request heard holds it through its turn.
     pub async fn on_speech_start(&self) {
         let _order = self.order.lock().await;
+        let state = self.state();
         let rest = {
-            let active = self.state() == ListenState::Active;
+            let now = tokio::time::Instant::now();
             let mut timers = self.timers.lock();
-            timers.utterance_in_window = active && timers.window.is_some();
-            active && timers.window.is_none() && !timers.busy()
+            let awaited = timers.transcript.is_some()
+                && timers
+                    .utterance
+                    .is_some_and(|utterance| utterance.in_window);
+            let decision = if state != ListenState::Active {
+                OnSpeech::NotListening
+            } else if timers.window.is_some() {
+                OnSpeech::InWindow
+            } else if awaited {
+                OnSpeech::GoesOn
+            } else if timers.busy() {
+                OnSpeech::OutsideBusy
+            } else {
+                OnSpeech::OutsideRest
+            };
+            if decision != OnSpeech::GoesOn {
+                timers.utterance = Some(Utterance {
+                    started: now,
+                    in_window: decision == OnSpeech::InWindow,
+                    cut_jarvis: false,
+                });
+            }
+            journal::speech(state, &Marks::of(&timers, now), decision);
+            decision == OnSpeech::OutsideRest
         };
         if rest {
-            tracing::info!("speech outside a listening window, back to rest");
-            self.apply_in_order(Request::Rest).await;
+            self.apply_in_order(Request::Rest(Rest::SpeechOutside))
+                .await;
         }
     }
 
     /// Whether the transcript that just came (`voice.final`), read as
-    /// `follow_up`, is a request: in a conversation, said inside a window,
-    /// or started in one, and in a window an answer opened, a reply to the
-    /// conversation. Consumes the utterance. A transcript not heard while
+    /// `said`, is a request: in a conversation, said inside a window, or
+    /// started in one, and in a window an answer opened, not a flow of
+    /// speech. Consumes the utterance. A transcript not heard while
     /// awake, with no window, no turn running and Jarvis silent, takes
     /// Jarvis back to rest: awake, he never drops a request while showing
     /// that he listens.
     ///
-    /// A transcript from elsewhere in the room is not counted, and the
-    /// window keeps its end; so is one with no word of a request
-    /// ([`FollowUp::Empty`]), whatever opened the window. A request heard
-    /// is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without
-    /// the wake word, the
-    /// window closes at once, so a voice that talks over the answer is not
-    /// heard either, and the answer opens none: Jarvis goes back to rest.
-    pub async fn hears_final(&self, follow_up: FollowUp) -> bool {
+    /// A flow of speech in a window an answer opened is not counted, and
+    /// the window keeps its end; so is a transcript with no word of a
+    /// request ([`FollowUp::Empty`]), whatever opened the window. A request
+    /// heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were heard
+    /// without the wake word, the window closes at once, so a voice that
+    /// talks over the answer is not heard either, and the answer opens
+    /// none: Jarvis goes back to rest.
+    pub async fn hears_final(&self, said: Said) -> bool {
         let _order = self.order.lock().await;
+        let state = self.state();
         let (heard, rest) = {
-            let active = self.state() == ListenState::Active;
+            let active = state == ListenState::Active;
             let mut timers = self.timers.lock();
-            let in_window = active && (timers.window.is_some() || timers.utterance_in_window);
-            timers.utterance_in_window = false;
+            let marks = Marks::of(&timers, tokio::time::Instant::now());
+            let utterance = timers.utterance.take();
+            let started_in_window = utterance.is_some_and(|utterance| utterance.in_window);
+            let cut_jarvis = utterance.is_some_and(|utterance| utterance.cut_jarvis);
+            // The transcript awaited past the window came.
+            timers.transcript = None;
+            let in_window = active && (timers.window.is_some() || started_in_window);
             // No word of a request is no request, whatever opened the window.
             let elsewhere = in_window
-                && (follow_up == FollowUp::Empty
-                    || (timers.opened_by == Opener::Answer && follow_up != FollowUp::Answers));
-            if elsewhere {
-                tracing::info!(?follow_up, "transcript from elsewhere in the room, ignored");
-            }
+                && (said.follow_up == FollowUp::Empty
+                    || (timers.opened_by == Opener::Answer
+                        && said.follow_up == FollowUp::Flow
+                        && !cut_jarvis));
             let heard = in_window && !elsewhere;
+            let mut decision = if heard {
+                OnTranscript::Heard
+            } else if elsewhere {
+                OnTranscript::Ignored
+            } else {
+                OnTranscript::Outside
+            };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
                 if !timers.follows_up() {
                     timers.window = None;
-                    tracing::info!("requests in a row without the wake word, window closed");
+                    decision = OnTranscript::HeardLast;
                 }
             }
+            journal::transcript(state, &marks, &said, decision);
             let rest = active && !heard && timers.window.is_none() && !timers.busy();
             (heard, rest)
         };
         if rest {
-            tracing::info!("transcript outside a listening window, back to rest");
-            self.apply_in_order(Request::Rest).await;
+            self.apply_in_order(Request::Rest(Rest::TranscriptOutside))
+                .await;
         }
         heard
     }
@@ -382,25 +427,7 @@ impl ListenController {
             }
         };
         if rest {
-            self.apply_in_order(Request::Rest).await;
-        }
-    }
-
-    /// Closes the listening window (« merci », « c'est bon »): Jarvis goes
-    /// back to rest, the conversation kept, and the next request needs
-    /// « Jarvis ». A turn still running or an answer being spoken keeps him
-    /// awake until its end, which opens a window again.
-    pub async fn close_window(&self) {
-        let _order = self.order.lock().await;
-        let rest = {
-            let mut timers = self.timers.lock();
-            timers.window = None;
-            timers.transcript = None;
-            timers.utterance_in_window = false;
-            !timers.busy()
-        };
-        if rest {
-            self.apply_in_order(Request::Rest).await;
+            self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
         }
     }
 
@@ -421,7 +448,18 @@ impl ListenController {
         if after != before {
             self.voice.set_listen_state(after).await;
             *self.state.lock() = after;
-            tracing::info!(from = ?before, to = ?after, ?request, "listening state changed");
+            let (turn_running, speaking) = {
+                let timers = self.timers.lock();
+                (timers.turn_running, timers.speaking)
+            };
+            tracing::info!(
+                from = ?before,
+                to = ?after,
+                ?request,
+                turn_running,
+                speaking,
+                "listening state changed"
+            );
             self.bus.publish(None, Event::ListenState { state: after });
         } else if let Request::Wake(source) = request {
             tracing::info!(?source, "woken while listening, window opened again");
@@ -440,13 +478,9 @@ impl ListenController {
             (Request::Wake(source), _) => {
                 timers.heard_since_wake = 0;
                 timers.opened_by = Opener::Wake;
-                if source == WakeSource::WakeWord {
-                    // The utterance that called him ended with its
-                    // transcript: none of it is still to come.
-                    timers.utterance_in_window = false;
-                }
                 let idle = self.timeouts.lock().idle;
                 self.arm(&mut timers, Deadline::Window, idle);
+                Self::wake_during_speech(&mut timers, source);
                 self.arm_exchange(&mut timers);
             }
             _ => {}

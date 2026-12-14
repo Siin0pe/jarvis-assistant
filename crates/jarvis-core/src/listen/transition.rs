@@ -9,11 +9,35 @@ use jarvis_protocol::{ListenState, WakeSource};
 pub(super) enum Request {
     /// The wake word or the shortcut, as the log names it.
     Wake(WakeSource),
-    /// A window ended, or nothing addressed Jarvis for a while: back to
-    /// waiting for his name, the conversation kept.
-    Rest,
+    /// Back to waiting for his name, the conversation kept, for the
+    /// reason the log names.
+    Rest(Rest),
     Pause,
     Stop,
+}
+
+/// Why Jarvis goes back to rest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Rest {
+    /// The listening window ended.
+    WindowEnded,
+    /// The utterance awaited past the window gave no transcript in time.
+    NoTranscript,
+    /// No exchange for the automatic pause's time (EF-28).
+    NoExchange,
+    /// Speech started outside a window, nothing running.
+    SpeechOutside,
+    /// A transcript not heard as a request came with no window open,
+    /// nothing running.
+    TranscriptOutside,
+    /// The user closed the window (« merci », « c'est bon »).
+    WindowClosed,
+    /// The requests without « Jarvis » reached their bound: the answer
+    /// opens no window.
+    NoFollowUp,
+    /// A request was handled with no window, no turn and no speech left to
+    /// hold the listening.
+    NothingHolds,
 }
 
 /// The state after `request` in `state`: the whole state machine.
@@ -25,9 +49,9 @@ pub(super) fn next(state: ListenState, request: Request) -> ListenState {
     match (state, request) {
         (_, Request::Wake(_)) => ListenState::Active,
         (ListenState::Idle, Request::Pause)
-        | (ListenState::Idle | ListenState::Active, Request::Rest)
+        | (ListenState::Idle | ListenState::Active, Request::Rest(_))
         | (_, Request::Stop) => ListenState::Idle,
-        (ListenState::Paused, Request::Rest)
+        (ListenState::Paused, Request::Rest(_))
         | (ListenState::Active | ListenState::Paused, Request::Pause) => ListenState::Paused,
     }
 }
@@ -39,20 +63,21 @@ mod tests {
     use ListenState::{Active, Idle, Paused};
 
     const WAKE: Request = Request::Wake(WakeSource::WakeWord);
+    const REST: Request = Request::Rest(Rest::WindowEnded);
 
     #[test]
     fn every_transition() {
         for (state, request, after) in [
             (Idle, WAKE, Active),
-            (Idle, Request::Rest, Idle),
+            (Idle, REST, Idle),
             (Idle, Request::Pause, Idle),
             (Idle, Request::Stop, Idle),
             (Active, WAKE, Active),
-            (Active, Request::Rest, Idle),
+            (Active, REST, Idle),
             (Active, Request::Pause, Paused),
             (Active, Request::Stop, Idle),
             (Paused, WAKE, Active),
-            (Paused, Request::Rest, Paused),
+            (Paused, REST, Paused),
             (Paused, Request::Pause, Paused),
             (Paused, Request::Stop, Idle),
         ] {

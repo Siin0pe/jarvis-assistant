@@ -1,5 +1,6 @@
 //! The follow-up rule on transcripts written as Nemotron writes them: a
-//! video, a television and people in the room, against replies to Jarvis.
+//! video, a television and people in the room, against replies to Jarvis,
+//! each with the cue the journal logs.
 
 use proptest::prelude::*;
 
@@ -16,7 +17,7 @@ const WEATHER_EN: Exchange<'static> = Exchange {
 };
 
 #[test]
-fn a_video_talking_to_its_audience_is_unrelated() {
+fn a_video_talking_to_its_audience_has_no_cue() {
     for said in [
         "Bonjour à tous et bienvenue dans cette nouvelle vidéo sur la cuisine japonaise.",
         "Aujourd'hui on va voir ensemble comment préparer des sushis maison facilement.",
@@ -26,7 +27,7 @@ fn a_video_talking_to_its_audience_is_unrelated() {
     ] {
         assert_eq!(
             FollowUp::read(said, Some(WEATHER)),
-            FollowUp::Unrelated,
+            FollowUp::Answers(Cue::None),
             "{said}"
         );
     }
@@ -36,7 +37,7 @@ fn a_video_talking_to_its_audience_is_unrelated() {
     ] {
         assert_eq!(
             FollowUp::read(said, Some(WEATHER_EN)),
-            FollowUp::Unrelated,
+            FollowUp::Answers(Cue::None),
             "{said}"
         );
     }
@@ -51,7 +52,10 @@ fn a_flow_of_speech_is_no_reply_whatever_it_says() {
     assert_eq!(FollowUp::read(said, Some(WEATHER)), FollowUp::Flow);
     assert_eq!(FollowUp::read(said, None), FollowUp::Flow);
     let reply: String = "a".repeat(FLOW_CHARS);
-    assert_eq!(FollowUp::read(&reply, Some(WEATHER)), FollowUp::Answers);
+    assert!(matches!(
+        FollowUp::read(&reply, Some(WEATHER)),
+        FollowUp::Answers(_)
+    ));
 }
 
 #[test]
@@ -65,7 +69,7 @@ fn a_short_reply_answers() {
     ] {
         assert_eq!(
             FollowUp::read(said, Some(WEATHER)),
-            FollowUp::Answers,
+            FollowUp::Answers(Cue::Short),
             "{said}"
         );
     }
@@ -83,7 +87,7 @@ fn a_reply_that_speaks_to_jarvis_answers() {
     ] {
         assert_eq!(
             FollowUp::read(said, Some(WEATHER)),
-            FollowUp::Answers,
+            FollowUp::Answers(Cue::SpeaksToJarvis),
             "{said}"
         );
     }
@@ -94,7 +98,7 @@ fn a_reply_that_speaks_to_jarvis_answers() {
     ] {
         assert_eq!(
             FollowUp::read(said, Some(WEATHER_EN)),
-            FollowUp::Answers,
+            FollowUp::Answers(Cue::SpeaksToJarvis),
             "{said}"
         );
     }
@@ -104,29 +108,29 @@ fn a_reply_that_speaks_to_jarvis_answers() {
 fn a_reply_that_takes_up_the_exchange_answers() {
     assert_eq!(
         FollowUp::read("Et à Paris, il fera combien de degrés ?", Some(WEATHER)),
-        FollowUp::Answers
+        FollowUp::Answers(Cue::TakesUp)
     );
     assert_eq!(
         FollowUp::read(
             "Il pleuvra aussi à Lyon le lendemain ou pas de pluie ?",
             Some(WEATHER)
         ),
-        FollowUp::Answers
+        FollowUp::Answers(Cue::TakesUp)
     );
     assert_eq!(
         FollowUp::read(
             "Will it be colder tomorrow evening than today?",
             Some(WEATHER_EN)
         ),
-        FollowUp::Answers
+        FollowUp::Answers(Cue::TakesUp)
     );
 }
 
 #[test]
-fn a_question_on_another_subject_needs_the_name() {
+fn a_question_on_another_subject_answers_with_no_cue() {
     assert_eq!(
         FollowUp::read("C'est quoi la capitale de l'Australie ?", Some(WEATHER)),
-        FollowUp::Unrelated
+        FollowUp::Answers(Cue::None)
     );
 }
 
@@ -141,7 +145,7 @@ fn only_common_words_shared_take_nothing_up() {
             "Voilà comment faire la différence entre les deux équipes.",
             Some(exchange)
         ),
-        FollowUp::Unrelated
+        FollowUp::Answers(Cue::None)
     );
 }
 
@@ -152,7 +156,7 @@ fn without_an_exchange_a_reply_answers() {
             "Bonjour à tous et bienvenue dans cette nouvelle vidéo sur la cuisine japonaise.",
             None
         ),
-        FollowUp::Answers
+        FollowUp::Answers(Cue::NoExchange)
     );
 }
 
@@ -165,7 +169,7 @@ proptest! {
         others in proptest::collection::vec("[a-zéèàç]{1,12}", 0..REPLY_WORDS),
     ) {
         let said = std::iter::once(word).chain(others).collect::<Vec<_>>().join(" ");
-        prop_assert_eq!(FollowUp::read(&said, Some(WEATHER)), FollowUp::Answers);
+        prop_assert_eq!(FollowUp::read(&said, Some(WEATHER)), FollowUp::Answers(Cue::Short));
     }
 
     /// Sounds alone are never a request.
@@ -210,6 +214,13 @@ fn a_transcript_with_no_word_of_a_request_is_empty_in_any_window() {
 }
 
 #[test]
+fn a_transcript_is_read_with_its_length() {
+    let said = Said::read("Et à Paris, il fera combien de degrés ?", Some(WEATHER));
+    assert_eq!(said.follow_up, FollowUp::Answers(Cue::TakesUp));
+    assert_eq!((said.words, said.chars), (8, 39));
+}
+
+#[test]
 fn a_short_word_that_answers_is_never_empty() {
     // « ok » may answer a question of Jarvis; a word with a sound is a word.
     for said in [
@@ -224,6 +235,10 @@ fn a_short_word_that_answers_is_never_empty() {
             FollowUp::Empty,
             "{said}"
         );
-        assert_eq!(FollowUp::read(said, None), FollowUp::Answers, "{said}");
+        assert_eq!(
+            FollowUp::read(said, None),
+            FollowUp::Answers(Cue::NoExchange),
+            "{said}"
+        );
     }
 }

@@ -8,11 +8,15 @@
 //! recording ──► OfflineListening: SpeechDetector ──► Hearing ──► voice.speech_start, voice.wake, voice.final
 //! ```
 //!
-//! No echo canceller and no voice: nothing is said, so nothing is echo.
+//! No echo canceller: a caller that plays Jarvis's voice over a recording
+//! gives the audio the canceller cleaned, and tells when the voice sounds
+//! and what it says ([`speaks`](OfflineListening::speaks),
+//! [`silent`](OfflineListening::silent)), so the echo filter and the
+//! barge-in judge as on the listening thread.
 
 use std::time::Instant;
 
-use jarvis_protocol::{Lang, VoiceEvent};
+use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
 use super::config::detector_settings;
 use super::hearing::{Hearing, Read};
@@ -39,6 +43,9 @@ pub struct OfflineListening {
     detector: SpeechDetector<Box<dyn Vad>>,
     hearing: Hearing,
     found: Vec<SpeechEvent>,
+    /// How the last block was heard: a gate that opens during an utterance
+    /// starts it for the core.
+    listen: Option<Listen>,
 }
 
 impl std::fmt::Debug for OfflineListening {
@@ -70,14 +77,29 @@ impl OfflineListening {
             detector,
             hearing,
             found: Vec::new(),
+            listen: None,
         })
+    }
+
+    /// Jarvis's voice says `text` in `lang` for `turn`, sounding from
+    /// `now`: the voice's `tts.started` and the sentence the echo filter is
+    /// told.
+    pub fn speaks(&mut self, turn: &TurnId, text: &str, lang: Lang, now: Instant) {
+        self.hearing.said(turn, text, lang, now);
+        self.hearing.sounds(turn.clone(), now);
+    }
+
+    /// Jarvis's voice for `turn` stopped at `now`: its `tts.ended`.
+    pub fn silent(&mut self, turn: &TurnId, now: Instant) {
+        self.hearing.silent(turn, now);
     }
 
     /// Reads one block of 16 kHz samples, as the thread reads one frame
     /// ([`FRAME_SAMPLES`](crate::FRAME_SAMPLES)) of the microphone, at
     /// `at_ms` since the Unix epoch and `now`: appends the events the
     /// thread would send to `out`. `voice.speech_start` is sent while
-    /// requests are heard, as the thread sends it.
+    /// requests are heard, as the thread sends it, and when they start to
+    /// be heard during an utterance.
     pub fn read(
         &mut self,
         samples: &[f32],
@@ -86,9 +108,14 @@ impl OfflineListening {
         listen: Listen,
         out: &mut Vec<VoiceEvent>,
     ) {
+        let requests = listen == Listen::Requests;
+        let before = self.listen.replace(listen);
+        let opened = requests && before != Some(Listen::Requests);
+        if opened && self.detector.is_speaking() {
+            out.push(VoiceEvent::SpeechStart);
+        }
         self.found.clear();
         self.detector.push(samples, &mut self.found);
-        let requests = listen == Listen::Requests;
         if requests
             && self
                 .found
@@ -133,6 +160,12 @@ mod tests {
     /// The events of `text` said once, 1 s loud then 3 s of silence, read
     /// a frame at a time.
     fn events(text: &str, listen: Listen) -> Vec<VoiceEvent> {
+        events_opened(text, |_| listen)
+    }
+
+    /// The events of `text` said once, 1 s loud then 3 s of silence, each
+    /// frame heard as `listen` says.
+    fn events_opened(text: &str, listen: impl Fn(u64) -> Listen) -> Vec<VoiceEvent> {
         let stt = ScriptedStt::new(
             vec![ScriptedUtterance {
                 text: text.to_owned(),
@@ -155,7 +188,7 @@ mod tests {
                 samples,
                 1_000 + frame * 32,
                 start + elapsed,
-                listen,
+                listen(frame),
                 &mut out,
             );
         }
@@ -198,5 +231,26 @@ mod tests {
         let events = events("Jarvis, mets de la musique", Listen::Requests);
         assert!(events.contains(&VoiceEvent::Wake));
         assert_eq!(finals(&events), ["Jarvis, mets de la musique"]);
+    }
+
+    #[test]
+    fn requests_heard_from_the_middle_of_an_utterance_start_it_then() {
+        // At rest for the first half of the speech, then the shortcut.
+        let events = events_opened("il fait beau", |frame| {
+            if frame < 15 {
+                Listen::Names
+            } else {
+                Listen::Requests
+            }
+        });
+        assert_eq!(events.first(), Some(&VoiceEvent::SpeechStart));
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == VoiceEvent::SpeechStart)
+                .count(),
+            1
+        );
+        assert_eq!(finals(&events), ["il fait beau"]);
     }
 }
