@@ -48,6 +48,8 @@ pub enum DirectCommand {
     /// « oui, relance-le »: turn on again the plugin whose notice asks for
     /// it.
     Relaunch,
+    /// « es-tu là ? », « tu es là ? »: say that Jarvis is there.
+    Presence,
 }
 
 /// Each command's phrases, French then English. Both languages are checked
@@ -155,6 +157,10 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "yes restart it",
             "restart it",
         ],
+    ),
+    (
+        DirectCommand::Presence,
+        &["es-tu là", "tu es là", "are you there"],
     ),
 ];
 

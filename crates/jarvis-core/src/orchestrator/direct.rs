@@ -8,7 +8,7 @@
 //! shorter version of it; « nouvelle conversation » closes the session and
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
 //! « oui, relance-le » turns on again the plugin given up after
-//! its crashes; « oui » and « non » answer the card the running
+//! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -131,6 +131,14 @@ impl Orchestrator {
                 if !self.relaunch(lang).await {
                     return Handled::ByTheModel(None);
                 }
+            }
+            DirectCommand::Presence => {
+                // The answer is an exchange: a follow-up window opens. Not
+                // over a running turn, whose own end opens it.
+                if self.running_turn().await.is_none() {
+                    self.listen.answered().await;
+                }
+                self.confirm(Confirmation::Here, lang);
             }
         }
         Handled::Here
@@ -283,6 +291,7 @@ fn card_decision(command: DirectCommand) -> Option<UserDecision> {
         | DirectCommand::NewConversation
         | DirectCommand::MuteVoice
         | DirectCommand::UnmuteVoice
-        | DirectCommand::Relaunch => None,
+        | DirectCommand::Relaunch
+        | DirectCommand::Presence => None,
     }
 }
