@@ -254,7 +254,7 @@ impl VoiceServiceClient {
 fn measure(parts: &dyn VoiceParts, state: &mut State, levels: &Levels) {
     let wanted =
         levels.is_reported() && state.listening.is_none() && state.mode != VoiceMode::Muted;
-    let Some(audio) = parts.microphones().filter(|_| wanted) else {
+    let Some(audio) = wanted.then(|| parts.microphones()).flatten() else {
         state.probe = None;
         return;
     };

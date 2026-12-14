@@ -92,12 +92,8 @@ impl VoiceParts for FakeParts {
         Ok(voices())
     }
 
-    /// The microphone, plugged unless the parts start without one.
+    /// The microphone, as plugged as the test left it.
     fn microphones(&self) -> Option<Arc<dyn AudioBackend>> {
-        self.microphone.plugged.store(
-            !matches!(self.listening, Start::NoMicrophone),
-            Ordering::SeqCst,
-        );
         Some(Arc::clone(&self.microphone) as Arc<dyn AudioBackend>)
     }
 

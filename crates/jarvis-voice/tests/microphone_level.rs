@@ -48,9 +48,11 @@ async fn level_rises(
     .is_ok()
 }
 
-/// No listening model is installed: the listening part cannot open.
+/// A microphone plugged, and no listening model installed: the listening
+/// part cannot open.
 fn without_listening_models() -> FakeParts {
     let parts = FakeParts::new(Start::Works, Start::Works);
+    parts.microphone.plugged.store(true, Ordering::SeqCst);
     parts.models_missing.store(true, Ordering::SeqCst);
     parts
 }
