@@ -112,6 +112,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: Some(PermissionReason::DeleteFile),
             confirm_when: None,
             read_only: false,
+            changes_nothing: false,
             shallow: false,
             summary: Some(Localized {
                 en: "Delete {/path}".to_owned(),
@@ -127,6 +128,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: None,
             confirm_when: None,
             read_only: true,
+            changes_nothing: false,
             shallow: false,
             summary: Some(Localized {
                 en: "Read {/path}".to_owned(),

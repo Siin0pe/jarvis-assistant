@@ -244,6 +244,7 @@ mod tests {
                 confirm: None,
                 confirm_when: None,
                 read_only: false,
+                changes_nothing: false,
                 shallow: false,
                 summary: None,
                 paths: vec!["/path".to_owned()],

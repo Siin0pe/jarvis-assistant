@@ -9,8 +9,6 @@ import { UNREACHABLE } from "./shared";
 export type ToolLevel = "always" | "ask" | "never";
 /** What a tool does, read from its manifest. */
 export type ToolRisk = "read" | "change" | "delete";
-/** Which functions the list shows. */
-export type PluginFilter = "all" | "on" | "off";
 
 /** « A », « A et B », « A, B et C ». */
 function names(list: readonly string[]): string {
@@ -29,23 +27,22 @@ export const pluginTexts = {
   functions: {
     /** The full screen's chips' landmark. */
     label: "Fonctions",
+    /** Under the page's title. */
+    lead: "Ce que Jarvis sait faire. Active une fonction, puis choisis pour chaque outil s'il agit seul ou te demande d'abord.",
     count: (on: number, total: number) => `${on} activée${on > 1 ? "s" : ""} sur ${total}`,
-    filterLabel: "Filtre",
-    filters: { all: "Toutes", on: "Activées", off: "Désactivées" } satisfies Record<PluginFilter, string>,
     loading: "Lecture des fonctions…",
     loadFailed: "Jarvis n'a pas pu lire les fonctions.",
     retry: "Réessayer",
     /** The core lists no plugin and cannot switch one. */
     missing: "Les fonctions ne sont pas disponibles.",
     none: "Aucune fonction n'est installée.",
-    /** The filter leaves none. */
-    noneShown: "Aucune fonction.",
     tools: (n: number) => (n === 1 ? "1 outil" : `${n} outils`),
-    on: "Activée",
-    off: "Désactivée",
-    starting: "Démarrage…",
-    restarting: "Redémarrage…",
-    failed: "Coupée après trois plantages.",
+    /** A function's state, after « N outils · » and « Version … · ». */
+    on: "activée",
+    off: "désactivée",
+    starting: "démarrage…",
+    restarting: "redémarrage…",
+    failed: "coupée après trois plantages",
     version: (version: string) => `Version ${version}`,
     /** The switch, read by a screen reader. */
     enable: (name: string) => `Activer ${name}`,
@@ -58,8 +55,8 @@ export const pluginTexts = {
     cancel: "Annuler",
     access: {
       title: "Accès",
-      yes: "Oui",
-      no: "Non",
+      yes: "oui",
+      no: "non",
       rights: {
         files: "Fichiers",
         network: "Réseau",
@@ -75,11 +72,15 @@ export const pluginTexts = {
     },
     tabs: {
       label: "Sujet",
-      tools: (n: number) => `Outils (${n})`,
+      tools: "Outils",
       settings: "Réglages",
     },
-    table: { tool: "Outil", permission: "Autorisation" },
-    risks: { read: "Lecture", change: "Modifie", delete: "Supprime" } satisfies Record<ToolRisk, string>,
+    /** Under a tool's name: what it does to the user's data. */
+    risks: {
+      read: "Lit seulement",
+      change: "Modifie tes données",
+      delete: "Supprime tes données",
+    } satisfies Record<ToolRisk, string>,
     levels: { always: "Toujours", ask: "Demander", never: "Jamais" } satisfies Record<ToolLevel, string>,
     allAsk: "Tout demander",
     noTools: "Aucun outil.",

@@ -8,7 +8,6 @@ import type { PluginMeta } from "../protocol/PluginMeta";
 import type { PluginPermission } from "../protocol/PluginPermission";
 import type { PluginState } from "../protocol/PluginState";
 import { texts } from "../texts";
-import type { PluginFilter } from "../texts/plugins";
 import { ONLINE } from "./rights";
 
 /** Whether the plugin is on: running, or on its way there. */
@@ -43,21 +42,11 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
   }
 }
 
-/** The plugins `filter` keeps, in the list's order. */
-export function filtered(
-  plugins: readonly PluginInfo[],
-  filter: PluginFilter,
-  stateOf: (info: PluginInfo) => PluginState,
-): PluginInfo[] {
-  if (filter === "all") return [...plugins];
-  return plugins.filter((info) => isOn(stateOf(info)) === (filter === "on"));
-}
-
 /** One access the page shows: what it reaches, and how. */
 export interface Access {
   right: PluginPermission;
   title: string;
-  /** « Oui », « Non », or the hosts its network reaches. */
+  /** « oui », « non », or the hosts its network reaches. */
   value: string;
   granted: boolean;
   /** It leaves the computer (spec §5 principle 5): drawn amber. */

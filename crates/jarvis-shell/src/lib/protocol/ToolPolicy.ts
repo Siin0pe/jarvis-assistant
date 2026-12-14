@@ -42,6 +42,16 @@ readOnly: boolean,
  */
 shallow: boolean, 
 /**
+ * `true` when a tool that is not `read_only` changes no data all the
+ * same: a read the gate announces, such as a search that walks folders
+ * (ADR-0063). Only the HUD reads it, to say what the tool does to the
+ * data; the gate judges the tool by `read_only` and `confirm` alone
+ * (ADR-0107). Refused beside `read_only`, which says it already, and
+ * beside `confirm`: a tool that asks for confirmation is never shown
+ * as a mere read.
+ */
+changesNothing: boolean, 
+/**
  * Template of the sentence shown on the plan and the card, in each
  * language, with arguments as JSON pointers in braces, for example
  * `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what

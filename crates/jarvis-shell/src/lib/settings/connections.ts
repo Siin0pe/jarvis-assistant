@@ -65,6 +65,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     confirmWhen: null,
     readOnly: false,
     shallow: false,
+    changesNothing: false,
     summary: null,
     paths: [],
     alwaysAllowBy: null,

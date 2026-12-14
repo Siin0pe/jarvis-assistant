@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
-import { accesses, alsoOff, alsoOn, filtered, isOn, pluginRefusal, stateLine } from "./functions";
+import { accesses, alsoOff, alsoOn, isOn, pluginRefusal, stateLine } from "./functions";
 
 const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): PluginMeta => ({
   id: "jarvis.x",
@@ -19,17 +19,17 @@ const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): Plu
 describe("accesses", () => {
   it("shows files, network, notifications and clipboard, granted or not", () => {
     expect(accesses(meta([])).map((a) => [a.title, a.value])).toEqual([
-      ["Fichiers", "Non"],
-      ["Réseau", "Non"],
-      ["Notifications", "Non"],
-      ["Presse-papiers", "Non"],
+      ["Fichiers", "non"],
+      ["Réseau", "non"],
+      ["Notifications", "non"],
+      ["Presse-papiers", "non"],
     ]);
   });
 
   it("names the hosts of a plugin that connects outside, in amber", () => {
     const network = accesses(meta(["network"], ["api.search.brave.com"]))[1];
     expect(network).toMatchObject({ value: "api.search.brave.com", granted: true, outside: true });
-    expect(accesses(meta(["network"]))[1]).toMatchObject({ value: "Oui", outside: true });
+    expect(accesses(meta(["network"]))[1]).toMatchObject({ value: "oui", outside: true });
   });
 
   it("adds any other right the manifest declares, mail and agenda as leaving the computer", () => {
@@ -42,8 +42,8 @@ describe("accesses", () => {
       "Capture d'écran",
       "Messagerie",
     ]);
-    expect(listed[0]).toMatchObject({ value: "Oui", outside: false });
-    expect(listed[5]).toMatchObject({ value: "Oui", outside: true });
+    expect(listed[0]).toMatchObject({ value: "oui", outside: false });
+    expect(listed[5]).toMatchObject({ value: "oui", outside: true });
   });
 });
 
@@ -57,22 +57,13 @@ describe("plugin state", () => {
   });
 
   it("names each state, a failure as a problem", () => {
-    expect(stateLine({ status: "running" })).toEqual({ text: "Activée", problem: false });
-    expect(stateLine({ status: "disabled" })).toEqual({ text: "Désactivée", problem: false });
-    expect(stateLine({ status: "restarting", attempt: 2 })).toEqual({ text: "Redémarrage…", problem: false });
+    expect(stateLine({ status: "running" })).toEqual({ text: "activée", problem: false });
+    expect(stateLine({ status: "disabled" })).toEqual({ text: "désactivée", problem: false });
+    expect(stateLine({ status: "restarting", attempt: 2 })).toEqual({ text: "redémarrage…", problem: false });
     expect(stateLine({ status: "failed", reason: "crash" })).toEqual({
-      text: "Coupée après trois plantages.",
+      text: "coupée après trois plantages",
       problem: true,
     });
-  });
-
-  it("filters by state", () => {
-    const info = (status: PluginInfo["state"]) => ({ state: status }) as PluginInfo;
-    const plugins = [info({ status: "running" }), info({ status: "disabled" }), info({ status: "failed", reason: "x" })];
-    const stateOf = (one: PluginInfo) => one.state;
-    expect(filtered(plugins, "all", stateOf)).toHaveLength(3);
-    expect(filtered(plugins, "on", stateOf)).toEqual([plugins[0]]);
-    expect(filtered(plugins, "off", stateOf)).toEqual([plugins[1], plugins[2]]);
   });
 
   it("explains a refusal", () => {

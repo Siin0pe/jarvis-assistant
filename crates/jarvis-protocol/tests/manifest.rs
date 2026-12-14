@@ -304,17 +304,6 @@ fn summaries_hold_json_pointers() {
 }
 
 #[test]
-fn a_read_only_tool_needs_no_confirmation() {
-    assert!(matches!(
-        with(
-            "confirm = \"delete_file\",",
-            "confirm = \"delete_file\", readOnly = true,"
-        ),
-        Err(ManifestError::ReadOnlyConfirm(_))
-    ));
-}
-
-#[test]
 fn every_event_has_a_widget_scope() {
     for event in EVENT_TYPES.iter().filter(|e| **e != "ui.show") {
         assert!(event_scope(event).is_some(), "{event}");

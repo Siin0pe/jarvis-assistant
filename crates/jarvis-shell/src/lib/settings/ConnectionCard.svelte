@@ -1,6 +1,6 @@
 <script lang="ts">
-  // One connection's page in « Fonctions » (ADR-0102), the panel of a
-  // plugin's page: its mark, name, publisher, address and state; what can
+  // One connection's page in « Fonctions » (ADR-0102), laid out as a
+  // function's page: its name, publisher, address and state; what can
   // be done from that state (se connecter, réessayer, se reconnecter, se
   // déconnecter, retirer, the last after a question); then, connected, its
   // tools with their permission, as a plugin's are set (ADR-0084).
@@ -10,10 +10,8 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
-  import Corners from "../ui/Corners.svelte";
   import { connectionLine, connectionTools, isConnected, isPending } from "./connections";
-  import FunctionTile from "./FunctionTile.svelte";
-  import ToolTable from "./ToolTable.svelte";
+  import ToolList from "./ToolList.svelte";
 
   let {
     info,
@@ -74,19 +72,12 @@
 </script>
 
 <section class="card" aria-labelledby="{id}-name">
-  <Corners />
   <div class="head">
-    <FunctionTile name={connection.name} on={connected} problem={line.problem} size="large" />
-    <div class="text">
-      <h3 id="{id}-name">{connection.name}</h3>
-      {#if connection.publisher !== null}
-        <p class="description">{texts.connections.publisher(connection.publisher)}</p>
-      {/if}
-      <p class="meta">
-        <span class="tag">{texts.connections.tag}</span>
-        <span class:problem={line.problem} role="status">{line.text}</span>
-      </p>
-    </div>
+    <h3 id="{id}-name">{connection.name}</h3>
+    {#if connection.publisher !== null}
+      <p class="description">{texts.connections.publisher(connection.publisher)}</p>
+    {/if}
+    <p class="meta">{texts.connections.tag} · <span class:problem={line.problem} role="status">{line.text}</span></p>
   </div>
   <dl class="address">
     <dt>{texts.connections.address}</dt>
@@ -123,30 +114,18 @@
   {/if}
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
-  <h4 class="section-title text-section">{texts.functions.tabs.tools(tools.length)}</h4>
-  <div class="pane">
-    {#if connected}
-      <ToolTable {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
-    {:else}
-      <p class="note">{texts.connections.toolsLater}</p>
-    {/if}
-  </div>
+  <h4>{texts.functions.tabs.tools}</h4>
+  {#if connected}
+    <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
+  {:else}
+    <p class="note">{texts.connections.toolsLater}</p>
+  {/if}
 </section>
 
 <style>
-  .card {
-    position: relative;
-    background: var(--color-panel-glass);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    box-shadow: var(--shadow-glow);
-  }
-
   .head {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-24) var(--space-24) 0;
+    padding-bottom: var(--space-20);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   h3,
@@ -158,11 +137,9 @@
   }
 
   h3 {
-    font-family: var(--font-condensed);
-    font-size: var(--text-title);
+    font-size: var(--text-subtitle);
     font-weight: var(--weight-semibold);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-title);
+    line-height: var(--leading-title);
   }
 
   .description {
@@ -173,28 +150,16 @@
   }
 
   .meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-6) var(--space-14);
-    margin-top: var(--space-8);
-    font-family: var(--font-condensed);
-    font-size: var(--text-caption);
-    letter-spacing: var(--tracking-condensed);
+    margin-top: var(--space-6);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
-  }
-
-  .tag {
-    padding: 1px var(--space-6);
-    border: var(--stroke-hairline) solid var(--color-line);
-    color: var(--color-accent);
   }
 
   .address {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-12);
-    padding: var(--space-16) var(--space-24) 0;
+    padding-top: var(--space-16);
     font-size: var(--text-small);
   }
 
@@ -208,7 +173,7 @@
   }
 
   .hint {
-    padding: var(--space-10) var(--space-24) 0;
+    padding-top: var(--space-10);
     font-size: var(--text-small);
     color: var(--color-accent);
   }
@@ -217,7 +182,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-8);
-    padding: var(--space-16) var(--space-24) 0;
+    padding-top: var(--space-16);
   }
 
   .confirm {
@@ -226,10 +191,11 @@
     gap: var(--space-10) var(--space-16);
     align-items: center;
     justify-content: space-between;
-    margin: var(--space-16) var(--space-24) 0;
+    margin-top: var(--space-16);
     padding: var(--space-12) var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line);
     border-left-color: var(--color-warning);
+    border-radius: var(--radius);
     font-size: var(--text-small);
   }
 
@@ -239,7 +205,6 @@
   }
 
   .refusal {
-    padding: 0 var(--space-24);
     font-size: var(--text-small);
     color: var(--color-danger);
   }
@@ -248,19 +213,13 @@
     padding-top: var(--space-10);
   }
 
-  .section-title {
-    padding: var(--space-20) var(--space-24) 0;
-    line-height: var(--leading-title);
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-    margin-top: var(--space-20);
-  }
-
-  .pane {
-    padding: var(--space-8) var(--space-24) var(--space-24);
+  h4 {
+    margin: var(--space-28) 0 var(--space-10);
+    font-size: var(--text-section);
+    font-weight: var(--weight-semibold);
   }
 
   .note {
-    margin: var(--space-16) 0 var(--space-8);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }

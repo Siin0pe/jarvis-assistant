@@ -338,6 +338,9 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         if tool.read_only && tool.confirm.is_some() {
             return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
         }
+        if tool.changes_nothing && (tool.read_only || tool.confirm.is_some()) {
+            return Err(ManifestError::ChangesNothingBeside(tool.name.clone()));
+        }
         // Each language is a template of its own, and none is left blank.
         if let Some(summary) = &tool.summary
             && let Some(bad) = summary

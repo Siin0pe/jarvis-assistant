@@ -11,7 +11,7 @@ The permission gate judges the paths a call names ([ADR-0007](ADR-0007-permissio
 ## Decision
 
 1. **One level for read-only tools.** `files.list` lists one folder, `files.read` reads one file.
-2. **The recursive tool is not declared read-only.** `files.search` matches names only and follows no link. As a change, it is judged on a folder that holds a guarded one ([ADR-0054](ADR-0054-parents-of-guarded-folders.md)): asked for a protected folder, refused for a forbidden one or the data folder. Neither the core nor the manifest format changes.
+2. **The recursive tool is not declared read-only.** `files.search` matches names only and follows no link. As a change, it is judged on a folder that holds a guarded one ([ADR-0054](ADR-0054-parents-of-guarded-folders.md)): asked for a protected folder, refused for a forbidden one or the data folder. Not read-only, every search is announced before it runs; it says `changesNothing`, so « Fonctions » shows it as a read ([ADR-0107](ADR-0107-tool-that-changes-nothing.md)).
 3. **Every path argument is in the manifest's `paths`.** A batch rename takes one folder and bare names, so no path hides inside a list.
 4. **Nothing is overwritten but by `files.write`**, which returns the unified diff and refuses a file it could not show (not UTF-8, over the limit, read-only). A rename or a move onto an existing path fails; a move does not cross volumes.
 5. **`files.delete` always confirms** (`delete_file`) and removes one file or one empty folder, never a tree.
@@ -21,7 +21,7 @@ The permission gate judges the paths a call names ([ADR-0007](ADR-0007-permissio
 
 ## Consequences
 
-- A search is announced as a step, and asked in the `actions` mode.
+- A search is announced as a step. It is asked when the user sets the tool to « Demander » ([ADR-0084](ADR-0084-tool-permission-set-by-the-user.md)) or when its folder holds a protected one.
 - A search of the home folder is refused where it holds the data folder: the user searches a folder inside it.
 - Left open: the card does not name the protected folder a parent holds (JAR-213 point 3); `system.run`'s working folder (point 1); between the gate's check and the call, another local process could replace a parent folder by a link.
 - Left open: the HUD's popup does not read the diff yet.

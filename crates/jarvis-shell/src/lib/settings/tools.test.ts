@@ -12,6 +12,7 @@ const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] 
   confirmWhen: null,
   readOnly,
   shallow: false,
+  changesNothing: false,
   summary: null,
   paths: [],
   alwaysAllowBy: null,
@@ -36,6 +37,7 @@ const READ = policy("files.read", true);
 const WRITE = policy("files.write", false);
 const DELETE = policy("files.delete", false, "delete_file");
 const SEND = policy("mail.send", false, "send_mail");
+const SEARCH: ToolPolicy = { ...policy("files.search", false), changesNothing: true };
 
 describe("risk", () => {
   it("reads readOnly, then a deletion, else a change", () => {
@@ -43,6 +45,10 @@ describe("risk", () => {
     expect(risk(DELETE)).toBe("delete");
     expect(risk(WRITE)).toBe("change");
     expect(risk(SEND)).toBe("change");
+  });
+
+  it("reads a tool that changes nothing as a read, though the gate announces it", () => {
+    expect(risk(SEARCH)).toBe("read");
   });
 });
 

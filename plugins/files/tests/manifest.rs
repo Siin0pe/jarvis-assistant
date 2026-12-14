@@ -22,7 +22,8 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         tools,
         [
             ("files.list", true, vec!["/path"]),
-            // It goes down into folders: judged as a change (ADR-0054).
+            // It goes down into folders: announced, and judged as a change
+            // (ADR-0054, ADR-0063).
             ("files.search", false, vec!["/path"]),
             ("files.read", true, vec!["/path"]),
             ("files.write", false, vec!["/path"]),
@@ -35,6 +36,16 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
     // read as one that may walk the tree (ADR-0054).
     for tool in &engine.tools {
         assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
+    }
+    // Only the search, which the gate announces, says it changes nothing to
+    // the page (ADR-0107).
+    for tool in &engine.tools {
+        assert_eq!(
+            tool.changes_nothing,
+            tool.name == "files.search",
+            "{}",
+            tool.name
+        );
     }
     for tool in &engine.tools {
         let asked = (tool.name == "files.delete").then_some(PermissionReason::DeleteFile);

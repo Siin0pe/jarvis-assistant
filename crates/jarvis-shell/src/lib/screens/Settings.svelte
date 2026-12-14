@@ -44,7 +44,7 @@
   } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
-  const OWN_TITLES = new Set<SettingsSection>(["functions", "model", "listening", "permissions", "updates"]);
+  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "updates"]);
 </script>
 
 <Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={OWN_TITLES.has(section)}>

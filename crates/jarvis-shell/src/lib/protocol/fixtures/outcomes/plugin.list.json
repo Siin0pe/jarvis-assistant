@@ -35,6 +35,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "websearch.search",
@@ -50,6 +51,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "websearch.read",
@@ -98,11 +100,28 @@
           "hooks": [],
           "tools": [
             {
+              "name": "files.search",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "changesNothing": true,
+              "summary": null,
+              "label": {
+                "en": "files.search",
+                "fr": "Chercher des fichiers"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
               "name": "files.read",
               "confirm": null,
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "files.read",
@@ -118,6 +137,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "files.write",
@@ -133,6 +153,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "files.delete",
@@ -148,6 +169,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "system.run",
@@ -199,6 +221,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "docx.read",
@@ -214,6 +237,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "docx.edit",
@@ -265,6 +289,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "reminders.list",
@@ -280,6 +305,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "reminders.create",
@@ -295,6 +321,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "reminders.update",
@@ -310,6 +337,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "reminders.done",
