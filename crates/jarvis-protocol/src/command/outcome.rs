@@ -8,7 +8,7 @@ use ts_rs::TS;
 use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
-use crate::connection::{ConnectionInfo, ConnectionMetadata};
+use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata};
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
 use crate::memory::{MemoryCursor, MemoryItem};
@@ -134,6 +134,11 @@ pub enum CommandOutcome {
     Connections {
         /// The connections, in the order they were added.
         connections: Vec<ConnectionInfo>,
+    },
+    /// Answer to `connection.catalogue`.
+    ConnectionCatalogue {
+        /// The servers of the catalogue, in the order they are offered.
+        entries: Vec<CatalogueEntry>,
     },
     /// Answer to `connection.add`: the connection recorded.
     Connection {

@@ -108,6 +108,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0101](ADR-0101-model-pauses-and-stops-itself.md) | The model pauses (`listen.pause`) or stops (`turn.stop`) itself when the user asks it in their own words, each ending the turn as the direct command does; « tu es là ? » said alone is answered without the model | Proposed |
 | [0102](ADR-0102-connections.md) | A connection is an MCP server online over Streamable HTTP, signed in to in the browser with the MCP authorization, its tokens in the system credential store, its tools beside the plugins' under the same gate, their output untrusted | Proposed |
 | [0103](ADR-0103-connections-in-functions.md) | « Fonctions » lists the connections beside the plugins, tagged « Connexion »; a window adds one from its address, read before it is recorded, and follows its sign-in; a connection's tool asks by default (`online_service`), its default published with its state | Proposed |
+| [0104](ADR-0104-connection-catalogue.md) | The catalogue (`connection.catalogue`) offers Google Agenda, then Gmail, on Google's endpoints without elicitation (`/mcp/v1self`), each saying what it reads and changes, signed in to with a client the user creates in their own Google project; Outlook follows with Softeria's server once a connection can start a local server | Proposed |
 
 ## Template
 

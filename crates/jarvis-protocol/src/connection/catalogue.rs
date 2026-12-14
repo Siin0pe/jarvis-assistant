@@ -1,0 +1,98 @@
+//! The catalogue (ADR-0104): the MCP servers online Jarvis knows, each with
+//! its address, its publisher, how its sign-in works, and what it can read
+//! and change, for `connection.catalogue`.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::address::{ConnectionText, ConnectionUrl};
+
+/// A server of the catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CatalogueId {
+    /// Google Agenda, Google's MCP server for Google Calendar.
+    GoogleCalendar,
+    /// Gmail, Google's MCP server for Gmail.
+    Gmail,
+}
+
+/// What a server of the catalogue can read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ConnectionReading {
+    /// The events of the user's calendars.
+    Events,
+    /// The calendars the user owns or follows.
+    Calendars,
+    /// When the user is free, to suggest a time.
+    FreeTime,
+    /// The mails and their threads, attachments named.
+    Mail,
+    /// The drafts.
+    Drafts,
+    /// The labels.
+    Labels,
+    /// The mail filters.
+    Filters,
+}
+
+/// What a server of the catalogue can change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ConnectionChange {
+    /// Create an event.
+    CreateEvents,
+    /// Change an event.
+    UpdateEvents,
+    /// Answer an invitation.
+    AnswerInvitations,
+    /// Write and change drafts, never send them.
+    WriteDrafts,
+    /// Create labels and put them on mails or take them off.
+    LabelMail,
+    /// Create mail filters.
+    CreateFilters,
+    /// Mark a mail as spam, or not.
+    MarkSpam,
+    /// Put a mail in the trash, or take it out.
+    TrashMail,
+}
+
+/// How Jarvis signs in to a server of the catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CatalogueSignIn {
+    /// Jarvis registers itself with the server's authorization server: its
+    /// Client ID Metadata Document, else Dynamic Client Registration.
+    RegistersItself,
+    /// The authorization server registers no client on its own: the user
+    /// creates one in their own account with the publisher (a Google Cloud
+    /// project), and gives Jarvis its id and secret.
+    ClientOfTheUser,
+}
+
+/// One server of the catalogue, as `connection.catalogue` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct CatalogueEntry {
+    /// Which server.
+    pub id: CatalogueId,
+    /// Its name, as the user knows it (« Google Agenda »).
+    pub name: ConnectionText,
+    /// Who publishes the server (« Google »).
+    pub publisher: ConnectionText,
+    /// The address of its MCP endpoint.
+    pub url: ConnectionUrl,
+    /// What it can read.
+    pub reads: Vec<ConnectionReading>,
+    /// What it can change: each change goes through the permission gate.
+    pub changes: Vec<ConnectionChange>,
+    /// How Jarvis signs in to it.
+    pub sign_in: CatalogueSignIn,
+}

@@ -324,6 +324,15 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
             connections: Vec::new()
         }
     );
+    let catalogue = setup
+        .host
+        .try_handle(Command::ConnectionCatalogue)
+        .await
+        .unwrap();
+    assert!(matches!(
+        catalogue,
+        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 2
+    ));
     let inspected = setup
         .host
         .try_handle(Command::ConnectionInspect { url: url() })

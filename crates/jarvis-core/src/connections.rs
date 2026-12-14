@@ -2,7 +2,8 @@
 //! beside the plugins. The user adds one by its address, connects it
 //! (signing in in the browser when its server asks), disconnects it or
 //! removes it; its state is published as `connection.state` and listed by
-//! `connection.list`.
+//! `connection.list`. The servers Jarvis knows are offered by
+//! `connection.catalogue` (ADR-0104).
 //!
 //! A connected server's tools go into the engine through the
 //! [`ServerHost`] port, under the connection's owner id, and are reviewed
@@ -26,6 +27,7 @@ use uuid::Uuid;
 
 use crate::events::EventBus;
 
+mod catalogue;
 mod policy;
 mod run;
 
@@ -355,6 +357,9 @@ impl ConnectionHost {
         Ok(match command {
             Command::ConnectionList => CommandOutcome::Connections {
                 connections: self.list(),
+            },
+            Command::ConnectionCatalogue => CommandOutcome::ConnectionCatalogue {
+                entries: catalogue::entries(),
             },
             Command::ConnectionInspect { url } => answer(self.inspect(&url).await),
             Command::ConnectionAdd {

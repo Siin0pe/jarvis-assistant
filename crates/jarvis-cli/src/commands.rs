@@ -43,6 +43,7 @@ where
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
         | CommandOutcome::Connections { .. }
+        | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
         | CommandOutcome::PluginSettings { .. }
@@ -97,6 +98,7 @@ where
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
         | CommandOutcome::Connections { .. }
+        | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
         | CommandOutcome::PluginSettings { .. }
@@ -187,6 +189,7 @@ where
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
         | CommandOutcome::Connections { .. }
+        | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
         | CommandOutcome::PluginSettings { .. }

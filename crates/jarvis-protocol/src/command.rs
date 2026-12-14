@@ -385,6 +385,10 @@ pub enum Command {
     /// where it stands.
     #[serde(rename = "connection.list")]
     ConnectionList,
+    /// List the catalogue (ADR-0104): the servers online Jarvis knows,
+    /// each with what it can read and change and how its sign-in works.
+    #[serde(rename = "connection.catalogue")]
+    ConnectionCatalogue,
     /// Read what a server publishes about its sign-in, before adding it:
     /// its authorization server, its scopes, how Jarvis would register.
     /// Signs in to nothing and records nothing.

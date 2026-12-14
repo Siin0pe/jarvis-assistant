@@ -1,0 +1,129 @@
+//! The catalogue (ADR-0104): the MCP servers online Jarvis knows, offered
+//! in this order: Google Agenda, then Gmail.
+//!
+//! Each address is the publisher's endpoint for a client without MCP form
+//! elicitation (Google's `/mcp/v1self`): Jarvis answers no elicitation, and
+//! that endpoint leaves out the tools that ask for one on every call (a
+//! mail sent, an event deleted). What an entry reads and changes is the
+//! tools that endpoint lists, as its publisher documents them.
+
+use jarvis_protocol::{
+    CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
+    ConnectionText, ConnectionUrl,
+};
+
+/// A server of the catalogue, as written here.
+struct Known {
+    id: CatalogueId,
+    name: &'static str,
+    publisher: &'static str,
+    url: &'static str,
+    reads: &'static [ConnectionReading],
+    changes: &'static [ConnectionChange],
+    sign_in: CatalogueSignIn,
+}
+
+/// The servers, in the order they are offered.
+const KNOWN: [Known; 2] = [
+    // https://developers.google.com/workspace/guides/mcp-server-tools:
+    // get_event, list_calendars, list_events, search_events, suggest_time;
+    // create_event, update_event, respond_to_event.
+    Known {
+        id: CatalogueId::GoogleCalendar,
+        name: "Google Agenda",
+        publisher: "Google",
+        url: "https://calendarmcp.googleapis.com/mcp/v1self",
+        reads: &[
+            ConnectionReading::Events,
+            ConnectionReading::Calendars,
+            ConnectionReading::FreeTime,
+        ],
+        changes: &[
+            ConnectionChange::CreateEvents,
+            ConnectionChange::UpdateEvents,
+            ConnectionChange::AnswerInvitations,
+        ],
+        sign_in: CatalogueSignIn::ClientOfTheUser,
+    },
+    // The same page: get_message, get_thread, search_threads, get_draft,
+    // list_drafts, list_labels, list_filters; create_draft, update_draft,
+    // the label tools, create_filter, the spam tools, the trash tools.
+    Known {
+        id: CatalogueId::Gmail,
+        name: "Gmail",
+        publisher: "Google",
+        url: "https://gmailmcp.googleapis.com/mcp/v1self",
+        reads: &[
+            ConnectionReading::Mail,
+            ConnectionReading::Drafts,
+            ConnectionReading::Labels,
+            ConnectionReading::Filters,
+        ],
+        changes: &[
+            ConnectionChange::WriteDrafts,
+            ConnectionChange::LabelMail,
+            ConnectionChange::CreateFilters,
+            ConnectionChange::MarkSpam,
+            ConnectionChange::TrashMail,
+        ],
+        sign_in: CatalogueSignIn::ClientOfTheUser,
+    },
+];
+
+/// The catalogue, in the order it is offered (`connection.catalogue`).
+pub(crate) fn entries() -> Vec<CatalogueEntry> {
+    KNOWN.iter().filter_map(entry).collect()
+}
+
+/// `known` as the protocol carries it; `None`, logged, for a name or an
+/// address the protocol refuses (a test reads every entry).
+fn entry(known: &Known) -> Option<CatalogueEntry> {
+    let read = || -> Result<CatalogueEntry, jarvis_protocol::ConnectionInputError> {
+        Ok(CatalogueEntry {
+            id: known.id,
+            name: ConnectionText::new(known.name)?,
+            publisher: ConnectionText::new(known.publisher)?,
+            url: ConnectionUrl::parse(known.url)?,
+            reads: known.reads.to_vec(),
+            changes: known.changes.to_vec(),
+            sign_in: known.sign_in,
+        })
+    };
+    read()
+        .inspect_err(|err| {
+            tracing::error!(
+                server = known.name,
+                error = %err,
+                "a server of the catalogue is unreadable"
+            );
+        })
+        .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_known_server_is_offered_agenda_first() {
+        let ids: Vec<CatalogueId> = entries().iter().map(|entry| entry.id).collect();
+        assert_eq!(ids, [CatalogueId::GoogleCalendar, CatalogueId::Gmail]);
+    }
+
+    #[test]
+    fn a_google_server_is_reached_without_elicitation_with_the_users_client() {
+        for entry in entries() {
+            assert_eq!(entry.publisher.as_str(), "Google");
+            assert!(entry.url.as_str().ends_with("/mcp/v1self"), "{}", entry.url);
+            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfTheUser);
+        }
+    }
+
+    #[test]
+    fn every_entry_says_what_it_reads_and_changes() {
+        for entry in entries() {
+            assert!(!entry.reads.is_empty(), "{}", entry.name);
+            assert!(!entry.changes.is_empty(), "{}", entry.name);
+        }
+    }
+}
