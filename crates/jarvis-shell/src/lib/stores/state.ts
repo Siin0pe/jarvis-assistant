@@ -3,6 +3,8 @@
 // store: the types and the state before any event; `apply.ts` changes it.
 
 import type { Answer } from "./answer";
+import type { ConnectionId } from "../protocol/ConnectionId";
+import type { ConnectionState } from "../protocol/ConnectionState";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
 import type { HudView } from "../protocol/HudView";
@@ -206,6 +208,11 @@ export interface HudState {
   voice: VoiceHealth | null;
   /** Plugin states, by id. */
   plugins: Record<PluginId, PluginState>;
+  /**
+   * Connection states, by id, from `connection.state`; `null` once
+   * `connection.removed` said it is gone.
+   */
+  connections: Record<ConnectionId, ConnectionState | null>;
   /** Model profile in use. */
   profile: ModelProfileId | null;
   /** Theme in use: a plugin's colors or Jarvis's, dark or light. */
@@ -255,6 +262,7 @@ export function initialState(): HudState {
     model: null,
     voice: null,
     plugins: {},
+    connections: {},
     profile: null,
     theme: null,
     settings: null,

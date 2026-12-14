@@ -8,9 +8,14 @@
   // revision (ADR-0084): only the user changes it, here (JAR-192). The
   // core turns on what a plugin needs with it, and off what needs a plugin
   // turned off (ADR-0095): the page says the first, and asks first for the
-  // second.
+  // second. The connections of `connection.list` follow the plugins
+  // (ADR-0102), each with its state from the store; « Ajouter une
+  // connexion » opens the window that adds one.
   import type { Send } from "../bridge/send";
+  import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { ConnectionId } from "../protocol/ConnectionId";
+  import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -20,6 +25,9 @@
   import { texts } from "../texts";
   import type { PluginFilter, ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
+  import ConnectionCard from "./ConnectionCard.svelte";
+  import ConnectionDialog from "./ConnectionDialog.svelte";
+  import { connectionRefusal, current, isConnected } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
   import { alsoOff, alsoOn, filtered, isOn, pluginRefusal } from "./functions";
@@ -45,7 +53,16 @@
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
   let filter = $state<PluginFilter>("all");
-  let chosen = $state<PluginId | null>(null);
+  let chosen = $state<PluginId | ConnectionId | null>(null);
+  /** The connections `connection.list` gave, and those added since. */
+  let listedConnections = $state<ConnectionInfo[]>([]);
+  /** Connection commands not yet answered, and the last refusal of each. */
+  let connectionSending = $state<Record<ConnectionId, boolean>>({});
+  let connectionRefusals = $state<Record<ConnectionId, string>>({});
+  /** The connection whose removal waits for the user. */
+  let removing = $state<ConnectionId | null>(null);
+  /** The window that adds a connection is open. */
+  let adding = $state(false);
   /** Switches moved and not yet answered. */
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
@@ -58,8 +75,15 @@
 
   const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
   const shown = $derived(filtered(plugins, filter, stateOf));
+  const connections = $derived(current(listedConnections, hud.connections));
+  const shownConnections = $derived(
+    filter === "all" ? connections : connections.filter((info) => isConnected(info.state) === (filter === "on")),
+  );
+  const selectedConnection = $derived(connections.find((info) => info.connection.id === chosen) ?? null);
   const selected = $derived(
-    plugins.find((info) => info.manifest.plugin.id === chosen) ?? shown[0] ?? plugins[0] ?? null,
+    selectedConnection !== null
+      ? null
+      : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? shown[0] ?? plugins[0] ?? null),
   );
 
   /** The plugin's state: the last `plugin.state`, or the list's. */
@@ -85,6 +109,60 @@
     } catch {
       listed = { kind: "failed" };
     }
+  }
+
+  /** Reads the connections; none when the core has no connection service. */
+  async function loadConnections(): Promise<void> {
+    try {
+      const outcome = await send({ type: "connection.list" });
+      if (outcome.status === "connections") listedConnections = outcome.connections;
+    } catch {
+      listedConnections = [];
+    }
+  }
+
+  /** Sends a command about one connection, and keeps why it was refused. */
+  async function onConnection(
+    connectionId: ConnectionId,
+    command: Extract<Command, { type: "connection.connect" | "connection.disconnect" | "connection.remove" }>,
+  ): Promise<boolean> {
+    connectionSending[connectionId] = true;
+    delete connectionRefusals[connectionId];
+    let outcome: CommandOutcome | null;
+    try {
+      outcome = await send(command);
+    } catch {
+      outcome = null;
+    } finally {
+      delete connectionSending[connectionId];
+    }
+    if (outcome === null) connectionRefusals[connectionId] = texts.connections.refused.unreachable;
+    else if (outcome.status === "rejected") connectionRefusals[connectionId] = connectionRefusal(outcome.error);
+    else return true;
+    return false;
+  }
+
+  const connect = (connectionId: ConnectionId) => onConnection(connectionId, { type: "connection.connect", connectionId });
+  const disconnect = (connectionId: ConnectionId) =>
+    onConnection(connectionId, { type: "connection.disconnect", connectionId });
+
+  /** Signs out, then in again: a new sign-in page, possibly another account. */
+  async function reconnect(connectionId: ConnectionId): Promise<void> {
+    if (await disconnect(connectionId)) await connect(connectionId);
+  }
+
+  async function remove(connectionId: ConnectionId): Promise<void> {
+    removing = null;
+    if (await onConnection(connectionId, { type: "connection.remove", connectionId })) {
+      listedConnections = listedConnections.filter((info) => info.connection.id !== connectionId);
+      if (chosen === connectionId) chosen = null;
+    }
+  }
+
+  /** A connection the window recorded: listed, and its page shown. */
+  function added(info: ConnectionInfo): void {
+    listedConnections = [...listedConnections.filter((one) => one.connection.id !== info.connection.id), info];
+    chosen = info.connection.id;
   }
 
   /** Reads the permissions; `false` when they could not be read. */
@@ -154,13 +232,15 @@
     }
   }
 
-  function choose(id: PluginId): void {
+  function choose(id: PluginId | ConnectionId): void {
     chosen = id;
     confirming = null;
+    removing = null;
     notice = null;
   }
 
   void load();
+  void loadConnections();
   void loadPermissions();
 </script>
 
@@ -171,21 +251,47 @@
 {:else if listed.kind === "failed"}
   <p class="note problem" role="alert">{texts.functions.loadFailed}</p>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
-{:else if plugins.length === 0}
+{:else if plugins.length === 0 && connections.length === 0}
   <p class="note">{texts.functions.none}</p>
+  <Button onclick={() => (adding = true)}>{texts.connections.add}</Button>
 {:else}
   <div class="manager">
     <FunctionList
       {plugins}
       {shown}
       {filter}
-      selected={selected?.manifest.plugin.id ?? null}
+      selected={selectedConnection?.connection.id ?? selected?.manifest.plugin.id ?? null}
+      {connections}
+      {shownConnections}
       {stateOf}
       {onOf}
       onfilter={(next) => (filter = next)}
       onchoose={choose}
+      onchooseconnection={choose}
+      onadd={() => (adding = true)}
     />
-    {#if selected !== null}
+    {#if selectedConnection !== null}
+      {@const connectionId = selectedConnection.connection.id}
+      <ConnectionCard
+        info={selectedConnection}
+        sending={connectionSending[connectionId] !== undefined}
+        refusal={connectionRefusals[connectionId] ?? null}
+        confirmingRemove={removing === connectionId}
+        settings={permissions.kind === "ready" ? permissions.settings : null}
+        permissionsFailed={permissions.kind === "failed"}
+        {busy}
+        {notice}
+        onconnect={() => void connect(connectionId)}
+        onreconnect={() => void reconnect(connectionId)}
+        ondisconnect={() => void disconnect(connectionId)}
+        onremove={() => (removing = connectionId)}
+        onconfirmremove={() => void remove(connectionId)}
+        oncancelremove={() => (removing = null)}
+        onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
+        onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
+        onretry={() => void loadPermissions()}
+      />
+    {:else if selected !== null}
       {@const id = selected.manifest.plugin.id}
       <FunctionCard
         info={selected}
@@ -209,6 +315,9 @@
       />
     {/if}
   </div>
+{/if}
+{#if adding}
+  <ConnectionDialog connections={hud.connections} {send} onadded={added} onclose={() => (adding = false)} />
 {/if}
 
 <style>

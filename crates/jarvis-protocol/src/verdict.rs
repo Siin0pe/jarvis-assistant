@@ -51,6 +51,9 @@ pub enum PermissionReason {
     /// user left off, turned on with `plugins.enable` (ADR-0099): asked
     /// each time, whatever the tool's permission.
     SensitiveSetting,
+    /// A tool of a connection (ADR-0102): it acts on an account online, and
+    /// what its server says it does is not trusted.
+    OnlineService,
 }
 
 impl PermissionReason {
@@ -77,6 +80,7 @@ mod tests {
             PermissionReason::SystemCommand,
             PermissionReason::Invite,
             PermissionReason::EditDocument,
+            PermissionReason::OnlineService,
         ] {
             assert!(!reason.this_time_only(), "{reason:?}");
         }

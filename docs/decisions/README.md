@@ -107,6 +107,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0100](ADR-0100-recognition-model-choice-and-second-pass.md) | The recognition model is a setting: light (Nemotron's stream alone), medium or heavy (Nemotron's stream, then Canary 180M Flash or Parakeet TDT 0.6B v3 transcribes each ended request again); the chosen model downloads on demand and applies without a restart | Proposed |
 | [0101](ADR-0101-model-pauses-and-stops-itself.md) | The model pauses (`listen.pause`) or stops (`turn.stop`) itself when the user asks it in their own words, each ending the turn as the direct command does; « tu es là ? » said alone is answered without the model | Proposed |
 | [0102](ADR-0102-connections.md) | A connection is an MCP server online over Streamable HTTP, signed in to in the browser with the MCP authorization, its tokens in the system credential store, its tools beside the plugins' under the same gate, their output untrusted | Proposed |
+| [0103](ADR-0103-connections-in-functions.md) | « Fonctions » lists the connections beside the plugins, tagged « Connexion »; a window adds one from its address, read before it is recorded, and follows its sign-in; a connection's tool asks by default (`online_service`), its default published with its state | Proposed |
 
 ## Template
 
