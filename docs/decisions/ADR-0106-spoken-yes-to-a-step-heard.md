@@ -23,7 +23,8 @@ The risk ADR-0030 addresses is indirect prompt injection: a text read from outsi
    - Jarvis said that sentence aloud: the turn's relay records each plan whose announcement the voice took (`Shared::announced`), and the orchestrator gives these plans to the card with the « oui » (`Cards::decide_open`). With the voice off, a « stop » that cut it, or a voice that refused it, the card is answered on screen.
 3. **A spoken « non » is always taken.**
 4. **The HUD's voice hint reads `spokenYes`**: « oui ou non » when the card takes both by voice, « non » otherwise.
-5. Everything else in ADR-0030 holds: the card names the untrusted sources, offers no « always », and the warning is computed by the core.
+5. **The card names each source by its tool's label**, in the turn's language, as « Fonctions » does: the gate writes `ToolPlan::untrusted_sources` from the manifests' labels (« Cette étape suit « Lire le texte sélectionné » »), and a tool no manifest labels keeps its name. The user reads what was read, never a tool's code.
+6. Everything else in ADR-0030 holds: the card names the untrusted sources, offers no « always », and the warning is computed by the core.
 
 ## Consequences
 

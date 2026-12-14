@@ -69,7 +69,14 @@ impl PlanGate for PermissionGate {
             id: PlanId::new(Uuid::now_v7().to_string()),
             announcement: announcement(facts, &planned, &said),
             calls: planned,
-            untrusted_sources: facts.untrusted_sources.to_vec(),
+            untrusted_sources: {
+                let state = self.inner.state.load();
+                facts
+                    .untrusted_sources
+                    .iter()
+                    .map(|tool| state.named(tool, facts.lang))
+                    .collect()
+            },
         };
         let bus = &self.inner.bus;
         bus.publish(

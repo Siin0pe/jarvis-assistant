@@ -51,6 +51,23 @@ impl State {
         let policy = self.policy(call)?;
         policy.slow.as_ref().map(|slow| slow.get(lang).to_owned())
     }
+
+    /// The tool `name` as the card names it in `lang`: its label, as the
+    /// user reads it in « Fonctions »; its name for a tool no manifest
+    /// labels.
+    pub(super) fn named(&self, name: &str, lang: Lang) -> String {
+        self.policies
+            .values()
+            .find(|policy| policy.name == name)
+            .and_then(|policy| policy.label.as_ref())
+            .map_or_else(
+                || name.to_owned(),
+                |label| match lang {
+                    Lang::Fr => label.fr.clone(),
+                    Lang::En => label.en.clone(),
+                },
+            )
+    }
 }
 
 /// The folder lists of the settings, canonical and folded: built when the

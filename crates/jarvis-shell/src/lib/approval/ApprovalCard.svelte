@@ -8,7 +8,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, enterRuns, keyAnswer, question, voiceHint } from "./card";
+  import { askedCalls, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -96,7 +96,7 @@
     {#if sources.length > 0}
       <p class="untrusted" role="note">
         <span aria-hidden="true">⚠</span>
-        {texts.approval.untrusted(sources.join(", "))}
+        {texts.approval.untrusted(quoted(sources))}
       </p>
     {/if}
   </div>

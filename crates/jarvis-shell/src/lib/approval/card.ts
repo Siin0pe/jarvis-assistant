@@ -12,6 +12,11 @@ export function askedCalls(request: PermissionRequest): PlannedCall[] {
   return request.plan.calls.filter((call) => call.needsValidation);
 }
 
+/** The sources of text from outside, each by its label in quotes: « Lire un mail », « Lire un fichier ». */
+export function quoted(sources: string[]): string {
+  return sources.map((source) => `« ${source} »`).join(", ");
+}
+
 /** The question for one call: its summary as the tool writes it. */
 export function question(call: PlannedCall): string {
   return `${call.call.summary ?? call.summary} ?`;

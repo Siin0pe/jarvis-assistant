@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
-import { askedCalls, enterRuns, keyAnswer, progress, question, voiceHint } from "./card";
+import { askedCalls, enterRuns, keyAnswer, progress, question, quoted, voiceHint } from "./card";
 
 async function cardOf(fixture: string): Promise<PermissionRequest> {
   const events = (await loadFixture(fixture)) ?? [];
@@ -46,6 +46,11 @@ describe("the card's rules", () => {
     // A step after text from outside that the core takes a spoken « oui » for.
     const local = { ...(await cardOf("permission_untrusted")), spokenYes: true };
     expect(voiceHint(local, true)).toBe("both");
+  });
+
+  it("names each source of text from outside by its label, in quotes", () => {
+    expect(quoted(["Lire un mail"])).toBe("« Lire un mail »");
+    expect(quoted(["Lire un mail", "Lire le texte sélectionné"])).toBe("« Lire un mail », « Lire le texte sélectionné »");
   });
 
   it("eases from 0 to 1 over its duration, and holds outside it", () => {

@@ -33,8 +33,9 @@ calls: Array<PlannedCall>,
 announcement: string, 
 /**
  * The tools whose results, text from outside (`untrustedOutput`), the
- * model read earlier in this turn, in the order first read. Not empty:
- * the step may come from that text rather than from the user, and the
- * card says so (ADR-0030).
+ * model read earlier in this turn, in the order first read, each by its
+ * label in the turn's language (« Lire le texte sélectionné »), by its
+ * name for a tool no manifest labels. Not empty: the step may come from
+ * that text rather than from the user, and the card says so (ADR-0030).
  */
 untrustedSources: Array<string>, };

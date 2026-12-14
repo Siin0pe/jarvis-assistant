@@ -91,7 +91,7 @@
         ],
         "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
         "untrustedSources": [
-          "mail.read"
+          "Lire un mail"
         ]
       }
     }
@@ -129,7 +129,7 @@
           ],
           "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
           "untrustedSources": [
-            "mail.read"
+            "Lire un mail"
           ]
         },
         "always": "never",

@@ -75,7 +75,7 @@ async fn non_runs_nothing() {
 }
 
 #[tokio::test]
-async fn oui_to_a_card_naming_untrusted_sources_is_taken_once_its_step_was_heard() {
+async fn oui_to_a_card_naming_untrusted_sources_is_taken_once_its_step_is_heard() {
     // The model reads a file (text from outside), then asks to delete
     // another: a step that stays on the computer, said in one sentence.
     let mut s = setup(
@@ -94,7 +94,7 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_once_its_step_was_heard
         async move { run(&engine, request).await }
     });
     let plan = next_card(&mut s.events).await;
-    assert_eq!(plan.untrusted_sources, ["files.read"]);
+    assert_eq!(plan.untrusted_sources, ["Lire un fichier"]);
     // Jarvis said the step aloud: the « oui » answers what the user heard.
     assert_eq!(
         s.gate
@@ -126,7 +126,7 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_on_screen_when_not_hear
         async move { run(&engine, request).await }
     });
     let plan = next_card(&mut s.events).await;
-    assert_eq!(plan.untrusted_sources, ["files.read"]);
+    assert_eq!(plan.untrusted_sources, ["Lire un fichier"]);
     assert_eq!(
         s.gate.decide_open(&turn_id, UserDecision::AllowOnce, &[]),
         SpokenAnswer::OnScreenOnly

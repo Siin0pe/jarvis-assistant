@@ -135,7 +135,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// A reply to Paul asked after reading a mail: the card names `mail.read`,
+/// A reply to Paul asked after reading a mail: the card names the reading,
 /// text from outside the step may come from (ADR-0030), and offers no
 /// « always », though a mail's recipient could be kept; the user answers
 /// « Non ».
@@ -168,7 +168,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             always: AlwaysOffer::Tool,
         }],
         announcement: "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?".into(),
-        untrusted_sources: vec!["mail.read".into()],
+        untrusted_sources: vec!["Lire un mail".into()],
     };
     let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-7"))
