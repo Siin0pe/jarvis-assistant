@@ -412,7 +412,7 @@ async fn execute(
         // `ui.show` only checks the view here: the orchestrator opens it.
         if call.tool == UI_SHOW {
             return Ok(match ui_show::view(call) {
-                Ok(_) => text_result(&call.id, "shown".to_owned()),
+                Ok(view) => text_result(&call.id, ui_show::result(&view)),
                 Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
             });
         }

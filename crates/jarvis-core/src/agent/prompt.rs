@@ -63,6 +63,8 @@ pub(crate) fn system_prompt(
          Never announce what you are about to do (\"je vais regarder…\", \"let me check\"): \
          use the tools, then answer. Write nothing between two tool calls, and never answer \
          before their results.\n\
+         When the request asks for several things (\"ouvre … et dis-moi …\"), do every one \
+         of them, in order, before you answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
          Never write a tool's name or a call in your answer: call the tool.\n\
