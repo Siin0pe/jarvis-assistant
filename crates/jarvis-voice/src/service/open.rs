@@ -67,9 +67,9 @@ pub(super) fn open(
     levels: &Levels,
     events: mpsc::UnboundedSender<VoiceEvent>,
 ) -> VoiceHealth {
-    let (wanted, voices) = {
+    let (wanted, voices, recognition) = {
         let state = state.lock();
-        (state.wanted(), state.voices.clone())
+        (state.wanted(), state.voices.clone(), state.recognition)
     };
     // One clock for the listening thread and its command wake.
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
@@ -126,7 +126,7 @@ pub(super) fn open(
             }
         });
     }
-    let listening = match parts.listening() {
+    let listening = match parts.listening(recognition) {
         Ok(listening) => Listening::start(
             listening,
             Start {
@@ -172,25 +172,31 @@ pub(super) fn open(
         .unwrap_or(VoiceHealth::Ready)
 }
 
-/// The listening models are installed: opens the listening thread when it
-/// did not start, or gives the running one the recognizer it lacks.
-/// Returns the health to send, `None` when there is nothing to report: the
-/// start has not run yet (it loads them itself), the thread was already
-/// whole, or it reports its recognizer's health itself. Blocking.
+/// The listening models are installed, or another recognition model was
+/// chosen: opens the listening thread when it did not start, or gives the
+/// running one the recognizer of the model chosen, which it loads when it
+/// lacks one or holds another model's. Returns the health to send, `None`
+/// when there is nothing to report: the start has not run yet (it loads
+/// them itself), the thread was already whole, or it reports its
+/// recognizer's health itself. Blocking.
 pub(super) fn hear_again(
     parts: &dyn VoiceParts,
     state: &Mutex<State>,
     levels: &Levels,
     events: mpsc::UnboundedSender<VoiceEvent>,
 ) -> Option<VoiceHealth> {
-    let (started, running) = {
+    let (started, running, recognition) = {
         let state = state.lock();
-        (state.speech.is_some(), state.listening.is_some())
+        (
+            state.speech.is_some(),
+            state.listening.is_some(),
+            state.recognition,
+        )
     };
     if !started {
         return None;
     }
-    let listening = match parts.listening() {
+    let listening = match parts.listening(recognition) {
         Ok(listening) => listening,
         Err(error) => {
             tracing::warn!(%error, "listening still cannot start");
@@ -198,11 +204,13 @@ pub(super) fn hear_again(
         }
     };
     if running {
-        // A thread without a recognizer loads it; one that has it ignores it.
+        // A thread without a recognizer, or with another model's, loads
+        // it; one that has this model's ignores it.
         if let Some(load) = listening.recognizer {
-            state
-                .lock()
-                .send(Command::Recognizer(Recognizer::new(load)));
+            state.lock().send(Command::Recognizer(Recognizer::new(
+                load,
+                listening.recognition,
+            )));
         }
         return None;
     }

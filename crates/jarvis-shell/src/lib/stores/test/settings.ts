@@ -16,6 +16,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     voices: {},
     voiceOutput: true,
     echoCancellation: true,
+    recognitionModel: "light",
     thinking: false,
     memory: true,
     quietHours: null,

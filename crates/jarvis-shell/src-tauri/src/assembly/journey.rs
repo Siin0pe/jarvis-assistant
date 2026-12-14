@@ -1,7 +1,9 @@
 //! The first-launch journey and the language model's installation, wired
 //! together (ADR-0072): the journey decides when the language model
 //! may download, the installer lists what the journey and the active profile
-//! want, and the profiles adopt a model that is not installed yet.
+//! want, and the profiles adopt a model that is not installed yet. The
+//! voice hears of the listening models installed after it started, the
+//! recognition model chosen among them (ADR-0100).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -9,11 +11,14 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use jarvis_core::{
     EventBus, JourneyHost, JourneySelection, LanguageGate, ModelInstaller, ModelReady, Onboarding,
-    OnboardingHost, ProfileManager, Profiles, SelectedModels,
+    OnboardingHost, ProfileManager, Profiles, RecognitionChoice, SelectedModels,
 };
 use jarvis_model::{LaunchSpec, ProfileError};
 use jarvis_protocol::{ModelStore, OnboardingProgress, SettingsStore};
 use jarvis_storage::ConfigStore;
+use jarvis_voice::VoiceServiceClient;
+
+use super::listening::VoiceListening;
 
 /// The journey, the installer and the host that links them.
 pub(super) struct Journey {
@@ -25,7 +30,9 @@ pub(super) struct Journey {
 impl Journey {
     /// Wires the journey (as `config.toml` left it, `stored`, proposing
     /// among the catalogue's tiers and listing its models)
-    /// to the profiles and the installer over `models`.
+    /// to the profiles and the installer over `models`, which lists the
+    /// recognition model `recognition` chooses beside the light one and
+    /// tells `voice` when the listening models are installed.
     #[expect(
         clippy::too_many_arguments,
         reason = "the journey's parts, taken from `assemble`"
@@ -39,6 +46,8 @@ impl Journey {
         program: &Path,
         models_dir: &Path,
         manifest: &jarvis_models::Manifest,
+        recognition: Arc<RecognitionChoice>,
+        voice: &Arc<VoiceServiceClient>,
     ) -> Self {
         let catalogue = jarvis_models::catalogue::models(manifest);
         // A notice names a profile of the catalogue by its model (ADR-0087).
@@ -68,10 +77,13 @@ impl Journey {
         ));
         let installer = Arc::new(ModelInstaller::new(
             bus.clone(),
-            Arc::new(SelectedModels::new(models, selection)),
+            Arc::new(SelectedModels::new(models, selection).with_recognition(recognition)),
         ));
         // The language model installed: its profile starts the server.
         installer.on_ready(Arc::clone(profiles) as Arc<dyn ModelReady>);
+        // The listening models installed after the voice started: the voice
+        // opens its listening then, or loads the recognition model chosen.
+        installer.on_listening_ready(Arc::new(VoiceListening(Arc::clone(voice))));
         let host = Arc::new(JourneyHost::new(
             Arc::clone(profiles),
             Arc::clone(&installer),

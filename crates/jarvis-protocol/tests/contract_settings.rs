@@ -1,7 +1,9 @@
 //! Wire contract of the settings and the shortcuts (CDC §6.7). Events are in
 //! `contract.rs`, commands in `contract_commands.rs`.
 
-use jarvis_protocol::{CoreSettings, ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
+use jarvis_protocol::{
+    CoreSettings, RecognitionModel, ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts,
+};
 use serde_json::json;
 
 #[test]
@@ -39,6 +41,20 @@ fn core_settings_cancel_echo_by_default() {
     assert_eq!(value["echoCancellation"], true);
     let mut value = value;
     value.as_object_mut().unwrap().remove("echoCancellation");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn core_settings_recognize_with_the_light_model_by_default() {
+    // The light model is installed with the listening models; the others
+    // are downloaded when chosen.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["recognitionModel"], "light");
+    let mut value = value;
+    value["recognitionModel"] = json!("heavy");
+    let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(settings.recognition_model, RecognitionModel::Heavy);
+    value["recognitionModel"] = json!("huge");
     assert!(serde_json::from_value::<CoreSettings>(value).is_err());
 }
 

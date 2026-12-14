@@ -24,7 +24,9 @@
 //! reaches the speech detector. For the same reason the user's words often
 //! come in an utterance that began on his echo: the words already judged
 //! his are left out, and only the words heard after them are judged, cut
-//! him, and make the request or the call.
+//! him, and make the request or the call. With the medium and heavy
+//! recognition models, a second pass transcribes a request's audio again
+//! once it has ended ([`whole`], ADR-0100).
 
 use std::time::{Duration, Instant};
 
@@ -38,6 +40,7 @@ use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
 use over_voice::{AfterEcho, after_echo};
+use whole::Whole;
 
 /// One block the listening thread read.
 #[derive(Debug, Clone, Copy)]
@@ -95,6 +98,8 @@ pub(super) struct Hearing {
     short_answers: Option<JarvisVoice>,
     /// The audio read back from the history at a speech start.
     audio: Vec<f32>,
+    /// The utterance's audio, for the second pass.
+    whole: Whole,
 }
 
 impl std::fmt::Debug for Hearing {
@@ -142,6 +147,7 @@ impl Hearing {
             speech_start: None,
             short_answers: None,
             audio: Vec::new(),
+            whole: Whole::new(),
         })
     }
 
@@ -207,6 +213,7 @@ impl Hearing {
         let end = history.received();
         let replay;
         let block = if self.feeding {
+            self.whole.push(read.samples);
             Block {
                 samples: read.samples,
                 speech: read.speech,
@@ -228,6 +235,8 @@ impl Hearing {
                 return;
             }
             self.endpointer.reset();
+            self.whole.clear();
+            self.whole.push(&self.audio);
             self.feeding = true;
             self.quiet = 0;
             self.judged_at = None;
@@ -247,6 +256,7 @@ impl Hearing {
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(&event, read, out);
+                self.whole.clear();
                 self.judged_at = None;
                 self.barged = false;
                 self.echo_words = 0;
@@ -269,31 +279,6 @@ impl Hearing {
             if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
                 self.drop_utterance();
             }
-        }
-    }
-
-    /// Where the recognizer is first fed from, and the speech events to give
-    /// it with that audio: `block` is what the detector found in the block
-    /// just read. `None` when there is nothing to read.
-    fn replay(&self, block: &[SpeechEvent], speaking: bool) -> Option<(u64, Vec<SpeechEvent>)> {
-        let first_start = || {
-            let at = block
-                .iter()
-                .position(|event| matches!(event, SpeechEvent::Start { .. }))?;
-            Some(block[at..].to_vec())
-        };
-        // The gate opened in the middle of speech (the push-to-talk key
-        // pressed while the user already spoke), or Jarvis started speaking
-        // over the user.
-        let going_on = || {
-            self.speech_start
-                .filter(|_| speaking)
-                .map(|start| vec![start])
-        };
-        let events = first_start().or_else(going_on)?;
-        match events.first() {
-            Some(&SpeechEvent::Start { from, .. }) => Some((from, events)),
-            _ => None,
         }
     }
 
@@ -424,8 +409,10 @@ impl Hearing {
                     if read.names && matches!(Addressing::read(said), Addressing::Call { .. }) {
                         out.push(VoiceEvent::Wake);
                     }
+                    let again =
+                        (self.whole).again(&mut self.endpointer, said, *lang, self.echo_words);
                     out.push(VoiceEvent::Final {
-                        text: said.to_owned(),
+                        text: again.unwrap_or_else(|| said.to_owned()),
                         lang: *lang,
                         speech_end_ms: *speech_end_ms,
                     });
@@ -448,7 +435,7 @@ impl Hearing {
                 out.push(VoiceEvent::Wake);
                 if !request.is_empty() {
                     out.push(VoiceEvent::Final {
-                        text: request,
+                        text: (self.whole).request(&mut self.endpointer, text, lang, request),
                         lang,
                         speech_end_ms,
                     });
@@ -487,5 +474,7 @@ fn quiet_limit(settings: &EndpointSettings) -> Duration {
 }
 
 mod over_voice;
+mod replay;
 #[cfg(test)]
 mod tests;
+mod whole;

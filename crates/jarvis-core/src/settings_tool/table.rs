@@ -157,6 +157,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "echo cancellation",
     ),
     direct(
+        "recognitionModel",
+        Target::Core("/recognitionModel"),
+        "\"light\", \"medium\" or \"heavy\"",
+        "modèle de reconnaissance",
+        "recognition model",
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,

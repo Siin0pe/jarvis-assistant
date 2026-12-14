@@ -34,6 +34,7 @@ mod permissions;
 mod plugins;
 mod plugins_tool;
 mod profiles;
+mod recognition;
 mod selected_models;
 mod sentence;
 mod sessions;
@@ -70,7 +71,8 @@ pub use plugins::{
 };
 pub use plugins_tool::PluginLink;
 pub use profiles::{AwaitingInstall, ProfileError, ProfileManager};
-pub use selected_models::{LanguageSelection, SelectedModels};
+pub use recognition::RecognitionChoice;
+pub use selected_models::{LanguageSelection, RecognitionSelection, SelectedModels};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};

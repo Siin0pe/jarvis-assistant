@@ -59,6 +59,46 @@ pub enum Lang {
     En,
 }
 
+/// The speech recognition model the user chooses (« Modèle de
+/// reconnaissance », ADR-0100). Nemotron 3.5 ASR Streaming always follows
+/// the microphone: it ends each utterance, hears « Jarvis » and lets the
+/// user cut Jarvis. The medium and heavy models add a second pass: once a
+/// request has ended, an offline model transcribes its audio again, more
+/// accurately, and its text is the request. The light model is installed
+/// with the listening models and transcribes alone while another one
+/// downloads; the others are downloaded when chosen.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RecognitionModel {
+    /// Nemotron alone: no download of its own, the least memory.
+    #[default]
+    Light,
+    /// Canary 180M Flash for the second pass, told the user's language.
+    Medium,
+    /// Parakeet TDT 0.6B v3 for the second pass: the most accurate, and
+    /// the most memory.
+    Heavy,
+}
+
+impl RecognitionModel {
+    /// The three, from the lightest.
+    pub const ALL: [Self; 3] = [Self::Light, Self::Medium, Self::Heavy];
+
+    /// The `models.lock` id of the model it adds: Nemotron for the light
+    /// one, the second pass's model for the others.
+    #[must_use]
+    pub const fn model_id(self) -> &'static str {
+        match self {
+            Self::Light => "nemotron-3.5-asr-streaming-1120ms-int8",
+            Self::Medium => "canary-180m-flash-int8",
+            Self::Heavy => "parakeet-tdt-0.6b-v3-int8",
+        }
+    }
+}
+
 /// A voice of speech synthesis Jarvis knows (`voice.list`): a
 /// model of `models.lock` with a `[models.voice]` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

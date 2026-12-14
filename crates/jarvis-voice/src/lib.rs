@@ -118,9 +118,10 @@ pub use service::{
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
-    BEAM_PATHS, BLANK_PENALTY, Block, EndpointSettings, Endpointer, NAME_BOOST_SCORE, STT_MODEL_ID,
-    ShortStep, ShortTake, StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles,
-    TransducerSettings,
+    BEAM_PATHS, BLANK_PENALTY, Block, EndpointSettings, Endpointer, NAME_BOOST_SCORE,
+    Retranscriber, SECOND_PASS_THREADS, STT_MODEL_ID, SecondPass, ShortStep, ShortTake,
+    StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
+    TwoPass,
 };
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};

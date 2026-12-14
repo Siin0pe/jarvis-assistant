@@ -1,7 +1,9 @@
 //! A model store that lists the language models the selection wants only
 //! (ADR-0071): the catalogue holds one model per GPU
 //! memory size, tens of gigabytes each, and the first start installs the
-//! one the active profile names, once the journey lets it.
+//! one the active profile names, once the journey lets it. Of the speech
+//! recognition models, it lists the light one and the one chosen in the
+//! settings (ADR-0100).
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -9,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     InstallOutcome, InstallProgress, ModelPart, ModelProfile, ModelStore, ModelStoreError,
-    NeededModel,
+    NeededModel, RecognitionModel,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -32,21 +34,60 @@ impl LanguageSelection for ModelProfile {
     }
 }
 
+/// Which speech recognition model the settings in force choose. Read at each
+/// listing, so a change of the setting changes what is installed.
+pub trait RecognitionSelection: Send + Sync {
+    /// The model chosen.
+    fn recognition(&self) -> RecognitionModel;
+}
+
+/// A fixed choice.
+impl RecognitionSelection for RecognitionModel {
+    fn recognition(&self) -> RecognitionModel {
+        *self
+    }
+}
+
 /// `inner`, with the language models and vision projectors it lists cut
-/// down to the ones `selection` wants. Voices and the listening models pass
-/// untouched.
+/// down to the ones `selection` wants, and the speech recognition models
+/// to the light one and the one `recognition` chooses. Voices and the other
+/// listening models pass untouched.
 pub struct SelectedModels {
     inner: Arc<dyn ModelStore>,
     selection: Arc<dyn LanguageSelection>,
+    recognition: Arc<dyn RecognitionSelection>,
 }
 
 impl SelectedModels {
-    /// `inner` limited to what `selection` wants. A profile with no id
-    /// wants none: it reads a file put by hand.
+    /// `inner` limited to what `selection` wants, with the light
+    /// recognition model only. A profile with no id wants none: it reads a
+    /// file put by hand.
     #[must_use]
     pub fn new(inner: Arc<dyn ModelStore>, selection: Arc<dyn LanguageSelection>) -> Self {
-        Self { inner, selection }
+        Self {
+            inner,
+            selection,
+            recognition: Arc::new(RecognitionModel::Light),
+        }
     }
+
+    /// The same, with the recognition model `recognition` chooses listed
+    /// beside the light one.
+    #[must_use]
+    pub fn with_recognition(mut self, recognition: Arc<dyn RecognitionSelection>) -> Self {
+        self.recognition = recognition;
+        self
+    }
+}
+
+/// Whether `model_id` is a speech recognition model other than the light
+/// one and `chosen`'s: a download nobody asked for.
+fn unchosen_recognizer(model_id: &str, chosen: RecognitionModel) -> bool {
+    let kept = [RecognitionModel::Light.model_id(), chosen.model_id()];
+    RecognitionModel::ALL
+        .iter()
+        .any(|model| model.model_id() == model_id)
+        && !kept.contains(&model_id)
 }
 
 impl std::fmt::Debug for SelectedModels {
@@ -61,10 +102,12 @@ impl std::fmt::Debug for SelectedModels {
 impl ModelStore for SelectedModels {
     async fn needed(&self) -> Result<Vec<NeededModel>, ModelStoreError> {
         let wanted = self.selection.wanted();
+        let chosen = self.recognition.recognition();
         let mut needed = self.inner.needed().await?;
-        needed.retain(|model| {
-            !matches!(model.part, ModelPart::Language | ModelPart::Vision)
-                || wanted.contains(&model.model_id)
+        needed.retain(|model| match model.part {
+            ModelPart::Language | ModelPart::Vision => wanted.contains(&model.model_id),
+            ModelPart::Listening => !unchosen_recognizer(&model.model_id, chosen),
+            ModelPart::Voice => true,
         });
         Ok(needed)
     }

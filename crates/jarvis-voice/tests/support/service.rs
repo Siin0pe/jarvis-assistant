@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use jarvis_protocol::{AudioDevice, Lang, TurnId, VoiceEvent, VoiceHealth, VoiceInfo};
+use jarvis_protocol::{
+    AudioDevice, Lang, RecognitionModel, TurnId, VoiceEvent, VoiceHealth, VoiceInfo,
+};
 use jarvis_voice::{
     AudioBackend, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice, ListeningParts,
     OutputError, SampleSink, ShortStep, Speech, SpeechParts, StreamFormat, SttEngine, SttError,
@@ -90,7 +92,8 @@ impl VoiceParts for FakeParts {
         Ok(voices())
     }
 
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+    /// Every recognition model counts as installed.
+    fn listening(&self, recognition: RecognitionModel) -> Result<ListeningParts, VoiceStartError> {
         if matches!(self.listening, Start::Fails) || self.models_missing.load(Ordering::SeqCst) {
             return Err(VoiceStartError::Manifest("the fake detector".to_owned()));
         }
@@ -121,6 +124,7 @@ impl VoiceParts for FakeParts {
                 }
                 Ok(Box::new(recognizer) as Box<dyn SttEngine>)
             })),
+            recognition,
         })
     }
 }

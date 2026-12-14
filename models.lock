@@ -14,7 +14,9 @@
 # `listening`, `voice`, `language` or `vision`. A model with no `app` is
 # for the benches only, and a voice always has `app = "voice"`: the settings
 # list only voices Jarvis installs itself. A language model and its
-# vision projector are installed for the selected profile only (JAR-253).
+# vision projector are installed for the selected profile only (JAR-253);
+# the second pass of the medium or heavy recognition model, when chosen in
+# the settings only (ADR-0100).
 
 version = 1
 
@@ -118,9 +120,10 @@ sha256 = "37fb3f2a7bcb85e5fff3f1f66be04e6fbb05077a22f56d177fe85704e945fb31"
 
 [[models]]
 id = "parakeet-tdt-0.6b-v3-int8"
-description = "Parakeet TDT 0.6B v3 int8, offline, run on a sliding window (sherpa-onnx)"
+description = "Parakeet TDT 0.6B v3 int8, offline: the heavy recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+app = "listening"
 
 [[models.files]]
 name = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
@@ -131,9 +134,10 @@ unpack = "tar_bz2"
 
 [[models]]
 id = "canary-180m-flash-int8"
-description = "Canary 180M Flash int8 (en, es, de, fr), offline, run on a sliding window (sherpa-onnx)"
+description = "Canary 180M Flash int8 (en, es, de, fr), offline: the medium recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/canary-180m-flash"
+app = "listening"
 
 [[models.files]]
 name = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"

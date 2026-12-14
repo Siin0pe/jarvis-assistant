@@ -77,6 +77,14 @@ pub trait SttEngine {
 
     /// Drops the short take under way, if any, without decoding the rest.
     fn cancel_short(&mut self);
+
+    /// Transcribes `audio`, a whole utterance that has ended, again with a
+    /// second, more accurate model, in `lang` (ADR-0100). `None` when the
+    /// engine has no second pass, or the second pass heard no word: the
+    /// stream's text stands.
+    fn retranscribe(&mut self, _audio: &[f32], _lang: Lang) -> Option<String> {
+        None
+    }
 }
 
 /// Where the transcription of a short take stands, after one
@@ -119,6 +127,10 @@ impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
 
     fn cancel_short(&mut self) {
         (**self).cancel_short();
+    }
+
+    fn retranscribe(&mut self, audio: &[f32], lang: Lang) -> Option<String> {
+        (**self).retranscribe(audio, lang)
     }
 }
 

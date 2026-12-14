@@ -25,6 +25,7 @@ const SETTINGS: CoreSettings = {
   voices: {},
   voiceOutput: true,
   echoCancellation: true,
+  recognitionModel: "light",
   thinking: false,
   quietHours: null,
   autoUpdateCheck: true,

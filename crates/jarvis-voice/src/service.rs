@@ -38,8 +38,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, Lang, ListenState, TurnId, VoiceError, VoiceEvent, VoiceHealth,
-    VoiceInfo, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, Lang, ListenState, RecognitionModel, TurnId, VoiceError, VoiceEvent,
+    VoiceHealth, VoiceInfo, VoiceLevels, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
@@ -99,6 +99,9 @@ struct State {
     wake_word: bool,
     /// The language of the settings.
     lang: Lang,
+    /// `CoreSettings::recognition_model`: the model the recognizer reads
+    /// once it is installed.
+    recognition: RecognitionModel,
     /// A `configure` came: its values win over the start's settings.
     configured: bool,
     /// What the loudspeaker plays, kept for the echo canceller of a
@@ -132,6 +135,7 @@ impl VoiceServiceClient {
                 echo_cancellation: true,
                 wake_word: true,
                 lang: Lang::Fr,
+                recognition: RecognitionModel::Light,
                 configured: false,
                 reference: None,
             })),
@@ -154,6 +158,7 @@ impl VoiceServiceClient {
                 state.device.clone_from(&settings.input_device);
                 state.voices.clone_from(&settings.voices);
                 state.echo_cancellation = settings.echo_cancellation;
+                state.recognition = settings.recognition_model;
             }
         }
         let parts = Arc::clone(&self.parts);
@@ -181,9 +186,10 @@ impl VoiceServiceClient {
     }
 
     /// The listening models were installed after the start (a first
-    /// launch): opens the listening thread that could not start
-    /// without them, or gives the running one the recognizer it lacks, so
-    /// Jarvis hears his name without a restart. Returns at once; the
+    /// launch, or a recognition model chosen in the settings): opens the
+    /// listening thread that could not start without them, or gives the
+    /// running one the recognizer of the model chosen, so Jarvis hears his
+    /// name, and with the model chosen, without a restart. Returns at once; the
     /// opening runs on a blocking thread after the start, and sends
     /// `voice.health` when it changes. Call it inside the async runtime.
     pub fn listening_installed(&self) {
@@ -308,14 +314,17 @@ impl VoiceLink for VoiceServiceClient {
         self.to_listening(Command::PushToTalk(pressed));
     }
 
-    /// Applies the voices, the microphone and the echo canceller of
-    /// `settings`. A voice that loads is warmed up first, on a blocking
-    /// thread.
+    /// Applies the voices, the microphone, the echo canceller and the
+    /// recognition model of `settings`. A voice that loads is warmed up
+    /// first, on a blocking thread. A recognition model already installed
+    /// loads on the listening thread at once; one still downloading loads
+    /// when the installer reports it ready
+    /// ([`listening_installed`](Self::listening_installed)).
     ///
     /// During the start, the values are kept and applied once the parts
     /// are open.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
-        let switch = {
+        let (switch, recognition) = {
             let mut state = self.state.lock();
             if state.device != settings.input_device {
                 state.device.clone_from(&settings.input_device);
@@ -333,10 +342,15 @@ impl VoiceLink for VoiceServiceClient {
                 state.lang = settings.language;
                 state.send(Command::Language(settings.language));
             }
+            let recognition = state.recognition != settings.recognition_model;
+            state.recognition = settings.recognition_model;
             state.voices.clone_from(&settings.voices);
             state.configured = true;
-            state.switch.clone()
+            (state.switch.clone(), recognition)
         };
+        if recognition {
+            self.listening_installed();
+        }
         let Some(switch) = switch else {
             return Ok(());
         };

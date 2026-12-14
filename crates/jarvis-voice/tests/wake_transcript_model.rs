@@ -79,8 +79,11 @@ impl VoiceParts for ListenOnly {
         Err(VoiceStartError::NoVoice("no voice in this test".to_owned()))
     }
 
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
-        self.0.listening()
+    fn listening(
+        &self,
+        recognition: jarvis_protocol::RecognitionModel,
+    ) -> Result<ListeningParts, VoiceStartError> {
+        self.0.listening(recognition)
     }
 
     fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceStartError> {

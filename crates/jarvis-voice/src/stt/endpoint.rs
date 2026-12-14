@@ -196,6 +196,12 @@ impl<E: SttEngine> Endpointer<E> {
         self.engine.set_language(lang);
     }
 
+    /// The engine's second pass over `audio`, a whole utterance that has
+    /// ended, in the user's language ([`SttEngine::retranscribe`]).
+    pub fn retranscribe(&mut self, audio: &[f32]) -> Option<String> {
+        self.engine.retranscribe(audio, self.lang)
+    }
+
     /// Recovers short answers said alone while the voice is as `voice`
     /// says: speech that ends with no text is transcribed again on its own,
     /// and gives `voice.final` with the answer's word when it says one that
