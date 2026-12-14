@@ -134,12 +134,7 @@ impl Clock for ZeroClock {
 struct NoCards;
 
 impl Cards for NoCards {
-    fn decide_open(
-        &self,
-        _turn_id: &TurnId,
-        _decision: UserDecision,
-        _heard: &[PlanId],
-    ) -> SpokenAnswer {
+    fn decide_open(&self, _: &TurnId, _: UserDecision, _: &[PlanId]) -> SpokenAnswer {
         SpokenAnswer::NoCard
     }
 
