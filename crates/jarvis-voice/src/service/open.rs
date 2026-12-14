@@ -113,6 +113,9 @@ pub(super) fn open(
     // request is answered aloud meanwhile.
     {
         let mut state = state.lock();
+        // The listening thread takes the microphone over from the level's
+        // probe.
+        state.probe = None;
         catch_up(&state, &wanted, &commands.0);
         state.commands = Some(commands.0.clone());
         state.speech = Some(match speech {
@@ -221,6 +224,7 @@ pub(super) fn hear_again(
     let (wanted, reference, speech_ready) = {
         let mut state = state.lock();
         state.commands = Some(commands.0.clone());
+        state.probe = None;
         (
             state.wanted(),
             state.reference.take(),

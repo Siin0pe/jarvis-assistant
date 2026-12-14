@@ -30,7 +30,7 @@ export const onboardingTexts = {
     machine: null,
     model: "Choisis le modèle de langage.",
     voice: "Choisis la langue et la voix de Jarvis.",
-    microphone: "Choisis ton micro, puis dis « Jarvis ».",
+    microphone: "Choisis ton micro.",
     download: "Tu peux fermer Jarvis : le téléchargement reprendra.",
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
@@ -189,18 +189,15 @@ export const onboardingTexts = {
   },
   /** The discreet line the frame carries during the steps after the choice. */
   download: {
-    /** The progress bar's accessible name. */
-    label: "Téléchargement du modèle de langage",
-    /** The line's visible name. */
-    name: "Modèle de langage",
-    /** The figure's words, by the state of the download. */
-    ready: "Prêt",
+    /** The bar's visible and accessible name. */
+    name: "Téléchargement des modèles",
+    /** The share done: « 61 % ». */
+    percent: (share: number) => `${share} %`,
+    /** In place of the time left, when the download stands still. */
     paused: "En pause",
     failed: "Interrompu",
-    waiting: "En attente",
-    running: "En cours",
-    /** « 7,4 Go sur 11,6 Go »; each size already carries its unit. */
-    size: (done: string, total: string) => `${done} sur ${total}`,
+    /** Under the bar, on the microphone step, while Jarvis cannot hear his name yet. */
+    wakeLater: "Tu pourras dire « Jarvis » à la fin du téléchargement.",
   },
   /** The microphone and wake-word step. */
   microphone: {
@@ -210,11 +207,6 @@ export const onboardingTexts = {
     level: "Niveau du micro",
     /** The step waits for one « Jarvis ». */
     waiting: "Dis « Jarvis ».",
-    /**
-     * The listening models are not installed yet: nothing can hear the
-     * name, so the step does not wait for it.
-     */
-    installing: "Le réveil par le nom marchera après le téléchargement.",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
     /** Nothing was heard within the step's wait (`WAKE_WAIT_MS`). */

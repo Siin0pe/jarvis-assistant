@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // « Modèle de reconnaissance » against a fake core: the choice sent whole at
-// the revision read, a refusal, and the line of a model downloading.
+// the revision read, a refusal, the line of a model downloading, and the
+// names its list gives each model.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -11,7 +12,7 @@ import type { ModelItem } from "../protocol/ModelItem";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
-import { recognitionDownload } from "./recognition";
+import { recognitionDownload, recognitionOptions } from "./recognition";
 import RecognitionRow from "./RecognitionRow.svelte";
 
 type Answers = Partial<Record<Command["type"], CommandOutcome>>;
@@ -92,5 +93,42 @@ describe("RecognitionRow", () => {
     expect(recognitionDownload(install([item("listening", { state: "failed", failure: "server" })]))).toBe(
       texts.recognition.downloadFailed,
     );
+  });
+
+  it("names the model chosen « en cours » while it downloads, with its size only before", () => {
+    const labels = (chosen: Parameters<typeof recognitionOptions>[0], models: ModelInstall | null) =>
+      recognitionOptions(chosen, models).map((option) => option.label);
+
+    expect(labels("light", null)).toEqual(["Léger", "Moyen (150 Mo à télécharger)", "Lourd (490 Mo à télécharger)"]);
+    expect(labels("heavy", install([item("listening", { state: "ready" }), item("listening", { state: "downloading" })]))).toEqual([
+      "Léger",
+      "Moyen (150 Mo à télécharger)",
+      "Lourd (en cours)",
+    ]);
+    expect(labels("heavy", install([item("listening", { state: "ready" })]))).toEqual([
+      "Léger",
+      "Moyen (150 Mo à télécharger)",
+      "Lourd",
+    ]);
+    expect(labels("light", install([item("listening", { state: "waiting" })]))[0]).toBe("Léger (en cours)");
+    expect(labels("medium", install([item("listening", { state: "failed", failure: "server" })]))[1]).toBe(
+      "Moyen (150 Mo à télécharger)",
+    );
+  });
+
+  it("puts its label above the list in the journey, without the line of progress", async () => {
+    const { send } = core({ "settings.get": { status: "settings", settings: settings({ recognitionModel: "heavy" }) } });
+    const root = render(RecognitionRow, {
+      settings: null,
+      models: install([item("listening", { state: "downloading" }, 425)]),
+      send,
+      stacked: true,
+    });
+    await settle();
+
+    const field = find(root, ".field");
+    expect(field.firstElementChild?.tagName).toBe("LABEL");
+    expect(root.textContent).not.toContain(texts.recognition.downloading(42));
+    expect(find<HTMLSelectElement>(root, "select").selectedOptions[0]?.textContent).toBe("Lourd (en cours)");
   });
 });

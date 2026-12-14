@@ -43,6 +43,13 @@ pub trait VoiceParts: Send + Sync {
     /// A [`VoiceStartError`] when the manifest or a model's folder cannot
     /// be read.
     fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError>;
+
+    /// The microphones, without any listening model: listed, and read for
+    /// their level, before the listening chain can open. `None` for parts
+    /// that reach a microphone only through [`listening`](Self::listening).
+    fn microphones(&self) -> Option<Arc<dyn AudioBackend>> {
+        None
+    }
 }
 
 /// The speech chain, for the [`Speaker`](crate::Speaker).

@@ -196,9 +196,19 @@ export const settings = {
     help: "Le moyen et le lourd relisent chaque demande : Jarvis te comprend mieux, répond un peu plus tard et prend plus de mémoire.",
     models: {
       light: "Léger",
-      medium: "Moyen (150 Mo à télécharger)",
-      heavy: "Lourd (490 Mo à télécharger)",
+      medium: "Moyen",
+      heavy: "Lourd",
     } satisfies Record<RecognitionModel, string>,
+    /** What each model downloads beside the light one, which every install holds. */
+    sizes: {
+      light: null,
+      medium: "150 Mo",
+      heavy: "490 Mo",
+    } satisfies Record<RecognitionModel, string | null>,
+    /** A model not downloaded yet: « Lourd (490 Mo à télécharger) ». */
+    toDownload: (name: string, size: string) => `${name} (${size} à télécharger)`,
+    /** The model chosen while it downloads: « Lourd (en cours) ». */
+    inProgress: (name: string) => `${name} (en cours)`,
     downloading: (percent: number) => `Téléchargement du modèle : ${percent} %. Le modèle léger écoute en attendant.`,
     downloadFailed: "Le téléchargement du modèle a échoué. Le modèle léger écoute en attendant.",
     conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",

@@ -1,9 +1,10 @@
 <script lang="ts">
   // The first-launch journey's frame (ADR-0072): the app's logo and name above
   // the rail of the steps the core sends, the current step's title and what it
-  // settles, « Précédent », « Suivant » and « Terminer », and the discreet
-  // line of the language model's download during the steps that follow the
-  // choice. It decides no rule: it sends `onboarding.go`, `profile.select` for
+  // settles, « Précédent », « Suivant » and « Terminer », and the download
+  // bar under the steps while models download (`journey/DownloadBar.svelte`),
+  // with, on the microphone step, when Jarvis will hear his name. It decides
+  // no rule: it sends `onboarding.go`, `profile.select` for
   // the model the step holds when the model step is left (the card's proposal
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
@@ -27,8 +28,10 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import logo from "../../../src-tauri/icons/icon.svg";
-  import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import DownloadBar from "./journey/DownloadBar.svelte";
   import Machine from "./journey/Machine.svelte";
+  import { hearsName } from "./microphone";
   import Welcome from "./journey/Welcome.svelte";
   import DownloadStep from "./steps/DownloadStep.svelte";
   import { initialModelChoice } from "./model-step";
@@ -53,7 +56,7 @@
   }: {
     /** Where the journey stands, as the core last published it. */
     journey: OnboardingState;
-    /** The models' installation (`models.state`), for the download line. */
+    /** The models' installation (`models.state`), for the download bar. */
     install?: ModelInstall | null;
     /**
      * The profile the core has active (`status.profile`), when the card was
@@ -87,9 +90,10 @@
   const after = $derived(nextStep(journey));
   const canNext = $derived(mayGoNext(journey, install));
   const canFinish = $derived(mayFinish(journey, install));
-  const download = $derived(languageDownload(install));
-  /** The frame carries the line during the steps after the model is chosen. */
-  const showsDownload = $derived(journey.step === "voice" || journey.step === "microphone");
+  /** On the microphone step, before Jarvis can hear his name: when he will. */
+  const wakeNote = $derived(
+    journey.step === "microphone" && !hearsName(install) ? texts.journey.download.wakeLater : null,
+  );
   const still = $derived(stillMotion(reducedMotion));
   const title = $derived(texts.journey.steps[journey.step]);
   const announcement = $derived(texts.journey.announce(at + 1, journey.steps.length, title));
@@ -228,24 +232,9 @@
       </ol>
     </nav>
 
-    {#if showsDownload && download !== null}
-      <div class="download">
-        <p class="download-name">{texts.journey.download.name}</p>
-        {#if download.state !== "ready" && download.share !== null}
-          <div
-            class="track"
-            role="progressbar"
-            aria-label={texts.journey.download.label}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(download.share * 100)}
-            aria-valuetext={downloadFigure(download)}
-          >
-            <div class="fill" class:still style:width={`${download.share * 100}%`}></div>
-          </div>
-        {/if}
-        <p class="figure num">{downloadFigure(download)}</p>
-      </div>
+    <!-- The download step draws the same progress, row by row. -->
+    {#if journey.step !== "download"}
+      <DownloadBar {install} {still} note={wakeNote} />
     {/if}
   </aside>
 
@@ -420,45 +409,6 @@
 
   .step.done .mark {
     border-color: var(--color-accent);
-  }
-
-  .download {
-    margin-top: auto;
-    padding-top: var(--space-24);
-    border-top: var(--stroke-hairline) solid var(--color-line-faint);
-  }
-
-  .download-name {
-    margin: 0;
-    font-size: var(--text-caption);
-    line-height: var(--leading-list);
-    color: var(--color-text-muted);
-  }
-
-  .figure {
-    margin: var(--space-6) 0 0;
-    font-size: var(--text-caption);
-    line-height: var(--leading-list);
-    color: var(--color-text-soft);
-  }
-
-  .track {
-    height: 2px;
-    margin-top: var(--space-10);
-    overflow: hidden;
-    background: var(--color-line-faint);
-  }
-
-  .fill {
-    height: 100%;
-    background: var(--color-accent);
-    transition: width var(--duration-fade) var(--ease-out);
-  }
-
-  /* The core asked for less motion; the system's own preference is
-     base.css's. The bar then steps to its value. */
-  .fill.still {
-    transition: none;
   }
 
   /* The step's one scroll area spans the whole column right of the rail, so

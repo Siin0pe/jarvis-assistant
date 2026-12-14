@@ -126,6 +126,10 @@ impl VoiceParts for SystemVoice {
         })
     }
 
+    fn microphones(&self) -> Option<Arc<dyn AudioBackend>> {
+        Some(Arc::clone(&self.audio))
+    }
+
     fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError> {
         manifest()?
             .voices()

@@ -8,7 +8,7 @@ import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import { texts } from "../texts";
-import { memoryText } from "./journey/machine";
+import { gigabytes } from "./journey/machine";
 import { mebibytesText, volumeText } from "./volume";
 
 /** One row of the model list. */
@@ -64,7 +64,7 @@ export function fileName(path: string): string {
  */
 export function cardMemory(journey: OnboardingState): string | null {
   const mib = journey.machine?.card?.vramTotalMib ?? null;
-  return mib === null ? null : memoryText(mib);
+  return mib === null ? null : `${gigabytes(mib)} ${texts.telemetry.units.gigabytes}`;
 }
 
 /**

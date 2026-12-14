@@ -92,6 +92,11 @@ impl VoiceParts for FakeParts {
         Ok(voices())
     }
 
+    /// The microphone, as plugged as the test left it.
+    fn microphones(&self) -> Option<Arc<dyn AudioBackend>> {
+        Some(Arc::clone(&self.microphone) as Arc<dyn AudioBackend>)
+    }
+
     /// Every recognition model counts as installed.
     fn listening(&self, recognition: RecognitionModel) -> Result<ListeningParts, VoiceStartError> {
         if matches!(self.listening, Start::Fails) || self.models_missing.load(Ordering::SeqCst) {

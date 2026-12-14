@@ -4,7 +4,9 @@
   // microphone step. The choice is sent whole with `settings.update` at the
   // revision read last, shown until the core reports a newer one, and the
   // settings are read again after it; a refusal leaves the list on what the
-  // core holds. While the model chosen downloads, a line says how far it is.
+  // core holds. While the model chosen downloads, its name in the list says
+  // so, and in the settings a line says how far it is; the journey shows that
+  // in its download bar, with its label above the list (`stacked`).
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { CoreSettings } from "../protocol/CoreSettings";
@@ -21,6 +23,7 @@
     models,
     send,
     changed,
+    stacked = false,
   }: {
     /** The settings the core last published (`settings.changed`), if any. */
     settings: CoreSettings | null;
@@ -29,9 +32,9 @@
     send: Send;
     /** Told after the core accepted a change, so a screen that holds the settings reads them again. */
     changed?: () => void;
+    /** The label above the list, as the journey's fields are, and no line of progress. */
+    stacked?: boolean;
   } = $props();
-
-  const options = recognitionOptions();
 
   let read: CoreSettings | null = $state(null);
   /** The model sent and accepted, shown until the core reports a newer revision. */
@@ -45,7 +48,8 @@
     return asked !== null && core.revision <= asked.revision ? asked.model : core.recognitionModel;
   });
   let value = $derived(chosen ?? "light");
-  const download = $derived(recognitionDownload(models));
+  const options = $derived(recognitionOptions(chosen, models));
+  const download = $derived(stacked ? null : recognitionDownload(models));
 
   async function load(): Promise<void> {
     try {
@@ -85,7 +89,7 @@
   void load();
 </script>
 
-<SettingRow label={texts.recognition.label} help={problem ?? download ?? texts.recognition.help}>
+<SettingRow label={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
   {#snippet control(id, helpId)}
     <Select
       {id}
