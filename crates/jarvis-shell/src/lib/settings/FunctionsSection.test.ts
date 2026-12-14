@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// « Fonctions » against a fake core: the plugins listed and filtered, one
-// switched off, a refusal, a tool's permission sent as a rule, and the
+// « Fonctions » against a fake core: the plugins listed, one switched off
+// from its page or from the list, a refusal, a tool's permission sent as a rule, and the
 // section when the core lists none.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
@@ -149,40 +149,43 @@ describe("FunctionsSection", () => {
     await settle();
     expect(rowNames(root)).toEqual(["Recherche web", "Fichiers"]);
     expect(root.textContent).toContain("1 activée sur 2");
-    expect(root.textContent).toContain("2 outils · Activée");
+    expect(root.textContent).toContain("2 outils · activée");
     expect(find(root, "h3").textContent).toBe("Recherche web");
     expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
     // Its network reaches the hosts its manifest names, in amber.
     expect(find(root, ".access .outside").textContent).toContain("api.search.brave.com");
   });
 
-  it("lights the functions that are on and mutes those that are off, in the list and on the page", async () => {
+  it("marks the functions that are off in the list, and dims an off function's tools", async () => {
     const { root, store } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
-    const lit = (row: Element): [boolean, boolean] => [
-      row.querySelector(".tile")?.classList.contains("on") ?? false,
-      row.querySelector(".dot")?.classList.contains("on") ?? false,
-    ];
-    const [web, files] = root.querySelectorAll(".row");
-    expect(lit(web)).toEqual([true, true]);
-    expect(lit(files)).toEqual([false, false]);
+    const [web, files] = root.querySelectorAll(".item");
+    expect(web.classList.contains("off")).toBe(false);
     expect(files.classList.contains("off")).toBe(true);
-    expect(find(root, ".card .tile").classList.contains("on")).toBe(true);
+    expect([web, files].map((item) => find<HTMLInputElement>(item, "input[role=switch]").checked)).toEqual([
+      true,
+      false,
+    ]);
+    expect(find(root, ".card").classList.contains("off")).toBe(false);
+
+    row(root, "Fichiers").click();
+    flushSync();
+    expect(find(root, ".card").classList.contains("off")).toBe(true);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "failed", reason: "crashed" } });
-    expect(lit(root.querySelectorAll(".row")[0])).toEqual([false, false]);
-    expect(find(root, ".card .tile").classList.contains("problem")).toBe(true);
+    expect(find(root, ".item .detail").classList.contains("problem")).toBe(true);
   });
 
-  it("filters the list by state", async () => {
-    const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
+  it("switches a function from its line in the list, and shows its page", async () => {
+    const { root, sent } = mount({ "plugin.list": LIST, "plugin.enable": { status: "accepted" } });
     await settle();
-    button(root, "Désactivées").click();
-    flushSync();
-    expect(rowNames(root)).toEqual(["Fichiers"]);
-    button(root, "Activées").click();
-    flushSync();
-    expect(rowNames(root)).toEqual(["Recherche web"]);
+    const files = root.querySelectorAll(".item")[1];
+    find<HTMLInputElement>(files, "input[role=switch]").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "plugin.enable", pluginId: "jarvis.files" });
+    expect(find(root, "h3").textContent).toBe("Fichiers");
+    expect(find<HTMLInputElement>(files, "input[role=switch]").checked).toBe(true);
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
   });
 
   it("disables a plugin, keeps the core's answer, then follows plugin.state", async () => {
@@ -195,23 +198,23 @@ describe("FunctionsSection", () => {
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "starting" } });
     expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
-    expect(root.textContent).toContain("Démarrage…");
+    expect(root.textContent).toContain("démarrage…");
   });
 
-  it("reads « Démarrage… » as soon as the core accepts a switch turned on, then follows plugin.state", async () => {
+  it("reads « démarrage… » as soon as the core accepts a switch turned on, then follows plugin.state", async () => {
     const { root, store } = mount({ "plugin.list": LIST, "plugin.enable": { status: "accepted" } });
     await settle();
     row(root, "Fichiers").click();
     flushSync();
     find<HTMLInputElement>(root, ".card input[role=switch]").click();
     await settle();
-    expect(find(root, ".card .meta").textContent).toContain("Démarrage…");
-    expect(row(root, "Fichiers").textContent).toContain("Démarrage…");
+    expect(find(root, ".card .meta").textContent).toContain(texts.functions.starting);
+    expect(row(root, "Fichiers").textContent).toContain(texts.functions.starting);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "starting" } });
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } });
-    expect(find(root, ".card .meta").textContent).toContain("Activée");
-    expect(row(root, "Fichiers").textContent).toContain("Activée");
+    expect(find(root, ".card .meta").textContent).toContain(texts.functions.on);
+    expect(row(root, "Fichiers").textContent).toContain(texts.functions.on);
 
     publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "failed", reason: "exit 1" } });
     expect(find(root, ".card .meta").textContent).toContain(texts.functions.failed);
@@ -288,7 +291,7 @@ describe("FunctionsSection", () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
     expect(levelOf(root, "Chercher sur le web")).toBe("Toujours");
-    expect(root.textContent).toContain("Lecture");
+    expect(root.textContent).toContain("Lit seulement");
     row(root, "Fichiers").click();
     flushSync();
     expect(levelOf(root, "Écrire un fichier")).toBe("Toujours");
@@ -296,7 +299,7 @@ describe("FunctionsSection", () => {
     // three choices.
     expect(levelOf(root, "Supprimer un fichier")).toBe("Demander");
     expect(levels(root, "Supprimer un fichier")).toEqual(["Toujours", "Demander", "Jamais"]);
-    expect(root.textContent).toContain("Supprime");
+    expect(root.textContent).toContain("Supprime tes données");
   });
 
   it("sends a tool's permission as a rule on the whole tool, at the core's revision", async () => {

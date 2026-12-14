@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The connections in « Fonctions », against a fake core: listed beside the
-// plugins with their tag, each state of their page, connect, reconnect,
+// plugins as « Connexion », each state of their page, connect, reconnect,
 // disconnect and remove, their tools set as a plugin's, and the window
 // that reads a server's address, adds it and follows its sign-in.
 import { flushSync } from "svelte";
@@ -130,20 +130,17 @@ describe("connections in « Fonctions »", () => {
     vi.restoreAllMocks();
   });
 
-  it("lists a connection after the plugins, tagged « Connexion », counted on once connected", async () => {
+  it("lists a connection after the plugins, as « Connexion », counted on once connected", async () => {
     const { root, store } = mount();
     await settle();
     const rows = [...root.querySelectorAll(".row")];
-    expect(rows.map((row) => row.querySelector(".name")?.textContent)).toEqual([
-      "Recherche web",
-      "Agenda Connexion",
-    ]);
-    expect(rows[1].textContent).toContain("Déconnectée");
+    expect(rows.map((row) => row.querySelector(".name")?.textContent)).toEqual(["Recherche web", "Agenda"]);
+    expect(rows[1].textContent).toContain("Connexion · Déconnectée");
     expect(root.textContent).toContain("1 activée sur 2");
 
     publish(store, CONNECTED);
     expect(root.textContent).toContain("2 activées sur 2");
-    expect(root.querySelectorAll(".row")[1].textContent).toContain("1 outil · Connectée");
+    expect(root.querySelectorAll(".row")[1].textContent).toContain("Connexion · 1 outil · Connectée");
   });
 
   it("shows a disconnected connection's page and connects it", async () => {

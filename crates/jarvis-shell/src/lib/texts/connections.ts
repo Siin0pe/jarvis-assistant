@@ -6,7 +6,7 @@ import { UNREACHABLE } from "./shared";
 
 export const connectionTexts = {
   connections: {
-    /** The tag beside a connection's name in the list. */
+    /** What a connection is, first on its line in the list and on its page. */
     tag: "Connexion",
     add: "Ajouter une connexion",
     disconnected: "Déconnectée",

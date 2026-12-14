@@ -1,11 +1,11 @@
 <script lang="ts">
-  // One plugin's page (mockup `Plugins`, right column), a bracketed panel of
-  // the HUD: its mark, name, what it does, its version and state, its
-  // switch; its accesses from its manifest's `permissions`, the granted
-  // ones framed; then its tools with their permission, and its own settings
-  // when its manifest declares some. Off, it names the plugins its switch
-  // turns on too; a switch-off that would turn off plugins needing it waits
-  // for the user's answer.
+  // One function's page, beside the list: its name, what it does, its
+  // version and state, its switch at the top right; its accesses from its
+  // manifest's `permissions`, a row of labels with the granted ones filled;
+  // then its tools with their permission, and its own settings when its
+  // manifest declares some. Off, its tools are dimmed and it names the
+  // functions its switch turns on too; a switch-off that would turn off
+  // functions needing it waits for the user's answer.
   import type { Send } from "../bridge/send";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -14,12 +14,10 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
-  import Corners from "../ui/Corners.svelte";
   import Switch from "../ui/Switch.svelte";
-  import FunctionTile from "./FunctionTile.svelte";
   import { accesses, stateLine } from "./functions";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
-  import ToolTable from "./ToolTable.svelte";
+  import ToolList from "./ToolList.svelte";
 
   let {
     info,
@@ -86,17 +84,12 @@
   }
 </script>
 
-<section class="card" aria-labelledby="{id}-name">
-  <Corners />
+<section class="card" class:off={!on} aria-labelledby="{id}-name">
   <div class="head">
-    <FunctionTile name={meta.name} on={on && !line.problem} problem={line.problem} size="large" />
     <div class="text">
       <h3 id="{id}-name">{meta.name}</h3>
       <p class="description">{meta.description}</p>
-      <p class="meta">
-        <span>{texts.functions.version(meta.version)}</span>
-        <span class:problem={line.problem}>{line.text}</span>
-      </p>
+      <p class="meta">{texts.functions.version(meta.version)} · <span class:problem={line.problem}>{line.text}</span></p>
       {#if !on && alsoOn.length > 0}
         <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
       {/if}
@@ -123,13 +116,10 @@
   {/if}
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
-  <h4 class="section-title text-section">{texts.functions.access.title}</h4>
+  <h4>{texts.functions.access.title}</h4>
   <ul class="access">
     {#each accesses(meta) as access (access.right)}
-      <li class:granted={access.granted} class:outside={access.outside}>
-        <span class="access-title">{access.title}</span>
-        <span class="access-value">{access.value}</span>
-      </li>
+      <li class:granted={access.granted} class:outside={access.outside}>{access.title} · {access.value}</li>
     {/each}
   </ul>
 
@@ -146,16 +136,17 @@
           onclick={() => (tab = entry)}
           onkeydown={onkey}
         >
-          {entry === "tools" ? texts.functions.tabs.tools(tools.length) : texts.functions.tabs.settings}
+          {texts.functions.tabs[entry]}
         </button>
       {/each}
     </div>
   {:else}
-    <h4 class="section-title pane-title text-section">{texts.functions.tabs.tools(tools.length)}</h4>
+    <h4 class="dims">{texts.functions.tabs.tools}</h4>
   {/if}
 
   <div
     class="pane"
+    class:dims={tab === "tools" || !hasSettings}
     id="{id}-pane"
     role={hasSettings ? "tabpanel" : undefined}
     aria-labelledby={hasSettings ? `${id}-tab-${tab}` : undefined}
@@ -165,25 +156,19 @@
         <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {send} />
       {/key}
     {:else}
-      <ToolTable {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
+      <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
     {/if}
   </div>
 </section>
 
 <style>
-  .card {
-    position: relative;
-    background: var(--color-panel-glass);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    box-shadow: var(--shadow-glow);
-  }
-
   .head {
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    gap: var(--space-16);
-    align-items: center;
-    padding: var(--space-24) var(--space-24) 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-24);
+    align-items: start;
+    padding-bottom: var(--space-20);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   h3,
@@ -193,11 +178,9 @@
   }
 
   h3 {
-    font-family: var(--font-condensed);
-    font-size: var(--text-title);
+    font-size: var(--text-subtitle);
     font-weight: var(--weight-semibold);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-title);
+    line-height: var(--leading-title);
   }
 
   .description {
@@ -208,13 +191,8 @@
   }
 
   .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-6) var(--space-14);
-    margin-top: var(--space-8);
-    font-family: var(--font-condensed);
-    font-size: var(--text-caption);
-    letter-spacing: var(--tracking-condensed);
+    margin-top: var(--space-6);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -230,10 +208,11 @@
     gap: var(--space-10) var(--space-16);
     align-items: center;
     justify-content: space-between;
-    margin: var(--space-16) var(--space-24) 0;
+    margin-top: var(--space-16);
     padding: var(--space-12) var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line);
     border-left-color: var(--color-warning);
+    border-radius: var(--radius);
     font-size: var(--text-small);
   }
 
@@ -243,7 +222,6 @@
   }
 
   .refusal {
-    padding: 0 var(--space-24);
     font-size: var(--text-small);
     color: var(--color-danger);
   }
@@ -252,77 +230,53 @@
     padding-top: var(--space-10);
   }
 
-  .section-title {
-    padding: var(--space-20) var(--space-24) var(--space-10);
-    line-height: var(--leading-title);
+  h4 {
+    margin: var(--space-28) 0 var(--space-10);
+    font-size: var(--text-section);
+    font-weight: var(--weight-semibold);
   }
 
   .access {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-8);
     list-style: none;
     margin: 0;
-    padding: 0 var(--space-24) var(--space-20);
-    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+    padding: 0;
   }
 
   .access li {
-    padding: var(--space-8) var(--space-12);
-    border: var(--stroke-hairline) solid transparent;
-    border-left-color: var(--color-line-faint);
-  }
-
-  .access li.granted {
-    background: var(--color-accent-fill);
-    border-color: var(--color-line);
-    border-left-color: var(--color-accent);
-  }
-
-  .access li.outside {
-    border-left-color: var(--color-warning);
-  }
-
-  .access-title {
-    display: block;
+    padding: var(--space-4) var(--space-10);
     font-size: var(--text-small);
-    font-weight: var(--weight-medium);
-    color: var(--color-text-soft);
-  }
-
-  .granted .access-title {
-    color: var(--color-text);
-  }
-
-  .access-value {
-    display: block;
-    font-size: var(--text-caption);
     color: var(--color-text-muted);
+    border: var(--stroke-hairline) solid var(--color-line-faint);
+    border-radius: var(--radius);
     overflow-wrap: anywhere;
   }
 
-  .granted .access-value {
-    color: var(--color-text-soft);
+  .access li.granted {
+    color: var(--color-text);
+    background: var(--color-accent-fill);
+    border-color: var(--color-line);
   }
 
-  .outside .access-value {
+  .access li.outside {
     color: var(--color-warning);
   }
 
   .tabs {
     display: flex;
     gap: var(--space-4);
-    padding: var(--space-8) var(--space-24) 0;
+    margin-top: var(--space-20);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .tabs button {
     min-height: var(--target-min);
     padding: var(--space-10) var(--space-12);
-    font-family: var(--font-condensed);
+    font: inherit;
     font-size: var(--text-section);
     font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-condensed);
     color: var(--color-text-muted);
     background: transparent;
     border: 0;
@@ -335,16 +289,16 @@
   }
 
   .tabs button[aria-selected="true"] {
-    color: var(--color-accent);
+    color: var(--color-text);
     border-bottom-color: var(--color-accent);
   }
 
-  .pane-title {
-    padding-bottom: 0;
+  .tabs + .pane {
+    padding-top: var(--space-12);
   }
 
-  .pane {
-    padding: var(--space-8) var(--space-24) var(--space-24);
+  .off .dims {
+    opacity: var(--opacity-disabled);
   }
 
   .problem {

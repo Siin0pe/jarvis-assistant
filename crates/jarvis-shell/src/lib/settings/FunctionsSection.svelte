@@ -1,12 +1,13 @@
 <script lang="ts">
-  // « Fonctions »: the installed plugins of `plugin.list` on the left, with
-  // their state and a filter, and the chosen one's page on the right: its
-  // switch (`plugin.enable`, `plugin.disable`), its accesses, its tools with
-  // their permission and its own settings. Everything shown of a plugin
-  // comes from its manifest and its state. A tool's permission is a rule of
-  // `permission.settings`, sent whole with `permission.update` on the core's
-  // revision (ADR-0084): only the user changes it, here (JAR-192). The
-  // core turns on what a plugin needs with it, and off what needs a plugin
+  // « Fonctions »: under the page's title, what the page is for and how
+  // many functions are on; the installed plugins of `plugin.list` on the
+  // left, each with its state and its switch (`plugin.enable`,
+  // `plugin.disable`), and the chosen one's page on the right: its switch
+  // again, its accesses, its tools with their permission and its own
+  // settings. Everything shown of a plugin comes from its manifest and its
+  // state. A tool's permission is a rule of `permission.settings`, sent
+  // whole with `permission.update` on the core's revision (ADR-0084): only
+  // the user changes it, here. The core turns on what a plugin needs with it, and off what needs a plugin
   // turned off (ADR-0095): the page says the first, and asks first for the
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
@@ -24,14 +25,14 @@
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
-  import type { PluginFilter, ToolLevel } from "../texts/plugins";
+  import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
   import ConnectionCard from "./ConnectionCard.svelte";
   import ConnectionDialog from "./ConnectionDialog.svelte";
   import { connectionRefusal, current, isConnected } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
-  import { alsoOff, alsoOn, drawnState, filtered, isOn, pluginRefusal } from "./functions";
+  import { alsoOff, alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
@@ -62,7 +63,6 @@
 
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
-  let filter = $state<PluginFilter>("all");
   let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
@@ -84,16 +84,15 @@
   let notice: { text: string; problem: boolean } | null = $state(null);
 
   const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
-  const shown = $derived(filtered(plugins, filter, stateOf));
   const connections = $derived(current(listedConnections, hud.connections));
-  const shownConnections = $derived(
-    filter === "all" ? connections : connections.filter((info) => isConnected(info.state) === (filter === "on")),
+  const onCount = $derived(
+    plugins.filter((info) => onOf(info)).length + connections.filter((info) => isConnected(info.state)).length,
   );
   const selectedConnection = $derived(connections.find((info) => info.connection.id === chosen) ?? null);
   const selected = $derived(
     selectedConnection !== null
       ? null
-      : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? shown[0] ?? plugins[0] ?? null),
+      : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? plugins[0] ?? null),
   );
 
   /** The plugin's state in the core: the last `plugin.state`, or the list's. */
@@ -247,6 +246,12 @@
     }
   }
 
+  /** A switch of the list moved: its function's page shows, to say what follows. */
+  function switched(info: PluginInfo, on: boolean): void {
+    choose(info.manifest.plugin.id);
+    moved(info, on);
+  }
+
   function choose(id: PluginId | ConnectionId): void {
     chosen = id;
     confirming = null;
@@ -259,6 +264,12 @@
   void loadPermissions();
 </script>
 
+<div class="head">
+  <p class="lead">{texts.functions.lead}</p>
+  {#if listed.kind === "ready" && plugins.length + connections.length > 0}
+    <p class="count">{texts.functions.count(onCount, plugins.length + connections.length)}</p>
+  {/if}
+</div>
 {#if listed.kind === "loading"}
   <p class="note" role="status">{texts.functions.loading}</p>
 {:else if listed.kind === "missing"}
@@ -273,15 +284,13 @@
   <div class="manager">
     <FunctionList
       {plugins}
-      {shown}
-      {filter}
       selected={selectedConnection?.connection.id ?? selected?.manifest.plugin.id ?? null}
       {connections}
-      {shownConnections}
       {stateOf}
       {onOf}
-      onfilter={(next) => (filter = next)}
+      switching={(id) => sending[id] !== undefined}
       onchoose={choose}
+      onswitch={switched}
       onchooseconnection={choose}
       onadd={() => (adding = true)}
     />
@@ -336,12 +345,36 @@
 {/if}
 
 <style>
-  /* The mockup's list column, then the chosen plugin's page. */
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-8) var(--space-16);
+    margin-top: var(--space-8);
+  }
+
+  .lead {
+    max-width: 60ch;
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
+  }
+
+  .count {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  /* The list, then the chosen function's page. */
   .manager {
     display: grid;
-    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
-    gap: var(--space-20);
+    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
+    gap: var(--space-56);
     align-items: start;
+    margin-top: var(--space-28);
   }
 
   .note {
