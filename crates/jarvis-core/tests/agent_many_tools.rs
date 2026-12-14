@@ -1,7 +1,8 @@
 //! A request always fits the model's context, whatever the tools: a
-//! connection with many tools is left out rather than sent past the context,
-//! a tool set to « Jamais » is never offered, and a request that cannot fit
-//! is never sent.
+//! connection with many tools is named in `tools.load`'s index and loaded on
+//! demand (ADR-0107), a plugin too large is left out, a tool set to
+//! « Jamais » is never offered, and a request that cannot fit is never sent
+//! and is told to the user.
 
 #![expect(
     clippy::expect_used,
@@ -13,9 +14,13 @@ mod fakes;
 
 use std::sync::Arc;
 
-use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, status, tool_names};
+use fakes::{
+    Answer, FakeGate, FakeTools, agent, calls, context, returns, run, says, status, tool_names,
+};
 use jarvis_core::RegisteredTool;
-use jarvis_protocol::{ChatMessage, ChatRequest, PluginId, ToolContent, ToolSpec, TurnStatus};
+use jarvis_protocol::{
+    ChatError, ChatMessage, ChatRequest, EngineEvent, PluginId, ToolContent, ToolSpec, TurnStatus,
+};
 use serde_json::json;
 
 /// The standard profile's context (§6.3).
@@ -62,10 +67,10 @@ fn sent_tokens(request: &ChatRequest) -> usize {
 }
 
 /// A connection's tool as an online service lists it: a long description and
-/// a schema of several arguments, about 500 tokens.
-fn connection_tool(n: usize) -> RegisteredTool {
+/// a schema of several arguments, about 500 tokens, owned by `owner`.
+fn connection_tool(owner: &str, n: usize) -> RegisteredTool {
     RegisteredTool {
-        plugin_id: PluginId::new("connection.linear"),
+        plugin_id: PluginId::new(owner),
         spec: ToolSpec {
             name: format!("linear_tool_{n}"),
             description: format!(
@@ -85,16 +90,21 @@ fn connection_tool(n: usize) -> RegisteredTool {
     }
 }
 
-/// `files.read`, then a connection of `count` tools.
-fn with_connection(count: usize) -> Arc<FakeTools> {
+/// `files.read`, then `count` tools of `owner`.
+fn with_tools_of(owner: &str, count: usize) -> Arc<FakeTools> {
     let tools = FakeTools::new(&[("jarvis.files", "files.read", returns("le contenu"))]);
     {
         let mut listed = tools.tools.lock();
         for n in 0..count {
-            listed.push((connection_tool(n), returns("ok")));
+            listed.push((connection_tool(owner, n), returns("le ticket")));
         }
     }
     tools
+}
+
+/// `files.read`, then a connection of `count` tools.
+fn with_connection(count: usize) -> Arc<FakeTools> {
+    with_tools_of("mcp:linear", count)
 }
 
 #[tokio::test]
@@ -120,13 +130,100 @@ async fn a_connection_with_a_hundred_tools_leaves_every_request_under_the_contex
         assert!(sent <= CONTEXT_TOKENS, "{sent} tokens");
         let names = tool_names(request);
         assert!(names.contains(&"files.read"), "{names:?}");
+        assert!(names.contains(&"tools.load"), "{names:?}");
+        assert!(!names.contains(&"linear_tool_0"), "{names:?}");
+    }
+    let index = &requests[0]
+        .tools
+        .iter()
+        .find(|tool| tool.name == "tools.load")
+        .expect("the index is offered")
+        .description;
+    assert!(index.contains("linear_tool_99"), "{index}");
+}
+
+#[tokio::test]
+async fn a_tool_loaded_on_demand_is_sent_then_called() {
+    let tools = with_connection(100);
+    let model = fakes::model(vec![
+        calls(&[("tools.load", r#"{"tools":["linear_tool_42"]}"#)]),
+        calls(&[("linear_tool_42", r#"{"id":"JAR-1"}"#)]),
+        says(&["Le ticket est ouvert."]),
+    ]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("ouvre le ticket JAR-1", vec![]),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    assert_eq!(tools.called(), ["linear_tool_42"]);
+    let requests = model.requests();
+    assert_eq!(requests.len(), 3);
+    assert!(!tool_names(&requests[0]).contains(&"linear_tool_42"));
+    for request in &requests[1..] {
+        let names = tool_names(request);
+        assert!(names.contains(&"linear_tool_42"), "{names:?}");
+        assert!(!names.contains(&"linear_tool_41"), "{names:?}");
+    }
+    for request in &requests {
+        let sent = sent_tokens(request);
+        assert!(sent <= CONTEXT_TOKENS, "{sent} tokens");
+    }
+}
+
+#[tokio::test]
+async fn a_deferred_tool_called_without_loading_is_loaded_then_called_again() {
+    let tools = with_connection(100);
+    let model = fakes::model(vec![
+        calls(&[("linear_tool_7", r#"{"id":"JAR-1"}"#)]),
+        calls(&[("linear_tool_7", r#"{"id":"JAR-1"}"#)]),
+        says(&["C'est fait."]),
+    ]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("ouvre JAR-1", vec![]),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    // Run once: the first call only loaded it.
+    assert_eq!(tools.called(), ["linear_tool_7"]);
+    assert_eq!(gate.plans(), [["linear_tool_7"]]);
+    let requests = model.requests();
+    assert!(tool_names(&requests[1]).contains(&"linear_tool_7"));
+}
+
+#[tokio::test]
+async fn a_plugin_too_large_for_the_context_is_left_out_whole() {
+    let tools = with_tools_of("jarvis.big", 100);
+    let model = fakes::model(vec![
+        calls(&[("files.read", r#"{"path":"notes.txt"}"#)]),
+        says(&["C'est lu."]),
+    ]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("lis mes notes", vec![]),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    for request in &model.requests() {
+        let sent = sent_tokens(request);
+        assert!(sent <= CONTEXT_TOKENS, "{sent} tokens");
+        let names = tool_names(request);
+        assert!(names.contains(&"files.read"), "{names:?}");
         assert!(!names.contains(&"linear_tool_0"), "{names:?}");
     }
 }
 
 #[tokio::test]
 async fn a_connection_that_fits_is_sent_whole() {
-    let tools = with_connection(10);
+    // 5 × about 500 tokens: within a tenth of the context.
+    let tools = with_connection(5);
     let model = fakes::model(vec![says(&["Bonjour."])]);
     let gate = FakeGate::allowing();
     let events = run(&agent(&model, &tools, &gate), context("bonjour", vec![])).await;
@@ -134,7 +231,8 @@ async fn a_connection_that_fits_is_sent_whole() {
     assert_eq!(status(&events).0, TurnStatus::Done);
     let requests = model.requests();
     let names = tool_names(&requests[0]);
-    for n in 0..10 {
+    assert!(!names.contains(&"tools.load"), "{names:?}");
+    for n in 0..5 {
         let name = format!("linear_tool_{n}");
         assert!(names.contains(&name.as_str()), "{names:?}");
     }
@@ -175,4 +273,37 @@ async fn a_request_that_cannot_fit_the_context_is_never_sent() {
     let error = error.expect("a failed turn says why");
     assert!(error.contains("context"), "{error}");
     assert_eq!(model.requests().len(), 0, "the request went to the model");
+    assert_eq!(
+        said(&events),
+        "\nC'est trop long pour moi. Raccourcis ta demande."
+    );
+}
+
+#[tokio::test]
+async fn a_request_the_server_finds_too_long_is_told_to_the_user() {
+    let tools = FakeTools::new(&[]);
+    let model = fakes::model(vec![Answer::Fail(ChatError::ContextFull(
+        "request (40000 tokens) exceeds the available context size (32768 tokens)".to_owned(),
+    ))]);
+    let gate = FakeGate::allowing();
+    let events = run(&agent(&model, &tools, &gate), context("bonjour", vec![])).await;
+
+    let (ended, error) = status(&events);
+    assert_eq!(ended, TurnStatus::Failed);
+    assert!(error.is_some_and(|error| error.contains("context")));
+    assert_eq!(
+        said(&events),
+        "\nC'est trop long pour moi. Raccourcis ta demande."
+    );
+}
+
+/// The text the turn streamed.
+fn said(events: &[EngineEvent]) -> String {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
 }

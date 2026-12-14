@@ -37,6 +37,8 @@ export const connectionTexts = {
     cancel: "Annuler",
     /** Removing a connection waits for this answer. */
     confirmRemove: (name: string) => `Retirer ${name} ? Ses outils partent avec elle.`,
+    /** More tools than the model chooses among well, `manyToolsWarning`. */
+    manyTools: (n: number) => `${n} outils, c'est beaucoup pour Jarvis : mets « Jamais » sur ceux qui ne te servent pas.`,
     /** A connection not connected has no tools to set yet. */
     toolsLater: "Ses outils apparaissent une fois connectée.",
     refused: {

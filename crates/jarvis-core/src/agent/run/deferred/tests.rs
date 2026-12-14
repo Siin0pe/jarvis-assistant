@@ -1,0 +1,190 @@
+use jarvis_protocol::ToolCallId;
+
+use super::*;
+
+/// A tool of `owner` whose description takes about `tokens` tokens.
+fn spec(name: &str, tokens: usize) -> ToolSpec {
+    ToolSpec {
+        name: name.to_owned(),
+        description: format!("Does {name}. {}", "d".repeat(tokens * 3)),
+        input_schema: json!({ "type": "object" }),
+    }
+}
+
+/// `count` tools of the connection `mcp:linear`, then `files.read` of a
+/// plugin and `ui.show` of the core, with their owners.
+fn offered(count: usize, tokens: usize) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    let mut owners = HashMap::new();
+    let mut specs = Vec::new();
+    for n in 0..count {
+        let name = format!("linear_{n}");
+        owners.insert(name.clone(), PluginId::new("mcp:linear"));
+        specs.push(spec(&name, tokens));
+    }
+    owners.insert("files.read".to_owned(), PluginId::new("jarvis.files"));
+    specs.push(spec("files.read", 50));
+    owners.insert("ui.show".to_owned(), PluginId::new(CORE_PLUGIN));
+    specs.push(spec("ui.show", 50));
+    (owners, specs)
+}
+
+fn names(specs: &[ToolSpec]) -> Vec<&str> {
+    specs.iter().map(|spec| spec.name.as_str()).collect()
+}
+
+fn load_call(tools: &[&str]) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("t1.1"),
+        plugin_id: PluginId::new(CORE_PLUGIN),
+        tool: TOOLS_LOAD.to_owned(),
+        arguments: json!({ "tools": tools }),
+        decision: None,
+        summary: None,
+        label: None,
+    }
+}
+
+fn text(result: &ToolResult) -> String {
+    super::super::super::calls::result_text(result)
+}
+
+#[test]
+fn connections_within_a_tenth_of_the_context_are_sent_whole() {
+    // 5 × about 500 tokens: under 3,276.
+    let (mut owners, specs) = offered(5, 500);
+    let all = specs.clone();
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    assert_eq!(kept, all);
+    assert!(deferred.specs.is_empty());
+    assert!(!owners.contains_key(TOOLS_LOAD));
+}
+
+#[test]
+fn connections_past_a_tenth_wait_for_tools_load_and_the_rest_stays() {
+    let (mut owners, specs) = offered(81, 500);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    assert_eq!(names(&kept), ["files.read", "ui.show", TOOLS_LOAD]);
+    assert_eq!(deferred.specs.len(), 81);
+    assert_eq!(owners.get(TOOLS_LOAD), Some(&PluginId::new(CORE_PLUGIN)));
+    // The owners still know the deferred tools: a call to one is read.
+    assert_eq!(owners.get("linear_0"), Some(&PluginId::new("mcp:linear")));
+    let index = &kept[2];
+    assert!(
+        tool_tokens(index) <= share(32_768),
+        "{}",
+        tool_tokens(index)
+    );
+    assert!(
+        index.description.contains("linear_80"),
+        "{}",
+        index.description
+    );
+}
+
+#[test]
+fn the_index_gives_a_line_then_names_then_as_many_names_as_fit() {
+    let tools: Vec<ToolSpec> = (0..3).map(|n| spec(&format!("linear_{n}"), 10)).collect();
+    let full = load_spec(&tools, 1_000);
+    assert!(
+        full.description.contains("linear_0: Does linear_0\n"),
+        "{}",
+        full.description
+    );
+
+    // Room for the names, not for their lines.
+    let names_only = load_spec(&tools, 50);
+    assert!(
+        names_only
+            .description
+            .ends_with("linear_0\nlinear_1\nlinear_2\n"),
+        "{}",
+        names_only.description
+    );
+
+    // Room for the head and one name.
+    let head =
+        estimated_tokens(&full.description[..full.description.find("linear_0").unwrap_or(0)]);
+    let cut = load_spec(&tools, head + 3);
+    assert!(
+        cut.description.contains("linear_0\n"),
+        "{}",
+        cut.description
+    );
+    assert!(
+        cut.description.ends_with("and 2 more.\n"),
+        "{}",
+        cut.description
+    );
+}
+
+#[test]
+fn a_line_of_the_index_is_the_first_sentence_cut_on_a_character() {
+    let mut tool = spec("t", 0);
+    tool.description = "\n  Crée un ticket. Puis le reste.".to_owned();
+    assert_eq!(index_line(&tool), "t: Crée un ticket\n");
+    tool.description = "é".repeat(100);
+    let line = index_line(&tool);
+    assert!(line.len() <= "t: \n".len() + INDEX_LINE, "{line}");
+    tool.description = String::new();
+    assert_eq!(index_line(&tool), "t\n");
+}
+
+#[test]
+fn a_loaded_tool_joins_the_request_once() {
+    let (mut owners, specs) = offered(81, 500);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    deferred.set_room(12_000, &kept);
+    let result = deferred.load(&load_call(&["linear_3", "linear_7", "nope"]));
+    assert_eq!(
+        text(&result),
+        "Loaded: linear_3, linear_7. Call them now. No such tool: nope."
+    );
+    assert!(deferred.add_asked(&mut kept));
+    assert!(names(&kept).ends_with(&["linear_3", "linear_7"]));
+    // Asked again: already in, nothing added.
+    deferred.load(&load_call(&["linear_3"]));
+    assert!(!deferred.add_asked(&mut kept));
+}
+
+#[test]
+fn a_load_past_the_room_left_says_so_and_adds_nothing() {
+    let (mut owners, specs) = offered(81, 500);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    deferred.set_room(0, &kept);
+    let result = deferred.load(&load_call(&["linear_3"]));
+    assert_eq!(result.outcome, jarvis_protocol::ToolOutcome::Failed);
+    assert!(text(&result).contains("no room left"), "{}", text(&result));
+    let unknown = deferred.load(&load_call(&["nope"]));
+    assert!(
+        text(&unknown).contains("no such tool"),
+        "{}",
+        text(&unknown)
+    );
+}
+
+#[test]
+fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
+    let (mut owners, specs) = offered(81, 500);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    deferred.set_room(12_000, &kept);
+    let call = |tool: &str| {
+        (
+            format!("m-{tool}"),
+            ToolCall {
+                tool: tool.to_owned(),
+                plugin_id: PluginId::new("mcp:linear"),
+                ..load_call(&[])
+            },
+        )
+    };
+    let (run, held) = deferred.hold(vec![call("files.read"), call("linear_5")]);
+    assert_eq!(run.len(), 1);
+    assert_eq!(run[0].1.tool, "files.read");
+    assert!(matches!(&held[..], [ChatMessage::Tool { call_id, text }]
+        if call_id == "m-linear_5" && text.contains("call it again")));
+    assert!(deferred.add_asked(&mut kept));
+    // Loaded: the next call of it runs.
+    let (run, held) = deferred.hold(vec![call("linear_5")]);
+    assert_eq!(run.len(), 1);
+    assert!(held.is_empty());
+}

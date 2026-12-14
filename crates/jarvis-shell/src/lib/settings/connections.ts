@@ -7,8 +7,10 @@ import type { CommandError } from "../protocol/CommandError";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
 import type { ConnectionState } from "../protocol/ConnectionState";
+import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
+import { level } from "./tools";
 
 /** What the page says of a connection's state, and whether it is a problem. */
 export function connectionLine(state: ConnectionState): { text: string; problem: boolean } {
@@ -71,6 +73,24 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     alwaysAllowBy: null,
     untrustedOutput: true,
   }));
+}
+
+/**
+ * How many of a connection's tools the model may be given before the page
+ * warns (proposed): the range of 30 to 50 tools past which a model picks its
+ * tool less well, in Anthropic's tool search documentation (ADR-0107).
+ */
+export const MANY_TOOLS = 40;
+
+/**
+ * The warning a connection's page shows when more than [`MANY_TOOLS`] of its
+ * tools are not set to « Jamais », `null` otherwise or while the
+ * permissions are not read.
+ */
+export function manyToolsWarning(tools: readonly ToolPolicy[], settings: PermissionSettings | null): string | null {
+  if (settings === null) return null;
+  const given = tools.filter((tool) => level(settings, tool) !== "never").length;
+  return given > MANY_TOOLS ? texts.connections.manyTools(given) : null;
 }
 
 /** Why a `connection.*` command was refused, for the user. */

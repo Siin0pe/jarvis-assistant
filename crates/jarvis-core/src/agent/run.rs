@@ -4,30 +4,30 @@
 use std::time::Duration;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
-    Thinking, TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
+    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
+    Thinking, TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
+use super::calls::{CallReader, refused_result, result_text};
 use super::claims;
 use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
-use super::skills::{self, LOAD_SKILL};
-use crate::connections_tool;
-use crate::memory_tool;
-use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
-use crate::ui_show::{self, UI_SHOW};
 
 mod action;
+mod deferred;
 mod ending;
+mod execute;
 mod parts;
 mod said;
 mod tools;
+
+use deferred::Deferred;
+use execute::execute;
 
 pub(crate) use parts::Parts;
 use said::StepText;
@@ -45,6 +45,10 @@ enum Stop {
     Interrupted,
     /// Something failed; the message goes to `turn.ended`.
     Failed(String),
+    /// The request does not fit the model's context, even bounded: the
+    /// user is told in the turn's language, and the reason goes to
+    /// `turn.ended`.
+    ContextFull(String),
 }
 
 /// Runs the turn and sends its events, always ending with
@@ -71,14 +75,20 @@ pub(crate) async fn run(
             error: None,
             usage,
         },
-        Err(Stop::Failed(error)) => {
-            // The HUD says the turn failed in the user's words; the reason
-            // is for the log.
-            tracing::warn!(reason = %error, "the turn failed");
-            EngineEvent::Done {
-                status: TurnStatus::Failed,
-                error: Some(error),
-                usage,
+        Err(Stop::Failed(error)) => failed(error, usage),
+        Err(Stop::ContextFull(error)) => {
+            // Said only while someone reads the turn.
+            if ending::say_too_long(context.turn.lang, &cancel, &events)
+                .await
+                .is_ok()
+            {
+                failed(error, usage)
+            } else {
+                EngineEvent::Done {
+                    status: TurnStatus::Interrupted,
+                    error: None,
+                    usage,
+                }
             }
         }
     };
@@ -86,6 +96,17 @@ pub(crate) async fn run(
     // until its `Done`, or drops the stream, which ends this send.
     if events.send(done).await.is_err() {
         tracing::debug!("the turn ended after its stream was dropped");
+    }
+}
+
+/// The end of a failed turn. The HUD says the turn failed in the user's
+/// words; the reason is for the log.
+fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
+    tracing::warn!(reason = %error, "the turn failed");
+    EngineEvent::Done {
+        status: TurnStatus::Failed,
+        error: Some(error),
+        usage,
     }
 }
 
@@ -145,6 +166,9 @@ async fn turn(
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
     let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
+    // The connections' tools past a tenth of the context wait for
+    // `tools.load`; the owners keep them, so a call to one is read.
+    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
     let specs = fit_tools(&mut owners, specs, budget.tools_share());
     let prompt::Conversation {
         messages,
@@ -157,7 +181,7 @@ async fn turn(
         thinking: Thinking::from_setting(context.thinking),
     };
     // The tools go with every step's request.
-    let with_tools = budget.less_tools(&request.tools);
+    let mut with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
     // Whether a step's tools ran, and whether an answer that claimed an
     // action was asked again (`claims::second_try`).
@@ -172,7 +196,7 @@ async fn turn(
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
-            .map_err(Stop::Failed)?;
+            .map_err(Stop::ContextFull)?;
         // Only the second try thinks otherwise than the turn.
         let step = StepText::of_step(acted, request.thinking != thinking);
         let (text, finish, said) = answer(parts, &request, step, cancel, events).await?;
@@ -203,14 +227,28 @@ async fn turn(
         });
 
         if read.iter().all(Result::is_ok) {
-            let calls = model_ids
+            let calls: Vec<(String, ToolCall)> = model_ids
                 .into_iter()
                 .zip(read.into_iter().flatten())
                 .collect();
             acted = true;
-            let (turn, messages, sources) =
-                (&context.turn, &mut request.messages, &mut untrusted_sources);
-            let quiet = run_plan(parts, turn, calls, cancel, events, messages, sources).await?;
+            deferred.set_room(budget.tools_share(), &request.tools);
+            // A deferred tool called without loading it is loaded, not run.
+            let (calls, held) = deferred.hold(calls);
+            let within = Within {
+                turn: &context.turn,
+                deferred: &deferred,
+            };
+            let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
+            let quiet = if calls.is_empty() {
+                None
+            } else {
+                run_plan(parts, within, calls, cancel, events, messages, sources).await?
+            };
+            request.messages.extend(held);
+            if deferred.add_asked(&mut request.tools) {
+                with_tools = budget.less_tools(&request.tools);
+            }
             match quiet {
                 None => continue,
                 Some(quiet) => {
@@ -284,7 +322,7 @@ async fn answer(
     let mut said = false;
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
-        .map_err(|err| Stop::Failed(err.to_string()))?;
+        .map_err(model_failed)?;
     loop {
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
@@ -313,9 +351,28 @@ async fn answer(
                     "the answer ended without finishing".to_owned(),
                 ));
             }
-            Err(err) => return Err(Stop::Failed(err.to_string())),
+            Err(err) => return Err(model_failed(err)),
         }
     }
+}
+
+/// How the turn stops on a model's error: a request past the context is told
+/// to the user.
+fn model_failed(err: ChatError) -> Stop {
+    match err {
+        ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
+        ChatError::Connection(_)
+        | ChatError::Unauthorized
+        | ChatError::Status { .. }
+        | ChatError::Protocol(_) => Stop::Failed(err.to_string()),
+    }
+}
+
+/// The turn a plan runs in, and the tools it may load.
+#[derive(Clone, Copy)]
+struct Within<'a> {
+    turn: &'a Turn,
+    deferred: &'a Deferred,
 }
 
 /// Has the calls of one answer reviewed together, then runs the allowed
@@ -325,7 +382,7 @@ async fn answer(
 /// `turn.stop` ends the turn, a stop over a pause.
 async fn run_plan(
     parts: &Parts,
-    turn: &Turn,
+    Within { turn, deferred }: Within<'_>,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -360,7 +417,7 @@ async fn run_plan(
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, turn_id, allowed, cancel).await?;
+                let result = execute(parts, deferred, turn_id, allowed, cancel).await?;
                 let duration = started.elapsed();
                 quiet = match (quiet, quiet_tool::quiet(allowed)) {
                     (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
@@ -416,77 +473,6 @@ async fn run_plan(
         messages.push(ChatMessage::User(parts));
     }
     Ok(quiet)
-}
-
-/// Runs one allowed call: the core's own tools here, the others through the
-/// executor, within 30 s.
-async fn execute(
-    parts: &Parts,
-    turn_id: &TurnId,
-    call: &ToolCall,
-    cancel: &CancellationToken,
-) -> Result<ToolResult, Stop> {
-    // The tool's name only: its arguments may hold a file's or a mail's content.
-    tracing::debug!(tool = %call.tool, plugin = %call.plugin_id.as_str(), "running a tool call");
-    if call.plugin_id.as_str() == CORE_PLUGIN {
-        if call.tool == LOAD_SKILL {
-            return Ok(skills::load(&parts.skills, call));
-        }
-        // The turn's relay pauses listening or cuts the voice when it sees
-        // the call; the loop then ends the turn.
-        if let Some(quiet) = quiet_tool::quiet(call) {
-            return Ok(text_result(&call.id, quiet_tool::result(quiet).to_owned()));
-        }
-        // `ui.show` only checks the view here: the orchestrator opens it.
-        if call.tool == UI_SHOW {
-            return Ok(match ui_show::view(call) {
-                Ok(view) => text_result(&call.id, ui_show::result(&view)),
-                Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
-            });
-        }
-    }
-    let run = async {
-        if settings_tool::is_settings_tool(call) {
-            return match settings_tool::run(&parts.settings, turn_id, call).await {
-                Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
-            };
-        }
-        if memory_tool::is_remember(call) {
-            return match memory_tool::run(&parts.memory_tool, call).await {
-                Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
-            };
-        }
-        if plugins_tool::is_list(call) {
-            return match plugins_tool::list(&parts.plugins_tool) {
-                Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
-            };
-        }
-        if plugins_tool::is_enable(call) {
-            return match plugins_tool::run(&parts.plugins_tool, call).await {
-                Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
-            };
-        }
-        if connections_tool::is_add(call) {
-            return match connections_tool::run(&parts.connections_tool, call).await {
-                Ok(text) => text_result(&call.id, text),
-                Err(reason) => error_result(&call.id, &reason),
-            };
-        }
-        parts.tools.call(turn_id, call, cancel.clone()).await
-    };
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(Stop::Interrupted),
-        result = run => Ok(result),
-        () = tokio::time::sleep(TOOL_TIMEOUT) => Ok(error_result(
-            &call.id,
-            &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
-        )),
-    }
 }
 
 /// Waits for `future` unless the turn is cancelled first.

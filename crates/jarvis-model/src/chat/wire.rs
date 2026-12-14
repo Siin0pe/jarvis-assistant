@@ -164,7 +164,14 @@ pub(super) struct ErrorBody {
 #[derive(Debug, Deserialize)]
 pub(super) struct ErrorDetail {
     pub(super) message: String,
+    /// llama-server's kind of error, such as `exceed_context_size_error`.
+    #[serde(rename = "type", default)]
+    pub(super) kind: Option<String>,
 }
+
+/// llama-server's kind of error for a request past the context (its
+/// `ERROR_TYPE_EXCEED_CONTEXT_SIZE`, an HTTP 400).
+pub(super) const CONTEXT_FULL: &str = "exceed_context_size_error";
 
 #[cfg(test)]
 mod tests {

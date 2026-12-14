@@ -79,7 +79,7 @@ pub(crate) fn fits(
 /// The tokens a text is estimated to take: one per 3 bytes of UTF-8, the
 /// estimate the system prompt's budget test uses. A cautious estimate for
 /// prose, not a bound: digits, emoji or non-Latin text can take more.
-pub(super) fn estimated_tokens(text: &str) -> usize {
+pub(crate) fn estimated_tokens(text: &str) -> usize {
     estimated_bytes(text.len())
 }
 

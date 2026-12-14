@@ -17,6 +17,14 @@ llama-server.
     again too.
   - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
+- `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
+  [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
+  `tools.load` and its index (`MODE=deferred`, the default), as the agent
+  loop builds them (ADR-0107). `connection.json` is the server's
+  `tools/list` result; `linear-scenarios.json` holds requests aimed at
+  Linear's tools. A connection request passes when the model calls its tool,
+  at once or after loading it; it prints the score, the first token, the time
+  to the right call and the prompt's tokens as the server counts them.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the
