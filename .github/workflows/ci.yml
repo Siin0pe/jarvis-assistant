@@ -391,6 +391,16 @@ jobs:
           fi
           node .github/scripts/plugins-bundle.mjs check nsis "${installers[0]}"
 
+      # Install, update and uninstall with plugins left suspended in the
+      # installation folder: none survives, no file stays, and the data
+      # is kept or deleted as the uninstaller's choice says.
+      - name: Check the installer's update and uninstallation
+        if: steps.changes.outputs.tauriBuild == 'true'
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path target/release/bundle/nsis -Filter '*-setup.exe')
+          ./.github/scripts/installer-lifecycle.ps1 -Setup $installers[0].FullName
+
   # The Linux jobs are required checks on `main` like the Windows jobs
   # (ADR-0014).
   rust-linux:
