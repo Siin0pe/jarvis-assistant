@@ -32,9 +32,9 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::config::READ_EVERY;
+use super::config::{READ_EVERY, vad_settings};
 use crate::answer::JarvisVoice;
-use crate::echo::{EchoFilter, Heard, after_words, words};
+use crate::echo::{EchoFilter, EchoSettings, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
@@ -149,6 +149,17 @@ impl Hearing {
             audio: Vec::new(),
             whole: Whole::new(),
         })
+    }
+
+    /// The listening thread's hearing on `engine`, with its echo filter and
+    /// its end of utterance, transcribing in `lang`.
+    pub(super) fn on(
+        engine: Box<dyn SttEngine>,
+        lang: Lang,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let filter = EchoFilter::new(EchoSettings::default())?;
+        let settings = EndpointSettings::with_detector(&vad_settings());
+        Ok(Self::new(engine, &settings, filter, lang)?)
     }
 
     /// The user's language setting changed: the recognizer transcribes in

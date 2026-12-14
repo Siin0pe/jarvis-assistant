@@ -16,7 +16,6 @@ use jarvis_protocol::{Lang, VoiceEvent};
 
 use super::config::detector_settings;
 use super::hearing::{Hearing, Read};
-use super::listening::hearing_on;
 use super::ports::VoiceStartError;
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::SttEngine;
@@ -65,8 +64,8 @@ impl OfflineListening {
     ) -> Result<Self, VoiceStartError> {
         let detector = SpeechDetector::new(vad, &detector_settings())
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        let hearing =
-            hearing_on(engine, lang).map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let hearing = Hearing::on(engine, lang)
+            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         Ok(Self {
             detector,
             hearing,
