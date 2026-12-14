@@ -1,10 +1,11 @@
-// The rules between a plugin's window and the core: where its page is
-// served, what of the core it hears, and what it may ask. The page sits in a
+// The contract between a plugin's window and the core (ADR-0093): where its
+// page is served, what it may ask, and what it hears. The page sits in a
 // sandboxed frame of an opaque origin (`PluginFrame.svelte`) and talks only
-// through `postMessage`: it runs its own plugin's tools (`tool.run`, which
-// the core announces and validates like any call) and hears the events of
-// its own calls. Nothing else reaches it, and nothing else leaves it.
+// through `postMessage`: it calls its own plugin's tools and gets one
+// result per call, and hears when its plugin's data may have changed.
+// Nothing else reaches it, and nothing else leaves it.
 
+import type { Send } from "../bridge/send";
 import type { KeySystem } from "../platform";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -12,6 +13,9 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { JsonValue } from "../protocol/serde_json/JsonValue";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginId } from "../protocol/PluginId";
+import type { ToolPolicy } from "../protocol/ToolPolicy";
+import type { ToolResult } from "../protocol/ToolResult";
+import type { TurnStatus } from "../protocol/TurnStatus";
 
 /** The scheme the shell serves the pages under (`plugin_windows.rs`). */
 const SCHEME = "jarvis-plugin";
@@ -32,56 +36,87 @@ export function pageUrl(plugin: PluginInfo, system: KeySystem): string | null {
 /** The origin the page's messages come from: a sandboxed frame has none. */
 export const PAGE_ORIGIN = "null";
 
-/** What the page may ask: run one of its plugin's tools. */
-export interface RunRequest {
-  /** The page's own number, given back with the outcome. */
-  requestId: number;
-  tool: string;
-  arguments: { [key in string]: JsonValue };
-  /** What the user pressed, kept as the turn's request. */
-  label: string;
-}
+/** The version of the messages below, sent in `hello`. */
+export const WINDOW_API = 1;
+
+/** What a page sends the HUD. */
+export type FromPage =
+  /** Run one of its plugin's tools; `label` is kept as the turn's request
+   * when the call needs a turn. `id` is the page's own, given back. */
+  | { type: "call"; id: number; tool: string; arguments?: { [key in string]: JsonValue }; label: string }
+  /** Stop waiting for a call: its answer is `cancelled`, and a change still
+   * running is interrupted. */
+  | { type: "cancel"; id: number };
+
+/** How a call ended, as the page reads it. */
+export type CallOutcome =
+  /** The tool did it. */
+  | "done"
+  /** The tool ran and failed, or the core could not run it. */
+  | "failed"
+  /** It never ran: not one of the plugin's tools, the user's « non », a rule. */
+  | "refused"
+  /** The page cancelled it, or another request interrupted its turn. */
+  | "cancelled";
 
 /** What the HUD tells the page. */
 export type ToPage =
   /** The HUD's language and look, at load and at each change of theme. */
-  | { type: "jarvis.hello"; lang: string; theme: Record<string, string> }
-  /** An event of the page's own calls. */
-  | { type: "jarvis.event"; event: EventEnvelope }
-  /** The core's answer to a `tool.run`, or the HUD's refusal (`null`). */
-  | { type: "jarvis.outcome"; requestId: number; outcome: CommandOutcome | null };
+  | { type: "hello"; api: number; lang: string; theme: Record<string, string> }
+  /** The answer to a `call`, once: the tool's text, empty when it gave none. */
+  | { type: "result"; id: number; outcome: CallOutcome; text: string }
+  /** The plugin's data may have changed, by the page, by voice or by the
+   * plugin itself: what the page shows is read again. */
+  | { type: "changed" };
+
+/** A call a page asks for, once read. */
+export interface CallRequest {
+  id: number;
+  tool: string;
+  arguments: { [key in string]: JsonValue };
+  label: string;
+}
+
+/** A page's message once read: a call, a cancel, or something refused,
+ * with the id to answer when it had one. */
+export type PageMessage =
+  | { kind: "call"; request: CallRequest }
+  | { kind: "cancel"; id: number }
+  | { kind: "refused"; id: number | null };
 
 /** Bounds of what a page may send: a label and a request are short. */
 const MAX_LABEL = 120;
 const MAX_ARGUMENTS = 16_384;
 
 /**
- * The run a page's message asks for, or `null` for anything else: a message
- * of another shape, a tool that is not one of `plugin`'s, arguments that
- * are not an object or too long. The tools are the manifest's
- * (`[engine] tools`), the core checking again that the plugin runs them.
+ * A page's message, read: a `call` of one of `plugin`'s tools, with an
+ * object of arguments and a label, both short; a `cancel`; anything else
+ * refused. The tools are the manifest's (`[engine] tools`), the core
+ * checking again that the plugin runs them.
  */
-export function readRequest(plugin: PluginInfo, data: unknown): RunRequest | null {
-  if (typeof data !== "object" || data === null) return null;
+export function readMessage(plugin: PluginInfo, data: unknown): PageMessage {
+  if (typeof data !== "object" || data === null) return { kind: "refused", id: null };
   const message = data as Record<string, unknown>;
-  if (message.type !== "tool.run") return null;
-  const { requestId, tool, label } = message;
+  const id = typeof message.id === "number" && Number.isSafeInteger(message.id) ? message.id : null;
+  if (id === null) return { kind: "refused", id: null };
+  if (message.type === "cancel") return { kind: "cancel", id };
+  if (message.type !== "call") return { kind: "refused", id };
+  const { tool, label } = message;
   const args = message.arguments ?? {};
-  if (typeof requestId !== "number" || !Number.isSafeInteger(requestId)) return null;
-  if (typeof tool !== "string" || !ownTools(plugin).includes(tool)) return null;
-  if (typeof label !== "string" || label.trim() === "" || label.length > MAX_LABEL) return null;
-  if (typeof args !== "object" || args === null || Array.isArray(args)) return null;
-  if (JSON.stringify(args).length > MAX_ARGUMENTS) return null;
-  return { requestId, tool, arguments: args as { [key in string]: JsonValue }, label };
+  if (typeof tool !== "string" || !ownTools(plugin).some((own) => own.name === tool)) return { kind: "refused", id };
+  if (typeof label !== "string" || label.trim() === "" || label.length > MAX_LABEL) return { kind: "refused", id };
+  if (typeof args !== "object" || args === null || Array.isArray(args)) return { kind: "refused", id };
+  if (JSON.stringify(args).length > MAX_ARGUMENTS) return { kind: "refused", id };
+  return { kind: "call", request: { id, tool, arguments: args as { [key in string]: JsonValue }, label } };
 }
 
 /** The tools `plugin` declares. */
-function ownTools(plugin: PluginInfo): string[] {
-  return plugin.manifest.engine?.tools.map((tool) => tool.name) ?? [];
+function ownTools(plugin: PluginInfo): ToolPolicy[] {
+  return plugin.manifest.engine?.tools ?? [];
 }
 
-/** The command a request becomes: the plugin's id set here, never by the page. */
-export function runCommand(plugin: PluginId, request: RunRequest): Command {
+/** The command a call becomes: the plugin's id set here, never by the page. */
+export function runCommand(plugin: PluginId, request: CallRequest): Command {
   return {
     type: "tool.run",
     pluginId: plugin,
@@ -91,89 +126,205 @@ export function runCommand(plugin: PluginId, request: RunRequest): Command {
   };
 }
 
-/** The events held while the core has not yet answered a `tool.run`: a
- * window's turn is one call, a handful of events. Past it the oldest goes. */
+/** A window's calls waiting for their answer, at most: a page reads a list
+ * and makes one change at a time. Past it a call is refused. */
+const MAX_PENDING = 8;
+
+/** The ends of turns kept while a call waits for the core to name its turn:
+ * a window's turn is one call. Past it the oldest goes. */
 const MAX_HELD = 64;
 
+/** What the HUD saw of a turn: its call's result, and how it ended. */
+interface SeenTurn {
+  result?: ToolResult;
+  ended?: TurnStatus;
+}
+
+/** A call of the page, sent to the core. */
+interface Pending {
+  /** The turn the core started for it, once it answered. */
+  turn?: string;
+}
+
 /**
- * What a window hears of the core's events: the plan, the calls, their
- * progress and results when they are its plugin's, and the end of a turn
- * it started. A result names only its call, so the calls seen are kept.
+ * The HUD's side of one window: reads the page's messages, runs its calls,
+ * and answers each with one `result`; tells the page when its plugin's data
+ * may have changed. Nothing else of the core reaches the page.
  *
- * The core starts a turn, then answers the `tool.run` that asked it, so
- * the turn's first events can reach the HUD ahead of the answer that
- * names it. While a `tool.run` waits for its answer, the events of a turn
- * not yet known are held, and given back in order once the answer came:
- * the page hears a turn's events after the answer that tells it the turn
- * is its own.
+ * A read the gate lets run unseen comes back as the core's answer. A call
+ * that needs a turn is answered when its turn ends; the core starts the
+ * turn, then answers, so the turn's end can come ahead of the answer that
+ * names it, and is kept until then.
  */
-export class EventFilter {
-  readonly #calls = new Set<string>();
-  readonly #turns = new Set<string>();
-  #waiting = 0;
-  #held: EventEnvelope[] = [];
+export class WindowHost {
+  readonly #pending = new Map<number, Pending>();
+  /** The page's call each turn runs, by turn. */
+  readonly #turns = new Map<string, number>();
+  readonly #seen = new Map<string, SeenTurn>();
+  /** The plugin's calls running, by call: their turn and whether they change. */
+  readonly #calls = new Map<string, { turn: string | null; changes: boolean }>();
+  #closed = false;
 
-  constructor(readonly plugin: PluginId) {}
+  constructor(
+    readonly plugin: PluginInfo,
+    readonly send: Send,
+    readonly post: (message: ToPage) => void,
+  ) {}
 
-  /** A `tool.run` sent to the core, its answer not come yet. */
-  asked(): void {
-    this.#waiting += 1;
-  }
-
-  /**
-   * The core's answer to a `tool.run`, `null` when it never came: returns
-   * the held events the page hears at once, in the order they came.
-   */
-  answered(outcome: CommandOutcome | null): EventEnvelope[] {
-    this.#waiting = Math.max(0, this.#waiting - 1);
-    if (outcome?.status === "turn_started") this.#turns.add(outcome.turnId);
-    const held = this.#held;
-    this.#held = [];
-    return held.filter((envelope) => this.admits(envelope));
-  }
-
-  /**
-   * Whether the window hears `envelope` at once; an event of a turn that may
-   * be the answer still awaited is held and `false` returned.
-   */
-  admits(envelope: EventEnvelope): boolean {
-    if (!this.#ofPlugin(envelope)) return false;
-    const turn = envelope.turnId;
-    if (this.#waiting > 0 && turn !== null && !this.#turns.has(turn)) {
-      this.#hold(envelope);
-      return false;
+  /** A message of the page. */
+  async onPage(data: unknown): Promise<void> {
+    const message = readMessage(this.plugin, data);
+    if (message.kind === "refused") {
+      if (message.id !== null) this.#answer(message.id, "refused", "");
+      return;
     }
-    if (envelope.event.type !== "turn.ended") return true;
-    if (turn === null || !this.#turns.has(turn)) return false;
-    this.#turns.delete(turn);
-    return true;
+    if (message.kind === "cancel") {
+      await this.#cancel(message.id);
+      return;
+    }
+    const { request } = message;
+    if (this.#pending.has(request.id) || this.#pending.size >= MAX_PENDING) {
+      this.#answer(request.id, "refused", "");
+      return;
+    }
+    const pending: Pending = {};
+    this.#pending.set(request.id, pending);
+    let outcome: CommandOutcome | null = null;
+    try {
+      outcome = await this.send(runCommand(this.plugin.manifest.plugin.id, request));
+    } catch (e: unknown) {
+      console.warn("tool.run did not reach the core", e);
+    }
+    if (outcome?.status === "turn_started") {
+      if (this.#pending.get(request.id) !== pending) {
+        // Cancelled while the core started it.
+        await this.#interrupt(outcome.turnId);
+        return;
+      }
+      pending.turn = outcome.turnId;
+      this.#turns.set(outcome.turnId, request.id);
+      const seen = this.#seen.get(outcome.turnId);
+      this.#seen.delete(outcome.turnId);
+      if (seen?.ended !== undefined) this.#ended(outcome.turnId, seen.ended, seen.result);
+      else if (seen?.result !== undefined) this.#seen.set(outcome.turnId, { result: seen.result });
+      return;
+    }
+    if (this.#pending.get(request.id) !== pending) return;
+    if (outcome?.status === "tool_answered") {
+      this.#answer(request.id, outcome.result.outcome, textOf(outcome.result));
+    } else if (outcome?.status === "rejected") {
+      this.#answer(request.id, "refused", "");
+    } else {
+      this.#answer(request.id, "failed", "");
+    }
   }
 
-  /** Whether `envelope` is one of the events a window may hear at all. */
-  #ofPlugin(envelope: EventEnvelope): boolean {
+  /** An event of the core. */
+  onEvent(envelope: EventEnvelope): void {
     const event = envelope.event;
+    const turn = envelope.turnId;
     switch (event.type) {
-      case "tool.plan":
-        return event.plan.calls.some((planned) => planned.call.pluginId === this.plugin);
       case "tool.call":
-        if (event.call.pluginId !== this.plugin) return false;
-        this.#calls.add(event.call.id);
-        return true;
-      case "tool.progress":
-        return this.#calls.has(event.callId);
-      case "tool.result":
-        return this.#calls.has(event.result.callId);
+        if (event.call.pluginId === this.#id) {
+          const changes = !ownTools(this.plugin).some((tool) => tool.name === event.call.tool && tool.readOnly);
+          this.#calls.set(event.call.id, { turn, changes });
+        }
+        break;
+      case "tool.result": {
+        const call = this.#calls.get(event.result.callId);
+        if (call === undefined) break;
+        this.#calls.delete(event.result.callId);
+        if (call.changes && event.result.outcome === "done") this.#changed();
+        if (call.turn !== null) this.#see(call.turn).result = event.result;
+        break;
+      }
       case "turn.ended":
-        return true;
+        if (turn === null) break;
+        if (this.#turns.has(turn)) this.#ended(turn, event.status, this.#seen.get(turn)?.result);
+        else if (this.#awaiting()) this.#see(turn).ended = event.status;
+        else this.#seen.delete(turn);
+        break;
+      case "notice":
+        if (event.notice.pluginId === this.#id) this.#changed();
+        break;
+      case "plugin.state":
+        if (event.pluginId === this.#id && event.state.status === "running") this.#changed();
+        break;
       default:
-        return false;
+        break;
     }
   }
 
-  #hold(envelope: EventEnvelope): void {
-    this.#held.push(envelope);
-    if (this.#held.length > MAX_HELD) this.#held.shift();
+  /** The window closed: nothing more is posted. */
+  close(): void {
+    this.#closed = true;
+    this.#pending.clear();
   }
+
+  get #id(): PluginId {
+    return this.plugin.manifest.plugin.id;
+  }
+
+  /** Whether a call waits for the core to name its turn. */
+  #awaiting(): boolean {
+    for (const pending of this.#pending.values()) if (pending.turn === undefined) return true;
+    return false;
+  }
+
+  #see(turn: string): SeenTurn {
+    let seen = this.#seen.get(turn);
+    if (seen === undefined) {
+      seen = {};
+      this.#seen.set(turn, seen);
+      if (this.#seen.size > MAX_HELD) this.#seen.delete(this.#seen.keys().next().value!);
+    }
+    return seen;
+  }
+
+  /** The page's call that `turn` ran ended: its answer. */
+  #ended(turn: string, status: TurnStatus, result: ToolResult | undefined): void {
+    const id = this.#turns.get(turn);
+    this.#turns.delete(turn);
+    this.#seen.delete(turn);
+    if (id === undefined) return;
+    if (result !== undefined) this.#answer(id, result.outcome, textOf(result));
+    else this.#answer(id, status === "interrupted" ? "cancelled" : "failed", "");
+  }
+
+  async #cancel(id: number): Promise<void> {
+    const pending = this.#pending.get(id);
+    if (pending === undefined) return;
+    this.#answer(id, "cancelled", "");
+    if (pending.turn !== undefined) {
+      this.#turns.delete(pending.turn);
+      await this.#interrupt(pending.turn);
+    }
+  }
+
+  /** Interrupts `turn`, the core accepting a turn already ended. */
+  async #interrupt(turn: string): Promise<void> {
+    try {
+      await this.send({ type: "turn.interrupt", turnId: turn });
+    } catch (e: unknown) {
+      console.warn("turn.interrupt did not reach the core", e);
+    }
+  }
+
+  #answer(id: number, outcome: CallOutcome, text: string): void {
+    this.#pending.delete(id);
+    if (!this.#closed) this.post({ type: "result", id, outcome, text });
+  }
+
+  #changed(): void {
+    if (!this.#closed) this.post({ type: "changed" });
+  }
+}
+
+/** The text parts of `result`, one after the other. */
+function textOf(result: ToolResult): string {
+  return result.content
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n");
 }
 
 /**

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // The reminders' window, as the plugin builds it (`plugins/reminders/window`):
 // mounted on its own page, it lists the reminders from `reminders.list`'s
-// result, adds, moves and marks one done, lists them again after a change
-// it made, and says in the window what could not be done.
+// result, adds, moves and marks one done, lists them again whenever Jarvis
+// says they changed, and says in the window what could not be done.
 import { beforeEach, describe, expect, it } from "vitest";
 import page from "../../../../../plugins/reminders/window/index.html?raw";
 import { start } from "../../../../../plugins/reminders/window/window.js";
@@ -27,22 +27,14 @@ function port() {
   };
 }
 
-function result(turnId: string, text: string, tool = "c1") {
-  return {
-    type: "jarvis.event",
-    event: { turnId, event: { type: "tool.result", result: { callId: tool, content: [{ type: "text", text }], outcome: "done", undo: null }, durationMs: null } },
-  };
+/** The HUD's answer to the page's call `id`. */
+function answer(id: number, text: string, outcome = "done") {
+  return { type: "result", id, outcome, text };
 }
 
-function failed(turnId: string, text: string) {
-  return {
-    type: "jarvis.event",
-    event: { turnId, event: { type: "tool.result", result: { callId: "c1", content: [{ type: "text", text }], outcome: "failed", undo: null }, durationMs: null } },
-  };
-}
-
-function ended(turnId: string, status = "done") {
-  return { type: "jarvis.event", event: { turnId, event: { type: "turn.ended", status } } };
+/** Lets the page's awaited results run. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function status(): string {
@@ -61,10 +53,6 @@ function dropSubmits(): void {
   );
 }
 
-function started(requestId: unknown, turnId: string) {
-  return { type: "jarvis.outcome", requestId, outcome: { status: "turn_started", turnId } };
-}
-
 function items(): string[] {
   return [...document.querySelectorAll("#list .text")].map((node) => node.textContent ?? "");
 }
@@ -75,33 +63,33 @@ beforeEach(() => {
 });
 
 describe("the reminders' window", () => {
-  it("lists the reminders once the HUD said hello, in the HUD's colours", () => {
+  it("lists the reminders once the HUD said hello, in the HUD's colours", async () => {
     const hud = port();
     start(document, hud.port, () => new Date(2026, 11, 13, 18, 0));
     expect(hud.posted).toEqual([]);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: { "--color-accent": "#50b4ff" } });
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: { "--color-accent": "#50b4ff" } });
     expect(document.documentElement.style.getPropertyValue("--color-accent")).toBe("#50b4ff");
     expect(hud.posted).toEqual([
-      { type: "tool.run", requestId: 1, tool: "reminders.list", arguments: {}, label: "Lister les rappels" },
+      { type: "call", id: 1, tool: "reminders.list", arguments: {}, label: "Lister les rappels" },
     ]);
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", LIST));
+    hud.hear(answer(1, LIST));
+    await settle();
     expect(items()).toEqual(["Appeler Paul", "Sortir les poubelles"]);
     const when = [...document.querySelectorAll("#list .when")].map((node) => node.textContent);
     expect(when[1]).toBe("mardi 15 décembre, 19:30 · chaque lundi, jeudi");
   });
 
-  it("marks one done, then lists them again when its turn ended", () => {
+  it("marks one done, and lists them again when Jarvis says they changed", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", LIST));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
     const done = document.querySelector<HTMLButtonElement>('button[aria-label="Marquer « Appeler Paul » comme fait"]');
     done!.click();
     expect(hud.posted[1]).toEqual({
-      type: "tool.run",
-      requestId: 2,
+      type: "call",
+      id: 2,
       tool: "reminders.done",
       arguments: { id: "r1" },
       label: "Marquer « Appeler Paul » comme fait",
@@ -109,21 +97,39 @@ describe("the reminders' window", () => {
     // A second press while the first runs sends nothing.
     done!.click();
     expect(hud.posted).toHaveLength(2);
-    hud.hear(started(2, "t2"));
-    hud.hear(result("t2", "Reminder done."));
-    hud.hear(ended("t2"));
-    expect(hud.posted[2]).toMatchObject({ tool: "reminders.list", requestId: 3 });
-    hud.hear(started(3, "t3"));
-    hud.hear(result("t3", LIST.split("\n")[1]));
+    hud.hear({ type: "changed" });
+    hud.hear(answer(2, "Reminder done."));
+    await settle();
+    expect(hud.posted[2]).toMatchObject({ type: "call", tool: "reminders.list", id: 3 });
+    hud.hear(answer(3, LIST.split("\n")[1]));
+    await settle();
     expect(items()).toEqual(["Sortir les poubelles"]);
+    expect(document.querySelector('button[aria-disabled="true"]')).toBeNull();
   });
 
-  it("moves one an hour after its next occurrence", () => {
+  it("lists them again after a change made by voice, once while a reading runs", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", LIST));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear({ type: "changed" });
+    hud.hear({ type: "changed" });
+    expect(hud.posted).toHaveLength(1);
+    hud.hear(answer(1, LIST));
+    await settle();
+    expect(hud.posted).toHaveLength(2);
+    expect(hud.posted[1]).toMatchObject({ tool: "reminders.list", id: 2 });
+    hud.hear(answer(2, LIST.split("\n")[0]));
+    await settle();
+    expect(items()).toEqual(["Appeler Paul"]);
+    expect(hud.posted).toHaveLength(2);
+  });
+
+  it("moves one an hour after its next occurrence", async () => {
+    const hud = port();
+    start(document, hud.port);
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
     document.querySelector<HTMLButtonElement>('button[aria-label="Décaler « Appeler Paul » d\'une heure"]')!.click();
     expect(hud.posted[1]).toMatchObject({ tool: "reminders.update", arguments: { id: "r1", at: "2026-12-14T10:00" } });
   });
@@ -132,29 +138,25 @@ describe("the reminders' window", () => {
     dropSubmits();
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
     (document.getElementById("what") as HTMLInputElement).value = "Payer le loyer";
     (document.getElementById("when") as HTMLInputElement).value = "2026-12-20T09:00";
     document.getElementById("add-button")!.click();
     expect(hud.posted[1]).toEqual({
-      type: "tool.run",
-      requestId: 2,
+      type: "call",
+      id: 2,
       tool: "reminders.create",
       arguments: { text: "Payer le loyer", at: "2026-12-20T09:00" },
       label: "Créer le rappel « Payer le loyer »",
     });
     expect((document.getElementById("what") as HTMLInputElement).value).toBe("");
-    hud.hear(started(2, "t2"));
-    hud.hear(result("t2", "Reminder created."));
-    hud.hear(ended("t2"));
-    expect(hud.posted[2]).toMatchObject({ tool: "reminders.list", requestId: 3 });
   });
 
   it("adds one on Enter in a field", () => {
     dropSubmits();
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
     const what = document.getElementById("what") as HTMLInputElement;
     what.value = "Payer le loyer";
     (document.getElementById("when") as HTMLInputElement).value = "2026-12-20T09:00";
@@ -165,67 +167,67 @@ describe("the reminders' window", () => {
   it("asks for the reminder and its time to add one", () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
     (document.getElementById("what") as HTMLInputElement).value = "Payer le loyer";
     document.getElementById("add-button")!.click();
     expect(hud.posted).toHaveLength(1);
     expect(status()).toBe("Écris le rappel et choisis quand.");
   });
 
-  it("says a change failed, still after the list is read again, and lets the next one run", () => {
+  it("says a change failed, still after the list is read again, and lets the next one run", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", LIST));
-    hud.hear(ended("t1"));
-    const done = document.querySelector<HTMLButtonElement>('button[aria-label="Marquer « Appeler Paul » comme fait"]')!;
-    done.click();
-    hud.hear(started(2, "t2"));
-    hud.hear(failed("t2", "unknown reminder"));
-    hud.hear(ended("t2"));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
+    document.querySelector<HTMLButtonElement>('button[aria-label="Marquer « Appeler Paul » comme fait"]')!.click();
+    hud.hear(answer(2, "unknown reminder", "failed"));
+    await settle();
     expect(status()).toBe("Jarvis n'a pas pu faire ce changement.");
-    hud.hear(started(3, "t3"));
-    hud.hear(result("t3", LIST));
-    hud.hear(ended("t3"));
+    hud.hear({ type: "changed" });
+    hud.hear(answer(3, LIST));
+    await settle();
     expect(status()).toBe("Jarvis n'a pas pu faire ce changement.");
     document.querySelector<HTMLButtonElement>('button[aria-label="Marquer « Appeler Paul » comme fait"]')!.click();
-    expect(hud.posted[3]).toMatchObject({ tool: "reminders.done", requestId: 4 });
+    expect(hud.posted[3]).toMatchObject({ tool: "reminders.done", id: 4 });
     expect(status()).toBe("");
   });
 
-  it("says a change failed when its turn ended without a call", () => {
+  it("says a refused change, and says nothing of one cancelled", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", LIST));
-    hud.hear(ended("t1"));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, LIST));
+    await settle();
     document.querySelector<HTMLButtonElement>('button[aria-label="Décaler « Appeler Paul » à demain"]')!.click();
-    hud.hear(started(2, "t2"));
-    hud.hear(ended("t2", "failed"));
-    expect(status()).toBe("Jarvis n'a pas pu faire ce changement.");
+    hud.hear(answer(2, "", "cancelled"));
+    await settle();
+    expect(status()).toBe("");
     expect(document.querySelector('button[aria-disabled="true"]')).toBeNull();
+    document.querySelector<HTMLButtonElement>('button[aria-label="Décaler « Appeler Paul » à demain"]')!.click();
+    hud.hear(answer(3, "", "refused"));
+    await settle();
+    expect(status()).toBe("Jarvis n'a pas pu faire ce changement.");
   });
 
-  it("says the list could not be read when its turn ended without it", () => {
+  it("says the list could not be read", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(ended("t1", "failed"));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, "", "failed"));
+    await settle();
     expect(status()).toBe("Jarvis n'a pas pu lire tes rappels.");
   });
 
-  it("says when none is to come, and when the list could not be read", () => {
+  it("says when none is to come, and greets once", async () => {
     const hud = port();
     start(document, hud.port);
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
-    hud.hear(started(1, "t1"));
-    hud.hear(result("t1", "No reminder."));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
+    hud.hear(answer(1, "No reminder."));
+    await settle();
     expect(status()).toBe("Aucun rappel à venir.");
-    hud.hear({ type: "jarvis.outcome", requestId: 99, outcome: null });
-    hud.hear({ type: "jarvis.hello", lang: "fr", theme: {} });
+    hud.hear(answer(99, "- x: « y » (once), next already rung"));
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
     expect(hud.posted).toHaveLength(1);
   });
 });

@@ -204,6 +204,8 @@ pub(crate) struct FakeGate {
     pub(crate) hang: bool,
     /// Drops this call from its answer, to test a gate that forgets one.
     pub(crate) forget: Option<String>,
+    /// The tools it lets run unseen, outside any turn.
+    pub(crate) unseen: Vec<String>,
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
 }
 
@@ -248,6 +250,10 @@ impl PlanGate for FakeGate {
                 Reviewed { call, verdict }
             })
             .collect()
+    }
+
+    async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
+        self.unseen.contains(&call.tool).then_some(call)
     }
 }
 

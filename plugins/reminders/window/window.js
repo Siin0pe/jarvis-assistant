@@ -1,15 +1,14 @@
 // The reminders' window: the upcoming reminders, one to add, and each one
-// marked done or moved later. It runs only its plugin's tools, through the
-// HUD (`tool.run`), and reads their results from the events the HUD
-// forwards; it reaches nothing else.
+// marked done or moved later. It calls only its plugin's tools, through the
+// HUD (`jarvis-window.js`), and reads the list again whenever Jarvis says
+// the reminders may have changed, by the window, by voice or by a ring.
 
+import { connect, parentPort } from "./jarvis-window.js";
 import { later, parseList, repeatText, whenText, words } from "./reminders.js";
 
 /**
  * @typedef {import("./reminders.js").Reminder} Reminder
- * @typedef {{ post: (message: unknown) => void,
- *   listen: (onmessage: (data: any) => void) => void }} Port
- * @typedef {{ outcome: string, content: Array<{ type: string, text?: string }> }} Result
+ * @typedef {import("./jarvis-window.js").Port} Port
  */
 
 /**
@@ -27,29 +26,43 @@ export function start(doc, port, now = () => new Date()) {
   const when = /** @type {HTMLInputElement} */ ($("when"));
   let w = words("fr");
   let greeted = false;
-  let nextRequest = 1;
   /** @type {string} what went wrong with the last change, kept until the next one */
   let problem = "";
-  /** @type {Map<number, string>} what each request asked: `list` or a change */
-  const requests = new Map();
-  /** @type {Map<string, { kind: string, done: boolean }>} the same, by the turn the core started, with whether its call succeeded */
-  const turns = new Map();
+  let reading = false;
+  /** whether the list changed while it was being read: it is read again */
+  let stale = false;
 
-  /**
-   * @param {string} tool
-   * @param {Record<string, unknown>} args
-   * @param {string} label
-   * @param {string} kind
-   */
-  function run(tool, args, label, kind) {
-    const requestId = nextRequest++;
-    requests.set(requestId, kind);
-    port.post({ type: "tool.run", requestId, tool, arguments: args, label });
-  }
+  const jarvis = connect(port, {
+    onhello(hello) {
+      for (const [token, value] of Object.entries(hello.theme ?? {})) {
+        if (token.startsWith("--")) doc.documentElement.style.setProperty(token, String(value));
+      }
+      w = words(hello.lang);
+      retitle();
+      if (!greeted) {
+        greeted = true;
+        void refresh();
+      }
+    },
+    onchanged() {
+      if (greeted) void refresh();
+    },
+  });
 
-  function refresh() {
-    if (problem === "") status.textContent = w.loading;
-    run("reminders.list", {}, w.list, "list");
+  /** Reads the list, once at a time; a change heard meanwhile reads it again. */
+  async function refresh() {
+    if (reading) {
+      stale = true;
+      return;
+    }
+    reading = true;
+    stale = false;
+    if (problem === "" && list.childElementCount === 0) status.textContent = w.loading;
+    const { outcome, text } = await jarvis.call("reminders.list", {}, w.list).done;
+    reading = false;
+    if (outcome === "done") render(parseList(text));
+    else if (problem === "") status.textContent = w.failed;
+    if (stale) void refresh();
   }
 
   /** @param {boolean} busy */
@@ -65,16 +78,19 @@ export function start(doc, port, now = () => new Date()) {
   }
 
   /**
+   * Makes one change; the list follows from Jarvis's `changed`.
    * @param {string} tool
    * @param {Record<string, unknown>} args
    * @param {string} label
    */
-  function change(tool, args, label) {
+  async function change(tool, args, label) {
     if (busy()) return;
     setBusy(true);
     problem = "";
     status.textContent = "";
-    run(tool, args, label, "change");
+    const { outcome } = await jarvis.call(tool, args, label).done;
+    if (outcome === "failed" || outcome === "refused") fail(w.refused);
+    setBusy(false);
   }
 
   /**
@@ -109,13 +125,13 @@ export function start(doc, port, now = () => new Date()) {
         actions.className = "actions";
         actions.append(
           button(w.doneButton, w.doneFor(reminder.text), () =>
-            change("reminders.done", { id: reminder.id }, w.done(reminder.text)),
+            void change("reminders.done", { id: reminder.id }, w.done(reminder.text)),
           ),
           button(w.hourButton, w.hourFor(reminder.text), () =>
-            change("reminders.update", { id: reminder.id, at: later(reminder, 60, now()) }, w.later(reminder.text)),
+            void change("reminders.update", { id: reminder.id, at: later(reminder, 60, now()) }, w.later(reminder.text)),
           ),
           button(w.tomorrowButton, w.tomorrowFor(reminder.text), () =>
-            change("reminders.update", { id: reminder.id, at: later(reminder, 24 * 60, now()) }, w.later(reminder.text)),
+            void change("reminders.update", { id: reminder.id, at: later(reminder, 24 * 60, now()) }, w.later(reminder.text)),
           ),
         );
         item.append(body, actions);
@@ -139,69 +155,6 @@ export function start(doc, port, now = () => new Date()) {
     $("list-title").textContent = w.listTitle;
   }
 
-  /**
-   * @param {{ kind: string, done: boolean }} turn
-   * @param {Result} result
-   */
-  function onresult(turn, result) {
-    turn.done = result.outcome === "done";
-    if (turn.kind === "list" && turn.done) {
-      render(parseList(result.content.find((part) => part.type === "text")?.text ?? ""));
-    }
-  }
-
-  /**
-   * A turn of the window ended: a list that gave nothing says so, a change
-   * that did not succeed says so, and the list is read again after a change.
-   * @param {{ kind: string, done: boolean }} turn
-   */
-  function onended(turn) {
-    if (turn.kind === "list") {
-      if (!turn.done) status.textContent = w.failed;
-      return;
-    }
-    if (!turn.done) fail(w.refused);
-    setBusy(false);
-    refresh();
-  }
-
-  port.listen((data) => {
-    if (typeof data !== "object" || data === null) return;
-    if (data.type === "jarvis.hello") {
-      for (const [token, value] of Object.entries(data.theme ?? {})) {
-        if (token.startsWith("--")) doc.documentElement.style.setProperty(token, String(value));
-      }
-      w = words(data.lang);
-      retitle();
-      if (!greeted) {
-        greeted = true;
-        refresh();
-      }
-    } else if (data.type === "jarvis.outcome") {
-      const kind = requests.get(data.requestId);
-      requests.delete(data.requestId);
-      if (kind === undefined) return;
-      if (data.outcome?.status === "turn_started") {
-        turns.set(data.outcome.turnId, { kind, done: false });
-        return;
-      }
-      if (kind === "list") status.textContent = w.failed;
-      else {
-        fail(w.refused);
-        setBusy(false);
-      }
-    } else if (data.type === "jarvis.event") {
-      const turn = turns.get(data.event?.turnId);
-      if (turn === undefined) return;
-      const event = data.event.event;
-      if (event?.type === "tool.result") onresult(turn, event.result);
-      if (event?.type === "turn.ended") {
-        turns.delete(data.event.turnId);
-        onended(turn);
-      }
-    }
-  });
-
   // A button, not a form's submit: the page's sandboxed frame allows no
   // form, and its browser drops a form's submit unheard by any script.
   function create() {
@@ -211,7 +164,7 @@ export function start(doc, port, now = () => new Date()) {
       return;
     }
     if (busy()) return;
-    change("reminders.create", { text, at: when.value }, w.create(text));
+    void change("reminders.create", { text, at: when.value }, w.create(text));
     what.value = "";
     when.value = "";
   }
@@ -228,12 +181,5 @@ export function start(doc, port, now = () => new Date()) {
 }
 
 // In the HUD's frame: the HUD is the parent window, the only one it speaks to.
-if (typeof window !== "undefined" && window.parent !== window) {
-  start(document, {
-    post: (message) => window.parent.postMessage(message, "*"),
-    listen: (onmessage) =>
-      window.addEventListener("message", (event) => {
-        if (event.source === window.parent) onmessage(event.data);
-      }),
-  });
-}
+const port = parentPort();
+if (port !== null) start(document, port);

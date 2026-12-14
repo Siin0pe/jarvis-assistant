@@ -1,6 +1,6 @@
 # ADR-0089: A plugin's window is its own page, in a sandboxed frame, that runs only its own tools
 
-- Status: Proposed
+- Status: Proposed; the messages between the page and the HUD (« Its own tools », « Its own calls' events ») follow [ADR-0093](ADR-0093-function-window-contract.md)
 - Date: 2026-12-13
 - Ticket: JAR-362
 

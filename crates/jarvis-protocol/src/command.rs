@@ -21,6 +21,7 @@ use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
 use crate::theme::Theme;
+use crate::tool::ToolResult;
 use crate::turn::Session;
 use crate::voice::{Lang, VoiceInfo, VoiceMode};
 
@@ -163,10 +164,11 @@ pub enum Command {
         /// `true` on press, `false` on release.
         pressed: bool,
     },
-    /// Run one tool of a plugin without asking the model: a widget button
-    /// or a radial menu entry. Starts a turn (`UserInput::Action`); the call
-    /// is announced and validated like any other. Sent by the HUD's
-    /// `WidgetHost`, which sets `pluginId` itself: the tool must belong to it.
+    /// Run one tool of a plugin without the model (a window, a button). A
+    /// read the gate lets run unseen runs outside any turn and answers
+    /// [`CommandOutcome::ToolAnswered`]; any other call starts a turn
+    /// (`UserInput::Action`), judged by the gate like any call. The HUD
+    /// sets `pluginId` itself: the tool must belong to it (ADR-0093).
     #[serde(rename = "tool.run")]
     ToolRun {
         /// The plugin that owns the button.
@@ -397,6 +399,11 @@ pub enum CommandOutcome {
     TurnStarted {
         /// The new turn.
         turn_id: TurnId,
+    },
+    /// `tool.run` ran a read unseen, outside any turn: its result.
+    ToolAnswered {
+        /// What the tool returned, `done` or `failed`.
+        result: ToolResult,
     },
     /// Answer to `status`.
     Status {

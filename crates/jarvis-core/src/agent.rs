@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use jarvis_protocol::{
-    ChatModel, Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    TurnContext,
+    ChatModel, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, RequestedAction, ToolResult, TurnContext,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
@@ -25,6 +25,7 @@ mod claims;
 mod ports;
 mod prompt;
 mod run;
+mod unseen;
 
 pub(crate) use calls::error_result;
 mod skills;
@@ -153,6 +154,10 @@ impl Engine for AgentLoop {
         self.parts.tools.unregister(plugin_id).await;
         self.parts.gate.unregister(plugin_id);
         self.parts.skills.write().remove(plugin_id);
+    }
+
+    async fn run_unseen(&self, action: &RequestedAction, lang: Lang) -> Option<ToolResult> {
+        unseen::run(&self.parts, action, lang).await
     }
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
