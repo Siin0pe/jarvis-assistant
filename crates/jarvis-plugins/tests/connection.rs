@@ -1,0 +1,278 @@
+//! The connector against a fake MCP server online and its fake
+//! authorization server (`connection/fake.rs`): the connection without a
+//! sign-in, the sign-in in a fake browser with its tokens in a vault, a
+//! refusal, a page left unanswered, the metadata, signing out.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use jarvis_plugins::{Browser, HttpConnector};
+use jarvis_protocol::{
+    ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
+    ConnectionUrl, ConnectionVault, Lang, McpConnector, StoreError, ToolCall, ToolCallId,
+    ToolOutcome, TurnId,
+};
+use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
+
+#[path = "connection/fake.rs"]
+mod fake;
+
+use fake::{Behaviour, Fake};
+
+/// A vault in memory.
+#[derive(Default)]
+struct MemoryVault(Mutex<HashMap<ConnectionId, String>>);
+
+impl ConnectionVault for MemoryVault {
+    fn load(&self, id: &ConnectionId) -> Result<Option<String>, StoreError> {
+        Ok(self.0.lock().get(id).cloned())
+    }
+
+    fn save(&self, id: &ConnectionId, value: &str) -> Result<(), StoreError> {
+        self.0.lock().insert(id.clone(), value.to_owned());
+        Ok(())
+    }
+
+    fn clear(&self, id: &ConnectionId) -> Result<(), StoreError> {
+        self.0.lock().remove(id);
+        Ok(())
+    }
+}
+
+/// A browser that follows the sign-in page's redirect as a user who says
+/// yes would, and keeps the address it was asked to open.
+#[derive(Default)]
+struct FollowingBrowser(Mutex<Vec<String>>);
+
+impl Browser for FollowingBrowser {
+    fn open(&self, url: &str) -> Result<(), String> {
+        self.0.lock().push(url.to_owned());
+        let url = url.to_owned();
+        tokio::spawn(async move {
+            // The redirect lands on Jarvis's local address, which answers.
+            if let Err(err) = reqwest::get(url).await {
+                panic!("the fake browser could not follow the sign-in: {err}");
+            }
+        });
+        Ok(())
+    }
+}
+
+/// A browser whose page nobody answers.
+struct IdleBrowser;
+
+impl Browser for IdleBrowser {
+    fn open(&self, _url: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn connection(fake: &Fake) -> Connection {
+    let (Ok(name), Ok(url)) = (
+        ConnectionText::new("Agenda"),
+        ConnectionUrl::parse(&fake.mcp()),
+    ) else {
+        panic!("the fake's address is not a connection's");
+    };
+    Connection {
+        id: ConnectionId::new("agenda-1"),
+        name,
+        url,
+        publisher: None,
+    }
+}
+
+fn call(connection: &Connection) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("call-1"),
+        plugin_id: connection.id.owner(),
+        tool: fake::TOOL.to_owned(),
+        arguments: serde_json::json!({}),
+        decision: None,
+        summary: None,
+        label: None,
+    }
+}
+
+async fn calls_the_tool(session: &dyn jarvis_protocol::McpSession, connection: &Connection) {
+    let result = session
+        .call(
+            &TurnId::new("turn-1"),
+            &call(connection),
+            CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(result.outcome, ToolOutcome::Done, "{result:?}");
+}
+
+#[tokio::test]
+async fn connects_without_a_sign_in_to_a_server_that_asks_none() {
+    let fake = Fake::start(Behaviour::default()).await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let connection = connection(&fake);
+    let session = connector.connect(&connection).await.unwrap();
+    let names: Vec<_> = session
+        .tools()
+        .iter()
+        .map(|tool| tool.name.as_str())
+        .collect();
+    assert_eq!(names, [fake::TOOL]);
+    calls_the_tool(session.as_ref(), &connection).await;
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn signs_in_in_the_browser_then_connects_with_the_tokens_kept() {
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let vault = Arc::new(MemoryVault::default());
+    let browser = Arc::new(FollowingBrowser::default());
+    let connector = HttpConnector::new(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        Arc::clone(&browser) as Arc<dyn Browser>,
+    );
+    let connection = connection(&fake);
+
+    assert_eq!(
+        connector.connect(&connection).await.err(),
+        Some(ConnectError::AuthorizationRequired)
+    );
+
+    connector.authorize(&connection, Lang::Fr).await.unwrap();
+    let opened = browser.0.lock().clone();
+    assert_eq!(opened.len(), 1);
+    assert!(opened[0].starts_with(&format!("{}/authorize?", fake.base)));
+    assert!(
+        opened[0].contains("code_challenge_method=S256"),
+        "{}",
+        opened[0]
+    );
+    let kept = vault
+        .0
+        .lock()
+        .get(&connection.id)
+        .cloned()
+        .expect("tokens kept");
+    assert!(kept.contains(fake::ACCESS_TOKEN));
+    assert!(!kept.contains("header.payload.signature"), "{kept}");
+
+    let session = connector.connect(&connection).await.unwrap();
+    calls_the_tool(session.as_ref(), &connection).await;
+    session.stop().await;
+    let bearer = format!("Bearer {}", fake::ACCESS_TOKEN);
+    assert!(
+        fake.behaviour
+            .lock()
+            .authorizations
+            .iter()
+            .any(|seen| seen.as_deref() == Some(bearer.as_str()))
+    );
+    assert_eq!(fake.behaviour.lock().grants, ["authorization_code"]);
+
+    connector.forget(&connection).await.unwrap();
+    assert!(vault.0.lock().is_empty());
+    assert_eq!(
+        connector.connect(&connection).await.err(),
+        Some(ConnectError::AuthorizationRequired)
+    );
+}
+
+#[tokio::test]
+async fn a_refusal_in_the_browser_keeps_no_token() {
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        refuses: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let vault = Arc::new(MemoryVault::default());
+    let connector = HttpConnector::new(
+        Arc::clone(&vault) as Arc<dyn ConnectionVault>,
+        Arc::new(FollowingBrowser::default()),
+    );
+    let refused = connector.authorize(&connection(&fake), Lang::En).await;
+    assert!(
+        matches!(
+            refused,
+            Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationRefused,
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
+    assert!(vault.0.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_sign_in_page_left_unanswered_times_out() {
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser))
+        .with_authorization_wait(Duration::from_millis(300));
+    let waited = connector.authorize(&connection(&fake), Lang::Fr).await;
+    assert!(
+        matches!(
+            waited,
+            Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationTimedOut,
+                ..
+            })
+        ),
+        "{waited:?}"
+    );
+}
+
+#[tokio::test]
+async fn reads_how_the_server_signs_in_before_any_sign_in() {
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let url = ConnectionUrl::parse(&fake.mcp()).unwrap();
+    let metadata = connector.inspect(&url).await.unwrap();
+    assert_eq!(metadata.url, url);
+    let authorization = metadata.authorization.expect("an authorization");
+    assert_eq!(authorization.issuer.as_deref(), Some(fake.base.as_str()));
+    assert_eq!(authorization.scopes, ["agenda.read"]);
+    assert_eq!(authorization.registration, ClientRegistration::Dynamic);
+}
+
+#[tokio::test]
+async fn an_address_nobody_answers_is_unreachable() {
+    // A port just freed: nothing listens there.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let connection = Connection {
+        id: ConnectionId::new("nobody"),
+        name: ConnectionText::new("Personne").unwrap(),
+        url: ConnectionUrl::parse(&format!("http://127.0.0.1:{port}/mcp")).unwrap(),
+        publisher: None,
+    };
+    let failed = connector.connect(&connection).await;
+    assert!(
+        matches!(
+            failed,
+            Err(ConnectError::Failed {
+                failure: ConnectionFailure::Unreachable,
+                ..
+            })
+        ),
+        "{:?}",
+        failed.err()
+    );
+}

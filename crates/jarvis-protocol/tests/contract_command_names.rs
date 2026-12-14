@@ -3,9 +3,9 @@
 //! One case per variant, so a rename or a `name()` arm that drifts fails here.
 
 use jarvis_protocol::{
-    Command, HudScreen, JarvisFolder, Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep,
-    PageSize, PermissionSettings, PlanId, PluginId, PopupId, SessionId, ShortcutAction, Theme,
-    TurnId, UserDecision, VoiceMode,
+    Command, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder, Lang, MemoryId,
+    ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId, PluginId,
+    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision, VoiceMode,
 };
 use serde_json::json;
 
@@ -21,6 +21,8 @@ use wire::type_of;
 )]
 fn commands_use_spec_names() {
     let plugin = || PluginId::new("jarvis.mail");
+    let connection = || ConnectionId::new("c1");
+    let url = || ConnectionUrl::parse("https://mcp.example.com/mcp").unwrap();
     let cases = [
         (Command::Status, "status"),
         (Command::ProfileList, "profile.list"),
@@ -116,6 +118,37 @@ fn commands_use_spec_names() {
                 theme: Theme::default(),
             },
             "theme.select",
+        ),
+        (Command::ConnectionList, "connection.list"),
+        (
+            Command::ConnectionInspect { url: url() },
+            "connection.inspect",
+        ),
+        (
+            Command::ConnectionAdd {
+                name: ConnectionText::new("Agenda").unwrap(),
+                url: url(),
+                publisher: None,
+            },
+            "connection.add",
+        ),
+        (
+            Command::ConnectionConnect {
+                connection_id: connection(),
+            },
+            "connection.connect",
+        ),
+        (
+            Command::ConnectionDisconnect {
+                connection_id: connection(),
+            },
+            "connection.disconnect",
+        ),
+        (
+            Command::ConnectionRemove {
+                connection_id: connection(),
+            },
+            "connection.remove",
         ),
         (Command::VoiceOutput { enabled: false }, "voice.output"),
         (
@@ -286,8 +319,14 @@ const fn variant(command: &Command) -> usize {
         Command::OnboardingFinish => 49,
         Command::OnboardingRestart => 50,
         Command::FolderOpen { .. } => 51,
+        Command::ConnectionList => 52,
+        Command::ConnectionInspect { .. } => 53,
+        Command::ConnectionAdd { .. } => 54,
+        Command::ConnectionConnect { .. } => 55,
+        Command::ConnectionDisconnect { .. } => 56,
+        Command::ConnectionRemove { .. } => 57,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 52;
+const COMMANDS: usize = 58;

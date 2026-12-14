@@ -49,7 +49,7 @@ Design principles (spec §5):
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built: the Windows, Linux and macOS credential stores; the logs; `HistoryStore`, the sessions' port adapter; `MemoryBank`, the memory's, with its word search |
 | `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built |
 | `jarvis-process` | lib | Child processes that die with Jarvis, with their whole tree: job object on Windows, process group on Unix, `PR_SET_PDEATHSIG` on Linux; the error output's last line kept apart from the status, never logged | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
-| `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, crash and stop | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
+| `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, crash and stop. `HttpConnector`: reaches a connection's MCP server online over Streamable HTTP and signs in in the browser (the `McpConnector` port) | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md), [ADR-0102](../decisions/ADR-0102-connections.md)) |
 | `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), a `.docx` read page by page and a new Word sheet written from blocks. Shared by the office plugin's closed `.docx` editing and the study plugin | Built |
 | `jarvis-echo` (`plugins/echo`) | lib + bin `jarvis-echo` | Test plugin, never shipped: a minimal MCP server whose tools answer, report the turn id, wait for a cancel, send a notice or crash | Built |
 | `jarvis-screen` (`plugins/screen`) | bin `jarvis-screen` | Screen plugin: `screen.look { x, y, width, height }` captures a zone of the primary screen (the whole screen when the arguments are left out) and returns it as an MCP image for the model's vision projector (EF-09). Read-only, its text untrusted | Built: Windows Graphics Capture through `windows-capture`; Linux and macOS capture and an interactive selector are planned |
@@ -107,12 +107,12 @@ Each need of the core is a trait of `jarvis-protocol`; an adapter crate implemen
 | Port (`jarvis-protocol`) | Adapter |
 |---|---|
 | `ChatModel`, `AnswerStream`, `ModelServer` | `jarvis-model` |
-| `McpLauncher`, `McpSession` | `jarvis-plugins` |
-| `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore` | `jarvis-storage` |
+| `McpLauncher`, `McpSession`, `McpConnector` | `jarvis-plugins` |
+| `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore`, `ConnectionStore`, `ConnectionVault` | `jarvis-storage` |
 | `ModelStore` | `jarvis-models` |
 | `VoiceLink` | `jarvis-voice` |
 | `CpuProbe`, `GpuProbe`, `Updater`, `UpdateNotes` | `jarvis-shell` (the shell implements them itself, at the edge) |
-| `Engine` | `jarvis-core`: `AgentLoop` is the engine the orchestrator drives |
+| `Engine`, `ServerHost` | `jarvis-core`: `AgentLoop` is the engine the orchestrator drives, and takes the connections' servers in |
 
 Two of these are also implemented inside `jarvis-core`, which is not an adapter and needs no outside crate for them: `SelectedModels` implements `ModelStore` over the adapter's store to expose only the selected models (`selected_models.rs`), and `AgentLoop` is the `Engine`.
 The other implementations found in the core are test doubles.
@@ -121,9 +121,9 @@ The other implementations found in the core are test doubles.
 
 The top-level modules of each library (or binary) root, from its `mod` declarations, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
 
-**`jarvis-protocol`** (30 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
+**`jarvis-protocol`** (31 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
 
-**`jarvis-core`** (22 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
+**`jarvis-core`** (23 modules; `src/lib.rs`): `agent`, `clock`, `connections`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 
 **`jarvis-voice`** (18 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `tts`, `vad`, `wake`, `words`.
 
@@ -133,7 +133,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`, `system` (the `System` trait of `system/contract.rs`, a leaf each system's adapter implements in `system/{linux,macos,windows}.rs`, selected as `Current`; any other system stops the build in `system/unsupported.rs`).
 
-**`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`, `test_support`.
+**`jarvis-plugins`** (6 modules; `src/lib.rs`): `connection`, `convert`, `describe`, `notices`, `session`, `test_support`.
 
 **`jarvis-ooxml`** (5 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `xml`.
 

@@ -1,0 +1,193 @@
+//! The fakes of the connections' tests: a server, a connector, an engine
+//! and a store in memory.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use jarvis_protocol::{
+    AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure,
+    ConnectionMetadata, EngineError, McpSession, PluginId, ProcessExit, StoreError, ToolCall,
+    ToolResult, ToolSpec, TurnId,
+};
+use parking_lot::Mutex;
+
+use super::super::*;
+
+/// A server with one tool, stopped on demand.
+pub(super) struct FakeSession {
+    pub(super) tools: Vec<ToolSpec>,
+    pub(super) gone: CancellationToken,
+}
+
+#[async_trait]
+impl McpSession for FakeSession {
+    fn tools(&self) -> &[ToolSpec] {
+        &self.tools
+    }
+
+    async fn call(
+        &self,
+        _turn: &TurnId,
+        call: &ToolCall,
+        _cancel: CancellationToken,
+    ) -> ToolResult {
+        crate::agent::error_result(&call.id, "not called in these tests")
+    }
+
+    async fn stopped(&self) -> ProcessExit {
+        self.gone.cancelled().await;
+        ProcessExit {
+            status: "the connection closed".to_owned(),
+            last_error_line: None,
+        }
+    }
+
+    async fn stop(&self) {
+        self.gone.cancel();
+    }
+}
+
+/// What the fake connector does and saw.
+#[derive(Default)]
+pub(super) struct Script {
+    /// Tokens kept, by connection: a server that asks for a sign-in
+    /// connects only with them.
+    pub(super) signed_in: Vec<ConnectionId>,
+    pub(super) asks_sign_in: bool,
+    pub(super) refuses_sign_in: bool,
+    pub(super) unreachable: bool,
+    pub(super) authorizations: usize,
+    pub(super) forgotten: Vec<ConnectionId>,
+    /// The last server given, to make it stop.
+    pub(super) last: Option<CancellationToken>,
+}
+
+#[derive(Default)]
+pub(super) struct FakeConnector(pub(super) Mutex<Script>);
+
+#[async_trait]
+impl McpConnector for FakeConnector {
+    async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
+        Ok(ConnectionMetadata {
+            url: url.clone(),
+            authorization: Some(ConnectionAuthorization {
+                issuer: None,
+                scopes: Vec::new(),
+                registration: ClientRegistration::MetadataDocument,
+            }),
+        })
+    }
+
+    async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError> {
+        let mut script = self.0.lock();
+        if script.unreachable {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::Unreachable,
+                detail: "refused".to_owned(),
+            });
+        }
+        if script.asks_sign_in && !script.signed_in.contains(&connection.id) {
+            return Err(ConnectError::AuthorizationRequired);
+        }
+        let gone = CancellationToken::new();
+        script.last = Some(gone.clone());
+        Ok(Box::new(FakeSession {
+            tools: vec![ToolSpec {
+                name: "agenda.today".to_owned(),
+                description: "Today's events".to_owned(),
+                input_schema: serde_json::json!({ "type": "object" }),
+            }],
+            gone,
+        }))
+    }
+
+    async fn authorize(&self, connection: &Connection, _lang: Lang) -> Result<(), ConnectError> {
+        let mut script = self.0.lock();
+        script.authorizations += 1;
+        if script.refuses_sign_in {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationRefused,
+                detail: "access_denied".to_owned(),
+            });
+        }
+        script.signed_in.push(connection.id.clone());
+        Ok(())
+    }
+
+    async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
+        let mut script = self.0.lock();
+        script.signed_in.retain(|id| id != &connection.id);
+        script.forgotten.push(connection.id.clone());
+        Ok(())
+    }
+}
+
+/// A server the fake engine holds: its owner, its session, its policies.
+pub(super) type Attached = (
+    PluginId,
+    Arc<dyn McpSession>,
+    Vec<jarvis_protocol::ToolPolicy>,
+);
+
+/// An engine that keeps the attached servers and their policies.
+#[derive(Default)]
+pub(super) struct FakeServers {
+    pub(super) attached: Mutex<Vec<Attached>>,
+}
+
+#[async_trait]
+impl ServerHost for FakeServers {
+    async fn attach(&self, server: AttachedServer) -> Result<(), EngineError> {
+        self.attached
+            .lock()
+            .push((server.owner, Arc::from(server.session), server.tools));
+        Ok(())
+    }
+
+    async fn detach(&self, owner: &PluginId) {
+        let removed: Vec<_> = {
+            let mut attached = self.attached.lock();
+            let (gone, kept) = attached.drain(..).partition(|(id, _, _)| id == owner);
+            *attached = kept;
+            gone
+        };
+        for (_, session, _) in removed {
+            session.stop().await;
+        }
+    }
+
+    async fn stopped(&self, owner: &PluginId) -> Option<ProcessExit> {
+        let session = self
+            .attached
+            .lock()
+            .iter()
+            .find(|(id, _, _)| id == owner)
+            .map(|(_, session, _)| Arc::clone(session))?;
+        Some(session.stopped().await)
+    }
+}
+
+#[derive(Default)]
+pub(super) struct MemoryStore {
+    pub(super) saved: Mutex<Vec<Connection>>,
+    pub(super) refuses: bool,
+}
+
+impl ConnectionStore for MemoryStore {
+    fn connections(&self) -> Result<Vec<Connection>, StoreError> {
+        Ok(self.saved.lock().clone())
+    }
+
+    fn save_connection(&self, connection: &Connection) -> Result<(), StoreError> {
+        if self.refuses {
+            return Err(StoreError::Write("read-only".to_owned()));
+        }
+        self.saved.lock().push(connection.clone());
+        Ok(())
+    }
+
+    fn remove_connection(&self, id: &ConnectionId) -> Result<(), StoreError> {
+        self.saved.lock().retain(|connection| &connection.id != id);
+        Ok(())
+    }
+}

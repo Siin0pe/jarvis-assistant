@@ -116,7 +116,9 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         | "listen.state" | "listen.woke" | "telemetry.tick" | "plugin.state" | "model.health"
         | "profile.changed" | "voice.output" | "theme.changed" | "settings.changed"
         | "update.state" | "onboarding.state" | "voice.health" | "voice.level"
-        | "shortcuts.state" | "models.state" => EventScope::Public,
+        | "shortcuts.state" | "models.state" | "connection.state" | "connection.removed" => {
+            EventScope::Public
+        }
         _ => return None,
     })
 }

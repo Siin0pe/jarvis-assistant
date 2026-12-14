@@ -252,6 +252,9 @@ where
                 | CommandOutcome::AudioDevices { .. }
                 | CommandOutcome::Voices { .. }
                 | CommandOutcome::Onboarding { .. }
+                | CommandOutcome::Connections { .. }
+                | CommandOutcome::Connection { .. }
+                | CommandOutcome::ConnectionMetadata { .. }
                 | CommandOutcome::PluginSettings { .. }
                 | CommandOutcome::PermissionSettings { .. }
                 | CommandOutcome::Shortcuts { .. }

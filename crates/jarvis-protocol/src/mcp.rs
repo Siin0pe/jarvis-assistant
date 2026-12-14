@@ -7,11 +7,14 @@
 //! asks an [`McpLauncher`] for a server, then calls its tools and watches it
 //! through the [`McpSession`] it gets back.
 
+use std::fmt;
+
 use async_trait::async_trait;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
+use crate::plugin::ToolPolicy;
 use crate::process::ProcessExit;
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
@@ -76,4 +79,47 @@ pub trait McpSession: Send + Sync {
     /// process it started, and waits until it is gone. Stopping a server
     /// that already stopped does nothing.
     async fn stop(&self);
+}
+
+/// A server reached outside the plugin host, handed to the engine whole: a
+/// connection's (ADR-0102), whose tools the engine runs and the gate reviews
+/// like a plugin's.
+pub struct AttachedServer {
+    /// The plugin id that owns its tools (`ConnectionId::owner`).
+    pub owner: PluginId,
+    /// The session, its tools listed.
+    pub session: Box<dyn McpSession>,
+    /// The permission metadata of each of its tools.
+    pub tools: Vec<ToolPolicy>,
+}
+
+impl fmt::Debug for AttachedServer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AttachedServer")
+            .field("owner", &self.owner)
+            .field("tools", &self.tools.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Takes servers reached outside the plugin host into the engine: the
+/// core's agent loop implements it, the connections' host drives it.
+#[async_trait]
+pub trait ServerHost: Send + Sync {
+    /// Adds `server`'s tools under its owner, with their permission
+    /// metadata; replaces a previous server of the same owner.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Mcp`] when one of its tools has the name of a tool
+    /// already offered: the server is then stopped and nothing is added.
+    async fn attach(&self, server: AttachedServer) -> Result<(), EngineError>;
+
+    /// Stops `owner`'s server and removes its tools; nothing when there is
+    /// none.
+    async fn detach(&self, owner: &PluginId);
+
+    /// Waits until `owner`'s server stops on its own (the connection closed)
+    /// and says how; `None` once it is detached, or when there is none.
+    async fn stopped(&self, owner: &PluginId) -> Option<ProcessExit>;
 }

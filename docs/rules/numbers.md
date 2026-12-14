@@ -44,6 +44,10 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Plugin that fails « again at once » | given up within 10 min of the user turning it on again: said, not asked about | the time restarts are forgotten ([ADR-0061](../decisions/ADR-0061-plugins-restarted-by-voice.md)) | proposed |
 | Plugin start | 30 s at most for its servers to start and list their tools, else counted as a crash | the 30 s a tool gets (§6.2) | proposed |
 | Plugin notices waiting for the core | 64, then a new notice is dropped and logged | the protocol mock's capacity, ADR-0029's rule (`PLUGIN_NOTICES_KEPT`) | proposed |
+| Connection start | 30 s at most to reach its server online and list its tools, else `failed { timed_out }`; the sign-in is not counted (`CONNECT_TIMEOUT`) | the plugin start above ([ADR-0102](../decisions/ADR-0102-connections.md)) | proposed |
+| Connection sign-in | the browser's answer waited 10 min at most, else `failed { authorization_timed_out }` (`AUTHORIZATION_WAIT`) | the longest authorization code lifetime RFC 6749 §4.1.2 recommends | proposed |
+| Connection address and texts | an address of 2,048 bytes at most; a name or publisher of 1 to 80 characters on one line | RFC 9110 §4.1's 8,000-octet floor for a request line, a round bound below it; a round bound for a label | proposed |
+| Sign-in redirect | a request head of 8 KiB at most, 10 s to send it, 8 connections read at once | nginx's `large_client_header_buffers` (8 KiB); round bounds, not measured | proposed |
 | `jarvis.files` limits | a file read, written or compared up to 256 KiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, not measured ([ADR-0063](../decisions/ADR-0063-files-plugin.md)) | proposed |
 | `jarvis.mail_templates` limits | 20 templates (`MAX_TEMPLATES`) of 4,000 characters, subject and text together (`TEXT_MAX_CHARS`), named in 80 characters (`NAME_MAX_CHARS`), a field's name in 40 (`FIELD_MAX_CHARS`) | round bounds, not measured ([ADR-0098](../decisions/ADR-0098-mail-templates-plugin.md)) | proposed |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 | confirmed |

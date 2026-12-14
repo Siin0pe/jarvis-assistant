@@ -99,6 +99,8 @@ fn outside_turn(event: &Event) -> bool {
             | Event::VoiceLevel { .. }
             | Event::TelemetryTick { .. }
             | Event::PluginState { .. }
+            | Event::ConnectionState { .. }
+            | Event::ConnectionRemoved { .. }
             | Event::ThemeChanged { .. }
             | Event::SettingsChanged { .. }
             | Event::UpdateState { .. }

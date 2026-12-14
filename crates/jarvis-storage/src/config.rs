@@ -1,6 +1,6 @@
 //! `config.toml` (spec §6.6): the settings, the model profiles, the theme,
 //! the onboarding journey, the plugins' choices and their settings' plain
-//! values.
+//! values, and the connections the user added (ADR-0102).
 //!
 //! The file is parsed into its protocol type, so an unknown or mistyped key
 //! is refused. `permissions.toml` is [`permissions`](crate::permissions)'s.
@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PluginId, SavedProfiles,
-    SettingValue, Theme,
+    Connection, ConnectionId, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
+    ModelProfileId, OnboardingProgress, PluginId, SavedProfiles, SettingValue, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -65,6 +65,37 @@ pub struct Config {
     /// secret: those are in the system credential store.
     #[serde(default)]
     pub plugin_settings: BTreeMap<PluginId, BTreeMap<String, SettingValue>>,
+    /// The connections to MCP servers online the user added
+    /// (`connection.add`), by id, as `[connections."<id>"]`. Never a token:
+    /// those are in the system credential store.
+    #[serde(default)]
+    pub connections: BTreeMap<ConnectionId, SavedConnection>,
+}
+
+/// One connection of `[connections]`, its id the table's key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedConnection {
+    /// Its name.
+    pub name: ConnectionText,
+    /// The address of its MCP endpoint.
+    pub url: ConnectionUrl,
+    /// Who publishes the server, when known.
+    #[serde(default)]
+    pub publisher: Option<ConnectionText>,
+}
+
+impl SavedConnection {
+    /// The connection `id`.
+    #[must_use]
+    pub fn into_connection(self, id: ConnectionId) -> Connection {
+        Connection {
+            id,
+            name: self.name,
+            url: self.url,
+            publisher: self.publisher,
+        }
+    }
 }
 
 impl Config {

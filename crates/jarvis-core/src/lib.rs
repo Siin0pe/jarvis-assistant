@@ -7,7 +7,8 @@
 //! the conversations and reads the history back; the [`Memory`], which keeps
 //! their requests and recalls them; the [`ListenController`], which conducts
 //! the listening states and their timers; the [`Telemetry`] a visible HUD
-//! gets; and the [`PluginHost`] with its [`ToolRegistry`].
+//! gets; the [`PluginHost`] with its [`ToolRegistry`]; and the
+//! [`ConnectionHost`], whose MCP servers online sit beside the plugins.
 //!
 //! # Example
 //!
@@ -22,6 +23,7 @@
 #![forbid(unsafe_code)]
 mod agent;
 mod clock;
+mod connections;
 mod direct_command;
 mod events;
 mod listen;
@@ -49,6 +51,7 @@ pub use agent::{
     Verdict,
 };
 pub use clock::Clock;
+pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;

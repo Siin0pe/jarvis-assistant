@@ -5,27 +5,26 @@ use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::connection::{ConnectionText, ConnectionUrl};
 use crate::ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId, ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
+    ToolCallId, TurnId,
 };
-use crate::memory::{MemoryCursor, MemoryItem};
-use crate::model::ModelProfile;
+use crate::memory::MemoryCursor;
 use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
-use crate::autostart::Autostart;
 use crate::folder::JarvisFolder;
-use crate::history::{HistoryCursor, PageSize, SessionSummary};
-use crate::onboarding::{OnboardingState, OnboardingStep};
-use crate::plugin::{PluginInfo, SettingValue};
-use crate::settings::{AudioDevice, CoreSettings};
-use crate::shortcut::{ShortcutAction, ShortcutStatus};
+use crate::history::{HistoryCursor, PageSize};
+use crate::onboarding::OnboardingStep;
+use crate::plugin::SettingValue;
+use crate::settings::CoreSettings;
+use crate::shortcut::ShortcutAction;
 use crate::theme::Theme;
-use crate::tool::ToolResult;
-use crate::turn::Session;
-use crate::voice::{Lang, VoiceInfo, VoiceMode};
+use crate::voice::{Lang, VoiceMode};
 
 mod error;
+mod outcome;
 mod status;
 
 pub use status::CoreStatus;
@@ -34,6 +33,7 @@ mod screen;
 pub use screen::HudScreen;
 
 pub use error::CommandError;
+pub use outcome::CommandOutcome;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
@@ -381,119 +381,51 @@ pub enum Command {
         /// Which folder.
         folder: JarvisFolder,
     },
-}
-
-/// The core's answer to a command.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(
-    tag = "status",
-    rename_all = "snake_case",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-#[ts(export)]
-pub enum CommandOutcome {
-    /// Done, or started; progress follows as events.
-    Accepted,
-    /// `turn.submit` created this turn.
-    TurnStarted {
-        /// The new turn.
-        turn_id: TurnId,
+    /// List the connections to MCP servers online (ADR-0102), each with
+    /// where it stands.
+    #[serde(rename = "connection.list")]
+    ConnectionList,
+    /// Read what a server publishes about its sign-in, before adding it:
+    /// its authorization server, its scopes, how Jarvis would register.
+    /// Signs in to nothing and records nothing.
+    #[serde(rename = "connection.inspect")]
+    ConnectionInspect {
+        /// The address of its MCP endpoint.
+        url: ConnectionUrl,
     },
-    /// `tool.run` ran a read unseen, outside any turn: its result.
-    ToolAnswered {
-        /// What the tool returned, `done` or `failed`.
-        result: ToolResult,
+    /// Record a connection, disconnected; `connection.state` follows.
+    /// Refused when a connection already has this address.
+    #[serde(rename = "connection.add")]
+    ConnectionAdd {
+        /// Its name, as the user knows it.
+        name: ConnectionText,
+        /// The address of its MCP endpoint.
+        url: ConnectionUrl,
+        /// Who publishes the server, when known.
+        publisher: Option<ConnectionText>,
     },
-    /// Answer to `status`.
-    Status {
-        /// The state. Boxed: the largest answer by far, it would make every
-        /// `CommandOutcome` as big.
-        core: Box<CoreStatus>,
+    /// Connect: with the tokens kept, else after a sign-in in the browser.
+    /// Answered at once; `connection.state` follows each step
+    /// (`authorizing`, `connecting`, then `connected` or `failed`).
+    /// Ignored while the connection is already being made or connected.
+    #[serde(rename = "connection.connect")]
+    ConnectionConnect {
+        /// The connection.
+        connection_id: ConnectionId,
     },
-    /// Answer to `profile.list`.
-    Profiles {
-        /// The profiles.
-        profiles: Vec<ModelProfile>,
-        /// The active one.
-        active: ModelProfileId,
+    /// Sign out: stop a sign-in or a connection in progress, remove its
+    /// tools and forget its tokens; the connection stays recorded.
+    /// `connection.state` follows with `disconnected`.
+    #[serde(rename = "connection.disconnect")]
+    ConnectionDisconnect {
+        /// The connection.
+        connection_id: ConnectionId,
     },
-    /// Answer to `plugin.list`.
-    Plugins {
-        /// The built-in plugins.
-        plugins: Vec<PluginInfo>,
-    },
-    /// Answer to `memory.list`.
-    Memory {
-        /// The memory items of this page, newest first.
-        items: Vec<MemoryItem>,
-        /// How many items the memory holds in all.
-        total: u32,
-        /// Where the next page starts; `None` on the last page.
-        next: Option<MemoryCursor>,
-    },
-    /// Answer to `history.list`.
-    Sessions {
-        /// One page of sessions, newest first.
-        sessions: Vec<SessionSummary>,
-        /// Where the next page starts, to send back as `after`; `None` when
-        /// no older session remains.
-        next: Option<HistoryCursor>,
-    },
-    /// Answer to `history.get`.
-    Session {
-        /// The full conversation.
-        session: Session,
-    },
-    /// Answer to `settings.get`.
-    Settings {
-        /// Current settings.
-        settings: CoreSettings,
-    },
-    /// Answer to `audio.devices`.
-    AudioDevices {
-        /// The microphones.
-        devices: Vec<AudioDevice>,
-    },
-    /// Answer to `voice.list`.
-    Voices {
-        /// The voices, in the manifest's order: a language's first voice is
-        /// its default one.
-        voices: Vec<VoiceInfo>,
-    },
-    /// Answer to `plugin.settings`.
-    PluginSettings {
-        /// Values set or defaulted, by key; secrets never appear here.
-        values: BTreeMap<String, SettingValue>,
-        /// Keys of the secrets that are set.
-        secrets_set: Vec<String>,
-    },
-    /// Answer to `permission.settings`.
-    PermissionSettings {
-        /// Current settings.
-        settings: PermissionSettings,
-        /// Jarvis's data folder, canonical: always refused (ADR-0028), so not
-        /// one of `settings`' folders; shown by the settings.
-        data_folder: String,
-    },
-    /// Answer to `shortcut.list`.
-    Shortcuts {
-        /// Each global shortcut, in [`ShortcutAction::ALL`] order.
-        shortcuts: Vec<ShortcutStatus>,
-    },
-    /// Answer to `autostart.get` and `autostart.set`.
-    Autostart {
-        /// Jarvis's start with the computer.
-        autostart: Autostart,
-    },
-    /// Answer to the `onboarding.*` commands: the journey once changed.
-    Onboarding {
-        /// Where the journey stands.
-        onboarding: OnboardingState,
-    },
-    /// Refused.
-    Rejected {
-        /// Why.
-        error: CommandError,
+    /// Sign out, then remove the connection's record; `connection.removed`
+    /// follows.
+    #[serde(rename = "connection.remove")]
+    ConnectionRemove {
+        /// The connection.
+        connection_id: ConnectionId,
     },
 }

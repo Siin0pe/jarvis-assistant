@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::RequirementError;
-use crate::ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
+use crate::connection::ConnectionFailure;
+use crate::ids::{
+    ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+};
 use crate::shortcut::ShortcutAction;
 
 /// Why a command was refused.
@@ -63,6 +66,28 @@ pub enum CommandError {
     PluginRequirementCycle {
         /// A plugin of the cycle.
         plugin_id: PluginId,
+    },
+    /// No such connection.
+    #[error("unknown connection {connection_id}")]
+    UnknownConnection {
+        /// The connection.
+        connection_id: ConnectionId,
+    },
+    /// `connection.add` names an address a connection already has.
+    #[error("the connection {connection_id} already has this address")]
+    ConnectionExists {
+        /// The connection that has it.
+        connection_id: ConnectionId,
+    },
+    /// The connections cannot be recorded: `config.toml` cannot be read or
+    /// written. The reason is in the log, not here.
+    #[error("the connections cannot be recorded")]
+    ConnectionsUnavailable,
+    /// `connection.inspect` could not read the server's metadata.
+    #[error("the server's metadata cannot be read: {failure:?}")]
+    ConnectionFailed {
+        /// Why.
+        failure: ConnectionFailure,
     },
     /// No such memory item.
     #[error("unknown memory item {id}")]
@@ -208,6 +233,10 @@ impl CommandError {
             Self::UnknownPlugin { .. } => "unknown_plugin",
             Self::PluginRequirementMissing { .. } => "plugin_requirement_missing",
             Self::PluginRequirementCycle { .. } => "plugin_requirement_cycle",
+            Self::UnknownConnection { .. } => "unknown_connection",
+            Self::ConnectionExists { .. } => "connection_exists",
+            Self::ConnectionsUnavailable => "connections_unavailable",
+            Self::ConnectionFailed { .. } => "connection_failed",
             Self::UnknownMemoryItem { .. } => "unknown_memory_item",
             Self::UnknownSession { .. } => "unknown_session",
             Self::HistoryUnavailable => "history_unavailable",
@@ -274,6 +303,16 @@ mod tests {
             },
             CommandError::PluginRequirementCycle {
                 plugin_id: PluginId::new("jarvis.study"),
+            },
+            CommandError::UnknownConnection {
+                connection_id: ConnectionId::new("c1"),
+            },
+            CommandError::ConnectionExists {
+                connection_id: ConnectionId::new("c1"),
+            },
+            CommandError::ConnectionsUnavailable,
+            CommandError::ConnectionFailed {
+                failure: ConnectionFailure::Unreachable,
             },
             CommandError::UnknownMemoryItem {
                 id: MemoryId::new("m1"),
