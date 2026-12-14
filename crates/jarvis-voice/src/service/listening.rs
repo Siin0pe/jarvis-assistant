@@ -106,6 +106,7 @@ impl Listening {
         });
         let audio = Arc::clone(&parts.audio);
         let gated = GatedMicrophones::default();
+        let thread_gated = gated.clone();
         let device = wanted.device;
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
@@ -123,7 +124,7 @@ impl Listening {
                 let mut thread = Thread {
                     audio,
                     device,
-                    gated: gated.clone(),
+                    gated: thread_gated,
                     capture: None,
                     canceller,
                     detector,
