@@ -2,6 +2,15 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.7
+
+- Connections: add one from "Fonctions", with a "Connexion" label beside the plugins. Pick Google Calendar or Gmail from the catalogue, or paste the address of an online MCP server: Jarvis reads it first and shows its name, its publisher and what it can read and change before you sign in.
+- Each tool of a connection is set like the others: always, ask or never. Every tool of a connection asks by default.
+- The first launch puts the model recommended for your computer first, with what it brings in one line; the others are folded below.
+- The heavy recognition model installs again.
+- Jarvis hears its name said alone better, even when it comes out a little off.
+- A sound alone ("euh", "hmm") or a noise of the room is never taken for a request.
+
 ## 0.1.0-beta.6
 
 - Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
