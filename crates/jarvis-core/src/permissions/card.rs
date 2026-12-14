@@ -1,6 +1,8 @@
 //! The validation cards of the plans (ADR-0010): opened by the gate's
 //! review, answered by `permission.decide` or a spoken « oui » / « non »,
-//! closed whichever way the wait ends. A leaf of the gate: the
+//! closed whichever way the wait ends. A card that names untrusted sources
+//! (ADR-0030) or adds a connection (ADR-0105) takes only « non » by voice:
+//! its « oui » is a click on what the user reads. A leaf of the gate: the
 //! open cards and the rules of their answers live here, and the gate only
 //! delegates to them.
 
@@ -14,6 +16,7 @@ use parking_lot::Mutex;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
+use crate::connections_tool;
 use crate::events::EventBus;
 use crate::orchestrator::SpokenAnswer;
 
@@ -22,9 +25,10 @@ use crate::orchestrator::SpokenAnswer;
 struct Card {
     /// The turn that waits on it: a spoken « oui » answers its card.
     turn_id: TurnId,
-    /// The card names untrusted sources (ADR-0030): a spoken « oui »,
-    /// given without seeing them, does not answer it.
-    untrusted: bool,
+    /// The card names untrusted sources (ADR-0030), or adds a connection
+    /// (ADR-0105): a spoken « oui », given without reading it, does not
+    /// answer it.
+    on_screen_only: bool,
     /// The calls of the plan that wait for this answer: the ones a
     /// `permission.decide` may reject.
     calls: Vec<ToolCallId>,
@@ -74,7 +78,7 @@ impl OpenCards {
             plan.id.clone(),
             Card {
                 turn_id: turn_id.clone(),
-                untrusted: !plan.untrusted_sources.is_empty(),
+                on_screen_only: on_screen_only(plan),
                 calls: to_validate,
                 request: request.clone(),
                 answer: send,
@@ -143,13 +147,13 @@ impl OpenCards {
     }
 
     /// Answers the open card of `turn_id` by voice: a card that names
-    /// untrusted sources takes only « non » that way.
+    /// untrusted sources or adds a connection takes only « non » that way.
     pub(super) fn decide_spoken(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
         let mut open = self.0.lock();
         let Some((plan_id, card)) = open.iter().find(|(_, card)| &card.turn_id == turn_id) else {
             return SpokenAnswer::NoCard;
         };
-        if card.untrusted && decision != UserDecision::Deny {
+        if card.on_screen_only && decision != UserDecision::Deny {
             return SpokenAnswer::OnScreenOnly;
         }
         let plan_id = plan_id.clone();
@@ -164,6 +168,16 @@ impl OpenCards {
             None => SpokenAnswer::NoCard,
         }
     }
+}
+
+/// Whether `plan`'s card takes its « oui » on the screen only: it names
+/// untrusted sources, or one of its calls adds a connection.
+fn on_screen_only(plan: &ToolPlan) -> bool {
+    !plan.untrusted_sources.is_empty()
+        || plan
+            .calls
+            .iter()
+            .any(|planned| connections_tool::is_add(&planned.call))
 }
 
 #[cfg(test)]
@@ -265,5 +279,50 @@ mod tests {
             cards.decide_spoken(&TurnId::new("t1"), UserDecision::Deny),
             SpokenAnswer::NoCard
         );
+    }
+
+    #[tokio::test]
+    async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
+        use jarvis_protocol::{CORE_PLUGIN, Decision, PlannedCall, PluginId, ToolCall};
+
+        let cards = Arc::new(OpenCards::default());
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let mut plan = plan();
+        plan.calls.push(PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new(CORE_PLUGIN),
+                tool: "connections.add".to_owned(),
+                arguments: serde_json::json!({ "url": "https://mcp.example.com/mcp" }),
+                decision: Some(Decision::Ask),
+                summary: None,
+                label: None,
+            },
+            summary: "Ajouter la connexion mcp.example.com".to_owned(),
+            read_only: false,
+            reason: None,
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+        });
+        let turn = TurnId::new("t1");
+        let waiting = opened(&cards, &bus, &plan, &turn);
+        while !matches!(
+            events.recv().await.unwrap().event,
+            Event::PermissionRequest { .. }
+        ) {}
+
+        assert_eq!(
+            cards.decide_spoken(&turn, UserDecision::AllowOnce),
+            SpokenAnswer::OnScreenOnly
+        );
+        assert_eq!(cards.pending().len(), 1, "still open for a click");
+        assert_eq!(
+            cards.decide_spoken(&turn, UserDecision::Deny),
+            SpokenAnswer::Decided
+        );
+        assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
     }
 }

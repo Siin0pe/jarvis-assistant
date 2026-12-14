@@ -29,6 +29,7 @@ use crate::events::EventBus;
 
 mod catalogue;
 mod policy;
+mod proposed;
 mod run;
 
 #[cfg(test)]
@@ -188,6 +189,17 @@ impl ConnectionHost {
         url: ConnectionUrl,
         publisher: Option<ConnectionText>,
     ) -> Result<CommandOutcome, CommandError> {
+        let connection = self.record(name, url, publisher).await?;
+        Ok(CommandOutcome::Connection { connection })
+    }
+
+    /// Records a new connection, disconnected, and publishes its state.
+    async fn record(
+        &self,
+        name: ConnectionText,
+        url: ConnectionUrl,
+        publisher: Option<ConnectionText>,
+    ) -> Result<ConnectionInfo, CommandError> {
         let _changing = self.inner.changes.lock().await;
         if let Some(existing) = self
             .inner
@@ -228,7 +240,7 @@ impl ConnectionHost {
                 state: info.state.clone(),
             },
         );
-        Ok(CommandOutcome::Connection { connection: info })
+        Ok(info)
     }
 
     /// Connects `id` (`connection.connect`), opening the sign-in page in

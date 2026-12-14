@@ -9,6 +9,7 @@ use parking_lot::RwLock;
 
 use super::super::ports::{PlanGate, ToolExecutor};
 use super::super::skills::Skills;
+use crate::connections_tool::ConnectionLink;
 use crate::memory::Memory;
 use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
@@ -31,4 +32,7 @@ pub(crate) struct Parts {
     /// until it is bound.
     pub(crate) memory_tool: MemoryLink,
     pub(crate) plugins_tool: PluginLink,
+    /// What answers `connections.add`; the tool is not offered until it
+    /// is bound.
+    pub(crate) connections_tool: ConnectionLink,
 }

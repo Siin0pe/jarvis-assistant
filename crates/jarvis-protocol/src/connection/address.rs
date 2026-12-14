@@ -151,6 +151,17 @@ impl ConnectionUrl {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The server's host, as the address names it: `mcp.example.com`,
+    /// `127.0.0.1`, `[::1]`. What a card shows of who serves it: the
+    /// address cannot claim another.
+    #[must_use]
+    pub fn host(&self) -> String {
+        url::Url::parse(&self.0)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
 }
 
 impl TryFrom<String> for ConnectionUrl {

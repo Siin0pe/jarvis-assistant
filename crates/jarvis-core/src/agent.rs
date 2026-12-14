@@ -15,6 +15,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
+use crate::connections_tool::ConnectionLink;
 use crate::memory::Memory;
 use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
@@ -72,6 +73,7 @@ impl AgentLoop {
                 settings: SettingsLink::default(),
                 memory_tool: MemoryLink::default(),
                 plugins_tool: PluginLink::default(),
+                connections_tool: ConnectionLink::default(),
             },
         }
     }
@@ -106,6 +108,14 @@ impl AgentLoop {
     #[must_use]
     pub fn with_plugins_tool(mut self, link: PluginLink) -> Self {
         self.parts.plugins_tool = link;
+        self
+    }
+
+    /// The same loop, giving the model `connections.add` once `link` is
+    /// bound to the connection host.
+    #[must_use]
+    pub fn with_connections_tool(mut self, link: ConnectionLink) -> Self {
+        self.parts.connections_tool = link;
         self
     }
 }

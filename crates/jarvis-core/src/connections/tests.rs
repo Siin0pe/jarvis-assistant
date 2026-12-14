@@ -347,3 +347,49 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
         Some(Command::PluginList)
     );
 }
+
+#[tokio::test]
+async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
+    use jarvis_protocol::{CORE_PLUGIN, Decision, PluginId, ToolCall, ToolCallId};
+
+    use crate::connections_tool::{CONNECTIONS_ADD, ConnectionLink, run};
+
+    let mut setup = setup(
+        Script {
+            asks_sign_in: true,
+            ..Script::default()
+        },
+        Vec::new(),
+    );
+    let link = ConnectionLink::default();
+    setup.host.answer_tool(&link);
+    let call = ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new(CORE_PLUGIN),
+        tool: CONNECTIONS_ADD.to_owned(),
+        arguments: serde_json::json!({ "url": url().as_str() }),
+        decision: Some(Decision::Ask),
+        summary: None,
+        label: None,
+    };
+    let said = run(&link, &call).await.unwrap();
+    assert!(said.contains("mcp.example.com"), "{said}");
+    let listed = setup.host.list();
+    let [info] = listed.as_slice() else {
+        panic!("{listed:?}");
+    };
+    assert_eq!(info.connection.url, url());
+    assert_eq!(
+        info.connection.publisher, None,
+        "the model claims no publisher"
+    );
+    assert_eq!(setup.store.saved.lock().len(), 1);
+    states_until(&mut setup.events, &info.connection.id, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    assert_eq!(setup.connector.0.lock().authorizations, 1);
+
+    assert!(run(&link, &call).await.is_err(), "the same address twice");
+    assert_eq!(setup.host.list().len(), 1);
+}

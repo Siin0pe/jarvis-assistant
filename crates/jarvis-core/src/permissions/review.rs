@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
-use super::{PermissionGate, plugins_card, settings_card, untrusted};
+use super::{PermissionGate, connections_card, plugins_card, settings_card, untrusted};
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
 
 #[async_trait]
@@ -46,6 +46,8 @@ impl PlanGate for PermissionGate {
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
         // A plugin left off turns on only on the user's « oui » (ADR-0099).
         plugins_card::ask_to_turn_on(&mut planned, facts);
+        // A connection is added only on the user's click (ADR-0105).
+        connections_card::ask_to_add(&mut planned, facts.lang);
         settings_card::word(&mut planned, facts);
         let announced = planned
             .iter()

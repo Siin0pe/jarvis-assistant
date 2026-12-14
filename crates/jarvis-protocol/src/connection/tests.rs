@@ -32,6 +32,21 @@ fn an_address_is_https_or_http_on_the_loopback() {
 }
 
 #[test]
+fn an_address_names_its_host() {
+    for (address, host) in [
+        (
+            "https://calendarmcp.googleapis.com/mcp/v1",
+            "calendarmcp.googleapis.com",
+        ),
+        ("https://MCP.Example.com:8443/x?y=1", "mcp.example.com"),
+        ("http://127.0.0.1:8123/mcp", "127.0.0.1"),
+        ("http://[::1]:7/mcp", "[::1]"),
+    ] {
+        assert_eq!(ConnectionUrl::parse(address).unwrap().host(), host);
+    }
+}
+
+#[test]
 fn an_address_holds_no_credentials_and_no_fragment() {
     assert_eq!(
         ConnectionUrl::parse("https://me:secret@example.com/mcp"),

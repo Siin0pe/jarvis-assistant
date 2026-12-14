@@ -45,7 +45,7 @@ struct NoArgs {}
 
 /// An object with no property, for both schemas. `check` refuses any
 /// argument, so the schema leaves `additionalProperties` out: both tools
-/// are written in the system prompt, within its 2,000 tokens (§6.2).
+/// are written in the system prompt, within its 2,500 tokens.
 fn no_arguments() -> serde_json::Value {
     json!({ "type": "object", "properties": {} })
 }

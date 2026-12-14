@@ -12,7 +12,9 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
 /// never the permissions, `memory.remember` keeps a lasting
 /// preference the user states, `plugins.list` lists the plugins, their
-/// state and their tools, and `plugins.enable` turns a plugin on again. Reminders are a plugin (`jarvis.reminders`), not the
+/// state and their tools, `plugins.enable` turns a plugin on again, and
+/// `connections.add` adds a connection to an MCP server online once the
+/// user confirms it on a card. Reminders are a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
 /// manifests use; each is written here once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,11 +37,13 @@ pub enum CoreToolName {
     PluginsList,
     /// `plugins.enable`.
     PluginsEnable,
+    /// `connections.add`.
+    ConnectionsAdd,
 }
 
 impl CoreToolName {
     /// Every core tool, in the order the model is offered them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::UiShow,
         Self::ListenPause,
         Self::TurnStop,
@@ -49,6 +53,7 @@ impl CoreToolName {
         Self::MemoryRemember,
         Self::PluginsList,
         Self::PluginsEnable,
+        Self::ConnectionsAdd,
     ];
 
     /// The tool's name, as the model calls it.
@@ -64,6 +69,7 @@ impl CoreToolName {
             Self::MemoryRemember => "memory.remember",
             Self::PluginsList => "plugins.list",
             Self::PluginsEnable => "plugins.enable",
+            Self::ConnectionsAdd => "connections.add",
         }
     }
 
@@ -75,8 +81,8 @@ impl CoreToolName {
 }
 
 /// The names of [`CoreToolName::ALL`].
-pub const CORE_TOOLS: [&str; 9] = {
-    let mut names = [""; 9];
+pub const CORE_TOOLS: [&str; 10] = {
+    let mut names = [""; 10];
     let mut index = 0;
     while index < names.len() {
         names[index] = CoreToolName::ALL[index].as_str();
@@ -113,7 +119,8 @@ mod tests {
                 "settings.set",
                 "memory.remember",
                 "plugins.list",
-                "plugins.enable"
+                "plugins.enable",
+                "connections.add"
             ]
         );
     }

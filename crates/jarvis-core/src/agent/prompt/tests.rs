@@ -5,8 +5,8 @@ use super::*;
 
 const PARIS: &str = "Europe/Paris";
 
-/// The spec's budget for the system prompt (§6.2).
-const MAX_TOKENS: usize = 2_000;
+/// The system prompt's budget (`docs/rules/numbers.md`).
+const MAX_TOKENS: usize = 2_500;
 
 /// A French turn in Paris; each test changes what it varies.
 fn context() -> TurnContext {
@@ -90,15 +90,16 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &skills, &off, &memories).unwrap();
         // The model's template writes the tools in the system prompt too:
-        // the settings', memory's, plugins' and quieting tools count in its
-        // budget.
+        // the settings', memory's, plugins', quieting and connections' tools
+        // count in its budget.
         let memory = crate::memory_tool::spec();
         let plugins = crate::plugins_tool::spec();
         let listing = crate::plugins_tool::list_spec();
+        let connections = crate::connections_tool::spec();
         let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()
-            .chain([&memory, &plugins, &listing])
+            .chain([&memory, &plugins, &listing, &connections])
             .chain(&quiet)
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();

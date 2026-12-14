@@ -1,0 +1,54 @@
+//! What the host answers to the model's `connections.add`, once the user
+//! confirmed it on its card (ADR-0105): the connection is recorded, then
+//! connected, its sign-in page opening in the browser when its server asks
+//! one.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use jarvis_protocol::CommandError;
+
+use super::{ConnectionHost, Inner};
+use crate::connections_tool::{ConnectionControl, ConnectionLink, Proposed};
+
+impl ConnectionHost {
+    /// Answers the `connections.add` of those who hold `link`.
+    pub fn answer_tool(&self, link: &ConnectionLink) {
+        let control: Arc<dyn ConnectionControl> = Arc::clone(&self.inner) as _;
+        link.bind(Arc::downgrade(&control));
+    }
+}
+
+#[async_trait]
+impl ConnectionControl for Inner {
+    async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
+        let host = ConnectionHost { inner: self };
+        let Proposed { name, url } = proposed;
+        let connection = match host.record(name, url, None).await {
+            Ok(info) => info.connection,
+            Err(CommandError::ConnectionExists { .. }) => {
+                return Err(
+                    "a connection already has this address; the user connects it from Fonctions"
+                        .to_owned(),
+                );
+            }
+            Err(err) => {
+                tracing::warn!(error = %err, "a proposed connection cannot be recorded");
+                return Err("the connection could not be recorded".to_owned());
+            }
+        };
+        if let Err(err) = host.connect(&connection.id).await {
+            tracing::warn!(error = %err, "a proposed connection did not start connecting");
+            return Err(format!(
+                "the {} connection is added but could not connect; the user connects it from \
+                 Fonctions",
+                connection.name
+            ));
+        }
+        Ok(format!(
+            "The {} connection is added and connecting. If its server asks, its sign-in page \
+             opens in the browser. Its tools come with the next request once it is connected.",
+            connection.name
+        ))
+    }
+}

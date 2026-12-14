@@ -8,6 +8,7 @@ use jarvis_protocol::{CORE_PLUGIN, CORE_TOOLS, PluginId, ToolSpec};
 use super::super::ports::RegisteredTool;
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::parts::Parts;
+use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::quiet_tool;
@@ -20,6 +21,7 @@ pub(super) enum CoreTool {
     Settings,
     Memory,
     Plugins,
+    Connections,
     Skills,
 }
 
@@ -33,6 +35,7 @@ pub(super) fn offered_tools(
         (CoreTool::Settings, parts.settings.is_bound()),
         (CoreTool::Memory, parts.memory_tool.is_bound()),
         (CoreTool::Plugins, parts.plugins_tool.offers_tool()),
+        (CoreTool::Connections, parts.connections_tool.offers_tool()),
         (CoreTool::Skills, with_skills),
     ]
     .into_iter()
@@ -46,7 +49,7 @@ pub(super) fn offered_tools(
 /// is refused and logged), then `ui.show`, `listen.pause` and `turn.stop`,
 /// then those of `offered`: the
 /// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
-/// `load_skill`.
+/// `connections.add`, `load_skill`.
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
@@ -69,6 +72,7 @@ pub(super) fn tool_specs(
             CoreTool::Settings => core.extend(settings_tool::specs()),
             CoreTool::Memory => core.push(memory_tool::spec()),
             CoreTool::Plugins => core.extend([plugins_tool::list_spec(), plugins_tool::spec()]),
+            CoreTool::Connections => core.push(connections_tool::spec()),
             CoreTool::Skills => core.push(ToolSpec {
                 name: LOAD_SKILL.to_owned(),
                 description: "Read a skill: instructions for a kind of task.".to_owned(),
