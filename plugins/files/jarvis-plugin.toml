@@ -3,7 +3,7 @@
 # `files.list` reads one level and says so (`shallow`), so listing a folder
 # that holds a guarded one is not judged. `files.search` goes down into
 # folders: it is not declared read-only, so every search is announced
-# (ADR-0063), and it says it changes nothing, which the HUD shows (ADR-0105).
+# (ADR-0063), and it says it changes nothing, which the HUD shows (ADR-0107).
 # `files.read` is a file: a tool that is read-only without being shallow is
 # judged on a parent folder as a change would be (ADR-0054).
 [plugin]

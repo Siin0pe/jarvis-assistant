@@ -38,7 +38,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
     }
     // Only the search, which the gate announces, says it changes nothing to
-    // the page (ADR-0105).
+    // the page (ADR-0107).
     for tool in &engine.tools {
         assert_eq!(
             tool.changes_nothing,

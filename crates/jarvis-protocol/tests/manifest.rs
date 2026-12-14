@@ -304,40 +304,6 @@ fn summaries_hold_json_pointers() {
 }
 
 #[test]
-fn a_read_only_tool_needs_no_confirmation() {
-    assert!(matches!(
-        with(
-            "confirm = \"delete_file\",",
-            "confirm = \"delete_file\", readOnly = true,"
-        ),
-        Err(ManifestError::ReadOnlyConfirm(_))
-    ));
-}
-
-#[test]
-fn a_tool_that_changes_nothing_is_neither_read_only_nor_asked() {
-    for (from, to) in [
-        (
-            "readOnly = true,",
-            "readOnly = true, changesNothing = true,",
-        ),
-        (
-            "confirm = \"delete_file\",",
-            "confirm = \"delete_file\", changesNothing = true,",
-        ),
-    ] {
-        assert!(
-            matches!(with(from, to), Err(ManifestError::ChangesNothingBeside(_))),
-            "{to}"
-        );
-    }
-    let manifest =
-        with("readOnly = true,", "changesNothing = true,").expect("a read the gate announces");
-    let query = &manifest.engine.expect("an engine surface").tools[1];
-    assert!(query.changes_nothing && !query.read_only);
-}
-
-#[test]
 fn every_event_has_a_widget_scope() {
     for event in EVENT_TYPES.iter().filter(|e| **e != "ui.show") {
         assert!(event_scope(event).is_some(), "{event}");

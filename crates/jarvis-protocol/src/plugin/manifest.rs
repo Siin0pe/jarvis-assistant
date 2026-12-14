@@ -186,8 +186,9 @@ pub struct ToolPolicy {
     /// same: a read the gate announces, such as a search that walks folders
     /// (ADR-0063). Only the HUD reads it, to say what the tool does to the
     /// data; the gate judges the tool by `read_only` and `confirm` alone
-    /// (ADR-0105). Refused beside `read_only`, which says it already, and
-    /// beside `confirm`, whose reasons all change something.
+    /// (ADR-0107). Refused beside `read_only`, which says it already, and
+    /// beside `confirm`: a tool that asks for confirmation is never shown
+    /// as a mere read.
     #[serde(default)]
     pub changes_nothing: bool,
     /// Template of the sentence shown on the plan and the card, in each
