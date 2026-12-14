@@ -140,5 +140,5 @@ impl Record {
 
 /// Today's date where the user is, in the system's time zone.
 fn today() -> Date {
-    jiff::Zoned::now().date()
+    jiff::ZonedDateTime::now().date()
 }
