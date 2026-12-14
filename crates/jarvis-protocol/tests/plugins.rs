@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::PluginManifest;
+use jarvis_protocol::{PluginManifest, Requirements};
 
 /// Every plugin manifest of the repository, sorted by path.
 fn manifests() -> Vec<PathBuf> {
@@ -37,6 +37,18 @@ fn every_plugin_manifest_in_the_repository_parses() {
             assert!(tool.label.is_some(), "{} has no label", tool.name);
         }
     }
+}
+
+#[test]
+fn every_plugin_a_plugin_needs_is_in_the_repository_and_none_needs_itself() {
+    let manifests: Vec<PluginManifest> = manifests()
+        .iter()
+        .map(|path| {
+            let text = fs::read_to_string(path).expect("a readable manifest");
+            PluginManifest::from_toml(&text).expect("a valid manifest")
+        })
+        .collect();
+    assert_eq!(Requirements::new(&manifests).check(), Ok(()));
 }
 
 /// The last segment of each `{/pointer}` of a summary template.

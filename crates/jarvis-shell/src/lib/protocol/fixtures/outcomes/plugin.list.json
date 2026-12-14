@@ -16,6 +16,7 @@
           "hosts": [
             "api.search.brave.com"
           ],
+          "requires": [],
           "icon": "search"
         },
         "engine": {
@@ -83,6 +84,7 @@
             "system_commands"
           ],
           "hosts": [],
+          "requires": [],
           "icon": "folder"
         },
         "engine": {
@@ -178,6 +180,7 @@
             "office"
           ],
           "hosts": [],
+          "requires": [],
           "icon": "document"
         },
         "engine": {
@@ -243,6 +246,7 @@
             "notify"
           ],
           "hosts": [],
+          "requires": [],
           "icon": "bell"
         },
         "engine": {

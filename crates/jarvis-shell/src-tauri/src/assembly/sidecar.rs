@@ -36,7 +36,7 @@ pub(crate) fn exe_dir() -> anyhow::Result<PathBuf> {
 /// stages `binaries/llama-server-x86_64-pc-windows-msvc.exe`, and the
 /// installer writes `llama-server.exe` beside `jarvis-shell.exe`, with its
 /// DLLs as resources (`.github/scripts/llama-server.mjs`).
-pub(super) fn llama_server_in(from_env: Option<&OsStr>, exe_dir: &Path) -> PathBuf {
+fn llama_server_in(from_env: Option<&OsStr>, exe_dir: &Path) -> PathBuf {
     match from_env.filter(|path| !path.is_empty()) {
         Some(path) => PathBuf::from(path),
         None => exe_dir.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)),

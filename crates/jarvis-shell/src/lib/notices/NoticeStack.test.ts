@@ -248,6 +248,6 @@ describe("the update's notice", () => {
     await Promise.resolve();
     await Promise.resolve();
     flushSync();
-    expect(find(root, ".update .refused").textContent).toBe("Le service de mise à jour de cette version ne répond pas.");
+    expect(find(root, ".update .refused").textContent).toBe("Le service de mise à jour ne répond pas.");
   });
 });

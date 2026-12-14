@@ -59,6 +59,46 @@ pub enum Lang {
     En,
 }
 
+/// The speech recognition model the user chooses (« Modèle de
+/// reconnaissance », ADR-0100). Nemotron 3.5 ASR Streaming always follows
+/// the microphone: it ends each utterance, hears « Jarvis » and lets the
+/// user cut Jarvis. The medium and heavy models add a second pass: once a
+/// request has ended, an offline model transcribes its audio again, more
+/// accurately, and its text is the request. The light model is installed
+/// with the listening models and transcribes alone while another one
+/// downloads; the others are downloaded when chosen.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RecognitionModel {
+    /// Nemotron alone: no download of its own, the least memory.
+    #[default]
+    Light,
+    /// Canary 180M Flash for the second pass, told the user's language.
+    Medium,
+    /// Parakeet TDT 0.6B v3 for the second pass: the most accurate, and
+    /// the most memory.
+    Heavy,
+}
+
+impl RecognitionModel {
+    /// The three, from the lightest.
+    pub const ALL: [Self; 3] = [Self::Light, Self::Medium, Self::Heavy];
+
+    /// The `models.lock` id of the model it adds: Nemotron for the light
+    /// one, the second pass's model for the others.
+    #[must_use]
+    pub const fn model_id(self) -> &'static str {
+        match self {
+            Self::Light => "nemotron-3.5-asr-streaming-1120ms-int8",
+            Self::Medium => "canary-180m-flash-int8",
+            Self::Heavy => "parakeet-tdt-0.6b-v3-int8",
+        }
+    }
+}
+
 /// A voice of speech synthesis Jarvis knows (`voice.list`): a
 /// model of `models.lock` with a `[models.voice]` table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -155,6 +195,18 @@ pub enum VoiceEvent {
     TtsStarted {
         /// The turn being spoken.
         turn_id: TurnId,
+    },
+    /// A sentence of a turn starts to sound: its first sample goes to the
+    /// output. Sent for each sentence heard, after the turn's `tts.started`;
+    /// a sentence that makes no sound sends none.
+    #[serde(rename = "tts.sentence")]
+    TtsSentence {
+        /// The turn being spoken.
+        turn_id: TurnId,
+        /// Which of the turn's sentences, in the order the voice took them
+        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
+        /// give the last one's.
+        index: u32,
     },
     /// Speech ended for a turn.
     #[serde(rename = "tts.ended")]

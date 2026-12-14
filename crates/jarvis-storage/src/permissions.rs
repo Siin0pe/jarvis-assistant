@@ -49,12 +49,18 @@ pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
         .transpose()
 }
 
+/// A key of `permissions.toml` that each tool's permission replaces
+/// (ADR-0084): read without error and ignored, and removed by the next
+/// record.
+const DROPPED_KEY: &str = "validation";
+
 /// Parses `text`, the content of `permissions.toml` at `path`. A file
-/// without `forbiddenFolders` reads it as empty. Any other
-/// missing key, or an unknown one, is still an error (`PermissionSettings`
-/// requires every field on the wire).
+/// without `forbiddenFolders` reads it as empty, and [`DROPPED_KEY`] is
+/// ignored. Any other missing key, or an unknown one, is still an error
+/// (`PermissionSettings` requires every field on the wire).
 fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
     let mut table: toml::Table = toml_file::parse(path, text)?;
+    table.remove(DROPPED_KEY);
     table
         .entry("forbiddenFolders")
         .or_insert_with(|| toml::Value::Array(Vec::new()));
@@ -80,7 +86,7 @@ impl PermissionStore for ConfigPermissions {
             for rule in &read.rules {
                 let refused =
                     |why: String| StoreError::Write(format!("{}: {why}", self.path.display()));
-                rule.check(None).map_err(|err| refused(err.to_string()))?;
+                rule.check().map_err(|err| refused(err.to_string()))?;
                 // The gate refuses an invalid glob at start too, a `deny` one
                 // read in NFC, so it is read the same way here.
                 if let Some(pattern) = &rule.pattern {
@@ -111,6 +117,7 @@ impl PermissionStore for ConfigPermissions {
                 .or_insert_with(|| item.clone());
             merge_item(slot, item);
         }
+        document.as_table_mut().remove(DROPPED_KEY);
         toml_file::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }

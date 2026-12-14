@@ -235,6 +235,17 @@ pub trait Engine: Send + Sync {
     /// Removes a plugin's tools and skills (plugin disabled, EF-10).
     async fn unregister(&self, plugin_id: &PluginId);
 
+    /// Runs `action` at once, outside any turn, when the permission gate
+    /// lets it run unseen: a running tool of that plugin, `readOnly`, that
+    /// the tool's permission and the user's rules neither announce nor ask. Its
+    /// result is `None` for any other call, which then runs in a turn of
+    /// its own, where the gate shows, asks or refuses it. The call is
+    /// bounded like a turn's, and its result reaches no model. By default,
+    /// no call runs unseen.
+    async fn run_unseen(&self, _action: &RequestedAction, _lang: Lang) -> Option<ToolResult> {
+        None
+    }
+
     /// Notices sent by plugins ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
     /// outside any turn. Single consumer, the core, which drops those of
     /// plugins without the `notify` permission. Bounded: a plugin is another

@@ -4,7 +4,9 @@
 //! ```text
 //! speak / end_turn / stop ──► synthesis thread ──► playback thread ──► AudioOutput
 //!                             (joins short          (tts.started at a turn's
-//!                              sentences)            first sound, tts.ended)
+//!                              sentences)            first sound, tts.sentence
+//!                                                    at each sentence's,
+//!                                                    tts.ended)
 //! ```
 //!
 //! Each message carries its turn, and the channels keep their order: a
@@ -73,7 +75,8 @@ pub enum SpeakerError {
 ///
 /// The first sentence plays as soon as it is synthesized, while the next one
 /// is synthesized. Events go to `events`: `tts.started` just before the first
-/// sample of each turn goes to the output, `tts.ended` once its last sample
+/// sample of each turn goes to the output, `tts.sentence` just before the
+/// first sample of each of its sentences, `tts.ended` once its last sample
 /// was handed to the output and [`end_turn`](Self::end_turn) is called, when
 /// another turn starts speaking, or when [`stop`](Self::stop) cut it. A
 /// sentence held because it is short waits for `end_turn`: the voice link
@@ -105,14 +108,23 @@ struct Queue {
     /// Wakes the playback thread at a stop. `None` only while dropping:
     /// the playback thread ends once every sender is gone.
     wake: Option<SyncSender<ToPlayback>>,
-    /// The token of each turn under way. A turn leaves at its end:
-    /// `end_turn` comes after its last sentence.
-    turns: HashMap<TurnId, CancellationToken>,
+    /// Each turn under way. A turn leaves at its end: `end_turn` comes
+    /// after its last sentence.
+    turns: HashMap<TurnId, Turn>,
     /// The parent of the tokens of the turns started since the last stop,
     /// which cancels it and starts another: a turn that already left
     /// `turns` may still be playing its last sentences, and a stop cuts it
     /// too (the core ends its turn, then the user speaks over it).
     generation: CancellationToken,
+}
+
+/// A turn the queue takes sentences of.
+#[derive(Debug)]
+struct Turn {
+    /// Its token, carried by its sentences.
+    stop: CancellationToken,
+    /// The sentences taken so far: the next one's index (`tts.sentence`).
+    sentences: u32,
 }
 
 impl Speaker {
@@ -174,18 +186,20 @@ impl Speaker {
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), SpeakerError> {
         let mut queue = self.queue.lock();
-        let stop = if let Some(stop) = queue.turns.get(&turn_id) {
-            stop.clone()
-        } else {
-            let stop = queue.generation.child_token();
-            queue.turns.insert(turn_id.clone(), stop.clone());
-            stop
-        };
+        let generation = queue.generation.clone();
+        let turn = queue.turns.entry(turn_id.clone()).or_insert_with(|| Turn {
+            stop: generation.child_token(),
+            sentences: 0,
+        });
+        let stop = turn.stop.clone();
+        let index = turn.sentences;
+        turn.sentences = turn.sentences.saturating_add(1);
         queue.send(ToSynthesis::Sentence(Sentence {
             text,
             turn_id,
             lang,
             stop,
+            index,
         }))
     }
 
@@ -281,6 +295,8 @@ enum ToSynthesis {
 enum ToPlayback {
     Speech {
         turn_id: TurnId,
+        /// The sentence's index in its turn.
+        sentence: u32,
         speech: Speech,
         stop: CancellationToken,
     },
@@ -310,6 +326,7 @@ fn synthesize(
             open = playback
                 .send(ToPlayback::Speech {
                     turn_id: sentence.turn_id.clone(),
+                    sentence: sentence.index,
                     speech,
                     stop: sentence.stop.clone(),
                 })
@@ -358,6 +375,8 @@ fn play(
     mut events: impl FnMut(VoiceEvent),
 ) {
     let mut speaking: Speaking = None;
+    // The sentence of the turn speaking whose `tts.sentence` was sent.
+    let mut sounding = None;
     for message in from_synthesis {
         // A stop ends the turn now, not once the synthesis thread, maybe
         // busy with the next sentence, sends something.
@@ -375,6 +394,7 @@ fn play(
                 if stop.is_cancelled() || speech.samples.is_empty() => {}
             ToPlayback::Speech {
                 turn_id,
+                sentence,
                 speech,
                 stop,
             } => {
@@ -382,6 +402,15 @@ fn play(
                     end(&mut speaking, &mut events);
                     events(VoiceEvent::TtsStarted {
                         turn_id: turn_id.clone(),
+                    });
+                    sounding = None;
+                }
+                // A sentence's first part: the others follow it.
+                if sounding != Some(sentence) {
+                    sounding = Some(sentence);
+                    events(VoiceEvent::TtsSentence {
+                        turn_id: turn_id.clone(),
+                        index: sentence,
                     });
                 }
                 if let Err(error) = output.play_part(&speech, &stop) {

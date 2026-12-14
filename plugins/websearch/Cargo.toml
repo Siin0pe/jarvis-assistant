@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-websearch"
-description = "Jarvis's web search plugin: searches DuckDuckGo and reads a page without an API key, returning the pages it read as sources."
+description = "Jarvis's web search plugin: searches DuckDuckGo, with Wikipedia as its fallback, and reads a page without an API key, returning the pages it read as sources."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -24,10 +24,14 @@ reqwest = { workspace = true, features = [
     "form",
     "gzip",
     "native-tls",
+    "query",
 ] }
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).
 jarvis-protocol-derive.workspace = true
+# The pace between two requests to the first engine, a short lock never
+# held across an await.
+parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -37,7 +41,6 @@ url.workspace = true
 [dev-dependencies]
 jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
-parking_lot.workspace = true
 tokio = { workspace = true, features = [
     "io-util",
     "macros",

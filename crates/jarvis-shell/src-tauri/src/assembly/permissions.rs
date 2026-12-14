@@ -7,14 +7,14 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
-use jarvis_protocol::{Lang, PermissionSettings, ValidationMode};
+use jarvis_protocol::{Lang, PermissionSettings};
 use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// The permission gate, on `permissions.toml` or, before it exists, the
-/// spec's defaults: confirmations for the sensitive actions, this system's
+/// spec's defaults: each tool at its default permission, this system's
 /// protected folders (ADR-0024). The data folder and the
 /// installation's folders, `exe_dir` the folder of Jarvis's executable, are
 /// refused whatever they say (ADR-0077).
@@ -30,7 +30,6 @@ pub(super) fn permission_gate(
         .with_context(|| format!("permissions: cannot read {}", file.display()))?
         .unwrap_or_else(|| PermissionSettings {
             revision: 0,
-            validation: ValidationMode::default(),
             rules: Vec::new(),
             protected_folders: default_protected_folders(),
             forbidden_folders: Vec::new(),

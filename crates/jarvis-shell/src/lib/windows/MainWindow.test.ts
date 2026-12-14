@@ -300,7 +300,7 @@ describe("MainWindow outside the demo", () => {
     });
     flushSync();
 
-    expect(root.textContent).toContain("Ton pilote NVIDIA est trop ancien");
+    expect(root.textContent).toContain("Mets à jour ton pilote NVIDIA");
   });
 
   // The ready step, mounted in the real window: the shortcuts of

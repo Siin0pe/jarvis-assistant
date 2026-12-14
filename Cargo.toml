@@ -18,6 +18,7 @@ members = [
     "plugins/reminders",
     "plugins/study",
     "plugins/writing",
+    "plugins/mail-templates",
     "plugins/system",
     "crates/jarvis-models",
     "crates/jarvis-cli",
@@ -29,7 +30,7 @@ members = [
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.1.0-beta.5"
+version = "0.1.0-beta.6"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
@@ -141,6 +142,10 @@ uuid = { version = "1", features = ["v7"] }
 # Rust SDK. No feature here: each crate lists the ones it uses, and `chrono`,
 # a default one, stays out (RUSTSEC-2026-0543, rmcp's README).
 rmcp = { version = "3.12", default-features = false }
+# The browser that shows a connection's sign-in page (ADR-0102): the
+# system's default handler for an URL. Already compiled for
+# `tauri-plugin-opener`.
+open = "5"
 # Child processes in a kill-on-close job object, without a console window
 # (JAR-58, ADR-0013); on Unix in their own process group, and on Linux
 # killed when Jarvis dies (JAR-49). Only what is used. Through `jarvis-process`.

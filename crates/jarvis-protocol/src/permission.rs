@@ -4,33 +4,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::PlanId;
-use crate::plugin::ToolPolicy;
 use crate::tool::ToolCall;
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
 /// none of them imports this module back (AGENTS.md, « Split by dependency
 /// too »).
 pub use crate::verdict::{Decision, PermissionReason};
-
-/// When the user validates tool calls before they run (settings screen).
-///
-/// A path in a protected folder is asked in every mode, `off` included, and
-/// Jarvis's own data folder is refused in every mode (rule 1, ADR-0028).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ValidationMode {
-    /// Never ask. The HUD shows a warning before switching to it.
-    Off,
-    /// Ask only for the sensitive tools of the spec: deletion, system
-    /// command, mail, invitation, a document edit (`ToolPolicy::confirm`).
-    /// Default.
-    #[default]
-    Sensitive,
-    /// Also ask before any tool that changes something (not `readOnly` in the manifest).
-    Actions,
-    /// Ask before every tool call.
-    All,
-}
 
 /// One tool call of a [`ToolPlan`], as the user sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -49,7 +27,7 @@ pub struct PlannedCall {
     /// The spec's reason to confirm, for a sensitive tool.
     pub reason: Option<PermissionReason>,
     /// `true` when the user must validate this call before it runs, given
-    /// the [`ValidationMode`] and the rules.
+    /// its tool's permission and the rules.
     pub needs_validation: bool,
     /// The exact value the user approves, shown as is on the card (a
     /// command, a path, a recipient): the string argument its manifest
@@ -69,21 +47,21 @@ pub struct PlannedCall {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum AlwaysOffer {
-    /// Not offered: a system command, a path in a protected folder, a call
-    /// with nothing to validate, or a sensitive tool with no string value to
-    /// keep. The answer counts once.
+    /// Not offered: a path in a protected folder, a sensitive setting, a
+    /// call with nothing to validate, a tool the user set to « Demander »,
+    /// a preference remembered or a plugin restarted. The answer counts
+    /// once.
     Never,
-    /// This precise [`value`](PlannedCall::value), for a sensitive tool.
-    Value,
-    /// The whole tool, for a call asked only by the [`ValidationMode`].
+    /// The whole tool: the same permission as « Toujours » in the settings'
+    /// plugin page (ADR-0084).
     Tool,
 }
 
 impl AlwaysOffer {
     /// What a card offers for all of `calls`: « always » only when every
-    /// call to validate offers the same kind, so the button says exactly
-    /// what the answer keeps: a card mixing whole tools and precise values,
-    /// or holding one call that cannot be kept, offers nothing.
+    /// call to validate offers it, so the button says exactly what the
+    /// answer keeps: a card holding one call that cannot be kept offers
+    /// nothing.
     #[must_use]
     pub fn of_card(calls: &[PlannedCall]) -> Self {
         let mut asked = calls.iter().filter(|call| call.needs_validation);
@@ -172,12 +150,9 @@ impl PermissionRequest {
 pub enum UserDecision {
     /// Run these calls this time.
     AllowOnce,
-    /// Run them, and never ask again: for a sensitive call (a tool with a
-    /// `confirm` reason), for this precise value of the argument its
-    /// manifest names (`alwaysAllowBy`, a mail's recipient), else of its
-    /// path (ADR-0007, ADR-0028); for a call asked only by the
-    /// [`ValidationMode`], for the tool. Never for a system command, nor
-    /// for a call in a protected folder: these run this time only.
+    /// Run them, and never ask again: the tool's permission becomes
+    /// « Toujours » (ADR-0084). Never for a call in a protected folder nor a
+    /// sensitive setting: these run this time only.
     AlwaysAllow,
     /// Run none of them; the model is told the user refused.
     Deny,
@@ -190,7 +165,9 @@ pub enum UserDecision {
 ///
 /// A rule with no argument is the tool's own permission, set in the
 /// settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
-/// `deny` (« Jamais ») for every call of the tool (ADR-0084).
+/// `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+/// tool without one keeps its default: « Demander » when it has a reason to
+/// confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
 ///
 /// Applied by the core's `PermissionGate`, never by the plugin. Fields are
 /// `camelCase`, like the rest of `permissions.toml`.
@@ -201,8 +178,7 @@ pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
     /// JSON pointer of the argument the rule looks at, for example `/path` or
-    /// `/to`. `None`, with no `pattern`: every call of the tool, refused for
-    /// an `allow` on a tool that asks for confirmation ([`Self::check`]).
+    /// `/to`. `None`, with no `pattern`: every call of the tool.
     pub argument: Option<String>,
     /// Glob matched against that argument, after path canonicalization.
     /// Set exactly when `argument` is. An `allow` rule matches a string
@@ -213,9 +189,8 @@ pub struct PermissionRule {
     /// cannot follow: a value that is no object (ADR-0058).
     pub pattern: Option<String>,
     /// What to do when it matches. `deny` wins over `ask`, which wins over
-    /// `allow`. An `ask` covers a whole tool only, and asks in every
-    /// validation mode, `off` included (ADR-0084); one on an argument is
-    /// refused ([`Self::check`]).
+    /// `allow`. An `ask` covers a whole tool only (ADR-0084); one on an
+    /// argument is refused ([`Self::check`]).
     pub effect: Decision,
 }
 
@@ -229,10 +204,6 @@ pub enum RuleError {
     /// `argument` is not a JSON pointer.
     #[error("rule for {0}: the argument must be a JSON pointer")]
     BadPointer(String),
-    /// "Always allow" on a whole tool that asks for confirmation (mail.send,
-    /// files.delete): it would allow every call (ADR-0007).
-    #[error("{0} asks for confirmation: allow one precise value, not the whole tool")]
-    WholeConfirmedTool(String),
     /// `tool` is blank or has spaces around it: no call has that name.
     #[error("rule for {0:?}: the tool must be a tool's name")]
     NoTool(String),
@@ -243,8 +214,7 @@ pub enum RuleError {
 }
 
 impl PermissionRule {
-    /// Checks the rule against the policy of its tool, `None` when the
-    /// manifest does not list the tool (such a tool never runs, ADR-0053).
+    /// Checks the rule's shape.
     ///
     /// # Errors
     ///
@@ -252,10 +222,8 @@ impl PermissionRule {
     /// - [`RuleError::AskValue`] for an `ask` rule on an argument;
     /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
     /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
-    ///   is set, or the pattern is blank;
-    /// - [`RuleError::WholeConfirmedTool`] for an "always allow" on a whole
-    ///   tool that asks for confirmation (ADR-0007).
-    pub fn check(&self, policy: Option<&ToolPolicy>) -> Result<(), RuleError> {
+    ///   is set, or the pattern is blank.
+    pub fn check(&self) -> Result<(), RuleError> {
         if self.tool.is_empty() || self.tool.trim() != self.tool {
             return Err(RuleError::NoTool(self.tool.clone()));
         }
@@ -272,20 +240,14 @@ impl PermissionRule {
                 }
                 Ok(())
             }
-            (None, None) => {
-                let confirmed = policy.is_some_and(|p| p.confirm.is_some());
-                if confirmed && self.effect == Decision::Allow {
-                    Err(RuleError::WholeConfirmedTool(self.tool.clone()))
-                } else {
-                    Ok(())
-                }
-            }
+            (None, None) => Ok(()),
             _ => Err(RuleError::Incomplete(self.tool.clone())),
         }
     }
 }
 
-/// What the "Autorisations" settings screen shows and edits (spec §6.6, ADR-0007).
+/// What the "Autorisations" settings screen and the plugin page show and
+/// edit (spec §6.6, ADR-0007, ADR-0084).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -297,8 +259,6 @@ pub struct PermissionSettings {
     /// revision `n + 1` (wrapping): the sender knows them without asking
     /// again.
     pub revision: u32,
-    /// When the user validates tool calls.
-    pub validation: ValidationMode,
     /// Rules of `permissions.toml`, including the "always allow" ones.
     pub rules: Vec<PermissionRule>,
     /// Protected folders: a path in one is asked every time (ADR-0028).
@@ -306,7 +266,7 @@ pub struct PermissionSettings {
     /// data folder is not listed: it is refused in any case.
     pub protected_folders: Vec<String>,
     /// Folders the user forbids: a path in one is refused with no question,
-    /// whatever the rules, the validation mode and the answer (ADR-0028).
+    /// whatever the rules and the answer (ADR-0028).
     /// Empty unless the user fills it; a `permissions.toml` without it
     /// reads as empty.
     pub forbidden_folders: Vec<String>,
@@ -344,7 +304,7 @@ mod tests {
     /// validate could not keep it: the card then offers it to none.
     #[test]
     fn a_card_offers_always_only_when_every_asked_call_does() {
-        use AlwaysOffer::{Never, Tool, Value};
+        use AlwaysOffer::{Never, Tool};
         let card = |calls: &[(bool, AlwaysOffer)]| {
             let calls: Vec<_> = calls
                 .iter()
@@ -354,15 +314,11 @@ mod tests {
         };
         assert_eq!(card(&[]), Never);
         assert_eq!(card(&[(true, Tool)]), Tool);
-        assert_eq!(card(&[(true, Value)]), Value);
-        assert_eq!(card(&[(true, Value), (true, Value)]), Value);
-        // A whole tool beside a precise value: the button could not say both.
-        assert_eq!(card(&[(true, Tool), (true, Value)]), Never);
-        assert_eq!(card(&[(true, Value), (true, Tool)]), Never);
-        assert_eq!(card(&[(true, Value), (true, Never)]), Never);
-        assert_eq!(card(&[(true, Never), (true, Value)]), Never);
+        assert_eq!(card(&[(true, Tool), (true, Tool)]), Tool);
+        assert_eq!(card(&[(true, Tool), (true, Never)]), Never);
+        assert_eq!(card(&[(true, Never), (true, Tool)]), Never);
         // A call that runs without validation does not count.
-        assert_eq!(card(&[(true, Value), (false, Never)]), Value);
+        assert_eq!(card(&[(true, Tool), (false, Never)]), Tool);
     }
 
     /// After text from outside, no lasting rule: it may have chosen the
@@ -371,13 +327,13 @@ mod tests {
     fn a_card_after_untrusted_text_never_offers_always() {
         let plan = |sources: Vec<String>| ToolPlan {
             id: PlanId::new("p1"),
-            calls: vec![planned(true, AlwaysOffer::Value)],
+            calls: vec![planned(true, AlwaysOffer::Tool)],
             announcement: String::new(),
             untrusted_sources: sources,
         };
         assert_eq!(
             PermissionRequest::new(plan(Vec::new())).always,
-            AlwaysOffer::Value
+            AlwaysOffer::Tool
         );
         let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
         assert_eq!(after_a_mail.always, AlwaysOffer::Never);
@@ -392,7 +348,7 @@ mod tests {
             effect: Decision::Allow,
         };
         assert_eq!(
-            blank_pattern.check(None),
+            blank_pattern.check(),
             Err(RuleError::Incomplete("files.delete".into()))
         );
         let blank_argument = PermissionRule {
@@ -402,7 +358,7 @@ mod tests {
             effect: Decision::Allow,
         };
         assert!(matches!(
-            blank_argument.check(None),
+            blank_argument.check(),
             Err(RuleError::BadPointer(_))
         ));
     }
@@ -416,14 +372,14 @@ mod tests {
             pattern: None,
             effect: Decision::Ask,
         };
-        assert_eq!(whole.check(None), Ok(()));
+        assert_eq!(whole.check(), Ok(()));
         let on_a_value = PermissionRule {
             argument: Some("/path".into()),
             pattern: Some("/home/me/*".into()),
             ..whole
         };
         assert_eq!(
-            on_a_value.check(None),
+            on_a_value.check(),
             Err(RuleError::AskValue("files.write".into()))
         );
     }
@@ -441,10 +397,6 @@ mod tests {
         assert_eq!(
             RuleError::BadPointer("files.delete".into()).to_string(),
             "rule for files.delete: the argument must be a JSON pointer"
-        );
-        assert_eq!(
-            RuleError::WholeConfirmedTool("mail.send".into()).to_string(),
-            "mail.send asks for confirmation: allow one precise value, not the whole tool"
         );
     }
 }

@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use jarvis_protocol::{
-    ChatModel, Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    TurnContext,
+    AttachedServer, ChatModel, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProcessExit, RequestedAction, ServerHost, ToolResult, TurnContext,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
@@ -25,6 +25,7 @@ mod claims;
 mod ports;
 mod prompt;
 mod run;
+mod unseen;
 
 pub(crate) use calls::error_result;
 mod skills;
@@ -155,7 +156,34 @@ impl Engine for AgentLoop {
         self.parts.skills.write().remove(plugin_id);
     }
 
+    async fn run_unseen(&self, action: &RequestedAction, lang: Lang) -> Option<ToolResult> {
+        unseen::run(&self.parts, action, lang).await
+    }
+
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.parts.tools.take_notices()
+    }
+}
+
+/// The servers online of the connections (ADR-0102): their tools beside
+/// the plugins', reviewed by the same gate.
+#[async_trait]
+impl ServerHost for AgentLoop {
+    async fn attach(&self, server: AttachedServer) -> Result<(), EngineError> {
+        self.parts
+            .tools
+            .attach(&server.owner, server.session)
+            .await?;
+        self.parts.gate.register(&server.owner, &server.tools);
+        Ok(())
+    }
+
+    async fn detach(&self, owner: &PluginId) {
+        self.parts.tools.unregister(owner).await;
+        self.parts.gate.unregister(owner);
+    }
+
+    async fn stopped(&self, owner: &PluginId) -> Option<ProcessExit> {
+        self.parts.tools.stopped(owner).await
     }
 }

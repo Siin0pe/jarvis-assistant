@@ -2,8 +2,9 @@
 //!
 //! It speaks MCP over stdio, as the plugin host starts it. The two tools are
 //! described in [`jarvis_websearch`]. `--search-url` points the search at
-//! another HTML endpoint; the tests use it for their local fake server, and
-//! the application passes no argument.
+//! another HTML endpoint and `--fallback-url` its fallback at another
+//! `MediaWiki` API; the tests use them for their local fake server, and the
+//! application passes no argument.
 
 #![forbid(unsafe_code)]
 use std::process::ExitCode;
@@ -12,23 +13,32 @@ use jarvis_websearch::{Config, WebSearch, WebSearchServer};
 use rmcp::ServiceExt;
 use url::Url;
 
-/// The address the search is posted to, when `--search-url` is given.
-fn parse_args() -> Result<Option<Url>, String> {
+/// The addresses the command line gives in place of the application's.
+#[derive(Debug, Default)]
+struct Endpoints {
+    /// `--search-url`: where the search is posted.
+    search: Option<Url>,
+    /// `--fallback-url`: the search API asked when the first engine fails.
+    fallback: Option<Url>,
+}
+
+/// The value of `name`, the next argument, as an address.
+fn address(name: &str, value: Option<String>) -> Result<Url, String> {
+    let value = value.ok_or_else(|| format!("{name} needs an address"))?;
+    Url::parse(&value).map_err(|error| format!("{name}: {error}"))
+}
+
+fn parse_args() -> Result<Endpoints, String> {
     let mut arguments = std::env::args().skip(1);
-    let mut endpoint = None;
+    let mut endpoints = Endpoints::default();
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
-            "--search-url" => {
-                let value = arguments
-                    .next()
-                    .ok_or_else(|| "--search-url needs an address".to_owned())?;
-                endpoint =
-                    Some(Url::parse(&value).map_err(|error| format!("--search-url: {error}"))?);
-            }
+            "--search-url" => endpoints.search = Some(address(&argument, arguments.next())?),
+            "--fallback-url" => endpoints.fallback = Some(address(&argument, arguments.next())?),
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    Ok(endpoint)
+    Ok(endpoints)
 }
 
 #[expect(
@@ -42,16 +52,19 @@ fn fail(message: &str) -> ExitCode {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let endpoint = match parse_args() {
-        Ok(endpoint) => endpoint,
+    let endpoints = match parse_args() {
+        Ok(endpoints) => endpoints,
         Err(error) => return fail(&error),
     };
     let mut config = match Config::duckduckgo() {
         Ok(config) => config,
         Err(error) => return fail(&format!("the default configuration: {error}")),
     };
-    if let Some(endpoint) = endpoint {
+    if let Some(endpoint) = endpoints.search {
         config.search_endpoint = endpoint;
+    }
+    if let Some(endpoint) = endpoints.fallback {
+        config.fallback_endpoint = endpoint;
     }
     let engine = match WebSearch::new(config) {
         Ok(engine) => engine,

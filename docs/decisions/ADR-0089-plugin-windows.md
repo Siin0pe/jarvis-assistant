@@ -1,6 +1,6 @@
 # ADR-0089: A plugin's window is its own page, in a sandboxed frame, that runs only its own tools
 
-- Status: Proposed
+- Status: Proposed; the messages between the page and the HUD (« Its own tools », « Its own calls' events ») follow [ADR-0093](ADR-0093-function-window-contract.md)
 - Date: 2026-12-13
 - Ticket: JAR-362
 
@@ -19,7 +19,8 @@ The HUD's own windows, the history and the settings, share one frame (`Frame.sve
 - **Sandboxed.** The HUD loads the page in an `iframe` with `sandbox="allow-scripts"`: an opaque origin, so the page reaches neither the HUD's page nor its IPC. It speaks to the HUD through `postMessage` alone, and the HUD reads only the messages of that frame.
 - **Its own tools, nothing else.** The page sends `{ type: "tool.run", requestId, tool, arguments, label }`; the HUD refuses a tool its manifest does not list and sets the plugin's id itself (`function-window/host.ts`). The core's `tool.run` starts a turn (`UserInput::Action`) whose engine runs that one call, reviewed by the gate, announced and validated like any other, without the model (`agent/run/action.rs`), and fails the turn for a tool that is not a running tool of that plugin. The model's health does not hold it: no model is asked.
 - **Its own calls' events.** The HUD forwards the page `tool.plan`, `tool.call`, `tool.progress` and `tool.result` of its plugin's calls, and `turn.ended` of the turns it started; nothing of the conversation. The page hears a turn's events after the answer to the `tool.run` that started it: the core starts the turn, then answers, so the HUD holds those events until the answer.
-- **Jarvis's look.** At load and at each change of theme the HUD sends `{ type: "jarvis.hello", lang, theme }`, the values of a fixed list of its tokens (colours, type scale, spacing, shapes); the page sets them on its root. The fonts' names come with them, not their files.
+- **Jarvis's look.** At load and at each change of theme the HUD sends `{ type: "hello", api, lang, theme, colorScheme, style, fonts }` (`function-window/host.ts`, [ADR-0093](ADR-0093-function-window-contract.md)): the values of a fixed list of its tokens (colours, glow, type scale, spacing, shapes, motion); the frame's colour scheme; the sheet of the HUD's text, buttons, fields and lists (`function-window/kit.css`), which reads only those tokens; and the Saira files that sheet names, as bytes. The page sets the tokens and the scheme on its root, puts the sheet in a `<style>` and adds the fonts with `FontFace`, which fetches nothing, so its CSP stays `font-src 'self'` (`jarvis-window.js` does it for the page). A page in plain HTML (`button`, `.primary`, `.field`, `.list`, `.status`, `.panel`) looks like Jarvis, on the window's own ground: the page stays transparent.
+- **The frame's colour scheme is the page's.** The frame inherits the HUD's `color-scheme`, and the page's root takes it from `hello`: when the two differ, the browser paints the page's canvas opaque in its own scheme (CSS Color Adjustment 1, `color-scheme`), a dark square on the window. The frame stays hidden until the page answers `{ type: "ready" }`, so it never shows with another scheme or without its look.
 - **First window: the reminders.** `plugins/reminders/window/` lists the reminders from `reminders.list`'s text, adds one (`reminders.create`, its button or Enter: the frame allows no form), marks one done (`reminders.done`) and moves one an hour or a day after its next occurrence (`reminders.update`), lists them again when its change's turn ended, and says in the window a list it could not read or a change that did not succeed.
 
 ## Consequences
@@ -33,4 +34,3 @@ The HUD's own windows, the history and the settings, share one frame (`Frame.sve
 ## Not decided here
 
 - A page that hears its plugin's calls made by voice and lists them again: it would need the end of turns it did not start.
-- The fonts' files in the page's origin.

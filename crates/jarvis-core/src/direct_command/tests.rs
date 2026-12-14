@@ -6,8 +6,8 @@ use proptest::sample::select;
 use super::*;
 
 use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Repeat, Shorter,
-    UnmuteVoice, Yes,
+    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Presence, Repeat,
+    Shorter, UnmuteVoice, Yes,
 };
 
 #[test]
@@ -31,6 +31,25 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("STOPP", Interrupt),
         ("Arrete.", Interrupt),
         ("Ca suffit !", Interrupt),
+        ("Stop toi.", Interrupt),
+        ("Stop-toi !", Interrupt),
+        ("Stoppe-toi.", Interrupt),
+        ("Arrête-toi.", Interrupt),
+        ("Arrête toi !", Interrupt),
+        ("Arrêtes-toi.", Interrupt),
+        ("Arrêtez !", Interrupt),
+        ("Arrêtez-vous.", Interrupt),
+        ("Taisez-vous.", Interrupt),
+        ("Chut !", Interrupt),
+        ("Chut, Jarvis.", Interrupt),
+        ("Silence !", Interrupt),
+        ("Stop it!", Interrupt),
+        ("Stop talking.", Interrupt),
+        ("Shut up!", Interrupt),
+        ("Quiet.", Interrupt),
+        ("Hush.", Interrupt),
+        ("Shush!", Interrupt),
+        ("Enough!", Interrupt),
         ("Merci.", CloseFollowUp),
         ("Merci Jarvis !", CloseFollowUp),
         ("C’est bon.", CloseFollowUp),
@@ -81,6 +100,11 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Remets ta voix.", UnmuteVoice),
         ("Speak again.", UnmuteVoice),
         ("Voice on.", UnmuteVoice),
+        ("Jarvis, es-tu là ?", Presence),
+        ("Es-tu là, Jarvis ?", Presence),
+        ("Tu es là ?", Presence),
+        ("Jarvis, tu es là ?", Presence),
+        ("Are you there?", Presence),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
     }
@@ -98,6 +122,13 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Stop and tell me the weather.",
         "Comment arrêter Windows ?",
         "Arrête la musique.",
+        "Arrêtez le minuteur.",
+        "Arrêtez-vous à la boulangerie.",
+        "Stop toi aussi de fumer.",
+        "Chut, le bébé dort, baisse la musique.",
+        "Taisez-vous les enfants, j'écoute la radio.",
+        "Shut up and dance with me.",
+        "Stop talking about the weather and tell me the time.",
         "Attends deux minutes puis rappelle-moi.",
         "Merci pour la recette, et pour demain ?",
         "Merci beaucoup.",
@@ -145,6 +176,9 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Ne réponds plus à ses mails.",
         "Stop answering emails from Paul.",
         "Stop responding to that thread.",
+        "Es-tu là demain matin ?",
+        "Tu es là pour m'aider ou pas ?",
+        "Are you there yet?",
         // Longer than a command: for the model.
         "Je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes.",
         "Je t'ai dit de stopper et de plus me parler, au revoir.",
@@ -167,6 +201,10 @@ fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
         "Attends, attends, attends.",
         "Stop it, stop it!",
         "Wait, wait.",
+        "Stop toi, stop toi !",
+        "Chut, chut.",
+        "Arrête-toi, tais-toi.",
+        "Shut up, shut up!",
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(Interrupt), "{text}");
     }

@@ -36,7 +36,7 @@ describe("samplePlayer", () => {
 
   it("says so when the HUD has no sample for the voice", async () => {
     const play = samplePlayer(() => element(false) as unknown as HTMLAudioElement);
-    await expect(play("vits-coqui-fr-css10")).resolves.toBe(false);
+    await expect(play("a-voice-without-a-sample")).resolves.toBe(false);
   });
 
   it("stops the sample still playing before the next one", async () => {

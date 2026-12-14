@@ -8,7 +8,7 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
-    RuleError, ShortcutAction, ToolPolicy,
+    RuleError, ShortcutAction,
 };
 use serde_json::json;
 
@@ -206,41 +206,30 @@ fn notice_actions_run_the_plugins_tools() {
 }
 
 #[test]
-fn always_allow_never_covers_a_whole_confirmed_tool() {
-    let policy: ToolPolicy = toml::from_str(
-        "name = \"mail.send\"\nconfirm = \"send_mail\"\nsummary = { en = \"Send to {/to}\", fr = \"Envoyer à {/to}\" }",
-    )
-    .unwrap();
+fn every_tool_may_be_allowed_as_a_whole() {
     let rule = |argument: Option<&str>, pattern: Option<&str>, effect| PermissionRule {
         tool: "mail.send".into(),
         argument: argument.map(Into::into),
         pattern: pattern.map(Into::into),
         effect,
     };
-    assert_eq!(
-        rule(None, None, Decision::Allow).check(Some(&policy)),
-        Err(RuleError::WholeConfirmedTool("mail.send".into()))
-    );
-    assert!(
-        rule(None, None, Decision::Deny)
-            .check(Some(&policy))
-            .is_ok()
-    );
+    // « Toujours », « Demander » and « Jamais » on a tool that sends a mail.
+    for effect in [Decision::Allow, Decision::Ask, Decision::Deny] {
+        assert!(rule(None, None, effect).check().is_ok(), "{effect:?}");
+    }
     assert!(
         rule(Some("/to"), Some("paul@example.com"), Decision::Allow)
-            .check(Some(&policy))
+            .check()
             .is_ok()
     );
     assert!(matches!(
-        rule(Some("/to"), None, Decision::Allow).check(Some(&policy)),
+        rule(Some("/to"), None, Decision::Allow).check(),
         Err(RuleError::Incomplete(_))
     ));
     assert!(matches!(
-        rule(Some("to"), Some("x"), Decision::Allow).check(Some(&policy)),
+        rule(Some("to"), Some("x"), Decision::Allow).check(),
         Err(RuleError::BadPointer(_))
     ));
-    // A tool that asks nothing may be allowed as a whole.
-    assert!(rule(None, None, Decision::Allow).check(None).is_ok());
 }
 
 #[test]

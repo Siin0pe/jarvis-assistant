@@ -17,6 +17,9 @@ export default defineConfig((env) =>
     test: {
       include: ["src/**/*.test.ts"],
       environment: "node",
+      // Vitest empties every stylesheet a test imports; the sheet the HUD
+      // sends a plugin's page is text the tests read.
+      css: { include: [/function-window\/kit\.css/] },
     },
   }),
 );

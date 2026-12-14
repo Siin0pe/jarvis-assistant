@@ -46,6 +46,7 @@ const plugin = (
       defaultEnabled: true,
       permissions,
       hosts,
+      requires: [],
     },
     engine: { mcp: [], skills: null, hooks: [], tools },
     front: null,
@@ -72,7 +73,6 @@ const LIST: CommandOutcome = { status: "plugins", plugins: [WEB, FILES] };
 
 const SETTINGS: PermissionSettings = {
   revision: 4,
-  validation: "sensitive",
   rules: [{ tool: "files.delete", argument: "/path", pattern: "C:\\a.txt", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: [],
@@ -209,7 +209,53 @@ describe("FunctionsSection", () => {
     expect(root.textContent).toContain("Cette fonction n'existe plus.");
   });
 
-  it("shows each tool's permission as the mode and the rules give it", async () => {
+  it("names what a plugin's switch turns on too, and turns them on with one command", async () => {
+    const office = plugin("jarvis.office", "Bureautique", [], ["office"], [], { status: "disabled" });
+    const study = plugin("jarvis.study", "Révisions", [], ["files"], [], { status: "disabled" });
+    study.manifest.plugin.requires = ["jarvis.office"];
+    const { root, sent } = mount({
+      "plugin.list": { status: "plugins", plugins: [study, office] },
+      "plugin.enable": { status: "accepted" },
+    });
+    await settle();
+    expect(find(root, ".card").textContent).toContain("Active aussi : Bureautique");
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    await settle();
+    expect(sent.filter((one) => one.type === "plugin.enable")).toEqual([
+      { type: "plugin.enable", pluginId: "jarvis.study" },
+    ]);
+  });
+
+  it("asks first when turning off a plugin others on need, and turns off both on the answer", async () => {
+    const office = plugin("jarvis.office", "Bureautique", [], ["office"], []);
+    const study = plugin("jarvis.study", "Révisions", [], ["files"], []);
+    study.manifest.plugin.requires = ["jarvis.office"];
+    const { root, sent } = mount({
+      "plugin.list": { status: "plugins", plugins: [office, study] },
+      "plugin.disable": { status: "accepted" },
+    });
+    await settle();
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    await settle();
+    expect(sent.some((one) => one.type === "plugin.disable")).toBe(false);
+    expect(find(root, ".confirm").textContent).toContain("Révisions a besoin de Bureautique.");
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
+
+    button(root, "Annuler").click();
+    flushSync();
+    expect(root.querySelector(".confirm")).toBeNull();
+
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    await settle();
+    button(root, "Désactiver les deux").click();
+    await settle();
+    expect(sent.filter((one) => one.type === "plugin.disable")).toEqual([
+      { type: "plugin.disable", pluginId: "jarvis.office" },
+    ]);
+    expect(root.querySelector(".confirm")).toBeNull();
+  });
+
+  it("shows each tool's permission as its default and the rules give it", async () => {
     const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
     await settle();
     expect(levelOf(root, "Chercher sur le web")).toBe("Toujours");
@@ -217,9 +263,10 @@ describe("FunctionsSection", () => {
     row(root, "Fichiers").click();
     flushSync();
     expect(levelOf(root, "Écrire un fichier")).toBe("Toujours");
-    // A tool that asks for confirmation is asked, and offers no « Toujours ».
+    // A tool that asks for confirmation is asked by default, and offers the
+    // three choices.
     expect(levelOf(root, "Supprimer un fichier")).toBe("Demander");
-    expect(levels(root, "Supprimer un fichier")).toEqual(["Demander", "Jamais"]);
+    expect(levels(root, "Supprimer un fichier")).toEqual(["Toujours", "Demander", "Jamais"]);
     expect(root.textContent).toContain("Supprime");
   });
 
@@ -243,7 +290,7 @@ describe("FunctionsSection", () => {
     expect(levelOf(root, "Lire une page web")).toBe("Demander");
     expect(root.textContent).toContain("Enregistré.");
 
-    // Back to what the mode does: the rule goes, at the next revision.
+    // Back to the tool's default: the rule goes, at the next revision.
     button(find(root, '[role=group][aria-label="Lire une page web"]'), "Toujours").click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "permission.update", settings: { ...SETTINGS, revision: 5 } });

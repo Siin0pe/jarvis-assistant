@@ -1,15 +1,16 @@
 //! Wire contract with the HUD and the CLI (CDC §6.7): events, the envelope,
-//! the pipe frames, the version check and the validation settings. Commands
+//! the pipe frames, the version check and the permission settings. Commands
 //! are in `contract_commands.rs`, settings in `contract_settings.rs`.
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, InstallPhase,
-    LatencyStats, ListenState, LookMode, LookRect, ModelHealth, ModelInstall, ModelProfile,
-    ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
-    PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
-    ProfileKind, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId,
-    TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
+    AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
+    EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
+    ModelInstall, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
+    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
+    PopupId, PopupSurface, PrivacyNote, ProfileKind, ScreenLookPopup, ToolCall, ToolCallId,
+    ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -44,7 +45,7 @@ fn planned() -> PlannedCall {
         needs_validation: true,
         value: Some("C:\\Users\\me\\a.txt".into()),
         folder: None,
-        always: AlwaysOffer::Value,
+        always: AlwaysOffer::Tool,
     }
 }
 
@@ -151,12 +152,26 @@ fn events_use_spec_names() {
             "plugin.state",
         ),
         (
+            Event::ConnectionState {
+                connection_id: ConnectionId::new("c1"),
+                state: ConnectionState::Authorizing,
+            },
+            "connection.state",
+        ),
+        (
+            Event::ConnectionRemoved {
+                connection_id: ConnectionId::new("c1"),
+            },
+            "connection.removed",
+        ),
+        (
             Event::ProfileChanged {
                 profile: ModelProfileId::new("light"),
             },
             "profile.changed",
         ),
         (Event::SpeechState { speaking: true }, "speech.state"),
+        (Event::SpeechSentence { end: Some(42) }, "speech.sentence"),
         (
             Event::ModelHealth {
                 health: ModelHealth::Starting,
@@ -319,6 +334,13 @@ fn voice_events_use_spec_names() {
             },
             "tts.started",
         ),
+        (
+            VoiceEvent::TtsSentence {
+                turn_id: turn.clone(),
+                index: 2,
+            },
+            "tts.sentence",
+        ),
         (VoiceEvent::TtsEnded { turn_id: turn }, "tts.ended"),
         (VoiceEvent::SpeechStart, "voice.speech_start"),
         (
@@ -426,10 +448,9 @@ fn version_check() {
 }
 
 #[test]
-fn validation_settings_and_rules() {
+fn permission_settings_and_rules() {
     let settings: PermissionSettings = serde_json::from_value(json!({
         "revision": 2,
-        "validation": "actions",
         "rules": [
             { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
             { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
@@ -438,13 +459,10 @@ fn validation_settings_and_rules() {
         "forbiddenFolders": []
     }))
     .unwrap();
-    assert_eq!(settings.validation, ValidationMode::Actions);
     assert_eq!(settings.rules[1].argument, None);
-    assert_eq!(ValidationMode::default(), ValidationMode::Sensitive);
     // An unknown key is refused.
     let unknown = json!({
         "revision": 2,
-        "validation": "actions",
         "rules": [],
         "protectedFolders": [],
         "forbiddenFolders": [],

@@ -12,20 +12,28 @@
 //! word said alone that the stream gave no text for is transcribed on its
 //! own ([`ShortTake`]), a chunk per block of the stream, so the
 //! listening thread never waits for it ([`ShortStep`]), but for its
-//! first 3 chunks while Jarvis speaks.
+//! first 3 chunks while Jarvis speaks. The medium and heavy recognition
+//! models add a second pass ([`SecondPass`], [`TwoPass`]): an offline model
+//! transcribes a request's whole audio again once it has ended (ADR-0100).
 
 mod endpoint;
 mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]
 mod scripted;
+mod second_pass;
 mod short;
 mod transducer;
+mod two_pass;
 
 pub use endpoint::{Block, EndpointSettings, Endpointer};
-pub use model::{BLANK_PENALTY, STT_MODEL_ID, TransducerFiles, TransducerSettings};
+pub use model::{
+    BEAM_PATHS, BLANK_PENALTY, NAME_BOOST_SCORE, STT_MODEL_ID, TransducerFiles, TransducerSettings,
+};
 pub use ports::{ShortStep, SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};
+pub use second_pass::{SECOND_PASS_THREADS, SecondPass};
 pub use short::ShortTake;
 pub use transducer::StreamingTransducer;
+pub use two_pass::{Retranscriber, TwoPass};

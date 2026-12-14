@@ -102,29 +102,26 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
-  it("offers « always » for a precise value, never for a system command nor after text from outside", async () => {
+  it("offers « always » for the whole tool, never after text from outside", async () => {
+    const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);
-    expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
+    expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(always);
     const mail = await replayed("permission_untrusted", 3_000);
     expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
     const deletion = await replayed("permission_ask", 1_000);
-    expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual([
-      "Lancer",
-      "Non",
-      "Toujours pour cette valeur",
-    ]);
+    expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual(always);
   });
 
   it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {
     const { store } = await replayed("permission_untrusted", 3_000);
     const root = render(Approval, { store, send: sender().send });
     expect(find(root, "[role=note]").textContent).toContain("mail.read");
-    expect(root.textContent).toContain("« non » à voix haute ; « oui » se donne ici");
+    expect(root.textContent).toContain("dire « non » ; « oui » se donne ici");
   });
 
   it("says a spoken answer works only while the voice listens", async () => {
     const listening = render(Approval, { store: (await replayed("permission_command", 3_000)).store, send: sender().send });
-    expect(listening.textContent).toContain("Tu peux aussi répondre « oui » ou « non » à voix haute.");
+    expect(listening.textContent).toContain("Tu peux aussi dire « oui » ou « non ».");
     const deaf = render(Approval, { store: (await replayed("permission_ask", 1_000)).store, send: sender().send });
     expect(find(deaf, "[role=dialog]")).toBeTruthy();
     expect(deaf.textContent).not.toContain("à voix haute");

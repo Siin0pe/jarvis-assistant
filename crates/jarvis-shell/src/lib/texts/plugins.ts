@@ -12,6 +12,11 @@ export type ToolRisk = "read" | "change" | "delete";
 /** Which functions the list shows. */
 export type PluginFilter = "all" | "on" | "off";
 
+/** « A », « A et B », « A, B et C ». */
+function names(list: readonly string[]): string {
+  return list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} et ${list[list.length - 1]}`;
+}
+
 export const pluginTexts = {
   /** A function's window, whose content the function builds. */
   functionWindow: {
@@ -44,6 +49,13 @@ export const pluginTexts = {
     version: (version: string) => `Version ${version}`,
     /** The switch, read by a screen reader. */
     enable: (name: string) => `Activer ${name}`,
+    /** The plugins it needs that are off: its switch turns them on too. */
+    alsoOn: (needed: readonly string[]) => `Active aussi : ${names(needed)}`,
+    /** Turning it off would turn off the plugins on that need it. */
+    neededBy: (dependents: readonly string[], name: string) =>
+      `${names(dependents)} ${dependents.length > 1 ? "ont" : "a"} besoin de ${name}.`,
+    offAll: (dependents: number) => (dependents > 1 ? "Tout désactiver" : "Désactiver les deux"),
+    cancel: "Annuler",
     access: {
       title: "Accès",
       yes: "Oui",
@@ -76,6 +88,9 @@ export const pluginTexts = {
     refused: {
       unknown: "Cette fonction n'existe plus.",
       unavailable: "Cette fonction ne peut pas être coupée.",
+      /** A plugin it needs is not installed. */
+      requirementMissing: "Il manque une fonction dont celle-ci a besoin.",
+      requirementCycle: "Cette fonction ne peut pas démarrer : elle dépend d'elle-même.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: UNREACHABLE,
     },

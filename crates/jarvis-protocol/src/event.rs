@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId};
+use crate::connection::ConnectionState;
+use crate::ids::{
+    ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId,
+};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
 use crate::notice::Notice;
@@ -32,6 +35,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "turn.ended",
     "turn.first_word",
     "speech.state",
+    "speech.sentence",
     "listen.state",
     "listen.woke",
     "telemetry.tick",
@@ -52,6 +56,8 @@ pub const EVENT_TYPES: &[&str] = &[
     "models.state",
     "popup.shown",
     "popup.closed",
+    "connection.state",
+    "connection.removed",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -178,6 +184,18 @@ pub enum Event {
         /// `true` while the assistant's voice is playing.
         speaking: bool,
     },
+    /// Jarvis's voice starts saying a sentence of the turn's answer,
+    /// relayed from `tts.sentence`: while the voice reads the answer, the
+    /// HUD shows it up to there.
+    #[serde(rename = "speech.sentence")]
+    SpeechSentence {
+        /// Where the sentence ends in the turn's answer, the text of its
+        /// `turn.delta`s put together, in UTF-16 code units (JavaScript's
+        /// `length`). `None`: the voice reads no more of the answer (it
+        /// refused a sentence, or the answer had nothing to read), whose
+        /// rest shows as it comes.
+        end: Option<u32>,
+    },
     /// The listening state changed, including the automatic pause (EF-28).
     #[serde(rename = "listen.state")]
     ListenState {
@@ -227,6 +245,20 @@ pub enum Event {
         plugin_id: PluginId,
         /// Its new state.
         state: PluginState,
+    },
+    /// A connection to an MCP server online changed state (ADR-0102).
+    #[serde(rename = "connection.state")]
+    ConnectionState {
+        /// The connection.
+        connection_id: ConnectionId,
+        /// Where it stands now.
+        state: ConnectionState,
+    },
+    /// A connection was removed (`connection.remove`).
+    #[serde(rename = "connection.removed")]
+    ConnectionRemoved {
+        /// The connection.
+        connection_id: ConnectionId,
     },
     /// The model server changed state: cold start, crash, restart (ENF-05).
     #[serde(rename = "model.health")]

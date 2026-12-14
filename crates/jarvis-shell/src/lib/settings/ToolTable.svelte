@@ -2,14 +2,14 @@
   // A plugin's tools (mockup `Plugins`, « Outils »): each by its name, what
   // it does (read, change, delete), and its permission. A choice is sent
   // at once; the buttons show what the core holds, the held one filled and
-  // chamfered in its colour. « Toujours » is not offered on a tool that asks
-  // for confirmation (ADR-0007).
+  // chamfered in its colour. The three choices are offered for every tool
+  // (ADR-0084).
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
-  import { LEVELS, offers, toolLines } from "./tools";
+  import { LEVELS, toolLines } from "./tools";
 
   let {
     tools,
@@ -61,19 +61,17 @@
           <td>
             <div class="levels" role="group" aria-label={line.title}>
               {#each LEVELS as wanted (wanted)}
-                {#if offers(settings, line.policy, wanted)}
-                  <button
-                    type="button"
-                    class={wanted}
-                    aria-pressed={line.level === wanted}
-                    aria-disabled={busy}
-                    onclick={() => {
-                      if (!busy && line.level !== wanted) onlevel(line.policy, wanted);
-                    }}
-                  >
-                    {texts.functions.levels[wanted]}
-                  </button>
-                {/if}
+                <button
+                  type="button"
+                  class={wanted}
+                  aria-pressed={line.level === wanted}
+                  aria-disabled={busy}
+                  onclick={() => {
+                    if (!busy && line.level !== wanted) onlevel(line.policy, wanted);
+                  }}
+                >
+                  {texts.functions.levels[wanted]}
+                </button>
               {/each}
             </div>
           </td>

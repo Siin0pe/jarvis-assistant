@@ -98,7 +98,7 @@ describe("the first launch's screen", () => {
     const root = render(Onboarding, { install: { ...install("failed", []), error: "folder" } });
     expect(root.textContent).not.toContain("Lecture des modèles…");
     expect(root.querySelector('[role="progressbar"]')).toBeNull();
-    expect(find(root, '[role="alert"]').textContent).toBe("Jarvis ne peut pas écrire dans le dossier des modèles. Vérifie ses droits, puis réessaie.");
+    expect(find(root, '[role="alert"]').textContent).toBe("Jarvis ne peut pas écrire dans le dossier des modèles.");
     expect(button(root, "Réessayer").disabled).toBe(false);
   });
 
@@ -106,7 +106,7 @@ describe("the first launch's screen", () => {
     const { sent, send } = sink();
     const root = render(Onboarding, { install: failed(), send });
     expect(root.textContent).toContain("Erreur");
-    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.");
+    expect(find(root, '[role="alert"]').textContent).toBe("Le serveur ne répond pas : vérifie ta connexion.");
 
     button(root, "Réessayer").click();
     await new Promise((done) => setTimeout(done, 0));

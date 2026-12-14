@@ -4,7 +4,11 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
+use crate::RequirementError;
+use crate::connection::ConnectionFailure;
+use crate::ids::{
+    ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+};
 use crate::shortcut::ShortcutAction;
 
 /// Why a command was refused.
@@ -46,6 +50,44 @@ pub enum CommandError {
     UnknownPlugin {
         /// The plugin.
         plugin_id: PluginId,
+    },
+    /// `plugin.enable`: a plugin it needs, directly or through another, is
+    /// not installed. Nothing is turned on.
+    #[error("plugin {plugin_id} needs {requires}, which is not installed")]
+    PluginRequirementMissing {
+        /// The plugin that names it.
+        plugin_id: PluginId,
+        /// The plugin missing.
+        requires: PluginId,
+    },
+    /// `plugin.enable`: it needs itself through the plugins it requires.
+    /// Nothing is turned on.
+    #[error("plugin {plugin_id} needs itself through the plugins it requires")]
+    PluginRequirementCycle {
+        /// A plugin of the cycle.
+        plugin_id: PluginId,
+    },
+    /// No such connection.
+    #[error("unknown connection {connection_id}")]
+    UnknownConnection {
+        /// The connection.
+        connection_id: ConnectionId,
+    },
+    /// `connection.add` names an address a connection already has.
+    #[error("the connection {connection_id} already has this address")]
+    ConnectionExists {
+        /// The connection that has it.
+        connection_id: ConnectionId,
+    },
+    /// The connections cannot be recorded: `config.toml` cannot be read or
+    /// written. The reason is in the log, not here.
+    #[error("the connections cannot be recorded")]
+    ConnectionsUnavailable,
+    /// `connection.inspect` could not read the server's metadata.
+    #[error("the server's metadata cannot be read: {failure:?}")]
+    ConnectionFailed {
+        /// Why.
+        failure: ConnectionFailure,
     },
     /// No such memory item.
     #[error("unknown memory item {id}")]
@@ -189,6 +231,12 @@ impl CommandError {
             Self::UnknownToolCall { .. } => "unknown_tool_call",
             Self::UnknownProfile { .. } => "unknown_profile",
             Self::UnknownPlugin { .. } => "unknown_plugin",
+            Self::PluginRequirementMissing { .. } => "plugin_requirement_missing",
+            Self::PluginRequirementCycle { .. } => "plugin_requirement_cycle",
+            Self::UnknownConnection { .. } => "unknown_connection",
+            Self::ConnectionExists { .. } => "connection_exists",
+            Self::ConnectionsUnavailable => "connections_unavailable",
+            Self::ConnectionFailed { .. } => "connection_failed",
             Self::UnknownMemoryItem { .. } => "unknown_memory_item",
             Self::UnknownSession { .. } => "unknown_session",
             Self::HistoryUnavailable => "history_unavailable",
@@ -208,6 +256,21 @@ impl CommandError {
             Self::ModelUnavailable => "model_unavailable",
             Self::Unavailable { .. } => "unavailable",
             Self::VersionMismatch { .. } => "version_mismatch",
+        }
+    }
+}
+
+impl From<RequirementError> for CommandError {
+    fn from(error: RequirementError) -> Self {
+        match error {
+            RequirementError::Missing {
+                plugin_id,
+                requires,
+            } => Self::PluginRequirementMissing {
+                plugin_id,
+                requires,
+            },
+            RequirementError::Cycle { plugin_id } => Self::PluginRequirementCycle { plugin_id },
         }
     }
 }
@@ -233,6 +296,23 @@ mod tests {
             },
             CommandError::UnknownPlugin {
                 plugin_id: PluginId::new("jarvis.files"),
+            },
+            CommandError::PluginRequirementMissing {
+                plugin_id: PluginId::new("jarvis.study"),
+                requires: PluginId::new("jarvis.office"),
+            },
+            CommandError::PluginRequirementCycle {
+                plugin_id: PluginId::new("jarvis.study"),
+            },
+            CommandError::UnknownConnection {
+                connection_id: ConnectionId::new("c1"),
+            },
+            CommandError::ConnectionExists {
+                connection_id: ConnectionId::new("c1"),
+            },
+            CommandError::ConnectionsUnavailable,
+            CommandError::ConnectionFailed {
+                failure: ConnectionFailure::Unreachable,
             },
             CommandError::UnknownMemoryItem {
                 id: MemoryId::new("m1"),

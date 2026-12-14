@@ -17,10 +17,10 @@ use jarvis_core::{
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    ChatEvent, ChatFinish, ChatMessage, Engine, EngineError, EngineEvent, FinishReason, Lang,
-    ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, ProfileKind,
-    RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, Turn,
-    TurnContext, TurnId, TurnStatus, UserInput,
+    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
+    Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ProfileKind, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult,
+    ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -204,7 +204,13 @@ pub(crate) struct FakeGate {
     pub(crate) hang: bool,
     /// Drops this call from its answer, to test a gate that forgets one.
     pub(crate) forget: Option<String>,
+    /// The tools it lets run unseen, outside any turn.
+    pub(crate) unseen: Vec<String>,
+    /// Asks every call on a card, which the user allows.
+    pub(crate) confirm: bool,
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
+    /// The plugins each plan turns on that the user left off, by name.
+    pub(crate) plugins_off: Mutex<Vec<String>>,
 }
 
 impl FakeGate {
@@ -227,17 +233,23 @@ impl PlanGate for FakeGate {
         &self,
         _turn_id: &TurnId,
         calls: Vec<ToolCall>,
-        _facts: &PlanFacts<'_>,
+        facts: &PlanFacts<'_>,
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());
+        self.plugins_off
+            .lock()
+            .extend(facts.plugins_off.values().cloned());
         if self.hang {
             std::future::pending::<()>().await;
         }
         calls
             .into_iter()
             .filter(|call| self.forget.as_ref() != Some(&call.tool))
-            .map(|call| {
+            .map(|mut call| {
+                if self.confirm {
+                    call.decision = Some(Decision::Ask);
+                }
                 let verdict = if self.refuse.contains(&call.tool) {
                     Verdict::Refuse {
                         reason: "the user said no".to_owned(),
@@ -248,6 +260,10 @@ impl PlanGate for FakeGate {
                 Reviewed { call, verdict }
             })
             .collect()
+    }
+
+    async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
+        self.unseen.contains(&call.tool).then_some(call)
     }
 }
 

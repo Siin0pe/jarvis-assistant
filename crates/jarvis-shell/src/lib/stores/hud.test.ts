@@ -265,6 +265,76 @@ describe("first word", () => {
   });
 });
 
+describe("an answer read aloud follows the voice", () => {
+  const started: Event = { type: "turn.started", input: { source: "text", text: "salut" } };
+  const ended = (status: "done" | "interrupted"): Event => ({
+    type: "turn.ended",
+    status,
+    latency: { firstTokenMs: 200, firstWordMs: null, totalMs: 400 },
+    error: null,
+  });
+
+  function voicedTurn() {
+    const state = initialState();
+    apply(state, envelope(1, { type: "voice.output", enabled: true }, null));
+    apply(state, envelope(2, started));
+    apply(state, envelope(3, { type: "turn.delta", text: "Bonjour. Il fait beau." }));
+    return state;
+  }
+
+  it("waits for the voice when the voice is on, not when it is off", () => {
+    expect(voicedTurn().turn?.answer.voiced).toEqual({ reached: [], freeAtMs: null });
+    const silent = initialState();
+    apply(silent, envelope(1, { type: "voice.output", enabled: false }, null));
+    apply(silent, envelope(2, started));
+    expect(silent.turn?.answer.voiced).toBeNull();
+  });
+
+  it("places each sentence the voice starts, at the time it starts", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, { type: "speech.sentence", end: 8 }));
+    apply(state, envelope(9, { type: "speech.sentence", end: 22 }));
+    expect(state.turn?.answer.voiced?.reached).toEqual([
+      { end: 8, atMs: 1_004 },
+      { end: 22, atMs: 1_009 },
+    ]);
+  });
+
+  it("keeps waiting for the voice after a turn done, until its voice stops", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, ended("done")));
+    expect(state.turn?.answer.voiced?.freeAtMs).toBeNull();
+    apply(state, envelope(5, { type: "speech.state", speaking: true }));
+    apply(state, envelope(6, { type: "speech.state", speaking: false }));
+    expect(state.turn?.answer.voiced?.freeAtMs).toBe(1_006);
+  });
+
+  it("shows the rest when the voice reads none of it", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, { type: "speech.sentence", end: null }));
+    expect(state.turn?.answer.voiced?.freeAtMs).toBe(1_004);
+  });
+
+  it("shows the rest of a turn stopped", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, ended("interrupted")));
+    expect(state.turn?.answer.voiced?.freeAtMs).toBe(1_004);
+  });
+
+  it("shows the rest when the voice is turned off", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, { type: "voice.output", enabled: false }, null));
+    expect(state.turn?.answer.voiced?.freeAtMs).toBe(1_004);
+  });
+
+  it("ignores the voice of another turn", () => {
+    const state = voicedTurn();
+    apply(state, envelope(4, { type: "speech.sentence", end: 8 }, "turn-0"));
+    apply(state, envelope(5, { type: "speech.state", speaking: false }, "turn-0"));
+    expect(state.turn?.answer.voiced).toEqual({ reached: [], freeAtMs: null });
+  });
+});
+
 describe("what a turn did last", () => {
   it("is text after a delta, work after a step, text again after the next delta", () => {
     const state = initialState();

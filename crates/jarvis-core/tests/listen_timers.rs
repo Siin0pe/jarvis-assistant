@@ -16,7 +16,7 @@ mod time;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_core::{EventBus, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState};
 use time::after;
@@ -83,9 +83,9 @@ async fn speech_started_1_ms_before_the_window_closes_is_heard() {
     // The transcript comes once the window closed.
     after(3_000).await;
     assert!(!s.listen.hears_requests());
-    assert!(s.listen.hears_final().await);
+    assert!(s.listen.hears_final(FollowUp::Answers).await);
     // Only that utterance: the next one needs the wake word.
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -95,7 +95,7 @@ async fn speech_started_after_the_window_is_someone_else() {
     after(8_001).await;
     s.listen.on_speech_start().await;
     after(1_000).await;
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -212,7 +212,7 @@ async fn after_jarvis_spoke_it_listens_20_s_without_the_wake_word() {
     after(2).await;
     assert!(!s.listen.hears_requests());
     // Said 1 ms before the follow-up window closed: heard.
-    assert!(s.listen.hears_final().await);
+    assert!(s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -221,7 +221,7 @@ async fn out_of_a_conversation_nothing_opens_a_window() {
     s.listen.on_answer_spoken().await;
     s.listen.on_speech_start().await;
     assert!(!s.listen.hears_requests());
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
     after(120_000).await;
     assert_eq!(s.listen.state(), ListenState::Idle);
 }
@@ -332,7 +332,7 @@ async fn speech_in_the_follow_up_window_holds_neither_the_window_nor_a_short_pau
     after(2).await;
     rested(&mut s);
     // The utterance under way is not heard once at rest.
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -349,7 +349,7 @@ async fn speech_does_not_hold_the_follow_up_window() {
     assert_eq!(s.listen.state(), ListenState::Active);
     s.listen.on_speech_start().await;
     rested(&mut s);
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -368,7 +368,7 @@ async fn the_shortcut_opens_only_the_window() {
         Event::ListenWoke { .. }
     ));
     after(8_001).await;
-    assert!(!s.listen.hears_final().await);
+    assert!(!s.listen.hears_final(FollowUp::Answers).await);
 }
 
 #[tokio::test(start_paused = true)]

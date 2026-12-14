@@ -25,6 +25,7 @@ const SETTINGS: CoreSettings = {
   voices: {},
   voiceOutput: true,
   echoCancellation: true,
+  recognitionModel: "light",
   thinking: false,
   quietHours: null,
   autoUpdateCheck: true,
@@ -49,7 +50,7 @@ const VOICES: CommandOutcome = {
   voices: [
     { id: "pocket-tts-fr-estelle", lang: "fr", name: "Estelle", installed: true },
     { id: "pocket-tts-en-azelma", lang: "en", name: "Azelma", installed: true },
-    { id: "vits-coqui-fr-css10", lang: "fr", name: "Coqui CSS10", installed: false },
+    { id: "fr-louise", lang: "fr", name: "Louise", installed: false },
     { id: "fr-other", lang: "fr", name: "Autre", installed: true },
   ],
 };
@@ -238,7 +239,7 @@ describe("VoiceSection", () => {
     await settle();
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
-    expect(root.textContent).toContain("Les réglages ont changé ailleurs");
+    expect(root.textContent).toContain("Les réglages ont changé entre-temps");
   });
 
   it("sends a second change at the revision the first one made, with no event", async () => {
@@ -278,16 +279,27 @@ describe("VoiceSection", () => {
     expect(root.textContent).toContain("Jarvis ne répond pas");
   });
 
-  it("lists the voices of the settings' language by name, a voice to download not choosable", async () => {
+  it("lists the downloaded voices of the settings' language by name, never one to download", async () => {
     const { root } = await mounted(core().send);
     const select = control<HTMLSelectElement>(root, VOICE);
     expect(select.disabled).toBe(false);
     expect([...select.options].map((o) => [o.value, o.text, o.disabled])).toEqual([
       ["pocket-tts-fr-estelle", "Estelle", false],
-      ["vits-coqui-fr-css10", "Coqui CSS10 (à télécharger)", true],
       ["fr-other", "Autre", false],
     ]);
     // No choice in the settings: the language's first voice, as the core.
+    expect(select.value).toBe("pocket-tts-fr-estelle");
+  });
+
+  it("shows the language's default voice when the settings name one the core does not list", async () => {
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: { ...SETTINGS, voices: { fr: "une-voix-hors-liste" } } };
+      if (command.type === "voice.list") return VOICES;
+      return DEVICES;
+    };
+    const { root } = await mounted(send);
+    const select = control<HTMLSelectElement>(root, VOICE);
+    expect([...select.options].map((o) => o.value)).toEqual(["pocket-tts-fr-estelle", "fr-other"]);
     expect(select.value).toBe("pocket-tts-fr-estelle");
   });
 
@@ -345,7 +357,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : teste la voix après sa réponse.");
+    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : réessaie après sa réponse.");
   });
 
   it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {

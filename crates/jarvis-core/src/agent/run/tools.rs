@@ -10,6 +10,7 @@ use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::parts::Parts;
 use crate::memory_tool;
 use crate::plugins_tool;
+use crate::quiet_tool;
 use crate::settings_tool;
 use crate::ui_show;
 
@@ -42,7 +43,8 @@ pub(super) fn offered_tools(
 
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
-/// is refused and logged), then `ui.show`, then those of `offered`: the
+/// is refused and logged), then `ui.show`, `listen.pause` and `turn.stop`,
+/// then those of `offered`: the
 /// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
 /// `load_skill`.
 pub(super) fn tool_specs(
@@ -61,6 +63,7 @@ pub(super) fn tool_specs(
         specs.push(tool.spec);
     }
     let mut core = vec![ui_show::spec()];
+    core.extend(quiet_tool::specs());
     for tool in offered {
         match tool {
             CoreTool::Settings => core.extend(settings_tool::specs()),

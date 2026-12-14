@@ -30,8 +30,9 @@ pub struct FrontSurface {
 
 /// A window whose content the plugin builds: its page, loaded in a
 /// sandboxed frame of its own origin, with its own CSP. The page only runs
-/// its own plugin's tools (`tool.run`, announced and validated like any
-/// call) and only hears the events of its own calls.
+/// its own plugin's tools (`tool.run`, judged by the gate like any call) and
+/// hears only their results and when its plugin's data may have changed
+/// (ADR-0093).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -111,11 +112,13 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         | "tool.result"
         | "permission.request"
         | "permission.decision" => EventScope::OwnCalls,
-        "turn.ended" | "turn.first_word" | "turn.working" | "speech.state" | "listen.state"
-        | "listen.woke" | "telemetry.tick" | "plugin.state" | "model.health"
+        "turn.ended" | "turn.first_word" | "turn.working" | "speech.state" | "speech.sentence"
+        | "listen.state" | "listen.woke" | "telemetry.tick" | "plugin.state" | "model.health"
         | "profile.changed" | "voice.output" | "theme.changed" | "settings.changed"
         | "update.state" | "onboarding.state" | "voice.health" | "voice.level"
-        | "shortcuts.state" | "models.state" => EventScope::Public,
+        | "shortcuts.state" | "models.state" | "connection.state" | "connection.removed" => {
+            EventScope::Public
+        }
         _ => return None,
     })
 }

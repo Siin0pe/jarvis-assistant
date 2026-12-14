@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // « Autorisations » against a fake core: a rule taken off, a
-// folder forbidden, each sent whole on the core's revision; a conflict, a
-// refusal, and validation turned off only once confirmed.
+// folder forbidden, each sent whole on the core's revision; a conflict and
+// a refusal.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -15,7 +15,6 @@ import PermissionsSection from "./PermissionsSection.svelte";
 
 const SETTINGS: PermissionSettings = {
   revision: 7,
-  validation: "sensitive",
   rules: [
     { tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" },
     { tool: "files.delete", argument: "/path", pattern: "/home/lea/brouillon[*].txt", effect: "allow" },
@@ -51,6 +50,7 @@ const PLUGIN: PluginInfo = {
       defaultEnabled: true,
       permissions: [],
       hosts: [],
+      requires: [],
     },
     engine: {
       mcp: [],
@@ -114,7 +114,6 @@ describe("PermissionsSection", () => {
       "Toujours autorisé · Tous les appels de cet outil",
     ]);
     expect(texts(root, ".path")).toEqual(["/home/lea/Banque", DATA, "/etc", "/home/lea/.ssh"]);
-    expect(find<HTMLSelectElement>(root, "select").value).toBe("sensitive");
   });
 
   it("takes a rule off: the settings sent whole on the core's revision, the row gone", async () => {
@@ -227,7 +226,7 @@ describe("PermissionsSection", () => {
     expect(find(root, "[role=status]").textContent).toContain("ont changé entre-temps");
   });
 
-  it("says nothing changed when the settings cannot be read again after a conflict", async () => {
+  it("puts the mode back and asks to reopen the page when the settings cannot be read again after a conflict", async () => {
     let reads = 0;
     const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
       if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
@@ -237,27 +236,11 @@ describe("PermissionsSection", () => {
     });
     const root = render(PermissionsSection, { send });
     await settle();
-    const select = find<HTMLSelectElement>(root, "select");
-    select.value = "all";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    button(root, "Retirer la règle paul@exemple.fr").click();
     await settle();
-    expect(select.value).toBe("sensitive");
-    expect(find(root, "[role=status]").textContent).toContain("Jarvis n'a pas pu les relire");
+    expect(texts(root, ".rules .title")).toContain("paul@exemple.fr");
+    expect(find(root, "[role=status]").textContent).toContain("rouvre cette page");
     expect(find<HTMLButtonElement>(root, ".rules li button").disabled).toBe(false);
-  });
-
-  it("closes the warning when turning validation off fails", async () => {
-    const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "no" } }]);
-    const root = render(PermissionsSection, { send });
-    await settle();
-    const select = find<HTMLSelectElement>(root, "select");
-    select.value = "off";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
-    [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Couper les validations"))?.click();
-    await settle();
-    expect(root.querySelector("[role=alert]")).toBeNull();
-    expect(select.value).toBe("sensitive");
   });
 
   it("keeps the rule the core refused to take off, and says it was refused", async () => {
@@ -268,47 +251,5 @@ describe("PermissionsSection", () => {
     await settle();
     expect(texts(root, ".rules .title")).toHaveLength(3);
     expect(find(root, "[role=status]").textContent).toContain("Jarvis refuse ce changement.");
-  });
-
-  it("turns validation off only once the warning is confirmed", async () => {
-    const { send, sent } = core([{ status: "accepted" }]);
-    const root = render(PermissionsSection, { send });
-    await settle();
-    const select = find<HTMLSelectElement>(root, "select");
-    select.value = "off";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
-    expect(updates(sent)).toEqual([]);
-    expect(find(root, "[role=alert]").textContent).toContain("Sans validation");
-
-    [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Couper les validations"))?.click();
-    await settle();
-    expect(updates(sent)).toEqual([{ ...SETTINGS, validation: "off" }]);
-    expect(root.querySelector("[role=alert]")).toBeNull();
-  });
-
-  it("puts the mode back when the warning is declined", async () => {
-    const { send, sent } = core([]);
-    const root = render(PermissionsSection, { send });
-    await settle();
-    const select = find<HTMLSelectElement>(root, "select");
-    select.value = "off";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
-    [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Garder les validations"))?.click();
-    await settle();
-    expect(select.value).toBe("sensitive");
-    expect(updates(sent)).toEqual([]);
-  });
-
-  it("sends another mode at once", async () => {
-    const { send, sent } = core([{ status: "accepted" }]);
-    const root = render(PermissionsSection, { send });
-    await settle();
-    const select = find<HTMLSelectElement>(root, "select");
-    select.value = "all";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
-    expect(updates(sent)).toEqual([{ ...SETTINGS, validation: "all" }]);
   });
 });

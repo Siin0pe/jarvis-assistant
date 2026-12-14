@@ -32,6 +32,7 @@
 pub mod autostart;
 pub mod chat;
 pub mod command;
+pub mod connection;
 pub mod cpu;
 pub mod event;
 pub mod feed;
@@ -70,6 +71,12 @@ pub use chat::{
     Thinking,
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
+pub use connection::{
+    CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES,
+    ClientRegistration, ConnectError, Connection, ConnectionAuthorization, ConnectionFailure,
+    ConnectionInfo, ConnectionInputError, ConnectionMetadata, ConnectionState, ConnectionStore,
+    ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
+};
 pub use cpu::CpuProbe;
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
@@ -80,9 +87,10 @@ pub use history::{
     SessionHead, SessionSummary,
 };
 pub use ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId, ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
+    ToolCallId, TurnId,
 };
-pub use mcp::{McpLauncher, McpSession, NoticeSender};
+pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };
@@ -105,15 +113,15 @@ pub use onboarding::{
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
-    PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
+    PlannedCall, RuleError, ToolPlan, UserDecision,
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
     HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo,
     PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
-    RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolPolicy,
-    WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    RadialEntry, RequirementError, Requirements, SettingDecl, SettingKind, SettingValue, Shortcut,
+    THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
@@ -141,11 +149,11 @@ pub use update::{
     UpdaterError,
 };
 pub use voice::{
-    Lang, ListenState, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels, VoiceMode, WakeSource,
-    voice_sample,
+    Lang, ListenState, RecognitionModel, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels,
+    VoiceMode, WakeSource, voice_sample,
 };
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 42;
+pub const PROTOCOL_VERSION: u32 = 46;

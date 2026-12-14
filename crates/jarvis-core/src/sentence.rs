@@ -63,6 +63,12 @@ impl SentenceSplitter {
         sentences
     }
 
+    /// The text fed and not yet in a sentence: the end of the answer so far.
+    #[must_use]
+    pub fn pending(&self) -> &str {
+        &self.pending
+    }
+
     /// Returns what is left at the end of the answer, trimmed, and empties
     /// the splitter; `None` when nothing is left.
     pub fn flush(&mut self) -> Option<String> {

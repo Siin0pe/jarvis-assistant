@@ -6,9 +6,9 @@ import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ProfileKind } from "../protocol/ProfileKind";
+import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
-import type { ValidationMode } from "../protocol/ValidationMode";
 import { pluginTexts } from "./plugins";
 import { privacyTexts } from "./privacy";
 
@@ -51,7 +51,7 @@ export const settings = {
     refused: {
       conflict: "Les réglages ont changé entre-temps : réessaie.",
       invalid: "Jarvis refuse ce réglage.",
-      unavailable: "Le service de mise à jour de cette version ne répond pas.",
+      unavailable: "Le service de mise à jour ne répond pas.",
       other: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
@@ -80,7 +80,7 @@ export const settings = {
     legend: "Choix du modèle",
     kinds: {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
-      light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
+      light: { title: "Léger", help: "Plus rapide, un peu moins précis." },
     } satisfies Record<ProfileKind, { title: string; help: string }>,
     /** A GGUF file the user brought (`profile.add`). */
     custom: "Ton modèle",
@@ -93,7 +93,7 @@ export const settings = {
     downloading: "Téléchargement du modèle…",
     stopped: "Le modèle est arrêté.",
     degraded: "Le modèle répond mal.",
-    down: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
+    down: "Le modèle ne répond plus : choisis-en un autre, ou relance Jarvis.",
     refused: {
       busy: "Un changement de modèle est déjà en cours.",
       unknown: (profile: string) => `Le modèle « ${profile} » n'existe plus.`,
@@ -108,15 +108,13 @@ export const settings = {
     /** Waking on the name is off: nothing is transcribed at rest. */
     wakeWordOff: "Le raccourci réveille toujours Jarvis.",
     voice: "Voix de Jarvis",
-    /** A voice of `models.lock` whose model is not downloaded. */
-    toDownload: (name: string) => `${name} (à télécharger)`,
-    /** A voice the settings name but the core no longer lists. */
-    absentVoice: "Voix absente",
+    /** The voice in use while its model downloads. */
+    downloading: (name: string) => `${name} (en téléchargement)`,
     noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
     voicesFailed: "Jarvis n'a pas pu lire les voix.",
     testRefused: "Jarvis n'a pas pu tester la voix.",
     /** `voice.test` while Jarvis answers. */
-    testBusy: "Jarvis répond encore : teste la voix après sa réponse.",
+    testBusy: "Jarvis répond encore : réessaie après sa réponse.",
     testUnreachable: "Jarvis ne répond pas : la voix n'a pas été testée.",
     /** The voice to test is not downloaded and the HUD has no sample of it. */
     testNotDownloaded: "Cette voix n'est pas encore téléchargée.",
@@ -134,7 +132,7 @@ export const settings = {
     loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
     refused: {
-      conflict: "Les réglages ont changé ailleurs entre-temps : relis-les et recommence.",
+      conflict: "Les réglages ont changé entre-temps : recommence.",
       invalid: "Jarvis refuse ce réglage.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le réglage n'a pas changé.",
@@ -162,15 +160,15 @@ export const settings = {
     changed: (say: string, keys: string) => `Le raccourci de ${say} est maintenant ${keys}.`,
     state: {
       invalid: "Ces touches ne sont pas valables : ce raccourci ne marche pas.",
-      refused: "Une autre application ou le système a déjà ces touches : ce raccourci ne marche pas.",
+      refused: "Ces touches sont déjà prises : ce raccourci ne marche pas.",
       unavailable: "Les raccourcis ne marchent pas sur ce système.",
     } satisfies Record<Exclude<ShortcutState, "active">, string>,
     refused: {
       invalid: (keys: string, superKey: string) =>
         `${keys} : ajoute Ctrl, Alt ou ${superKey} à une autre touche.`,
       inUse: (keys: string, say: string) => `${keys} : ces touches sont déjà celles de ${say}.`,
-      system: (keys: string) => `${keys} : une autre application ou le système a déjà ces touches.`,
-      unavailable: "Ce système ne permet pas les raccourcis globaux : les touches n'ont pas changé.",
+      system: (keys: string) => `${keys} : ces touches sont déjà prises.`,
+      unavailable: "Ce système n'accepte pas les raccourcis globaux.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le raccourci n'a pas changé.",
     },
@@ -179,12 +177,27 @@ export const settings = {
       seconds: (n: number) => (n === 1 ? "1 seconde" : `${n.toLocaleString("fr-FR")} secondes`),
       minutes: (n: number) => (n === 1 ? "1 minute" : `${n} minutes`),
       mixed: (minutes: number, seconds: number) => `${minutes} min ${seconds} s`,
-      conflict: "Les réglages ont changé entre-temps : relis la valeur et choisis de nouveau.",
+      conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
       invalid: "Jarvis refuse cette durée : choisis-en une autre.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le retour au repos n'a pas changé.",
       loadFailed: "Jarvis n'a pas pu lire les réglages.",
     },
+  },
+  /** « Modèle de reconnaissance » (`CoreSettings::recognitionModel`, ADR-0100). */
+  recognition: {
+    label: "Modèle de reconnaissance",
+    help: "Le moyen et le lourd relisent chaque demande : Jarvis te comprend mieux, répond un peu plus tard et prend plus de mémoire.",
+    models: {
+      light: "Léger",
+      medium: "Moyen (150 Mo à télécharger)",
+      heavy: "Lourd (490 Mo à télécharger)",
+    } satisfies Record<RecognitionModel, string>,
+    downloading: (percent: number) => `Téléchargement du modèle : ${percent} %. Le modèle léger écoute en attendant.`,
+    downloadFailed: "Le téléchargement du modèle a échoué. Le modèle léger écoute en attendant.",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
   },
   memory: {
     title: "Mémoire",
@@ -215,7 +228,7 @@ export const settings = {
     clearConfirm: "Effacer définitivement",
     cancel: "Annuler",
     settingLoadFailed: "Jarvis n'a pas pu lire les réglages.",
-    conflict: "Les réglages ont changé entre-temps : « Retenir tes demandes » n'a pas changé.",
+    conflict: "Les réglages ont changé entre-temps : recommence.",
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
@@ -226,17 +239,7 @@ export const settings = {
   },
   permissions: {
     rulesTitle: "Autorisations",
-    rulesLead: "Ce que Jarvis fait sans te demander.",
-    validationLabel: "Jarvis te demande avant",
-    validation: {
-      off: "Jamais (déconseillé)",
-      sensitive: "Suppression, commande, e-mail, invitation",
-      actions: "Toute action qui change quelque chose",
-      all: "Chaque outil, même pour lire",
-    } satisfies Record<ValidationMode, string>,
-    offWarning: "Sans validation, Jarvis supprime, envoie et lance des commandes sans te demander, même quand un texte lu sur le web ou dans un e-mail le pousse à le faire. Les dossiers protégés restent demandés à chaque fois.",
-    offConfirm: "Couper les validations",
-    offCancel: "Garder les validations",
+    rulesLead: "Chaque outil se règle dans « Fonctions ».",
     rulesListTitle: "Règles enregistrées",
     rulesEmpty: "Aucune règle.",
     effects: {
@@ -269,10 +272,9 @@ export const settings = {
     loading: "Lecture des autorisations…",
     loadFailed: "Jarvis n'a pas pu lire les autorisations.",
     retry: "Réessayer",
-    saved: "Enregistré.",
     refused: {
       conflict: "Les autorisations ont changé entre-temps. Recommence.",
-      stale: "Les autorisations ont changé entre-temps et Jarvis n'a pas pu les relire : rien n'a changé, rouvre cette page.",
+      stale: "Les autorisations ont changé entre-temps : rouvre cette page.",
       invalid: "Jarvis refuse ce changement.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

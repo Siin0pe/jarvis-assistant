@@ -1,7 +1,9 @@
 //! [`PluginHost`]: the built-in plugins' lifecycle (spec §6.4, EF-10,
 //! EF-11): enabled and disabled without restart, a crashed plugin restarted
 //! three times then given up with a notice, their state published as
-//! `plugin.state` and listed by `plugin.list`.
+//! `plugin.state` and listed by `plugin.list`. Turning a plugin on turns on
+//! the plugins it needs; turning one off turns off the plugins that need it
+//! (`[plugin] requires`, ADR-0095).
 //!
 //! The application reads the manifests and skills and gives them
 //! ([`BuiltinPlugin`]): the core reads no file (ADR-0023). A plugin's engine
@@ -14,7 +16,7 @@ use std::sync::Arc;
 use futures::future;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Lang, NoticeLevel, PluginId, PluginInfo,
-    PluginPermission, PluginState, PluginStore, SettingDecl, SettingValue,
+    PluginPermission, PluginState, PluginStore, Requirements, SettingDecl, SettingValue,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -74,6 +76,7 @@ impl PluginHost {
             .flat_map(|engine| &engine.tools)
             .map(|tool| tool.name.clone())
             .collect();
+        let requirements = Requirements::new(plugins.iter().map(|plugin| &plugin.manifest));
         let plugins = plugins
             .into_iter()
             .map(|plugin| {
@@ -92,14 +95,16 @@ impl PluginHost {
                 offer: Offer::default(),
                 plugins: Mutex::new(plugins),
                 tool_names,
+                requirements,
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
             }),
         }
     }
 
-    /// Relays the plugins' notices, then starts the enabled plugins, each on
-    /// its own: one that fails never holds up the others. Returns at once.
+    /// Relays the plugins' notices, then starts the enabled plugins with the
+    /// plugins they need, each on its own: one that fails never holds up the
+    /// others, and one whose needs cannot be met stays off. Returns at once.
     pub fn start(&self) {
         let allowed: HashSet<PluginId> = {
             let plugins = self.inner.plugins.lock();
@@ -126,9 +131,26 @@ impl PluginHost {
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }
         let mut plugins = self.inner.plugins.lock();
-        for (id, entry) in plugins.iter_mut() {
-            if entry.plugin.enabled && entry.run.is_none() {
-                launch(&self.inner, id, entry);
+        let mut wanted = Vec::new();
+        for (id, entry) in plugins.iter() {
+            if entry.plugin.enabled {
+                wanted.push(id.clone());
+            }
+        }
+        for plugin_id in wanted {
+            match self.inner.requirements.to_enable(&plugin_id) {
+                Ok(order) => {
+                    for id in order {
+                        if let Some(entry) = plugins.get_mut(&id)
+                            && entry.run.is_none()
+                        {
+                            launch(&self.inner, &id, entry);
+                        }
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(plugin_id = %plugin_id, %error, "plugin not started");
+                }
             }
         }
     }
@@ -152,52 +174,85 @@ impl PluginHost {
             .collect()
     }
 
-    /// Turns `plugin_id` on and starts it (`plugin.enable`, EF-10). Returns
-    /// once it is starting; `plugin.state` says the rest. A plugin given up
+    /// Turns `plugin_id` on and starts it (`plugin.enable`, EF-10), with
+    /// the plugins it needs, directly or not, that are off. Returns once
+    /// they are starting; `plugin.state` says the rest. A plugin given up
     /// after its crashes starts again with its restarts counted anew.
     ///
     /// # Errors
     ///
-    /// [`CommandError::UnknownPlugin`] when no plugin has this id.
+    /// [`CommandError::UnknownPlugin`] when no plugin has this id;
+    /// [`CommandError::PluginRequirementMissing`] when a plugin it needs is
+    /// not installed and [`CommandError::PluginRequirementCycle`] when it
+    /// needs itself through others: then nothing is turned on.
     pub async fn enable(&self, plugin_id: &PluginId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
-        {
+        let launched = {
             let mut plugins = self.inner.plugins.lock();
-            let entry = plugins
-                .get_mut(plugin_id)
-                .ok_or_else(|| unknown(plugin_id))?;
-            if entry.run.is_some() {
-                return Ok(());
+            if !plugins.contains_key(plugin_id) {
+                return Err(unknown(plugin_id));
             }
-            entry.restarts = Restarts::default();
-            entry.relaunched =
-                matches!(entry.state, PluginState::Failed { .. }).then(tokio::time::Instant::now);
-            self.inner.offer.withdraw(&self.inner.bus, plugin_id);
-            launch(&self.inner, plugin_id, entry);
+            let order = self.inner.requirements.to_enable(plugin_id)?;
+            let mut launched = Vec::with_capacity(order.len());
+            for id in order {
+                let Some(entry) = plugins.get_mut(&id) else {
+                    continue;
+                };
+                if entry.run.is_some() {
+                    continue;
+                }
+                entry.restarts = Restarts::default();
+                entry.relaunched = matches!(entry.state, PluginState::Failed { .. })
+                    .then(tokio::time::Instant::now);
+                self.inner.offer.withdraw(&self.inner.bus, &id);
+                launch(&self.inner, &id, entry);
+                launched.push(id);
+            }
+            launched
+        };
+        for id in &launched {
+            self.record(id, true).await;
         }
-        self.record(plugin_id, true).await;
         Ok(())
     }
 
-    /// Stops `plugin_id` and turns it off (`plugin.disable`, EF-10): its
-    /// tools, skills and servers are gone when this returns.
+    /// Stops `plugin_id` and turns it off (`plugin.disable`, EF-10), with
+    /// the plugins that need it, directly or not, that are on, each one
+    /// ahead of those it needs: their tools, skills and servers are gone when
+    /// this returns.
     ///
     /// # Errors
     ///
     /// [`CommandError::UnknownPlugin`] when no plugin has this id.
     pub async fn disable(&self, plugin_id: &PluginId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
-        let run = {
+        let runs: Vec<(PluginId, Option<JoinHandle<()>>)> = {
             let mut plugins = self.inner.plugins.lock();
-            let entry = plugins
-                .get_mut(plugin_id)
-                .ok_or_else(|| unknown(plugin_id))?;
-            self.inner.offer.withdraw(&self.inner.bus, plugin_id);
-            take_run(entry)
+            if !plugins.contains_key(plugin_id) {
+                return Err(unknown(plugin_id));
+            }
+            self.inner
+                .requirements
+                .to_disable(plugin_id)
+                .into_iter()
+                .filter_map(|id| {
+                    let entry = plugins.get_mut(&id)?;
+                    // The plugin asked for is turned off whatever its
+                    // state; one that needs it, only when it runs.
+                    if &id != plugin_id && entry.run.is_none() {
+                        return None;
+                    }
+                    self.inner.offer.withdraw(&self.inner.bus, &id);
+                    let run = take_run(entry);
+                    Some((id, run))
+                })
+                .collect()
         };
-        stop(&self.inner, plugin_id, run).await;
-        set_state(&self.inner, plugin_id, PluginState::Disabled);
-        self.record(plugin_id, false).await;
+        for (id, run) in runs {
+            stop(&self.inner, &id, run).await;
+            set_state(&self.inner, &id, PluginState::Disabled);
+            self.record(&id, false).await;
+        }
         Ok(())
     }
 

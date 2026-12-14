@@ -2,6 +2,7 @@
 import type { FunctionBar } from "./FunctionBar";
 import type { Lang } from "./Lang";
 import type { QuietHours } from "./QuietHours";
+import type { RecognitionModel } from "./RecognitionModel";
 import type { Shortcuts } from "./Shortcuts";
 import type { UpdateChannel } from "./UpdateChannel";
 
@@ -69,6 +70,12 @@ voiceOutput: boolean,
  * itself. Read by the listening thread, which runs the canceller.
  */
 echoCancellation: boolean, 
+/**
+ * The speech recognition model, light by default (ADR-0100). A model
+ * not installed yet is downloaded, and the light one transcribes until
+ * it is ready; the change applies without a restart.
+ */
+recognitionModel: RecognitionModel, 
 /**
  * Thinking mode of the model (§6.2): slower, better on hard requests.
  */

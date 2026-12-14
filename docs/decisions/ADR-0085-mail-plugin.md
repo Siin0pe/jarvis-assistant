@@ -2,7 +2,7 @@
 
 - Status: Superseded: mail is planned as MCP connections to the services people use (Gmail, Outlook); `jarvis.mail` is not in the repository
 - Date: 2026-12-13
-- Tickets: JAR-29, JAR-30
+- Tickets: JAR-29, JAR-30, JAR-373
 
 ## Context
 
@@ -18,8 +18,8 @@ Every IMAP client crate on crates.io (`async-imap`, `imap`, `imap-types` with `i
 4. **A sort never stands for a deletion**: a folder marked `\Trash` or `\Junk` (RFC 6154), or named like one, is refused as a destination.
 5. **A sort is checked whole before anything moves**: every folder exists, every mail exists and has a `Message-ID`. The `Message-ID` finds the mail again after the move, since its UID changes; `mail.undo` moves the mails of a sort back, and reports those moved elsewhere meanwhile.
 6. **The rules are the user's sentences**, kept as written in the plugin's own file with the latest sorts (`mail.json`); the model reads them and decides each move. No rule runs by itself.
-7. **Permissions**: the readers are read-only, `mail.list` and `mail.thread` return untrusted output; `mail.sort` and `mail.undo` ask on a card (`move_mail`, asked in the default `sensitive` level). Off by default.
-8. **Writing and sending (EF-20).** Templates are the user's subject and text with fields in braces, `{prénom}`, kept in `mail.json`; `mail.draft` fills one, or takes a text, and sends nothing. `mail.send` sends over SMTP with `lettre`: implicit TLS on port 465 by default (RFC 8314), STARTTLS required on 587, the system's TLS, the same user name and password as IMAP. Each mail is asked on a card that shows its recipients, copies, subject and text: `send_mail` is asked in every validation mode, whatever a rule allows, and the card offers no « always », so no rule ever sends a mail for the user. Each recipient piece holds one address, a subject one line, so the mail goes only where the card says. An answer carries `In-Reply-To` and `References`, so it stays in its thread.
+7. **Permissions**: the readers are read-only, `mail.list` and `mail.thread` return untrusted output; `mail.sort` and `mail.undo` ask on a card by default (`move_mail`). Off by default.
+8. **Writing and sending (EF-20).** Templates are the user's subject and text with fields in braces, `{prénom}`, kept in `mail.json`; `mail.draft` fills one, or takes a text, and sends nothing. `mail.send` sends over SMTP with `lettre`: implicit TLS on port 465 by default (RFC 8314), STARTTLS required on 587, the system's TLS, the same user name and password as IMAP. Each mail is asked on a card that shows its recipients, copies, subject and text: `send_mail` asks by default, and the user may set `mail.send` to « Toujours » or « Jamais » in « Fonctions », or answer « Toujours » on the card (ADR-0084). Each recipient piece holds one address, a subject one line, so the mail goes only where the card says. An answer carries `In-Reply-To` and `References`, so it stays in its thread.
 9. **The account is the plugin's settings** (`host`, `port`, `username`, `password` as a secret, and for sending `smtp_host`, `smtp_port` and `address` when the user name is not an address), read from `JARVIS_SETTING_<KEY>`; without them the mailbox tools say what to set and the rules and templates stay usable.
 
 ## Consequences

@@ -11,14 +11,17 @@ pub const MAX_QUESTIONS: usize = 10;
 /// The longest quiz id: 64 characters, proposed.
 const MAX_QUIZ_ID_CHARS: usize = 64;
 
-/// The longest question: 1,000 characters, proposed.
-const MAX_QUESTION_CHARS: usize = 1_000;
+/// The longest question: 300 characters, proposed: a question said aloud in
+/// one short sentence.
+const MAX_QUESTION_CHARS: usize = 300;
 
-/// The longest expected answer: 1,000 characters, proposed.
-const MAX_EXPECTED_CHARS: usize = 1_000;
+/// The longest expected answer: 200 characters, proposed: a short answer
+/// the correction says in one sentence.
+const MAX_EXPECTED_CHARS: usize = 200;
 
-/// The longest explanation: 1,000 characters, proposed.
-const MAX_EXPLANATION_CHARS: usize = 1_000;
+/// The longest explanation: 200 characters, proposed: half a sentence after
+/// the expected answer, never a paragraph.
+const MAX_EXPLANATION_CHARS: usize = 200;
 
 /// One question of a quiz, as the model composed it.
 #[expect(
@@ -85,12 +88,12 @@ fn checked_question(number: usize, mut question: Question) -> Result<Question, S
     }
     if question.question.chars().count() > MAX_QUESTION_CHARS {
         return Err(StudyError::Invalid(format!(
-            "question {number} is longer than {MAX_QUESTION_CHARS} characters"
+            "question {number} is longer than {MAX_QUESTION_CHARS} characters: ask it in one short sentence"
         )));
     }
     if question.answer.chars().count() > MAX_EXPECTED_CHARS {
         return Err(StudyError::Invalid(format!(
-            "the answer of question {number} is longer than {MAX_EXPECTED_CHARS} characters"
+            "the answer of question {number} is longer than {MAX_EXPECTED_CHARS} characters: keep a short answer"
         )));
     }
     question.explanation = question
@@ -101,7 +104,7 @@ fn checked_question(number: usize, mut question: Question) -> Result<Question, S
         && explanation.chars().count() > MAX_EXPLANATION_CHARS
     {
         return Err(StudyError::Invalid(format!(
-            "the explanation of question {number} is longer than {MAX_EXPLANATION_CHARS} characters"
+            "the explanation of question {number} is longer than {MAX_EXPLANATION_CHARS} characters: keep half a sentence"
         )));
     }
     Ok(question)

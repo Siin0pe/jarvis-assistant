@@ -15,9 +15,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { download, extractTarBz2, sha256File } from "./download.mjs";
-import { TEST_ARCHIVES, TEST_FILES, archiveFor } from "./sherpa-onnx/release.mjs";
+import { TEST_FILES, archiveFor } from "./sherpa-onnx/release.mjs";
 
-export { TEST_ARCHIVES, TEST_FILES, VERSION, archiveFor } from "./sherpa-onnx/release.mjs";
+export { TEST_FILES, VERSION, archiveFor } from "./sherpa-onnx/release.mjs";
 
 /** Keeps `path` when its digest is right, downloads it otherwise. */
 async function fetchFile(url, path, sha256) {
@@ -60,9 +60,6 @@ async function main() {
   await mkdir(folder, { recursive: true });
   const libraries = await fetchArchive(folder, archiveFor(process.platform, process.arch));
   const variables = { SHERPA_ONNX_LIB_DIR: join(libraries, "lib") };
-  for (const archive of TEST_ARCHIVES) {
-    variables[archive.variable] = await fetchArchive(folder, archive);
-  }
   for (const file of TEST_FILES) {
     const path = join(folder, file.name);
     await fetchFile(file.url, path, file.sha256);

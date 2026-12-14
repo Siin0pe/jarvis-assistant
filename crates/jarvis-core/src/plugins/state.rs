@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{Engine, Lang, PluginId, PluginState, PluginStore};
+use jarvis_protocol::{Engine, Lang, PluginId, PluginState, PluginStore, Requirements};
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -56,6 +56,8 @@ pub(super) struct Inner {
     /// The names of every plugin's tools, from their manifests, which do
     /// not change while Jarvis runs.
     pub(super) tool_names: Arc<[String]>,
+    /// What each plugin needs of the others, from their manifests.
+    pub(super) requirements: Requirements,
     /// The notice relay's task, from [`PluginHost::start`](super::PluginHost::start) to
     /// [`PluginHost::shutdown`](super::PluginHost::shutdown).
     pub(super) relay: Mutex<Option<JoinHandle<()>>>,

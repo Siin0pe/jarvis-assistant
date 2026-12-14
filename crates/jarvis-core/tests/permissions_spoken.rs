@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use fakes::{calls, context, run, says, text_of};
 use jarvis_core::{Cards, SpokenAnswer};
-use jarvis_protocol::{TurnId, UserDecision, ValidationMode};
-use support::{next_card, ran, setup};
+use jarvis_protocol::{TurnId, UserDecision};
+use support::{next_card, ran, settings, setup};
 
 /// Runs « supprime a.txt » until its card opens, answers it by voice with
 /// `decision`, and returns what ran.
@@ -29,7 +29,7 @@ async fn answered(decision: UserDecision) -> (Vec<String>, support::Setup) {
             calls(&[("files.delete", r#"{"path":"/link/a.txt"}"#)]),
             says(&["fait"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let request = context("supprime a.txt", vec![]);
@@ -81,7 +81,7 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_on_screen_only() {
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
             says(&["d'accord"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let request = context("range mes notes", vec![]);
@@ -113,7 +113,7 @@ async fn an_open_card_is_pending_until_answered() {
             calls(&[("files.delete", r#"{"path":"/link/a.txt"}"#)]),
             says(&["fait"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     assert_eq!(s.gate.pending(), []);

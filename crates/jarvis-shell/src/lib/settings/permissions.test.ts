@@ -6,7 +6,6 @@ import { accepted, folderProblem, patternText, refusalText, ruleLine, withoutRul
 
 const SETTINGS: PermissionSettings = {
   revision: 1,
-  validation: "sensitive",
   rules: [{ tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: ["C:\\Banque"],

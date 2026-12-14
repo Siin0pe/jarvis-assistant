@@ -48,6 +48,9 @@ pub enum StudyError {
         #[source]
         source: Box<StudyError>,
     },
+    /// A document that could not be encoded in its format.
+    #[error("the document could not be written as a file of its format: {0}")]
+    Render(String),
     /// The call was cancelled before it changed anything.
     #[error("the call was cancelled")]
     Cancelled,

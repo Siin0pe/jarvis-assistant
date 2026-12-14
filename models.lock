@@ -12,8 +12,11 @@
 # `app` names what a model is for when the application installs it itself
 # at first start, and again only when its SHA-256 changes (JAR-37):
 # `listening`, `voice`, `language` or `vision`. A model with no `app` is
-# for the benches, or a choice in the settings. A language model and its
-# vision projector are installed for the selected profile only (JAR-253).
+# for the benches only, and a voice always has `app = "voice"`: the settings
+# list only voices Jarvis installs itself. A language model and its
+# vision projector are installed for the selected profile only (JAR-253);
+# the second pass of the medium or heavy recognition model, when chosen in
+# the settings only (ADR-0100).
 
 version = 1
 
@@ -117,9 +120,10 @@ sha256 = "37fb3f2a7bcb85e5fff3f1f66be04e6fbb05077a22f56d177fe85704e945fb31"
 
 [[models]]
 id = "parakeet-tdt-0.6b-v3-int8"
-description = "Parakeet TDT 0.6B v3 int8, offline, run on a sliding window (sherpa-onnx)"
+description = "Parakeet TDT 0.6B v3 int8, offline: the heavy recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+app = "listening"
 
 [[models.files]]
 name = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
@@ -130,9 +134,10 @@ unpack = "tar_bz2"
 
 [[models]]
 id = "canary-180m-flash-int8"
-description = "Canary 180M Flash int8 (en, es, de, fr), offline, run on a sliding window (sherpa-onnx)"
+description = "Canary 180M Flash int8 (en, es, de, fr), offline: the medium recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/canary-180m-flash"
+app = "listening"
 
 [[models.files]]
 name = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"
@@ -290,27 +295,6 @@ sha256 = "3073cbb90cd659fbfe15aa38449ddd4588c6d6c1a1de64fa36422bbb95f96b4e"
 name = "Azelma"
 lang = "en"
 engine = "pocket"
-speaker = 0
-
-[[models]]
-id = "vits-coqui-fr-css10"
-description = "Coqui VITS trained on CSS10 French, one voice, reads characters: no phonemizer (sherpa-onnx; JAR-86)"
-license = "BSD-3-Clause (weights, model card); corpus CSS10, Apache-2.0 (its repository), read from LibriVox recordings"
-homepage = "https://huggingface.co/neongeckocom/tts-vits-css10-fr"
-
-[[models.files]]
-name = "vits-coqui-fr-css10.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-coqui-fr-css10.tar.bz2"
-size = 67044087
-sha256 = "a11143ec2420583466bada28e194494134900761dc4147ac9305857754976699"
-unpack = "tar_bz2"
-
-# Coqui VITS, ADR-0032's French voice, stays in the catalog after Pocket
-# TTS's: a voice to choose in the settings (JAR-128).
-[models.voice]
-name = "Coqui CSS10"
-lang = "fr"
-engine = "vits"
 speaker = 0
 
 # The bench's keyword spotter (`jarvis-bench chain idle`)

@@ -73,7 +73,7 @@ describe("checkedAtText", () => {
 describe("the refusals", () => {
   it("says a missing update service", () => {
     expect(commandRefusal({ code: "unavailable", command: "update.check" })).toBe(
-      "Le service de mise à jour de cette version ne répond pas.",
+      "Le service de mise à jour ne répond pas.",
     );
   });
 

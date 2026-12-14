@@ -14,8 +14,9 @@ use unicode_normalization::char::is_combining_mark;
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DirectCommand {
-    /// « stop », « tais-toi », « attends »: stop the voice and the running
-    /// turn (EF-05). The follow-up window and the session stay open.
+    /// « stop », « arrête-toi », « tais-toi », « chut », « shut up »: stop
+    /// the voice and the running turn (EF-05), with no word said after.
+    /// The follow-up window and the session stay open.
     Interrupt,
     /// « merci », « c'est bon », « thanks »: close the follow-up window; the
     /// conversation stays open.
@@ -47,6 +48,8 @@ pub enum DirectCommand {
     /// « oui, relance-le »: turn on again the plugin whose notice asks for
     /// it.
     Relaunch,
+    /// « es-tu là ? », « tu es là ? »: say that Jarvis is there.
+    Presence,
 }
 
 /// Each command's phrases, French then English. Both languages are checked
@@ -60,16 +63,28 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "stop",
             "stoppe",
             "stopp",
+            "stop toi",
+            "stoppe-toi",
             "tais-toi",
+            "taisez-vous",
+            "chut",
             "attends",
             "arrête",
             "arrête-toi",
+            "arrêtes",
+            "arrêtes-toi",
+            "arrêtez",
+            "arrêtez-vous",
             "silence",
             "ça suffit",
             "wait",
             "stop it",
+            "stop talking",
+            "shut up",
             "be quiet",
             "quiet",
+            "hush",
+            "shush",
             "enough",
             "that's enough",
         ],
@@ -142,6 +157,10 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "yes restart it",
             "restart it",
         ],
+    ),
+    (
+        DirectCommand::Presence,
+        &["es-tu là", "tu es là", "are you there"],
     ),
 ];
 
@@ -228,7 +247,7 @@ fn only_interrupts(said: &[String]) -> bool {
 ///
 /// The folding is the Unicode canonical caseless match (`caseless` for the
 /// case, `unicode-normalization` for NFD), then without combining marks.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     let folded: String = text
         .nfd()
         .default_case_fold()

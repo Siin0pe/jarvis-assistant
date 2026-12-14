@@ -48,7 +48,7 @@
             "needsValidation": true,
             "value": "npm test -- --timeout=20000",
             "folder": "C:\\Users\\me\\projets\\api",
-            "always": "never"
+            "always": "tool"
           }
         ],
         "announcement": "Je vais lancer npm test dans api, d'accord ?",
@@ -84,13 +84,13 @@
               "needsValidation": true,
               "value": "npm test -- --timeout=20000",
               "folder": "C:\\Users\\me\\projets\\api",
-              "always": "never"
+              "always": "tool"
             }
           ],
           "announcement": "Je vais lancer npm test dans api, d'accord ?",
           "untrustedSources": []
         },
-        "always": "never"
+        "always": "tool"
       }
     }
   },

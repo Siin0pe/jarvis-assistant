@@ -11,7 +11,7 @@ use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::onboarding::OnboardingStep;
 use crate::permission::UserDecision;
-use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
+use crate::permission::{Decision, PermissionRule, PermissionSettings};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
@@ -185,10 +185,9 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
     ]
 }
 
-/// `permission.settings` on Windows, the reference system: two
-/// « always allow » of a confirmed tool, each on one exact value, one on a
-/// tool asked only by the validation mode, the spec's protected folders and
-/// one folder the user forbids.
+/// `permission.settings` on Windows, the reference system: two rules that
+/// allow one exact value each, one tool set to « Toujours », the spec's
+/// protected folders and one folder the user forbids.
 #[must_use]
 pub fn permission_settings() -> CommandOutcome {
     let rule = |tool: &str, value: Option<(&str, &str)>| PermissionRule {
@@ -201,7 +200,6 @@ pub fn permission_settings() -> CommandOutcome {
     CommandOutcome::PermissionSettings {
         settings: PermissionSettings {
             revision: 3,
-            validation: ValidationMode::Sensitive,
             rules: vec![
                 rule("mail.send", Some(("/to", "paul.martin@exemple.fr"))),
                 rule(
@@ -243,7 +241,7 @@ pub fn accepted() -> CommandOutcome {
 }
 
 /// The voices of `models.lock`, as `voice.list` gives them on a machine
-/// that downloaded the default ones and not Coqui's.
+/// that downloaded the French one, the English one still to download.
 #[must_use]
 pub fn voices() -> Vec<VoiceInfo> {
     let voice = |id: &str, lang, name: &str, installed| VoiceInfo {
@@ -254,8 +252,7 @@ pub fn voices() -> Vec<VoiceInfo> {
     };
     vec![
         voice("pocket-tts-fr-estelle", Lang::Fr, "Estelle", true),
-        voice("pocket-tts-en-azelma", Lang::En, "Azelma", true),
-        voice("vits-coqui-fr-css10", Lang::Fr, "Coqui CSS10", false),
+        voice("pocket-tts-en-azelma", Lang::En, "Azelma", false),
     ]
 }
 
@@ -332,7 +329,6 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             Command::PermissionUpdate {
                 settings: PermissionSettings {
                     revision: 0,
-                    validation: ValidationMode::Sensitive,
                     rules: Vec::new(),
                     protected_folders: Vec::new(),
                     forbidden_folders: Vec::new(),

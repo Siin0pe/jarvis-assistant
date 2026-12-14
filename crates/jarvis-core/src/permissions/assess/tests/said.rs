@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn the_spoken_step_names_files_and_folders_never_their_path() {
-    let off = settings(ValidationMode::Off, &[]);
+    let off = settings(&[]);
     let said = |assessed: Assessed| match assessed {
         Assessed::Planned(_, said) => said,
         Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
@@ -48,7 +48,7 @@ fn the_spoken_step_names_files_and_folders_never_their_path() {
 
 #[test]
 fn the_spoken_step_is_in_the_turn_s_language() {
-    let off = settings(ValidationMode::Off, &[]);
+    let off = settings(&[]);
     let said = |policy: &ToolPolicy, protected: &[PathBuf]| match assess_in_lang(
         Lang::En,
         delete("/home/me"),

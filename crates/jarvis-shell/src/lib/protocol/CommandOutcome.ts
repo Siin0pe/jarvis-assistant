@@ -2,6 +2,8 @@
 import type { AudioDevice } from "./AudioDevice";
 import type { Autostart } from "./Autostart";
 import type { CommandError } from "./CommandError";
+import type { ConnectionInfo } from "./ConnectionInfo";
+import type { ConnectionMetadata } from "./ConnectionMetadata";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
 import type { HistoryCursor } from "./HistoryCursor";
@@ -16,6 +18,7 @@ import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutStatus } from "./ShortcutStatus";
+import type { ToolResult } from "./ToolResult";
 import type { TurnId } from "./TurnId";
 import type { VoiceInfo } from "./VoiceInfo";
 
@@ -26,7 +29,11 @@ export type CommandOutcome = { "status": "accepted" } | { "status": "turn_starte
 /**
  * The new turn.
  */
-turnId: TurnId, } | { "status": "status", 
+turnId: TurnId, } | { "status": "tool_answered", 
+/**
+ * What the tool returned, `done` or `failed`.
+ */
+result: ToolResult, } | { "status": "status", 
 /**
  * The state. Boxed: the largest answer by far, it would make every
  * `CommandOutcome` as big.
@@ -100,7 +107,7 @@ settings: PermissionSettings,
  */
 dataFolder: string, } | { "status": "shortcuts", 
 /**
- * Each global shortcut, in [`ShortcutAction::ALL`] order.
+ * Each global shortcut, in [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
  */
 shortcuts: Array<ShortcutStatus>, } | { "status": "autostart", 
 /**
@@ -110,7 +117,19 @@ autostart: Autostart, } | { "status": "onboarding",
 /**
  * Where the journey stands.
  */
-onboarding: OnboardingState, } | { "status": "rejected", 
+onboarding: OnboardingState, } | { "status": "connections", 
+/**
+ * The connections, in the order they were added.
+ */
+connections: Array<ConnectionInfo>, } | { "status": "connection", 
+/**
+ * The connection and where it stands.
+ */
+connection: ConnectionInfo, } | { "status": "connection_metadata", 
+/**
+ * What the server publishes about its sign-in.
+ */
+metadata: ConnectionMetadata, } | { "status": "rejected", 
 /**
  * Why.
  */

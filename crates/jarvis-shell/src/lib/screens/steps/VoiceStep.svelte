@@ -4,11 +4,11 @@
   // language among `models.lock`'s (`settings.update`'s `voices`), and
   // « Écouter un essai » (`voice.test`). The choices are buttons, native and
   // pressed with Enter, Space or a click: an arrow key never sends a change.
-  // A voice whose model is not downloaded is shown and cannot be chosen; the
-  // test button plays that voice's sample, shipped in the HUD, instead of
-  // asking the core for a voice it cannot speak yet. The step decides no
-  // rule: it sends the existing commands and draws what the core answers
-  // (ADR-0005).
+  // Only a voice the user can choose is shown, and the voice in use while
+  // its model downloads; the test button then plays that voice's sample,
+  // shipped in the HUD, instead of asking the core for a voice it cannot
+  // speak yet. The step decides no rule: it sends the existing commands and
+  // draws what the core answers (ADR-0005).
   import { untrack } from "svelte";
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { CoreSettings } from "../../protocol/CoreSettings";
@@ -65,11 +65,9 @@
   const hint = $derived(
     chosen === null
       ? null
-      : chosen.absent
-        ? texts.journey.voiceStep.absentVoice(chosen.name)
-        : chosen.installed
-          ? null
-          : texts.journey.voiceStep.notDownloaded(chosen.name),
+      : chosen.installed
+        ? null
+        : texts.journey.voiceStep.notDownloaded(chosen.name),
   );
   const canTest = $derived(current !== null && listed !== null && rows.length > 0);
   /**
@@ -147,19 +145,15 @@
 
   /**
    * Says a sentence with the voice chosen for the language (`voice.test`).
-   * A voice whose model is not downloaded plays its sample instead, and the
-   * button says it is not downloaded when the HUD has none; a voice the core
-   * no longer lists gets the reason. Neither is asked of the core.
+   * A voice whose model is not downloaded is never asked of the core: it
+   * plays its sample instead, and the button says it is not downloaded when
+   * the HUD has none.
    */
   async function listen(): Promise<void> {
     if (current === null || putting || !canTest) return;
     tested = null;
     if (chosen === null) {
       tested = texts.journey.voiceStep.noVoice;
-      return;
-    }
-    if (chosen.absent) {
-      tested = texts.journey.voiceStep.absentVoice(chosen.name);
       return;
     }
     if (!chosen.installed) {
@@ -244,10 +238,8 @@
             >
               <span class="mark" aria-hidden="true"></span>
               <span class="name">{voice.name}</span>
-              {#if voice.absent}
-                <span class="state">{texts.journey.voiceStep.absent}</span>
-              {:else if !voice.installed}
-                <span class="state">{texts.journey.voiceStep.toDownload}</span>
+              {#if !voice.installed}
+                <span class="state">{texts.journey.voiceStep.downloading}</span>
               {/if}
             </button>
           {/each}

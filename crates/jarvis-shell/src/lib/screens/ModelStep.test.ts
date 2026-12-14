@@ -298,7 +298,7 @@ describe("the model step", () => {
     await settled();
 
     expect(find(root, '[role="alert"]').textContent).toBe(
-      "gros.gguf fait 20 Go, ta carte en prend 14,9 Go au plus : choisis un modèle plus léger.",
+      "gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.",
     );
   });
 
@@ -309,7 +309,7 @@ describe("the model step", () => {
 
     const hint = find(root, "#journey-model-hint");
     expect(hint.textContent).toBe(
-      "Un seul fichier .gguf, un modèle de conversation, de 14,9 Go au plus pour ta carte.",
+      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
     );
     const bring = find(root, "[data-model-bring]");
     expect(bring.getAttribute("aria-describedby")).toBe("journey-model-hint");

@@ -84,10 +84,13 @@ impl Current {
             | Event::PermissionDecision { .. }
             | Event::TurnEnded { .. }
             | Event::TurnFirstWord { .. }
+            | Event::SpeechSentence { .. }
             | Event::ListenState { .. }
             | Event::ListenWoke { .. }
             | Event::TelemetryTick { .. }
             | Event::PluginState { .. }
+            | Event::ConnectionState { .. }
+            | Event::ConnectionRemoved { .. }
             | Event::ModelHealth { .. }
             | Event::ProfileChanged { .. }
             | Event::SettingsChanged { .. }

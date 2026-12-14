@@ -6,7 +6,7 @@ use mime::Mime;
 use url::Url;
 
 use crate::WebSearch;
-use crate::client::{content_type, decode, one_line, read_limited};
+use crate::body::{content_type, decode, one_line, read_limited};
 use crate::guard::{is_private, refusal};
 
 /// A page `websearch.read` read.

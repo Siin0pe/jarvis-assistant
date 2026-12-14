@@ -241,7 +241,6 @@ fn a_text_without_the_name_is_a_doubt() {
         ("We sailed to Jervis Bay.", Addressing::Doubt),
         ("Jervis, what time is it?", Addressing::Doubt),
         ("Gervais, tu viens ?", Addressing::Doubt),
-        ("Travis, are you there?", Addressing::Doubt),
         ("Hey Travis.", Addressing::Doubt),
         ("Il fait beau.", Addressing::Doubt),
         ("", Addressing::Doubt),
@@ -287,6 +286,15 @@ fn spellings_of_the_name_count() {
         ("Non, J'arvis.", call("Non")),
         // A half-heard spelling, where a call stands.
         ("Hey Charvis, play some music.", call("play some music")),
+        (
+            "Travis, quelle heure est-il ?",
+            call("quelle heure est-il ?"),
+        ),
+        ("Travis qu'elle aurait-il", call("qu'elle aurait-il")),
+        ("Travis what time is it?", call("what time is it?")),
+        ("Tavis, éteins la lumière.", call("éteins la lumière")),
+        ("Euh Garvis comment ça va ?", call("comment ça va ?")),
+        ("Travis, are you there?", call("are you there?")),
     ]);
 }
 
@@ -297,6 +305,11 @@ fn half_heard_spellings_count_only_where_a_call_stands() {
         ("Charvis est parti.", Addressing::Doubt),
         ("I met Tavis yesterday.", Addressing::Doubt),
         ("Tavis is coming over.", Addressing::Doubt),
+        ("Travis called last night.", Addressing::Doubt),
+        ("Travis Scott sort un album.", Addressing::Doubt),
+        ("J'ai vu Travis, il va bien.", Addressing::Doubt),
+        ("Demande à Travis quelle heure il est.", Addressing::Doubt),
+        ("Davis, quelle heure est-il ?", Addressing::Doubt),
     ]);
 }
 

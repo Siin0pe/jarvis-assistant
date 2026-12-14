@@ -15,8 +15,7 @@
   //
   // « Langue et voix » reads the language of `&lang=en` and the
   // voices of `models.lock`: `&voice=missing` makes every voice of the
-  // language still to download, `&voice=absent` keeps a voice the settings
-  // name but the list no longer has.
+  // language still to download.
   //
   // `wake=passed` takes the frame through « Le micro » and on to « Prêt »
   // with no « Jarvis » heard, as the core's next move would: the ready step
@@ -181,10 +180,8 @@
   const level = mic === "empty" ? 0 : levelAt(atMs);
 
   // The core's settings, as `settings.get` gives them (`jarvis-protocol`'s
-  // mock): the language follows the address, `voice=absent` names a voice the
-  // list lacks.
+  // mock): the language follows the address.
   const missing = query.get("voice") === "missing";
-  const absent = query.get("voice") === "absent";
   let settings = $state<CoreSettings>({
     revision: 4,
     language: query.get("lang") === "en" ? "en" : "fr",
@@ -193,9 +190,10 @@
     followUpMs: 20_000,
     wakeWord: true,
     inputDevice: null,
-    voices: absent ? { fr: "voix-disparue" } : {},
+    voices: {},
     voiceOutput: true,
     echoCancellation: true,
+    recognitionModel: "light",
     thinking: false,
     memory: true,
     quietHours: null,
@@ -211,9 +209,9 @@
     },
   });
 
-  // The voices of `models.lock`, as `voice.list` gives them: the default ones
-  // downloaded, Coqui's not; `voice=missing` leaves the language's voices to
-  // download, as a first start that is still installing them.
+  // The voices of `models.lock`, as `voice.list` gives them, downloaded;
+  // `voice=missing` leaves the language's voices to download, as a first
+  // start that is still installing them.
   const voices: VoiceInfo[] = [
     {
       id: "pocket-tts-fr-estelle",
@@ -222,7 +220,6 @@
       installed: !missing,
     },
     { id: "pocket-tts-en-azelma", lang: "en", name: "Azelma", installed: true },
-    { id: "vits-coqui-fr-css10", lang: "fr", name: "Coqui CSS10", installed: false },
   ];
 
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });

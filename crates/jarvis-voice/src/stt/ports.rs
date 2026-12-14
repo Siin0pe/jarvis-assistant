@@ -77,6 +77,14 @@ pub trait SttEngine {
 
     /// Drops the short take under way, if any, without decoding the rest.
     fn cancel_short(&mut self);
+
+    /// Transcribes `audio`, a whole utterance that has ended, again with a
+    /// second, more accurate model, in `lang` (ADR-0100). `None` when the
+    /// engine has no second pass, or the second pass heard no word: the
+    /// stream's text stands.
+    fn retranscribe(&mut self, _audio: &[f32], _lang: Lang) -> Option<String> {
+        None
+    }
 }
 
 /// Where the transcription of a short take stands, after one
@@ -120,6 +128,10 @@ impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
     fn cancel_short(&mut self) {
         (**self).cancel_short();
     }
+
+    fn retranscribe(&mut self, audio: &[f32], lang: Lang) -> Option<String> {
+        (**self).retranscribe(audio, lang)
+    }
 }
 
 /// Why a speech recognizer could not start or run.
@@ -134,12 +146,13 @@ pub enum SttError {
         /// The missing file, or the folder that should hold it.
         path: PathBuf,
     },
-    /// The model's folder exists but cannot be read: access refused, a
-    /// disk error, a file in its place. Only a folder that is not there is
-    /// [`SttError::ModelNotFound`], so the user looks for the right cause.
-    #[error("cannot read the speech recognition model folder {}", path.display())]
+    /// The model's folder or its token table exists but cannot be read:
+    /// access refused, a disk error, a file in a folder's place. Only a
+    /// file or folder that is not there is [`SttError::ModelNotFound`], so
+    /// the user looks for the right cause.
+    #[error("cannot read the speech recognition model's {}", path.display())]
     Io {
-        /// The folder.
+        /// The folder or the file.
         path: PathBuf,
         /// The system's error.
         #[source]

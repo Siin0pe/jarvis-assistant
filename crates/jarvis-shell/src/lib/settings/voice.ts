@@ -57,22 +57,24 @@ export function refusalText(error: CommandError): string {
 }
 
 /**
- * The voice the core speaks the settings' language with: the one the settings
- * name, else the language's first voice of `voice.list`, its default (as the
- * core chooses). `null` when the core lists none for it.
+ * The voice the core speaks the settings' language with, as the core chooses
+ * it: the one the settings name when `voice.list` has it for that language,
+ * else the language's first voice, its default. `null` when the core lists
+ * none for it.
  */
 export function voiceInUse(voices: readonly VoiceInfo[], settings: CoreSettings): string | null {
   const lang = settings.language;
-  return settings.voices[lang] ?? voices.find((voice) => voice.lang === lang)?.id ?? null;
+  const ofLang = voices.filter((voice) => voice.lang === lang);
+  const named = settings.voices[lang];
+  return ofLang.find((voice) => voice.id === named)?.id ?? ofLang[0]?.id ?? null;
 }
 
 /**
- * The voice list of `lang`: each voice of `voice.list` that reads it, by the
- * name the manifest gives it. A voice whose model is not downloaded is shown,
- * marked, and cannot be chosen. A voice the settings name but the core no
- * longer lists stays, marked absent, so the list never shows another choice
- * than the one in use. Until the list comes (`null`), or when it failed, only
- * the chosen voice is shown, as is: the core may well have it.
+ * The voice list of `lang`: each downloaded voice of `voice.list` that reads
+ * it, by the name the manifest gives it, and the voice in use while its model
+ * downloads, marked. A voice the user cannot choose is never offered. Until
+ * the list comes (`null`), or when it failed, only the chosen voice is shown,
+ * as is: the core may well have it.
  */
 export function voiceOptions(
   voices: readonly VoiceInfo[] | null,
@@ -80,17 +82,13 @@ export function voiceOptions(
   chosen: string | null,
 ): SelectOption<string>[] {
   if (voices === null) return chosen === null ? [] : [{ value: chosen, label: chosen }];
-  const options: SelectOption<string>[] = voices
-    .filter((voice) => voice.lang === lang)
+  return voices
+    .filter((voice) => voice.lang === lang && (voice.installed || voice.id === chosen))
     .map((voice) =>
       voice.installed
         ? { value: voice.id, label: voice.name }
-        : { value: voice.id, label: texts.voice.toDownload(voice.name), disabled: voice.id !== chosen },
+        : { value: voice.id, label: texts.voice.downloading(voice.name) },
     );
-  if (chosen !== null && !options.some((option) => option.value === chosen)) {
-    options.push({ value: chosen, label: texts.voice.absentVoice });
-  }
-  return options;
 }
 
 /** The settings' voices with `id` chosen for the settings' language, the others kept. */

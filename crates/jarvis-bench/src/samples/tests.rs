@@ -16,7 +16,7 @@ fn voice(id: &str, lang: Lang) -> CatalogVoice {
     CatalogVoice {
         id: id.to_owned(),
         lang,
-        engine: VoiceEngine::Vits,
+        engine: VoiceEngine::Pocket,
         speaker: 0,
         dir: Path::new("models").join(id),
     }

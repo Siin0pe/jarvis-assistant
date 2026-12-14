@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, Lang, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId,
-    ToolPolicy, ToolResult, ToolSpec, TurnId,
+    EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit,
+    ToolCall, ToolCallId, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -47,6 +47,34 @@ pub trait ToolExecutor: Send + Sync {
     /// [`EngineError::Mcp`] when a server cannot start or lists its tools
     /// wrongly.
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError>;
+
+    /// Adds the tools of one server already running, owned by `owner`: a
+    /// connection's server online (ADR-0102). [`unregister`](Self::unregister)
+    /// removes them. An executor that runs no such server stops it and
+    /// refuses it.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Mcp`] when the server lists a tool twice or one that
+    /// another owner has.
+    async fn attach(
+        &self,
+        owner: &PluginId,
+        session: Box<dyn McpSession>,
+    ) -> Result<(), EngineError> {
+        session.stop().await;
+        Err(EngineError::Mcp {
+            plugin_id: owner.clone(),
+            name: owner.to_string(),
+            reason: "this executor runs no server online".to_owned(),
+        })
+    }
+
+    /// Waits until a server of `owner` stops on its own, and says how;
+    /// `None` once it is removed, or when it is not there.
+    async fn stopped(&self, _owner: &PluginId) -> Option<ProcessExit> {
+        None
+    }
 
     /// Stops a plugin's servers and removes its tools (plugin disabled).
     async fn unregister(&self, plugin_id: &PluginId);
@@ -89,14 +117,17 @@ pub struct PlanFacts<'a> {
     /// For each `settings.set` of the plan, the value in use of its setting,
     /// which the card shows next to the new one.
     pub settings_now: &'a HashMap<ToolCallId, Value>,
+    /// For each `plugins.enable` of the plan that names a plugin the user
+    /// left off, that plugin's name: the card asks to turn it on.
+    pub plugins_off: &'a HashMap<ToolCallId, String>,
 }
 
 /// The permission gate (ADR-0007, ADR-0010).
 #[async_trait]
 pub trait PlanGate: Send + Sync {
     /// Reviews the tool calls of one model answer together, as one plan:
-    /// announces it (`tool.plan`), asks for validation when the user's mode
-    /// wants it (`permission.request`) and waits for the answer. Returns one
+    /// announces it (`tool.plan`), asks for validation when a tool's
+    /// permission wants it (`permission.request`) and waits for the answer. Returns one
     /// [`Reviewed`] per call; the loop matches them by call id and refuses a
     /// call left out. Every tool call goes through here: none runs without it
     /// (spec §6.2). `facts` says what the plan shows besides the calls.
@@ -107,6 +138,15 @@ pub trait PlanGate: Send + Sync {
         facts: &PlanFacts<'_>,
         cancel: &CancellationToken,
     ) -> Vec<Reviewed>;
+
+    /// The call as it runs when `call` may run unseen, outside any turn: a
+    /// plugin's tool that only reads, its paths judged as for any call, that
+    /// its permission and the user's rules neither announce nor ask.
+    /// `None` for any other call, which goes through
+    /// [`review`](Self::review) in a turn. By default, none runs unseen.
+    async fn unseen(&self, _call: ToolCall, _lang: Lang) -> Option<ToolCall> {
+        None
+    }
 
     /// Whether `call`'s result is text from outside (its manifest's
     /// `untrustedOutput`, ADR-0030). By default, no.

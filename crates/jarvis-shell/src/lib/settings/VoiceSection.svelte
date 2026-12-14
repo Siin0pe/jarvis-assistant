@@ -80,7 +80,10 @@
         : undefined,
   );
   const listed = $derived(Array.isArray(voices) ? voices : null);
-  const voice = $derived(shown === null ? null : voiceInUse(listed ?? [], shown));
+  // Until the list comes, the voice the settings name, as is.
+  const voice = $derived(
+    shown === null ? null : listed === null ? (shown.voices[shown.language] ?? null) : voiceInUse(listed, shown),
+  );
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
   const voiceHelp = $derived(
     voices === "failed"

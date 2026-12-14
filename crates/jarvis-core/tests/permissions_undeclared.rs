@@ -20,14 +20,13 @@ use fakes::{calls, context, run, says, text_of};
 use jarvis_core::PathResolver;
 use jarvis_protocol::{
     Decision, Engine as _, Event, PermissionRule, PermissionSettings, PluginEngineSpec, PluginId,
-    ValidationMode,
 };
-use support::{Paths, policies, ran, settings, setup_resolving, setup_with};
+use support::{Paths, allowing, asking, policies, ran, settings, setup_resolving, setup_with};
 
 /// Runs a turn that calls `files.wipe`: nothing is asked, nothing runs, and
 /// the model is told why.
 async fn never_runs(settings: PermissionSettings) {
-    let mode = settings.validation;
+    let mode = settings.rules.clone();
     let mut s = setup_with(
         vec![
             calls(&[("files.wipe", r#"{"path":"/data/jarvis/permissions.toml"}"#)]),
@@ -54,14 +53,13 @@ async fn never_runs(settings: PermissionSettings) {
 }
 
 #[tokio::test]
-async fn an_undeclared_tool_never_runs_in_any_mode() {
-    for mode in [
-        ValidationMode::Off,
-        ValidationMode::Sensitive,
-        ValidationMode::Actions,
-        ValidationMode::All,
+async fn an_undeclared_tool_never_runs_whatever_its_permission() {
+    for settings in [
+        settings(),
+        allowing(&["files.wipe"]),
+        asking(&["files.wipe"]),
     ] {
-        never_runs(settings(mode)).await;
+        never_runs(settings).await;
     }
 }
 
@@ -75,7 +73,7 @@ async fn a_rule_that_allows_it_does_not_make_it_run() {
     };
     never_runs(PermissionSettings {
         rules: vec![allow],
-        ..settings(ValidationMode::Off)
+        ..settings()
     })
     .await;
 }
@@ -87,7 +85,7 @@ async fn a_tool_taken_off_the_manifest_no_longer_runs() {
             calls(&[("files.delete", r#"{"path":"/a.txt"}"#)]),
             says(&["ok"]),
         ],
-        settings(ValidationMode::Off),
+        allowing(&["files.delete"]),
     )
     .await;
     // Registered again, `files.delete` gone: its old policy goes with it.
@@ -121,19 +119,19 @@ impl PathResolver for PanicsInBoom {
 #[tokio::test]
 async fn a_resolver_that_panics_runs_nothing_and_the_model_is_told() {
     // The gate assesses on a blocking thread: a panic there reviews nothing,
-    // and a call that was not reviewed never runs, in every mode.
-    for mode in [
-        ValidationMode::Off,
-        ValidationMode::Sensitive,
-        ValidationMode::Actions,
-        ValidationMode::All,
+    // and a call that was not reviewed never runs, whatever its permission.
+    for settings in [
+        settings(),
+        allowing(&["files.delete"]),
+        asking(&["files.delete"]),
     ] {
+        let mode = settings.rules.clone();
         let mut s = setup_resolving(
             vec![
                 calls(&[("files.delete", r#"{"path":"/boom/a.txt"}"#)]),
                 says(&["ok"]),
             ],
-            settings(mode),
+            settings,
             Arc::new(PanicsInBoom),
         )
         .await;

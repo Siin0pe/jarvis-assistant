@@ -40,12 +40,20 @@ const CHALLENGE: &str = r#"<html><body>
 <form id="challenge-form" action="//duckduckgo.com/anomaly.js"></form>
 </body></html>"#;
 
-async fn start(endpoint: &str) -> Box<dyn McpSession> {
+const WIKIPEDIA: &str = r#"{"query":{"search":[{"title":"Fromage","snippet":"Le <span class=\"searchmatch\">fromage</span> est un aliment."}]}}"#;
+
+/// The server, its two endpoints on `server`.
+async fn start(server: &FakeServer) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "websearch".to_owned(),
         command: env!("CARGO_BIN_EXE_jarvis-websearch").to_owned(),
-        args: vec!["--search-url".to_owned(), endpoint.to_owned()],
+        args: vec![
+            "--search-url".to_owned(),
+            server.url("/html/"),
+            "--fallback-url".to_owned(),
+            server.url("/w/api.php"),
+        ],
         env: Vec::new(),
     };
     timeout(
@@ -92,7 +100,7 @@ fn text(result: &ToolResult) -> &str {
 #[tokio::test]
 async fn a_search_reaches_the_model_with_its_results() {
     let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
-    let session = start(&server.url("/html/")).await;
+    let session = start(&server).await;
     let names: Vec<&str> = session
         .tools()
         .iter()
@@ -126,7 +134,7 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
             .with_body(CHALLENGE)
     })
     .await;
-    let session = start(&server.url("/html/")).await;
+    let session = start(&server).await;
     let blocked = run(
         session.as_ref(),
         "websearch.search",
@@ -139,17 +147,53 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
         text(&blocked).contains("Open this search in the browser"),
         "{blocked:?}"
     );
-    let Some(ToolContent::ResourceLink { uri, title, .. }) = blocked.content.get(1) else {
-        panic!("no link in {blocked:?}");
+    assert!(
+        text(&blocked)
+            .contains("DuckDuckGo takes the searches of this connection for automated traffic"),
+        "{blocked:?}"
+    );
+    assert_browser_link(&blocked, "fromage qui pue");
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_blocked_search_gives_wikipedia_s_results_with_the_cause_and_the_link() {
+    let server = FakeServer::start(|request| {
+        if request.path.starts_with("/w/api.php") {
+            Response::html(WIKIPEDIA).typed("application/json")
+        } else {
+            Response::status(202).typed("text/html")
+        }
+    })
+    .await;
+    let session = start(&server).await;
+    let found = run(
+        session.as_ref(),
+        "websearch.search",
+        json!({ "query": "fromage" }),
+    )
+    .await;
+    assert_eq!(found.outcome, ToolOutcome::Done);
+    assert_eq!(
+        text(&found),
+        format!(
+            "DuckDuckGo takes the searches of this connection for automated traffic after several in a row and refuses them for a while, so these results come from Wikipedia.\n\nSearch results from Wikipedia for \"fromage\":\n\n1. Fromage\n   {}\n   Le fromage est un aliment.",
+            server.url("/wiki/Fromage")
+        )
+    );
+    assert_browser_link(&found, "fromage");
+    session.stop().await;
+}
+
+/// The second block of `result` opens `query` on `DuckDuckGo` in the browser.
+fn assert_browser_link(result: &ToolResult, query: &str) {
+    assert_eq!(result.content.len(), 2, "{result:?}");
+    let Some(ToolContent::ResourceLink { uri, title, .. }) = result.content.get(1) else {
+        panic!("no link in {result:?}");
     };
     let url = url::Url::parse(uri).expect("a valid address");
     assert_eq!(url.host_str(), Some("duckduckgo.com"));
-    let query: std::collections::HashMap<String, String> = url.query_pairs().into_owned().collect();
-    assert_eq!(query.get("q").map(String::as_str), Some("fromage qui pue"));
-    assert!(
-        title
-            .as_deref()
-            .is_some_and(|title| title.contains("fromage qui pue"))
-    );
-    session.stop().await;
+    let pairs: std::collections::HashMap<String, String> = url.query_pairs().into_owned().collect();
+    assert_eq!(pairs.get("q").map(String::as_str), Some(query));
+    assert!(title.as_deref().is_some_and(|title| title.contains(query)));
 }

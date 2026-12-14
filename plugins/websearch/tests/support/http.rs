@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
+use std::time::Duration;
 
 use parking_lot::Mutex;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -36,6 +37,8 @@ pub(crate) struct Response {
     pub(crate) headers: Vec<(String, String)>,
     /// The body.
     pub(crate) body: String,
+    /// How long the server waits before it answers.
+    pub(crate) delay: Duration,
 }
 
 impl Response {
@@ -46,6 +49,7 @@ impl Response {
             content_type: Some("text/html; charset=utf-8".to_owned()),
             headers: Vec::new(),
             body: body.into(),
+            delay: Duration::ZERO,
         }
     }
 
@@ -56,6 +60,7 @@ impl Response {
             content_type: None,
             headers: Vec::new(),
             body: String::new(),
+            delay: Duration::ZERO,
         }
     }
 
@@ -71,6 +76,12 @@ impl Response {
     /// The same answer with a content type.
     pub(crate) fn typed(mut self, content_type: impl Into<String>) -> Self {
         self.content_type = Some(content_type.into());
+        self
+    }
+
+    /// The same answer, sent after `delay`.
+    pub(crate) fn delayed(mut self, delay: Duration) -> Self {
+        self.delay = delay;
         self
     }
 
@@ -190,6 +201,7 @@ async fn serve(
     };
     let response = handler(&request);
     requests.lock().push(request);
+    tokio::time::sleep(response.delay).await;
     write(&mut stream, &response).await
 }
 
@@ -202,6 +214,7 @@ async fn write(stream: &mut TcpStream, response: &Response) -> std::io::Result<(
         404 => "Not Found",
         429 => "Too Many Requests",
         500 => "Internal Server Error",
+        503 => "Service Unavailable",
         _ => "Status",
     };
     let mut head = format!(

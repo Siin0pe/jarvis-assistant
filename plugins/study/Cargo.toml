@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-study"
-description = "Jarvis's study plugin: reads course PDF, Word and PowerPoint files with their source pages, and writes a one-page revision sheet as Word."
+description = "Jarvis's study plugin: reads course PDF, Word and PowerPoint files with their source pages, lays out revision sheets and exercises as PDF, Word, HTML or Markdown, and runs an oral quiz."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,17 @@ path = "src/main.rs"
 
 [dependencies]
 jarvis-ooxml.workspace = true
+# The revision sheet and the exercises as PDF: written with the standard
+# fonts every reader has, so no browser and no embedded font. Pure Rust, MIT,
+# already the tests' PDF builder. The one Rust library that renders HTML to
+# PDF without a browser, `ironpress`, needs a pre-release of `lightningcss`
+# (ADR-0008).
+lopdf = { version = "0.48", default-features = false }
+# A written document opens with the system's program, without waiting for
+# it: PowerShell's `Invoke-Item` on the literal path on Windows (the path goes
+# in an environment variable, never in the command line), `xdg-open` and its
+# kin elsewhere. MIT.
+open = "5.4.5"
 parking_lot.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).
@@ -24,6 +35,8 @@ serde_json.workspace = true
 # dependency, and it refuses a page it cannot decode instead of guessing
 # (JAR-33; see `docs/research/plugins.md`).
 sillstone-pdf = "0.4.1"
+# A document written to a temporary file, then renamed over the target.
+tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
@@ -31,9 +44,6 @@ tokio-util.workspace = true
 [dev-dependencies]
 jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
-# A small PDF the tests build: no binary fixture is committed.
-lopdf = { version = "0.48", default-features = false }
-tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

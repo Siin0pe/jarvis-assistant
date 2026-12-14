@@ -10,7 +10,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
-  page, with no API key, and reads one public page as its article text and a
+  page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
   ([its README](websearch/README.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers
@@ -25,16 +25,22 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   `docx.read_file` and `docx.edit_file`
   ([ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)).
 - `study/`: `jarvis.study` reads a course PDF, Word or PowerPoint file page by
-  page, writes the revision sheet and the exercises with their separate
-  correction the model composed as Word `.docx` files, and runs an oral quiz
-  whose questions, current one and score it keeps in memory. The documents
-  are written through `jarvis-ooxml`, the OOXML code the office plugin uses;
-  a write asks on a card, and the quiz has no confirmation reason.
+  page, lays out the revision sheet and the exercises with their separate
+  correction from the structure the model fills, as PDF (by default), Word,
+  HTML or Markdown, opens the file written, and runs an oral quiz whose
+  questions, current one and score it keeps in memory
+  ([ADR-0096](../docs/decisions/ADR-0096-study-documents-laid-out-by-the-plugin.md)).
+  A write asks on a card, and the quiz has no confirmation reason.
 - `writing/`: `jarvis.writing` reads the text selected in the application that
   has the focus and puts a rewritten version in its place. Windows reads the
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
+- `mail-templates/`: `jarvis.mail_templates` keeps the user's mail templates,
+  with fields written in braces (`{prénom}`), and fills one, naming the fields
+  still without a value. It sends nothing: the model sends the filled mail with
+  the send tool of the user's mail connection (Gmail, Outlook)
+  ([ADR-0098](../docs/decisions/ADR-0098-mail-templates-plugin.md)).
 
 ## How Jarvis finds a plugin
 

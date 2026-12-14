@@ -65,6 +65,10 @@ pub struct PluginMeta {
     /// needs the `network` permission. Empty with `network`: any host.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// The plugins it needs, as `jarvis.office`: turning it on turns them
+    /// on, turning one of them off turns it off (ADR-0095).
+    #[serde(default)]
+    pub requires: Vec<PluginId>,
     /// Its icon, drawn by the HUD; required with a window
     /// (`[front.window]`), which its icon opens.
     #[serde(default)]
@@ -156,15 +160,17 @@ pub struct EngineSurface {
 pub struct ToolPolicy {
     /// Tool name, as listed by the MCP server.
     pub name: String,
-    /// Why the tool needs confirmation, if it does (rule 2).
+    /// Why the tool needs confirmation, if it does (rule 2). It gives the
+    /// tool's default permission: « Demander » with a reason, « Toujours »
+    /// without (ADR-0084).
     pub confirm: Option<PermissionReason>,
     /// Confirm only when this argument is present and not empty, for
     /// example `/attendees` for an event that invites people; needs
     /// `confirm`.
     pub confirm_when: Option<String>,
-    /// `true` when the tool only reads: no announcement and no validation
-    /// in the `actions` mode. Unless it is also `shallow`, a folder that
-    /// holds a guarded one is judged as a change would be (ADR-0054).
+    /// `true` when the tool only reads: no announcement. Unless it is also
+    /// `shallow`, a folder that holds a guarded one is judged as a change
+    /// would be (ADR-0054).
     #[serde(default)]
     pub read_only: bool,
     /// `true` when a `read_only` tool reads only the path it is given and
@@ -195,11 +201,9 @@ pub struct ToolPolicy {
     /// their parent.
     #[serde(default)]
     pub paths: Vec<String>,
-    /// The argument « always allow » keeps for a tool that confirms, as a
-    /// JSON pointer to a string, for example `/with` for an invitation:
-    /// « always » then allows that guest only. Without it, the first of `paths`.
-    /// Ignored for a system command, which is never allowed for good
-    /// (ADR-0028).
+    /// The argument the card shows as the exact value approved, as a JSON
+    /// pointer to a string, for example `/with` for an invitation. Without
+    /// it, the first of `paths`, else `confirm_when`.
     pub always_allow_by: Option<String>,
     /// `true` when the tool's result holds text from outside, which neither
     /// Jarvis nor the user wrote: a mail, a web page, a file. A step the
@@ -249,6 +253,8 @@ pub enum DuplicateKind {
     Mcp,
     /// A tool (`engine.tools`).
     Tool,
+    /// A plugin it needs (`plugin.requires`).
+    Requirement,
 }
 
 impl DuplicateKind {
@@ -263,6 +269,7 @@ impl DuplicateKind {
             Self::Setting => "setting",
             Self::Mcp => "mcp",
             Self::Tool => "tool",
+            Self::Requirement => "requirement",
         }
     }
 }
@@ -294,6 +301,12 @@ pub enum ManifestError {
     /// A description left empty.
     #[error("plugin {0} needs a description")]
     NoDescription(String),
+    /// A plugin that lists itself among the plugins it needs.
+    #[error("plugin {0} cannot require itself")]
+    RequiresItself(String),
+    /// A plugin it needs whose id is not `jarvis.<name>`.
+    #[error("required plugin {0} must be jarvis.<name>")]
+    BadRequirement(String),
     /// A host that is not a lowercase DNS name, as `api.search.brave.com`.
     #[error("host {0:?} is not a lowercase DNS name")]
     BadHost(String),
@@ -396,6 +409,7 @@ mod tests {
             (DuplicateKind::Setting, "setting"),
             (DuplicateKind::Mcp, "mcp"),
             (DuplicateKind::Tool, "tool"),
+            (DuplicateKind::Requirement, "requirement"),
         ] {
             let error = ManifestError::Duplicate {
                 kind,

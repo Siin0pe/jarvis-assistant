@@ -130,6 +130,16 @@ impl ModelInstaller {
         self.download().await;
     }
 
+    /// The models wanted changed while a run may be under way (a
+    /// recognition model chosen, then another): stops the run at once,
+    /// keeping the bytes received, then reads what is installed again and
+    /// downloads what the selection misses. A model the selection dropped
+    /// is not downloaded to its end first.
+    pub async fn reselect(&self) {
+        self.pause();
+        self.recheck().await;
+    }
+
     /// The installation now.
     #[must_use]
     pub fn state(&self) -> ModelInstall {

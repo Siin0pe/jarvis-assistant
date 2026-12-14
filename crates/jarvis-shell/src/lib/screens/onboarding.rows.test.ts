@@ -79,7 +79,7 @@ describe("installRows", () => {
         key: "listening",
         label: "Écoute",
         state: "error",
-        reason: "Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.",
+        reason: "Le serveur ne répond pas : vérifie ta connexion.",
         doneBytes: 15,
         totalBytes: 30,
       },

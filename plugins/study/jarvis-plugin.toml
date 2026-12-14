@@ -1,12 +1,12 @@
 # Jarvis's study plugin (JAR-33, JAR-34, EF-23, EF-24, spec §6.4.5): reads
-# course PDF, Word and PowerPoint files page by page, writes the revision
-# sheet and the exercises with their separate correction the model composed,
-# and runs an oral quiz. It reads the course files it is given and writes new
+# course PDF, Word and PowerPoint files page by page, lays out the revision
+# sheet and the exercises with their separate correction from the structure
+# the model fills (PDF by default, Word, HTML or Markdown), opens the file
+# written, and runs an oral quiz. It reads the course files it is given and writes new
 # files, asked on a card; `paths` declares every path argument, so the
 # permission gate canonicalizes it and applies the protected folders. The
 # quiz keeps its questions and score in memory only and writes nothing: none
-# of its tools has a confirmation reason, so the default validation level
-# asks no card.
+# of its tools has a confirmation reason, so none asks a card by default.
 [plugin]
 id = "jarvis.study"
 name = "Révisions"
@@ -17,9 +17,14 @@ icon = "book"
 # The user turns it on: it reads course files and writes documents.
 defaultEnabled = false
 permissions = ["files"]
+# The course open in Word is found, and the sheet written changed, with
+# Bureautique's tools: turning Révisions on turns it on (ADR-0095).
+requires = ["jarvis.office"]
 
 [engine]
 mcp = [{ name = "study", bin = "jarvis-study" }]
+# How its tools chain with Bureautique's, read by the model on demand.
+skills = "skills"
 tools = [
   { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
   { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the revision sheet {/path}", fr = "Écrire la fiche {/path}" } },

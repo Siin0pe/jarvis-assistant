@@ -8,7 +8,7 @@
 //! shorter version of it; « nouvelle conversation » closes the session and
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
 //! « oui, relance-le » turns on again the plugin given up after
-//! its crashes; « oui » and « non » answer the card the running
+//! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -52,7 +52,7 @@ impl Orchestrator {
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(?command, "direct command");
-                self.run(command, lang).await
+                self.run(command, lang, speech_end_ms).await
             }
         };
         if let Handled::ByTheModel(instruction) = handled {
@@ -72,12 +72,13 @@ impl Orchestrator {
         }
     }
 
-    /// Runs `command`, said in `lang`, or says that the model handles it.
-    async fn run(&self, command: DirectCommand, lang: Lang) -> Handled {
+    /// Runs `command`, said in `lang` with its speech ended at
+    /// `speech_end_ms`, or says that the model handles it.
+    async fn run(&self, command: DirectCommand, lang: Lang, speech_end_ms: u64) -> Handled {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => self.interrupt_current().await,
+            DirectCommand::Interrupt => self.interrupt_said(speech_end_ms).await,
             DirectCommand::Pause => {
                 self.listen.pause().await;
                 self.confirm(Confirmation::Paused, lang);
@@ -130,6 +131,14 @@ impl Orchestrator {
                 if !self.relaunch(lang).await {
                     return Handled::ByTheModel(None);
                 }
+            }
+            DirectCommand::Presence => {
+                // The answer is an exchange: a follow-up window opens. Not
+                // over a running turn, whose own end opens it.
+                if self.running_turn().await.is_none() {
+                    self.listen.answered().await;
+                }
+                self.confirm(Confirmation::Here, lang);
             }
         }
         Handled::Here
@@ -282,6 +291,7 @@ fn card_decision(command: DirectCommand) -> Option<UserDecision> {
         | DirectCommand::NewConversation
         | DirectCommand::MuteVoice
         | DirectCommand::UnmuteVoice
-        | DirectCommand::Relaunch => None,
+        | DirectCommand::Relaunch
+        | DirectCommand::Presence => None,
     }
 }

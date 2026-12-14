@@ -1,8 +1,8 @@
-//! The permission gate (spec §6.6, ADR-0007, ADR-0010,
-//! ADR-0028) in the real agent loop, with fake tools that record their
-//! calls: a protected folder is asked in every mode and allowed this time
+//! The permission gate (spec §6.6, ADR-0007, ADR-0028, ADR-0084) in the
+//! real agent loop, with fake tools that record their calls: a protected
+//! folder is asked whatever the tool's permission and allowed this time
 //! only; Jarvis's data folder, a refusal or no answer runs nothing; « oui »
-//! runs the canonical arguments; « toujours » adds one precise rule.
+//! runs the canonical arguments.
 
 #![expect(
     clippy::expect_used,
@@ -22,13 +22,13 @@ use futures::StreamExt;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, Engine, Event, Lang, PermissionReason,
-    PermissionRule, PermissionSettings, UserDecision, ValidationMode,
+    PermissionRule, PermissionSettings, UserDecision,
 };
-use support::{Paths, Saved, decide, next_card, ran, settings, setup, setup_with};
+use support::{Paths, Saved, allowing, decide, next_card, ran, settings, setup, setup_with, whole};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
-async fn a_protected_folder_is_asked_even_in_off_mode_and_allowed_this_time_only() {
+async fn a_protected_folder_is_asked_even_for_a_tool_set_to_always_and_allowed_this_time_only() {
     // « Toujours » on the card: the read runs, and no rule is added, so the
     // same read is asked again (ADR-0028).
     let mut s = setup(
@@ -38,7 +38,7 @@ async fn a_protected_folder_is_asked_even_in_off_mode_and_allowed_this_time_only
             calls(&[("files.read", r#"{"path":"/link/secret/key"}"#)]),
             says(&["ok"]),
         ],
-        ValidationMode::Off,
+        allowing(&["files.read"]),
     )
     .await;
     for _ in 0..2 {
@@ -70,7 +70,7 @@ async fn a_protected_folder_refused_on_the_card_runs_nothing() {
             calls(&[("files.read", r#"{"path":"/real/secret/key"}"#)]),
             says(&["d'accord"]),
         ],
-        ValidationMode::Off,
+        allowing(&["files.read"]),
     )
     .await;
     let turn = tokio::spawn({
@@ -90,7 +90,7 @@ async fn non_runs_nothing() {
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
             says(&["d'accord"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let turn = tokio::spawn({
@@ -117,7 +117,7 @@ async fn non_runs_nothing() {
 async fn no_answer_before_the_turn_ends_runs_nothing() {
     let mut s = setup(
         vec![calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)])],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let cancel = CancellationToken::new();
@@ -151,7 +151,7 @@ async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
             ]),
             says(&["fait"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let turn = tokio::spawn({
@@ -170,7 +170,7 @@ async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
 }
 
 #[tokio::test]
-async fn toujours_adds_one_precise_rule() {
+async fn toujours_records_the_tool_s_permission_once() {
     let mut s = setup(
         vec![
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
@@ -178,7 +178,7 @@ async fn toujours_adds_one_precise_rule() {
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
             says(&["fait"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let first = tokio::spawn({
@@ -192,15 +192,7 @@ async fn toujours_adds_one_precise_rule() {
     let saved = s.saved.0.lock().clone();
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].revision, 1);
-    assert_eq!(
-        saved[0].rules,
-        [PermissionRule {
-            tool: "files.delete".to_owned(),
-            argument: Some("/path".to_owned()),
-            pattern: Some("/real/a.txt".to_owned()),
-            effect: Decision::Allow,
-        }]
-    );
+    assert_eq!(saved[0].rules, [whole("files.delete", Decision::Allow)]);
     // The same command again: no card, it runs.
     run(&s.engine, context("encore", vec![])).await;
     assert_eq!(ran(&s.tools), ["/real/a.txt", "/real/a.txt"]);
@@ -213,7 +205,7 @@ async fn a_read_only_step_is_neither_announced_nor_asked() {
             calls(&[("files.read", r#"{"path":"/real/a.txt"}"#)]),
             says(&["voilà"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     run(&s.engine, context("lis a.txt", vec![])).await;
@@ -231,7 +223,7 @@ async fn a_read_only_step_is_neither_announced_nor_asked() {
 
 #[tokio::test]
 async fn settings_are_updated_on_the_current_revision_only() {
-    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    let s = setup(Vec::new(), settings()).await;
     let CommandOutcome::PermissionSettings { settings, .. } = s
         .gate
         .try_handle(Command::PermissionSettings)
@@ -240,33 +232,36 @@ async fn settings_are_updated_on_the_current_revision_only() {
     else {
         panic!("no settings");
     };
-    // « Always allow » on a whole tool that asks for confirmation is refused.
-    let whole = PermissionSettings {
+    // « Demander » on one value is refused: it covers a whole tool.
+    let on_a_value = PermissionSettings {
         rules: vec![PermissionRule {
             tool: "files.delete".to_owned(),
-            argument: None,
-            pattern: None,
-            effect: Decision::Allow,
+            argument: Some("/path".to_owned()),
+            pattern: Some("/real/*".to_owned()),
+            effect: Decision::Ask,
         }],
         ..settings.clone()
     };
     assert!(matches!(
         s.gate
-            .try_handle(Command::PermissionUpdate { settings: whole })
+            .try_handle(Command::PermissionUpdate {
+                settings: on_a_value
+            })
             .await
             .unwrap(),
         CommandOutcome::Rejected {
             error: CommandError::InvalidArgument { .. }
         }
     ));
-    let all = PermissionSettings {
-        validation: ValidationMode::All,
+    // « Toujours » on a tool that asks for confirmation is the user's choice.
+    let always = PermissionSettings {
+        rules: vec![whole("files.delete", Decision::Allow)],
         ..settings.clone()
     };
     assert_eq!(
         s.gate
             .try_handle(Command::PermissionUpdate {
-                settings: all.clone()
+                settings: always.clone()
             })
             .await
             .unwrap(),
@@ -275,14 +270,17 @@ async fn settings_are_updated_on_the_current_revision_only() {
     // A stale copy is refused.
     assert_eq!(
         s.gate
-            .try_handle(Command::PermissionUpdate { settings: all })
+            .try_handle(Command::PermissionUpdate { settings: always })
             .await
             .unwrap(),
         CommandOutcome::Rejected {
             error: CommandError::Conflict { current: 1 }
         }
     );
-    assert_eq!(s.saved.0.lock()[0].validation, ValidationMode::All);
+    assert_eq!(
+        s.saved.0.lock()[0].rules,
+        [whole("files.delete", Decision::Allow)]
+    );
 }
 
 #[tokio::test]
@@ -296,7 +294,7 @@ async fn a_step_after_reading_a_file_names_it_on_the_card() {
             calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
             says(&["d'accord"]),
         ],
-        ValidationMode::Sensitive,
+        settings(),
     )
     .await;
     let turn = tokio::spawn({
@@ -312,7 +310,7 @@ async fn a_step_after_reading_a_file_names_it_on_the_card() {
 
 #[tokio::test]
 async fn a_forbidden_folder_is_refused_without_a_question_whatever_the_rules() {
-    // Inside a protected folder, mode `all`, allowed by a rule: still
+    // Inside a protected folder, the tool set to « Toujours »: still
     // refused, and no card waits for an answer (ADR-0028).
     let allow = PermissionRule {
         tool: "files.read".to_owned(),
@@ -328,7 +326,7 @@ async fn a_forbidden_folder_is_refused_without_a_question_whatever_the_rules() {
         PermissionSettings {
             rules: vec![allow],
             forbidden_folders: vec!["/real/secret/vault".to_owned()],
-            ..settings(ValidationMode::All)
+            ..settings()
         },
     )
     .await;
@@ -350,7 +348,7 @@ async fn the_data_folder_is_refused_without_a_question() {
             calls(&[("files.read", r#"{"path":"/data/jarvis/config.toml"}"#)]),
             says(&["ok"]),
         ],
-        ValidationMode::Off,
+        allowing(&["files.read"]),
     )
     .await;
     // The settings name no protected folder: the data folder still is one.
@@ -389,7 +387,7 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
             data: "/link/jarvis",
             installation: &[],
         },
-        settings(ValidationMode::Sensitive),
+        settings(),
         Lang::Fr,
     )
     .unwrap();
@@ -406,13 +404,13 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
 
 #[tokio::test]
 async fn other_commands_are_given_back() {
-    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    let s = setup(Vec::new(), settings()).await;
     assert!(s.gate.try_handle(Command::SpeechStop).await.is_err());
 }
 
 #[tokio::test]
 async fn a_rule_that_is_not_a_valid_glob_is_refused() {
-    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    let s = setup(Vec::new(), settings()).await;
     let bad = PermissionSettings {
         rules: vec![PermissionRule {
             tool: "files.read".to_owned(),
@@ -420,7 +418,7 @@ async fn a_rule_that_is_not_a_valid_glob_is_refused() {
             pattern: Some("[unclosed".to_owned()),
             effect: Decision::Allow,
         }],
-        ..settings(ValidationMode::Sensitive)
+        ..settings()
     };
     assert!(matches!(
         s.gate
@@ -434,43 +432,12 @@ async fn a_rule_that_is_not_a_valid_glob_is_refused() {
 }
 
 #[tokio::test]
-async fn a_whole_confirmed_tool_allowed_in_the_file_is_still_asked() {
-    // `permissions.toml` is read before the plugins, so before their
-    // policies: « always allow » on a whole tool that asks for confirmation
-    // must not count once the policy is known (ADR-0007).
-    let mut s = setup_with(
-        vec![
-            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
-            says(&["d'accord"]),
-        ],
-        PermissionSettings {
-            rules: vec![PermissionRule {
-                tool: "files.delete".to_owned(),
-                argument: None,
-                pattern: None,
-                effect: Decision::Allow,
-            }],
-            ..settings(ValidationMode::Sensitive)
-        },
-    )
-    .await;
-    let turn = tokio::spawn({
-        let engine = Arc::clone(&s.engine);
-        async move { run(&engine, context("supprime a.txt", vec![])).await }
-    });
-    let plan = next_card(&mut s.events).await;
-    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
-    turn.await.unwrap();
-    assert_eq!(ran(&s.tools), Vec::<String>::new());
-}
-
-#[tokio::test]
 async fn a_missing_path_argument_runs_nothing() {
     // A tool could fall back on a folder of its own choice: the gate never
     // allows a path it did not see.
     let s = setup(
         vec![calls(&[("files.read", "{}")]), says(&["ok"])],
-        ValidationMode::Off,
+        allowing(&["files.read"]),
     )
     .await;
     run(&s.engine, context("lis", vec![])).await;

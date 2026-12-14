@@ -127,8 +127,8 @@ struct StopArgs {
     /// Answers to speak: one JSON object per line (`lang`, `sentences`).
     #[arg(long)]
     answers: PathBuf,
-    /// A VITS voice folder for sherpa-onnx (Coqui CSS10 for French); a
-    /// fake voice of known cost without it.
+    /// A VITS voice folder for sherpa-onnx; a fake voice of known cost
+    /// without it.
     #[arg(long)]
     voice_model: Option<PathBuf>,
     /// The voice's language: only the answers in it are spoken.

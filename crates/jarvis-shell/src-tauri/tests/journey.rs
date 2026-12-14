@@ -176,11 +176,12 @@ async fn an_interruption_ends_the_answer_mid_stream() {
     jarvis.stop().await;
 }
 
-/// Every call asks a card: the fake model's `ui.show` opens one.
-fn ask_every_call(setup: &Setup) {
+/// `ui.show` set to « Demander »: the fake model's call opens a card.
+fn ask_for_views(setup: &Setup) {
     fs::write(
         setup.data.permissions_file(),
-        "revision = 0\nvalidation = \"all\"\nrules = []\nprotectedFolders = []\n",
+        "revision = 0\nprotectedFolders = []\n\
+         [[rules]]\ntool = \"ui.show\"\neffect = \"ask\"\n",
     )
     .unwrap();
 }
@@ -189,7 +190,7 @@ fn ask_every_call(setup: &Setup) {
 /// the turn's events up to its end.
 async fn answer_card(word: &str) -> Vec<Event> {
     let setup = setup();
-    ask_every_call(&setup);
+    ask_for_views(&setup);
     let (jarvis, mut events) = ready(&setup).await;
     let turn_id = started(&jarvis, "Montre le plein écran").await;
     turn_until(&mut events, &turn_id, |event| {

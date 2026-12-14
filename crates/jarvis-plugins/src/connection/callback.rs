@@ -1,0 +1,294 @@
+//! The local address a sign-in comes back to (RFC 8252 §7.3): a loopback
+//! port opened for one sign-in, whose redirect carries the authorization
+//! code, or the refusal.
+
+use std::net::Ipv4Addr;
+use std::time::Duration;
+
+use jarvis_protocol::{ConnectError, ConnectionFailure, Lang};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinSet;
+
+/// The path of the redirect.
+pub(super) const CALLBACK_PATH: &str = "/callback";
+
+/// The longest request head read, in bytes: 8 KiB, the limit most HTTP
+/// servers set on a request's head (nginx's `large_client_header_buffers`).
+const HEAD_MAX_BYTES: usize = 8 * 1024;
+
+/// Connections read at once: a browser opens a few in advance, some of
+/// which send nothing (no published source; to measure).
+const CONNECTIONS_MAX: usize = 8;
+
+/// How long one connection may take to send its request head: 10 s.
+const HEAD_WAIT: Duration = Duration::from_secs(10);
+
+/// What the redirect carried.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Answer {
+    /// The authorization code.
+    pub(super) code: String,
+    /// The state, which rmcp matches with its request.
+    pub(super) state: String,
+    /// The authorization server's issuer (RFC 9207), when it sends it.
+    pub(super) issuer: Option<String>,
+}
+
+/// Why no code came back.
+#[derive(Debug)]
+pub(super) enum CallbackError {
+    /// The authorization server sent an error: the user refused, say.
+    Refused(String),
+    /// The local address failed.
+    Io(std::io::Error),
+}
+
+impl CallbackError {
+    /// The connector's error for it.
+    pub(super) fn into_connect_error(self) -> ConnectError {
+        let detail = match self {
+            Self::Refused(code) => format!("the authorization server answered {code}"),
+            Self::Io(err) => format!("the local address failed: {err}"),
+        };
+        ConnectError::Failed {
+            failure: ConnectionFailure::AuthorizationRefused,
+            detail,
+        }
+    }
+}
+
+/// The loopback port of one sign-in.
+#[derive(Debug)]
+pub(super) struct Callback {
+    listener: TcpListener,
+    port: u16,
+}
+
+impl Callback {
+    /// Opens a port the system chooses, on 127.0.0.1 only.
+    pub(super) async fn bind() -> std::io::Result<Self> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        Ok(Self { listener, port })
+    }
+
+    /// The redirect address the authorization server sends the answer to.
+    pub(super) fn redirect_uri(&self) -> String {
+        format!("http://127.0.0.1:{}{CALLBACK_PATH}", self.port)
+    }
+
+    /// Waits for the redirect, answers the browser with a short page in
+    /// `lang`, and closes the port. A request to another path is answered
+    /// 404 and the wait goes on. Cancel safe: dropping it closes the port
+    /// and every connection.
+    pub(super) async fn answer(self, lang: Lang) -> Result<Answer, CallbackError> {
+        let mut reads = JoinSet::new();
+        loop {
+            tokio::select! {
+                accepted = self.listener.accept(), if reads.len() < CONNECTIONS_MAX => {
+                    let (stream, _peer) = accepted.map_err(CallbackError::Io)?;
+                    reads.spawn(read_one(stream, lang));
+                }
+                Some(read) = reads.join_next() => {
+                    if let Ok(Some(outcome)) = read {
+                        return outcome;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Reads one request: `Some` when it is the redirect, `None` for anything
+/// else, answered and closed.
+async fn read_one(mut stream: TcpStream, lang: Lang) -> Option<Result<Answer, CallbackError>> {
+    let head = tokio::time::timeout(HEAD_WAIT, read_head(&mut stream))
+        .await
+        .ok()?
+        .ok()?;
+    let Some(target) = request_target(&head) else {
+        respond(&mut stream, "400 Bad Request", "").await;
+        return None;
+    };
+    let Some(outcome) = parse_redirect(&target) else {
+        respond(&mut stream, "404 Not Found", "").await;
+        return None;
+    };
+    let page = match (&outcome, lang) {
+        (Ok(_), Lang::Fr) => "Connexion faite. Tu peux fermer cette page.",
+        (Ok(_), Lang::En) => "Signed in. You can close this page.",
+        (Err(_), Lang::Fr) => "Connexion refusée. Tu peux fermer cette page.",
+        (Err(_), Lang::En) => "Sign-in refused. You can close this page.",
+    };
+    respond(&mut stream, "200 OK", page).await;
+    Some(outcome)
+}
+
+/// The request's head, up to the empty line, at most [`HEAD_MAX_BYTES`].
+async fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
+    let mut head = Vec::new();
+    let mut buffer = [0_u8; 1024];
+    while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+        if head.len() >= HEAD_MAX_BYTES {
+            return Err(std::io::Error::other("request head too long"));
+        }
+        let read = stream.read(&mut buffer).await?;
+        if read == 0 {
+            break;
+        }
+        head.extend_from_slice(&buffer[..read]);
+    }
+    Ok(String::from_utf8_lossy(&head).into_owned())
+}
+
+/// The target of a `GET` request line, such as `/callback?code=…`.
+fn request_target(head: &str) -> Option<String> {
+    let line = head.lines().next()?;
+    let mut parts = line.split(' ');
+    let (Some("GET"), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return None;
+    };
+    (version.starts_with("HTTP/") && target.starts_with('/')).then(|| target.to_owned())
+}
+
+/// What a request to `target` says: `None` when it is not the redirect,
+/// else its code or the authorization server's error.
+pub(super) fn parse_redirect(target: &str) -> Option<Result<Answer, CallbackError>> {
+    let url = reqwest::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
+    if url.path() != CALLBACK_PATH {
+        return None;
+    }
+    let (mut code, mut state, mut issuer, mut error) = (None, None, None, None);
+    for (key, value) in url.query_pairs() {
+        match key.as_ref() {
+            "code" => code = Some(value.into_owned()),
+            "state" => state = Some(value.into_owned()),
+            "iss" => issuer = Some(value.into_owned()),
+            "error" => error = Some(value.into_owned()),
+            _ => {}
+        }
+    }
+    if let Some(error) = error {
+        // Only RFC 6749's error codes are named, never a text of the
+        // server's: it goes to the log.
+        let known = [
+            "access_denied",
+            "invalid_request",
+            "unauthorized_client",
+            "unsupported_response_type",
+            "invalid_scope",
+            "server_error",
+            "temporarily_unavailable",
+        ];
+        let named = known
+            .iter()
+            .find(|known| **known == error)
+            .map_or("another error", |known| *known);
+        return Some(Err(CallbackError::Refused(named.to_owned())));
+    }
+    match (code, state) {
+        (Some(code), Some(state)) => Some(Ok(Answer {
+            code,
+            state,
+            issuer,
+        })),
+        _ => Some(Err(CallbackError::Refused(
+            "a redirect without its code or state".to_owned(),
+        ))),
+    }
+}
+
+/// Answers with `status` and `text` as a small page, then closes. A write
+/// that fails changes nothing: the sign-in is already decided.
+async fn respond(stream: &mut TcpStream, status: &str, text: &str) {
+    let body = format!(
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Jarvis</title></head><body><p>{text}</p></body></html>"
+    );
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    if let Err(err) = stream.write_all(head.as_bytes()).await {
+        tracing::debug!(error = %err, "the sign-in page could not be sent");
+        return;
+    }
+    if let Err(err) = stream.write_all(body.as_bytes()).await {
+        tracing::debug!(error = %err, "the sign-in page could not be sent");
+        return;
+    }
+    if let Err(err) = stream.shutdown().await {
+        tracing::debug!(error = %err, "the sign-in connection did not close cleanly");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_code_the_state_and_the_issuer() {
+        let answer = parse_redirect("/callback?code=abc&state=xyz&iss=https%3A%2F%2Fauth.example")
+            .expect("the redirect")
+            .expect("a code");
+        assert_eq!(
+            answer,
+            Answer {
+                code: "abc".to_owned(),
+                state: "xyz".to_owned(),
+                issuer: Some("https://auth.example".to_owned()),
+            }
+        );
+    }
+
+    #[test]
+    fn another_path_is_not_the_redirect() {
+        assert!(parse_redirect("/favicon.ico").is_none());
+        assert!(parse_redirect("/callbackx?code=a&state=b").is_none());
+    }
+
+    #[test]
+    fn a_refusal_names_only_a_known_error_code() {
+        let refused = parse_redirect("/callback?error=access_denied&state=xyz");
+        assert!(
+            matches!(refused, Some(Err(CallbackError::Refused(code))) if code == "access_denied")
+        );
+        let other = parse_redirect("/callback?error=%3Cscript%3E&error_description=secret");
+        assert!(
+            matches!(other, Some(Err(CallbackError::Refused(code))) if code == "another error")
+        );
+        let missing = parse_redirect("/callback?code=abc");
+        assert!(matches!(missing, Some(Err(CallbackError::Refused(_)))));
+    }
+
+    #[test]
+    fn only_a_get_request_line_has_a_target() {
+        assert_eq!(
+            request_target("GET /callback?code=a HTTP/1.1\r\nHost: x\r\n\r\n").as_deref(),
+            Some("/callback?code=a")
+        );
+        assert_eq!(request_target("POST /callback HTTP/1.1\r\n\r\n"), None);
+        assert_eq!(request_target("GET http://evil/ HTTP/1.1\r\n\r\n"), None);
+    }
+
+    #[tokio::test]
+    async fn the_browser_gets_a_page_and_the_wait_gets_the_code() {
+        let callback = Callback::bind().await.unwrap();
+        let redirect = callback.redirect_uri();
+        assert!(redirect.starts_with("http://127.0.0.1:"));
+        let waiting = tokio::spawn(callback.answer(Lang::Fr));
+        // A stray request first, as a browser asks for its icon.
+        let base = redirect.trim_end_matches(CALLBACK_PATH);
+        let stray = reqwest::get(format!("{base}/favicon.ico")).await.unwrap();
+        assert_eq!(stray.status(), 404);
+        let page = reqwest::get(format!("{redirect}?code=c0de&state=s1"))
+            .await
+            .unwrap();
+        assert_eq!(page.status(), 200);
+        assert!(page.text().await.unwrap().contains("Connexion faite."));
+        let answer = waiting.await.unwrap().unwrap();
+        assert_eq!(answer.code, "c0de");
+        assert_eq!(answer.state, "s1");
+    }
+}

@@ -10,7 +10,9 @@ mod always;
 mod assess;
 mod card;
 mod own;
+mod plugins_card;
 mod ports;
+mod review;
 mod rules;
 mod settings_card;
 mod spoken;
@@ -25,17 +27,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, PermissionReason,
-    PermissionRequest, PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
+    Command, CommandError, CommandOutcome, Lang, NoticeLevel, PermissionReason, PermissionRequest,
+    PermissionRule, PermissionSettings, PermissionStore, PlannedCall, ToolCall, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
-use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
-use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
+use crate::agent::{Reviewed, Verdict};
 use crate::events::{Delivery, EventBus};
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
@@ -43,7 +42,6 @@ use card::{Answer, OpenCards};
 pub use own::OwnFolders;
 pub use ports::PathResolver;
 use rules::Rules;
-use spoken::announcement;
 use state::{FolderKeys, State};
 
 /// Why calls of a refused card do not run, as the model reads it.
@@ -197,14 +195,6 @@ impl PermissionGate {
             if settings.revision != current {
                 return Err(CommandError::Conflict { current });
             }
-            for rule in &settings.rules {
-                let policy = state
-                    .policies
-                    .iter()
-                    .find(|((_, tool), _)| *tool == rule.tool)
-                    .map(|(_, policy)| policy);
-                rule.check(policy).map_err(|err| invalid(err.to_string()))?;
-            }
             state.settings = PermissionSettings {
                 revision: current.wrapping_add(1),
                 ..settings
@@ -254,7 +244,6 @@ impl PermissionGate {
                         call,
                         &policy,
                         lang,
-                        state.settings.validation,
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
@@ -278,11 +267,12 @@ impl PermissionGate {
     /// `true` when there is a new one to record.
     fn always_allow(&self, calls: &[&ToolCall]) -> bool {
         self.change(|state| {
-            let added: Vec<_> = calls
-                .iter()
-                .filter_map(|call| always::always_allow(call, state.policy(call).as_deref()?))
-                .filter(|rule| !state.settings.rules.contains(rule))
-                .collect();
+            let mut added: Vec<PermissionRule> = Vec::new();
+            for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
+                if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
+                    added.push(rule);
+                }
+            }
             if added.is_empty() {
                 return Ok(false);
             }
@@ -347,7 +337,7 @@ impl PermissionGate {
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
             // access is taken off the list in the settings (ADR-0028). A
-            // sensitive setting and a mail sent are asked each time too.
+            // sensitive setting is asked each time too.
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {
@@ -388,110 +378,5 @@ impl Cards for PermissionGate {
     /// A HUD that reloads shows these cards again.
     fn pending(&self) -> Vec<PermissionRequest> {
         self.inner.open.pending()
-    }
-}
-
-#[async_trait]
-impl PlanGate for PermissionGate {
-    async fn review(
-        &self,
-        turn_id: &TurnId,
-        calls: Vec<ToolCall>,
-        facts: &PlanFacts<'_>,
-        cancel: &CancellationToken,
-    ) -> Vec<Reviewed> {
-        let mut reviewed = Vec::with_capacity(calls.len());
-        let mut planned = Vec::with_capacity(calls.len());
-        // Each planned step as Jarvis says it, in the same order.
-        let mut said = Vec::with_capacity(calls.len());
-        for assessed in self.assess(calls, facts.lang).await {
-            match assessed {
-                Assessed::Planned(call, spoken) => {
-                    planned.push(call);
-                    said.push(spoken);
-                }
-                Assessed::Refused { call, reason } => reviewed.push(Reviewed {
-                    call,
-                    verdict: Verdict::Refuse { reason },
-                }),
-            }
-        }
-        // A step that follows text from outside asks a card (ADR-0030): the
-        // model may be carrying out that text.
-        untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
-        settings_card::word(&mut planned, facts);
-        let announced = planned
-            .iter()
-            .any(|call| !call.read_only || call.needs_validation);
-        let to_validate: Vec<ToolCallId> = planned
-            .iter()
-            .filter(|call| call.needs_validation)
-            .map(|call| call.call.id.clone())
-            .collect();
-        if !announced {
-            reviewed.extend(planned.into_iter().map(|call| Reviewed {
-                call: call.call,
-                verdict: Verdict::Allow,
-            }));
-            return reviewed;
-        }
-
-        let plan = ToolPlan {
-            id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(facts, &planned, &said),
-            calls: planned,
-            untrusted_sources: facts.untrusted_sources.to_vec(),
-        };
-        let bus = &self.inner.bus;
-        bus.publish(
-            Some(turn_id.clone()),
-            Event::ToolPlan { plan: plan.clone() },
-        );
-        let answer = if to_validate.is_empty() {
-            None
-        } else {
-            let Some(answer) = self
-                .inner
-                .open
-                .ask(bus, turn_id, &plan, to_validate, cancel)
-                .await
-            else {
-                reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
-                    call: call.call,
-                    verdict: Verdict::Refuse {
-                        reason: "the turn ended before the user answered".to_owned(),
-                    },
-                }));
-                return reviewed;
-            };
-            Some(answer)
-        };
-        reviewed.extend(self.verdicts(plan.calls, answer.as_ref()).await);
-        reviewed
-    }
-
-    fn untrusted_output(&self, call: &ToolCall) -> bool {
-        self.inner.state.load().untrusted_output(call)
-    }
-
-    fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
-        let Ok(()) = self.change(|state| {
-            // Replaces the plugin's tools: one taken off its manifest keeps
-            // no policy (ADR-0053).
-            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
-            for tool in tools {
-                state
-                    .policies
-                    .insert((plugin_id.clone(), tool.name.clone()), tool.clone());
-            }
-            Ok::<_, Infallible>(())
-        });
-    }
-
-    fn unregister(&self, plugin_id: &PluginId) {
-        let Ok(()) = self.change(|state| {
-            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
-            Ok::<_, Infallible>(())
-        });
     }
 }

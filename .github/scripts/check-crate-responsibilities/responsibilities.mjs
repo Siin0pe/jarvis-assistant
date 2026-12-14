@@ -176,8 +176,8 @@ export const RESPONSIBILITIES = [
   {
     pkg: "jarvis-voice",
     crate: "sherpa_onnx",
-    module: "jarvis_voice::tts::engine::sherpa",
-    reason: "ADR-0032: the sherpa-onnx speech engines (Coqui, Kokoro, Supertonic)",
+    module: "jarvis_voice::stt::second_pass",
+    reason: "ADR-0100: the offline second pass (Canary, Parakeet) through sherpa-onnx",
   },
   {
     pkg: "jarvis-voice",
@@ -220,6 +220,21 @@ export const RESPONSIBILITIES = [
     crate: "process_wrap",
     module: "jarvis_process",
     reason: "ADR-0017: the job object, process group and thread-death wrapper",
+  },
+
+  // Connections (ADR-0102): the MCP servers online and their sign-in, the
+  // only modules of the MCP client that reach the network or the browser.
+  {
+    pkg: "jarvis-plugins",
+    crate: "reqwest",
+    module: "jarvis_plugins::connection",
+    reason: "ADR-0102: a connection's server reached over Streamable HTTP, rmcp's transport on reqwest",
+  },
+  {
+    pkg: "jarvis-plugins",
+    crate: "open",
+    module: "jarvis_plugins::connection::browser",
+    reason: "ADR-0102: the sign-in page opened in the default browser (RFC 8252 §4.1)",
   },
 
   // Web search: the only module of the plugin that reaches the network.
@@ -316,6 +331,15 @@ export const RESPONSIBILITIES = [
     module: "jarvis_shell_lib::system_paths",
     platforms: ["windows"],
     reason: "the Windows Known Folders API, never an environment variable",
+  },
+
+  // The study plugin opens the document it wrote with the system's program,
+  // from one module.
+  {
+    pkg: "jarvis-study",
+    crate: "open",
+    module: "jarvis_study::opening",
+    reason: "a written document opens with the program the system gives its type, never a command line built here",
   },
 
   // The plugins whose subject is an OS API or a window capture. The `windows`

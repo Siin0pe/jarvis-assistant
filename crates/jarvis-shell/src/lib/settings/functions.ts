@@ -83,7 +83,59 @@ export function pluginRefusal(error: CommandError): string {
       return texts.functions.refused.unknown;
     case "unavailable":
       return texts.functions.refused.unavailable;
+    case "plugin_requirement_missing":
+      return texts.functions.refused.requirementMissing;
+    case "plugin_requirement_cycle":
+      return texts.functions.refused.requirementCycle;
     default:
       return texts.functions.refused.other;
   }
+}
+
+/**
+ * The plugins reached from `start` by `next`, directly or not, `start`
+ * left out, in the list's order: what a plugin needs, or what needs it.
+ */
+function reached(
+  start: PluginInfo,
+  plugins: readonly PluginInfo[],
+  next: (info: PluginInfo) => PluginInfo[],
+): PluginInfo[] {
+  const seen = new Set<PluginInfo>([start]);
+  const queue = [start];
+  for (let info = queue.shift(); info !== undefined; info = queue.shift()) {
+    for (const other of next(info)) {
+      if (!seen.has(other)) {
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  return plugins.filter((info) => info !== start && seen.has(info));
+}
+
+/** The names of the plugins `info` needs, directly or not, that are off: its switch turns them on too. */
+export function alsoOn(
+  info: PluginInfo,
+  plugins: readonly PluginInfo[],
+  isOnNow: (info: PluginInfo) => boolean,
+): string[] {
+  const needs = (of: PluginInfo) =>
+    plugins.filter((other) => of.manifest.plugin.requires.includes(other.manifest.plugin.id));
+  return reached(info, plugins, needs)
+    .filter((other) => !isOnNow(other))
+    .map((other) => other.manifest.plugin.name);
+}
+
+/** The names of the plugins on that need `info`, directly or not: turning it off turns them off. */
+export function alsoOff(
+  info: PluginInfo,
+  plugins: readonly PluginInfo[],
+  isOnNow: (info: PluginInfo) => boolean,
+): string[] {
+  const neededBy = (of: PluginInfo) =>
+    plugins.filter((other) => other.manifest.plugin.requires.includes(of.manifest.plugin.id));
+  return reached(info, plugins, neededBy)
+    .filter((other) => isOnNow(other))
+    .map((other) => other.manifest.plugin.name);
 }

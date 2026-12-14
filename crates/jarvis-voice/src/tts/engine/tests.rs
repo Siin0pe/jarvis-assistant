@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use jarvis_models::VoiceEngine;
+
 use super::fake::{FakeLoader, FakePriority, Shared};
 use super::*;
 
@@ -7,7 +9,7 @@ fn voice(id: &str, lang: Lang, speaker: u32) -> CatalogVoice {
     CatalogVoice {
         id: id.to_owned(),
         lang,
-        engine: VoiceEngine::Vits,
+        engine: VoiceEngine::Pocket,
         speaker,
         dir: PathBuf::from(id),
     }
@@ -118,13 +120,11 @@ fn a_refused_or_failed_switch_changes_nothing() {
     };
     let (mut started, seen) = start(catalog(), loader);
     let mut choices = choose(Lang::Fr, "fr-b");
-    choices.insert(Lang::En, "nope".to_owned());
-    assert_eq!(
+    choices.insert(Lang::En, "fr-a".to_owned());
+    assert!(matches!(
         started.switch.select(&choices),
-        Err(VoiceSetupError::UnknownVoice {
-            id: "nope".to_owned()
-        })
-    );
+        Err(VoiceSetupError::WrongLanguage { .. })
+    ));
     assert_eq!(loaded(&seen), ["en-a", "fr-a"], "checked before loading");
     assert!(matches!(
         started.switch.select(&choose(Lang::Fr, "fr-b")),

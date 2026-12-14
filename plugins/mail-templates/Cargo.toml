@@ -1,0 +1,33 @@
+[package]
+name = "jarvis-mail-templates"
+description = "Jarvis's mail templates plugin: keeps the user's mail templates with fields in braces and fills them; it sends nothing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-mail-templates"
+path = "src/main.rs"
+
+[dependencies]
+dirs.workspace = true
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+jarvis-protocol.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio-util.workspace = true
+
+[lints]
+workspace = true

@@ -19,8 +19,8 @@ mod rig;
 mod support;
 
 use fakes::{calls, says};
-use gates::{decide, next_card, settings};
-use jarvis_protocol::{CommandOutcome, Event, ToolOutcome, TurnId, UserDecision, ValidationMode};
+use gates::{asking, decide, next_card};
+use jarvis_protocol::{CommandOutcome, Event, ToolOutcome, TurnId, UserDecision};
 use rig::setup;
 use support::{ask, until_ended};
 
@@ -28,8 +28,8 @@ use support::{ask, until_ended};
 async fn a_call_refused_by_the_user_stays_in_the_turn_marked_refused() {
     let mut s = setup(
         vec![calls(&[("web.fetch", "{}")]), says(&["Je ne le fais pas."])],
-        // `all` asks before `web.fetch`, which only reads nothing.
-        settings(ValidationMode::All),
+        // « Demander » asks before `web.fetch`, which only reads.
+        asking(&["web.fetch"]),
         "",
     )
     .await;

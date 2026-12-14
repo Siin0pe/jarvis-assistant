@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 
-use jarvis_protocol::{Lang, ListenState, TurnId, VoiceMode};
+use jarvis_protocol::{Lang, ListenState, RecognitionModel, TurnId, VoiceMode};
 
 use super::ports::LoadRecognizer;
 use crate::clock::Clock;
@@ -42,35 +42,46 @@ pub(super) enum Command {
     Silent(TurnId),
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
-    /// The recognizer's model was installed after the start: a
-    /// thread without a recognizer loads it.
+    /// A recognizer to load: its model was installed after the start, or
+    /// another recognition model was chosen (ADR-0100). A thread without a
+    /// recognizer, or with another model's, loads it.
     Recognizer(Recognizer),
 }
 
-/// A recognizer's load, sent once to the listening thread.
+/// A recognizer's load, sent once to the listening thread, and the model
+/// it loads.
 #[derive(Clone)]
-pub(super) struct Recognizer(Arc<parking_lot::Mutex<Option<LoadRecognizer>>>);
+pub(super) struct Recognizer {
+    load: Arc<parking_lot::Mutex<Option<LoadRecognizer>>>,
+    /// The model the load gives.
+    pub(super) model: RecognitionModel,
+}
 
 impl Recognizer {
-    pub(super) fn new(load: LoadRecognizer) -> Self {
-        Self(Arc::new(parking_lot::Mutex::new(Some(load))))
+    pub(super) fn new(load: LoadRecognizer, model: RecognitionModel) -> Self {
+        Self {
+            load: Arc::new(parking_lot::Mutex::new(Some(load))),
+            model,
+        }
     }
 
     /// The load, the first time only.
     pub(super) fn take(&self) -> Option<LoadRecognizer> {
-        self.0.lock().take()
+        self.load.lock().take()
     }
 }
 
 impl std::fmt::Debug for Recognizer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Recognizer").finish_non_exhaustive()
+        f.debug_struct("Recognizer")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
     }
 }
 
 impl PartialEq for Recognizer {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.load, &other.load)
     }
 }
 

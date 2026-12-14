@@ -8,14 +8,13 @@
 
 « Écouter un essai », in the first launch's « Langue et voix » step, and « Tester la voix », in the settings, ask the core to say a sentence with the chosen voice (`voice.test`). On a new installation the voices' models download with the others, after the step: the core cannot speak a voice whose model is not there, and the button would do nothing.
 
-The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS with the predefined voices estelle and azelma, and Coqui VITS CSS10 ([ADR-0042](ADR-0042-pocket-tts-voices.md)). Their licenses allow sharing speech made with them, with attribution:
+The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS with the predefined voices estelle and azelma ([ADR-0042](ADR-0042-pocket-tts-voices.md)). Their licenses allow sharing speech made with them, with attribution:
 
-- Pocket TTS's weights: CC BY 4.0; estelle's voice state: CC0; azelma's: derived from VCTK speaker p303, CC BY 4.0;
-- Coqui VITS CSS10: BSD-3-Clause weights, a corpus under Apache-2.0 read from LibriVox recordings (public domain).
+- Pocket TTS's weights: CC BY 4.0; estelle's voice state: CC0; azelma's: derived from VCTK speaker p303, CC BY 4.0.
 
 ## Decision
 
-- **A sample per voice.** The voice test's sentence (`jarvis_protocol::voice_sample`, the one `voice.test` says) is spoken in its language with each voice of `models.lock`: one sentence per voice, French for the French voices, English for the English one. A voice reads one language.
+- **A sample per voice.** The voice test's sentence (`jarvis_protocol::voice_sample`, the one `voice.test` says) is spoken in its language with each voice of `models.lock`: one sentence per voice, French for the French voice, English for the English one. A voice reads one language.
 - **Spoken by Jarvis's own engine when the release is built.** `jarvis-bench samples` loads each voice as Jarvis does (`jarvis-voice`'s `Voices`, warm-up included) from the folders `jarvis-models fetch` fills, each file checked against its size and SHA-256, and writes `<id>.wav`; a voice that cannot load or speak fails the run. `.github/workflows/voice-samples.yml` encodes them as Ogg Opus at 32 kbit/s (`opusenc`), a few kilobytes each, with `NOTICE.txt`, which names each voice and its license.
 - **Shipped in the HUD.** The release calls that workflow once for both systems, stages its files in `crates/jarvis-shell/public/voice-samples/`, and checks after the build that the frontend the installer embeds holds every one. The files are never committed (`.gitignore`). A pull request that changes the voices, the engine or the command runs the workflow, and its artifact is there to listen to.
 - **Played while a voice is not downloaded.** The HUD plays `/voice-samples/<id>.ogg` (`settings/voice-sample.ts`) when the chosen voice's model is not installed, and sends nothing to the core; once the model is installed, the test is the core's `voice.test`, the real synthesis. A HUD without the voice's sample (a development build) says the voice is not downloaded.
@@ -32,6 +31,5 @@ The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS w
 ## Sources
 
 - Kyutai, `kyutai/pocket-tts-without-voice-cloning` (model card, license CC BY 4.0) and `kyutai/tts-voices` (README, licenses of the voice recordings).
-- `neongeckocom/tts-vits-css10-fr` (model card, BSD-3-Clause) and `Kyubyong/css10` (Apache-2.0).
 - MDN, `HTMLMediaElement.play()`: the promise is rejected with `NotSupportedError` when no source can be played.
 - Tauri, `AppImageConfig.bundleMediaFramework`: bundles GStreamer into the AppImage, off by default.

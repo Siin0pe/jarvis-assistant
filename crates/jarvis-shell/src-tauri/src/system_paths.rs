@@ -202,8 +202,8 @@ mod tests {
 
     /// The real resolver keeps the given case for a file to create
     /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still asks
-    /// for it, even in `off` mode, as Windows and macOS would write into
-    /// `.ssh`; refused on the card, it does not run.
+    /// for it, even with a tool that runs with no card, as Windows and macOS
+    /// would write into `.ssh`; refused on the card, it does not run.
     #[tokio::test]
     async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
         use std::collections::HashMap;
@@ -211,7 +211,7 @@ mod tests {
         use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
         use jarvis_protocol::{
             Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
-            ToolCallId, ToolPolicy, TurnId, UserDecision, ValidationMode,
+            ToolCallId, ToolPolicy, TurnId, UserDecision,
         };
 
         let temp = tempfile::tempdir().unwrap();
@@ -229,7 +229,6 @@ mod tests {
             },
             PermissionSettings {
                 revision: 0,
-                validation: ValidationMode::Off,
                 rules: Vec::new(),
                 protected_folders: vec![ssh.to_string_lossy().into_owned()],
                 forbidden_folders: Vec::new(),
@@ -278,6 +277,7 @@ mod tests {
                             lang: Lang::Fr,
                             untrusted_sources: &[],
                             settings_now: &HashMap::new(),
+                            plugins_off: &HashMap::new(),
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )

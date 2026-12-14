@@ -8,7 +8,12 @@ import { UNREACHABLE } from "./shared";
 export const firstLaunch = {
   autostart: {
     title: "Lancer au démarrage",
-    help: "Sans fenêtre, dans la zone de notification.",
+    /** Where Jarvis waits, by system: Windows puts a new icon under the clock's arrow. */
+    help: {
+      windows: "Sans fenêtre : son icône est près de l'horloge, parfois sous la flèche ^.",
+      macos: "Sans fenêtre, dans la barre des menus.",
+      linux: "Sans fenêtre, dans la zone de notification.",
+    },
     /** The first launch's question. */
     question: "Lancer Jarvis au démarrage ?",
     yes: "Oui, au démarrage",
@@ -62,7 +67,7 @@ export const firstLaunch = {
      * The retry under the list, read by a screen reader: the visible word
      * stays « Réessayer ». The core resumes every model not installed.
      */
-    retryAll: "Réessayer le téléchargement des modèles qui ont échoué",
+    retryAll: "Réessayer les modèles en échec",
     /** The state line when a run ended with a failed model. */
     stopped: "Le téléchargement s'est arrêté.",
     /** The first launch's way out, once every model is ready. */
@@ -72,11 +77,11 @@ export const firstLaunch = {
     unreachable: UNREACHABLE,
     /** Why a model, or the whole installation, failed: what to do about it. */
     failures: {
-      server: "Le serveur de téléchargement ne répond pas. Vérifie ta connexion, puis réessaie.",
+      server: "Le serveur ne répond pas : vérifie ta connexion.",
       damaged: "Le fichier reçu est abîmé. Réessaie.",
-      disk_full: "Le disque est plein. Libère de la place, puis réessaie.",
-      busy: "Un autre téléchargement des modèles est en cours. Réessaie quand il sera fini.",
-      folder: "Jarvis ne peut pas écrire dans le dossier des modèles. Vérifie ses droits, puis réessaie.",
+      disk_full: "Le disque est plein : libère de la place.",
+      busy: "Un autre téléchargement des modèles est déjà en cours.",
+      folder: "Jarvis ne peut pas écrire dans le dossier des modèles.",
       other: "Le téléchargement a échoué. Réessaie.",
     } satisfies Record<ModelFailure, string>,
     /** A pause, a resume or a retry the core refused. */

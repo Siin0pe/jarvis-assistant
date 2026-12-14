@@ -12,7 +12,7 @@
 //! jarvis-bench chain idle --recording <wav> --vad-model <models>/silero-vad-v6/silero_vad.onnx \
 //!     --kws-model <models>/kws-zipformer-gigaspeech-3.3m --out reports
 //! jarvis-bench chain stop --answers crates/jarvis-bench/corpus/tts/answers.jsonl \
-//!     --voice-model <models>/vits-coqui-fr-css10 --out reports
+//!     --voice-model <a VITS voice folder> --out reports
 //! jarvis-bench samples --models <models> --out samples
 //! ```
 //!

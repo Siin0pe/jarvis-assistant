@@ -27,6 +27,10 @@ pub(super) struct Timers {
     /// heard even if the window closed while it was said. Utterances come
     /// one at a time, so the next start replaces it.
     pub(super) utterance_in_window: bool,
+    /// What opened the window open, or the last one: in a window an answer
+    /// opened, only a transcript that answers the conversation is heard
+    /// ([`FollowUp`](super::FollowUp)).
+    pub(super) opened_by: Opener,
     /// A turn runs: the return to rest and the conversation's end wait for
     /// its end.
     pub(super) turn_running: bool,
@@ -38,6 +42,16 @@ pub(super) struct Timers {
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
     pub(super) heard_since_wake: u8,
+}
+
+/// What opened a window without the wake word.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Opener {
+    /// « Jarvis », or a wake from the HUD: any request is heard.
+    #[default]
+    Wake,
+    /// Jarvis's answer: only a reply to the conversation is heard.
+    Answer,
 }
 
 /// How many requests in a row Jarvis hears without the wake word, after the
@@ -86,6 +100,7 @@ impl Timers {
         self.transcript = None;
         self.auto_pause = None;
         self.utterance_in_window = false;
+        self.opened_by = Opener::Wake;
         self.heard_since_wake = 0;
     }
 }
@@ -160,6 +175,7 @@ mod tests {
             session_end: Some(CancellationToken::new().drop_guard()),
             transcript: Some(CancellationToken::new().drop_guard()),
             utterance_in_window: true,
+            opened_by: Opener::Answer,
             turn_running: true,
             speaking: true,
             heard_since_wake: 2,
@@ -169,6 +185,7 @@ mod tests {
         assert!(timers.transcript.is_none());
         assert!(timers.auto_pause.is_none());
         assert!(!timers.utterance_in_window);
+        assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(timers.turn_running && timers.speaking, "still known");
         assert!(

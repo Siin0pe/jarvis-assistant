@@ -100,6 +100,52 @@ impl ToolRegistry {
         }
     }
 
+    /// Keeps `hosted` as `plugin_id`'s servers, in place of any it had, and
+    /// stops the replaced ones; refuses it, stopped, when another owner
+    /// already has one of its tool names: a call names its tool, and two
+    /// owners of one name would make the gate's rule ambiguous.
+    async fn insert(
+        &self,
+        plugin_id: &PluginId,
+        hosted: Hosted,
+        server: String,
+    ) -> Result<(), EngineError> {
+        let hosted = Arc::new(hosted);
+        let mut taken = None;
+        let mut previous = None;
+        {
+            let mut plugins = self.plugins.write();
+            for (other, registered) in plugins.iter() {
+                if other == plugin_id {
+                    continue;
+                }
+                if let Some(name) = hosted
+                    .tools
+                    .keys()
+                    .find(|name| registered.tools.contains_key(*name))
+                {
+                    taken = Some((other.clone(), name.clone()));
+                    break;
+                }
+            }
+            if taken.is_none() {
+                previous = plugins.insert(plugin_id.clone(), Arc::clone(&hosted));
+            }
+        }
+        if let Some((other, name)) = taken {
+            hosted.stop().await;
+            return Err(EngineError::Mcp {
+                plugin_id: plugin_id.clone(),
+                name: server,
+                reason: format!("the tool {name} is already the plugin {other}'s"),
+            });
+        }
+        if let Some(previous) = previous {
+            previous.stop().await;
+        }
+        Ok(())
+    }
+
     /// Starts `plugin`'s servers one after the other; on a failure, stops
     /// those already started. Cancel safe: a session dropped before it is
     /// kept stops its server.
@@ -192,44 +238,52 @@ impl ToolExecutor for ToolRegistry {
     }
 
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError> {
-        let hosted = Arc::new(self.start_all(plugin).await?);
-        let mut taken = None;
-        let mut previous = None;
-        {
-            let mut plugins = self.plugins.write();
-            for (other, registered) in plugins.iter() {
-                if other == &plugin.plugin_id {
-                    continue;
-                }
-                if let Some(name) = hosted
-                    .tools
-                    .keys()
-                    .find(|name| registered.tools.contains_key(*name))
-                {
-                    taken = Some((other.clone(), name.clone()));
-                    break;
-                }
+        let hosted = self.start_all(plugin).await?;
+        let server = plugin
+            .servers
+            .first()
+            .map(|server| server.name.clone())
+            .unwrap_or_default();
+        self.insert(&plugin.plugin_id, hosted, server).await
+    }
+
+    async fn attach(
+        &self,
+        owner: &PluginId,
+        session: Box<dyn McpSession>,
+    ) -> Result<(), EngineError> {
+        let session: Arc<dyn McpSession> = Arc::from(session);
+        let mut tools = HashMap::new();
+        let mut listed = Vec::new();
+        for spec in session.tools() {
+            if CORE_TOOLS.contains(&spec.name.as_str()) {
+                continue;
             }
-            if taken.is_none() {
-                previous = plugins.insert(plugin.plugin_id.clone(), Arc::clone(&hosted));
+            if tools.insert(spec.name.clone(), 0).is_some() {
+                session.stop().await;
+                return Err(EngineError::Mcp {
+                    plugin_id: owner.clone(),
+                    name: owner.to_string(),
+                    reason: format!("the server lists the tool {} twice", spec.name),
+                });
             }
-        }
-        if let Some((other, name)) = taken {
-            hosted.stop().await;
-            return Err(EngineError::Mcp {
-                plugin_id: plugin.plugin_id.clone(),
-                name: plugin
-                    .servers
-                    .first()
-                    .map(|server| server.name.clone())
-                    .unwrap_or_default(),
-                reason: format!("the tool {name} is already the plugin {other}'s"),
+            listed.push(RegisteredTool {
+                plugin_id: owner.clone(),
+                spec: spec.clone(),
             });
         }
-        if let Some(previous) = previous {
-            previous.stop().await;
-        }
-        Ok(())
+        let server = owner.to_string();
+        let hosted = Hosted {
+            sessions: vec![session],
+            tools,
+            listed,
+            removed: CancellationToken::new(),
+        };
+        self.insert(owner, hosted, server).await
+    }
+
+    async fn stopped(&self, plugin_id: &PluginId) -> Option<ProcessExit> {
+        ToolRegistry::stopped(self, plugin_id).await
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {

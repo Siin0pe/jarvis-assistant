@@ -15,8 +15,10 @@
 //! from 94 % to 96 %, the first token still at 169 ms median.
 //!
 //! A sentence that only looks like a claim (« Je vais te raconter une
-//! blague ») or a true refusal costs a second try and nothing else: the
-//! second answer is the model's own, with or without a tool.
+//! blague ») or a true refusal costs a second try and nothing else. The
+//! second try says nothing (`StepText::held`): the first answer was said
+//! already, and only the tool the second one calls counts. « Je m'arrête »
+//! asked again is never heard twice.
 
 use jarvis_protocol::Thinking;
 

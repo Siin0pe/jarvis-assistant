@@ -20,14 +20,15 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding, Orchestrator,
-    OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding,
+    Orchestrator, OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost,
+    ProfileManager, Profiles, RecognitionChoice, SessionManager, StatusBoard, Telemetry,
+    ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, GpuProbe, ModelServer, ModelStore,
-    PluginStore, ProfileStore, SettingsStore, Updater, VoiceLink,
+    PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -38,9 +39,9 @@ use crate::gpu;
 use crate::plugin_windows::PluginWindows;
 use crate::routing::try_route;
 use config::{shown_theme, system_time_zone};
+use connections::connection_host;
 use database::open_database;
 use engine::agent_loop;
-use listening::VoiceListening;
 use permissions::permission_gate;
 use plugins::plugin_host;
 use updates::update_manager;
@@ -49,6 +50,7 @@ pub(crate) use sidecar::exe_dir;
 pub use sidecar::{LLAMA_SERVER_ENV, llama_server_program};
 
 mod config;
+mod connections;
 mod database;
 mod engine;
 mod journey;
@@ -92,12 +94,16 @@ pub struct Jarvis {
     gpu: Arc<dyn GpuProbe>,
     /// What links the journey to the profiles and the installer.
     journey_host: Arc<JourneyHost>,
+    /// The recognition model chosen, which the installer follows.
+    recognition: Arc<RecognitionChoice>,
     /// The updates of Jarvis (`update.check`, `update.install`).
     updates: UpdateManager,
     /// The build's plugins (`plugin.list`, `enable`, `disable`).
     plugins: PluginHost,
     /// The folders of the plugins' window pages, served to the HUD.
     windows: PluginWindows,
+    /// The connections to MCP servers online (`connection.*`).
+    connections: ConnectionHost,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -149,6 +155,7 @@ impl Jarvis {
         let plugin_choices = config.plugins.clone();
         let onboarding_progress = config.onboarding;
         let custom_model = config.custom_model.clone();
+        let recorded = connections::recorded(&config);
         let (settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
@@ -217,7 +224,10 @@ impl Jarvis {
 
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
-        let engine: Arc<dyn Engine> = Arc::new(engine);
+        let engine = Arc::new(engine);
+        // The agent loop also takes the connections' servers in.
+        let servers = Arc::clone(&engine) as Arc<dyn ServerHost>;
+        let engine: Arc<dyn Engine> = engine;
         let voice = Arc::new(VoiceServiceClient::new(voice));
         let orchestrator = Arc::new(Orchestrator::new(
             OrchestratorPorts {
@@ -250,6 +260,7 @@ impl Jarvis {
             settings.language,
         );
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let connections = connection_host(servers, &store, &bus, settings.language, recorded);
         let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),
@@ -259,6 +270,7 @@ impl Jarvis {
         );
         let gpu: Arc<dyn GpuProbe> = gpu::system();
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, Arc::clone(&gpu));
+        let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
         let journey = journey::Journey::assemble(
             &bus,
             &store,
@@ -268,6 +280,8 @@ impl Jarvis {
             program,
             &models_dir,
             &manifest,
+            Arc::clone(&recognition),
+            &voice,
         );
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
@@ -275,11 +289,6 @@ impl Jarvis {
             orchestrator.sleep();
             profiles.sleep();
         }
-        // The listening models installed after the voice started: the voice
-        // opens its listening then.
-        journey
-            .installer
-            .on_listening_ready(Arc::new(VoiceListening(Arc::clone(&voice))));
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
             orchestrator,
@@ -299,8 +308,10 @@ impl Jarvis {
             onboarding: journey.onboarding,
             gpu,
             journey_host: journey.host,
+            recognition,
             plugins,
             windows,
+            connections,
         })
     }
 
@@ -354,9 +365,8 @@ impl Jarvis {
     /// settings, the microphones and the theme among them), then
     /// the permission gate's (`permission.*`), then `hud.visibility`, then
     /// `models.download` and `models.pause`, then `update.check` and
-    /// `update.install`, then `plugin.list`, `enable` and
-    /// `disable`; otherwise gives it back, for the shell's own services (the
-    /// shortcuts).
+    /// `update.install`, then `plugin.*`, then `connection.*`; otherwise
+    /// gives it back, for the shell's own services (the shortcuts).
     ///
     /// # Errors
     ///
@@ -372,6 +382,7 @@ impl Jarvis {
                 self.onboarding.as_ref(),
                 &self.updates,
                 &self.plugins,
+                &self.connections,
             ],
             command,
         )
@@ -424,6 +435,8 @@ impl Jarvis {
         drop(self.orchestrator.listen());
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
+        // Returns at once too: each connection connects on its own task.
+        self.connections.start();
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.
@@ -431,6 +444,8 @@ impl Jarvis {
             &self.bus,
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
+        // And the recognition model chosen in the settings (ADR-0100).
+        Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {
@@ -457,9 +472,10 @@ impl Jarvis {
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), (), ()) = tokio::join!(
+        let (server, (), (), (), (), ()) = tokio::join!(
             self.server.stop(),
             self.plugins.shutdown(),
+            self.connections.shutdown(),
             self.sessions.flush(),
             // After the history's writes, which it waits for itself.
             self.memory.flush(),

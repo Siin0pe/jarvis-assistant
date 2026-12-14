@@ -21,10 +21,17 @@ fn names(specs: &[ToolSpec]) -> Vec<&str> {
 }
 
 #[test]
-fn only_ui_show_is_always_offered_and_it_belongs_to_the_core() {
+fn ui_show_pause_and_stop_are_always_offered_and_belong_to_the_core() {
     let (owners, specs) = tool_specs(Vec::new(), &[]);
-    assert_eq!(names(&specs), [UI_SHOW]);
-    assert_eq!(owners.get(UI_SHOW), Some(&PluginId::new(CORE_PLUGIN)));
+    let always = [UI_SHOW, quiet_tool::LISTEN_PAUSE, quiet_tool::TURN_STOP];
+    assert_eq!(names(&specs), always);
+    for name in always {
+        assert_eq!(
+            owners.get(name),
+            Some(&PluginId::new(CORE_PLUGIN)),
+            "{name}"
+        );
+    }
 }
 
 #[test]

@@ -48,7 +48,7 @@
           <RadioCard name="model" value="standard" bind:group={model} title="Standard" description="Qwen3.8-27B. Pour une carte graphique de 16 Go ou plus.">
             {#snippet aside()}<StatusBadge badge="active" />{/snippet}
           </RadioCard>
-          <RadioCard name="model" value="light" bind:group={model} title="Léger" description="Modèle plus petit, plus rapide, un peu moins précis." />
+          <RadioCard name="model" value="light" bind:group={model} title="Léger" description="Plus rapide, un peu moins précis." />
         </fieldset>
       </div>
       <div>

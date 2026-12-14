@@ -1,0 +1,41 @@
+//! The connections (ADR-0102): MCP servers online that Jarvis reaches over
+//! Streamable HTTP, beside the built-in plugins, and signs in to with the
+//! authorization of the MCP specification (OAuth 2.1).
+//!
+//! A connection is the user's data: its name, its address and its publisher
+//! are recorded in `config.toml`, its tokens in the system credential store.
+//! Its tools go through the same permission gate as a plugin's, and what they
+//! return is text from outside (ADR-0030).
+
+use crate::ids::{ConnectionId, PluginId};
+
+mod address;
+mod ports;
+mod record;
+
+pub use address::{
+    CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
+    ConnectionUrl,
+};
+pub use ports::{ConnectError, ConnectionStore, ConnectionVault, McpConnector};
+pub use record::{
+    ClientRegistration, Connection, ConnectionAuthorization, ConnectionFailure, ConnectionInfo,
+    ConnectionMetadata, ConnectionState, ConnectionTool,
+};
+
+/// What starts the plugin id that owns a connection's tools in the engine
+/// (`mcp:<connection id>`). A built-in plugin's id never holds a colon, so
+/// the two never meet.
+pub const CONNECTION_OWNER_PREFIX: &str = "mcp:";
+
+impl ConnectionId {
+    /// The plugin id that owns this connection's tools in the engine, the
+    /// permission gate and the tool calls.
+    #[must_use]
+    pub fn owner(&self) -> PluginId {
+        PluginId::new(format!("{CONNECTION_OWNER_PREFIX}{}", self.as_str()))
+    }
+}
+
+#[cfg(test)]
+mod tests;

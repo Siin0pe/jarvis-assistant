@@ -26,6 +26,7 @@ use crate::config::{Config, edit};
 use crate::secrets::Secrets;
 use crate::toml_file;
 
+mod connections;
 mod plugin_settings;
 
 /// The settings `save_settings` never writes: `revision` is counted while

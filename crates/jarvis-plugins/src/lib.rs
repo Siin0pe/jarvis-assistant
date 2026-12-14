@@ -6,6 +6,11 @@
 //! `jarvis-protocol`; the core's tool registry drives it. The server
 //! dies with Jarvis, with every process it starts (`jarvis-process`).
 //!
+//! [`HttpConnector`] implements the [`McpConnector`](jarvis_protocol::McpConnector)
+//! port for the connections (ADR-0102): MCP servers online, reached over
+//! Streamable HTTP, signed in to with the authorization of the MCP
+//! specification, their tokens in the system credential store.
+//!
 //! # Example
 //!
 //! ```no_run
@@ -39,6 +44,7 @@ use jarvis_protocol::{
 use rmcp::ServiceExt;
 use tokio_util::sync::CancellationToken;
 
+mod connection;
 mod convert;
 mod describe;
 mod notices;
@@ -46,6 +52,9 @@ mod session;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
+pub use connection::{
+    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, SystemBrowser,
+};
 use notices::Notices;
 use session::RmcpSession;
 
@@ -101,7 +110,7 @@ impl McpLauncher for StdioLauncher {
             plugin_id.clone(),
             server.name.clone(),
             tools,
-            child,
+            Some(child),
             service,
             stop,
         )))

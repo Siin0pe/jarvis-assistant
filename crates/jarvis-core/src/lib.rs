@@ -7,7 +7,8 @@
 //! the conversations and reads the history back; the [`Memory`], which keeps
 //! their requests and recalls them; the [`ListenController`], which conducts
 //! the listening states and their timers; the [`Telemetry`] a visible HUD
-//! gets; and the [`PluginHost`] with its [`ToolRegistry`].
+//! gets; the [`PluginHost`] with its [`ToolRegistry`]; and the
+//! [`ConnectionHost`], whose MCP servers online sit beside the plugins.
 //!
 //! # Example
 //!
@@ -22,6 +23,7 @@
 #![forbid(unsafe_code)]
 mod agent;
 mod clock;
+mod connections;
 mod direct_command;
 mod events;
 mod listen;
@@ -34,6 +36,8 @@ mod permissions;
 mod plugins;
 mod plugins_tool;
 mod profiles;
+mod quiet_tool;
+mod recognition;
 mod selected_models;
 mod sentence;
 mod sessions;
@@ -48,11 +52,12 @@ pub use agent::{
     Verdict,
 };
 pub use clock::Clock;
+pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;
-pub use listen::{ListenController, ListenTimeouts, SESSION_END};
+pub use listen::{FollowUp, ListenController, ListenTimeouts, SESSION_END};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ListeningReady, ModelInstaller, ModelReady, PROGRESS_TICK};
@@ -70,7 +75,8 @@ pub use plugins::{
 };
 pub use plugins_tool::PluginLink;
 pub use profiles::{AwaitingInstall, ProfileError, ProfileManager};
-pub use selected_models::{LanguageSelection, SelectedModels};
+pub use recognition::RecognitionChoice;
+pub use selected_models::{LanguageSelection, RecognitionSelection, SelectedModels};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};

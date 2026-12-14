@@ -253,7 +253,7 @@ mod tests {
                 TomlErrorKind::InvalidValue,
             ),
             (
-                "unknown variant `sometimes`, expected `off` or `sensitive`",
+                "unknown variant `sometimes`, expected one of `allow`, `deny`, `ask`",
                 TomlErrorKind::InvalidValue,
             ),
             (

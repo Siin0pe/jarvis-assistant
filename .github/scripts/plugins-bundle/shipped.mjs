@@ -13,7 +13,7 @@
  * the user to turn them on in Réglages, « Fonctions ». The installation folder
  * is guarded first (ADR-0077).
  */
-export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system"];
+export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates"];
 
 /**
  * The folders held back, each with its reason: an unfinished plugin stays

@@ -1,0 +1,44 @@
+//! The connections to MCP servers online (ADR-0102): their records read
+//! from `config.toml`, their servers reached by `jarvis-plugins`'
+//! [`HttpConnector`], their tokens in the system credential store, their
+//! sign-in pages opened in the default browser.
+
+use std::sync::Arc;
+
+use jarvis_core::{ConnectionHost, EventBus};
+use jarvis_plugins::{HttpConnector, SystemBrowser};
+use jarvis_protocol::{
+    Connection, ConnectionStore, ConnectionVault, Lang, McpConnector, ServerHost,
+};
+use jarvis_storage::{Config, ConfigStore};
+
+/// The connections `config` records.
+pub(super) fn recorded(config: &Config) -> Vec<Connection> {
+    config
+        .connections
+        .iter()
+        .map(|(id, saved)| saved.clone().into_connection(id.clone()))
+        .collect()
+}
+
+/// The host of the `recorded` connections, their tools given to `servers`.
+pub(super) fn connection_host(
+    servers: Arc<dyn ServerHost>,
+    store: &Arc<ConfigStore>,
+    bus: &EventBus,
+    language: Lang,
+    recorded: Vec<Connection>,
+) -> ConnectionHost {
+    let connector: Arc<dyn McpConnector> = Arc::new(HttpConnector::new(
+        Arc::clone(store) as Arc<dyn ConnectionVault>,
+        Arc::new(SystemBrowser),
+    ));
+    ConnectionHost::new(
+        connector,
+        servers,
+        Arc::clone(store) as Arc<dyn ConnectionStore>,
+        bus.clone(),
+        language,
+        recorded,
+    )
+}

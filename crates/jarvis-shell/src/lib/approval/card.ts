@@ -21,8 +21,8 @@ export function question(call: PlannedCall): string {
  * Whether Enter runs the calls. Only when the step is not risky: no call
  * with a reason of the spec to confirm (deletion, system command, mail,
  * invitation, a document edit, protected folder) and no text from outside
- * behind it. A call asked only by the validation mode (`actions`, `all`) is
- * not risky.
+ * behind it. A call asked only because the user set its tool to
+ * « Demander » is not risky.
  */
 export function enterRuns(request: PermissionRequest): boolean {
   return request.plan.untrustedSources.length === 0 && askedCalls(request).every((call) => call.reason === null);

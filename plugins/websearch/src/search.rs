@@ -1,50 +1,23 @@
-//! `websearch.search`: the `DuckDuckGo` HTML page and its results.
+//! `websearch.search`: `DuckDuckGo` first, spaced and tried twice, then
+//! Wikipedia when it refuses, all within the tool's time.
 
-use std::collections::HashSet;
+use std::time::Duration;
 
-use dom_smoothie::dom_query::Document;
-use reqwest::StatusCode;
-use url::Url;
+use tokio::time::Instant;
 
-use crate::client::{content_type, decode, one_line, read_limited};
-use crate::config::{MAX_QUERY_CHARS, MAX_RESULTS};
-use crate::{Error, WebSearch};
-
-/// One page `DuckDuckGo` found.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchHit {
-    /// Its title, as the engine shows it.
-    pub title: String,
-    /// Its address, the redirect decoded.
-    pub url: String,
-    /// The snippet under it, when the engine gives one.
-    pub snippet: String,
-}
-
-/// What a search found: the first page of results.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchReport {
-    /// The results, in the engine's order, one address once.
-    pub hits: Vec<SearchHit>,
-}
-
-impl SearchReport {
-    /// Whether the engine found nothing.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.hits.is_empty()
-    }
-}
+use crate::config::MAX_QUERY_CHARS;
+use crate::report::{SearchEngine, SearchHit, SearchReport};
+use crate::{Error, WebSearch, duckduckgo, wikipedia};
 
 impl WebSearch {
-    /// Searches `query` on the configured `DuckDuckGo` HTML endpoint.
+    /// Searches `query`: `DuckDuckGo`'s HTML endpoint, tried a second time
+    /// after a refusal or a failure, then Wikipedia when both tries fail, the
+    /// whole within the configured budget.
     ///
     /// # Errors
     ///
     /// [`Error::EmptyQuery`] or [`Error::QueryTooLong`] before any request;
-    /// [`Error::Blocked`] when the engine's anomaly challenge answers;
-    /// [`Error::Status`] for another non-success status; [`Error::Request`]
-    /// when the request fails or takes longer than the tool's timeout.
+    /// [`Error::Unavailable`] when neither engine gives an answer, with why.
     pub async fn search(&self, query: &str) -> Result<SearchReport, Error> {
         let query = query.trim();
         if query.is_empty() {
@@ -53,114 +26,86 @@ impl WebSearch {
         if query.chars().count() > MAX_QUERY_CHARS {
             return Err(Error::QueryTooLong);
         }
-        let response = self
-            .client
-            .post(self.config.search_endpoint.clone())
-            .header(
-                reqwest::header::ACCEPT,
-                "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-            )
-            .form(&[("q", query), ("b", "")])
-            .send()
-            .await?;
-        let status = response.status();
-        // DuckDuckGo's anti-automation answer: 202 with its challenge page.
-        if status == StatusCode::ACCEPTED || status == StatusCode::TOO_MANY_REQUESTS {
-            return Err(Error::Blocked {
-                status: status.as_u16(),
-            });
-        }
-        if !status.is_success() {
-            return Err(Error::Status(status.as_u16()));
-        }
-        let kind = content_type(&response);
-        let (body, _cut) = read_limited(response, self.config.max_page_bytes).await?;
-        let html = decode(&body, kind.as_ref());
-        if is_challenge(&html) {
-            return Err(Error::Blocked {
-                status: status.as_u16(),
-            });
-        }
-        Ok(SearchReport {
-            hits: parse_results(&html),
-        })
-    }
-}
-
-/// Whether this is `DuckDuckGo`'s anomaly challenge rather than a result
-/// page served with status 200.
-fn is_challenge(html: &str) -> bool {
-    html.contains("id=\"challenge-form\"") || html.contains("anomaly.js")
-}
-
-/// The results of an HTML results page, advertisements skipped and one
-/// address kept once.
-fn parse_results(html: &str) -> Vec<SearchHit> {
-    let document = Document::from(html);
-    let mut seen = HashSet::new();
-    let mut hits = Vec::new();
-    for block in &document.select("div.result") {
-        if block.has_class("result--ad") {
-            continue;
-        }
-        let links = block.select("a.result__a");
-        let Some(link) = links.nodes().first().copied() else {
-            continue;
+        let deadline = Instant::now() + self.config.search_budget;
+        // The first engine leaves one request's time to the fallback.
+        let first_deadline = deadline
+            .checked_sub(self.config.search_timeout)
+            .unwrap_or_else(Instant::now);
+        let first = match self.duckduckgo(query, first_deadline).await {
+            Ok(hits) => {
+                return Ok(SearchReport {
+                    engine: SearchEngine::DuckDuckGo,
+                    hits,
+                    refused: None,
+                });
+            }
+            Err(error) => error.search_failure(),
         };
-        let Some(href) = link.attr("href") else {
-            continue;
-        };
-        let Some(url) = result_url(&href) else {
-            continue;
-        };
-        let title = one_line(&link.text());
-        if title.is_empty() || !seen.insert(url.clone()) {
-            continue;
-        }
-        let snippets = block.select(".result__snippet");
-        let snippet = snippets
-            .nodes()
-            .first()
-            .map(|node| one_line(&node.text()))
-            .unwrap_or_default();
-        hits.push(SearchHit {
-            title,
-            url,
-            snippet,
-        });
-        if hits.len() == MAX_RESULTS {
-            break;
+        match self.wikipedia(query, deadline).await {
+            Ok(hits) => Ok(SearchReport {
+                engine: SearchEngine::Wikipedia,
+                hits,
+                refused: Some(first),
+            }),
+            Err(error) => Err(Error::Unavailable {
+                first,
+                fallback: error.search_failure(),
+            }),
         }
     }
-    hits
-}
 
-/// The address a result link points at: `DuckDuckGo`'s `uddg` redirect
-/// decoded, a direct address kept, anything but `http(s)` dropped.
-fn result_url(href: &str) -> Option<String> {
-    let absolute = if href.starts_with("//") {
-        format!("https:{href}")
-    } else if href.starts_with('/') {
-        format!("https://duckduckgo.com{href}")
-    } else {
-        href.to_owned()
-    };
-    let url = Url::parse(&absolute).ok()?;
-    let target = if is_redirect(&url) {
-        let encoded = url
-            .query_pairs()
-            .find(|(name, _value)| name == "uddg")
-            .map(|(_name, value)| value.into_owned())?;
-        Url::parse(&encoded).ok()?
-    } else {
-        url
-    };
-    matches!(target.scheme(), "http" | "https").then(|| target.to_string())
-}
+    /// `DuckDuckGo`, tried a second time when the first try fails; the
+    /// second try's error is the one kept, the latest word of the engine.
+    async fn duckduckgo(&self, query: &str, deadline: Instant) -> Result<Vec<SearchHit>, Error> {
+        match self.duckduckgo_once(query, deadline).await {
+            Ok(hits) => Ok(hits),
+            Err(Error::OutOfTime) => Err(Error::OutOfTime),
+            Err(first) => match self.duckduckgo_once(query, deadline).await {
+                Err(Error::OutOfTime) => Err(first),
+                second => second,
+            },
+        }
+    }
 
-/// Whether `url` is one of `DuckDuckGo`'s `/l/` redirects.
-fn is_redirect(url: &Url) -> bool {
-    url.host_str()
-        .is_some_and(|host| host == "duckduckgo.com" || host.ends_with(".duckduckgo.com"))
-        && url.path().starts_with("/l/")
+    /// One request to `DuckDuckGo`, sent at its slot of the pace.
+    async fn duckduckgo_once(
+        &self,
+        query: &str,
+        deadline: Instant,
+    ) -> Result<Vec<SearchHit>, Error> {
+        let slot = self.pace.take_before(deadline).ok_or(Error::OutOfTime)?;
+        tokio::time::sleep_until(slot).await;
+        let timeout = self.request_timeout(deadline)?;
+        duckduckgo::search(
+            &self.client,
+            &self.config.search_endpoint,
+            query,
+            timeout,
+            self.config.max_page_bytes,
+        )
+        .await
+    }
+
+    /// One request to the fallback.
+    async fn wikipedia(&self, query: &str, deadline: Instant) -> Result<Vec<SearchHit>, Error> {
+        let timeout = self.request_timeout(deadline)?;
+        wikipedia::search(
+            &self.client,
+            &self.config.fallback_endpoint,
+            query,
+            timeout,
+            self.config.max_page_bytes,
+        )
+        .await
+    }
+
+    /// The timeout of a request sent now: one request's time, cut to what is
+    /// left before `deadline`.
+    fn request_timeout(&self, deadline: Instant) -> Result<Duration, Error> {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(Error::OutOfTime);
+        }
+        Ok(left.min(self.config.search_timeout))
+    }
 }

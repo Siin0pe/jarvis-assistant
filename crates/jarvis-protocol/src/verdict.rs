@@ -20,7 +20,10 @@ pub enum Decision {
     Ask,
 }
 
-/// Why a call needs confirmation.
+/// Why a call needs confirmation. A tool that has one asks by default
+/// (« Demander »), and the user may set it to « Toujours » or « Jamais »
+/// like any other (ADR-0084), except where a variant says it is asked each
+/// time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -29,42 +32,34 @@ pub enum PermissionReason {
     DeleteFile,
     /// A system command.
     SystemCommand,
-    /// Sending a mail (EF-20): asked in every
-    /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
-    /// rules allow, for this mail only. The card offers no « always »: a
-    /// mail leaves only on the user's « oui » to that mail.
+    /// Sending a mail (EF-20).
     SendMail,
     /// Inviting other people.
     Invite,
     /// A change to a Word, `PowerPoint` or Excel document (EF-18), or to the
-    /// text the user selected in any application (EF-22). Asked in the
-    /// default `sensitive` validation level, so a model never rewrites a
-    /// document or a selection without the user's « oui ».
+    /// text the user selected in any application (EF-22).
     EditDocument,
     /// A path in a protected folder (ADR-0028), or a change to a
-    /// folder that holds one (ADR-0054): asked in every
-    /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
-    /// rules allow, and for this access only. The card offers no « always »:
+    /// folder that holds one (ADR-0054): asked whatever the tool's
+    /// permission and the rules allow, and for this access only. The card
+    /// offers no « always »:
     /// lasting access is given by taking the folder off the list, in the
     /// settings.
     ProtectedFolder,
     /// A setting about privacy, data sent online, or listening and stopping
-    /// (ADR-0055), changed by the model with `settings.set`: asked
-    /// in every
-    /// [`ValidationMode`](crate::permission::ValidationMode), each time.
+    /// (ADR-0055), changed by the model with `settings.set`, or a plugin the
+    /// user left off, turned on with `plugins.enable` (ADR-0099): asked
+    /// each time, whatever the tool's permission.
     SensitiveSetting,
 }
 
 impl PermissionReason {
     /// Whether the call is asked each time and the user's « oui » holds for
-    /// it only: it is asked in every validation mode, whatever a rule
-    /// allows, the card offers no « always » and the gate adds no rule.
+    /// it only: it is asked whatever the tool's permission and the rules
+    /// allow, the card offers no « always » and the gate adds no rule.
     #[must_use]
     pub const fn this_time_only(self) -> bool {
-        matches!(
-            self,
-            Self::ProtectedFolder | Self::SensitiveSetting | Self::SendMail
-        )
+        matches!(self, Self::ProtectedFolder | Self::SensitiveSetting)
     }
 }
 
@@ -73,11 +68,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_protected_folder_a_sensitive_setting_or_a_mail_sent_counts_once() {
+    fn only_a_protected_folder_or_a_sensitive_setting_counts_once() {
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
-        assert!(PermissionReason::SendMail.this_time_only());
         for reason in [
+            PermissionReason::SendMail,
             PermissionReason::DeleteFile,
             PermissionReason::SystemCommand,
             PermissionReason::Invite,

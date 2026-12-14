@@ -7,7 +7,8 @@
 pub const CORE_PLUGIN: &str = "jarvis.core";
 
 /// The tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens
-/// a HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
+/// a HUD view, `listen.pause` pauses listening and `turn.stop` stops the
+/// answer when the user asks it in their own words, `load_skill` returns a skill's Markdown (spec §6.2),
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
 /// never the permissions, `memory.remember` keeps a lasting
 /// preference the user states, `plugins.list` lists the plugins, their
@@ -18,6 +19,10 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 pub enum CoreToolName {
     /// `ui.show`.
     UiShow,
+    /// `listen.pause`.
+    ListenPause,
+    /// `turn.stop`.
+    TurnStop,
     /// `load_skill`.
     LoadSkill,
     /// `settings.get`.
@@ -34,8 +39,10 @@ pub enum CoreToolName {
 
 impl CoreToolName {
     /// Every core tool, in the order the model is offered them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::UiShow,
+        Self::ListenPause,
+        Self::TurnStop,
         Self::LoadSkill,
         Self::SettingsGet,
         Self::SettingsSet,
@@ -49,6 +56,8 @@ impl CoreToolName {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UiShow => "ui.show",
+            Self::ListenPause => "listen.pause",
+            Self::TurnStop => "turn.stop",
             Self::LoadSkill => "load_skill",
             Self::SettingsGet => "settings.get",
             Self::SettingsSet => "settings.set",
@@ -66,8 +75,8 @@ impl CoreToolName {
 }
 
 /// The names of [`CoreToolName::ALL`].
-pub const CORE_TOOLS: [&str; 7] = {
-    let mut names = [""; 7];
+pub const CORE_TOOLS: [&str; 9] = {
+    let mut names = [""; 9];
     let mut index = 0;
     while index < names.len() {
         names[index] = CoreToolName::ALL[index].as_str();
@@ -97,6 +106,8 @@ mod tests {
             CORE_TOOLS,
             [
                 "ui.show",
+                "listen.pause",
+                "turn.stop",
                 "load_skill",
                 "settings.get",
                 "settings.set",

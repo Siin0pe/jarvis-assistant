@@ -50,12 +50,7 @@ async fn the_voice_reads_numbers_and_roman_numerals_in_words() {
         .await
         .unwrap();
     voice.end_turn(turn.clone()).await;
-    assert_eq!(
-        next(&mut events).await,
-        VoiceEvent::TtsStarted {
-            turn_id: turn.clone()
-        }
-    );
+    fakes::sounds(&mut events, &turn).await;
     assert_eq!(
         next(&mut events).await,
         VoiceEvent::TtsEnded { turn_id: turn }

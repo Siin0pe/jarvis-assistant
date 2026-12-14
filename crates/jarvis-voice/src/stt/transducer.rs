@@ -3,11 +3,13 @@
 //!
 //! Only this module calls sherpa-onnx; its children compute without it
 //! (docs/rules/code.md, « Split by dependency too »): `replay` keeps the audio to
-//! give again after an end of utterance, `text` cleans a hypothesis, and
-//! `fake` holds the tests' fakes.
+//! give again after an end of utterance, `text` cleans a hypothesis,
+//! `name_boost` writes « Jarvis » as hotwords, and `fake` holds the tests'
+//! fakes.
 
 #[cfg(test)]
 mod fake;
+mod name_boost;
 mod replay;
 mod text;
 
@@ -20,7 +22,9 @@ use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
 use self::replay::{Replay, Utterance};
 use self::text::clean_text;
-use super::model::{BLANK_PENALTY, STT_MODEL_ID, TransducerFiles, TransducerSettings};
+use super::model::{
+    BEAM_PATHS, BLANK_PENALTY, NAME_BOOST_SCORE, STT_MODEL_ID, TransducerFiles, TransducerSettings,
+};
 use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -384,110 +388,26 @@ fn recognizer_config(
     // `online-transducer-greedy-search-nemo-decoder.cc`, passed by
     // `online-recognizer-transducer-nemo-impl.h`, ADR-0080).
     config.blank_penalty = BLANK_PENALTY;
+    if settings.name_boost {
+        let tokens = std::fs::read_to_string(&files.tokens).map_err(|source| SttError::Io {
+            path: files.tokens.clone(),
+            source,
+        })?;
+        if let Some(hotwords) = name_boost::hotwords(&tokens) {
+            // sherpa-onnx 2.0.3 reads hotwords in its beam search only
+            // (`online-recognizer-transducer-nemo-impl.h`), which applies
+            // `blank_penalty` too. The pieces are given as the model's own,
+            // so the `cjkchar` unit never splits them, and no BPE model is
+            // needed (`EncodeHotwords`, `utils.cc`).
+            config.decoding_method = Some("modified_beam_search".to_owned());
+            config.max_active_paths = BEAM_PATHS;
+            config.model_config.modeling_unit = Some("cjkchar".to_owned());
+            config.hotwords_buf = Some(hotwords.into_bytes());
+            config.hotwords_score = NAME_BOOST_SCORE;
+        }
+    }
     Ok(config)
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::fake::CountingPriority;
-    use super::*;
-
-    fn settings() -> TransducerSettings {
-        TransducerSettings {
-            threads: 2,
-            end_silence: Duration::from_millis(800),
-            max_utterance: Duration::from_secs(20),
-            silence_without_text: Duration::from_millis(2_400),
-            lang: None,
-            replay_after_text: Duration::from_secs(1),
-            replay_without_text: Duration::from_millis(500),
-        }
-    }
-
-    #[test]
-    fn nemotron_is_given_the_blank_penalty_that_lets_it_write_the_name() {
-        let dir = tempfile::tempdir().unwrap();
-        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
-            std::fs::write(dir.path().join(name), b"").unwrap();
-        }
-        let files = TransducerFiles::in_dir(dir.path()).unwrap();
-        let config = recognizer_config(&files, &TransducerSettings::NEMOTRON).unwrap();
-        assert!(
-            (config.blank_penalty - 2.0).abs() < f32::EPSILON,
-            "{}",
-            config.blank_penalty
-        );
-        assert_eq!(config.model_config.num_threads, 2);
-    }
-
-    #[test]
-    fn settings_out_of_range_are_refused_before_the_model_is_read() {
-        let files = TransducerFiles {
-            encoder: "missing/encoder.onnx".into(),
-            decoder: "missing/decoder.onnx".into(),
-            joiner: "missing/joiner.onnx".into(),
-            tokens: "missing/tokens.txt".into(),
-        };
-        let cases = [
-            TransducerSettings {
-                threads: 0,
-                ..settings()
-            },
-            TransducerSettings {
-                end_silence: Duration::ZERO,
-                ..settings()
-            },
-            TransducerSettings {
-                max_utterance: Duration::from_millis(800),
-                ..settings()
-            },
-            TransducerSettings {
-                replay_without_text: Duration::from_millis(5_001),
-                ..settings()
-            },
-        ];
-        for case in cases {
-            let error = StreamingTransducer::open(&files, &case).unwrap_err();
-            assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
-        }
-        let error = StreamingTransducer::open(&files, &settings()).unwrap_err();
-        assert!(matches!(error, SttError::ModelNotFound { .. }), "{error}");
-    }
-
-    #[test]
-    fn load_raises_the_thread_once_the_files_are_found_before_the_model_loads() {
-        let models = tempfile::tempdir().unwrap();
-        let priority = CountingPriority::default();
-        let raised = || priority.raised();
-        let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
-        assert!(
-            matches!(&error, SttError::ModelNotFound { path } if *path == models.path().join(STT_MODEL_ID)),
-            "{error}"
-        );
-        // No model, no raise: the thread stays as it was.
-        assert_eq!(raised(), 0);
-        // Files that sherpa-onnx refuses: raised before it read them, so
-        // before ONNX Runtime would start its threads.
-        let dir = models.path().join(STT_MODEL_ID);
-        std::fs::create_dir(&dir).unwrap();
-        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
-            std::fs::write(dir.join(name), b"not a model").unwrap();
-        }
-        let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
-        assert!(matches!(error, SttError::Refused { .. }), "{error}");
-        assert_eq!(raised(), 1);
-    }
-
-    #[test]
-    fn a_file_that_is_not_a_model_is_refused_not_a_crash() {
-        let dir = tempfile::tempdir().unwrap();
-        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
-            std::fs::write(dir.path().join(name), b"not a model").unwrap();
-        }
-        let files = TransducerFiles::in_dir(dir.path()).unwrap();
-        let error = StreamingTransducer::open(&files, &settings()).unwrap_err();
-        assert!(matches!(error, SttError::Refused { .. }), "{error}");
-    }
-}
+mod tests;

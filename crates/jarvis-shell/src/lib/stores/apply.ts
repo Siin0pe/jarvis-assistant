@@ -8,7 +8,7 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { ToolCallId } from "../protocol/ToolCallId";
 import type { TurnId } from "../protocol/TurnId";
 import type { UserInput } from "../protocol/UserInput";
-import { addDelta, emptyAnswer } from "./answer";
+import { addDelta, emptyAnswer, free, reach } from "./answer";
 import { HISTORY_MS, POPUPS_KEPT, type HudState, type ToolStep, type TurnView } from "./state";
 
 /**
@@ -26,7 +26,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
   const event = envelope.event;
   switch (event.type) {
     case "turn.started":
-      state.turn = newTurn(envelope.turnId, event.input, at);
+      state.turn = newTurn(envelope.turnId, event.input, at, state.voiceOutput === true);
       return;
     case "listen.state":
       state.listen = { value: event.state, sinceMs: at };
@@ -38,6 +38,10 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.speechTurn = envelope.turnId;
       if (state.speaking.value !== event.speaking) {
         state.speaking = { value: event.speaking, sinceMs: at };
+      }
+      // The voice is done with the turn, or was stopped: the rest shows.
+      if (!event.speaking && state.turn !== null && envelope.turnId === state.turn.id) {
+        free(state.turn.answer, at);
       }
       return;
     case "voice.level":
@@ -73,6 +77,10 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "plugin.state":
       state.plugins[event.pluginId] = event.state;
       return;
+    case "connection.state":
+    case "connection.removed":
+      // The functions screen asks `connection.list` when it opens; the store keeps no connection.
+      return;
     case "profile.changed":
       state.profile = event.profile;
       return;
@@ -90,6 +98,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "voice.output":
       state.voiceOutput = event.enabled;
+      if (!event.enabled && state.turn !== null) free(state.turn.answer, at);
       return;
     case "ui.show":
       state.view = { value: event.view, sinceMs: at };
@@ -126,15 +135,28 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     }
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);
+      if (event.type === "turn.ended") freeAtEnd(state, envelope.turnId, at);
   }
 }
 
-function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
+/**
+ * A turn stopped or failed shows all it received. A turn done keeps
+ * waiting for the voice, which often starts a short answer after its end:
+ * `speech.state` off shows the rest, and the core sends `speech.sentence`
+ * with no end when the voice reads none of it.
+ */
+function freeAtEnd(state: HudState, turnId: TurnId | null, at: number): void {
+  const turn = state.turn;
+  if (turn === null || turnId !== turn.id) return;
+  if (turn.status !== "done") free(turn.answer, at);
+}
+
+function newTurn(id: TurnId | null, input: UserInput, at: number, voiced: boolean): TurnView {
   return {
     id,
     input,
     text: "",
-    answer: emptyAnswer(),
+    answer: emptyAnswer(voiced),
     status: "running",
     working: false,
     activity: "none",
@@ -160,6 +182,7 @@ type TurnEvent = Extract<
       | "turn.delta"
       | "turn.working"
       | "turn.first_word"
+      | "speech.sentence"
       | "tool.plan"
       | "tool.call"
       | "tool.progress"
@@ -185,6 +208,10 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "turn.first_word":
       turn.firstWordMs = event.afterMs;
+      return;
+    case "speech.sentence":
+      if (event.end === null) free(turn.answer, at);
+      else reach(turn.answer, event.end, at);
       return;
     case "tool.plan":
       turn.plan = event.plan;

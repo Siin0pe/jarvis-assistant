@@ -3,11 +3,16 @@
 //! composed, and runs an oral quiz with a score.
 //!
 //! `study.read_course` returns the text of a PDF, Word or `PowerPoint` file with
-//! its source pages or slides; `study.write_sheet` and `study.write_exercises`
-//! write the model's documents through the OOXML code of `jarvis-ooxml`, the
-//! crate the office plugin edits closed `.docx` files with. The exercises'
-//! correction is a second file, beside the exercises. The quiz tools keep the
-//! questions, the current one and the score in memory, under a quiz id.
+//! its source pages or slides. `study.write_sheet` and `study.write_exercises`
+//! take the structure the model filled (sections, key points, definitions,
+//! code examples, pitfalls, summary; exercises by level with their answers)
+//! and lay it out with the plugin's own template: an HTML page, the same
+//! design printed to A4 PDF pages with `lopdf`, a Word document through
+//! `jarvis-ooxml`, or Markdown; PDF unless the model asks for another format.
+//! The exercises' correction is a second file, beside the exercises, and a
+//! written document opens with the system's program. The quiz tools keep the
+//! questions, the current one and the score in memory, under a quiz id, and
+//! tell the model to answer in one short sentence.
 //!
 //! Every path comes from the permission gate, which declares and checks it in
 //! the manifest; the server validates it again.
@@ -19,17 +24,21 @@
 
 #![forbid(unsafe_code)]
 mod course;
+mod document;
 mod error;
 mod exercises;
+mod opening;
+mod output;
 mod quiz;
+mod render;
 mod server;
 mod sheet;
 
 pub use course::{Course, Kind, MAX_TEXT_BYTES, Page};
 pub use error::StudyError;
-pub use exercises::{CORRECTION_SUFFIX, MAX_EXERCISES_BYTES};
+pub use exercises::{CORRECTION_SUFFIX, MAX_EXERCISES, MAX_EXERCISES_BYTES};
 pub use quiz::{MAX_QUESTIONS, MAX_QUIZZES};
 pub use server::{
     QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START, READ_COURSE, StudyServer, WRITE_EXERCISES, WRITE_SHEET,
 };
-pub use sheet::{MAX_SHEET_BYTES, MAX_TITLE_CHARS};
+pub use sheet::{MAX_LIST_ITEMS, MAX_SECTIONS, MAX_SHEET_BYTES, MAX_TITLE_CHARS};
