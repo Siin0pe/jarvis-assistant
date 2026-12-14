@@ -1,8 +1,6 @@
 //! One turn of the agent loop (spec §6.2): ask the model, run the tool calls
 //! it asks for, give it the results, until it answers.
 
-use std::time::Duration;
-
 use jarvis_protocol::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
     Thinking, TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
@@ -27,6 +25,7 @@ mod said;
 mod tools;
 
 use deferred::Deferred;
+pub(crate) use execute::TOOL_TIMEOUT;
 use execute::execute;
 
 pub(crate) use parts::Parts;
@@ -35,9 +34,6 @@ use tools::{fit_tools, offered_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
-
-/// Longest wait for one tool call (spec §6.2).
-pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Why a turn stopped before its answer.
 enum Stop {
@@ -417,7 +413,9 @@ async fn run_plan(
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel).await?;
+                let result = execute(parts, deferred, turn_id, allowed, cancel)
+                    .await
+                    .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();
                 quiet = match (quiet, quiet_tool::quiet(allowed)) {
                     (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
