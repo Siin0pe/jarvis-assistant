@@ -6,7 +6,8 @@ use jarvis_protocol::{EngineEvent, RequestedAction, ToolCall, ToolCallId, Turn};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::{Parts, Stop, race, run_plan};
+use super::deferred::Deferred;
+use super::{Parts, Stop, Within, race, run_plan};
 
 /// Runs `action` as the turn's only step. A tool that is not one of the
 /// plugin's own, or whose plugin does not run, fails the turn and runs
@@ -43,9 +44,14 @@ pub(super) async fn run(
     let mut untrusted_sources = Vec::new();
     // Only the plugin's own tool runs, never one of the core's that end a
     // turn (`listen.pause`, `turn.stop`): the turn ends with its result.
+    // A window's action names its tool: nothing is deferred, nothing loads.
+    let deferred = Deferred::default();
     run_plan(
         parts,
-        turn,
+        Within {
+            turn,
+            deferred: &deferred,
+        },
         vec![(String::new(), call)],
         cancel,
         events,
