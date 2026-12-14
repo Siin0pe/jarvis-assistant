@@ -1,20 +1,38 @@
-//! The exercises writer through the MCP server: two Word documents, the
-//! exercises and their separate correction.
+//! The exercises writer through the MCP server: two documents of the same
+//! template, the exercises and their separate correction.
 
 #[path = "support/session.rs"]
 mod session;
 
 use jarvis_protocol::ToolOutcome;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use session::{run, start, text};
+
+fn exercises() -> Value {
+    json!([
+        {
+            "level": "medium",
+            "statement": "Write a function that swaps two integers.",
+            "codeLanguage": "c",
+            "answer": "Pass the addresses of both integers.",
+            "answerCode": "void swap(int *a, int *b);",
+            "pages": "page 4"
+        },
+        {
+            "level": "easy",
+            "statement": "What does the star declare?",
+            "answer": "A pointer."
+        }
+    ])
+}
 
 #[tokio::test]
 async fn the_exercises_and_their_correction_are_written_as_two_documents() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir
         .path()
-        .join("exercices.docx")
+        .join("exercices.pdf")
         .to_string_lossy()
         .into_owned();
     let session = start().await;
@@ -23,9 +41,10 @@ async fn the_exercises_and_their_correction_are_written_as_two_documents() {
         "study.write_exercises",
         json!({
             "path": path,
-            "title": "Chapitre 3",
-            "exercises": "# Questions\n- Que vaut 2 + 2 ?\n- Citez la loi de Newton.\n\nSources : page 1.",
-            "answers": "# Réponses\n- 4\n- La loi de l'action et de la réaction.\n\nSources : page 1."
+            "open": false,
+            "language": "en",
+            "title": "Pointers",
+            "exercises": exercises()
         }),
     )
     .await;
@@ -34,25 +53,52 @@ async fn the_exercises_and_their_correction_are_written_as_two_documents() {
         text(&result).contains("and their correction to"),
         "{result:?}"
     );
-    assert_eq!(
-        jarvis_ooxml::docx::read(&path).expect("the exercises read"),
-        "Chapitre 3\nQuestions\n• Que vaut 2 + 2 ?\n• Citez la loi de Newton.\nSources : page 1."
-    );
-    let correction = dir.path().join("exercices-corrige.docx");
-    assert_eq!(
-        jarvis_ooxml::docx::read(correction.to_str().expect("the correction's path is UTF-8"))
-            .expect("the correction reads"),
-        "Corrigé — Chapitre 3\nRéponses\n• 4\n• La loi de l'action et de la réaction.\nSources : page 1."
-    );
+    let correction = dir
+        .path()
+        .join("exercices-corrige.pdf")
+        .to_string_lossy()
+        .into_owned();
+    let read = run(
+        session.as_ref(),
+        "study.read_course",
+        json!({ "path": path }),
+    )
+    .await;
+    let body = text(&read);
+    for expected in [
+        "Easy",
+        "Exercise 1",
+        "What does the star declare?",
+        "Intermediate",
+        "Exercise 2",
+    ] {
+        assert!(body.contains(expected), "{expected:?} in {body}");
+    }
+    assert!(!body.contains("Pass the addresses"), "{body}");
+    let read = run(
+        session.as_ref(),
+        "study.read_course",
+        json!({ "path": correction }),
+    )
+    .await;
+    let body = text(&read);
+    for expected in [
+        "Answers",
+        "A pointer.",
+        "Pass the addresses of both integers.",
+        "swap(",
+    ] {
+        assert!(body.contains(expected), "{expected:?} in {body}");
+    }
     session.stop().await;
 }
 
 #[tokio::test]
-async fn an_empty_correction_writes_neither_document() {
+async fn an_exercise_without_an_answer_writes_neither_document() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir
         .path()
-        .join("exercices.docx")
+        .join("exercices.pdf")
         .to_string_lossy()
         .into_owned();
     let session = start().await;
@@ -61,24 +107,21 @@ async fn an_empty_correction_writes_neither_document() {
         "study.write_exercises",
         json!({
             "path": path,
+            "open": false,
             "title": "Chapitre 3",
-            "exercises": "- Une question",
-            "answers": "  \n"
+            "exercises": [{ "level": "easy", "statement": "Une question", "answer": "  " }]
         }),
     )
     .await;
     assert_eq!(result.outcome, ToolOutcome::Failed, "{result:?}");
-    assert!(
-        text(&result).contains("the correction is empty"),
-        "{result:?}"
-    );
+    assert!(text(&result).contains("has no answer"), "{result:?}");
     assert!(!std::path::Path::new(&path).exists());
-    assert!(!dir.path().join("exercices-corrige.docx").exists());
+    assert!(!dir.path().join("exercices-corrige.pdf").exists());
     session.stop().await;
 }
 
 #[tokio::test]
-async fn a_path_that_is_not_a_docx_is_refused() {
+async fn a_path_that_does_not_suit_the_format_is_refused() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir
         .path()
@@ -91,13 +134,17 @@ async fn a_path_that_is_not_a_docx_is_refused() {
         "study.write_exercises",
         json!({
             "path": path,
+            "format": "docx",
+            "open": false,
             "title": "Chapitre 3",
-            "exercises": "- Une question",
-            "answers": "- Une réponse"
+            "exercises": exercises()
         }),
     )
     .await;
     assert_eq!(result.outcome, ToolOutcome::Failed, "{result:?}");
-    assert!(text(&result).contains("not a .docx file"), "{result:?}");
+    assert!(
+        text(&result).contains("does not end in .docx"),
+        "{result:?}"
+    );
     session.stop().await;
 }

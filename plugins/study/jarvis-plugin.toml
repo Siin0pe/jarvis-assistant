@@ -1,7 +1,8 @@
 # Jarvis's study plugin (JAR-33, JAR-34, EF-23, EF-24, spec §6.4.5): reads
-# course PDF, Word and PowerPoint files page by page, writes the revision
-# sheet and the exercises with their separate correction the model composed,
-# and runs an oral quiz. It reads the course files it is given and writes new
+# course PDF, Word and PowerPoint files page by page, lays out the revision
+# sheet and the exercises with their separate correction from the structure
+# the model fills (PDF by default, Word, HTML or Markdown), opens the file
+# written, and runs an oral quiz. It reads the course files it is given and writes new
 # files, asked on a card; `paths` declares every path argument, so the
 # permission gate canonicalizes it and applies the protected folders. The
 # quiz keeps its questions and score in memory only and writes nothing: none

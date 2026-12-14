@@ -39,7 +39,12 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     assert_eq!(started.outcome, ToolOutcome::Done, "{started:?}");
     let body = text(&started);
     assert!(body.contains("2 questions"), "{body}");
-    assert!(body.contains("Question 1 of 2: En quelle année"), "{body}");
+    assert!(
+        body.contains(
+            "Ask question 1 alone, in one short sentence, and nothing else: En quelle année"
+        ),
+        "{body}"
+    );
     assert!(
         !body.contains("1789"),
         "the spoken question does not give the answer: {body}"
@@ -54,12 +59,13 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     assert_eq!(wrong.outcome, ToolOutcome::Done, "{wrong:?}");
     let body = text(&wrong);
     assert!(
-        body.contains("Not correct; the answer was \"1789\""),
+        body.contains("« Pas tout à fait : 1789, La Révolution française commence en 1789. »"),
         "{body}"
     );
-    assert!(body.contains("La Révolution française"), "{body}");
-    assert!(body.contains("Score: 0 of 1."), "{body}");
-    assert!(body.contains("Question 2 of 2: Qui a écrit"), "{body}");
+    assert!(
+        body.contains("question 2 of 2 alone, in one short sentence: Qui a écrit"),
+        "{body}"
+    );
 
     let right = run(
         session.as_ref(),
@@ -69,9 +75,8 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     .await;
     assert_eq!(right.outcome, ToolOutcome::Done, "{right:?}");
     let body = text(&right);
-    assert!(body.contains("Correct."), "{body}");
-    assert!(body.contains("Score: 1 of 2."), "{body}");
-    assert!(body.contains("finished: 1 of 2 correct"), "{body}");
+    assert!(body.contains("« Juste. »"), "{body}");
+    assert!(body.contains("The quiz is over: 1 of 2 right."), "{body}");
 
     let score = run(
         session.as_ref(),

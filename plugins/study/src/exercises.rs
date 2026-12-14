@@ -1,74 +1,265 @@
-//! The exercises and their separate correction, written as two Word
-//! documents from the blocks the model composed.
+//! The exercises and their separate correction: the structure the model
+//! fills, laid out as two documents of the same template, the correction
+//! written beside the exercises.
 
 use std::path::Path;
 
-use jarvis_ooxml::docx;
+use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
+use crate::document::{CodeExample, Document, Format, Language, Part};
 use crate::error::StudyError;
-use crate::sheet;
+use crate::output;
+use crate::sheet::{self, Budget, ExampleArgs, check_count, checked_title, paragraphs};
 
-/// The most each of the two documents may hold: 32 KiB of UTF-8, proposed,
-/// the revision sheet's limit. The core bounds the model's
-/// whole answer by the profile's context.
+/// The most text each of the two documents may hold: 32 KiB, proposed, the
+/// revision sheet's limit.
 pub const MAX_EXERCISES_BYTES: usize = 32 * 1024;
 
-/// The suffix the correction's file name takes: `exercices.docx` becomes
-/// `exercices-corrige.docx`, in the same folder.
+/// The most exercises one call writes: 20, proposed, a session's worth.
+pub const MAX_EXERCISES: usize = 20;
+
+/// The suffix the correction's file name takes: `exercices.pdf` becomes
+/// `exercices-corrige.pdf`, in the same folder and format.
 pub const CORRECTION_SUFFIX: &str = "-corrige";
 
+/// The arguments of `study.write_exercises`, from the model.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ExercisesArgs {
+    /// The exercises' file; the correction goes beside it.
+    pub(crate) path: String,
+    /// The format of both files, PDF when the model gives none.
+    #[serde(default)]
+    pub(crate) format: Format,
+    /// Whether the exercises open once written.
+    #[serde(default = "sheet::opens")]
+    pub(crate) open: bool,
+    /// The language of the labels the plugin adds.
+    #[serde(default)]
+    pub(crate) language: Language,
+    /// The exercises' title.
+    pub(crate) title: String,
+    /// The course they come from.
+    #[serde(default)]
+    pub(crate) course: Option<String>,
+    /// The exercises, in any order: they are grouped by level.
+    pub(crate) exercises: Vec<ExerciseArgs>,
+}
+
+/// One exercise, from the model.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ExerciseArgs {
+    /// How hard it is.
+    level: Level,
+    /// What to do, from the course.
+    statement: String,
+    /// Code the statement gives.
+    #[serde(default)]
+    code: Option<String>,
+    /// The language of both codes.
+    #[serde(default)]
+    code_language: Option<String>,
+    /// The worked answer.
+    answer: String,
+    /// The answer's code.
+    #[serde(default)]
+    answer_code: Option<String>,
+    /// The course's pages it comes from.
+    #[serde(default)]
+    pages: Option<String>,
+}
+
+/// How hard an exercise is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Level {
+    /// A direct question on the course.
+    Easy,
+    /// A question that combines two notions.
+    Medium,
+    /// A problem to solve.
+    Hard,
+}
+
+impl Level {
+    /// The levels, the easiest first.
+    const ALL: [Self; 3] = [Self::Easy, Self::Medium, Self::Hard];
+
+    /// The level's place in the labels.
+    const fn index(self) -> usize {
+        match self {
+            Self::Easy => 0,
+            Self::Medium => 1,
+            Self::Hard => 2,
+        }
+    }
+}
+
+impl ExercisesArgs {
+    /// The exercises and their correction as two documents.
+    ///
+    /// # Errors
+    ///
+    /// [`StudyError::Invalid`] when the title is empty or too long, when
+    /// there is no exercise or more than [`MAX_EXERCISES`], when a statement
+    /// or an answer is empty, or when a document is past
+    /// [`MAX_EXERCISES_BYTES`].
+    pub(crate) fn documents(&self) -> Result<(Document, Document), StudyError> {
+        let labels = self.language.labels();
+        let title = checked_title(&self.title, "exercises")?;
+        if self.exercises.is_empty() {
+            return Err(StudyError::Invalid(
+                "no exercise: give at least one, with its level, statement and answer".to_owned(),
+            ));
+        }
+        check_count(self.exercises.len(), MAX_EXERCISES, "exercises")?;
+        let mut questions = Budget::new("exercises", MAX_EXERCISES_BYTES);
+        let mut answers = Budget::new("correction", MAX_EXERCISES_BYTES);
+        let course = questions.optional(self.course.as_deref())?;
+        let mut exercise_parts = Vec::new();
+        let mut answer_parts = Vec::new();
+        let mut number = 0;
+        for level in Level::ALL {
+            let mut first = true;
+            for exercise in self
+                .exercises
+                .iter()
+                .filter(|exercise| exercise.level == level)
+            {
+                number += 1;
+                if first {
+                    exercise_parts.push(Part::Heading(labels.levels[level.index()].to_owned()));
+                    first = false;
+                }
+                let name = format!("{} {number}", labels.exercise);
+                exercise.statement_parts(
+                    &name,
+                    &mut questions,
+                    labels.source,
+                    &mut exercise_parts,
+                )?;
+                exercise.answer_parts(&name, &mut answers, &mut answer_parts)?;
+            }
+        }
+        let exercises = Document {
+            kind: labels.exercises.to_owned(),
+            title: title.clone(),
+            course: course.clone(),
+            language: self.language,
+            parts: exercise_parts,
+        };
+        let correction = Document {
+            kind: labels.correction.to_owned(),
+            title,
+            course,
+            language: self.language,
+            parts: answer_parts,
+        };
+        Ok((exercises, correction))
+    }
+}
+
+impl ExerciseArgs {
+    /// Appends the exercise's heading, statement, code and source.
+    fn statement_parts(
+        &self,
+        name: &str,
+        budget: &mut Budget,
+        source_label: &str,
+        parts: &mut Vec<Part>,
+    ) -> Result<(), StudyError> {
+        let statement = budget
+            .optional(Some(self.statement.as_str()))?
+            .ok_or_else(|| StudyError::Invalid(format!("{name} has no statement")))?;
+        parts.push(Part::Subheading(name.to_owned()));
+        parts.extend(paragraphs(&statement));
+        if let Some(code) = self.code_example(budget, self.code.as_deref())? {
+            parts.push(Part::Code(code));
+        }
+        if let Some(pages) = budget.optional(self.pages.as_deref())? {
+            parts.push(Part::Source(format!("{source_label}{pages}")));
+        }
+        Ok(())
+    }
+
+    /// Appends the exercise's heading, answer and answer code.
+    fn answer_parts(
+        &self,
+        name: &str,
+        budget: &mut Budget,
+        parts: &mut Vec<Part>,
+    ) -> Result<(), StudyError> {
+        let answer = budget.optional(Some(self.answer.as_str()))?;
+        let code = self.code_example(budget, self.answer_code.as_deref())?;
+        if answer.is_none() && code.is_none() {
+            return Err(StudyError::Invalid(format!("{name} has no answer")));
+        }
+        parts.push(Part::Subheading(name.to_owned()));
+        if let Some(answer) = answer {
+            parts.extend(paragraphs(&answer));
+        }
+        if let Some(code) = code {
+            parts.push(Part::Code(code));
+        }
+        Ok(())
+    }
+
+    /// `code` as an example in the exercise's language.
+    fn code_example(
+        &self,
+        budget: &mut Budget,
+        code: Option<&str>,
+    ) -> Result<Option<CodeExample>, StudyError> {
+        let Some(code) = code else {
+            return Ok(None);
+        };
+        budget.example(&ExampleArgs {
+            code: code.to_owned(),
+            code_language: self.code_language.clone(),
+            caption: None,
+        })
+    }
+}
+
 /// Writes the exercises at `path` and their correction beside it, named
-/// `<stem>-corrige.docx`.
+/// `<stem>-corrige.<extension>`, both in `format`.
 ///
-/// The exercise document takes `title`; the correction's title is
-/// `Corrigé — {title}`. Both contents use the sheet's line syntax: `# Heading`,
-/// `## Subheading`, `- Bullet` or a paragraph.
-///
-/// Both contents are checked before either file is written. The pair is not
+/// Both documents are checked before either file is written. The pair is not
 /// atomic: a failure on the correction leaves the exercises file written, and
 /// [`StudyError::Partial`] says so. A cancel before the first write writes
 /// nothing; once the first file is written the call finishes both.
 ///
 /// # Errors
 ///
-/// [`StudyError::Invalid`] when the title or a content is empty or past its
-/// limit, [`StudyError::Path`] when the folder cannot be resolved,
-/// [`StudyError::Cancelled`] when the call is cancelled before the first file
-/// is written, [`StudyError::Partial`] when the exercises are written but the
-/// correction is not, and the errors of [`jarvis_ooxml::docx::write`] when the
-/// exercises cannot be written.
+/// The errors of [`ExercisesArgs::documents`], [`StudyError::Invalid`] when
+/// the path does not suit the format, [`StudyError::Cancelled`] when the call
+/// is cancelled before the first file is written, [`StudyError::Partial`]
+/// when the exercises are written but the correction is not, and the errors
+/// of [`output::write`] when the exercises cannot be written.
 pub(crate) fn write(
-    path: &str,
-    title: &str,
-    exercises: &str,
-    correction: &str,
+    args: &ExercisesArgs,
     cancel: &CancellationToken,
 ) -> Result<String, StudyError> {
-    let title = title.trim();
-    sheet::check_title(title, "exercises")?;
-    sheet::check_content(exercises, "exercises", MAX_EXERCISES_BYTES)?;
-    sheet::check_content(correction, "correction", MAX_EXERCISES_BYTES)?;
-    let correction_path = correction_path(path)?;
+    let (exercises, correction) = args.documents()?;
+    args.format.check_path(&args.path)?;
+    let correction_path = correction_path(&args.path)?;
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
-    docx::write(path, &sheet::blocks(title, exercises))?;
-    let correction_title = format!("Corrigé — {title}");
-    match docx::write(
-        &correction_path,
-        &sheet::blocks(&correction_title, correction),
-    ) {
+    output::write(&args.path, args.format, &exercises)?;
+    match output::write(&correction_path, args.format, &correction) {
         Ok(()) => Ok(correction_path),
         Err(error) => Err(StudyError::Partial {
-            exercises: path.to_owned(),
-            source: Box::new(error.into()),
+            exercises: args.path.clone(),
+            source: Box::new(error),
         }),
     }
 }
 
 /// The correction's path: the exercises file's folder and stem, then
-/// [`CORRECTION_SUFFIX`], then `.docx`.
+/// [`CORRECTION_SUFFIX`], then the same extension.
 fn correction_path(path: &str) -> Result<String, StudyError> {
     let candidate = Path::new(path);
     if !candidate.is_absolute() {
@@ -76,10 +267,10 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
             "{path:?} is not an absolute path"
         )));
     }
-    let extension = candidate.extension().and_then(std::ffi::OsStr::to_str);
-    if !extension.is_some_and(|extension| extension.eq_ignore_ascii_case("docx")) {
-        return Err(StudyError::Invalid(format!("{path:?} is not a .docx file")));
-    }
+    let extension = candidate
+        .extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(|| StudyError::Invalid(format!("{path:?} has no extension")))?;
     let stem = candidate
         .file_stem()
         .and_then(std::ffi::OsStr::to_str)
@@ -87,7 +278,10 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
     let folder = candidate
         .parent()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} has no folder")))?;
-    let correction = folder.join(format!("{stem}{CORRECTION_SUFFIX}.docx"));
+    let correction = folder.join(format!(
+        "{stem}{CORRECTION_SUFFIX}.{}",
+        extension.to_ascii_lowercase()
+    ));
     correction
         .into_os_string()
         .into_string()
@@ -98,66 +292,123 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn path_in(dir: &std::path::Path, name: &str) -> String {
         dir.join(name).to_string_lossy().into_owned()
     }
 
+    fn args(path: &str, exercises: &serde_json::Value) -> ExercisesArgs {
+        serde_json::from_value(json!({
+            "path": path,
+            "format": "md",
+            "open": false,
+            "title": "Pointeurs",
+            "exercises": exercises
+        }))
+        .expect("the arguments parse")
+    }
+
+    fn two_exercises() -> serde_json::Value {
+        json!([
+            {
+                "level": "hard",
+                "statement": "Écris une fonction qui échange deux entiers.",
+                "answer": "On passe leurs adresses.",
+                "answerCode": "void swap(int *a, int *b);",
+                "codeLanguage": "c",
+                "pages": "page 4"
+            },
+            {
+                "level": "easy",
+                "statement": "Que vaut `*p` ?",
+                "code": "int x = 3;\nint *p = &x;",
+                "codeLanguage": "c",
+                "answer": "3."
+            }
+        ])
+    }
+
     #[test]
-    fn the_correction_is_written_beside_the_exercises() {
+    fn the_exercises_are_grouped_by_level_and_the_correction_follows_them() {
         let dir = tempfile::tempdir().expect("a folder");
-        let path = path_in(dir.path(), "exercices.docx");
-        let correction = write(
-            &path,
-            "Chapitre 3",
-            "# Questions\n- Que vaut 2 + 2 ?\n\nSources : page 1.",
-            "# Réponses\n- 4\n\nSources : page 1.",
-            &CancellationToken::new(),
-        )
-        .expect("the pair is written");
-        assert_eq!(correction, path_in(dir.path(), "exercices-corrige.docx"));
+        let path = path_in(dir.path(), "exercices.md");
+        let (exercises, correction) = args(&path, &two_exercises())
+            .documents()
+            .expect("the exercises are valid");
+        assert_eq!(exercises.kind, "Exercices");
         assert_eq!(
-            docx::read(&path).expect("the exercises read"),
-            "Chapitre 3\nQuestions\n• Que vaut 2 + 2 ?\nSources : page 1."
+            exercises.parts[..3],
+            [
+                Part::Heading("Facile".to_owned()),
+                Part::Subheading("Exercice 1".to_owned()),
+                Part::Text("Que vaut `*p` ?".to_owned()),
+            ]
         );
+        assert!(
+            exercises
+                .parts
+                .contains(&Part::Heading("Difficile".to_owned()))
+        );
+        assert!(
+            exercises
+                .parts
+                .contains(&Part::Source("Source : page 4".to_owned()))
+        );
+        assert!(!exercises.parts.contains(&Part::Text("3.".to_owned())));
+        assert_eq!(correction.kind, "Corrigé");
         assert_eq!(
-            docx::read(&correction).expect("the correction reads"),
-            "Corrigé — Chapitre 3\nRéponses\n• 4\nSources : page 1."
+            correction.parts,
+            [
+                Part::Subheading("Exercice 1".to_owned()),
+                Part::Text("3.".to_owned()),
+                Part::Subheading("Exercice 2".to_owned()),
+                Part::Text("On passe leurs adresses.".to_owned()),
+                Part::Code(CodeExample {
+                    language: Some("c".to_owned()),
+                    code: "void swap(int *a, int *b);".to_owned(),
+                    caption: None,
+                }),
+            ]
         );
     }
 
     #[test]
-    fn an_empty_correction_writes_nothing() {
+    fn the_correction_is_written_beside_the_exercises() {
         let dir = tempfile::tempdir().expect("a folder");
-        let path = path_in(dir.path(), "exercices.docx");
-        let error = write(
-            &path,
-            "Chapitre 3",
-            "- Une question",
-            "  \n",
-            &CancellationToken::new(),
-        )
-        .expect_err("an empty correction is refused");
+        let path = path_in(dir.path(), "exercices.md");
+        let correction = write(&args(&path, &two_exercises()), &CancellationToken::new())
+            .expect("the pair is written");
+        assert_eq!(correction, path_in(dir.path(), "exercices-corrige.md"));
+        let written = std::fs::read_to_string(&path).expect("the exercises read");
+        assert!(written.contains("## Facile"), "{written}");
+        assert!(!written.contains("On passe leurs adresses."), "{written}");
+        let answers = std::fs::read_to_string(&correction).expect("the correction reads");
+        assert!(answers.contains("On passe leurs adresses."), "{answers}");
+    }
+
+    #[test]
+    fn an_exercise_without_an_answer_writes_nothing() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let path = path_in(dir.path(), "exercices.md");
+        let exercises = json!([{ "level": "easy", "statement": "Une question", "answer": "  " }]);
+        let error = write(&args(&path, &exercises), &CancellationToken::new())
+            .expect_err("an exercise without an answer is refused");
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         assert!(!std::path::Path::new(&path).exists());
-        assert!(!dir.path().join("exercices-corrige.docx").exists());
+        assert!(!dir.path().join("exercices-corrige.md").exists());
     }
 
     #[test]
     fn a_cancelled_call_writes_nothing() {
         let dir = tempfile::tempdir().expect("a folder");
-        let path = path_in(dir.path(), "exercices.docx");
+        let path = path_in(dir.path(), "exercices.md");
         let cancel = CancellationToken::new();
         cancel.cancel();
-        let error = write(
-            &path,
-            "Chapitre 3",
-            "- Une question",
-            "- Une réponse",
-            &cancel,
-        )
-        .expect_err("the write is cancelled");
+        let error =
+            write(&args(&path, &two_exercises()), &cancel).expect_err("the write is cancelled");
         assert!(matches!(error, StudyError::Cancelled), "{error:?}");
         assert!(!std::path::Path::new(&path).exists());
     }
@@ -165,40 +416,28 @@ mod tests {
     #[test]
     fn a_failed_correction_says_the_exercises_were_written() {
         let dir = tempfile::tempdir().expect("a folder");
-        let path = path_in(dir.path(), "exercices.docx");
+        let path = path_in(dir.path(), "exercices.md");
         // A folder where the correction's file must go: the second write
         // fails after the first one succeeded.
-        std::fs::create_dir(dir.path().join("exercices-corrige.docx")).expect("a folder");
-        let error = write(
-            &path,
-            "Chapitre 3",
-            "- Une question",
-            "- Une réponse",
-            &CancellationToken::new(),
-        )
-        .expect_err("the correction cannot be written");
+        std::fs::create_dir(dir.path().join("exercices-corrige.md")).expect("a folder");
+        let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
+            .expect_err("the correction cannot be written");
         assert!(matches!(error, StudyError::Partial { .. }), "{error:?}");
         assert!(std::path::Path::new(&path).exists());
     }
 
     #[test]
-    fn the_correction_keeps_the_stem_and_the_folder() {
+    fn the_correction_keeps_the_stem_the_folder_and_the_extension() {
         let dir = tempfile::tempdir().expect("a folder");
-        let path = path_in(dir.path(), "Cours.DOCX");
         assert_eq!(
-            correction_path(&path).expect("a correction path"),
-            path_in(dir.path(), "Cours-corrige.docx")
+            correction_path(&path_in(dir.path(), "Cours.PDF")).expect("a correction path"),
+            path_in(dir.path(), "Cours-corrige.pdf")
         );
-        let path = path_in(dir.path(), "a.b.docx");
         assert_eq!(
-            correction_path(&path).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "a.b.docx")).expect("a correction path"),
             path_in(dir.path(), "a.b-corrige.docx")
         );
-    }
-
-    #[test]
-    fn a_path_that_is_not_an_absolute_docx_is_refused() {
-        for path in ["exercices.docx", "/tmp/exercices.txt"] {
+        for path in ["exercices.pdf", "/tmp/exercices"] {
             let error = correction_path(path).expect_err("the path is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         }

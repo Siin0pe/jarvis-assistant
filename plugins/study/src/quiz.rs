@@ -74,9 +74,9 @@ impl QuizStore {
             missed: Vec::new(),
         });
         Ok(format!(
-            "Quiz {id:?} started with {total} question{}. Question 1 of {total}: {first} \
-             Ask it, then call study.quiz_answer with each of the user's answers before \
-             saying whether it is right.",
+            "Quiz {id:?} started, {total} question{}. Ask question 1 alone, in one short \
+             sentence, and nothing else: {first} Then call study.quiz_answer with the user's \
+             answer before you judge it aloud.",
             plural(total)
         ))
     }
@@ -103,29 +103,36 @@ impl QuizStore {
             quiz.missed.push(quiz.next);
         }
         quiz.next += 1;
-        let answered = quiz.next;
         let total = quiz.questions.len();
         let score = quiz.correct;
         let mut text = if was_correct {
-            "Correct.".to_owned()
+            "Right. Say only that it is right, in two words of the user's language (« Juste. »)."
+                .to_owned()
         } else {
-            format!("Not correct; the answer was {:?}.", question.answer)
+            let mut correction = question.answer.clone();
+            if let Some(explanation) = &question.explanation {
+                write!(correction, ", {explanation}").ok();
+            }
+            format!(
+                "Wrong. Say only, in one sentence of the user's language, that it is not quite \
+                 right and the answer (« Pas tout à fait : {correction} »)."
+            )
         };
-        if let Some(explanation) = &question.explanation {
-            text.push(' ');
-            text.push_str(explanation);
-        }
-        write!(text, " Score: {score} of {answered}.").ok();
         if let Some(next) = quiz.questions.get(quiz.next) {
             write!(
                 text,
-                " Question {} of {total}: {}",
+                " Then ask question {} of {total} alone, in one short sentence: {}",
                 quiz.next + 1,
                 next.question
             )
             .ok();
         } else {
-            write!(text, " The quiz is finished: {score} of {total} correct.").ok();
+            write!(
+                text,
+                " The quiz is over: {score} of {total} right. Then say the score in one \
+                 sentence (« {score} sur {total}. »), and nothing else."
+            )
+            .ok();
         }
         self.touch(index);
         Ok(text)
@@ -220,18 +227,52 @@ mod tests {
             .start("chapter-3", vec![question(1), question(2)])
             .expect("the quiz starts");
         assert!(
-            started.contains("Question 1 of 2: Question 1?"),
+            started.contains(
+                "Ask question 1 alone, in one short sentence, and nothing else: Question 1?"
+            ),
             "{started}"
         );
         assert!(!started.contains("Answer 1"), "{started}");
         let wrong = store.answer("chapter-3", false).expect("the answer counts");
-        assert!(wrong.contains("the answer was \"Answer 1\""), "{wrong}");
-        assert!(wrong.contains("Score: 0 of 1."), "{wrong}");
-        assert!(wrong.contains("Question 2 of 2: Question 2?"), "{wrong}");
+        assert!(wrong.contains("« Pas tout à fait : Answer 1 »"), "{wrong}");
+        assert!(
+            !wrong.contains("of 1 right"),
+            "the score waits for the end: {wrong}"
+        );
+        assert!(
+            wrong.contains("question 2 of 2 alone, in one short sentence: Question 2?"),
+            "{wrong}"
+        );
         let right = store.answer("chapter-3", true).expect("the answer counts");
-        assert!(right.contains("Correct."), "{right}");
-        assert!(right.contains("Score: 1 of 2."), "{right}");
-        assert!(right.contains("finished: 1 of 2 correct"), "{right}");
+        assert!(right.contains("« Juste. »"), "{right}");
+        assert!(right.contains("The quiz is over: 1 of 2 right."), "{right}");
+        assert!(right.contains("« 1 sur 2. »"), "{right}");
+    }
+
+    #[test]
+    fn a_wrong_answer_s_correction_holds_its_explanation_in_one_sentence() {
+        let mut store = QuizStore::default();
+        let mut explained = question(1);
+        explained.explanation = Some("le début de la Révolution".to_owned());
+        store
+            .start("chapter-3", vec![explained, question(2)])
+            .expect("the quiz starts");
+        let wrong = store.answer("chapter-3", false).expect("the answer counts");
+        assert!(
+            wrong.contains("« Pas tout à fait : Answer 1, le début de la Révolution »"),
+            "{wrong}"
+        );
+    }
+
+    #[test]
+    fn a_question_too_long_to_say_in_one_sentence_is_refused() {
+        let mut store = QuizStore::default();
+        let mut long = question(1);
+        long.question = "x".repeat(301);
+        let error = store
+            .start("chapter-3", vec![long])
+            .expect_err("the question is refused");
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
     }
 
     #[test]
