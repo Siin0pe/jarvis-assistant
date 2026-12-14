@@ -171,6 +171,9 @@ nvml-wrapper = "0.13"
 # Screen capture (JAR-25): Windows Graphics Capture on Windows, through
 # a maintained crate (MIT). Linux and macOS capture is a follow-up.
 windows-capture = "2.0.1"
+# The screens, their names and their places on the desktop, read without
+# `unsafe` of the plugin's own (Apache-2.0); used on Windows only.
+display-info = "0.5.10"
 # PNG encoding of a capture, and the base64 MCP carries it in.
 png = "0.18"
 base64 = "0.22"

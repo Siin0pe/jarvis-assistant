@@ -6,10 +6,18 @@ use std::fmt;
 use tokio_util::sync::CancellationToken;
 
 use crate::frame::{CaptureError, Frame};
+use crate::screens::Display;
 
-/// Takes a screenshot of the primary screen, in RGBA pixels.
+/// Lists the screens and takes a screenshot of one, in RGBA pixels.
 pub(crate) trait Capturer: fmt::Debug + Send + Sync {
-    /// Captures the whole primary screen.
+    /// The connected screens, in the system's order.
+    ///
+    /// # Errors
+    ///
+    /// [`CaptureError`] when the system cannot list its screens.
+    fn screens(&self) -> Result<Vec<Display>, CaptureError>;
+
+    /// Captures the whole of `screen`, one of [`Capturer::screens`].
     ///
     /// `cancel` is the call's token: a capture that waits for a frame stops
     /// and returns `CaptureError::Cancelled` once it fires, so a « stop »
@@ -20,5 +28,5 @@ pub(crate) trait Capturer: fmt::Debug + Send + Sync {
     /// [`CaptureError`] when the system cannot take the screenshot or the
     /// frame cannot be read, and `CaptureError::Cancelled` when the call
     /// was cancelled.
-    fn capture(&self, cancel: &CancellationToken) -> Result<Frame, CaptureError>;
+    fn capture(&self, screen: &Display, cancel: &CancellationToken) -> Result<Frame, CaptureError>;
 }

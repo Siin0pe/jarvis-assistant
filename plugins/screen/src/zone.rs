@@ -2,10 +2,10 @@
 
 use crate::frame::Rect;
 
-/// A zone of the primary screen.
+/// A zone of one screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Zone {
-    /// The whole primary screen.
+    /// The whole screen.
     Whole,
     /// A rectangle in pixels from the screen's top-left corner.
     Rect {
@@ -168,7 +168,9 @@ mod tests {
 
     fn zone(value: &serde_json::Value) -> Result<Zone, String> {
         let arguments = value.as_object().expect("an object");
-        crate::look::parse_zone(Some(arguments)).map_err(|err| err.to_string())
+        crate::look::parse(Some(arguments))
+            .map(|request| request.zone)
+            .map_err(|err| err.to_string())
     }
 
     #[test]

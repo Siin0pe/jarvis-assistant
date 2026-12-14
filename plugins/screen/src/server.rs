@@ -1,4 +1,4 @@
-//! The MCP server the plugin host starts: one tool, `screen.look`.
+//! The MCP server the plugin host starts: `screen.list` and `screen.look`.
 
 use jarvis_protocol_derive::WireName;
 use serde::Deserialize;
@@ -6,28 +6,31 @@ use std::sync::Arc;
 
 use rmcp::ServerHandler;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, ErrorData, ListToolsResult, PaginatedRequestParams,
-    ServerCapabilities, ServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use tokio_util::sync::CancellationToken;
 
 use crate::capture::Capturer;
 use crate::look;
+use crate::screens::Screens;
 
-/// The plugin's tools: one, its name written once, read by the list the
-/// model sees and by the dispatch.
+/// The plugin's tools, each name written once, read by the list the model
+/// sees and by the dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
-#[wire_name(get = "name", from = "from_name")]
+#[wire_name(get = "name", from = "from_name", all = "ALL")]
 enum ScreenTool {
+    #[serde(rename = "screen.list")]
+    List,
     #[serde(rename = "screen.look")]
     Look,
 }
 
 /// The screen plugin's MCP server.
 pub(crate) struct Screen {
-    /// What takes the screenshot; a fake in tests, Windows Graphics Capture
-    /// in the application.
+    /// What lists the screens and takes the screenshot; a fake in tests,
+    /// `display-info` and Windows Graphics Capture in the application.
     capturer: Arc<dyn Capturer>,
 }
 
@@ -39,20 +42,38 @@ impl Screen {
         }
     }
 
-    /// The one tool the model may call.
+    /// The tools the model may call.
     fn tools() -> Vec<Tool> {
-        vec![Tool::new(
-            ScreenTool::Look.name(),
-            "Looks at a zone of the primary screen and returns its image to the model. \
-             Omit x, y, width and height to look at the whole primary screen. You cannot see \
-             the screen otherwise: call it whenever the user talks about what is on the \
-             screen (« à l'écran », « ce que je vois », an error or a window shown).",
-            look::schema(),
-        )]
+        vec![
+            Tool::new(
+                ScreenTool::List.name(),
+                "Lists the user's screens: each one's number, name, size and place on the \
+                 desk, the primary one, and the one holding the active window. Call it \
+                 before screen.look when the user names a screen (« l'écran de gauche », \
+                 « mon deuxième écran »).",
+                Arc::new(rmcp::object!({
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                })),
+            ),
+            Tool::new(
+                ScreenTool::Look.name(),
+                "Looks at a screen and returns its image to the model. You cannot see the \
+                 screen otherwise: call it whenever the user talks about what is on the \
+                 screen (« à l'écran », « ce que je vois », an error or a window shown). \
+                 With no screen it looks at the screen of the active window; give a number \
+                 from screen.list for another one, or \"all\" when the request may be on \
+                 any of them. Omit x, y, width and height for the whole screen. A large \
+                 capture is sent smaller: to read small text, look again at a zone, in the \
+                 screen's own pixels.",
+                look::schema(),
+            ),
+        ]
     }
 
-    /// Runs `request`, stopping the look as soon as `cancel` fires: the
-    /// capture itself checks the token and stops waiting for its frame.
+    /// Runs `request`, stopping as soon as `cancel` fires: the capture
+    /// itself checks the token and stops waiting for its frame.
     async fn dispatch(
         &self,
         request: CallToolRequestParams,
@@ -64,35 +85,48 @@ impl Screen {
                 None,
             ));
         };
-        match tool {
-            ScreenTool::Look => {
-                if cancel.is_cancelled() {
-                    return Err(cancelled());
-                }
-                // Capturing blocks the current thread: Windows runs a message
-                // loop and the frame is read on the capture thread, so the work
-                // goes to the blocking pool, never to an async thread. The
-                // token goes with it, so a « stop » frees that thread too.
-                let capturer = Arc::clone(&self.capturer);
-                let arguments = request.arguments;
-                let token = cancel.clone();
-                let work = tokio::task::spawn_blocking(move || {
-                    look::look(capturer.as_ref(), arguments.as_ref(), &token)
-                });
-                tokio::select! {
-                    () = cancel.cancelled() => Err(cancelled()),
-                    result = work => {
-                        let result = result.map_err(|err| {
-                            ErrorData::internal_error(
-                                format!("the capture task failed: {err}"),
-                                None,
-                            )
-                        })?;
-                        Ok(result.into())
-                    }
-                }
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let capturer = Arc::clone(&self.capturer);
+        let arguments = request.arguments;
+        let token = cancel.clone();
+        // Listing and capturing call the system and block the current
+        // thread (Windows runs a message loop and reads the frame on the
+        // capture thread), so the work goes to the blocking pool, never to an
+        // async thread. The token goes with it, so a « stop » frees that
+        // thread too.
+        let work = tokio::task::spawn_blocking(move || match tool {
+            ScreenTool::List => list(capturer.as_ref(), arguments.as_ref()),
+            ScreenTool::Look => look::look(capturer.as_ref(), arguments.as_ref(), &token),
+        });
+        tokio::select! {
+            () = cancel.cancelled() => Err(cancelled()),
+            result = work => {
+                let result = result.map_err(|err| {
+                    ErrorData::internal_error(format!("the screen task failed: {err}"), None)
+                })?;
+                Ok(result.into())
             }
         }
+    }
+}
+
+/// The screens, one line each, numbered as `screen.look` takes them.
+fn list(
+    capturer: &dyn Capturer,
+    arguments: Option<&serde_json::Map<String, serde_json::Value>>,
+) -> CallToolResult {
+    if arguments.is_some_and(|arguments| !arguments.is_empty()) {
+        return CallToolResult::error(vec![ContentBlock::text(
+            "screen.list takes no argument".to_owned(),
+        )]);
+    }
+    match capturer.screens() {
+        Ok(displays) => {
+            CallToolResult::success(vec![ContentBlock::text(Screens::new(displays).describe())])
+        }
+        Err(err) => CallToolResult::error(vec![ContentBlock::text(err.to_string())]),
     }
 }
 
@@ -125,39 +159,17 @@ impl ServerHandler for Screen {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::Ordering;
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::time::Duration;
 
     use parking_lot::Mutex;
 
     use super::*;
+    use crate::fake::FakeScreens;
     use crate::frame::{CaptureError, Frame};
+    use crate::screens::Display;
     use serde_json::{Value, json};
-
-    /// A capturer that returns a fixed frame and counts its calls.
-    #[derive(Debug)]
-    struct FakeCapturer {
-        calls: Arc<AtomicUsize>,
-        result: Result<Frame, CaptureError>,
-    }
-
-    impl FakeCapturer {
-        fn screen(calls: &Arc<AtomicUsize>, width: u32, height: u32) -> Self {
-            let pixels = vec![0_u8; usize::try_from(width * height * 4).expect("a small frame")];
-            Self {
-                calls: Arc::clone(calls),
-                result: Frame::new(width, height, pixels),
-            }
-        }
-    }
-
-    impl Capturer for FakeCapturer {
-        fn capture(&self, _cancel: &CancellationToken) -> Result<Frame, CaptureError> {
-            self.calls.fetch_add(1, Ordering::SeqCst);
-            self.result.clone()
-        }
-    }
 
     /// A capturer that waits until the test releases it, as a locked screen
     /// does until its capture gives up.
@@ -175,7 +187,15 @@ mod tests {
     }
 
     impl Capturer for BlockingCapturer {
-        fn capture(&self, _cancel: &CancellationToken) -> Result<Frame, CaptureError> {
+        fn screens(&self) -> Result<Vec<Display>, CaptureError> {
+            FakeScreens::one(2, 2).screens()
+        }
+
+        fn capture(
+            &self,
+            _screen: &Display,
+            _cancel: &CancellationToken,
+        ) -> Result<Frame, CaptureError> {
             let release = self.release.lock().take();
             if let Some(release) = release {
                 // The test drops the sender once it has seen the cancellation.
@@ -195,7 +215,7 @@ mod tests {
         request
     }
 
-    fn complete(response: CallToolResponse) -> rmcp::model::CallToolResult {
+    fn complete(response: CallToolResponse) -> CallToolResult {
         match response {
             CallToolResponse::Complete(result) => result,
             other => panic!("not a completed tool result: {other:?}"),
@@ -204,8 +224,9 @@ mod tests {
 
     #[tokio::test]
     async fn screen_look_dispatches_to_the_capture() {
-        let calls = Arc::new(AtomicUsize::new(0));
-        let screen = Screen::new(FakeCapturer::screen(&calls, 2, 2));
+        let capturer = FakeScreens::one(2, 2);
+        let calls = capturer.captures();
+        let screen = Screen::new(capturer);
         let response = screen
             .dispatch(
                 request(
@@ -223,8 +244,9 @@ mod tests {
 
     #[tokio::test]
     async fn an_unknown_tool_is_refused() {
-        let calls = Arc::new(AtomicUsize::new(0));
-        let screen = Screen::new(FakeCapturer::screen(&calls, 2, 2));
+        let capturer = FakeScreens::one(2, 2);
+        let calls = capturer.captures();
+        let screen = Screen::new(capturer);
         let err = screen
             .dispatch(request("screen.watch", None), CancellationToken::new())
             .await
@@ -235,8 +257,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_look_cancelled_before_it_starts_takes_no_capture() {
-        let calls = Arc::new(AtomicUsize::new(0));
-        let screen = Screen::new(FakeCapturer::screen(&calls, 2, 2));
+        let capturer = FakeScreens::one(2, 2);
+        let calls = capturer.captures();
+        let screen = Screen::new(capturer);
         let cancel = CancellationToken::new();
         cancel.cancel();
         let err = screen
@@ -270,19 +293,70 @@ mod tests {
         drop(release);
     }
 
+    #[tokio::test]
+    async fn screen_list_gives_every_screen_without_capturing_one() {
+        let capturer = FakeScreens::desk();
+        let calls = capturer.captures();
+        let screen = Screen::new(capturer);
+        let response = screen
+            .dispatch(request("screen.list", None), CancellationToken::new())
+            .await
+            .expect("a list answers");
+        let result = complete(response);
+        assert_eq!(result.is_error, Some(false), "{result:?}");
+        let Some(ContentBlock::Text(text)) = result.content.first() else {
+            panic!("no text in {result:?}");
+        };
+        assert_eq!(text.text.lines().count(), 3, "{}", text.text);
+        assert!(text.text.starts_with("Screen 1: Left"), "{}", text.text);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn screen_list_refuses_an_argument() {
+        let screen = Screen::new(FakeScreens::desk());
+        let response = screen
+            .dispatch(
+                request("screen.list", Some(json!({ "screen": 1 }))),
+                CancellationToken::new(),
+            )
+            .await
+            .expect("a refusal is a tool result");
+        assert_eq!(complete(response).is_error, Some(true));
+    }
+
     #[test]
-    fn the_tool_takes_an_optional_zone_and_no_other_field() {
+    fn the_tools_served_are_the_enums() {
+        let served: Vec<String> = Screen::tools()
+            .iter()
+            .map(|tool| tool.name.to_string())
+            .collect();
+        let named: Vec<String> = ScreenTool::ALL
+            .iter()
+            .map(|tool| tool.name().to_owned())
+            .collect();
+        assert_eq!(served, named);
+    }
+
+    #[test]
+    fn the_look_takes_an_optional_screen_and_zone_and_no_other_field() {
         let tools = Screen::tools();
-        assert_eq!(tools.len(), 1);
-        assert_eq!(tools[0].name, "screen.look");
+        let look = tools
+            .iter()
+            .find(|tool| tool.name == "screen.look")
+            .expect("the look tool");
         assert_eq!(
-            tools[0].input_schema["additionalProperties"],
+            look.input_schema["additionalProperties"],
             serde_json::json!(false)
         );
         assert_eq!(
-            tools[0].input_schema["properties"]["width"]["minimum"],
+            look.input_schema["properties"]["width"]["minimum"],
             serde_json::json!(1)
         );
-        assert!(tools[0].input_schema.get("required").is_none());
+        assert_eq!(
+            look.input_schema["properties"]["screen"]["anyOf"][1]["enum"],
+            serde_json::json!(["all"])
+        );
+        assert!(look.input_schema.get("required").is_none());
     }
 }
