@@ -1,6 +1,6 @@
 # ADR-0108: A slow tool's wait is said by the core as the tool starts
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 - Ticket: JAR-441
 
@@ -12,14 +12,13 @@ The model cannot say it: the system prompt tells it « Never announce what you a
 
 ## Decision
 
-1. **The manifest declares it**: a tool's `slow = { en = "…", fr = "…" }` is the sentence Jarvis says as the tool starts, in each language ([ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md)). The validation refuses a blank sentence (`EmptyLabel`) and `slow` on a tool that is not `readOnly` (`SlowAnnounced`): such a tool has its plan announced already. `screen.look` declares « Je regarde ton écran. » / « I'm looking at your screen. ».
+1. **The manifest declares it, as the sentence itself**: a tool's `slow = { en = "…", fr = "…" }` is the sentence Jarvis says as the tool starts, in each language ([ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md)). The field carries the sentence rather than a flag such as `slow = true`: only the plugin knows what its tool does, a sentence built by the core from the summary (« Regarder l'écran ») would not read as speech, and one field leaves no flag without its sentence. The validation refuses a blank sentence (`EmptyLabel`) and `slow` on a tool that is not `readOnly` (`SlowAnnounced`): such a tool has its plan announced already. `screen.look` declares « Je regarde ton écran. » / « I'm looking at your screen. ».
 2. **The core says it, never the model**: the agent loop asks the gate (`PlanGate::slow`, read from the enabled plugins' policies) as an allowed call starts, and streams `EngineEvent::ToolSlow` with the sentence in the turn's language, between `ToolUse` and the call's run. The model's prompt and messages are unchanged, so the rule « Never announce what you are about to do » stands: the sentence is not in the answer, the history or the next request.
-3. **It takes the spoken wait announcement's place**: the turn's relay says it through the same spoken notice (`WaitAnnouncer::speak_now`, `Relay::announce`), at once, under the same rules: once per turn, never over an answer under way or after a plan, nothing after `speech.stop` or a cancel, only shown when the answers are not spoken (EF-14), closed at the first answer text. The 6 s announcement does not follow it.
+3. **It takes the spoken wait announcement's place, once per turn and never over an answer**: the turn's relay says it through the same spoken notice (`WaitAnnouncer::speak_now`, `Relay::announce`), at once, under the same rules: once per turn, never over an answer under way or after a plan, nothing after `speech.stop` or a cancel, only shown when the answers are not spoken (EF-14), closed at the first answer text. The 6 s announcement does not follow it. A second slow call of the turn, and a slow call after the model wrote text in the turn, say nothing: the user hears one wait per turn, and an answer under way is never cut.
 
 ## Consequences
 
-- A second slow call in the same turn says nothing: the turn's wait was announced once.
-- A slow tool called after the model wrote text in the same turn says nothing: an answer under way is never cut.
+- A turn that looks at the screen twice is announced once; the orb's « je m'en occupe » (`turn.working`) still shows the second look.
 - A plugin's sentence is heard as Jarvis's own; it is written by the plugin's authors, as its summaries and labels are, and shown in the HUD as a notice.
 
 ## Sources
