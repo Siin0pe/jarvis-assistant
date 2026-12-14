@@ -137,6 +137,7 @@ mod tests {
             lang: None,
             replay_after_text: std::time::Duration::from_secs(1),
             replay_without_text: std::time::Duration::ZERO,
+            name_boost: false,
         };
         let error = Streaming::open(Path::new("no-such-model"), &settings).unwrap_err();
         assert!(error.0.contains("not found"), "{error}");

@@ -73,6 +73,10 @@ pub(crate) struct SttArgs {
     /// text, in milliseconds.
     #[arg(long, default_value_t = 1_000)]
     replay_without_text_ms: u64,
+    /// Transducer: decode greedily, without « Jarvis » as hotwords of a
+    /// beam search, to compare with the name boosted.
+    #[arg(long)]
+    no_name_boost: bool,
     /// Language of the speech: Canary needs it; a transducer that takes
     /// one (Nemotron) detects it when it is not given.
     #[arg(long, value_enum, required_if_eq("engine", "canary"))]
@@ -241,6 +245,7 @@ fn open_engine(
                 lang: args.lang.map(Into::into),
                 replay_after_text: Duration::from_millis(args.replay_after_text_ms),
                 replay_without_text: Duration::from_millis(args.replay_without_text_ms),
+                name_boost: !args.no_name_boost,
             },
         )?),
         Engine::Parakeet => window(OfflineKind::Parakeet)?,

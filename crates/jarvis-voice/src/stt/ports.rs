@@ -134,12 +134,13 @@ pub enum SttError {
         /// The missing file, or the folder that should hold it.
         path: PathBuf,
     },
-    /// The model's folder exists but cannot be read: access refused, a
-    /// disk error, a file in its place. Only a folder that is not there is
-    /// [`SttError::ModelNotFound`], so the user looks for the right cause.
-    #[error("cannot read the speech recognition model folder {}", path.display())]
+    /// The model's folder or its token table exists but cannot be read:
+    /// access refused, a disk error, a file in a folder's place. Only a
+    /// file or folder that is not there is [`SttError::ModelNotFound`], so
+    /// the user looks for the right cause.
+    #[error("cannot read the speech recognition model's {}", path.display())]
     Io {
-        /// The folder.
+        /// The folder or the file.
         path: PathBuf,
         /// The system's error.
         #[source]

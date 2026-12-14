@@ -21,11 +21,31 @@ pub(super) const NAME_ENDINGS: &[&str] = &[
 /// `jarvis` (ADR-0080).
 pub(super) const SPELLINGS: &[&str] = &["javis", "jardis"];
 
-/// Spellings a recognizer gives a half-heard « Jarvis »: real words or
-/// names elsewhere, so they count only where a call stands, first in the
-/// sentence and followed by a comma. « J'arrive », « Gervais » and
-/// « Jervis » are never the name.
-pub(super) const HEARD: &[&str] = &["charvis", "tavis"];
+/// Sounds a recognizer writes for the « dj » of a half-heard « Jarvis »,
+/// before `a`, an optional `r`, `v` and an ending of [`NAME_ENDINGS`]:
+/// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis ». Such a word
+/// is a real name elsewhere, so it counts only where a call stands: first
+/// in the sentence, followed by a comma or by a word of
+/// [`REQUEST_OPENERS`]. The vowel is always `a`: « Gervais » and
+/// « Jervis » are never the name, nor « J'arrive » (no `v`) or « Davis »
+/// (a `d` alone).
+pub(super) const HEARD_ONSETS: &[&str] = &["tch", "ch", "sh", "tr", "dr", "t", "g", "z"];
+
+/// Words that open a request right after a half-heard name with no comma
+/// between them: « Travis qu'elle heure… » for « Jarvis, quelle heure… »,
+/// « Travis what time is it ». Question words and orders only, never a
+/// verb of [`AFTER_MENTION`]: « Travis called last night » speaks of
+/// someone.
+pub(super) const REQUEST_OPENERS: &[&str] = &[
+    // French.
+    "quel", "quelle", "quels", "quelles", "qu", "quoi", "quand", "comment", "combien", "pourquoi",
+    "peux", "pourrais", "mets", "allume", "eteins", "lance", "ouvre", "ferme", "joue", "rappelle",
+    "montre", "cherche", "donne", "augmente", "baisse", "arrete", "coupe", "envoie", "ajoute",
+    "lis", "raconte", "explique", "fais", // English.
+    "what", "whats", "when", "where", "why", "who", "how", "which", "play", "turn", "set", "open",
+    "close", "stop", "start", "show", "find", "search", "tell", "give", "remind", "read", "add",
+    "send", "pause", "put", "check",
+];
 
 /// Short words a recognizer glues before the name (« Heyjarvis »,
 /// « Okjarvis »).
