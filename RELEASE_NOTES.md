@@ -2,6 +2,23 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.8
+
+- Listening: your answer right after Jarvis speaks is heard instead of being dropped as a voice from elsewhere, a sentence started as the window closes is no longer lost, and cutting Jarvis off while you keep talking no longer leaves it deaf.
+- A sound-alike of "Jarvis" said on its own (starting with ch, sh, tch or p) wakes it.
+- Say "oui" or "non" aloud to answer a card. Jarvis reads the action first; a step that sends something out of your computer still needs a click.
+- Replacing the selected text works again: the focus goes back to your window before the text is pasted.
+- Jarvis names tools in plain words, not by their code names.
+- Screen: Jarvis can look at any of your screens or all of them at once, says "je regarde ton écran" as it starts, and reads a screen in about 8 seconds instead of a minute. A new setting, "Lecture de l'écran", chooses between fast and precise reading.
+- A connection with many tools no longer makes every answer fail: Jarvis loads a tool's details only when it needs them.
+- Ask Jarvis to connect an online MCP server: it shows a card with what the connection can read and do, and only your click adds it.
+- "Fonctions" takes the style of the other settings pages. Each tool says whether it only reads or changes your data, and its saved rules sit under it.
+- The "Autorisations" page is gone: rules live under their tool in "Fonctions", folders in "Confidentialité".
+- New windows: Mail templates (see, add, change and remove your templates), Révisions (your decks of revision cards) and Files (the last changes Jarvis made, and a button to the folder settings).
+- The function bar shows every function you turn on, at once.
+- First launch: the machine step shows your processor and memory, the microphone step fits in one column, a real download bar follows every model at each step, and a processed microphone is flagged with the direct one offered.
+- Updating or uninstalling removes the programs of retired plugins.
+
 ## 0.1.0-beta.7
 
 - Connections: add one from "Fonctions", with a "Connexion" label beside the plugins. Pick Google Calendar or Gmail from the catalogue, or paste the address of an online MCP server: Jarvis reads it first and shows its name, its publisher and what it can read and change before you sign in.
