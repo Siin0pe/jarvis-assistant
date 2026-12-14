@@ -10,8 +10,9 @@ use jarvis_protocol::ListenState;
 use tokio_util::sync::CancellationToken;
 
 use super::ListenController;
-use super::schedule::{Deadline, TRANSCRIPT_WAIT, Timers};
-use super::transition::Request;
+use super::journal::{self, Marks};
+use super::schedule::{Bounds, Deadline, TRANSCRIPT_WAIT, Timers};
+use super::transition::{Request, Rest};
 
 impl ListenController {
     /// After an exchange: arms the return to rest in a conversation that
@@ -38,13 +39,18 @@ impl ListenController {
     /// cancelling) the one in place. A window armed ends the wait for a
     /// transcript: the window hears it.
     pub(super) fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
+        let now = tokio::time::Instant::now();
+        let at = now + after;
         if deadline == Deadline::Window {
             timers.transcript = None;
+            timers.bounds = Some(Bounds {
+                opened: now,
+                ends: at,
+            });
         }
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let me = Weak::clone(&self.me);
-        let at = tokio::time::Instant::now() + after;
         tokio::spawn(async move {
             // Only the sleep is cancelled: once due, the expiry runs to its
             // end, even when it clears its own timer.
@@ -79,39 +85,42 @@ impl ListenController {
             match deadline {
                 Deadline::Window => {
                     timers.window = None;
+                    let marks = Marks::of(&timers, tokio::time::Instant::now());
                     if timers.busy() {
                         // A turn or Jarvis's speech decides at its end.
-                        tracing::info!("listening window ended, a turn or speech decides");
-                        false
-                    } else if timers.utterance_in_window {
+                        journal::window_end(&marks, "a turn or speech decides");
+                        None
+                    } else if timers
+                        .utterance
+                        .is_some_and(|utterance| utterance.in_window)
+                    {
                         // An utterance started in the window is heard
                         // first, or ends in rest without a transcript.
-                        tracing::info!("listening window ended, awaiting the utterance under way");
+                        journal::window_end(&marks, "awaiting the utterance under way");
                         self.arm(&mut timers, Deadline::Transcript, TRANSCRIPT_WAIT);
-                        false
+                        None
                     } else {
-                        tracing::info!("listening window ended");
-                        true
+                        journal::window_end(&marks, "back to rest");
+                        Some(Rest::WindowEnded)
                     }
                 }
                 Deadline::Transcript => {
                     timers.transcript = None;
-                    timers.utterance_in_window = false;
+                    timers.utterance = None;
                     let rest = !timers.busy() && timers.window.is_none();
-                    if rest {
-                        tracing::info!("utterance under way gave no transcript, back to rest");
-                    }
-                    rest
+                    tracing::info!(
+                        turn_running = timers.turn_running,
+                        speaking = timers.speaking,
+                        "utterance under way gave no transcript in time"
+                    );
+                    rest.then_some(Rest::NoTranscript)
                 }
-                Deadline::AutoPause => {
-                    tracing::info!("no exchange, back to rest");
-                    true
-                }
+                Deadline::AutoPause => Some(Rest::NoExchange),
                 Deadline::SessionEnd => {
                     tracing::info!("no exchange, conversation ended");
                     timers.session_end = None;
                     self.session_due.store(true, Ordering::Release);
-                    false
+                    None
                 }
             }
         };
@@ -120,8 +129,8 @@ impl ListenController {
             // closes the session.
             self.apply_in_order(Request::Stop).await;
             self.session_ended.notify_one();
-        } else if rest {
-            self.apply_in_order(Request::Rest).await;
+        } else if let Some(rest) = rest {
+            self.apply_in_order(Request::Rest(rest)).await;
         }
     }
 }

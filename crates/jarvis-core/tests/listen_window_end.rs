@@ -1,22 +1,27 @@
 //! The end of a listening window, on tokio's paused clock: « Jarvis »
 //! said alone awaits no transcript (the wake word is read from it,
 //! ADR-0080), and an utterance started in the window that gives none (a
-//! cough, a breath, Jarvis's echo) still ends in rest. Awake, Jarvis never
-//! drops a request while showing that he listens.
+//! cough, a breath, Jarvis's echo) still ends in rest. An utterance that
+//! goes on after a pause once the window ended, or that a shortcut caught
+//! under way, is heard. Awake, Jarvis never drops a request while showing
+//! that he listens.
 
 #![expect(
     clippy::unwrap_used,
     reason = "test support code outside #[test] functions"
 )]
 
+#[path = "support/said.rs"]
+mod said;
 #[path = "support/time.rs"]
 mod time;
 
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use said::said;
 use time::after;
 use tokio::sync::broadcast;
 
@@ -83,7 +88,11 @@ async fn jarvis_said_alone_listens_8_s_then_goes_back_to_rest() {
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
     rested(&mut s);
-    assert!(!s.listen.hears_final(FollowUp::Answers).await);
+    assert!(
+        !s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Short)))
+            .await
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -91,7 +100,11 @@ async fn the_request_said_with_the_name_is_heard() {
     let mut s = setup();
     // « Jarvis, quelle heure est-il ? »: `voice.wake`, then its request.
     woken(&mut s).await;
-    assert!(s.listen.hears_final(FollowUp::Answers).await);
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Short)))
+            .await
+    );
     assert_eq!(s.listen.state(), ListenState::Active);
 }
 
@@ -134,31 +147,127 @@ async fn speech_in_the_window_without_a_transcript_ends_in_rest() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn after_a_cough_in_the_window_the_next_request_is_never_dropped_while_awake() {
+async fn a_sentence_that_goes_on_after_a_pause_past_the_window_is_heard() {
     let mut s = setup();
     woken(&mut s).await;
     after(7_000).await;
     s.listen.on_speech_start().await;
     after(2_000).await;
-    // The request, said once the window ended: Jarvis goes back to rest
-    // at its start, and shows it, rather than drop it while awake.
+    // The window ended during the sentence; the user pauses, then goes on:
+    // the detector starts again inside the same utterance.
     s.listen.on_speech_start().await;
-    rested(&mut s);
-    assert!(!s.listen.hears_final(FollowUp::Answers).await);
-    assert_eq!(s.listen.state(), ListenState::Idle);
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err(), "no state changed");
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::None)))
+            .await
+    );
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_transcript_not_heard_while_awake_takes_jarvis_back_to_rest() {
-    // The utterance awaited gives its transcript, then another comes whose
-    // speech the voice never reported as started: not a request, and
-    // Jarvis does not stay awake.
+async fn speech_that_goes_on_past_the_window_ends_in_rest_without_a_transcript() {
     let mut s = setup();
     woken(&mut s).await;
     after(7_000).await;
     s.listen.on_speech_start().await;
-    after(2_000).await;
-    assert!(s.listen.hears_final(FollowUp::Answers).await);
-    assert!(!s.listen.hears_final(FollowUp::Answers).await);
+    // The window ends at 8 s.
+    after(1_000).await;
+    // Starts again and again: the wait keeps its end, 22 s after the
+    // window's, at 30 s.
+    for _ in 0..10 {
+        s.listen.on_speech_start().await;
+        after(2_000).await;
+    }
+    after(1_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    after(2).await;
     rested(&mut s);
+}
+
+/// Jarvis woken by his name, a request heard, its answer spoken while the
+/// user starts a sentence past the window: an utterance under way that no
+/// window hears yet.
+async fn speaking_over_the_answer(s: &mut Setup) {
+    woken(s).await;
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Short)))
+            .await
+    );
+    s.listen.on_turn_started().await;
+    s.listen.on_tts_started().await;
+    s.listen.on_turn_ended().await;
+    after(21_000).await;
+    s.listen.on_speech_start().await;
+    s.listen.on_answer_spoken().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shortcut_pressed_during_a_sentence_hears_it_past_its_window() {
+    let mut s = setup();
+    speaking_over_the_answer(&mut s).await;
+    s.listen.wake(WakeSource::Shortcut).await;
+    while s.events.try_recv().is_ok() {}
+    // The 8 s window ends while the sentence is still said.
+    after(8_001).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::None)))
+            .await
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shortcut_counts_no_utterance_that_started_too_long_ago() {
+    let mut s = setup();
+    woken(&mut s).await;
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Short)))
+            .await
+    );
+    // A long turn: speech starts past the window and gives no transcript.
+    s.listen.on_turn_started().await;
+    after(9_000).await;
+    s.listen.on_speech_start().await;
+    // Longer ago than any utterance lasts when the shortcut comes.
+    after(22_000).await;
+    s.listen.on_turn_ended().await;
+    s.listen.wake(WakeSource::Shortcut).await;
+    while s.events.try_recv().is_ok() {}
+    after(8_001).await;
+    rested(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wake_over_jarvis_voice_keeps_him_listening() {
+    let mut s = setup();
+    woken(&mut s).await;
+    // The request said with the name, then three without it: the last
+    // closes the window, and its answer is being spoken.
+    for _ in 0..4 {
+        assert!(
+            s.listen
+                .hears_final(said(FollowUp::Answers(Cue::Short)))
+                .await
+        );
+        s.listen.on_turn_started().await;
+        s.listen.on_tts_started().await;
+        s.listen.on_turn_ended().await;
+    }
+    // « Jarvis, … » over his voice: the barge-in cuts it, the wake comes,
+    // then the voice's end of speech.
+    s.listen.on_speech_start().await;
+    s.listen.wake(WakeSource::WakeWord).await;
+    s.listen.on_answer_spoken().await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.listen.hears_requests());
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::None)))
+            .await
+    );
+    assert_eq!(s.listen.state(), ListenState::Active);
 }

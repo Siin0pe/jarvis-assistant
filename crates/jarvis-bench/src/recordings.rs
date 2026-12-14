@@ -3,7 +3,11 @@
 //! (`jarvis_voice::OfflineListening`: Silero, Nemotron, the wake on the
 //! name in the transcript, the second pass of the medium and heavy
 //! models), at rest and in a conversation, scored against its
-//! `labels.jsonl`.
+//! `labels.jsonl`. A trap's sentence is also replayed at rest up to its
+//! middle, then in a conversation, as when the shortcut opens one while
+//! the user speaks. With `--played`, each trap's sentence is said over a
+//! voice standing for Jarvis's, cleaned by the echo canceller: the user
+//! cutting Jarvis and going on ([`over_voice`]).
 //!
 //! ```text
 //! jarvis-bench recordings --session <dir> --session <dir> --models <models> \
@@ -19,6 +23,7 @@
 //! - [`report`]: JSON and Markdown.
 
 pub mod labels;
+pub mod over_voice;
 pub mod report;
 pub mod score;
 
@@ -33,7 +38,7 @@ use crate::machine::Machine;
 use crate::wav;
 use labels::{Clip, Section};
 use report::{ModelRun, RecordingsReport};
-use score::{ClipRun, Tally};
+use score::{ClipRun, Opened, Tally};
 
 /// Silence after each recording, so the endpointer ends its last
 /// utterance and the next recording starts in a silence: past the
@@ -78,6 +83,10 @@ pub struct RecordingsArgs {
     /// Folder of the reports.
     #[arg(long)]
     pub out: PathBuf,
+    /// A 16 kHz mono WAV file of a voice standing for Jarvis's: each
+    /// trap's sentence is also said over it.
+    #[arg(long)]
+    pub played: Option<PathBuf>,
 }
 
 /// Runs `jarvis-bench recordings`.
@@ -95,7 +104,12 @@ pub fn run(args: &RecordingsArgs) -> anyhow::Result<()> {
     let mut runs = Vec::new();
     for &recognition in &args.recognition {
         tracing::info!(?recognition, "replaying the sessions");
-        runs.push(run_model(&args.models, recognition.into(), &sessions)?);
+        runs.push(run_model(
+            &args.models,
+            recognition.into(),
+            &sessions,
+            args.played.as_deref(),
+        )?);
     }
     let report = RecordingsReport {
         machine,
@@ -110,6 +124,7 @@ fn run_model(
     models: &std::path::Path,
     recognition: RecognitionModel,
     sessions: &[Vec<Clip>],
+    voice_over: Option<&std::path::Path>,
 ) -> anyhow::Result<ModelRun> {
     let parts = SystemVoice::new(models)
         .listening(recognition)
@@ -126,6 +141,22 @@ fn run_model(
     let load_s = loading.elapsed().as_secs_f64();
     let mut listening = OfflineListening::new(parts.vad, engine, Lang::Fr)?;
     let mut player = Player::default();
+    let voice = match voice_over {
+        Some(path) => {
+            let jarvis = wav::read(path).context("the voice played over the traps")?;
+            let text = player
+                .play(&mut listening, &jarvis, |_| Listen::Requests)
+                .into_iter()
+                .filter_map(|(_, event)| match event {
+                    VoiceEvent::Final { text, .. } => Some(text),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            Some(over_voice::Voice::new(jarvis, text))
+        }
+        None => None,
+    };
     let mut tallies = Vec::new();
     for session in sessions {
         let mut tally = Tally::default();
@@ -133,26 +164,47 @@ fn run_model(
             let samples = wav::read(&clip.path)
                 .with_context(|| format!("a recording of section {:?}", clip.section))?;
             let wakes = player
-                .play(&mut listening, &samples, Listen::Names)
+                .play(&mut listening, &samples, |_| Listen::Names)
                 .into_iter()
                 .filter(|(_, event)| *event == VoiceEvent::Wake)
                 .map(|(at, _)| at)
                 .collect();
-            let conversation = (clip.section != Section::Series).then(|| {
-                player
-                    .play(&mut listening, &samples, Listen::Requests)
-                    .into_iter()
-                    .filter_map(|(_, event)| match event {
-                        VoiceEvent::Final { text, .. } => Some(text),
-                        _ => None,
-                    })
-                    .collect()
+            let replayed = (clip.section != Section::Series)
+                .then(|| player.play(&mut listening, &samples, |_| Listen::Requests));
+            let opened = (clip.section == Section::Trap).then(|| {
+                let middle = samples.len() / 2;
+                let events = player.play(&mut listening, &samples, |at| {
+                    if at < middle {
+                        Listen::Names
+                    } else {
+                        Listen::Requests
+                    }
+                });
+                Opened::of(&events, wav::seconds(middle))
             });
+            let over = voice
+                .as_ref()
+                .filter(|_| clip.section == Section::Trap)
+                .map(|voice| over_voice::replay(&mut listening, voice, &samples));
             tally.add(
                 clip,
                 &ClipRun {
                     wakes,
-                    conversation,
+                    starts_per_final: replayed
+                        .as_deref()
+                        .map(starts_per_final)
+                        .unwrap_or_default(),
+                    conversation: replayed.map(|events| {
+                        events
+                            .into_iter()
+                            .filter_map(|(_, event)| match event {
+                                VoiceEvent::Final { text, .. } => Some(text),
+                                _ => None,
+                            })
+                            .collect()
+                    }),
+                    opened,
+                    over,
                 },
                 wav::seconds(samples.len()),
             );
@@ -168,6 +220,22 @@ fn run_model(
     })
 }
 
+/// How many speech starts came before each transcript, since the one
+/// before it: more than one when the detector started again inside the
+/// recognizer's utterance, after a pause.
+fn starts_per_final(events: &[(f64, VoiceEvent)]) -> Vec<usize> {
+    let mut starts = 0;
+    let mut counts = Vec::new();
+    for (_, event) in events {
+        match event {
+            VoiceEvent::SpeechStart => starts += 1,
+            VoiceEvent::Final { .. } => counts.push(std::mem::take(&mut starts)),
+            _ => {}
+        }
+    }
+    counts
+}
+
 /// Plays recordings into the chain a frame at a time, on a clock of audio
 /// time that runs on from one recording to the next.
 #[derive(Debug, Default)]
@@ -179,13 +247,14 @@ struct Player {
 }
 
 impl Player {
-    /// Plays `samples` then [`PAD`] of silence: each event with its time in
-    /// the recording, in seconds, at the end of the block that gave it.
+    /// Plays `samples` then [`PAD`] of silence, each block heard as
+    /// `listen` says from the sample it starts at: each event with its time
+    /// in the recording, in seconds, at the end of the block that gave it.
     fn play(
         &mut self,
         listening: &mut OfflineListening,
         samples: &[f32],
-        listen: Listen,
+        listen: impl Fn(usize) -> Listen,
     ) -> Vec<(f64, VoiceEvent)> {
         let silence = vec![0.0_f32; wav::sample_at(PAD.as_secs_f64())];
         let start = self.fed;
@@ -197,6 +266,7 @@ impl Player {
             .chunks(FRAME_SAMPLES)
             .chain(silence.chunks(FRAME_SAMPLES))
         {
+            let heard = listen(at);
             at += block.len();
             let audio_ms = u64::try_from(start + at)
                 .unwrap_or(u64::MAX)
@@ -204,7 +274,7 @@ impl Player {
                 / u64::from(wav::SAMPLE_RATE);
             let now = started + Duration::from_millis(audio_ms);
             let calling = Instant::now();
-            listening.read(block, audio_ms, now, listen, &mut out);
+            listening.read(block, audio_ms, now, heard, &mut out);
             self.busy += calling.elapsed();
             events.extend(out.drain(..).map(|event| (wav::seconds(at), event)));
         }

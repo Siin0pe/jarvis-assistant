@@ -21,10 +21,14 @@
 //!
 //! Jarvis's echo can arrive while he speaks and for [`EchoSettings::tail`]
 //! after (the recognizer's delay and the room's reverberation); past it,
-//! every transcript is the user's.
+//! every transcript is the user's. In a transcript judged the user's, the
+//! runs of his words in a row ([`ECHO_RUN_WORDS`]) are his echo between the
+//! user's words, taken out of it ([`EchoFilter::without_echo`]).
 
+mod strip;
 mod words;
 
+pub use strip::ECHO_RUN_WORDS;
 pub(crate) use words::words;
 
 use std::collections::VecDeque;

@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use tokio::time::Instant;
 use tokio_util::sync::DropGuard;
 
 /// The armed timers. All but `session_end` are `Active` only: leaving it
@@ -23,10 +24,13 @@ pub(super) struct Timers {
     /// takes Jarvis back to rest if that utterance gives no transcript
     /// within [`TRANSCRIPT_WAIT`]. A window armed again clears it.
     pub(super) transcript: Option<DropGuard>,
-    /// The utterance under way started inside a window: its transcript is
-    /// heard even if the window closed while it was said. Utterances come
-    /// one at a time, so the next start replaces it.
-    pub(super) utterance_in_window: bool,
+    /// The last window's opening and end, kept once it ended: where an
+    /// utterance started against them.
+    pub(super) bounds: Option<Bounds>,
+    /// The utterance under way, from its speech start to its transcript.
+    /// Utterances come one at a time, so the next start replaces it,
+    /// unless its transcript is awaited past the window's end.
+    pub(super) utterance: Option<Utterance>,
     /// What opened the window open, or the last one: in a window an answer
     /// opened, only a transcript that answers the conversation is heard
     /// ([`FollowUp`](super::FollowUp)).
@@ -42,6 +46,35 @@ pub(super) struct Timers {
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
     pub(super) heard_since_wake: u8,
+}
+
+/// A window's opening and its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Bounds {
+    pub(super) opened: Instant,
+    pub(super) ends: Instant,
+}
+
+/// An utterance the voice heard start (`voice.speech_start`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Utterance {
+    /// When its speech started.
+    pub(super) started: Instant,
+    /// Its transcript is heard even if the window closes while it is said:
+    /// it started inside a window, or a shortcut opened one during it.
+    pub(super) in_window: bool,
+    /// It cut Jarvis's voice (`voice.bargein`): said to him, never a flow
+    /// of speech from elsewhere.
+    pub(super) cut_jarvis: bool,
+}
+
+impl Utterance {
+    /// Whether it can still be under way at `now`: no utterance outlasts
+    /// [`TRANSCRIPT_WAIT`], so one started longer ago ended without a
+    /// transcript.
+    pub(super) fn under_way(self, now: Instant) -> bool {
+        now.saturating_duration_since(self.started) < TRANSCRIPT_WAIT
+    }
 }
 
 /// What opened a window without the wake word.
@@ -99,7 +132,7 @@ impl Timers {
         self.window = None;
         self.transcript = None;
         self.auto_pause = None;
-        self.utterance_in_window = false;
+        self.utterance = None;
         self.opened_by = Opener::Wake;
         self.heard_since_wake = 0;
     }
@@ -168,13 +201,31 @@ mod tests {
     }
 
     #[test]
+    fn an_utterance_is_under_way_until_the_longest_wait_for_its_transcript() {
+        let started = Instant::now();
+        let utterance = Utterance {
+            started,
+            in_window: false,
+            cut_jarvis: false,
+        };
+        assert!(utterance.under_way(started));
+        assert!(utterance.under_way(started + TRANSCRIPT_WAIT - Duration::from_millis(1)));
+        assert!(!utterance.under_way(started + TRANSCRIPT_WAIT));
+    }
+
+    #[test]
     fn clearing_drops_the_timers_but_keeps_what_runs_and_the_conversations_end() {
         let mut timers = Timers {
             window: Some(CancellationToken::new().drop_guard()),
             auto_pause: Some(CancellationToken::new().drop_guard()),
             session_end: Some(CancellationToken::new().drop_guard()),
             transcript: Some(CancellationToken::new().drop_guard()),
-            utterance_in_window: true,
+            bounds: None,
+            utterance: Some(Utterance {
+                started: Instant::now(),
+                in_window: true,
+                cut_jarvis: true,
+            }),
             opened_by: Opener::Answer,
             turn_running: true,
             speaking: true,
@@ -184,7 +235,7 @@ mod tests {
         assert!(timers.window.is_none());
         assert!(timers.transcript.is_none());
         assert!(timers.auto_pause.is_none());
-        assert!(!timers.utterance_in_window);
+        assert!(timers.utterance.is_none());
         assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(timers.turn_running && timers.speaking, "still known");

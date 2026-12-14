@@ -65,6 +65,61 @@ pub struct RecordingsReport {
     pub runs: Vec<ModelRun>,
 }
 
+/// The measures of the report, one row each, a cell per tally.
+const ROWS: [Row; 16] = [
+    ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
+    ("Name alone: a call in a conversation", |t| {
+        share(t.name_clips_called)
+    }),
+    ("Names in a row: woken", |t| share(t.series_names_woken)),
+    ("Names in a row: extra wakes", |t| {
+        t.series_extra_wakes.to_string()
+    }),
+    ("Name to wake, median / p90 (s of audio)", |t| {
+        delays(&t.wake_delays_s)
+    }),
+    ("Traps with no call in their words: woken", |t| {
+        share(t.traps_woken)
+    }),
+    ("Traps that read as a call written right", |t| {
+        share(t.traps_called_in_words)
+    }),
+    ("Room: wakes / requests heard, per hour", room),
+    ("Traps' sentences: word error rate", |t| {
+        format!(
+            "{:.1} % ({} words)",
+            100.0 * t.trap_words.rate(),
+            t.trap_words.reference_words
+        )
+    }),
+    (
+        "Traps' transcripts: speech started again before them",
+        |t| share(t.trap_starts_again),
+    ),
+    (
+        "Traps, conversation opened at the middle: speech start told",
+        |t| share(t.opened_started),
+    ),
+    (
+        "Traps, conversation opened at the middle: transcript",
+        |t| share(t.opened_heard),
+    ),
+    ("Traps over Jarvis's voice: cut him", |t| {
+        share(t.over_barged)
+    }),
+    ("Traps over Jarvis's voice: transcript", |t| {
+        share(t.over_heard)
+    }),
+    (
+        "Traps over Jarvis's voice: transcripts past 200 characters",
+        |t| share(t.over_flow),
+    ),
+    (
+        "Traps over Jarvis's voice: transcripts with his words kept",
+        |t| share(t.over_extra_words),
+    ),
+];
+
 impl RecordingsReport {
     /// The report for people.
     #[must_use]
@@ -102,34 +157,7 @@ impl RecordingsReport {
             .collect();
         md.push(format!("| Measure | {} |", columns.join(" | ")));
         md.push(format!("|---|{}", "---:|".repeat(columns.len())));
-        let rows: [Row; 9] = [
-            ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
-            ("Name alone: a call in a conversation", |t| {
-                share(t.name_clips_called)
-            }),
-            ("Names in a row: woken", |t| share(t.series_names_woken)),
-            ("Names in a row: extra wakes", |t| {
-                t.series_extra_wakes.to_string()
-            }),
-            ("Name to wake, median / p90 (s of audio)", |t| {
-                delays(&t.wake_delays_s)
-            }),
-            ("Traps with no call in their words: woken", |t| {
-                share(t.traps_woken)
-            }),
-            ("Traps that read as a call written right", |t| {
-                share(t.traps_called_in_words)
-            }),
-            ("Room: wakes / requests heard, per hour", room),
-            ("Traps' sentences: word error rate", |t| {
-                format!(
-                    "{:.1} % ({} words)",
-                    100.0 * t.trap_words.rate(),
-                    t.trap_words.reference_words
-                )
-            }),
-        ];
-        for (name, cell) in rows {
+        for (name, cell) in ROWS {
             let cells: Vec<String> = tallies.iter().map(cell).collect();
             md.push(format!("| {name} | {} |", cells.join(" | ")));
         }
@@ -149,6 +177,11 @@ impl RecordingsReport {
              audio time, the chain's own time aside. A trap whose words read as a call even \
              written right is a rule's verdict, not the recognizer's. The word error rate \
              compares each trap's sentence with the requests a conversation heard of it. \
+             A trap replayed with the conversation opened at its middle stands for the \
+             shortcut pressed while the user speaks. A trap over Jarvis's voice starts \
+             1.5 s after it, through a simulated room and the echo canceller, Jarvis cut \
+             100 ms after the barge-in; his words kept are more than 2 words beyond the \
+             sentence. \
              Real-time factor: time inside the chain / audio given.\n"
                 .to_owned(),
         );
