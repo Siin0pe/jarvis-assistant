@@ -17,6 +17,7 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         confirm: Some(REASON),
         confirm_when: None,
         read_only: false,
+        changes_nothing: false,
         shallow: false,
         summary: None,
         label: None,

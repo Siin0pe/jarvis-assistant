@@ -182,6 +182,14 @@ pub struct ToolPolicy {
     /// (ADR-0054). Ignored for a tool that is not `read_only`.
     #[serde(default)]
     pub shallow: bool,
+    /// `true` when a tool that is not `read_only` changes no data all the
+    /// same: a read the gate announces, such as a search that walks folders
+    /// (ADR-0063). Only the HUD reads it, to say what the tool does to the
+    /// data; the gate judges the tool by `read_only` and `confirm` alone
+    /// (ADR-0105). Refused beside `read_only`, which says it already, and
+    /// beside `confirm`, whose reasons all change something.
+    #[serde(default)]
+    pub changes_nothing: bool,
     /// Template of the sentence shown on the plan and the card, in each
     /// language, with arguments as JSON pointers in braces, for example
     /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
@@ -339,6 +347,10 @@ pub enum ManifestError {
     /// A tool both read-only and needing confirmation.
     #[error("tool {0} cannot be readOnly and need confirmation")]
     ReadOnlyConfirm(String),
+    /// A tool that says it changes nothing while it is `readOnly` or needs
+    /// confirmation.
+    #[error("tool {0} cannot say changesNothing beside readOnly or confirm")]
+    ChangesNothingBeside(String),
     /// Two items of one kind of a manifest share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {

@@ -84,6 +84,7 @@ mod tests {
             confirm,
             confirm_when: None,
             read_only: false,
+            changes_nothing: false,
             shallow: false,
             summary: None,
             paths: paths.iter().map(|&path| path.to_owned()).collect(),

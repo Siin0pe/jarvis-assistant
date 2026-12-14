@@ -31,6 +31,7 @@ const tool = (name: string, fr?: string): ToolPolicy => ({
   confirmWhen: null,
   readOnly: false,
   shallow: false,
+  changesNothing: false,
   summary: null,
   ...(fr === undefined ? {} : { label: { en: name, fr } }),
   paths: [],

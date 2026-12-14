@@ -16,9 +16,9 @@ import type { ToolLevel, ToolRisk } from "../texts/plugins";
 /** The levels, in the order the page offers them. */
 export const LEVELS: readonly ToolLevel[] = ["always", "ask", "never"];
 
-/** What the tool does: it only reads, deletes, or changes something. */
+/** What the tool does to the data: it only reads, deletes, or changes something. */
 export function risk(policy: ToolPolicy): ToolRisk {
-  if (policy.readOnly) return "read";
+  if (policy.readOnly || policy.changesNothing) return "read";
   return policy.confirm === "delete_file" ? "delete" : "change";
 }
 

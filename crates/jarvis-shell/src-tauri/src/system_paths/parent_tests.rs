@@ -35,6 +35,7 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
         confirm: None,
         confirm_when: None,
         read_only,
+        changes_nothing: false,
         shallow: false,
         summary: None,
         paths: vec!["/path".to_owned()],

@@ -22,6 +22,7 @@ const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["
   confirmWhen: null,
   readOnly,
   shallow: false,
+  changesNothing: false,
   summary: null,
   label: { en: name, fr },
   paths: [],

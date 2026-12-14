@@ -9,6 +9,7 @@ fn reads(tool: CoreToolName) -> ToolPolicy {
         confirm: None,
         confirm_when: None,
         read_only: true,
+        changes_nothing: false,
         shallow: false,
         summary: None,
         paths: Vec::new(),

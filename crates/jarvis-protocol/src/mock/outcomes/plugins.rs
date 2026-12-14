@@ -19,6 +19,7 @@ fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>
         confirm,
         confirm_when: None,
         read_only,
+        changes_nothing: false,
         shallow: false,
         summary: None,
         label: Some(ToolLabel {
@@ -131,6 +132,10 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 vec![Files, Screen, SystemCommands],
                 &[],
                 vec![
+                    ToolPolicy {
+                        changes_nothing: true,
+                        ..tool("files.search", "Chercher des fichiers", false, None)
+                    },
                     tool("files.read", "Lire un fichier", true, None),
                     tool("files.write", "Écrire un fichier", false, None),
                     tool(

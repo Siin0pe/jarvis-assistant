@@ -26,6 +26,7 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
           confirmWhen: null,
           readOnly: reads.includes(name),
           shallow: false,
+          changesNothing: false,
           summary: null,
           label: null,
           paths: [],

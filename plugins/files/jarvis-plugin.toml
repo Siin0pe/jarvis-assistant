@@ -2,9 +2,10 @@
 # listed in `paths`: that is what the permission gate checks (ADR-0028).
 # `files.list` reads one level and says so (`shallow`), so listing a folder
 # that holds a guarded one is not judged. `files.search` goes down into
-# folders, so it is not declared read-only, and `files.read` is a file: a tool
-# that is read-only without being shallow is judged on a parent folder as a
-# change would be (ADR-0054, JAR-213).
+# folders: it is not declared read-only, so every search is announced
+# (ADR-0063), and it says it changes nothing, which the HUD shows (ADR-0105).
+# `files.read` is a file: a tool that is read-only without being shallow is
+# judged on a parent folder as a change would be (ADR-0054).
 [plugin]
 id = "jarvis.files"
 name = "Fichiers"
@@ -21,7 +22,7 @@ permissions = ["files"]
 mcp = [{ name = "files", bin = "jarvis-files" }]
 tools = [
   { name = "files.list", label = { en = "List a folder", fr = "Lister un dossier" }, readOnly = true, shallow = true, untrustedOutput = true, paths = ["/path"], summary = { en = "List {/path}", fr = "Lister {/path}" } },
-  { name = "files.search", label = { en = "Search files", fr = "Chercher des fichiers" }, untrustedOutput = true, paths = ["/path"], summary = { en = 'Search {/path} for "{/query}"', fr = "Chercher « {/query} » dans {/path}" } },
+  { name = "files.search", label = { en = "Search files", fr = "Chercher des fichiers" }, changesNothing = true, untrustedOutput = true, paths = ["/path"], summary = { en = 'Search {/path} for "{/query}"', fr = "Chercher « {/query} » dans {/path}" } },
   { name = "files.read", label = { en = "Read a file", fr = "Lire un fichier" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "files.write", label = { en = "Write a file", fr = "Écrire un fichier" }, untrustedOutput = true, paths = ["/path"], summary = { en = "Write {/path}", fr = "Écrire {/path}" } },
   { name = "files.rename", label = { en = "Rename files", fr = "Renommer des fichiers" }, untrustedOutput = true, paths = ["/folder"], summary = { en = "Rename files in {/folder}", fr = "Renommer des fichiers dans {/folder}" } },
