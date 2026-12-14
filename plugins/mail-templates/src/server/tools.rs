@@ -42,6 +42,21 @@ pub(crate) fn list() -> Vec<Tool> {
             }),
         ),
         Tool::new(
+            TemplatesTool::Update.name(),
+            "Change one of the user's mail templates: its subject and its text, and its name when newName is given. The fields are written in braces, as for mail_templates.add.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "name": name("The template's name, as mail_templates.list gives it."),
+                    "newName": name("Its new name, when the user renames it."),
+                    "subject": { "type": "string", "description": "The new subject, on one line, with its fields in braces." },
+                    "body": { "type": "string", "description": "The new text, with its fields in braces." }
+                },
+                "required": ["name", "body"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
             TemplatesTool::Remove.name(),
             "Remove one of the user's mail templates.",
             rmcp::object!({

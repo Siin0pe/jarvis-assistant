@@ -772,6 +772,21 @@ export default [
     tickets: ["JAR-368"],
   },
   {
+    // The mail templates' window opened beside its icon.
+    name: "mail-templates-window",
+    title: "Fenêtre des modèles de mails (?demo=mail_templates_window)",
+    demo: "mail_templates_window",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
+    name: "mail-templates-window-light",
+    title: "Fenêtre des modèles de mails en thème clair (?demo=mail_templates_window_light)",
+    demo: "mail_templates_window_light",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
     name: "history-unavailable",
     title: "Historique illisible (?demo=history_unavailable)",
     demo: "history_unavailable",

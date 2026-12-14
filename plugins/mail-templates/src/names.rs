@@ -12,6 +12,8 @@ pub(crate) enum TemplatesTool {
     List,
     #[serde(rename = "mail_templates.add")]
     Add,
+    #[serde(rename = "mail_templates.update")]
+    Update,
     #[serde(rename = "mail_templates.remove")]
     Remove,
     #[serde(rename = "mail_templates.fill")]

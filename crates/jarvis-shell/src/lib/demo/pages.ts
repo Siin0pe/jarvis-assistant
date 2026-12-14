@@ -106,6 +106,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   function_window_light: FunctionWindowDemo,
   function_window_top: FunctionWindowDemo,
   function_window_right: FunctionWindowDemo,
+  // The mail templates' window opened from the bar.
+  mail_templates_window: FunctionWindowDemo,
+  mail_templates_window_light: FunctionWindowDemo,
   // The first launch's model download, on the demo's install stream.
   onboarding: OnboardingDemo,
   // The first-launch journey's frame, a step at a time.

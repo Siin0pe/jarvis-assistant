@@ -74,6 +74,7 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
         [
             "mail_templates.list",
             "mail_templates.add",
+            "mail_templates.update",
             "mail_templates.remove",
             "mail_templates.fill",
         ]
@@ -162,5 +163,55 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
     assert_eq!(outcome, ToolOutcome::Done, "{text}");
     let (_, listed) = call(session.as_ref(), "mail_templates.list", json!({})).await;
     assert_eq!(listed, "The user has no mail template.");
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_template_is_changed_in_its_place_and_renamed() {
+    let data = tempfile::tempdir().expect("a data folder");
+    let session = start(data.path()).await;
+    for name in ["Relance devis", "Merci"] {
+        let (outcome, text) = call(
+            session.as_ref(),
+            "mail_templates.add",
+            json!({ "name": name, "subject": "Devis {numéro}", "body": "Bonjour {prénom}" }),
+        )
+        .await;
+        assert_eq!(outcome, ToolOutcome::Done, "{text}");
+    }
+
+    // A change keeps the template's place, under its new name.
+    let (outcome, text) = call(
+        session.as_ref(),
+        "mail_templates.update",
+        json!({
+            "name": "relance devis",
+            "newName": "Relance",
+            "subject": "Devis {numéro}",
+            "body": "Bonjour {prénom}, et merci."
+        }),
+    )
+    .await;
+    assert_eq!(outcome, ToolOutcome::Done, "{text}");
+    let (_, listed) = call(session.as_ref(), "mail_templates.list", json!({})).await;
+    assert!(
+        listed.contains("« Relance » · fields: numéro, prénom\n  Subject: Devis {numéro}\n  Text: Bonjour {prénom}, et merci."),
+        "{listed}"
+    );
+
+    assert!(
+        listed.find("« Relance »") < listed.find("« Merci »"),
+        "{listed}"
+    );
+
+    // Another template's name is refused.
+    let (outcome, taken) = call(
+        session.as_ref(),
+        "mail_templates.update",
+        json!({ "name": "Merci", "newName": "relance", "body": "Merci" }),
+    )
+    .await;
+    assert_eq!(outcome, ToolOutcome::Failed);
+    assert!(taken.contains("already named"), "{taken}");
     session.stop().await;
 }
