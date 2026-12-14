@@ -15,6 +15,7 @@ use super::offer::Offer;
 use super::registry::ToolRegistry;
 use super::restarts::Restarts;
 use crate::events::EventBus;
+use crate::plugins_tool::SpokenTool;
 
 /// One plugin's place in the host.
 pub(super) struct Entry {
@@ -53,9 +54,9 @@ pub(super) struct Inner {
     /// The plugin whose notice asks whether to restart it.
     pub(super) offer: Offer,
     pub(super) plugins: Mutex<BTreeMap<PluginId, Entry>>,
-    /// The names of every plugin's tools, from their manifests, which do
-    /// not change while Jarvis runs.
-    pub(super) tool_names: Arc<[String]>,
+    /// Every plugin's tools, from their manifests, which do not change
+    /// while Jarvis runs.
+    pub(super) spoken_tools: Arc<[SpokenTool]>,
     /// What each plugin needs of the others, from their manifests.
     pub(super) requirements: Requirements,
     /// The notice relay's task, from [`PluginHost::start`](super::PluginHost::start) to

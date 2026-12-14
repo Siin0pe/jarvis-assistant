@@ -30,7 +30,7 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Lang, NoticeLevel, PermissionReason, PermissionRequest,
-    PermissionRule, PermissionSettings, PermissionStore, PlannedCall, ToolCall, TurnId,
+    PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall, ToolCall, TurnId,
     UserDecision,
 };
 use parking_lot::Mutex;
@@ -372,8 +372,13 @@ impl PermissionGate {
 }
 
 impl Cards for PermissionGate {
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
-        self.inner.open.decide_spoken(turn_id, decision)
+    fn decide_open(
+        &self,
+        turn_id: &TurnId,
+        decision: UserDecision,
+        heard: &[PlanId],
+    ) -> SpokenAnswer {
+        self.inner.open.decide_spoken(turn_id, decision, heard)
     }
 
     /// A HUD that reloads shows these cards again.

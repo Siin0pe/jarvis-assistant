@@ -22,7 +22,7 @@ use jarvis_protocol::mock::{
 };
 use jarvis_protocol::{
     CommandError, CoreSettings, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, ProfileKind,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, PlanId, ProfileKind,
     ScreenReading, TurnId, UserDecision,
 };
 use tokio::sync::broadcast;
@@ -134,7 +134,12 @@ impl Clock for ZeroClock {
 struct NoCards;
 
 impl Cards for NoCards {
-    fn decide_open(&self, _turn_id: &TurnId, _decision: UserDecision) -> SpokenAnswer {
+    fn decide_open(
+        &self,
+        _turn_id: &TurnId,
+        _decision: UserDecision,
+        _heard: &[PlanId],
+    ) -> SpokenAnswer {
         SpokenAnswer::NoCard
     }
 

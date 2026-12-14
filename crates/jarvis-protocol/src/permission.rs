@@ -113,7 +113,8 @@ pub struct ToolPlan {
 /// (`status`) and the CLI can show it. The user answers by voice or by text:
 /// the card's buttons, the CLI, or "oui" / "non" typed or said. "oui" is
 /// `allow_once`, "non" is `deny`; any other request interrupts the turn and
-/// starts a new one.
+/// starts a new one. A spoken "non" always answers; a spoken "oui" only
+/// when `spokenYes` says so.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -125,6 +126,12 @@ pub struct PermissionRequest {
     /// ([`AlwaysOffer::of_card`]); never after text from outside. The core
     /// takes « always » on a card that does not offer it as « once ».
     pub always: AlwaysOffer,
+    /// Whether a « oui » said aloud answers the card. Without text from
+    /// outside, always. After it (ADR-0030), only for steps that stay on the
+    /// computer, said in one sentence, and once Jarvis has said that
+    /// sentence aloud, which the core checks: the « oui » then answers what
+    /// the user heard (ADR-0106). Otherwise the « oui » is given on screen.
+    pub spoken_yes: bool,
 }
 
 impl PermissionRequest {
@@ -134,13 +141,43 @@ impl PermissionRequest {
     /// chosen (ADR-0030).
     #[must_use]
     pub fn new(plan: ToolPlan) -> Self {
-        let always = if plan.untrusted_sources.is_empty() {
+        let trusted = plan.untrusted_sources.is_empty();
+        let always = if trusted {
             AlwaysOffer::of_card(&plan.calls)
         } else {
             AlwaysOffer::Never
         };
-        Self { plan, always }
+        let spoken_yes = trusted
+            || (plan
+                .calls
+                .iter()
+                .filter(|call| call.needs_validation)
+                .all(|call| {
+                    call.reason
+                        .is_some_and(PermissionReason::stays_on_the_computer)
+                })
+                && is_one_sentence(&plan.announcement));
+        Self {
+            plan,
+            always,
+            spoken_yes,
+        }
     }
+}
+
+/// Whether `text` is said in one sentence: not blank, no line break, and no
+/// mark that ends a sentence (`.`, `!`, `?`, `…`) followed by a space and
+/// more text. A quoted value that holds a sentence of its own makes two.
+fn is_one_sentence(text: &str) -> bool {
+    let text = text.trim();
+    !text.is_empty()
+        && !text.contains('\n')
+        && !text.char_indices().any(|(at, mark)| {
+            let rest = &text[at + mark.len_utf8()..];
+            matches!(mark, '.' | '!' | '?' | '…')
+                && rest.starts_with(char::is_whitespace)
+                && rest.trim_start().chars().any(char::is_alphanumeric)
+        })
 }
 
 /// The user's answer to a confirmation card.
@@ -337,6 +374,50 @@ mod tests {
         );
         let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
         assert_eq!(after_a_mail.always, AlwaysOffer::Never);
+    }
+
+    /// A « oui » said aloud answers a card after text from outside only for
+    /// a step that stays on the computer, said in one sentence (ADR-0106).
+    #[test]
+    fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
+        let card = |reason: Option<PermissionReason>, announcement: &str, sources: &[&str]| {
+            let mut call = planned(true, AlwaysOffer::Never);
+            call.reason = reason;
+            PermissionRequest::new(ToolPlan {
+                id: PlanId::new("p1"),
+                calls: vec![call],
+                announcement: announcement.to_owned(),
+                untrusted_sources: sources.iter().map(|&source| source.to_owned()).collect(),
+            })
+            .spoken_yes
+        };
+        let edit = Some(PermissionReason::EditDocument);
+        let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », d'accord ?";
+        let read = ["writing.get_selection"];
+        assert!(card(edit, replace, &[]));
+        assert!(card(edit, replace, &read));
+        assert!(card(
+            Some(PermissionReason::DeleteFile),
+            "Je vais supprimer a.txt, d'accord ?",
+            &read
+        ));
+        // A step that sends something out is answered on screen.
+        assert!(!card(Some(PermissionReason::SendMail), replace, &read));
+        assert!(!card(Some(PermissionReason::OnlineService), replace, &read));
+        assert!(!card(Some(PermissionReason::SystemCommand), replace, &read));
+        // So is a step asked with no reason: what it does is not known.
+        assert!(!card(None, replace, &read));
+        // And one that is not said in one sentence.
+        let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », d'accord ?";
+        assert!(!card(edit, two, &read));
+        assert!(!card(
+            edit,
+            "Je vais remplacer « a\nb » par « c », d'accord ?",
+            &read
+        ));
+        assert!(!card(edit, "", &read));
+        // Without text from outside, a « oui » said aloud always answers.
+        assert!(card(Some(PermissionReason::SendMail), two, &[]));
     }
 
     #[test]

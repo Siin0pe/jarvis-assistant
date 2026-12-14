@@ -17,7 +17,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use async_trait::async_trait;
 use jarvis_protocol::{
     CORE_PLUGIN, CoreToolName, Decision, PluginInfo, PluginManifest, PluginState, ToolCall,
-    ToolCallId, ToolSpec,
+    ToolCallId, ToolLabel, ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -115,6 +115,17 @@ fn named(arguments: &Value) -> Result<String, String> {
     Ok(plugin.to_owned())
 }
 
+/// A plugin's tool as the voice speaks of it: its name, which the voice
+/// never says, and its label, said in its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SpokenTool {
+    /// The name the model calls it by, `writing.replace_selection`.
+    pub(crate) name: String,
+    /// What the user reads of it, « Remplacer le texte sélectionné »; a
+    /// tool that declares none is never named aloud.
+    pub(crate) label: Option<ToolLabel>,
+}
+
 /// Turns plugins on for the user's voice, and lists them: the plugin host.
 #[async_trait]
 pub(crate) trait PluginControl: Send + Sync {
@@ -124,8 +135,8 @@ pub(crate) trait PluginControl: Send + Sync {
     /// Every plugin with its state, as `plugin.list` gives them.
     fn plugins(&self) -> Vec<PluginInfo>;
 
-    /// The names of every plugin's tools, as their manifests declare them.
-    fn tool_names(&self) -> Arc<[String]>;
+    /// Every plugin's tools, as their manifests declare them.
+    fn spoken_tools(&self) -> Arc<[SpokenTool]>;
 
     /// Turns the plugin `named` on; says what the model may tell, or why not.
     /// A plugin the user left off turns on only when `confirmed`: the user
@@ -174,10 +185,10 @@ impl PluginLink {
         self.control().is_some_and(|control| control.has_plugins())
     }
 
-    /// The names of the plugins' tools; none while nothing answers.
-    pub(crate) fn tool_names(&self) -> Arc<[String]> {
+    /// The plugins' tools; none while nothing answers.
+    pub(crate) fn spoken_tools(&self) -> Arc<[SpokenTool]> {
         self.control()
-            .map_or_else(|| Arc::from([]), |control| control.tool_names())
+            .map_or_else(|| Arc::from([]), |control| control.spoken_tools())
     }
 
     /// The plugins that are off, the user's choice or given up after

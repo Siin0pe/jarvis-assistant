@@ -8,7 +8,7 @@ mod unsupported;
 #[cfg(windows)]
 mod windows;
 
-pub use ports::Selection;
+pub use ports::{Selection, Window};
 #[cfg(not(windows))]
 pub use unsupported::SystemSelection;
 #[cfg(windows)]

@@ -18,5 +18,5 @@ mod selection;
 mod server;
 
 pub use error::WritingError;
-pub use selection::{Selection, SystemSelection};
+pub use selection::{Selection, SystemSelection, Window};
 pub use server::WritingServer;

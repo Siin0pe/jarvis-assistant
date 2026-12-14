@@ -103,7 +103,7 @@ Running them (built, `orchestrator/direct.rs`): « répète » says the last ans
 with the voice off, it shows the answer again as a notice. While a turn runs, it leaves it running and says so.
 « plus court » starts a turn whose request stays the user's words, with an instruction to shorten the last answer added to that turn's system prompt (`extra_context`).
 « oui » and « non » answer the card the running turn waits on through the `Cards` port, which the `PermissionGate` implements (`allow_once` for every call the card shows, none rejected, or `deny`);
-a « oui » to a card that names untrusted sources (ADR-0030) is taken on screen only, as the voice never read them. With no turn running, « oui » and « non » go to the model as an answer;
+a « oui » to a card that names untrusted sources (ADR-0030) is taken by voice when the card's `spokenYes` allows it and the voice took the plan's announcement (the relay records it, `Shared::announced`), else on screen only (ADR-0106). With no turn running, « oui » and « non » go to the model as an answer;
 with a turn running and no card open, they are ignored, as a new turn would cut the approved calls.
 A pause, a goodbye, « répète » or « plus court » before any answer, « répète » during a turn and a « oui » taken on screen only are confirmed by a ready-made phrase in the language the user spoke, as a notice flagged to be said aloud when the answers are.
 
@@ -234,7 +234,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
    the bridge's diagnostic page (`Live.svelte`) is a dev tool, shown by `?bridge` in a dev build only.
    Its typed journey (built; `Journey.svelte`) uses both: a request typed in a field goes as `turn.submit`, the answer shows as its `turn.delta` arrive, « Interrompre » sends `turn.interrupt`, a « Je continue ? » card opens on `permission.request` with buttons that send `permission.decide`, and a refusal shows as the core gave it (`model_unavailable`, with the model's state beside the field while it starts).
    A typed « oui » or « non » is sent as any request: while a turn runs, the core answers its open card with it instead of starting a turn (`Orchestrator::try_handle`), as `turn.submit` promises;
-   one that answers nothing (no card open, or a « oui » to a card that names untrusted sources, ADR-0030) is refused with `invalid_argument` and its reason in the user's language, and the turn goes on, where a new turn would cut it.
+   one that answers nothing (no card open, or a « oui » the card takes on screen only, ADR-0106) is refused with `invalid_argument` and its reason in the user's language, and the turn goes on, where a new turn would cut it.
    `tests/journey.rs` runs the whole journey on the assembled Jarvis with a fake llama-server.
 6. When Jarvis quits (« Quitter Jarvis » in its icon's menu, or the main window closed with no icon there), the model server stops, then the last log lines are written.
 

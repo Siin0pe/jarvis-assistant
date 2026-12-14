@@ -381,7 +381,7 @@ impl Orchestrator {
             cancel: cancel.clone(),
             hush,
             started,
-            tools: self.plugins.tool_names(),
+            tools: self.plugins.spoken_tools(),
         };
         let task = relay.spawn(stream, seen, span);
         *running = Some(Running {

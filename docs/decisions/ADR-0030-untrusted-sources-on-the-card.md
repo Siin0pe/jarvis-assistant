@@ -1,6 +1,6 @@
 # ADR-0030: The card names the text from outside a step may come from
 
-- Status: Accepted; « what ran without a card still does » (point 3): an exception for `memory.remember` is proposed in [ADR-0057](ADR-0057-preferences-remembered-by-a-tool.md)
+- Status: Accepted; « what ran without a card still does » (point 3): an exception for `memory.remember` is proposed in [ADR-0057](ADR-0057-preferences-remembered-by-a-tool.md); the « oui » said aloud to such a card is set by [ADR-0106](ADR-0106-spoken-yes-to-a-step-heard.md)
 - Date: 2026-12-06
 - Tickets: JAR-122
 

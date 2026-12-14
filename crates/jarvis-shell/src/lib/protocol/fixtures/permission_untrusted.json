@@ -132,7 +132,8 @@
             "mail.read"
           ]
         },
-        "always": "never"
+        "always": "never",
+        "spokenYes": false
       }
     }
   },

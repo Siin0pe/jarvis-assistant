@@ -2,7 +2,7 @@
 //! files: included by `orchestrator.rs`, which re-exports it.
 
 use jarvis_core::{Cards, SpokenAnswer};
-use jarvis_protocol::{PermissionRequest, TurnId, UserDecision};
+use jarvis_protocol::{PermissionRequest, PlanId, TurnId, UserDecision};
 use parking_lot::Mutex;
 
 /// Validation cards a test opens for a turn; records each decision.
@@ -10,6 +10,8 @@ use parking_lot::Mutex;
 pub(crate) struct FakeCards {
     open: Mutex<Option<TurnId>>,
     decided: Mutex<Vec<(TurnId, UserDecision)>>,
+    /// The plans said aloud that the last spoken answer came with.
+    pub(crate) heard: Mutex<Vec<PlanId>>,
     /// What `pending` gives.
     pub(crate) pending: Mutex<Vec<PermissionRequest>>,
 }
@@ -27,7 +29,13 @@ impl FakeCards {
 }
 
 impl Cards for FakeCards {
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
+    fn decide_open(
+        &self,
+        turn_id: &TurnId,
+        decision: UserDecision,
+        heard: &[PlanId],
+    ) -> SpokenAnswer {
+        heard.clone_into(&mut self.heard.lock());
         let mut open = self.open.lock();
         if open.as_ref() != Some(turn_id) {
             return SpokenAnswer::NoCard;

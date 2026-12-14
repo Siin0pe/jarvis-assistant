@@ -1,7 +1,7 @@
 // What the approval card shows of a `permission.request`, and
 // what its keys answer. The core decides what is asked, what « always »
-// keeps (`always`) and which « oui » it takes by voice (ADR-0030); these
-// functions only read it.
+// keeps (`always`) and which « oui » it takes by voice (`spokenYes`,
+// ADR-0106); these functions only read it.
 
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PlannedCall } from "../protocol/PlannedCall";
@@ -33,12 +33,12 @@ export type VoiceHint = "both" | "no" | null;
 
 /**
  * The voice hint while the voice `listening`. The core takes a spoken
- * « non » always, but a spoken « oui » only for a card that names no
- * untrusted source (`SpokenAnswer::OnScreenOnly`, ADR-0030).
+ * « non » always, and a spoken « oui » where the card says so (`spokenYes`,
+ * ADR-0106).
  */
 export function voiceHint(request: PermissionRequest, listening: boolean): VoiceHint {
   if (!listening) return null;
-  return request.plan.untrustedSources.length === 0 ? "both" : "no";
+  return request.spokenYes ? "both" : "no";
 }
 
 /** The answer a key gives on the card, or `null` for a key it leaves alone. */

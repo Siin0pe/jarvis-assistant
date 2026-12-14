@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -14,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::WritingError;
 use crate::selection::text::selected;
-use crate::selection::{Selection, SystemSelection};
+use crate::selection::{Selection, SystemSelection, Window};
 
 mod tools;
 
@@ -27,6 +28,9 @@ pub struct WritingServer {
     /// The focused application, a fake in tests and the system in the
     /// application.
     selection: Arc<dyn Selection>,
+    /// The window the last selection is read in: the replacement gives it
+    /// the focus back first, since Jarvis's card takes it in between.
+    origin: Arc<Mutex<Option<Window>>>,
 }
 
 /// One parsed request, so the blocking work takes only typed values.
@@ -58,6 +62,7 @@ impl WritingServer {
     pub fn new(selection: impl Selection + 'static) -> Self {
         Self {
             selection: Arc::new(selection),
+            origin: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -93,8 +98,10 @@ impl WritingServer {
             return Err(cancelled());
         }
         let selection = Arc::clone(&self.selection);
+        let origin = Arc::clone(&self.origin);
         let token = cancel.clone();
-        let task = tokio::task::spawn_blocking(move || run(selection.as_ref(), job, &token));
+        let task =
+            tokio::task::spawn_blocking(move || run(selection.as_ref(), &origin, job, &token));
         let result = tokio::select! {
             () = cancel.cancelled() => return Err(cancelled()),
             result = task => result.map_err(|error| {
@@ -109,9 +116,12 @@ impl WritingServer {
     }
 }
 
-/// Runs one parsed request on the blocking thread.
+/// Runs one parsed request on the blocking thread. A read keeps the window
+/// it was made in as `origin`; a replacement gives that window the focus
+/// back, then reads the selection again and pastes.
 fn run(
     selection: &dyn Selection,
+    origin: &Mutex<Option<Window>>,
     job: Work,
     cancel: &CancellationToken,
 ) -> Result<String, WritingError> {
@@ -119,8 +129,19 @@ fn run(
         return Err(WritingError::Cancelled);
     }
     match job {
-        Work::Get => selected(selection, cancel),
+        Work::Get => {
+            let window = selection.focused();
+            let text = selected(selection, cancel)?;
+            *origin.lock() = window;
+            Ok(text)
+        }
         Work::Replace(args) => {
+            let read_in = *origin.lock();
+            if let Some(window) = read_in
+                && selection.focused() != Some(window)
+            {
+                selection.focus(window, cancel)?;
+            }
             selection.replace(&args.original, &args.text, cancel)?;
             Ok("The selected text was replaced.".to_owned())
         }

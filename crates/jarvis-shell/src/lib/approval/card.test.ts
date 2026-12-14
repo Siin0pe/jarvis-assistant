@@ -41,8 +41,11 @@ describe("the card's rules", () => {
     const command = await cardOf("permission_command");
     expect(voiceHint(command, true)).toBe("both");
     expect(voiceHint(command, false)).toBeNull();
-    // A spoken « oui » to a card with text from outside is refused (ADR-0030).
+    // A mail after text from outside: the « oui » is given on screen.
     expect(voiceHint(await cardOf("permission_untrusted"), true)).toBe("no");
+    // A step after text from outside that the core takes a spoken « oui » for.
+    const local = { ...(await cardOf("permission_untrusted")), spokenYes: true };
+    expect(voiceHint(local, true)).toBe("both");
   });
 
   it("eases from 0 to 1 over its duration, and holds outside it", () => {
