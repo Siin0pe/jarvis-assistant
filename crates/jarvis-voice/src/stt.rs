@@ -34,6 +34,6 @@ pub use ports::{ShortStep, SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};
 pub use second_pass::{SECOND_PASS_THREADS, SecondPass};
-pub use short::ShortTake;
+pub use short::{ShortTake, ShortWord};
 pub use transducer::StreamingTransducer;
 pub use two_pass::{Retranscriber, TwoPass};

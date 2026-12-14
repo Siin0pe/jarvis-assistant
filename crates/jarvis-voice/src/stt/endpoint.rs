@@ -10,10 +10,10 @@
 //! last words come at once instead of waiting for the model's next chunk
 //! (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
-//! While Jarvis speaks or waits for an answer
-//! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
+//! While Jarvis speaks or waits for an answer, or listens for his name
+//! ([`Endpointer::recover_short_words`]), speech that ends with no text is
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
-//! would end: « oui », « non » or « stop » said alone gives its
+//! would end: « oui », « non », « stop » or the name said alone gives its
 //! `voice.final`. The take is decoded a chunk per block while the
 //! stream goes on, so the listening thread never waits for it, but
 //! for its first 3 chunks while Jarvis speaks.
@@ -28,8 +28,7 @@ use tracing::debug;
 use self::state::{Limits, Utterance};
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError};
-use super::short::{Recovered, ShortRecovery};
-use crate::answer::JarvisVoice;
+use super::short::{Recovered, ShortRecovery, ShortWord};
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -202,19 +201,19 @@ impl<E: SttEngine> Endpointer<E> {
         self.engine.retranscribe(audio, self.lang)
     }
 
-    /// Recovers short answers said alone while the voice is as `voice`
-    /// says: speech that ends with no text is transcribed again on its own,
-    /// and gives `voice.final` with the answer's word when it says one that
-    /// counts (« stop » while Jarvis speaks; « oui », « non » and « stop »
-    /// once he has finished). `None` stops it, and keeps no audio: call it
-    /// with `None` when Jarvis neither speaks nor waits for an answer (the
-    /// « Je continue ? » card, the follow-up window); a take being
-    /// transcribed is then dropped. A take transcribed while the voice
-    /// changes is read with the voice it has once it is over.
-    pub fn recover_short_answers(&mut self, voice: Option<JarvisVoice>) {
-        match (voice, &mut self.answers) {
-            (Some(voice), Some(answers)) => answers.set_voice(voice),
-            (Some(voice), answers) => *answers = Some(ShortRecovery::new(voice)),
+    /// Recovers short words said alone, as `word` says: speech that ends
+    /// with no text is transcribed again on its own, and gives
+    /// `voice.final` with the word it says when that word counts (« stop »
+    /// while Jarvis speaks; « oui », « non » and « stop » once he has
+    /// finished; the name at rest). `None` stops it, and keeps no audio:
+    /// call it with `None` when Jarvis neither speaks, waits for an answer
+    /// (the « Je continue ? » card, the follow-up window) nor listens for
+    /// his name; a take being transcribed is then dropped. A take
+    /// transcribed while `word` changes is read as it is once it is over.
+    pub fn recover_short_words(&mut self, word: Option<ShortWord>) {
+        match (word, &mut self.answers) {
+            (Some(word), Some(answers)) => answers.set_word(word),
+            (Some(word), answers) => *answers = Some(ShortRecovery::new(word)),
             (None, answers) => {
                 if let Some(mut stopped) = answers.take() {
                     stopped.cancel(&mut self.engine);

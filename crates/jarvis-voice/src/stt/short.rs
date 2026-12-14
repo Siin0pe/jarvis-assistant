@@ -7,7 +7,9 @@
 //! keeps the last seconds of audio in a [`ShortTake`]; when speech ended
 //! with no text, the speech is transcribed on its own
 //! ([`SttEngine::start_short`]) and read as a [`ShortAnswer`], which
-//! counts as the rule says ([`short_answer`]).
+//! counts as the rule says ([`short_answer`]). At rest, the name said
+//! alone often gives no text either: its take wakes Jarvis when one of
+//! its copies reads as a call ([`name_said`]).
 
 use std::collections::VecDeque;
 use std::ops::{Range, RangeInclusive};
@@ -18,6 +20,7 @@ use jarvis_protocol::Lang;
 use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::answer::{JarvisVoice, ShortAnswer};
 use crate::vad::{SAMPLE_RATE, samples_in};
+use crate::wake::Addressing;
 
 /// The last audio kept: a short word, its margins and the wait for the end
 /// of an utterance after it (1.05 s) fit.
@@ -78,8 +81,8 @@ impl ShortTake {
     /// look long.
     ///
     /// Call it for speech the stream gave no text for, only while Jarvis
-    /// speaks or waits for an answer (the card, the follow-up window):
-    /// elsewhere a short word is not an answer.
+    /// speaks or waits for an answer (the card, the follow-up window), or
+    /// listens for his name at rest: elsewhere a short word is nothing.
     pub fn word(&mut self, speech: Range<u64>) -> Option<&[f32]> {
         let margin = margin_samples() as u64;
         let first = self.end.saturating_sub(self.audio.len() as u64);
@@ -105,6 +108,28 @@ impl ShortTake {
 /// said over it, and does not count.
 const SPEAKING_PIECES: usize = 3;
 
+/// What a short word said alone is listened for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShortWord {
+    /// An answer to Jarvis, while his voice is as it says: « stop »,
+    /// « oui », « non ».
+    Answer(JarvisVoice),
+    /// His name, at rest: « Jarvis » said alone wakes him.
+    Name,
+}
+
+/// The word a take of the name gives as its `voice.final`, read again as
+/// a call by the listening thread.
+const NAME: &str = "Jarvis";
+
+/// Whether a take's `text` says the name: the take is given to the model
+/// several times, so each copy, cut at its punctuation, is read alone, and
+/// one read as a call ([`Addressing`]) is enough.
+fn name_said(text: &str) -> bool {
+    text.split([',', '.', '!', '?', ';'])
+        .any(|copy| matches!(Addressing::read(copy), Addressing::Call { .. }))
+}
+
 /// The short answer `transcript` says, if that answer counts while the
 /// voice is as `voice` says, read in `lang`, the user's language setting,
 /// which the take is transcribed in.
@@ -112,47 +137,48 @@ fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Opti
     ShortAnswer::read(&transcript.text, lang).filter(|answer| answer.counts(voice))
 }
 
-/// Short answers recovered while the voice is as it says: the last audio,
+/// Short words recovered as [`ShortWord`] says: the last audio,
 /// and the take being transcribed, a chunk per block of the stream, so the
 /// listening thread never waits for it, but for the first ones
 /// while Jarvis speaks ([`SPEAKING_PIECES`]).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ShortRecovery {
-    voice: JarvisVoice,
+    word: ShortWord,
     take: ShortTake,
     /// While a take is transcribed: where its speech ended.
     speech_end: Option<u64>,
 }
 
-/// A short answer recovered: what it says, and where its speech ended.
+/// A short word recovered: what it says, and where its speech ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Recovered {
-    /// The word its `voice.final` carries ([`ShortAnswer::word_heard`]).
+    /// The word its `voice.final` carries ([`ShortAnswer::word_heard`], or
+    /// the name).
     pub(super) word: &'static str,
     pub(super) speech_end: u64,
 }
 
 impl ShortRecovery {
-    pub(super) fn new(voice: JarvisVoice) -> Self {
+    pub(super) fn new(word: ShortWord) -> Self {
         Self {
-            voice,
+            word,
             take: ShortTake::default(),
             speech_end: None,
         }
     }
 
-    /// The voice a take is read with once it is over, even when it changed
-    /// while the take was transcribed.
-    pub(super) const fn set_voice(&mut self, voice: JarvisVoice) {
-        self.voice = voice;
+    /// What a take is read as once it is over, even when it changed while
+    /// the take was transcribed.
+    pub(super) const fn set_word(&mut self, word: ShortWord) {
+        self.word = word;
     }
 
     /// Pieces to decode in the block that starts a take: one as the
     /// stream's own, or [`SPEAKING_PIECES`] while Jarvis speaks.
     pub(super) const fn pieces_at_start(&self) -> usize {
-        match self.voice {
-            JarvisVoice::Speaking => SPEAKING_PIECES,
-            JarvisVoice::Finished => 1,
+        match self.word {
+            ShortWord::Answer(JarvisVoice::Speaking) => SPEAKING_PIECES,
+            ShortWord::Answer(JarvisVoice::Finished) | ShortWord::Name => 1,
         }
     }
 
@@ -220,9 +246,14 @@ impl ShortRecovery {
             }
         };
         self.speech_end = None;
+        let word = self.word;
         Ok(heard.and_then(|heard| {
-            let answer = short_answer(&heard, lang, self.voice)?;
-            let word = answer.word_heard(&heard.text, lang);
+            let word = match word {
+                ShortWord::Answer(voice) => {
+                    short_answer(&heard, lang, voice)?.word_heard(&heard.text, lang)
+                }
+                ShortWord::Name => name_said(&heard.text).then_some(NAME)?,
+            };
             Some(Recovered { word, speech_end })
         }))
     }

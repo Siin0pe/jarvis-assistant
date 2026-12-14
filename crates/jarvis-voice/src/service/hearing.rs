@@ -36,7 +36,7 @@ use super::config::{READ_EVERY, vad_settings};
 use crate::answer::JarvisVoice;
 use crate::echo::{EchoFilter, EchoSettings, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
-use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
+use crate::stt::{Block, EndpointSettings, Endpointer, ShortWord, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
 use over_voice::{AfterEcho, after_echo};
@@ -93,9 +93,9 @@ pub(super) struct Hearing {
     echo_words: usize,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
-    /// What the endpointer was last told for the short answers:
+    /// What the endpointer was last told for the short words:
     /// none at first, as the endpointer starts.
-    short_answers: Option<JarvisVoice>,
+    short_words: Option<ShortWord>,
     /// The audio read back from the history at a speech start.
     audio: Vec<f32>,
     /// The utterance's audio, for the second pass.
@@ -145,7 +145,7 @@ impl Hearing {
             barged: false,
             echo_words: 0,
             speech_start: None,
-            short_answers: None,
+            short_words: None,
             audio: Vec::new(),
             whole: Whole::new(),
         })
@@ -219,7 +219,7 @@ impl Hearing {
             self.drop_utterance();
             return;
         }
-        self.short_answers(read.requests);
+        self.short_words(read);
         let history = detector.history();
         let end = history.received();
         let replay;
@@ -334,18 +334,20 @@ impl Hearing {
         }
     }
 
-    /// Short answers said alone are recovered: « stop » while
+    /// Short words said alone are recovered: « stop » while
     /// Jarvis's voice sounds, « oui », « non » and « stop » once it has
-    /// finished, while a transcript is a request.
-    fn short_answers(&mut self, requests: bool) {
-        let voice = if self.sounding.is_some() {
-            Some(JarvisVoice::Speaking)
+    /// finished, while a transcript is a request, and his name at rest.
+    fn short_words(&mut self, read: &Read<'_>) {
+        let word = if self.sounding.is_some() {
+            Some(ShortWord::Answer(JarvisVoice::Speaking))
+        } else if read.requests {
+            Some(ShortWord::Answer(JarvisVoice::Finished))
         } else {
-            requests.then_some(JarvisVoice::Finished)
+            read.names.then_some(ShortWord::Name)
         };
-        if self.short_answers != voice {
-            self.short_answers = voice;
-            self.endpointer.recover_short_answers(voice);
+        if self.short_words != word {
+            self.short_words = word;
+            self.endpointer.recover_short_words(word);
         }
     }
 

@@ -147,7 +147,7 @@ fn only_the_last_seconds_are_kept_and_a_gap_starts_afresh() {
 #[test]
 fn a_recovery_steps_until_its_take_is_over_and_reads_it_then() {
     let mut stt = engine(&["stop"]).holding_short(2);
-    let mut recovery = ShortRecovery::new(JarvisVoice::Speaking);
+    let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
@@ -170,7 +170,7 @@ fn a_recovery_steps_until_its_take_is_over_and_reads_it_then() {
 #[test]
 fn a_failed_or_cancelled_take_is_no_longer_under_way() {
     let mut stt = engine(&[]).failing_short();
-    let mut recovery = ShortRecovery::new(JarvisVoice::Finished);
+    let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Finished));
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
@@ -189,11 +189,11 @@ fn a_take_is_read_with_the_voice_it_started_with() {
     // Started while Jarvis spoke, which would refuse « oui »; the voice
     // finished before the take was read, which counts.
     let mut stt = engine(&["Oui."]).holding_short(1);
-    let mut recovery = ShortRecovery::new(JarvisVoice::Speaking);
+    let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
-    recovery.set_voice(JarvisVoice::Finished);
+    recovery.set_word(ShortWord::Answer(JarvisVoice::Finished));
     assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
     assert_eq!(
         recovery.step(&mut stt, Lang::Fr).unwrap(),
@@ -220,4 +220,42 @@ fn a_speech_range_past_the_kept_audio_stops_at_the_take_s_end() {
     // The detector's end reaches far past what the take kept.
     let word = short.word(0..position(3_000)).expect("the loud part");
     assert_eq!(word.len(), 500 * MS);
+}
+
+/// What a take of the name heard as `heard` gives at rest.
+fn name_from(heard: &str) -> Option<Recovered> {
+    let mut stt = engine(&[heard]);
+    let mut recovery = ShortRecovery::new(ShortWord::Name);
+    let audio = take(300);
+    recovery.push(&audio, audio.len() as u64);
+    recovery.start(&mut stt, 0..position(700), Lang::Fr);
+    recovery.step(&mut stt, Lang::Fr).unwrap()
+}
+
+#[test]
+fn at_rest_a_take_whose_copy_reads_as_a_call_gives_the_name() {
+    // Each copy of the take is read alone: one heard right is enough.
+    for heard in ["Jarvis, Jarvis", "Service, Jarvis", "Jarvi. Jarvi"] {
+        assert_eq!(
+            name_from(heard),
+            Some(Recovered {
+                word: "Jarvis",
+                speech_end: position(700),
+            }),
+            "{heard}"
+        );
+    }
+}
+
+#[test]
+fn at_rest_a_take_of_another_word_or_an_answer_gives_nothing() {
+    for heard in [
+        "Charles, Charles",
+        "Service, service",
+        "J'arrive, j'arrive",
+        "oui",
+        "stop",
+    ] {
+        assert_eq!(name_from(heard), None, "{heard}");
+    }
 }

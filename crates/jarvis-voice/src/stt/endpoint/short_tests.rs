@@ -7,7 +7,7 @@ use super::Endpointer;
 use super::tests::{MS, end, endpointer, engine, feed, fin, finals, run, start, utterance};
 use crate::answer::JarvisVoice;
 use crate::speech::SpeechEvent;
-use crate::stt::ScriptedStt;
+use crate::stt::{ScriptedStt, ShortWord};
 
 /// Feeds `total_ms` of audio in 10 ms blocks, a loud tone from `word_ms.0`
 /// to `word_ms.1` and silence elsewhere, as [`run`] does.
@@ -37,7 +37,7 @@ fn oui_events() -> [(u64, SpeechEvent); 2] {
 #[test]
 fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
     let mut endpointer = endpointer(silent_engine(&["Ouais."]), Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
     // When an utterance with text would end (800 ms + 250 ms after the
     // speech), with the speech's end, in the user's language; and nothing
@@ -57,7 +57,7 @@ fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
 #[test]
 fn while_jarvis_speaks_only_stop_gives_a_final() {
     let mut endpointer = endpointer(silent_engine(&["oui", "Stop !"]), Lang::En);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     assert_eq!(run_word(&mut endpointer, 3_000, OUI, &oui_events()), []);
     // A new take, as after a silence the stream was not fed.
     endpointer.reset();
@@ -72,7 +72,7 @@ fn while_jarvis_speaks_only_stop_gives_a_final() {
 #[test]
 fn while_jarvis_speaks_a_take_is_over_in_the_block_that_starts_it() {
     let mut endpointer = endpointer(silent_engine(&["Stop !"]).holding_short(2), Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
     assert_eq!(finals, [(2_350, fin("stop", Lang::Fr, 1_300))]);
     assert_eq!(endpointer.engine().short_steps(), 3);
@@ -83,7 +83,7 @@ fn while_jarvis_speaks_a_take_is_over_in_the_block_that_starts_it() {
 #[test]
 fn a_longer_take_goes_on_a_piece_per_block_after_three() {
     let mut endpointer = endpointer(silent_engine(&["Stop !"]).holding_short(5), Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
     assert_eq!(finals, [(2_380, fin("stop", Lang::Fr, 1_300))]);
     assert_eq!(endpointer.engine().short_steps(), 6);
@@ -93,7 +93,7 @@ fn a_longer_take_goes_on_a_piece_per_block_after_three() {
 #[test]
 fn a_recovered_arrete_stays_arrete_in_its_final() {
     let mut endpointer = endpointer(silent_engine(&["Arrête, arrête"]), Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
     assert_eq!(finals, [(2_350, fin("arrête", Lang::Fr, 1_300))]);
 }
@@ -103,8 +103,8 @@ fn short_answers_are_not_recovered_unless_asked() {
     let mut endpointer = endpointer(silent_engine(&["oui"]), Lang::Fr);
     assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
     endpointer.reset();
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
-    endpointer.recover_short_answers(None);
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
+    endpointer.recover_short_words(None);
     assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
     assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
 }
@@ -114,7 +114,7 @@ fn a_short_noise_gives_no_final() {
     // The take is transcribed, but no word comes out, or none that is an
     // answer.
     let mut endpointer = endpointer(silent_engine(&["", "euh"]), Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
     endpointer.reset();
     assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
@@ -126,7 +126,7 @@ fn speech_with_text_is_never_transcribed_again() {
     let stt =
         engine(vec![utterance("oui", Some(Lang::Fr), 1_000)], 300, 10_000).hearing_short(&["non"]);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
     assert_eq!(finals, [(2_350, fin("oui", Lang::Fr, 1_300))]);
     assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
@@ -147,7 +147,7 @@ fn a_short_answer_that_goes_on_after_a_pause_is_one_request() {
     )
     .hearing_short(&["non"]);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let events = [start(OUI.0), end(OUI.1 + 500), start(1_900), end(3_800)];
     let finals = run_word(&mut endpointer, 6_000, (OUI.0, 3_300), &events);
     assert_eq!(
@@ -161,7 +161,7 @@ fn a_short_answer_that_goes_on_after_a_pause_is_one_request() {
 fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
     let stt = silent_engine(&[]).failing_short();
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let results = feed(&mut endpointer, 0, 5_000, OUI, &oui_events());
     let errors = results.iter().filter(|(_, result)| result.is_err()).count();
     assert!(
@@ -183,7 +183,7 @@ const HELD_STEPS: usize = 30;
 fn the_stream_goes_on_while_a_held_short_take_is_transcribed() {
     let stt = silent_engine(&["Stop !"]).holding_short(HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let results = feed(&mut endpointer, 0, 5_000, OUI, &oui_events());
     // Every block returned and was given to the stream while the take was
     // held: one step of it per block, never all of them in one.
@@ -202,7 +202,7 @@ fn the_stream_goes_on_while_a_held_short_take_is_transcribed() {
 fn a_noise_heard_while_a_stop_is_decoded_does_not_drop_it() {
     let stt = silent_engine(&["stop"]).holding_short(HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     // The take starts at 2.35 s; a cough, with no text, is reported at
     // 2.5 s.
     let events = [start(OUI.0), end(OUI.1 + 500), start(2_250), end(2_900)];
@@ -216,7 +216,7 @@ fn a_short_word_said_again_after_a_take_that_gave_nothing_is_tried_in_turn() {
     // decoded (until 2.95 s).
     let stt = silent_engine(&["", "non"]).holding_short(2 * HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let events = [start(OUI.0), end(OUI.1 + 500), start(2_500), end(3_300)];
     let finals = run_word(&mut endpointer, 6_000, (OUI.0, 2_800), &events);
     // The second take starts 1.05 s after the second word, and its own
@@ -241,7 +241,7 @@ fn a_request_heard_while_a_take_is_decoded_wins_over_the_answer() {
     .hearing_short(&["non"])
     .holding_short(2 * HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let events = [start(OUI.0), end(OUI.1 + 500), start(2_400), end(3_900)];
     let finals = run_word(&mut endpointer, 6_000, (OUI.0, 3_400), &events);
     assert_eq!(finals, [(4_450, fin("mets un minuteur", Lang::Fr, 3_400))]);
@@ -251,11 +251,11 @@ fn a_request_heard_while_a_take_is_decoded_wins_over_the_answer() {
 fn stopping_the_recovery_drops_the_short_take_under_way() {
     let stt = silent_engine(&["oui"]).holding_short(HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     assert_eq!(run_word(&mut endpointer, 2_400, OUI, &oui_events()), []);
     let steps = endpointer.engine().short_steps();
     assert_eq!(steps, 6);
-    endpointer.recover_short_answers(None);
+    endpointer.recover_short_words(None);
     assert_eq!(run(&mut endpointer, 2_400, 2_000, &[]), []);
     assert_eq!(endpointer.engine().short_steps(), steps);
 }
@@ -266,9 +266,9 @@ fn a_held_take_is_read_with_the_voice_it_has_once_over() {
     // counts.
     let stt = silent_engine(&["oui"]).holding_short(HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
-    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     assert_eq!(run_word(&mut endpointer, 2_400, OUI, &oui_events()), []);
-    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let finals = run(&mut endpointer, 2_400, 2_000, &[]);
     assert_eq!(finals, [(2_630, fin("oui", Lang::Fr, 1_300))]);
 }
