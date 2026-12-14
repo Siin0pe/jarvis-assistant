@@ -98,13 +98,26 @@
   Pop $R0
 !macroend
 
+; Jarvis's program and each plugin's MCP server, which Tauri writes beside
+; it (ADR-0077), lie in `$INSTDIR` under names that start with `jarvis-`. An
+; update copies over the earlier version's files and deletes none, and the
+; uninstaller deletes the files of its own version only, so the program of a
+; plugin that an earlier version shipped and this one does not would stay. Both delete every such program once the processes are
+; stopped; the installer then copies this version's. Only the folder's top
+; level is touched, never the data beside it.
+!macro JARVIS_DELETE_PROGRAMS
+  ${If} $INSTDIR != ""
+    Delete "$INSTDIR\jarvis-*.exe"
+  ${EndIf}
+!macroend
+
 ; The plugins' folder (`plugins/` of the resources, ADR-0077) holds the
-; plugins of the version installed and nothing else: an update copies over
-; the earlier version's files and deletes none, so a plugin folder that
-; version shipped would be read at the next start. The folder is emptied
-; before this version's plugins are copied into it.
+; plugins of the version installed and nothing else, for the same reason: a
+; plugin folder an earlier version shipped would be read at the next start.
+; The folder is emptied before this version's plugins are copied into it.
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro JARVIS_STOP_INSTALLATION_PROCESSES
+  !insertmacro JARVIS_DELETE_PROGRAMS
   StrCmp $INSTDIR "" +3
   IfFileExists "$INSTDIR\plugins\*.*" 0 +2
   RMDir /r "$INSTDIR\plugins"
@@ -112,6 +125,7 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro JARVIS_STOP_INSTALLATION_PROCESSES
+  !insertmacro JARVIS_DELETE_PROGRAMS
 !macroend
 
 ; Tauri's "Delete app data" box (`$(deleteAppData)`), unchecked unless the
