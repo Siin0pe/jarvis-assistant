@@ -124,3 +124,33 @@ fn a_state_is_tagged_by_its_status() {
         json!({ "status": "disconnected" })
     );
 }
+
+#[test]
+fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
+    let entry = CatalogueEntry {
+        id: CatalogueId::GoogleCalendar,
+        name: ConnectionText::new("Google Agenda").unwrap(),
+        publisher: ConnectionText::new("Google").unwrap(),
+        url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1self").unwrap(),
+        reads: vec![ConnectionReading::Events, ConnectionReading::FreeTime],
+        changes: vec![ConnectionChange::AnswerInvitations],
+        sign_in: CatalogueSignIn::ClientOfTheUser,
+    };
+    let wire = json!({
+        "id": "google_calendar",
+        "name": "Google Agenda",
+        "publisher": "Google",
+        "url": "https://calendarmcp.googleapis.com/mcp/v1self",
+        "reads": ["events", "free_time"],
+        "changes": ["answer_invitations"],
+        "signIn": "client_of_the_user",
+    });
+    assert_eq!(serde_json::to_value(&entry).unwrap(), wire);
+    assert_eq!(
+        serde_json::from_value::<CatalogueEntry>(wire.clone()).unwrap(),
+        entry
+    );
+    let mut unknown = wire;
+    unknown["scopes"] = json!([]);
+    assert!(serde_json::from_value::<CatalogueEntry>(unknown).is_err());
+}

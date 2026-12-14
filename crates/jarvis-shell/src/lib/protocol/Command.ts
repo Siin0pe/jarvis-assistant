@@ -204,7 +204,7 @@ step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboardin
 /**
  * Which folder.
  */
-folder: JarvisFolder, } | { "type": "connection.list" } | { "type": "connection.inspect", 
+folder: JarvisFolder, } | { "type": "connection.list" } | { "type": "connection.catalogue" } | { "type": "connection.inspect", 
 /**
  * The address of its MCP endpoint.
  */

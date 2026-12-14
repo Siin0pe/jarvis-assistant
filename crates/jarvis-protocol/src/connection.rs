@@ -10,12 +10,16 @@
 use crate::ids::{ConnectionId, PluginId};
 
 mod address;
+mod catalogue;
 mod ports;
 mod record;
 
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
     ConnectionUrl,
+};
+pub use catalogue::{
+    CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
 };
 pub use ports::{ConnectError, ConnectionStore, ConnectionVault, McpConnector};
 pub use record::{

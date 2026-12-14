@@ -26,6 +26,7 @@ Each lead was checked against primary sources (official docs, repository READMEs
 | [stt-models.md](stt-models.md) | JAR-419: the recognition models to choose from, French and English on two threads: Nemotron's exports, Canary 180M Flash and Parakeet TDT 0.6B v3 as a second pass |
 | [wake-by-transcript.md](wake-by-transcript.md) | JAR-91: the wake on « Jarvis » read in Nemotron's transcript, `blank_penalty`, the synthetic measure |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
+| [connections.md](connections.md) | JAR-394: Google's MCP servers for Agenda and Gmail, their scopes, Google's verification and quotas, the steps the user follows; the Outlook servers read and the one chosen |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
 
 ## Reference projects

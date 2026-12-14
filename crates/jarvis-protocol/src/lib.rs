@@ -72,9 +72,10 @@ pub use chat::{
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
-    CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES,
-    ClientRegistration, ConnectError, Connection, ConnectionAuthorization, ConnectionFailure,
-    ConnectionInfo, ConnectionInputError, ConnectionMetadata, ConnectionState, ConnectionStore,
+    CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
+    CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
+    ConnectionAuthorization, ConnectionChange, ConnectionFailure, ConnectionInfo,
+    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionState, ConnectionStore,
     ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
 };
 pub use cpu::CpuProbe;

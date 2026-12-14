@@ -120,6 +120,7 @@ fn commands_use_spec_names() {
             "theme.select",
         ),
         (Command::ConnectionList, "connection.list"),
+        (Command::ConnectionCatalogue, "connection.catalogue"),
         (
             Command::ConnectionInspect { url: url() },
             "connection.inspect",
@@ -325,8 +326,9 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionConnect { .. } => 55,
         Command::ConnectionDisconnect { .. } => 56,
         Command::ConnectionRemove { .. } => 57,
+        Command::ConnectionCatalogue => 58,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 58;
+const COMMANDS: usize = 59;
