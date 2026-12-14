@@ -110,7 +110,7 @@ pub trait PlanGate: Send + Sync {
 
     /// The call as it runs when `call` may run unseen, outside any turn: a
     /// plugin's tool that only reads, its paths judged as for any call, that
-    /// the validation mode and the user's rules neither announce nor ask.
+    /// its permission and the user's rules neither announce nor ask.
     /// `None` for any other call, which goes through
     /// [`review`](Self::review) in a turn. By default, none runs unseen.
     async fn unseen(&self, _call: ToolCall, _lang: Lang) -> Option<ToolCall> {

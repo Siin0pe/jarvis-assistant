@@ -1,7 +1,7 @@
 //! A call a plugin's window asks runs unseen, outside any turn, only when
 //! the gate would neither announce nor ask it: a described tool that only
-//! reads, its paths judged as for any call, under the user's mode and
-//! rules. Anything else is left to a turn.
+//! reads, its paths judged as for any call, under the tool's permission.
+//! Anything else is left to a turn.
 
 #![expect(
     clippy::expect_used,
@@ -15,7 +15,7 @@ mod support;
 
 use jarvis_protocol::{
     Decision, Engine as _, Lang, PermissionRule, PermissionSettings, PluginId, RequestedAction,
-    ToolOutcome, ValidationMode,
+    ToolOutcome,
 };
 use serde_json::json;
 use support::{ran, settings, setup_with};
@@ -42,16 +42,18 @@ async fn unseen(settings: PermissionSettings, tool: &str, path: &str) -> (bool, 
 }
 
 #[tokio::test]
-async fn a_read_runs_unseen_where_the_mode_shows_no_read() {
-    for mode in [
-        ValidationMode::Off,
-        ValidationMode::Sensitive,
-        ValidationMode::Actions,
-    ] {
+async fn a_read_runs_unseen_by_default_and_under_toujours() {
+    let mut allowed = settings();
+    allowed.rules.push(PermissionRule {
+        tool: "files.read".to_owned(),
+        argument: None,
+        pattern: None,
+        effect: Decision::Allow,
+    });
+    for settings in [settings(), allowed] {
         assert_eq!(
-            unseen(settings(mode), "files.read", "/home/notes.txt").await,
-            (true, vec!["/home/notes.txt".to_owned()]),
-            "{mode:?}"
+            unseen(settings, "files.read", "/home/notes.txt").await,
+            (true, vec!["/home/notes.txt".to_owned()])
         );
     }
 }
@@ -59,12 +61,7 @@ async fn a_read_runs_unseen_where_the_mode_shows_no_read() {
 #[tokio::test]
 async fn the_read_runs_on_the_canonical_path() {
     assert_eq!(
-        unseen(
-            settings(ValidationMode::Sensitive),
-            "files.read",
-            "/link/notes.txt"
-        )
-        .await,
+        unseen(settings(), "files.read", "/link/notes.txt").await,
         (true, vec!["/real/notes.txt".to_owned()])
     );
 }
@@ -72,38 +69,18 @@ async fn the_read_runs_on_the_canonical_path() {
 #[tokio::test]
 async fn a_read_the_gate_would_show_or_refuse_is_left_to_a_turn() {
     let none = (false, Vec::new());
-    // Every call asked.
-    assert_eq!(
-        unseen(
-            settings(ValidationMode::All),
-            "files.read",
-            "/home/notes.txt"
-        )
-        .await,
-        none
-    );
     // A protected folder is asked, Jarvis's data refused.
     assert_eq!(
-        unseen(
-            settings(ValidationMode::Off),
-            "files.read",
-            "/real/secret/a.txt"
-        )
-        .await,
+        unseen(settings(), "files.read", "/real/secret/a.txt").await,
         none
     );
     assert_eq!(
-        unseen(
-            settings(ValidationMode::Off),
-            "files.read",
-            "/data/jarvis/a.txt"
-        )
-        .await,
+        unseen(settings(), "files.read", "/data/jarvis/a.txt").await,
         none
     );
     // The user's « Demander » and « Jamais ».
     for effect in [Decision::Ask, Decision::Deny] {
-        let mut asked = settings(ValidationMode::Off);
+        let mut asked = settings();
         asked.rules.push(PermissionRule {
             tool: "files.read".to_owned(),
             argument: None,
@@ -122,11 +99,8 @@ async fn a_read_the_gate_would_show_or_refuse_is_left_to_a_turn() {
 async fn a_change_or_an_undescribed_tool_never_runs_unseen() {
     let none = (false, Vec::new());
     assert_eq!(
-        unseen(settings(ValidationMode::Off), "files.delete", "/home/a.txt").await,
+        unseen(settings(), "files.delete", "/home/a.txt").await,
         none
     );
-    assert_eq!(
-        unseen(settings(ValidationMode::Off), "files.wipe", "/home/a.txt").await,
-        none
-    );
+    assert_eq!(unseen(settings(), "files.wipe", "/home/a.txt").await, none);
 }
