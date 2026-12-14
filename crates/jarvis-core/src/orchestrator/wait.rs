@@ -2,6 +2,8 @@
 //! answer text for [`SILENT_AFTER`], or as soon as a tool is called, the orb
 //! shows « je m'en occupe » without a word (`turn.working`); with still no
 //! answer after [`SPOKEN_AFTER`], Jarvis says it once, in a spoken notice.
+//! A slow tool's call says its own sentence in that notice's place, at
+//! once (ADR-0108).
 //! It never speaks over an answer: once text has come, or a plan was
 //! announced (« Je vais … », itself spoken), or the speech was stopped, the
 //! spoken announcement is off for the turn.
@@ -87,6 +89,12 @@ impl WaitAnnouncer {
     /// turn.
     pub(super) fn hush(&mut self) {
         self.spoken_at = None;
+    }
+
+    /// The spoken announcement is said now, at its deadline or at a slow
+    /// tool's call: returns whether it was still to say, and turns it off.
+    pub(super) fn speak_now(&mut self) -> bool {
+        self.spoken_at.take().is_some()
     }
 }
 

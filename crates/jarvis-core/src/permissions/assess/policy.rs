@@ -15,6 +15,7 @@ fn reads(tool: CoreToolName) -> ToolPolicy {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
         label: Some(core_label(tool)),
     }
 }

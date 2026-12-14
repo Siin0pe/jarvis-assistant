@@ -107,6 +107,7 @@ fn delete_policy() -> ToolPolicy {
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
         label: None,
     }
 }
@@ -346,6 +347,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
         label: None,
     };
     let event = |attendees: Value| ToolCall {
@@ -455,6 +457,7 @@ fn plain(name: &str) -> ToolPolicy {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
         label: None,
     }
 }

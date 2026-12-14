@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
-use jarvis_protocol::{PermissionSettings, PluginId, ToolCall, ToolPolicy};
+use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolPolicy};
 
 use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
@@ -43,6 +43,13 @@ impl State {
     pub(super) fn untrusted_output(&self, call: &ToolCall) -> bool {
         self.policy(call)
             .is_none_or(|policy| policy.untrusted_output)
+    }
+
+    /// The sentence that says the wait of `call`, in `lang`, when its tool
+    /// is slow (ADR-0108).
+    pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
+        let policy = self.policy(call)?;
+        policy.slow.as_ref().map(|slow| slow.get(lang).to_owned())
     }
 }
 
@@ -85,7 +92,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId};
+    use jarvis_protocol::{CORE_PLUGIN, Localized, PluginId};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -171,5 +178,43 @@ mod tests {
         // A core tool is trusted; a name that is none has no policy either.
         assert!(!state.untrusted_output(&call(CORE_PLUGIN, "ui.show")));
         assert!(state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
+    }
+
+    #[test]
+    fn a_slow_tool_says_its_wait_in_the_turns_language() {
+        let mut state = state();
+        let look = ToolPolicy {
+            slow: Some(Localized {
+                en: "I'm looking at your screen.".to_owned(),
+                fr: "Je regarde ton écran.".to_owned(),
+            }),
+            ..assess::core_policy("ui.show").expect("a core tool")
+        };
+        let list = ToolPolicy {
+            slow: None,
+            ..look.clone()
+        };
+        let screen = PluginId::new("jarvis.screen");
+        state
+            .policies
+            .insert((screen.clone(), "screen.look".to_owned()), look);
+        state
+            .policies
+            .insert((screen, "screen.list".to_owned()), list);
+        let looked = call("jarvis.screen", "screen.look");
+        assert_eq!(
+            state.slow(&looked, Lang::Fr).as_deref(),
+            Some("Je regarde ton écran.")
+        );
+        assert_eq!(
+            state.slow(&looked, Lang::En).as_deref(),
+            Some("I'm looking at your screen.")
+        );
+        assert_eq!(
+            state.slow(&call("jarvis.screen", "screen.list"), Lang::Fr),
+            None
+        );
+        // A call with no policy never runs: nothing to say.
+        assert_eq!(state.slow(&call("jarvis.web", "web.fetch"), Lang::Fr), None);
     }
 }

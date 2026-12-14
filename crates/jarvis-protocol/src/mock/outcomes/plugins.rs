@@ -29,6 +29,7 @@ fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
     }
 }
 

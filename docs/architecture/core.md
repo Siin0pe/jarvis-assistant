@@ -60,6 +60,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
    The text written after a tool call, requested or refused, starts on a new line (its first `turn.delta` begins with `\n`): the pieces of an answer around its actions never run together.
    A turn that takes time is announced (built, [ADR-0031](../decisions/ADR-0031-wait-announcement.md)): with no text for 1.5 s, or as soon as a tool is called or a plan announced, `turn.working` puts the orb in « je m'en occupe » without a word, until the next `turn.delta`;
    with still no answer 6 s after the start, a spoken notice says it a single time. Never over an answer under way, after a plan (« Je vais … »), or after `speech.stop` silences the turn; the timers end with the turn, interrupted or not.
+   A slow tool says its own sentence in that notice's place, as its call starts (built, [ADR-0108](../decisions/ADR-0108-slow-tool-says-its-wait.md)): its manifest's `slow`, streamed by the loop as `ToolSlow` in the turn's language, never written by the model.
 6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 200 ms (spec §6.2) with its partial answer kept, open cards close, and a new request starts the next turn in the same session.
    `speech.stop` only silences the current answer.
 7. `turn.ended` carries the latency measures; the turn is recorded (built).

@@ -41,6 +41,7 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
         untrusted_output: false,
+        slow: None,
         label: None,
     }
 }

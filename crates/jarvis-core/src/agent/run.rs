@@ -350,6 +350,9 @@ async fn run_plan(
                 verdict: Verdict::Allow,
             }) => {
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
+                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
+                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
+                }
                 // Timed here, where the tool runs: the events reach the bus
                 // when the orchestrator reads them, a call and its result
                 // possibly together.

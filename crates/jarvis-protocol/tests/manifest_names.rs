@@ -107,3 +107,39 @@ fn a_summary_is_checked_in_each_language() {
         );
     }
 }
+
+#[test]
+fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
+    let slow = |fields: &str| {
+        with(
+            "name = \"x.send\", confirm = \"send_mail\", alwaysAllowBy = \"/to\"",
+            &format!("name = \"x.send\", {fields}"),
+        )
+    };
+    let manifest = slow("readOnly = true, slow = { en = \"Looking.\", fr = \"Je regarde.\" }");
+    let policy = &manifest
+        .expect("a valid manifest")
+        .engine
+        .expect("an engine")
+        .tools[0];
+    assert_eq!(
+        policy.slow.as_ref().map(|slow| slow.fr.as_str()),
+        Some("Je regarde.")
+    );
+    for blank in [
+        "en = \" \", fr = \"Je regarde.\"",
+        "en = \"Looking.\", fr = \"\"",
+    ] {
+        let result = slow(&format!("readOnly = true, slow = {{ {blank} }}"));
+        assert!(
+            matches!(&result, Err(ManifestError::EmptyLabel(tool)) if tool == "x.send"),
+            "{blank:?} gave {result:?}"
+        );
+    }
+    // A tool that changes something has its plan announced already.
+    let result = slow("slow = { en = \"Sending.\", fr = \"J'envoie.\" }");
+    assert!(
+        matches!(&result, Err(ManifestError::SlowAnnounced(tool)) if tool == "x.send"),
+        "{result:?}"
+    );
+}

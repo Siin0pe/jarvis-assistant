@@ -223,6 +223,16 @@ pub struct ToolPolicy {
     /// model asks for after reading it is flagged on the card (ADR-0030).
     #[serde(default)]
     pub untrusted_output: bool,
+    /// The sentence Jarvis says as the tool starts, in each language, when
+    /// the tool takes long enough for the user to wonder, for example
+    /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
+    /// It takes the place of the spoken wait announcement, at the call
+    /// rather than seconds later; the core says it, never the model
+    /// (ADR-0108). Only for a `read_only` tool: any other has its plan
+    /// announced already.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub slow: Option<Localized>,
 }
 
 /// One MCP server of a plugin.
@@ -404,6 +414,10 @@ pub enum ManifestError {
     /// A label left empty.
     #[error("{0} needs a label")]
     EmptyLabel(String),
+    /// A tool that is not `read_only` declares `slow`: its plan already
+    /// says the step.
+    #[error("tool {0} is slow but not read-only: its plan says the step")]
+    SlowAnnounced(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),

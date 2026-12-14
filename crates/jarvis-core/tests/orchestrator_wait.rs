@@ -236,6 +236,90 @@ async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
     );
 }
 
+/// A slow tool's sentence, as seen (ADR-0108).
+fn slow_notice() -> Seen {
+    Seen::Notice {
+        text: "Je regarde ton écran.".into(),
+        spoken: true,
+        of_turn: true,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.at(200).await;
+    s.engine.send(EngineEvent::ToolUse(tool_call()));
+    s.engine
+        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    // The look lasts a minute: neither the 6 s announcement nor a second
+    // slow call of the turn says more.
+    s.at(30_000).await;
+    s.engine
+        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.at(60_000).await;
+    s.engine
+        .send(EngineEvent::TextDelta("Je vois un mail.".into()));
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (200, Seen::Working),
+            (200, slow_notice()),
+            (60_000, Seen::Closed),
+            (60_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_tool_never_speaks_over_an_answer_under_way() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.at(100).await;
+    s.engine.send(EngineEvent::TextDelta("D'accord. ".into()));
+    s.at(200).await;
+    s.engine.send(EngineEvent::ToolUse(tool_call()));
+    s.engine
+        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.at(30_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (200, Seen::Working),
+            (30_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_tool_is_only_shown_when_the_answers_are_not_spoken() {
+    let s = setup(false);
+    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.at(200).await;
+    s.engine.send(EngineEvent::ToolUse(tool_call()));
+    s.engine
+        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.at(1_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    let shown = Seen::Notice {
+        text: "Je regarde ton écran.".into(),
+        spoken: false,
+        of_turn: true,
+    };
+    assert_eq!(
+        s.seen().await,
+        [
+            (200, Seen::Working),
+            (200, shown),
+            (1_000, Seen::Closed),
+            (1_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_plan_announced_keeps_the_wait_unsaid() {
     let s = setup(true);

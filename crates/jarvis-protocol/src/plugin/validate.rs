@@ -335,6 +335,15 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
+        // A blank sentence would make the wait silent; a plan says it already.
+        if let Some(slow) = &tool.slow {
+            if slow.en.trim().is_empty() || slow.fr.trim().is_empty() {
+                return Err(ManifestError::EmptyLabel(tool.name.clone()));
+            }
+            if !tool.read_only {
+                return Err(ManifestError::SlowAnnounced(tool.name.clone()));
+            }
+        }
         if tool.read_only && tool.confirm.is_some() {
             return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
         }

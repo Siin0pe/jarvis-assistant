@@ -116,6 +116,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().untrusted_output(call)
     }
 
+    fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
+        self.inner.state.load().slow(call, lang)
+    }
+
     fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
         let Ok(()) = self.change(|state| {
             // Replaces the plugin's tools: one taken off its manifest keeps

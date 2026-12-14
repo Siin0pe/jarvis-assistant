@@ -1,7 +1,7 @@
 //! One running turn: relays the engine's events to the bus, keeps the turn
 //! up to date in the session, sends the answer to the voice sentence by
 //! sentence (spec §6.2, steps 3 to 7), says a plan's announcement before its
-//! step runs, and announces a wait that lasts. Every
+//! step runs, and announces a wait that lasts or a slow tool's. Every
 //! turn ends with `turn.ended`, even when its task panics.
 
 use std::pin::Pin;
@@ -157,8 +157,7 @@ impl Relay {
                     match wait.next() {
                         Some((_, Due::Silent)) => self.show_working(&mut wait),
                         Some((_, Due::Spoken)) => {
-                            wait.hush();
-                            notice = self.announce();
+                            notice = self.announce(&mut wait, wait::spoken_text(self.lang));
                         }
                         None => {}
                     }
@@ -185,6 +184,7 @@ impl Relay {
                     }
                 }
                 EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
+                EngineEvent::ToolSlow(text) => notice = notice.or(self.announce(&mut wait, &text)),
                 EngineEvent::ToolUse(call) => {
                     answer.acted();
                     self.on_tool_use(&mut wait, call).await;
@@ -309,11 +309,12 @@ impl Relay {
         }
     }
 
-    /// Says the wait, unless the turn was cancelled or its speech stopped;
-    /// only shown while the answers are not spoken (EF-14). Returns the
-    /// notice, to close once the answer comes.
-    fn announce(&self) -> Option<NoticeId> {
-        if self.cancel.is_cancelled() || self.hush.is_cancelled() {
+    /// Says the wait in `text`, once per turn and never over an answer
+    /// (`WaitAnnouncer`), unless the turn was cancelled or its speech
+    /// stopped; only shown while the answers are not spoken (EF-14).
+    /// Returns the notice, to close once the answer comes.
+    fn announce(&self, wait: &mut WaitAnnouncer, text: &str) -> Option<NoticeId> {
+        if !wait.speak_now() || self.cancel.is_cancelled() || self.hush.is_cancelled() {
             return None;
         }
         let delivery = Delivery::as_answers(self.log.shared.lock().config.settings.voice_output);
@@ -321,7 +322,7 @@ impl Relay {
         Some(self.log.bus.notify_turn(
             Some(self.log.turn_id.clone()),
             NoticeLevel::Info,
-            wait::spoken_text(self.lang).to_owned(),
+            text.to_owned(),
             delivery,
         ))
     }

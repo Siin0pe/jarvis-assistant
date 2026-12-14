@@ -96,6 +96,10 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
+    /// An allowed call starts whose tool is slow (its manifest's `slow`):
+    /// the sentence that says the wait, in the turn's language, said by
+    /// the core in place of the spoken wait announcement (ADR-0108).
+    ToolSlow(String),
     /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.

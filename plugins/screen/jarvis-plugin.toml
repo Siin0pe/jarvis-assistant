@@ -17,5 +17,5 @@ permissions = ["screen"]
 mcp = [{ name = "screen", bin = "jarvis-screen" }]
 tools = [
   { name = "screen.list", label = { en = "List the screens", fr = "Lister les écrans" }, readOnly = true, summary = { en = "List the screens", fr = "Lister les écrans" } },
-  { name = "screen.look", label = { en = "Look at the screen", fr = "Regarder l'écran" }, readOnly = true, summary = { en = "Look at the screen", fr = "Regarder l'écran" }, untrustedOutput = true },
+  { name = "screen.look", label = { en = "Look at the screen", fr = "Regarder l'écran" }, readOnly = true, summary = { en = "Look at the screen", fr = "Regarder l'écran" }, untrustedOutput = true, slow = { en = "I'm looking at your screen.", fr = "Je regarde ton écran." } },
 ]

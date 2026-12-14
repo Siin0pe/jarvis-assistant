@@ -211,6 +211,8 @@ pub(crate) struct FakeGate {
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
+    /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
+    pub(crate) slow: Vec<String>,
 }
 
 impl FakeGate {
@@ -264,6 +266,12 @@ impl PlanGate for FakeGate {
 
     async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
         self.unseen.contains(&call.tool).then_some(call)
+    }
+
+    fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
+        self.slow
+            .contains(&call.tool)
+            .then(|| format!("{lang:?}: {}", call.tool))
     }
 }
 
