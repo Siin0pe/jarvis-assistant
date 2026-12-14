@@ -43,13 +43,11 @@ pub(crate) enum Quiet {
 #[serde(deny_unknown_fields)]
 struct NoArgs {}
 
-/// An object with no property, for both schemas.
+/// An object with no property, for both schemas. `check` refuses any
+/// argument, so the schema leaves `additionalProperties` out: both tools
+/// are written in the system prompt, within its 2,000 tokens (§6.2).
 fn no_arguments() -> serde_json::Value {
-    json!({
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false,
-    })
+    json!({ "type": "object", "properties": {} })
 }
 
 /// The tools as the model sees them.
@@ -57,12 +55,12 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: LISTEN_PAUSE.to_owned(),
-            description: "Pause yourself until the user says « Jarvis » again. Call it when asked, in any words, to pause, to stop listening or to leave them alone. « Pause » with no reminder or timer named is for you.".to_owned(),
+            description: "Pause until « Jarvis », asked in any words; « pause » alone means you.".to_owned(),
             input_schema: no_arguments(),
         },
         ToolSpec {
             name: TURN_STOP.to_owned(),
-            description: "Stop talking now, in silence. Call it when asked, in any words, to stop talking or to be quiet.".to_owned(),
+            description: "Stop talking, asked in any words.".to_owned(),
             input_schema: no_arguments(),
         },
     ]
@@ -169,12 +167,12 @@ mod tests {
         assert!(
             pause
                 .description
-                .contains("« Pause » with no reminder or timer named is for you."),
+                .contains("« pause » alone means you."),
             "{}",
             pause.description
         );
         assert!(
-            stop.description.contains("stop talking"),
+            stop.description.contains("Stop talking"),
             "{}",
             stop.description
         );

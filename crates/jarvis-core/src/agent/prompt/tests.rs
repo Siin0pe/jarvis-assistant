@@ -194,18 +194,6 @@ fn tells_the_model_to_keep_a_lasting_preference() {
 }
 
 #[test]
-fn tells_the_model_to_answer_a_presence_question_in_one_short_sentence() {
-    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
-    assert!(
-        prompt.contains(
-            "Asked if you are there (\"tu es là ?\"), answer only \"Oui, je suis là.\" in \
-             their language."
-        ),
-        "{prompt}"
-    );
-}
-
-#[test]
 fn lists_the_skills_by_name_with_their_one_line_summary() {
     let skills = [
         SkillEntry {
