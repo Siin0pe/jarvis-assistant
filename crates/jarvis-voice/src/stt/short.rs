@@ -123,11 +123,12 @@ pub enum ShortWord {
 const NAME: &str = "Jarvis";
 
 /// Whether a take's `text` says the name: the take is given to the model
-/// several times, so each copy, cut at its punctuation, is read alone, and
-/// one read as a call ([`Addressing`]) is enough.
+/// several times, so the whole take, then each copy cut at its
+/// punctuation, is read alone, and one read as a call ([`Addressing`]) is
+/// enough.
 fn name_said(text: &str) -> bool {
-    text.split([',', '.', '!', '?', ';'])
-        .any(|copy| matches!(Addressing::read(copy), Addressing::Call { .. }))
+    let call = |text: &str| matches!(Addressing::read(text), Addressing::Call { .. });
+    call(text) || text.split([',', '.', '!', '?', ';']).any(call)
 }
 
 /// The short answer `transcript` says, if that answer counts while the

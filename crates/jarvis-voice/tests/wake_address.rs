@@ -295,6 +295,10 @@ fn spellings_of_the_name_count() {
         ("Tavis, éteins la lumière.", call("éteins la lumière")),
         ("Euh Garvis comment ça va ?", call("comment ça va ?")),
         ("Travis, are you there?", call("are you there?")),
+        // A half-heard spelling said alone, the whole text.
+        ("Charvis.", call("")),
+        ("Parvis !", call("")),
+        ("Chavez ?", call("")),
     ]);
 }
 
@@ -310,6 +314,9 @@ fn half_heard_spellings_count_only_where_a_call_stands() {
         ("J'ai vu Travis, il va bien.", Addressing::Doubt),
         ("Demande à Travis quelle heure il est.", Addressing::Doubt),
         ("Davis, quelle heure est-il ?", Addressing::Doubt),
+        // Alone in its sentence, but not the whole text.
+        ("Travis. Il est parti.", Addressing::Doubt),
+        ("Il est parti. Parvis.", Addressing::Doubt),
     ]);
 }
 
