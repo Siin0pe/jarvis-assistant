@@ -4,13 +4,16 @@
   // CSP from the shell. It speaks to the HUD through `postMessage` alone:
   // its calls go to the core with its plugin's id set here, each answered
   // once, and it hears when its plugin's data may have changed (`host.ts`).
+  // The frame takes the HUD's colour scheme, and the page its look with it
+  // (`hello`); the frame stays hidden until the page says it took it
+  // (`ready`).
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { currentKeySystem } from "../platform";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
-  import { PAGE_ORIGIN, pageUrl, themeOf, WINDOW_API, WindowHost, type ToPage } from "./host";
+  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, WINDOW_API, WindowHost, type ToPage } from "./host";
 
   let {
     plugin,
@@ -33,6 +36,7 @@
 
   let frame: HTMLIFrameElement | undefined = $state();
   let loaded = $state(false);
+  let ready = $state(false);
   const src = $derived(page(plugin));
 
   function post(message: ToPage): void {
@@ -44,12 +48,13 @@
   const host = untrack(() => new WindowHost(plugin, send, post));
 
   function hello(): void {
-    post({ type: "hello", api: WINDOW_API, lang, theme: themeOf(document.documentElement) });
+    if (frame !== undefined) post({ type: "hello", api: WINDOW_API, lang, ...lookOf(frame) });
   }
 
   function onmessage(event: MessageEvent): void {
     if (frame === undefined || event.source !== frame.contentWindow || event.origin !== PAGE_ORIGIN) return;
-    void host.onPage(event.data);
+    if (isReady(event.data)) ready = true;
+    else void host.onPage(event.data);
   }
 
   const stop = untrack(() => listen((envelope) => host.onEvent(envelope)));
@@ -74,6 +79,7 @@
     title={texts.functionWindow.frame(plugin.manifest.plugin.name)}
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
+    class:ready
     onload={() => (loaded = true)}
   ></iframe>
 {/if}
@@ -85,6 +91,10 @@
     height: 100%;
     border: 0;
     background: transparent;
-    color-scheme: normal;
+    visibility: hidden;
+  }
+
+  iframe.ready {
+    visibility: visible;
   }
 </style>

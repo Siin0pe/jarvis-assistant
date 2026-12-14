@@ -3,7 +3,7 @@
 // mounted on its own page, it lists the reminders from `reminders.list`'s
 // result, adds, moves and marks one done, lists them again whenever Jarvis
 // says they changed, and says in the window what could not be done.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../../../../../plugins/reminders/window/index.html?raw";
 import { start } from "../../../../../plugins/reminders/window/window.js";
 import { parseList } from "../../../../../plugins/reminders/window/reminders.js";
@@ -13,14 +13,19 @@ const LIST = [
   "- r2: « Sortir les poubelles » (every Monday, Thursday), next 2026-12-15 19:30 (UTC+01:00)",
 ].join("\n");
 
-/** The page's port to the HUD: what it posted, and a way to answer it. */
+/** The page's port to the HUD: the calls and cancels it posted, what else it said, and a way to answer it. */
 function port() {
   const posted: Record<string, unknown>[] = [];
+  const said: Record<string, unknown>[] = [];
   let hear: (data: unknown) => void = () => {};
   return {
     posted,
+    said,
     port: {
-      post: (message: unknown) => posted.push(message as Record<string, unknown>),
+      post: (message: unknown) => {
+        const data = message as Record<string, unknown>;
+        (data.type === "call" || data.type === "cancel" ? posted : said).push(data);
+      },
       listen: (onmessage: (data: unknown) => void) => (hear = onmessage),
     },
     hear: (data: unknown) => hear(data),
@@ -59,6 +64,8 @@ function items(): string[] {
 
 beforeEach(() => {
   // The body alone: the test imports the page's script, and loads no style.
+  document.head.querySelectorAll("style").forEach((sheet) => sheet.remove());
+  document.documentElement.removeAttribute("style");
   document.body.innerHTML = /<body>([\s\S]*)<\/body>/.exec(page)![1];
 });
 
@@ -77,6 +84,36 @@ describe("the reminders' window", () => {
     expect(items()).toEqual(["Appeler Paul", "Sortir les poubelles"]);
     const when = [...document.querySelectorAll("#list .when")].map((node) => node.textContent);
     expect(when[1]).toBe("mardi 15 décembre, 19:30 · chaque lundi, jeudi");
+  });
+
+  it("takes the HUD's colour scheme, sheet and fonts, then says it is ready", () => {
+    const hud = port();
+    // happy-dom has no fonts: a `FontFace` that keeps its family, and a set that keeps them.
+    const added: { family: string }[] = [];
+    vi.stubGlobal(
+      "FontFace",
+      class {
+        constructor(readonly family: string) {}
+      },
+    );
+    Object.defineProperty(document, "fonts", { configurable: true, value: { add: (face: { family: string }) => added.push(face) } });
+    start(document, hud.port);
+    expect(hud.said).toEqual([]);
+    const font = { family: "Saira", weight: 400, data: new ArrayBuffer(8) };
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {}, colorScheme: "light", style: "button { color: red; }", fonts: [font] });
+    expect(document.documentElement.style.getPropertyValue("color-scheme")).toBe("light");
+    const sheets = document.head.querySelectorAll("style");
+    expect([...sheets].map((sheet) => sheet.textContent)).toEqual(["button { color: red; }"]);
+    expect(added.map((face) => face.family)).toEqual(["Saira"]);
+    expect(hud.said).toEqual([{ type: "ready" }]);
+    // A change of theme replaces the sheet and the scheme; the fonts stay.
+    hud.hear({ type: "hello", api: 1, lang: "fr", theme: {}, colorScheme: "dark", style: "button { color: blue; }", fonts: [font] });
+    expect(document.documentElement.style.getPropertyValue("color-scheme")).toBe("dark");
+    expect([...document.head.querySelectorAll("style")].map((sheet) => sheet.textContent)).toEqual(["button { color: blue; }"]);
+    expect(added).toHaveLength(1);
+    expect(hud.said).toHaveLength(2);
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, "fonts");
   });
 
   it("marks one done, and lists them again when Jarvis says they changed", async () => {

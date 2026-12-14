@@ -1,6 +1,7 @@
+// @vitest-environment happy-dom
 // What a function's window may ask and hear: its own plugin's tools only,
-// one result per call, a word when its plugin's data may have changed, and
-// its page's address.
+// one result per call, a word when its plugin's data may have changed, its
+// page's address, and the look it takes.
 import { describe, expect, it, vi } from "vitest";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -8,7 +9,8 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { ToolCall } from "../protocol/ToolCall";
 import type { ToolResult } from "../protocol/ToolResult";
-import { pageUrl, readMessage, runCommand, WindowHost, type ToPage } from "./host";
+import KIT from "./kit.css?raw";
+import { isReady, lookOf, pageUrl, readMessage, runCommand, THEME_TOKENS, WindowHost, type ToPage } from "./host";
 
 function plugin(id: string, tools: string[], page: string | null = "window/index.html", reads: string[] = []): PluginInfo {
   return {
@@ -257,5 +259,41 @@ describe("pageUrl", () => {
 
   it("gives no address to a plugin without a window", () => {
     expect(pageUrl(plugin("jarvis.web", [], null), "windows")).toBeNull();
+  });
+});
+
+describe("lookOf", () => {
+  it("gives the page every token its sheet reads", () => {
+    const read = new Set([...KIT.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((match) => match[1]));
+    const sent = new Set<string>(THEME_TOKENS);
+    expect([...read].filter((token) => !sent.has(token))).toEqual([]);
+  });
+
+  it("gives the page the frame's colour scheme, the sheet and the fonts it names", () => {
+    const element = document.createElement("div");
+    element.style.setProperty("color-scheme", "light");
+    element.style.setProperty("--color-accent", "#075e7a");
+    document.body.append(element);
+    const look = lookOf(element);
+    expect(look.colorScheme).toBe("light");
+    expect(look.theme["--color-accent"]).toBe("#075e7a");
+    expect(look.style).toBe(KIT);
+    expect(look.fonts.map(({ family, weight }) => `${family} ${weight}`)).toEqual([
+      "Saira 400",
+      "Saira Condensed 500",
+      "Saira Condensed 600",
+    ]);
+    // A woff2 file starts with its signature, `wOF2`.
+    for (const font of look.fonts) expect(new TextDecoder().decode(font.data.slice(0, 4))).toBe("wOF2");
+    element.remove();
+  });
+});
+
+describe("isReady", () => {
+  it("hears the page say it took the look, and nothing else", () => {
+    expect(isReady({ type: "ready" })).toBe(true);
+    expect(isReady({ type: "call" })).toBe(false);
+    expect(isReady("ready")).toBe(false);
+    expect(isReady(null)).toBe(false);
   });
 });
