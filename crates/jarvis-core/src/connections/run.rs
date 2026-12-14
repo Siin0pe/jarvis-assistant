@@ -78,6 +78,7 @@ async fn run(
         .map(|spec| ConnectionTool {
             name: spec.name.clone(),
             description: spec.description.clone(),
+            confirm: Some(policy::REASON),
         })
         .collect();
     let policies = session.tools().iter().map(policy::for_tool).collect();

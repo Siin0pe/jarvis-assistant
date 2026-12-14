@@ -9,6 +9,7 @@ import type { ProfileKind } from "../protocol/ProfileKind";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
+import { connectionTexts } from "./connections";
 import { pluginTexts } from "./plugins";
 import { privacyTexts } from "./privacy";
 
@@ -57,6 +58,7 @@ export const settings = {
     },
   },
   ...pluginTexts,
+  ...connectionTexts,
   functionBar: {
     title: "Barre des fonctions",
     sides: { left: "À gauche", top: "En haut", right: "À droite" } satisfies Record<FunctionBar, string>,

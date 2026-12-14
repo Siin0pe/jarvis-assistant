@@ -16,7 +16,7 @@ import type { Snapshot } from "./source";
  * version that runs, the shortcuts, the notices, whether Jarvis speaks, the
  * first-launch journey, and the turn shown (the running one, else the last
  * one of the open conversation). The rest
- * (levels, telemetry, plugins, view) stays as it was until its next event.
+ * (levels, telemetry, plugins, connections, view) stays as it was until its next event.
  * The events that follow go on from the snapshot's `seq`: the ones it
  * already holds are skipped, and the events lost before it are counted in
  * `lostEvents`.

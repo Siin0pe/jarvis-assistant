@@ -1,0 +1,94 @@
+// What « Fonctions » reads of a connection: its state line, its tools as
+// the permission table sees them, the refusals, the address typed and what
+// a server says of its sign-in.
+import { describe, expect, it } from "vitest";
+import type { ConnectionInfo } from "../protocol/ConnectionInfo";
+import { texts } from "../texts";
+import {
+  connectionLine,
+  connectionRefusal,
+  connectionTools,
+  current,
+  proposal,
+  proposedName,
+  typedAddress,
+} from "./connections";
+import { level } from "./tools";
+
+const AGENDA: ConnectionInfo = {
+  connection: { id: "c1", name: "Agenda", url: "https://agenda.example/mcp", publisher: null },
+  state: { status: "disconnected" },
+};
+
+describe("connections", () => {
+  it("says each state, a failure as a problem", () => {
+    expect(connectionLine({ status: "authorizing" })).toEqual({ text: texts.connections.authorizing, problem: false });
+    expect(connectionLine({ status: "connected", tools: [] }).text).toBe("Connectée");
+    expect(connectionLine({ status: "failed", failure: "authorization_refused" })).toEqual({
+      text: "Connexion refusée.",
+      problem: true,
+    });
+    expect(connectionLine({ status: "failed", failure: "authorization_timed_out" }).text).toBe(
+      "La connexion a expiré.",
+    );
+  });
+
+  it("follows the published state, and leaves out a connection removed", () => {
+    const other: ConnectionInfo = { ...AGENDA, connection: { ...AGENDA.connection, id: "c2" } };
+    const shown = current([AGENDA, other], { c1: { status: "connecting" }, c2: null });
+    expect(shown).toEqual([{ connection: AGENDA.connection, state: { status: "connecting" } }]);
+  });
+
+  it("gives a connected server's tools the default the core published: « Demander » when it asks", () => {
+    const tools = connectionTools({
+      status: "connected",
+      tools: [{ name: "events.create", description: "Crée un événement.", confirm: "online_service" }],
+    });
+    expect(tools.map((tool) => [tool.name, tool.readOnly, tool.untrustedOutput])).toEqual([
+      ["events.create", false, true],
+    ]);
+    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
+    expect(level(settings, tools[0])).toBe("ask");
+    expect(connectionTools({ status: "disconnected" })).toEqual([]);
+  });
+
+  it("says why a command was refused", () => {
+    expect(connectionRefusal({ code: "connection_exists", connectionId: "c1" })).toBe(texts.connections.dialog.exists);
+    expect(connectionRefusal({ code: "connection_failed", failure: "unreachable" })).toBe(
+      texts.connections.failures.unreachable,
+    );
+    expect(connectionRefusal({ code: "unknown_connection", connectionId: "c1" })).toBe(
+      texts.connections.refused.unknown,
+    );
+  });
+
+  it("takes an https address, or http on the loopback, with no credentials or fragment", () => {
+    expect(typedAddress("  https://mcp.example.com/mcp ")).toBe("https://mcp.example.com/mcp");
+    expect(typedAddress("http://127.0.0.1:8080/mcp")).toBe("http://127.0.0.1:8080/mcp");
+    expect(typedAddress("http://mcp.example.com/mcp")).toBeNull();
+    expect(typedAddress("https://user:pw@mcp.example.com/")).toBeNull();
+    expect(typedAddress("https://mcp.example.com/#tools")).toBeNull();
+    expect(typedAddress("mcp.example.com")).toBeNull();
+    expect(proposedName("https://mcp.example.com/mcp")).toBe("mcp.example.com");
+  });
+
+  it("shows who signs the user in and the rights asked, before anything is added", () => {
+    expect(
+      proposal({
+        url: "https://mcp.example.com/mcp",
+        authorization: { issuer: "https://accounts.example.com", scopes: ["calendar", "mail"], registration: "dynamic" },
+      }),
+    ).toEqual({ signIn: "accounts.example.com", scopes: "calendar, mail", unsupported: false });
+    expect(proposal({ url: "https://mcp.example.com/mcp", authorization: null })).toEqual({
+      signIn: texts.connections.dialog.noSignIn,
+      scopes: texts.connections.dialog.noScopes,
+      unsupported: false,
+    });
+    expect(
+      proposal({
+        url: "https://mcp.example.com/mcp",
+        authorization: { issuer: null, scopes: [], registration: "unsupported" },
+      }).unsupported,
+    ).toBe(true);
+  });
+});

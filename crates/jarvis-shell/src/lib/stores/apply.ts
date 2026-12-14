@@ -78,8 +78,10 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.plugins[event.pluginId] = event.state;
       return;
     case "connection.state":
+      state.connections[event.connectionId] = event.state;
+      return;
     case "connection.removed":
-      // The functions screen asks `connection.list` when it opens; the store keeps no connection.
+      state.connections[event.connectionId] = null;
       return;
     case "profile.changed":
       state.profile = event.profile;

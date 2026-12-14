@@ -29,4 +29,3 @@ The settings' « Fonctions » page lists the plugins; a connection sits there be
 ## Not decided here
 
 - Where Jarvis's Client ID Metadata Document is served: `CLIENT_METADATA_URL` names `docs/oauth/client-metadata.json` of the repository on GitHub, an HTTPS address that serves the file as text. A server that needs a client registered in advance (Google's) needs its client id given to Jarvis.
-- A default « demander » for a connection's tools before the user sets them.

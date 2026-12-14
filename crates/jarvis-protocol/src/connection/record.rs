@@ -6,6 +6,7 @@ use ts_rs::TS;
 
 use super::address::{ConnectionText, ConnectionUrl};
 use crate::ids::ConnectionId;
+use crate::verdict::PermissionReason;
 
 /// A connection the user added (`connection.add`), as `config.toml`
 /// records it. Its tokens are never here: they are in the system credential
@@ -34,6 +35,9 @@ pub struct ConnectionTool {
     pub name: String,
     /// What the server says it does: text from outside.
     pub description: String,
+    /// Why a call asks, as the permission gate holds it: the tool's
+    /// default permission in « Fonctions » (ADR-0084).
+    pub confirm: Option<PermissionReason>,
 }
 
 /// Why a connection could not be made, or stopped.

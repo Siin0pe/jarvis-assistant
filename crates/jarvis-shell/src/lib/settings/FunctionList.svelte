@@ -2,13 +2,18 @@
   // The installed plugins (mockup `Plugins`, left column), in a panel of the
   // HUD: how many are on, a filter, then one row per plugin with its mark,
   // its tools and its state. A function that is on is lit, one that is off
-  // is muted, so the list reads at a glance.
+  // is muted, so the list reads at a glance. The connections to services
+  // online follow, tagged « Connexion », and the button that adds one.
+  import type { ConnectionId } from "../protocol/ConnectionId";
+  import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
   import { texts } from "../texts";
   import type { PluginFilter } from "../texts/plugins";
+  import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
+  import { connectionLine, connectionTools, isConnected } from "./connections";
   import FunctionTile from "./FunctionTile.svelte";
   import { stateLine } from "./functions";
 
@@ -17,32 +22,45 @@
     shown,
     filter,
     selected,
+    connections,
+    shownConnections,
     stateOf,
     onOf,
     onfilter,
     onchoose,
+    onchooseconnection,
+    onadd,
   }: {
     /** Every plugin installed. */
     plugins: readonly PluginInfo[];
     /** Those the filter keeps. */
     shown: readonly PluginInfo[];
     filter: PluginFilter;
-    selected: PluginId | null;
+    /** The plugin or connection whose page is shown. */
+    selected: PluginId | ConnectionId | null;
+    /** Every connection recorded, with its last state. */
+    connections: readonly ConnectionInfo[];
+    /** Those the filter keeps. */
+    shownConnections: readonly ConnectionInfo[];
     stateOf: (info: PluginInfo) => PluginState;
     onOf: (info: PluginInfo) => boolean;
     onfilter: (filter: PluginFilter) => void;
     onchoose: (id: PluginId) => void;
+    onchooseconnection: (id: ConnectionId) => void;
+    onadd: () => void;
   } = $props();
 
   const FILTERS: readonly PluginFilter[] = ["all", "on", "off"];
-  const onCount = $derived(plugins.filter((info) => onOf(info)).length);
+  const onCount = $derived(
+    plugins.filter((info) => onOf(info)).length + connections.filter((info) => isConnected(info.state)).length,
+  );
 </script>
 
 <section class="list" aria-labelledby="functions-title">
   <Corners count="two" />
   <header>
     <h2 id="functions-title" class="text-section">{texts.settings.functions}</h2>
-    <span class="count">{texts.functions.count(onCount, plugins.length)}</span>
+    <span class="count">{texts.functions.count(onCount, plugins.length + connections.length)}</span>
   </header>
   <div class="filters" role="group" aria-label={texts.functions.filterLabel}>
     {#each FILTERS as entry (entry)}
@@ -51,7 +69,7 @@
       </button>
     {/each}
   </div>
-  {#if shown.length === 0}
+  {#if shown.length === 0 && shownConnections.length === 0}
     <p class="empty">{texts.functions.noneShown}</p>
   {:else}
     <ul>
@@ -78,8 +96,33 @@
           </button>
         </li>
       {/each}
+      {#each shownConnections as info (info.connection.id)}
+        {@const line = connectionLine(info.state)}
+        {@const lit = isConnected(info.state)}
+        <li>
+          <button
+            type="button"
+            class="row"
+            class:off={!lit && !line.problem}
+            aria-current={info.connection.id === selected ? "true" : undefined}
+            onclick={() => onchooseconnection(info.connection.id)}
+          >
+            <FunctionTile name={info.connection.name} on={lit} problem={line.problem} />
+            <span class="text">
+              <span class="name">{info.connection.name} <span class="tag">{texts.connections.tag}</span></span>
+              <span class="detail" class:problem={line.problem}>
+                {lit ? `${texts.functions.tools(connectionTools(info.state).length)} · ${line.text}` : line.text}
+              </span>
+            </span>
+            <span class="dot" class:on={lit} class:problem={line.problem} aria-hidden="true"></span>
+          </button>
+        </li>
+      {/each}
     </ul>
   {/if}
+  <div class="add">
+    <Button size="compact" onclick={onadd}>{texts.connections.add}</Button>
+  </div>
 </section>
 
 <style>
@@ -239,6 +282,23 @@
   .dot.problem {
     border-color: var(--color-danger);
     background: var(--color-danger);
+  }
+
+  .tag {
+    margin-left: var(--space-4);
+    padding: 0 var(--space-4);
+    border: var(--stroke-hairline) solid var(--color-line);
+    font-family: var(--font-condensed);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-regular);
+    letter-spacing: var(--tracking-condensed);
+    color: var(--color-accent);
+    vertical-align: middle;
+  }
+
+  .add {
+    display: flex;
+    padding: var(--space-12) var(--space-18) var(--space-6);
   }
 
   .empty {

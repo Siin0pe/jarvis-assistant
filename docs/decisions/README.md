@@ -106,6 +106,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0099](ADR-0099-plugins-off-offered-by-the-model.md) | The system prompt names the plugins that are off, one line each; the model offers one with `plugins.enable` instead of saying it cannot, and a plugin the user left off turns on only on the user's « oui » on a card, whatever the tool's permission | Proposed |
 | [0100](ADR-0100-recognition-model-choice-and-second-pass.md) | The recognition model is a setting: light (Nemotron's stream alone), medium or heavy (Nemotron's stream, then Canary 180M Flash or Parakeet TDT 0.6B v3 transcribes each ended request again); the chosen model downloads on demand and applies without a restart | Proposed |
 | [0102](ADR-0102-connections.md) | A connection is an MCP server online over Streamable HTTP, signed in to in the browser with the MCP authorization, its tokens in the system credential store, its tools beside the plugins' under the same gate, their output untrusted | Proposed |
+| [0103](ADR-0103-connections-in-functions.md) | « Fonctions » lists the connections beside the plugins, tagged « Connexion »; a window adds one from its address, read before it is recorded, and follows its sign-in; a connection's tool asks by default (`online_service`), its default published with its state | Proposed |
 
 ## Template
 
