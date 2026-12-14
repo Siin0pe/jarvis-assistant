@@ -78,7 +78,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
 /**
  * How many of a connection's tools the model may be given before the page
  * warns (proposed): the range of 30 to 50 tools past which a model picks its
- * tool less well, in Anthropic's tool search documentation (ADR-0107).
+ * tool less well, in Anthropic's tool search documentation (ADR-0111).
  */
 export const MANY_TOOLS = 40;
 

@@ -1,4 +1,4 @@
-// Deferred tools bench (ADR-0107): a connection with many tools, its
+// Deferred tools bench (ADR-0111): a connection with many tools, its
 // definitions sent whole or behind `tools.load`, whose description is their
 // index, as the agent loop builds it (`agent/run/deferred.rs`). A request
 // aimed at a connection's tool passes when the model calls that tool, at

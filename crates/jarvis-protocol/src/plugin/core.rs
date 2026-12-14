@@ -15,7 +15,7 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// state and their tools, `plugins.enable` turns a plugin on again, and
 /// `connections.add` adds a connection to an MCP server online once the
 /// user confirms it on a card, and `tools.load` gives the definitions of
-/// a connection's tools the request only names (ADR-0107). Reminders are
+/// a connection's tools the request only names (ADR-0111). Reminders are
 /// a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
 /// manifests use; each is written here once.

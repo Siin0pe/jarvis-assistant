@@ -20,7 +20,7 @@ llama-server.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent
-  loop builds them (ADR-0107). `connection.json` is the server's
+  loop builds them (ADR-0111). `connection.json` is the server's
   `tools/list` result; `linear-scenarios.json` holds requests aimed at
   Linear's tools. A connection request passes when the model calls its tool,
   at once or after loading it; it prints the score, the first token, the time

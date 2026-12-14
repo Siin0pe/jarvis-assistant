@@ -1,4 +1,4 @@
-# ADR-0107: A connection's tools past a tenth of the context are named in an index and loaded on demand
+# ADR-0111: A connection's tools past a tenth of the context are named in an index and loaded on demand
 
 - Status: Proposed
 - Date: 2026-12-14

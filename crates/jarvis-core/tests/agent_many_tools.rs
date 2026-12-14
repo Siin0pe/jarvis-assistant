@@ -1,6 +1,6 @@
 //! A request always fits the model's context, whatever the tools: a
 //! connection with many tools is named in `tools.load`'s index and loaded on
-//! demand (ADR-0107), a plugin too large is left out, a tool set to
+//! demand (ADR-0111), a plugin too large is left out, a tool set to
 //! « Jamais » is never offered, and a request that cannot fit is never sent
 //! and is told to the user.
 

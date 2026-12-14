@@ -1,4 +1,4 @@
-//! The connections' tools the request only names (ADR-0107): past a tenth of
+//! The connections' tools the request only names (ADR-0111): past a tenth of
 //! the context, a connection's tools are left out of the request, and the
 //! core tool `tools.load`, whose description is their index (each tool's
 //! name and the first sentence of its description), gives the model the
