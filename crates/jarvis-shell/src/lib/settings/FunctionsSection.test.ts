@@ -12,6 +12,7 @@ import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 
@@ -195,6 +196,34 @@ describe("FunctionsSection", () => {
     publish(store, { type: "plugin.state", pluginId: "jarvis.websearch", state: { status: "starting" } });
     expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
     expect(root.textContent).toContain("Démarrage…");
+  });
+
+  it("reads « Démarrage… » as soon as the core accepts a switch turned on, then follows plugin.state", async () => {
+    const { root, store } = mount({ "plugin.list": LIST, "plugin.enable": { status: "accepted" } });
+    await settle();
+    row(root, "Fichiers").click();
+    flushSync();
+    find<HTMLInputElement>(root, ".card input[role=switch]").click();
+    await settle();
+    expect(find(root, ".card .meta").textContent).toContain("Démarrage…");
+    expect(row(root, "Fichiers").textContent).toContain("Démarrage…");
+
+    publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "starting" } });
+    publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } });
+    expect(find(root, ".card .meta").textContent).toContain("Activée");
+    expect(row(root, "Fichiers").textContent).toContain("Activée");
+
+    publish(store, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "failed", reason: "exit 1" } });
+    expect(find(root, ".card .meta").textContent).toContain(texts.functions.failed);
+    expect(row(root, "Fichiers").textContent).toContain(texts.functions.failed);
+  });
+
+  it("opens on the page of the function the bar asked for", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const { send } = core({ "plugin.list": LIST });
+    const root = render(FunctionsSection, { hud: store.state, send, opened: "jarvis.files" });
+    await settle();
+    expect(find(root, "h3").textContent).toBe("Fichiers");
   });
 
   it("puts the switch back and says why when the core refuses", async () => {

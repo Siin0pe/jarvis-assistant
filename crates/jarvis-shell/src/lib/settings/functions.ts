@@ -16,6 +16,17 @@ export function isOn(state: PluginState): boolean {
   return state.status !== "disabled" && state.status !== "failed";
 }
 
+/**
+ * The state the page draws while the core has not yet followed the switch:
+ * a switch turned on reads « starting » until the core's first `plugin.state`,
+ * one turned off reads « off ». Otherwise the core's state.
+ */
+export function drawnState(state: PluginState, on: boolean): PluginState {
+  if (on && !isOn(state)) return { status: "starting" };
+  if (!on && isOn(state)) return { status: "disabled" };
+  return state;
+}
+
 /** What the page says of a plugin's state, and whether it is a problem. */
 export function stateLine(state: PluginState): { text: string; problem: boolean } {
   switch (state.status) {

@@ -11,6 +11,7 @@
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
   // connexion » opens the window that adds one.
+  import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -30,11 +31,20 @@
   import { connectionRefusal, current, isConnected } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
-  import { alsoOff, alsoOn, filtered, isOn, pluginRefusal } from "./functions";
+  import { alsoOff, alsoOn, drawnState, filtered, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
-  let { hud, send }: { hud: HudState; send: Send } = $props();
+  let {
+    hud,
+    send,
+    opened,
+  }: {
+    hud: HudState;
+    send: Send;
+    /** The plugin whose page shows first, when the bar of functions opened it. */
+    opened?: PluginId;
+  } = $props();
 
   type Listed =
     | { kind: "loading" }
@@ -53,7 +63,7 @@
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
   let filter = $state<PluginFilter>("all");
-  let chosen = $state<PluginId | ConnectionId | null>(null);
+  let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
   /** Connection commands not yet answered, and the last refusal of each. */
@@ -86,16 +96,21 @@
       : (plugins.find((info) => info.manifest.plugin.id === chosen) ?? shown[0] ?? plugins[0] ?? null),
   );
 
-  /** The plugin's state: the last `plugin.state`, or the list's. */
-  function stateOf(info: PluginInfo): PluginState {
+  /** The plugin's state in the core: the last `plugin.state`, or the list's. */
+  function coreState(info: PluginInfo): PluginState {
     return hud.plugins[info.manifest.plugin.id] ?? info.state;
+  }
+
+  /** The state the page draws: the core's, once it follows the switch. */
+  function stateOf(info: PluginInfo): PluginState {
+    return drawnState(coreState(info), onOf(info));
   }
 
   /** The switch's position: the move under way, then the accepted one, then the state. */
   function onOf(info: PluginInfo): boolean {
     const id = info.manifest.plugin.id;
     const answer = asked[id];
-    return sending[id] ?? (answer !== undefined && answer.seen === hud.plugins[id] ? answer.on : isOn(stateOf(info)));
+    return sending[id] ?? (answer !== undefined && answer.seen === hud.plugins[id] ? answer.on : isOn(coreState(info)));
   }
 
   async function load(): Promise<void> {
