@@ -13,6 +13,11 @@
   // brought at an earlier launch) and `&gguf=bad` (the picker gives a file
   // the core refuses, as a first file would be).
   //
+  // `&recognition=heavy` chooses the heavy recognition model, still
+  // downloading (61 %) beside the language model, and
+  // `&recognition=installed` the same model once every listening model is
+  // in: the microphone step's list and the rail's bar follow it.
+  //
   // « Langue et voix » reads the language of `&lang=en` and the
   // voices of `models.lock`: `&voice=missing` makes every voice of the
   // language still to download.
@@ -28,6 +33,7 @@
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
+  import type { ModelItem } from "../protocol/ModelItem";
   import type { NvidiaCard } from "../protocol/NvidiaCard";
   import type { Processor } from "../protocol/Processor";
   import type { ModelProfile } from "../protocol/ModelProfile";
@@ -129,7 +135,39 @@
 
   const params = parseDemoParams(location.search);
   const atMs = params?.atMs ?? ONBOARDING_STILL_MS;
-  const install: ModelInstall = installAt(atMs);
+  /** The recognition model asked by `&recognition=`, `null` for the light one. */
+  const recognition = query.get("recognition");
+  const install: ModelInstall = withRecognition(installAt(atMs), recognition);
+
+  /**
+   * The heavy recognition model's 490 Mo beside the others: at 61 % while
+   * `heavy`, and every listening model in once `installed`.
+   */
+  function withRecognition(base: ModelInstall, asked: string | null): ModelInstall {
+    if (asked !== "heavy" && asked !== "installed") return base;
+    const total = 490_000_000;
+    const items: ModelItem[] = [
+      ...base.items.map((item) =>
+        asked === "installed" && item.part === "listening"
+          ? { ...item, status: { state: "ready" as const }, doneBytes: item.totalBytes }
+          : item,
+      ),
+      {
+        modelId: "parakeet-tdt-0.6b-v3-int8",
+        part: "listening",
+        lang: null,
+        status: asked === "heavy" ? { state: "downloading" } : { state: "ready" },
+        doneBytes: asked === "heavy" ? Math.round(total * 0.61) : total,
+        totalBytes: total,
+      },
+    ];
+    return {
+      ...base,
+      items,
+      doneBytes: items.reduce((sum, item) => sum + item.doneBytes, 0),
+      totalBytes: items.reduce((sum, item) => sum + item.totalBytes, 0),
+    };
+  }
 
   // The card and the model step's catalogue, as `models.lock` and the
   // research note give them; the sizes and the memory are the real ones.
@@ -206,7 +244,7 @@
     voices: {},
     voiceOutput: true,
     echoCancellation: true,
-    recognitionModel: "light",
+    recognitionModel: recognition === "heavy" || recognition === "installed" ? "heavy" : "light",
     thinking: false,
     memory: true,
     quietHours: null,

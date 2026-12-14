@@ -3,17 +3,19 @@
   // system with the default preselected and the choice recorded by the core
   // (`audio.devices`, `settings.update`), the level in real time while the
   // step is shown (`voice.level`, §6.7: the core measures it only while the
-  // HUD is visible), and one « Jarvis » said: the step waits for a
-  // `listen.woke`, which comes from the name found in the recognizer's
-  // transcript (ADR-0080), and says « entendu »; after 8 s it offers to
-  // retry or pass. Before the listening models are installed
-  // (`models.state`) nothing can hear the name: the step shows the level,
-  // waits for no « Jarvis » and can be passed. Under the microphone, the
-  // recognition model (`RecognitionRow`, ADR-0100). A microphone whose
-  // noise suppressor reshapes the voice gets the line that offers the direct
-  // one (`ProcessedMicrophone`). It decides no choice of
-  // its own: the settings carry the microphone and the model, and the core
-  // records what it is sent.
+  // HUD is visible, from the moment a microphone is chosen), and one
+  // « Jarvis » said: the step waits for a `listen.woke`, which comes from the
+  // name found in the recognizer's transcript (ADR-0080), and says
+  // « entendu »; after 8 s it offers to retry or pass. Before the listening
+  // models are installed (`models.state`) nothing can hear the name: the
+  // step shows the level, asks for no « Jarvis » and can be passed; the
+  // frame says under its download bar when it will. Under the level, the
+  // recognition model (`RecognitionRow`, ADR-0100). Each field has its label
+  // above it, at one width. A microphone whose noise suppressor reshapes the
+  // voice gets, under the list, the line that offers the direct one
+  // (`ProcessedMicrophone`). It decides no choice of its own: the settings
+  // carry the microphone and the model, and the core records what it is
+  // sent.
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { AudioDevice } from "../../protocol/AudioDevice";
@@ -207,19 +209,19 @@
   {#if loaded.kind === "loading" && devices === "loading"}
     <p class="note" role="status">{texts.journey.microphone.loading}</p>
   {:else}
-    <label class="label" for="journey-microphone">{texts.journey.microphone.choose}</label>
-    <div class="choice">
-      <Select
-        id="journey-microphone"
-        options={microphones}
-        value={shownDevice}
-        disabled={settings === null || listed === null || listed.length === 0}
-        onchange={(event) => void change(valueOf(event))}
-      />
+    <div class="field">
+      <label class="label" for="journey-microphone">{texts.journey.microphone.choose}</label>
+      <div class="choice">
+        <Select
+          id="journey-microphone"
+          options={microphones}
+          value={shownDevice}
+          disabled={settings === null || listed === null || listed.length === 0}
+          onchange={(event) => void change(valueOf(event))}
+        />
+      </div>
+      <ProcessedMicrophone devices={listed} chosen={settings?.inputDevice ?? null} choose={(id) => void change(id)} />
     </div>
-    <ProcessedMicrophone devices={listed} chosen={settings?.inputDevice ?? null} choose={(id) => void change(id)} />
-
-    <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} />
 
     {#if trouble !== null}
       <p class="note problem" role="alert">{trouble}</p>
@@ -229,7 +231,7 @@
     {/if}
 
     {#if hasMicrophone}
-      <div class="level">
+      <div class="field">
         <p class="label" id="journey-level">{texts.journey.microphone.level}</p>
         <div
           class="track"
@@ -244,9 +246,9 @@
       </div>
     {/if}
 
-    {#if hasMicrophone && !nameReady}
-      <p class="wake" aria-live="polite">{texts.journey.microphone.installing}</p>
-    {/if}
+    <div class="field">
+      <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} stacked />
+    </div>
 
     {#if canWake}
       <p class="wake" class:heard aria-live="polite">
@@ -279,8 +281,21 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    width: 100%;
     max-width: 420px;
     margin-top: var(--space-32);
+  }
+
+  /* Each setting: its label above, at the column's width. */
+  .field {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .field + .field,
+  .retry + .field {
+    margin-top: var(--space-24);
   }
 
   /* Focused by the code only, after a button of the step went away. */
@@ -296,23 +311,22 @@
   }
 
   .choice {
+    display: flex;
+    flex-direction: column;
     margin-top: var(--space-8);
-  }
-
-  .level {
-    width: 100%;
-    margin-top: var(--space-24);
   }
 
   .track {
     height: 6px;
     margin-top: var(--space-10);
     overflow: hidden;
+    border-radius: var(--radius);
     background: var(--color-line-faint);
   }
 
   .fill {
     height: 100%;
+    border-radius: var(--radius);
     background: var(--color-accent);
     transition: width var(--duration-fade) var(--ease-out);
   }

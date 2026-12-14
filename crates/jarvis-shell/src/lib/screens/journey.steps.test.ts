@@ -7,8 +7,7 @@ import type { ModelPart } from "../protocol/ModelPart";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import {
-  downloadFigure,
-  languageDownload,
+  downloadBar,
   mayFinish,
   mayGoNext,
   nextStep,
@@ -88,59 +87,44 @@ describe("the journey's steps", () => {
   });
 });
 
-describe("the language model's download line", () => {
-  const others = [
-    item("listening", { state: "ready" }, 10, 10),
-    item("voice", { state: "ready" }, 20, 20),
-  ];
-
-  it("counts the language model and its vision part, never the other models", () => {
-    const line = languageDownload(
-      install("running", [
-        item("language", { state: "downloading" }, 7_400_000_000, 11_600_000_000),
-        item("vision", { state: "waiting" }, 0, 1_100_000_000),
-        ...others,
+describe("the journey's download bar", () => {
+  it("counts every model the install fetches, with its share, bytes and time left", () => {
+    const running = {
+      ...install("running", [
+        item("language", { state: "downloading" }, 6_000_000_000, 10_000_000_000),
+        item("listening", { state: "downloading" }, 100_000_000, 500_000_000),
+        item("voice", { state: "ready" }, 300_000_000, 300_000_000),
       ]),
-    );
+      remainingMs: 12 * 60_000,
+    };
 
-    expect(line).toEqual({
+    expect(downloadBar(running)).toEqual({
       state: "running",
-      doneBytes: 7_400_000_000,
-      totalBytes: 12_700_000_000,
-      share: 7_400_000_000 / 12_700_000_000,
+      share: 6_400_000_000 / 10_800_000_000,
+      percent: "59 %",
+      size: "6,4 Go sur 10,8 Go",
+      status: "environ 12 minutes",
     });
   });
 
-  it("shows nothing before the core lists the language model", () => {
-    expect(languageDownload(null)).toBeNull();
-    expect(languageDownload(install("checking", []))).toBeNull();
-    expect(languageDownload(install("ready", others))).toBeNull();
+  it("shows nothing while the models are read or once every one is in", () => {
+    expect(downloadBar(null)).toBeNull();
+    expect(downloadBar(install("checking", [item("language", { state: "waiting" })]))).toBeNull();
+    expect(downloadBar(install("ready", [item("language", { state: "ready" }, 100)]))).toBeNull();
+    expect(downloadBar(install("running", [item("voice", { state: "ready" }, 100)]))).toBeNull();
   });
 
-  it("says a failure first, then the pause, the end and the wait", () => {
-    const stateOf = (phase: InstallPhase, status: ModelItemStatus) =>
-      languageDownload(install(phase, [item("language", status)]))?.state;
-    expect(stateOf("running", { state: "failed", failure: "server" })).toBe("failed");
-    expect(stateOf("paused", { state: "waiting" })).toBe("paused");
-    expect(stateOf("ready", { state: "ready" })).toBe("ready");
-    expect(stateOf("running", { state: "downloading" })).toBe("running");
-    expect(stateOf("checking", { state: "waiting" })).toBe("waiting");
+  it("says why it stands still in place of the time left", () => {
+    const statusOf = (phase: InstallPhase, status: ModelItemStatus) =>
+      downloadBar(install(phase, [item("listening", status, 50)]))?.status;
+    expect(statusOf("paused", { state: "waiting" })).toBe("En pause");
+    expect(statusOf("failed", { state: "failed", failure: "server" })).toBe("Interrompu");
+    expect(statusOf("running", { state: "downloading" })).toBeNull();
   });
 
-  it("writes the bytes done while it runs, and its state otherwise", () => {
-    const figure = (phase: InstallPhase, status: ModelItemStatus, done = 0, total = 0) => {
-      const line = languageDownload(install(phase, [item("language", status, done, total)]));
-      if (line === null) throw new Error("no line");
-      return downloadFigure(line);
-    };
+  it("leaves the share out until the core knows the sizes", () => {
+    const bar = downloadBar(install("running", [item("language", { state: "waiting" }, 0, 0)]));
 
-    expect(figure("running", { state: "downloading" }, 7_400_000_000, 11_600_000_000)).toBe(
-      "7,4 Go sur 11,6 Go",
-    );
-    expect(figure("running", { state: "downloading" })).toBe("En cours");
-    expect(figure("ready", { state: "ready" })).toBe("Prêt");
-    expect(figure("paused", { state: "waiting" })).toBe("En pause");
-    expect(figure("running", { state: "failed", failure: "other" })).toBe("Interrompu");
-    expect(figure("checking", { state: "waiting" })).toBe("En attente");
+    expect(bar).toMatchObject({ share: undefined, percent: null, size: null });
   });
 });

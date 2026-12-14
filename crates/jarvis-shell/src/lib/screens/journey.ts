@@ -1,13 +1,13 @@
 // The first-launch journey's view logic (ADR-0072): the step before
 // and after the one the core names, whether « Suivant » can be offered yet,
-// and the discreet line the frame carries while the language model downloads.
+// and the download bar the frame carries while models download.
 // Pure: the screen only renders these.
 
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { texts } from "../texts";
-import { volumeText } from "./volume";
+import { progressText, progressValue, remainingText } from "./onboarding";
 
 /** Where the current step sits in the core's list; -1 when the list lacks it. */
 export function stepPosition(journey: OnboardingState): number {
@@ -50,54 +50,43 @@ export function mayFinish(journey: OnboardingState, install: ModelInstall | null
   return install?.phase === "ready";
 }
 
-/** One state of the language model's download, as the rail's line shows it. */
-export interface DownloadLine {
-  /** The worst of the language model and its vision part. */
-  state: "waiting" | "running" | "paused" | "failed" | "ready";
-  /** Bytes on disk and bytes to fetch, both parts together. */
-  doneBytes: number;
-  totalBytes: number;
-  /** The share done, 0 to 1; `null` while the total is unknown. */
-  share: number | null;
+/** The journey's download bar: every model the install fetches, as the rail shows it. */
+export interface DownloadBar {
+  /** Running moves the bar; paused and failed keep it still. */
+  state: "running" | "paused" | "failed";
+  /** The share done, 0 to 1; `undefined` while the total is unknown. */
+  share: number | undefined;
+  /** « 61 % », `null` while the total is unknown. */
+  percent: string | null;
+  /** « 7,4 Go sur 11,6 Go », `null` while the total is unknown. */
+  size: string | null;
+  /** The time left the core estimates, or why the bar stands still. */
+  status: string | null;
 }
 
 /**
- * The language model's download, from `models.state`: its language part and
- * its vision projector, never the listening models or a voice. `null` when
- * the core lists neither, so the rail shows no line.
+ * The download under way, from `models.state`: the language model, the
+ * voices and the listening models together, the core's bytes and time left.
+ * `null` while nothing is fetched (being read, or every model in), so the
+ * rail shows no bar.
  */
-export function languageDownload(install: ModelInstall | null): DownloadLine | null {
+export function downloadBar(install: ModelInstall | null): DownloadBar | null {
   if (install === null) return null;
-  const items = install.items.filter((item) => item.part === "language" || item.part === "vision");
-  if (items.length === 0) return null;
-  const doneBytes = items.reduce((sum, item) => sum + item.doneBytes, 0);
-  const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
-  const state = items.some((item) => item.status.state === "failed")
-    ? "failed"
-    : items.every((item) => item.status.state === "ready")
-      ? "ready"
-      : install.phase === "paused"
-        ? "paused"
-        : items.some((item) => item.status.state === "downloading")
-          ? "running"
-          : "waiting";
-  return { state, doneBytes, totalBytes, share: totalBytes > 0 ? doneBytes / totalBytes : null };
-}
-
-/** The figure beside the line: « 7,4 Go sur 11,6 Go », « Prêt », « En pause »… */
-export function downloadFigure(line: DownloadLine): string {
-  switch (line.state) {
-    case "ready":
-      return texts.journey.download.ready;
-    case "paused":
-      return texts.journey.download.paused;
-    case "failed":
-      return texts.journey.download.failed;
-    case "waiting":
-      return texts.journey.download.waiting;
-    case "running":
-      return line.share === null
-        ? texts.journey.download.running
-        : texts.journey.download.size(volumeText(line.doneBytes), volumeText(line.totalBytes));
-  }
+  const { phase } = install;
+  if (phase !== "running" && phase !== "paused" && phase !== "failed") return null;
+  if (install.items.every((item) => item.status.state === "ready")) return null;
+  const share = progressValue(install);
+  const status =
+    phase === "running"
+      ? remainingText(install)
+      : phase === "paused"
+        ? texts.journey.download.paused
+        : texts.journey.download.failed;
+  return {
+    state: phase,
+    share,
+    percent: share === undefined ? null : texts.journey.download.percent(Math.floor(share * 100)),
+    size: progressText(install),
+    status,
+  };
 }

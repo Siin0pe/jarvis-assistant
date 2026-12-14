@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The first-launch journey's frame (ADR-0072): the rail the core
 // sends, Previous and Next, the title each step lands on and the announcement
-// of the move, and the line of the language model's download.
+// of the move, and the download bar under the steps.
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
@@ -641,19 +641,16 @@ describe("the journey's frame", () => {
     void unmount(fixture);
   });
 
-  it("carries the language model's line on the steps after the choice, and follows models.state", () => {
-    const voice = render(Journey, { journey: journey("voice"), install: downloading() });
-    const bar = find(voice, '[role="progressbar"]');
-    expect(bar.getAttribute("aria-valuetext")).toBe("7,4 Go sur 12,7 Go");
-    expect(bar.getAttribute("aria-valuenow")).toBe("58");
-    expect(voice.textContent).toContain("Modèle de langage");
+  it("carries the download bar under the steps at every step but the download's own", () => {
+    for (const step of ["welcome", "model", "voice", "microphone", "ready"] as const) {
+      const root = render(Journey, { journey: journey(step), install: downloading() });
+      const bar = find(root, '.rail [role="progressbar"]');
+      expect(bar.getAttribute("aria-valuetext"), step).toBe("58 %, 7,4 Go sur 12,7 Go");
+      expect(bar.getAttribute("aria-valuenow"), step).toBe("58");
+      expect(root.querySelector(".rail")?.textContent, step).toContain("Téléchargement des modèles");
+    }
 
-    const microphone = render(Journey, { journey: journey("microphone"), install: downloading() });
-    expect(microphone.querySelector('[role="progressbar"]')).not.toBeNull();
-
-    // Before the choice, and on the download step, no line in the rail: the
-    // step's own progress bar is its content, not the discreet line.
-    expect(render(Journey, { journey: journey("welcome"), install: downloading() }).querySelector('[role="progressbar"]')).toBeNull();
+    // The download step's own progress is its content: no second bar.
     const download = render(Journey, { journey: journey("download"), install: downloading() });
     expect(download.querySelector('.rail [role="progressbar"]')).toBeNull();
     expect(download.querySelector('.content [role="progressbar"]')).not.toBeNull();
@@ -663,7 +660,29 @@ describe("the journey's frame", () => {
       install: install("ready", [item("language", { state: "ready" })]),
     });
     expect(ready.querySelector('[role="progressbar"]')).toBeNull();
-    expect(ready.textContent).toContain("Prêt");
+  });
+
+  it("shows the time left the core estimates, and the pause in its place", () => {
+    const running = render(Journey, { journey: journey("voice"), install: { ...downloading(), remainingMs: 120_000 } });
+    expect(find(running, ".rail").textContent).toContain("environ 2 minutes");
+
+    const paused = render(Journey, { journey: journey("voice"), install: { ...downloading(), phase: "paused" } });
+    expect(find(paused, ".rail").textContent).toContain(texts.journey.download.paused);
+  });
+
+  it("says under the bar, on the microphone step, when Jarvis will hear his name", () => {
+    const listening = install("running", [
+      item("language", { state: "ready" }, 10, 10),
+      item("listening", { state: "downloading" }, 300_000_000, 490_000_000),
+    ]);
+    const waiting = render(Journey, { journey: journey("microphone"), install: listening });
+    expect(find(waiting, ".rail").textContent).toContain(texts.journey.download.wakeLater);
+
+    const elsewhere = render(Journey, { journey: journey("voice"), install: listening });
+    expect(elsewhere.textContent).not.toContain(texts.journey.download.wakeLater);
+
+    const heard = render(Journey, { journey: journey("microphone"), install: downloading() });
+    expect(heard.textContent).not.toContain(texts.journey.download.wakeLater);
   });
 
   it("shows the user's own shortcuts on the ready step, never a key written here", () => {
@@ -750,9 +769,12 @@ describe("the journey's frame", () => {
 
   it("keeps the progress bar still when the core asks for less motion", () => {
     const still = render(Journey, { journey: journey("voice"), install: downloading(), reducedMotion: true });
-    expect(find(still, ".fill").classList.contains("still")).toBe(true);
+    expect(find(still, ".rail .track").classList.contains("still")).toBe(true);
 
     const moving = render(Journey, { journey: journey("voice"), install: downloading(), reducedMotion: false });
-    expect(find(moving, ".fill").classList.contains("still")).toBe(false);
+    expect(find(moving, ".rail .track").classList.contains("still")).toBe(false);
+
+    const paused = render(Journey, { journey: journey("voice"), install: { ...downloading(), phase: "paused" } });
+    expect(find(paused, ".rail .track").classList.contains("still")).toBe(true);
   });
 });

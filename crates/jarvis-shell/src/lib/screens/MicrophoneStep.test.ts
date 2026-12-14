@@ -198,6 +198,20 @@ describe("the microphone step", () => {
     expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.microphone.devicesFailed);
   });
 
+  it("lays its settings out one under the other, each with its label above: microphone, level, recognition", async () => {
+    const { send } = core();
+    const root = render(MicrophoneFixture, { send });
+    await settle();
+
+    const fields = [...root.querySelectorAll(".step > .field")];
+    expect(fields.map((field) => field.querySelector("label, .label")?.textContent?.trim())).toEqual([
+      texts.journey.microphone.choose,
+      texts.journey.microphone.level,
+      texts.recognition.label,
+    ]);
+    expect(fields[2]?.querySelector(".field > label")).not.toBeNull();
+  });
+
   it("draws the level the core measures, clamped to 0 to 100", async () => {
     const { send } = core();
     const target = document.createElement("div");
@@ -280,7 +294,6 @@ describe("the microphone step", () => {
     flushSync();
     await settleFake();
     expect(target.querySelector('[role="meter"]')).not.toBeNull();
-    expect(target.textContent).toContain(texts.journey.microphone.installing);
     expect(target.textContent).not.toContain(texts.journey.microphone.waiting);
     await vi.advanceTimersByTimeAsync(8000);
     flushSync();
@@ -289,7 +302,6 @@ describe("the microphone step", () => {
     const shown = fixture as unknown as { setInstall: (next: ModelInstall) => void };
     shown.setInstall(listening({ state: "ready" }));
     flushSync();
-    expect(target.textContent).not.toContain(texts.journey.microphone.installing);
     expect(target.textContent).toContain(texts.journey.microphone.waiting);
     await vi.advanceTimersByTimeAsync(8000);
     flushSync();

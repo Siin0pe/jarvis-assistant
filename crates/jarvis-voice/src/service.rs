@@ -32,6 +32,7 @@ mod listening;
 mod offline;
 mod open;
 mod ports;
+mod probe;
 mod system;
 
 use std::collections::BTreeMap;
@@ -46,6 +47,7 @@ use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
 use crate::aec::ReferenceReader;
+use crate::capture::GatedMicrophones;
 use crate::levels::Levels;
 use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
@@ -53,6 +55,7 @@ use control::{Command, CommandSender};
 use listening::Listening;
 pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
+use probe::Probe;
 pub use system::{OpenOutput, SystemVoice};
 
 /// The voice chain, as the core's `VoiceLink`.
@@ -109,6 +112,8 @@ struct State {
     /// What the loudspeaker plays, kept for the echo canceller of a
     /// listening thread that did not start with the voice.
     reference: Option<ReferenceReader>,
+    /// The microphone's level while no listening thread reads it.
+    probe: Option<Probe>,
 }
 
 impl VoiceServiceClient {
@@ -140,6 +145,7 @@ impl VoiceServiceClient {
                 recognition: RecognitionModel::Light,
                 configured: false,
                 reference: None,
+                probe: None,
             })),
             opening: Arc::default(),
             reopening: Mutex::new(None),
@@ -176,6 +182,7 @@ impl VoiceServiceClient {
             reason: format!("the voice start panicked: {error}"),
         });
         drop(opening);
+        self.measure();
         match &health {
             VoiceHealth::Ready => tracing::info!("voice ready"),
             VoiceHealth::NoDevice => tracing::warn!("voice without a microphone"),
@@ -204,7 +211,9 @@ impl VoiceServiceClient {
             let _opening = opening.lock().await;
             let to_core = events.clone();
             let health = tokio::task::spawn_blocking(move || {
-                open::hear_again(parts.as_ref(), &state, &levels, events)
+                let health = open::hear_again(parts.as_ref(), &state, &levels, events);
+                measure(parts.as_ref(), &mut state.lock(), &levels);
+                health
             })
             .await;
             match health {
@@ -229,6 +238,36 @@ impl VoiceServiceClient {
     fn to_listening(&self, command: Command) {
         self.state.lock().send(command);
     }
+
+    /// Opens or closes the microphone's level probe, after a change of what
+    /// it depends on.
+    fn measure(&self) {
+        measure(self.parts.as_ref(), &mut self.state.lock(), &self.levels);
+    }
+}
+
+/// Reads the microphone's level without the listening thread, while the
+/// levels are reported, the listening thread does not run and the
+/// microphone is not muted: before the voice starts on a first launch, and
+/// while the listening models download. The probe follows the microphone
+/// chosen; the listening thread takes the microphone over once it opens.
+fn measure(parts: &dyn VoiceParts, state: &mut State, levels: &Levels) {
+    let wanted =
+        levels.is_reported() && state.listening.is_none() && state.mode != VoiceMode::Muted;
+    let Some(audio) = parts.microphones().filter(|_| wanted) else {
+        state.probe = None;
+        return;
+    };
+    if state
+        .probe
+        .as_ref()
+        .is_some_and(|probe| probe.reads(state.device.as_deref()))
+    {
+        return;
+    }
+    // The microphone left before another opens.
+    state.probe = None;
+    state.probe = Some(Probe::start(audio, state.device.clone(), levels));
 }
 
 impl State {
@@ -300,9 +339,12 @@ impl VoiceLink for VoiceServiceClient {
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
-        let mut state = self.state.lock();
-        state.mode = mode;
-        state.send(Command::Mode(mode));
+        {
+            let mut state = self.state.lock();
+            state.mode = mode;
+            state.send(Command::Mode(mode));
+        }
+        self.measure();
         Ok(())
     }
 
@@ -350,6 +392,8 @@ impl VoiceLink for VoiceServiceClient {
             state.configured = true;
             (state.switch.clone(), recognition)
         };
+        // A microphone chosen before the listening thread runs: its level.
+        self.measure();
         if recognition {
             self.listening_installed();
         }
@@ -363,9 +407,16 @@ impl VoiceLink for VoiceServiceClient {
             .map_err(|error| VoiceError::Synthesis(error.to_string()))
     }
 
+    /// The listening thread's microphones, or, before it opens, those the
+    /// parts reach without a listening model.
     async fn input_devices(&self) -> Vec<AudioDevice> {
-        let Some((audio, gated)) = self.state.lock().listening.as_ref().map(Listening::audio)
-        else {
+        let listening = self.state.lock().listening.as_ref().map(Listening::audio);
+        // Before the listening thread opens no microphone has shown a gate.
+        let Some((audio, gated)) = listening.or_else(|| {
+            self.parts
+                .microphones()
+                .map(|audio| (audio, GatedMicrophones::default()))
+        }) else {
             return Vec::new();
         };
         // Listing asks the audio system: off the async threads.
@@ -400,6 +451,7 @@ impl VoiceLink for VoiceServiceClient {
 
     async fn report_levels(&self, enabled: bool) {
         self.levels.set_reported(enabled);
+        self.measure();
     }
 
     fn levels(&self) -> watch::Receiver<VoiceLevels> {

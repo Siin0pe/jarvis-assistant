@@ -48,7 +48,7 @@ The order is the core's: `OnboardingStep` is a closed enum of `jarvis-protocol` 
 | whether the journey is open, which step is current, which moves are allowed | the rail, the step's content, Previous and Next, disabled when the core would refuse |
 | what the card is, its memory, the driver, the tier proposed | what the core found, in the HUD's text module, in the second person |
 | whether a choice is valid, and the write of the key | the controls, and the refusal the core answers with |
-| when a model download starts (point 5) | the progress `models.state` carries, in step 6 and as the frame's discreet line during steps 4 and 5 |
+| when a model download starts (point 5) | the progress `models.state` carries, in step 6 and as the frame's download bar at every other step while a download runs |
 
 The HUD keeps only what is view: the focus on the title of each new step (announced to screen readers), which list is open, the selection not yet sent. It never moves to another step by itself: it sends `onboarding.go` and draws the `onboarding.state` that follows. The JAR-158 rule « open when `models.state` lists a model not ready » goes: the journey opens when the state says `open`, and only then.
 
@@ -111,7 +111,7 @@ The model choice's own screen and the user's own GGUF (JAR-265), the texts, the 
 
 1. **No migration case.** Nobody has Jarvis yet, so there is no install to carry over: a missing `onboarding` key means the journey was never started, and nothing infers « done » from other keys.
 2. **The microphone and wake word step may be passed** (point 2), by « Passer ».
-3. **The language model's download starts in the background right after step 3**, stays visible during steps 4 and 5 as a discreet line of progress carried by the frame and read from `models.state`, and step 6 shows what is left (point 5).
+3. **The language model's download starts in the background right after step 3**, stays visible at every step while a download runs, as the frame's download bar under the steps, read from `models.state` with every model the install fetches, and step 6 shows what is left (point 5).
 
 ## Sources
 

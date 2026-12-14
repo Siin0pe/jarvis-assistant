@@ -176,6 +176,30 @@ export default [
       tickets: ["JAR-267"],
     },
   ]),
+  // The microphone step while the heavy recognition model downloads, and
+  // once it is in: the rail's download bar, the list's « en cours », and the
+  // line under the bar until Jarvis can hear his name.
+  ...[
+    ["heavy", "le modèle lourd en téléchargement"],
+    ["installed", "le modèle lourd installé"],
+  ].flatMap(([recognition, label]) => [
+    {
+      name: `journey-microphone-recognition-${recognition}`,
+      title: `Accueil · Le micro : ${label} (?demo=journey&step=microphone&recognition=${recognition})`,
+      demo: "journey",
+      query: { step: "microphone", recognition },
+      t: 1600,
+      tickets: ["JAR-436"],
+    },
+    {
+      name: `journey-light-microphone-recognition-${recognition}`,
+      title: `Accueil · Le micro, en thème clair : ${label} (?demo=journey&step=microphone&recognition=${recognition}&theme=light)`,
+      demo: "journey",
+      query: { step: "microphone", recognition, theme: "light" },
+      t: 1600,
+      tickets: ["JAR-436"],
+    },
+  ]),
   // The download step's own states, in both themes: reading the
   // models, a pause at the byte kept, a failed model with its own
   // « Réessayer », and the end where the frame's « Suivant » opens.

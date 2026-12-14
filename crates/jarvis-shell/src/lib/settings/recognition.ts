@@ -11,9 +11,25 @@ import type { SelectOption } from "../ui/Select.svelte";
 /** The three models, from the lightest (`RecognitionModel::ALL`). */
 export const RECOGNITION_MODELS: readonly RecognitionModel[] = ["light", "medium", "heavy"];
 
-/** The choices of the row, each named as the user reads it. */
-export function recognitionOptions(): SelectOption<RecognitionModel>[] {
-  return RECOGNITION_MODELS.map((model) => ({ value: model, label: texts.recognition.models[model] }));
+/**
+ * The choices of the row, each named as the user reads it. The model chosen
+ * says it downloads while a listening model is not installed, and drops its
+ * size once they all are; another model keeps the size it would download.
+ */
+export function recognitionOptions(
+  chosen: RecognitionModel | null,
+  models: ModelInstall | null,
+): SelectOption<RecognitionModel>[] {
+  const listening = models?.items.filter((item) => item.part === "listening") ?? [];
+  const installed = listening.length > 0 && listening.every((item) => item.status.state === "ready");
+  const downloading = listening.some((item) => item.status.state !== "ready" && item.status.state !== "failed");
+  return RECOGNITION_MODELS.map((model) => {
+    const name = texts.recognition.models[model];
+    const size = texts.recognition.sizes[model];
+    if (model === chosen && downloading) return { value: model, label: texts.recognition.inProgress(name) };
+    if (size === null || (model === chosen && installed)) return { value: model, label: name };
+    return { value: model, label: texts.recognition.toDownload(name, size) };
+  });
 }
 
 /** Whether `value`, read from a `<select>`, is a recognition model. */
