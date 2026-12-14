@@ -42,14 +42,14 @@ mod tests {
             id: ToolCallId::new("c1"),
             plugin_id: PluginId::new(plugin),
             tool: tool.to_owned(),
-            arguments: json!({ "url": "https://mcp.example.com/mcp", "name": "Agenda" }),
+            arguments: json!({ "url": "https://mcp.example.com/mcp" }),
             decision: Some(Decision::Allow),
             summary: None,
             label: None,
         };
         PlannedCall {
             call,
-            summary: "Ajouter la connexion Agenda".to_owned(),
+            summary: "Ajouter la connexion mcp.example.com".to_owned(),
             read_only: false,
             reason: None,
             needs_validation: false,
@@ -75,7 +75,7 @@ mod tests {
         assert_eq!(call.value.as_deref(), Some("https://mcp.example.com/mcp"));
         assert!(
             call.summary
-                .starts_with("Ajouter la connexion Agenda (mcp.example.com)."),
+                .starts_with("Ajouter la connexion mcp.example.com."),
             "{}",
             call.summary
         );

@@ -16,7 +16,7 @@ fn call(arguments: Value) -> ToolCall {
 }
 
 fn gmail() -> Value {
-    json!({ "url": "https://gmailmcp.googleapis.com/mcp/v1", "name": "Gmail" })
+    json!({ "url": "https://gmailmcp.googleapis.com/mcp/v1" })
 }
 
 /// Records what it is asked to add.
@@ -40,10 +40,10 @@ fn bound(recorder: &Arc<Recorder>) -> ConnectionLink {
 }
 
 #[test]
-fn reads_an_address_online_and_a_name() {
+fn reads_an_address_online_named_after_its_host() {
     assert_eq!(check(&call(gmail())), Ok(()));
     let proposed = Proposed::read(&gmail()).expect("readable");
-    assert_eq!(proposed.name.as_str(), "Gmail");
+    assert_eq!(proposed.name.as_str(), "gmailmcp.googleapis.com");
     assert_eq!(
         proposed.url.as_str(),
         "https://gmailmcp.googleapis.com/mcp/v1"
@@ -59,7 +59,7 @@ fn a_program_to_run_is_never_a_connection_the_model_adds() {
         "stdio://server",
         "http://example.com/mcp",
     ] {
-        let arguments = json!({ "url": url, "name": "Serveur" });
+        let arguments = json!({ "url": url });
         assert!(check(&call(arguments)).is_err(), "{url}");
     }
 }
@@ -67,12 +67,11 @@ fn a_program_to_run_is_never_a_connection_the_model_adds() {
 #[test]
 fn the_arguments_name_no_permission_and_nothing_else() {
     for arguments in [
-        json!({ "url": "https://mcp.example.com/mcp" }),
-        json!({ "name": "Exemple" }),
-        json!({ "url": "https://mcp.example.com/mcp", "name": "  " }),
-        json!({ "url": "https://mcp.example.com/mcp", "name": "Exemple", "permission": "allow" }),
-        json!({ "url": "https://mcp.example.com/mcp", "name": "Exemple", "tools": { "send": "always" } }),
-        json!({ "url": "https://mcp.example.com/mcp", "name": "Exemple", "publisher": "Google" }),
+        json!({}),
+        json!({ "url": "https://mcp.example.com/mcp", "name": "Exemple" }),
+        json!({ "url": "https://mcp.example.com/mcp", "permission": "allow" }),
+        json!({ "url": "https://mcp.example.com/mcp", "tools": { "send": "always" } }),
+        json!({ "url": "https://mcp.example.com/mcp", "publisher": "Google" }),
     ] {
         assert!(check(&call(arguments.clone())).is_err(), "{arguments}");
     }
@@ -87,21 +86,18 @@ fn another_plugins_tool_of_the_same_name_is_not_the_cores() {
 }
 
 #[test]
-fn the_card_names_the_connection_its_host_and_what_it_reaches() {
-    let proposed = Proposed::read(&json!({
-        "url": "https://mcp.example.com:8443/mcp",
-        "name": "Agenda",
-    }))
-    .expect("readable");
+fn the_card_names_the_host_and_what_it_reaches() {
+    let proposed =
+        Proposed::read(&json!({ "url": "https://mcp.example.com:8443/mcp" })).expect("readable");
     assert_eq!(
         proposed.card(Lang::Fr),
-        "Ajouter la connexion Agenda (mcp.example.com). Elle pourra lire et modifier ce à quoi \
-         ton compte lui donne accès."
+        "Ajouter la connexion mcp.example.com. Elle pourra lire et modifier ce à quoi ton compte \
+         lui donne accès."
     );
     assert_eq!(
         proposed.card(Lang::En),
-        "Add the Agenda connection (mcp.example.com). It can read and change what your account \
-         gives it access to."
+        "Add the mcp.example.com connection. It can read and change what your account gives it \
+         access to."
     );
 }
 
@@ -118,7 +114,10 @@ async fn a_connection_confirmed_on_its_card_is_added() {
     let link = bound(&recorder);
     let mut asked = call(gmail());
     asked.decision = Some(Decision::Ask);
-    assert_eq!(run(&link, &asked).await, Ok("Gmail added".to_owned()));
+    assert_eq!(
+        run(&link, &asked).await,
+        Ok("gmailmcp.googleapis.com added".to_owned())
+    );
     let added = recorder.0.lock().clone();
     assert_eq!(added, [Proposed::read(&gmail()).expect("readable")]);
 }

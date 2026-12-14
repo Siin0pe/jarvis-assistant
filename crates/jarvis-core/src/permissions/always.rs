@@ -42,7 +42,7 @@ mod tests {
         assert_eq!(always_allow(&enable), None);
         let add = core_call(
             "connections.add",
-            json!({ "url": "https://mcp.example.com/mcp", "name": "Agenda" }),
+            json!({ "url": "https://mcp.example.com/mcp" }),
         );
         assert_eq!(always_allow(&add), None);
     }

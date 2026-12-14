@@ -367,13 +367,13 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
         id: ToolCallId::new("c1"),
         plugin_id: PluginId::new(CORE_PLUGIN),
         tool: CONNECTIONS_ADD.to_owned(),
-        arguments: serde_json::json!({ "url": url().as_str(), "name": "Agenda" }),
+        arguments: serde_json::json!({ "url": url().as_str() }),
         decision: Some(Decision::Ask),
         summary: None,
         label: None,
     };
     let said = run(&link, &call).await.unwrap();
-    assert!(said.contains("Agenda"), "{said}");
+    assert!(said.contains("mcp.example.com"), "{said}");
     let listed = setup.host.list();
     let [info] = listed.as_slice() else {
         panic!("{listed:?}");

@@ -1,9 +1,9 @@
 //! The core tool that adds a connection (ADR-0103). `connections.add`
-//! takes the address of an MCP server online the user gave, and a name for
-//! it. The gate asks it on a card whatever the tool's permission, with no
-//! « toujours », and only the card's button answers it: a spoken « oui »
-//! does not. The card names the connection, the host that serves it and
-//! its address, and says what it can reach. Once allowed, the connection
+//! takes the address of an MCP server online the user gave; the
+//! connection is named after the address's host. The gate asks it on a
+//! card whatever the tool's permission, with no « toujours », and only the
+//! card's button answers it: a spoken « oui » does not. The card names the
+//! host that serves it and its address, and says what it can reach. Once allowed, the connection
 //! host records it and connects it, the sign-in page opening in the
 //! browser when its server asks one.
 //!
@@ -34,14 +34,12 @@ pub(crate) const CONNECTIONS_ADD: &str = CoreToolName::ConnectionsAdd.as_str();
 struct AddArgs {
     /// The address of the server's MCP endpoint.
     url: String,
-    /// The name the user calls it by.
-    name: String,
 }
 
 /// A connection the model proposes, read from its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Proposed {
-    /// The name the settings show.
+    /// The name the settings show: the address's host.
     pub(crate) name: ConnectionText,
     /// The address of the server.
     pub(crate) url: ConnectionUrl,
@@ -53,31 +51,31 @@ impl Proposed {
     /// # Errors
     ///
     /// A reason the model can read: a field missing or unknown, an address
-    /// that is no MCP server online, a name too long.
+    /// that is no MCP server online, a host too long to name it.
     pub(crate) fn read(arguments: &Value) -> Result<Self, String> {
-        let AddArgs { url, name } = AddArgs::deserialize(arguments)
-            .map_err(|err| format!("connections.add takes the server's url and a name: {err}"))?;
+        let AddArgs { url } = AddArgs::deserialize(arguments)
+            .map_err(|err| format!("connections.add takes the server's url: {err}"))?;
         let url = ConnectionUrl::parse(&url).map_err(|err| {
             format!("connections.add takes the address of an MCP server online: {err}")
         })?;
-        let name = ConnectionText::new(&name)
-            .map_err(|err| format!("connections.add takes a short name: {err}"))?;
+        let name = ConnectionText::new(&url.host())
+            .map_err(|err| format!("connections.add takes a shorter host: {err}"))?;
         Ok(Self { name, url })
     }
 
-    /// The card's sentence, in `lang`: the connection, who serves it, and
-    /// what it can reach. The address itself is the card's value.
+    /// The card's sentence, in `lang`: the host that serves the
+    /// connection, and what it can reach. The address itself is the card's
+    /// value.
     pub(crate) fn card(&self, lang: Lang) -> String {
-        let name = &self.name;
-        let host = self.url.host();
+        let host = &self.name;
         match lang {
             Lang::Fr => format!(
-                "Ajouter la connexion {name} ({host}). Elle pourra lire et modifier ce à quoi \
-                 ton compte lui donne accès."
+                "Ajouter la connexion {host}. Elle pourra lire et modifier ce à quoi ton compte \
+                 lui donne accès."
             ),
             Lang::En => format!(
-                "Add the {name} connection ({host}). It can read and change what your account \
-                 gives it access to."
+                "Add the {host} connection. It can read and change what your account gives it \
+                 access to."
             ),
         }
     }
@@ -87,17 +85,13 @@ impl Proposed {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: CONNECTIONS_ADD.to_owned(),
-        description: "Add an MCP server online at the https address the user gave; the user \
-                      confirms it on a card."
-            .to_owned(),
+        description: "Add the MCP server at the https address the user gave.".to_owned(),
+        // No `additionalProperties`: `check` refuses any other argument, and
+        // the definition is sent with every request.
         input_schema: json!({
             "type": "object",
-            "properties": {
-                "url": { "type": "string" },
-                "name": { "type": "string" },
-            },
-            "required": ["url", "name"],
-            "additionalProperties": false,
+            "properties": { "url": { "type": "string" } },
+            "required": ["url"],
         }),
     }
 }
