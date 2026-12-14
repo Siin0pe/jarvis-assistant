@@ -1,0 +1,52 @@
+/* The revision cards' window: its layout alone. Its look (text, buttons,
+   fields, list) is the HUD's sheet, sent with the HUD's tokens (`hello`). */
+:root {
+  color-scheme: dark;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.card,
+.deck-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.front,
+.back,
+.name {
+  overflow-wrap: anywhere;
+}
+
+.back {
+  color: var(--color-text-soft);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-12);
+}
+
+.add .question,
+.add .answer {
+  grid-column: 1 / -1;
+}

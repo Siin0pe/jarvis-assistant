@@ -811,6 +811,21 @@ export default [
     tickets: ["JAR-439"],
   },
   {
+    // The revision cards' window: today's cards, the decks, a card to add.
+    name: "function-window-study",
+    title: "Fenêtre des révisions (?demo=function_window_study)",
+    demo: "function_window_study",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
+    name: "function-window-study-light",
+    title: "Fenêtre des révisions en thème clair (?demo=function_window_study_light)",
+    demo: "function_window_study_light",
+    t: 0,
+    tickets: ["JAR-439"],
+  },
+  {
     name: "history-unavailable",
     title: "Historique illisible (?demo=history_unavailable)",
     demo: "history_unavailable",

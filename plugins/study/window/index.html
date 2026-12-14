@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Révisions</title>
+    <link rel="stylesheet" href="window.css" />
+    <script type="module" src="window.js"></script>
+  </head>
+  <body>
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <section aria-labelledby="due-title">
+        <h2 id="due-title">Fiches du jour</h2>
+        <ul id="due" class="list"></ul>
+        <p id="due-empty" class="status"></p>
+      </section>
+      <section aria-labelledby="decks-title">
+        <h2 id="decks-title">Paquets</h2>
+        <ul id="decks" class="list"></ul>
+        <p id="decks-empty" class="status"></p>
+      </section>
+      <section aria-labelledby="add-title">
+        <h2 id="add-title">Ajouter une fiche</h2>
+        <div class="add">
+          <label class="field question">
+            <span id="front-label">Question</span>
+            <input id="front" type="text" maxlength="500" autocomplete="off" />
+          </label>
+          <label class="field answer">
+            <span id="back-label">Réponse</span>
+            <input id="back" type="text" maxlength="500" autocomplete="off" />
+          </label>
+          <label class="field deck">
+            <span id="deck-label">Paquet</span>
+            <input id="deck" type="text" maxlength="80" autocomplete="off" list="deck-names" />
+          </label>
+          <button id="add-button" type="button" class="primary">Ajouter</button>
+        </div>
+        <datalist id="deck-names"></datalist>
+      </section>
+    </main>
+  </body>
+</html>

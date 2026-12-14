@@ -13,7 +13,11 @@ name = "jarvis-study"
 path = "src/main.rs"
 
 [dependencies]
+# The plugin's own folder under the system's local data folder.
+dirs.workspace = true
 jarvis-ooxml.workspace = true
+# A revision card's dates, and today's in the system's time zone.
+jiff.workspace = true
 # The revision sheet and the exercises as PDF: written with the standard
 # fonts every reader has, so no browser and no embedded font. Pure Rust, MIT,
 # already the tests' PDF builder. The one Rust library that renders HTML to
@@ -38,7 +42,7 @@ sillstone-pdf = "0.4.1"
 # A document written to a temporary file, then renamed over the target.
 tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util.workspace = true
 
 [dev-dependencies]

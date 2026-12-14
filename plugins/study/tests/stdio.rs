@@ -8,7 +8,7 @@ mod session;
 use jarvis_protocol::ToolOutcome;
 use serde_json::json;
 
-use session::{run, start, text};
+use session::{run, start, start_in, text};
 
 #[tokio::test]
 async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
@@ -31,6 +31,10 @@ async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
             "study.quiz_start",
             "study.quiz_answer",
             "study.quiz_score",
+            "study.decks",
+            "study.cards_due",
+            "study.add_card",
+            "study.review_card",
         ]
     );
 
@@ -200,5 +204,47 @@ async fn a_sheet_whose_path_does_not_suit_its_format_writes_nothing() {
     assert_eq!(write.outcome, ToolOutcome::Failed, "{write:?}");
     assert!(text(&write).contains("does not end in .pdf"), "{write:?}");
     assert!(!std::path::Path::new(&sheet).exists());
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_card_added_is_due_today_and_a_known_one_is_kept_for_later() {
+    let data = tempfile::tempdir().expect("a data folder");
+    let session = start_in(data.path()).await;
+    let added = run(
+        session.as_ref(),
+        "study.add_card",
+        json!({ "deck": "Histoire", "front": "Prise de la Bastille ?", "back": "1789" }),
+    )
+    .await;
+    assert_eq!(added.outcome, ToolOutcome::Done, "{added:?}");
+    assert_eq!(text(&added), "Card 1 added to « Histoire », due today.");
+    let due = run(session.as_ref(), "study.cards_due", json!({})).await;
+    assert_eq!(
+        text(&due),
+        "Cards due today: 1\n- card 1 in « Histoire »\n  Q: Prise de la Bastille ?\n  A: 1789"
+    );
+    let reviewed = run(
+        session.as_ref(),
+        "study.review_card",
+        json!({ "id": 1, "known": true }),
+    )
+    .await;
+    assert_eq!(reviewed.outcome, ToolOutcome::Done, "{reviewed:?}");
+    let due = run(session.as_ref(), "study.cards_due", json!({})).await;
+    assert_eq!(text(&due), "No card due today.");
+    session.stop().await;
+
+    // The cards are the plugin's own record: a new server reads them back.
+    let session = start_in(data.path()).await;
+    let decks = run(session.as_ref(), "study.decks", json!({})).await;
+    assert_eq!(text(&decks), "Decks:\n- « Histoire »: 1 card, 0 due today");
+    let unknown = run(
+        session.as_ref(),
+        "study.review_card",
+        json!({ "id": 7, "known": false }),
+    )
+    .await;
+    assert_eq!(unknown.outcome, ToolOutcome::Failed, "{unknown:?}");
     session.stop().await;
 }

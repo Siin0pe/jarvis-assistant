@@ -85,8 +85,8 @@ pub(super) fn written(done: &Written) -> String {
     text
 }
 
-/// What a quiz call's outcome gives the model.
-pub(super) fn quiz_response(result: Result<String, StudyError>) -> CallToolResponse {
+/// What a quiz or a card call's outcome gives the model.
+pub(super) fn text_response(result: Result<String, StudyError>) -> CallToolResponse {
     match result {
         Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
         Err(error) => tool_error(&error),

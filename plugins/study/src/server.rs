@@ -1,5 +1,6 @@
 //! The MCP side: the tools, their arguments from the model, their results.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -10,11 +11,15 @@ use rmcp::model::{
 };
 use rmcp::service::{RequestContext, RoleServer};
 
+use crate::StudyError;
 use crate::quiz::QuizStore;
 
 mod answers;
 mod calls;
+mod record;
 mod tools;
+
+use self::record::Record;
 
 use self::calls::dispatch;
 use self::tools::tools;
@@ -23,11 +28,28 @@ pub use self::tools::{
 };
 
 /// The study plugin's MCP server.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct StudyServer {
     /// The quizzes kept in memory, under one lock. A quiz call takes it for a
     /// few steps and never holds it across an await.
     quizzes: Arc<Mutex<QuizStore>>,
+    /// The revision cards, kept in the plugin's folder.
+    cards: Arc<Record>,
+}
+
+impl StudyServer {
+    /// The server over the revision cards of `folder`.
+    ///
+    /// # Errors
+    ///
+    /// [`StudyError`] when the cards' file cannot be read or is not one
+    /// this build can use.
+    pub fn open(folder: impl Into<PathBuf>) -> Result<Self, StudyError> {
+        Ok(Self {
+            quizzes: Arc::new(Mutex::new(QuizStore::default())),
+            cards: Arc::new(Record::open(folder.into())?),
+        })
+    }
 }
 
 impl ServerHandler for StudyServer {
@@ -48,6 +70,6 @@ impl ServerHandler for StudyServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        dispatch(request, &self.quizzes, context.ct).await
+        dispatch(request, &self.quizzes, &self.cards, context.ct).await
     }
 }

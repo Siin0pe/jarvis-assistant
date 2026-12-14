@@ -17,8 +17,9 @@ use crate::quiz::{Question, QuizStore};
 use crate::sheet::SheetArgs;
 
 use super::answers::{
-    Written, cancelled, course_text, quiz_response, task_failed, tool_error, written,
+    Written, cancelled, course_text, task_failed, text_response, tool_error, written,
 };
+use super::record::{AddCardArgs, DecksArgs, DueArgs, Record, ReviewArgs};
 use super::tools::StudyTool;
 
 /// One parsed request, so the blocking work takes only typed values.
@@ -35,6 +36,14 @@ enum Job {
     QuizAnswer(QuizAnswerArgs),
     /// Read a quiz's score.
     QuizScore(QuizScoreArgs),
+    /// List the decks of revision cards.
+    Decks(DecksArgs),
+    /// List the cards due today.
+    CardsDue(DueArgs),
+    /// Add a revision card.
+    AddCard(AddCardArgs),
+    /// Count one review of a card.
+    ReviewCard(ReviewArgs),
 }
 
 /// The arguments of `study.read_course`, from the model.
@@ -71,6 +80,7 @@ struct QuizScoreArgs {
 pub(super) async fn dispatch(
     request: CallToolRequestParams,
     quizzes: &Mutex<QuizStore>,
+    cards: &Record,
     cancel: CancellationToken,
 ) -> Result<CallToolResponse, ErrorData> {
     let Some(tool) = StudyTool::from_name(request.name.as_ref()) else {
@@ -98,6 +108,16 @@ pub(super) async fn dispatch(
         StudyTool::QuizScore => {
             Job::QuizScore(parse_json_object(request.arguments.unwrap_or_default())?)
         }
+        StudyTool::Decks => Job::Decks(parse_json_object(request.arguments.unwrap_or_default())?),
+        StudyTool::CardsDue => {
+            Job::CardsDue(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::AddCard => {
+            Job::AddCard(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        StudyTool::ReviewCard => {
+            Job::ReviewCard(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
     };
     if cancel.is_cancelled() {
         return Err(cancelled());
@@ -106,13 +126,17 @@ pub(super) async fn dispatch(
         Job::Read(args) => read(args, cancel).await,
         Job::Write(args) => write(args, cancel).await,
         Job::WriteExercises(args) => write_exercises(args, cancel).await,
-        Job::QuizStart(args) => Ok(quiz_response(
+        Job::QuizStart(args) => Ok(text_response(
             quizzes.lock().start(&args.quiz_id, args.questions),
         )),
-        Job::QuizAnswer(args) => Ok(quiz_response(
+        Job::QuizAnswer(args) => Ok(text_response(
             quizzes.lock().answer(&args.quiz_id, args.correct),
         )),
-        Job::QuizScore(args) => Ok(quiz_response(quizzes.lock().score(&args.quiz_id))),
+        Job::QuizScore(args) => Ok(text_response(quizzes.lock().score(&args.quiz_id))),
+        Job::Decks(args) => Ok(text_response(cards.decks(args).await)),
+        Job::CardsDue(args) => Ok(text_response(cards.due(args).await)),
+        Job::AddCard(args) => Ok(text_response(cards.add(args).await)),
+        Job::ReviewCard(args) => Ok(text_response(cards.review(args).await)),
     }
 }
 

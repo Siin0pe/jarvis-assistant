@@ -112,6 +112,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The files' window opened from the bar.
   files_window: FunctionWindowDemo,
   files_window_light: FunctionWindowDemo,
+  // The revision cards' window, in each theme.
+  function_window_study: FunctionWindowDemo,
+  function_window_study_light: FunctionWindowDemo,
   // The first launch's model download, on the demo's install stream.
   onboarding: OnboardingDemo,
   // The first-launch journey's frame, a step at a time.

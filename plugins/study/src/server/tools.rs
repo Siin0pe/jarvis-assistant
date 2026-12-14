@@ -4,6 +4,7 @@ use jarvis_protocol_derive::WireName;
 use rmcp::model::Tool;
 use serde::Deserialize;
 
+mod cards;
 mod quiz;
 mod writing;
 
@@ -24,6 +25,14 @@ pub(super) enum StudyTool {
     QuizAnswer,
     #[serde(rename = "study.quiz_score")]
     QuizScore,
+    #[serde(rename = "study.decks")]
+    Decks,
+    #[serde(rename = "study.cards_due")]
+    CardsDue,
+    #[serde(rename = "study.add_card")]
+    AddCard,
+    #[serde(rename = "study.review_card")]
+    ReviewCard,
 }
 
 /// The course reader's name.
@@ -48,6 +57,10 @@ pub(super) fn tools() -> Vec<Tool> {
         quiz::quiz_start(),
         quiz::quiz_answer(),
         quiz::quiz_score(),
+        cards::decks(),
+        cards::cards_due(),
+        cards::add_card(),
+        cards::review_card(),
     ]
 }
 
