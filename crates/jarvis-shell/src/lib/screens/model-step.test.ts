@@ -10,6 +10,7 @@ import { texts } from "../texts";
 import {
   addRefusal,
   bringHint,
+  cardMemory,
   catalogueRow,
   customProfiles,
   customRow,
@@ -99,9 +100,27 @@ describe("the model step's list", () => {
     expect(rows.map((row) => row.profile)).toEqual(["4gb", "8gb", "16gb", "32gb"]);
     expect(rows.find((row) => row.profile === "16gb")?.proposed).toBe(true);
     expect(rows.find((row) => row.profile === "32gb")?.reason).toBe(
-      texts.journey.modelStep.tooBig(32),
+      texts.journey.modelStep.tooBig(32, "16 Go"),
     );
     expect(rows.find((row) => row.profile === "8gb")?.reason).toBeNull();
+  });
+
+  it("names the card a model asks for, beside the user's, and the asked card alone when the memory is unread", () => {
+    const machine = journey().machine;
+    const unread = journey({
+      machine:
+        machine === null || machine.card === null
+          ? null
+          : { ...machine, card: { ...machine.card, vramTotalMib: null } },
+    });
+    expect(texts.journey.modelStep.tooBig(32, "16 Go")).toBe(
+      "Demande une carte de 32 Go, la tienne en a 16 Go.",
+    );
+    expect(modelRows(unread, []).find((row) => row.profile === "32gb")?.reason).toBe(
+      "Demande une carte de 32 Go.",
+    );
+    expect(cardMemory(journey())).toBe("16 Go");
+    expect(cardMemory(journey({ machine: null }))).toBeNull();
   });
 
   it("puts the proposed model first, and folds the others", () => {

@@ -8,7 +8,9 @@
 <script lang="ts">
   // A button of the HUD: primary (cyan, filled), secondary (outlined) or danger
   // (outlined in the error color), with chamfered corners. It holds no state:
-  // it shows what it is given and calls `onclick`.
+  // it shows what it is given and calls `onclick`. Its face is the condensed
+  // one; a frame that sets `--button-font` and `--button-tracking` gives every
+  // button inside it another.
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
@@ -51,10 +53,10 @@
     border: 0;
     background: transparent;
     color: var(--color-text);
-    font-family: var(--font-condensed);
+    font-family: var(--button-font, var(--font-condensed));
     font-size: var(--text-body);
     font-weight: var(--weight-medium);
-    letter-spacing: var(--tracking-button);
+    letter-spacing: var(--button-tracking, var(--tracking-button));
     white-space: nowrap;
     cursor: pointer;
   }

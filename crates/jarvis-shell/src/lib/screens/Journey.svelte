@@ -250,31 +250,33 @@
   </aside>
 
   <section class="content" aria-labelledby="journey-title">
-    <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
-    {#if texts.journey.leads[journey.step] !== null}
-      <p class="lead">{texts.journey.leads[journey.step]}</p>
-    {/if}
-    {#if journey.step === "welcome"}
-      <Welcome />
-    {:else if journey.step === "machine"}
-      <Machine machine={journey.machine} />
-    {:else if journey.step === "model"}
-      <ModelStep
-        {journey}
-        choice={modelChoice}
-        onchoose={(profile) => (modelChoice = profile)}
-        {send}
-        {pick}
-      />
-    {:else if journey.step === "voice"}
-      <VoiceStep {settings} {install} {send} />
-    {:else if journey.step === "microphone"}
-      <MicrophoneStep {send} {level} {woke} {install} {reducedMotion} {waitMs} bind:heard />
-    {:else if journey.step === "download"}
-      <DownloadStep {install} {send} {reducedMotion} />
-    {:else if journey.step === "ready"}
-      <ReadyStep {shortcuts} {wakeSkipped} />
-    {/if}
+    <div class="column">
+      <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
+      {#if texts.journey.leads[journey.step] !== null}
+        <p class="lead">{texts.journey.leads[journey.step]}</p>
+      {/if}
+      {#if journey.step === "welcome"}
+        <Welcome />
+      {:else if journey.step === "machine"}
+        <Machine machine={journey.machine} />
+      {:else if journey.step === "model"}
+        <ModelStep
+          {journey}
+          choice={modelChoice}
+          onchoose={(profile) => (modelChoice = profile)}
+          {send}
+          {pick}
+        />
+      {:else if journey.step === "voice"}
+        <VoiceStep {settings} {install} {send} />
+      {:else if journey.step === "microphone"}
+        <MicrophoneStep {send} {level} {woke} {install} {reducedMotion} {waitMs} bind:heard />
+      {:else if journey.step === "download"}
+        <DownloadStep {install} {send} {reducedMotion} />
+      {:else if journey.step === "ready"}
+        <ReadyStep {shortcuts} {wakeSkipped} />
+      {/if}
+    </div>
   </section>
 
   <footer class="foot">
@@ -319,8 +321,11 @@
   /* One content plane: the window itself, split by a rail and a rule, with
      no card and no decoration beyond the app's logo. Four text sizes: the
      title, the lead and the app's name, the steps and buttons, the
-     download's caption. */
+     download's caption. Every button of the journey, the steps' own
+     included, takes the text's face. */
   .journey {
+    --button-font: var(--font-sans);
+    --button-tracking: normal;
     height: 100%;
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
@@ -456,14 +461,26 @@
     transition: none;
   }
 
+  /* The step's one scroll area spans the whole column right of the rail, so
+     its bar runs along the window's edge; it scrolls vertically only. The
+     column inside is centred, and at least as tall as the area so a short
+     step sits in its middle; a long one grows it, and its bottom padding
+     keeps the last line above the footer. */
   .content {
+    min-width: 0;
+    overflow: hidden auto;
+  }
+
+  .column {
     display: flex;
     flex-direction: column;
-    justify-content: safe center;
+    justify-content: center;
+    width: 100%;
     max-width: 760px;
+    min-height: 100%;
+    margin: 0 auto;
     padding: var(--space-72);
     box-sizing: border-box;
-    overflow-y: auto;
   }
 
   h1 {

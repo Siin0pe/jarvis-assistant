@@ -51,7 +51,7 @@ The system prompt, 7 tools and « Bonjour. » make 1,137 prompt tokens, under §
      - It is the safe choice if Qwen4's tool calls turn out wrong (see below).
    - **Of two tiers for one card size, the first of the catalogue is proposed** (`propose_profile`).
 3. **Each 16 GB row says what it is for**, in the HUD's words:
-   - Qwen4 has the new strength `fastLarge`: « Réponses plus fines, et plus rapide. »
+   - Qwen4 has the new strength `fastLarge`. Its line says it is the model of the 32 GB row, `mostCapable`, compressed for a 16 GB card, and that the n-gram table read from the disk makes its download the heavier; the 32 GB row's line says the reverse, so the two rows that name Qwen4-35B-A3B read as two quantizations of one model.
    - The 27B keeps `largeDense`: « Réponses plus fines, téléchargement plus léger. »
    - The download size stays on each row. No quality is claimed for one over the other, since neither was measured on this bench.
 4. **The 32 GB profile keeps Qwen4-35B-A3B `Q4_K_M`.**

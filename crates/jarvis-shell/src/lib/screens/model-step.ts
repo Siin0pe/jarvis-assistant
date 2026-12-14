@@ -8,6 +8,7 @@ import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import { texts } from "../texts";
+import { memoryText } from "./journey/machine";
 import { mebibytesText, volumeText } from "./volume";
 
 /** One row of the model list. */
@@ -57,15 +58,32 @@ export function fileName(path: string): string {
   return name === "" ? path : name;
 }
 
-/** The row of a model of the catalogue, as the core judged it. */
-export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | null): ModelRow {
+/**
+ * The card's memory as the user reads it (« 8 Go »), `null` when the core
+ * found no card or could not read its memory.
+ */
+export function cardMemory(journey: OnboardingState): string | null {
+  const mib = journey.machine?.card?.vramTotalMib ?? null;
+  return mib === null ? null : memoryText(mib);
+}
+
+/**
+ * The row of a model of the catalogue, as the core judged it. A model the
+ * card cannot hold says the card it asks for, beside the memory of the
+ * user's when the core read it.
+ */
+export function catalogueRow(
+  model: CatalogueModel,
+  proposed: ModelProfileId | null,
+  memory: string | null = null,
+): ModelRow {
   return {
     profile: model.profile,
     title: texts.journey.modelStep.titles[model.strength],
     name: model.name,
     download: volumeText(model.downloadBytes),
     strength: texts.journey.modelStep.strengths[model.strength],
-    reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib),
+    reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib, memory),
     proposed: model.profile === proposed,
     custom: false,
   };
@@ -97,7 +115,8 @@ export function modelRows(
   profiles: readonly ModelProfile[],
 ): ModelRow[] {
   const proposed = proposedProfile(journey);
-  const listed: ModelRow[] = journey.models.map((model) => catalogueRow(model, proposed));
+  const memory = cardMemory(journey);
+  const listed: ModelRow[] = journey.models.map((model) => catalogueRow(model, proposed, memory));
   const known = new Set(listed.map((row) => row.profile));
   for (const profile of customProfiles(profiles)) {
     if (!known.has(profile.name)) listed.push(customRow(profile));

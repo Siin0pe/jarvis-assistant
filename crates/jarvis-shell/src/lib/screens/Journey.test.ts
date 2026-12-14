@@ -400,7 +400,7 @@ describe("the journey's frame", () => {
     expect(find(root, "h1").textContent).toBe("Le modèle");
     expect(root.textContent).toContain(texts.journey.modelStep.titles.largeDense);
     expect(root.textContent).toContain(texts.journey.modelStep.proposed);
-    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32));
+    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32, "16 Go"));
   });
 
   it("writes the active profile when the card was not read", async () => {
