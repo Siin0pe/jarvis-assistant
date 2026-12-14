@@ -1,5 +1,5 @@
 //! What the host answers to the model's `connections.add`, once the user
-//! confirmed it on its card (ADR-0103): the connection is recorded, then
+//! confirmed it on its card (ADR-0105): the connection is recorded, then
 //! connected, its sign-in page opening in the browser when its server asks
 //! one.
 

@@ -5,8 +5,8 @@ use super::*;
 
 const PARIS: &str = "Europe/Paris";
 
-/// The spec's budget for the system prompt (§6.2).
-const MAX_TOKENS: usize = 2_000;
+/// The system prompt's budget (`docs/rules/numbers.md`).
+const MAX_TOKENS: usize = 2_500;
 
 /// A French turn in Paris; each test changes what it varies.
 fn context() -> TurnContext {

@@ -12,7 +12,7 @@ use crate::traits::StoreError;
 
 /// Longest memory item, in bytes of UTF-8: a longer request is not kept.
 /// Counted in bytes, not characters, so the recalled items' share of the
-/// system prompt is bounded whatever the script (§6.2's 2,000 tokens).
+/// system prompt is bounded whatever the script (2,500 tokens).
 ///
 /// The call rule's longest request when « Jarvis » opens the sentence
 /// (400 characters), about 380 characters of French; a

@@ -1,7 +1,7 @@
 //! The validation cards of the plans (ADR-0010): opened by the gate's
 //! review, answered by `permission.decide` or a spoken « oui » / « non »,
 //! closed whichever way the wait ends. A card that names untrusted sources
-//! (ADR-0030) or adds a connection (ADR-0103) takes only « non » by voice:
+//! (ADR-0030) or adds a connection (ADR-0105) takes only « non » by voice:
 //! its « oui » is a click on what the user reads. A leaf of the gate: the
 //! open cards and the rules of their answers live here, and the gate only
 //! delegates to them.
@@ -26,7 +26,7 @@ struct Card {
     /// The turn that waits on it: a spoken « oui » answers its card.
     turn_id: TurnId,
     /// The card names untrusted sources (ADR-0030), or adds a connection
-    /// (ADR-0103): a spoken « oui », given without reading it, does not
+    /// (ADR-0105): a spoken « oui », given without reading it, does not
     /// answer it.
     on_screen_only: bool,
     /// The calls of the plan that wait for this answer: the ones a

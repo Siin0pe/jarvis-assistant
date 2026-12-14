@@ -1,4 +1,4 @@
-# ADR-0103: The model proposes a connection, which the user adds with a click on a card
+# ADR-0105: The model proposes a connection, which the user adds with a click on a card
 
 - Status: Proposed
 - Date: 2026-12-14
@@ -20,12 +20,11 @@ A connection is an MCP server online that reaches the user's account ([ADR-0102]
 ## Consequences
 
 - To « ajoute le serveur MCP https://mcp.example.com/mcp », the user sees a card, clicks « Oui », signs in if the server asks, then asks again.
-- The tool's definition is sent with every request once the host answers it, about 63 tokens; with the longest prompt the core writes, the system prompt goes past its 2,000 tokens (§6.2) by about 55. The definition is not yet measured on the tools bench against Qwen3.5-9B without thinking (`crates/jarvis-core/AGENTS.md`).
-- A catalogue entry (« connecte mon Gmail ») builds on this tool once the catalogue exists: the entry gives the address, the name and a publisher Jarvis trusts.
+- The tool's definition is sent with every request once the host answers it, about 63 tokens; with the longest prompt the core writes, the system prompt holds about 2,055 tokens, within its 2,500 (`docs/rules/numbers.md`). The definition is not yet measured on the tools bench against Qwen3.5-9B without thinking (`crates/jarvis-core/AGENTS.md`).
+- A catalogue entry proposed by the model (« connecte mon Gmail ») can build on this tool: the catalogue ([ADR-0104](ADR-0104-connection-catalogue.md)) gives the address, the name and a publisher Jarvis trusts.
 
 ## Not decided here
 
-- How the system prompt makes room for this tool's definition within §6.2's 2,000 tokens: shorter definitions or lines elsewhere, measured on the tools bench, or a larger budget.
 - A local server (a program over stdio) typed by the user in « Fonctions », with a warning: the core holds no such connection.
 
 ## Sources

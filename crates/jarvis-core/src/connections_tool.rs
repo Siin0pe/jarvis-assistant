@@ -1,4 +1,4 @@
-//! The core tool that adds a connection (ADR-0103). `connections.add`
+//! The core tool that adds a connection (ADR-0105). `connections.add`
 //! takes the address of an MCP server online the user gave; the
 //! connection is named after the address's host. The gate asks it on a
 //! card whatever the tool's permission, with no « toujours », and only the

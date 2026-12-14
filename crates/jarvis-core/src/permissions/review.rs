@@ -46,7 +46,7 @@ impl PlanGate for PermissionGate {
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
         // A plugin left off turns on only on the user's « oui » (ADR-0099).
         plugins_card::ask_to_turn_on(&mut planned, facts);
-        // A connection is added only on the user's click (ADR-0103).
+        // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.lang);
         settings_card::word(&mut planned, facts);
         let announced = planned

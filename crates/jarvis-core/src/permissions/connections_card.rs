@@ -1,4 +1,4 @@
-//! A `connections.add` (ADR-0103): it gives Jarvis a server online that
+//! A `connections.add` (ADR-0105): it gives Jarvis a server online that
 //! reaches the user's account, so it is asked on a card whatever the
 //! tool's permission, as a sensitive setting is, and the user's « oui »
 //! counts for this time only. The card names the connection and its host,

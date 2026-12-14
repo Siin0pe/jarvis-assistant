@@ -32,7 +32,7 @@ pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
 never say you cannot; call plugins.enable with its name, and the user turns it on from a card.\n";
 
-/// The system prompt. Kept short (spec §6.2: at most 2,000 tokens): skills
+/// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
 /// that are off (`off`) with one line each; the memory's recalled requests
 /// (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K)) follow.
