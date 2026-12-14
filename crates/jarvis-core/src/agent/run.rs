@@ -31,7 +31,7 @@ mod tools;
 
 pub(crate) use parts::Parts;
 use said::StepText;
-use tools::offered_tools;
+use tools::{fit_tools, offered_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -138,13 +138,14 @@ async fn turn(
     let (registered, memories) =
         race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
 
-    let (owners, specs) = offered_tools(parts, registered, !skills.is_empty());
+    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
     // Each is named in the prompt, for `plugins.enable` to turn it on.
     let off = parts.plugins_tool.off();
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
     let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
+    let specs = fit_tools(&mut owners, specs, budget.tools_share());
     let prompt::Conversation {
         messages,
         mut history_turns,
@@ -170,6 +171,8 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
+        prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
+            .map_err(Stop::Failed)?;
         // Only the second try thinks otherwise than the turn.
         let step = StepText::of_step(acted, request.thinking != thinking);
         let (text, finish, said) = answer(parts, &request, step, cancel, events).await?;

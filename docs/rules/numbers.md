@@ -36,6 +36,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | System prompt | ≤ 2,500 tokens | §6.2's 2,000, set to 2,500 by the user's decision of 2026-12-14 so the core's tools fit (`connections.add`, [ADR-0105](../decisions/ADR-0105-connection-proposed-by-the-model.md)) | confirmed |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | project default: a conservative estimate that needs no tokenizer in the tests | confirmed |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 | confirmed |
+| Tools' definitions in a request | half the context budget at most (12,000 of 24,000 estimated tokens for the standard profile; `tools_share`) | the share a single tool result may take, so the conversation keeps the other half; to measure on the tools bench | proposed |
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms while loading, 120 s at most, `starting` shown meanwhile | ADR-0013 | confirmed |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min without trouble | ADR-0013 | confirmed |

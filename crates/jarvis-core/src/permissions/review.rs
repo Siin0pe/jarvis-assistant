@@ -120,6 +120,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().slow(call, lang)
     }
 
+    fn never(&self, tool: &str) -> bool {
+        self.inner.state.load().rules.refuses_tool(tool)
+    }
+
     fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
         let Ok(()) = self.change(|state| {
             // Replaces the plugin's tools: one taken off its manifest keeps

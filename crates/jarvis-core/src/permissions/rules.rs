@@ -52,6 +52,14 @@ impl Rules {
             .map(|(rule, _)| rule.effect)
             .max_by_key(|effect| strength(*effect))
     }
+
+    /// Whether a rule refuses every call of `tool`: a `deny` on the whole
+    /// tool, « Jamais » in the settings (ADR-0084).
+    pub(super) fn refuses_tool(&self, tool: &str) -> bool {
+        self.0.iter().any(|(rule, _)| {
+            rule.tool == tool && rule.argument.is_none() && rule.effect == Decision::Deny
+        })
+    }
 }
 
 /// How strongly `effect` holds against another matching rule: `deny`, then

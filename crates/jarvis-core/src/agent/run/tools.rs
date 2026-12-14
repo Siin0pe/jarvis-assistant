@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use jarvis_protocol::{CORE_PLUGIN, CORE_TOOLS, PluginId, ToolSpec};
 
 use super::super::ports::RegisteredTool;
+use super::super::prompt::tool_tokens;
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::parts::Parts;
 use crate::connections_tool;
@@ -26,11 +27,14 @@ pub(super) enum CoreTool {
 }
 
 /// The tools the model is offered for `parts`, and the owner of each name.
+/// A plugin's or a connection's tool the user set to « Jamais » is left out:
+/// the gate would refuse every call of it (ADR-0084).
 pub(super) fn offered_tools(
     parts: &Parts,
-    registered: Vec<RegisteredTool>,
+    mut registered: Vec<RegisteredTool>,
     with_skills: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    registered.retain(|tool| !parts.gate.never(&tool.spec.name));
     let offered: Vec<CoreTool> = [
         (CoreTool::Settings, parts.settings.is_bound()),
         (CoreTool::Memory, parts.memory_tool.is_bound()),
@@ -85,4 +89,66 @@ pub(super) fn tool_specs(
         specs.push(spec);
     }
     (owners, specs)
+}
+
+/// Keeps the tools whose definitions fit `share` estimated tokens: the core's
+/// always, then each other owner's tools whole, the owner with the smallest
+/// definitions first, so that one connection with many tools never pushes out
+/// the plugins' tools nor the core's. An owner left out loses its names in
+/// `owners`, so a call to one of its tools is read as unknown; the log says
+/// which owner and how many tools.
+pub(super) fn fit_tools(
+    owners: &mut HashMap<String, PluginId>,
+    specs: Vec<ToolSpec>,
+    share: usize,
+) -> Vec<ToolSpec> {
+    let core = PluginId::new(CORE_PLUGIN);
+    let owner_of = |spec: &ToolSpec| {
+        owners
+            .get(&spec.name)
+            .cloned()
+            .unwrap_or_else(|| core.clone())
+    };
+    let mut taken = 0_usize;
+    // Each other owner's tokens and number of tools.
+    let mut others: HashMap<PluginId, (usize, usize)> = HashMap::new();
+    for spec in &specs {
+        let tokens = tool_tokens(spec);
+        let owner = owner_of(spec);
+        if owner == core {
+            taken = taken.saturating_add(tokens);
+        } else {
+            let entry = others.entry(owner).or_default();
+            entry.0 = entry.0.saturating_add(tokens);
+            entry.1 += 1;
+        }
+    }
+    // Smallest first, then by id: the same tools from one turn to the next.
+    let mut by_size: Vec<(PluginId, (usize, usize))> = others.into_iter().collect();
+    by_size.sort_by(|(a, (a_tokens, _)), (b, (b_tokens, _))| {
+        a_tokens.cmp(b_tokens).then_with(|| a.cmp(b))
+    });
+    let mut left_out: Vec<PluginId> = Vec::new();
+    for (owner, (tokens, tools)) in by_size {
+        if taken.saturating_add(tokens) <= share {
+            taken += tokens;
+        } else {
+            tracing::warn!(
+                owner = %owner.as_str(),
+                tools,
+                tokens,
+                "the tools are left out of the request: their definitions do not fit the context"
+            );
+            left_out.push(owner);
+        }
+    }
+    if left_out.is_empty() {
+        return specs;
+    }
+    let kept: Vec<ToolSpec> = specs
+        .into_iter()
+        .filter(|spec| !left_out.contains(&owner_of(spec)))
+        .collect();
+    owners.retain(|_, owner| !left_out.contains(owner));
+    kept
 }

@@ -30,18 +30,50 @@ impl PromptBudget {
     /// What is left for the messages once the tools' definitions, sent with
     /// every request, are counted.
     pub(crate) fn less_tools(self, tools: &[ToolSpec]) -> Self {
-        let taken: usize = tools
-            .iter()
-            .map(|tool| {
-                estimated_tokens(&tool.name)
-                    + estimated_tokens(&tool.description)
-                    + schema_tokens(&tool.input_schema)
-            })
-            .sum();
+        let taken: usize = tools.iter().map(tool_tokens).sum();
         Self {
             tokens: self.tokens.saturating_sub(taken),
         }
     }
+
+    /// The estimated tokens the tools' definitions may take (proposed): half
+    /// the budget, as for one tool result, so the conversation always keeps
+    /// the other half.
+    pub(crate) fn tools_share(self) -> usize {
+        self.tokens / 2
+    }
+}
+
+/// The estimated tokens of one tool's definition, as the request carries it.
+pub(crate) fn tool_tokens(tool: &ToolSpec) -> usize {
+    estimated_tokens(&tool.name)
+        + estimated_tokens(&tool.description)
+        + schema_tokens(&tool.input_schema)
+}
+
+/// Checks that a request bounded by [`bound`] fits the model's context of
+/// `ctx_size` tokens, its tools' definitions included. What [`bound`] never
+/// cuts (the system prompt, the current request, the arguments of the turn's
+/// calls) can still pass it: such a request is refused here, never sent to
+/// be refused by the server.
+///
+/// # Errors
+///
+/// Why the request does not fit, with its estimated size.
+pub(crate) fn fits(
+    messages: &[ChatMessage],
+    tools: &[ToolSpec],
+    ctx_size: u32,
+) -> Result<(), String> {
+    let needed = messages.iter().map(message_tokens).sum::<usize>()
+        + tools.iter().map(tool_tokens).sum::<usize>();
+    let context = usize::try_from(ctx_size).unwrap_or(usize::MAX);
+    if needed > context {
+        return Err(format!(
+            "the request takes about {needed} tokens, more than the model's context of {context} tokens"
+        ));
+    }
+    Ok(())
 }
 
 /// The tokens a text is estimated to take: one per 3 bytes of UTF-8, the

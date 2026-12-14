@@ -160,6 +160,12 @@ pub trait PlanGate: Send + Sync {
         None
     }
 
+    /// Whether the user set `tool` to « Jamais » (ADR-0084): every call of it
+    /// is refused, so the loop leaves it out of the request. By default, no.
+    fn never(&self, _tool: &str) -> bool {
+        false
+    }
+
     /// Learns the permission metadata of a plugin's tools (its manifest's
     /// `tools`), when the plugin is enabled.
     fn register(&self, _plugin_id: &PluginId, _tools: &[ToolPolicy]) {}
