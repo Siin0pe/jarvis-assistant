@@ -124,7 +124,7 @@ fn run_model(
     models: &std::path::Path,
     recognition: RecognitionModel,
     sessions: &[Vec<Clip>],
-    played: Option<&std::path::Path>,
+    voice_over: Option<&std::path::Path>,
 ) -> anyhow::Result<ModelRun> {
     let parts = SystemVoice::new(models)
         .listening(recognition)
@@ -141,11 +141,11 @@ fn run_model(
     let load_s = loading.elapsed().as_secs_f64();
     let mut listening = OfflineListening::new(parts.vad, engine, Lang::Fr)?;
     let mut player = Player::default();
-    let voice = match played {
+    let voice = match voice_over {
         Some(path) => {
-            let played = wav::read(path).context("the voice played over the traps")?;
+            let jarvis = wav::read(path).context("the voice played over the traps")?;
             let text = player
-                .play(&mut listening, &played, |_| Listen::Requests)
+                .play(&mut listening, &jarvis, |_| Listen::Requests)
                 .into_iter()
                 .filter_map(|(_, event)| match event {
                     VoiceEvent::Final { text, .. } => Some(text),
@@ -153,7 +153,7 @@ fn run_model(
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
-            Some(over_voice::Voice::new(played, text))
+            Some(over_voice::Voice::new(jarvis, text))
         }
         None => None,
     };
