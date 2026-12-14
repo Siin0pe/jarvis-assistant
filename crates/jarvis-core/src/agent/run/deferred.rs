@@ -1,7 +1,7 @@
 //! The connections' tools the request only names (ADR-0107): past a tenth of
 //! the context, a connection's tools are left out of the request, and the
 //! core tool `tools.load`, whose description is their index (each tool's
-//! name and the first line of its description), gives the model the
+//! name and the first sentence of its description), gives the model the
 //! definitions it asks for, for the rest of the turn.
 
 use std::collections::HashMap;
@@ -237,7 +237,7 @@ fn share(ctx_size: u32) -> usize {
 }
 
 /// `tools.load`, its description the index of `deferred`: each tool's name
-/// and the first line of its description, or the names alone when that does
+/// and the first sentence of its description, or the names alone when it does
 /// not fit `share`, then as many names as fit, the count of the others said.
 fn load_spec(deferred: &[ToolSpec], share: usize) -> ToolSpec {
     const HEAD: &str = "Load tools before calling them, by their names: their definitions \
@@ -280,7 +280,7 @@ fn load_spec(deferred: &[ToolSpec], share: usize) -> ToolSpec {
     }
 }
 
-/// A tool's line in the index: its name, and the first line of its
+/// A tool's line in the index: its name, and the first sentence of its
 /// description cut to [`INDEX_LINE`] bytes on a character.
 fn index_line(spec: &ToolSpec) -> String {
     let first = spec
