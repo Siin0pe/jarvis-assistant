@@ -1,6 +1,7 @@
-// The full screen's bar of functions, an icon for each function that opens
-// its window. The icons come from the plugins the core lists
-// (`plugin.list`): none is made up here. A core that lists no plugin gives
+// The full screen's bar of functions, an icon for each function on: one
+// with a window opens it, one without opens its page in « Fonctions ». The
+// icons come from the plugins the core lists (`plugin.list`) and follow
+// `plugin.state`: none is made up here. A core that lists no plugin gives
 // no bar; the settings and the history are icons in the header's corner.
 
 import type { Send } from "../../bridge/send";
@@ -10,13 +11,15 @@ import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginState } from "../../protocol/PluginState";
 import type { TurnView } from "../../stores/hud";
 
-/** An icon of the bar: a function whose window the user can open. */
+/** An icon of the bar: a function on, whose window or page the user can open. */
 export interface FunctionEntry {
   id: PluginId;
   /** The plugin's own name, from its manifest. */
   name: string;
-  /** Its icon, from its manifest, which a window requires. */
+  /** Its icon, from its manifest. */
   icon: PluginIcon | null;
+  /** Whether it declares a window; without one, the icon opens its page in « Fonctions ». */
+  window: boolean;
 }
 
 /** A plugin's state: the last `plugin.state`, else the one `plugin.list` gave. */
@@ -35,16 +38,18 @@ export function windowed(plugins: PluginInfo[], states: Record<PluginId, PluginS
 }
 
 /**
- * The bar's icons, in the core's order: each usable plugin that declares a
- * window. A plugin with no window works through the voice alone and gets
- * no icon.
+ * The bar's icons, in the core's order: each usable plugin, so the bar
+ * shows every function on, and changes as soon as `plugin.state` does.
  */
 export function functionEntries(plugins: PluginInfo[], states: Record<PluginId, PluginState>): FunctionEntry[] {
-  return windowed(plugins, states).map((p) => ({
-    id: p.manifest.plugin.id,
-    name: p.manifest.plugin.name,
-    icon: p.manifest.plugin.icon ?? null,
-  }));
+  return plugins
+    .filter((p) => usable(stateOf(p, states)))
+    .map((p) => ({
+      id: p.manifest.plugin.id,
+      name: p.manifest.plugin.name,
+      icon: p.manifest.plugin.icon ?? null,
+      window: p.manifest.front?.window != null,
+    }));
 }
 
 /**

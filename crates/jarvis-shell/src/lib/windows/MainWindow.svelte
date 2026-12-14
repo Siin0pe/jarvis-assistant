@@ -97,7 +97,7 @@
   <!-- Read again at each return: the settings' switch is an answer too. -->
   <AutostartQuestion {send} />
 {:else if nav.screen.name === "settings"}
-  <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} {clock} />
+  <Settings {nav} section={nav.screen.section} plugin={nav.screen.plugin} hud={state} {send} {theme} {clock} />
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
 {:else if state.onboarding !== null}

@@ -1,7 +1,8 @@
 <script lang="ts">
   // The full screen: the header with the clock, the model's state
   // and the corner actions, the bar of functions on the side the settings
-  // say, each icon opening its function's window over the full screen,
+  // say, each icon opening its function's window over the full screen, or
+  // its page in « Fonctions » when it has none,
   // and the telemetry with the keyboard hints. At the bottom, the request and the
   // answer word by word, the keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
@@ -168,8 +169,15 @@
     }),
   );
 
-  /** Opens `id`'s window where it was left, or beside its icon; closes it when open. */
+  /**
+   * Opens `id`'s window where it was left, or beside its icon; closes it
+   * when open. A function without a window opens its page in « Fonctions ».
+   */
   function toggle(id: PluginId, button: HTMLElement): void {
+    if (entries.find((entry) => entry.id === id)?.window === false) {
+      nav.open({ name: "settings", section: "functions", plugin: id });
+      return;
+    }
     if (windows.some((w) => w.id === id)) {
       close(id);
       return;

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // The functions' windows over the full screen, on the plugins the core
-// lists: the bar on the side the settings say, a window opened from its
+// lists: the bar on the side the settings say, following each function
+// turned on or off, a page in « Fonctions » for a function without a
+// window, a window opened from its
 // icon and closed by its cross or Escape with the focus back on the icon,
 // moved with the mouse or the arrows, and opened again where it was left.
 import { flushSync } from "svelte";
@@ -10,6 +12,7 @@ import { systemClock } from "../clock";
 import { PLACES_KEY, WindowPlaces } from "../function-window/place";
 import { Navigator } from "../nav/navigator.svelte";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { Event } from "../protocol/Event";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import list from "../protocol/fixtures/outcomes/plugin.list.json";
 import { HudStore } from "../stores/hud.svelte";
@@ -61,7 +64,17 @@ async function mount(side: FunctionBar = "left", storage: Storage = memory()) {
   const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false });
   const root = render(Fullscreen, { nav, store, send, page: () => null, places: new WindowPlaces(storage) });
   await settle();
-  return { root, storage };
+  return { root, storage, store, nav };
+}
+
+function names(root: HTMLElement): (string | null)[] {
+  return [...root.querySelectorAll(".bar button")].map((b) => b.getAttribute("aria-label"));
+}
+
+function publish(store: HudStore, event: Event): void {
+  const seq = (store.state.seq ?? 0) + 1;
+  store.receive({ seq, tsMs: seq, turnId: null, event });
+  flushSync();
 }
 
 function icon(root: HTMLElement): HTMLButtonElement {
@@ -77,13 +90,29 @@ function corner(element: HTMLElement): { x: number; y: number } {
 }
 
 describe("the bar of functions", () => {
-  it("shows an icon for each function with a window, on the side the settings say", async () => {
+  it("shows an icon for each function on, on the side the settings say", async () => {
     for (const side of ["left", "top", "right"] as const) {
       const { root } = await mount(side);
       expect(find(root, ".side").classList.contains(side)).toBe(true);
-      expect([...root.querySelectorAll(".bar button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels"]);
+      expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels"]);
       document.body.innerHTML = "";
     }
+  });
+
+  it("follows `plugin.state` without reading the list again: an icon comes with a function turned on and goes with it", async () => {
+    const { root, store } = await mount();
+    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "disabled" } });
+    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Rappels"]);
+    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "starting" } });
+    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels"]);
+  });
+
+  it("opens the page in « Fonctions » of a function without a window", async () => {
+    const { root, nav } = await mount();
+    find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.office"]').click();
+    flushSync();
+    expect(nav.screen).toEqual({ name: "settings", section: "functions", plugin: "jarvis.office" });
+    expect(windowOf(root)).toBeNull();
   });
 });
 

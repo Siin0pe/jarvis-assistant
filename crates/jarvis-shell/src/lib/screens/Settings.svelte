@@ -9,6 +9,7 @@
   import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
+  import type { PluginId } from "../protocol/PluginId";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
   import GeneralSection from "../settings/GeneralSection.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
@@ -26,11 +27,21 @@
   let {
     nav,
     section,
+    plugin,
     hud,
     send,
     theme,
     clock,
-  }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice; clock: Clock } = $props();
+  }: {
+    nav: Navigator;
+    section: SettingsSection;
+    /** The function whose page « Fonctions » opens on. */
+    plugin?: PluginId;
+    hud: HudState;
+    send: Send;
+    theme: ThemeChoice;
+    clock: Clock;
+  } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
   const OWN_TITLES = new Set<SettingsSection>(["functions", "model", "listening", "permissions", "updates"]);
@@ -50,7 +61,7 @@
     {/each}
   {/snippet}
   {#if section === "functions"}
-    <FunctionsSection {hud} {send} />
+    <FunctionsSection {hud} {send} opened={plugin} />
   {:else if section === "general"}
     <GeneralSection {hud} {send} {theme} />
   {:else if section === "model"}
