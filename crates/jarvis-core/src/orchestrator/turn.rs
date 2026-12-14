@@ -336,11 +336,10 @@ impl Relay {
         }
     }
 
-    /// Follows the bus for a plan of this turn: its announcement is said
-    /// under the turn's id, so a « stop » cuts it like the rest, and kept as
-    /// heard once the voice takes it (ADR-0106); the spoken wait announcement
-    /// is off, and the turn is working. Behind by more than the bus keeps, or
-    /// with the bus closed, the wait is not said aloud either (fails closed).
+    /// Follows the bus for a plan of this turn: its announcement is said under
+    /// the turn's id, so a « stop » cuts it, and kept as heard once the voice
+    /// takes it (ADR-0106); the turn is working and its wait is not said aloud,
+    /// nor when the relay is behind the bus or the bus closed (fails closed).
     async fn on_seen(
         &self,
         wait: &mut WaitAnnouncer,
