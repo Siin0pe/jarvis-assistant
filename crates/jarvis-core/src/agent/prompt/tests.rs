@@ -152,7 +152,7 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 
 #[test]
 fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "When the request asks for several things (\"ouvre … et dis-moi …\"), do every one \
