@@ -46,6 +46,14 @@ pub(super) const FILLERS: &[&str] = &[
     "right",
 ];
 
+/// Sounds a recognizer writes for a hesitation, a breath or a noise of the
+/// room: never a request on their own. « ok », « bon » are words
+/// ([`FILLERS`]): alone, they may answer a question of Jarvis.
+pub(super) const SOUNDS: &[&str] = &[
+    "euh", "heu", "hum", "hmm", "mmh", "mh", "hm", "ah", "oh", "eh", "hein", "bah", "ben", "pff",
+    "uh", "um", "huh", "mm",
+];
+
 /// The verbs a request to Jarvis starts with, in the imperative said to one
 /// person (« mets un minuteur », « ouvre Firefox », « send it to Paul »).
 /// The forms said to an audience (« regardez », « abonnez-vous ») are not

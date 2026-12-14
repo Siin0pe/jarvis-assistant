@@ -110,3 +110,38 @@ async fn in_the_window_a_wake_opened_every_transcript_is_heard() {
     while s.events.try_recv().is_ok() {}
     assert!(s.listen.hears_final(FollowUp::Unrelated).await);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_transcript_with_no_word_is_never_a_request_and_keeps_the_window() {
+    let mut s = answered().await;
+    after(10_000).await;
+    for _ in 0..5 {
+        assert!(!s.listen.hears_final(FollowUp::Empty).await);
+    }
+    assert!(s.events.try_recv().is_err(), "no state changed");
+    after(9_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    after(2).await;
+    rested(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_transcript_with_no_word_after_a_wake_is_no_request() {
+    let voice = Arc::new(MockVoiceLink::default());
+    let listen = ListenController::new(voice, EventBus::new(), ListenTimeouts::default());
+    assert_eq!(listen.wake(WakeSource::WakeWord).await, ListenState::Active);
+    assert!(!listen.hears_final(FollowUp::Empty).await);
+    // The request said next is still heard.
+    assert!(listen.hears_final(FollowUp::Answers).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_transcript_with_no_word_after_the_window_ended_takes_jarvis_back_to_rest() {
+    let mut s = answered().await;
+    after(19_000).await;
+    s.listen.on_speech_start().await;
+    after(2_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(!s.listen.hears_final(FollowUp::Empty).await);
+    rested(&mut s);
+}
