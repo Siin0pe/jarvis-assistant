@@ -45,8 +45,9 @@ impl LlamaClient {
     /// # Errors
     ///
     /// [`ChatError::Connection`] when the server cannot be reached,
-    /// [`ChatError::Unauthorized`] when it refuses the key, and
-    /// [`ChatError::Status`] for any other error status.
+    /// [`ChatError::Unauthorized`] when it refuses the key,
+    /// [`ChatError::ContextFull`] when the request does not fit the context,
+    /// and [`ChatError::Status`] for any other error status.
     pub async fn chat(
         &self,
         endpoint: &ModelEndpoint,
@@ -67,18 +68,34 @@ impl LlamaClient {
         match response.status() {
             StatusCode::OK => Ok(ChatStream::new(response)),
             StatusCode::UNAUTHORIZED => Err(ChatError::Unauthorized),
-            status => {
-                let message = match response.text().await {
-                    Ok(body) => serde_json::from_str::<wire::ErrorBody>(&body)
-                        .map_or(body, |error| error.error.message),
-                    Err(err) => format!("unreadable error body: {err}"),
-                };
-                Err(ChatError::Status {
+            status => Err(match response.text().await {
+                Ok(body) => status_error(status.as_u16(), body),
+                Err(err) => ChatError::Status {
                     status: status.as_u16(),
-                    message,
-                })
-            }
+                    message: format!("unreadable error body: {err}"),
+                },
+            }),
         }
+    }
+}
+
+/// The error an answer of status `status` and body `body` says: a request
+/// past the context when llama-server names it so, the status and the
+/// server's message otherwise (the whole body when it is not the OpenAI
+/// error body).
+fn status_error(status: u16, body: String) -> ChatError {
+    match serde_json::from_str::<wire::ErrorBody>(&body) {
+        Ok(error) if error.error.kind.as_deref() == Some(wire::CONTEXT_FULL) => {
+            ChatError::ContextFull(error.error.message)
+        }
+        Ok(error) => ChatError::Status {
+            status,
+            message: error.error.message,
+        },
+        Err(_not_the_error_body) => ChatError::Status {
+            status,
+            message: body,
+        },
     }
 }
 

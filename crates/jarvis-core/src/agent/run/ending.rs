@@ -1,5 +1,6 @@
-//! How a turn ends besides its answer: an answer cut by its length limit,
-//! and a turn that `listen.pause` or `turn.stop` ends.
+//! How a turn ends besides its answer: an answer cut by its length limit, a
+//! request too long for the model's context, and a turn that `listen.pause`
+//! or `turn.stop` ends.
 
 use jarvis_protocol::{EngineEvent, Lang, TurnContext};
 use tokio::sync::mpsc;
@@ -21,6 +22,20 @@ pub(super) async fn say_cut(
     let text = match lang {
         Lang::Fr => "\nJe m'arrête là, c'était trop long. Demande-moi la suite si tu veux.",
         Lang::En => "\nI'll stop there, it was too long. Ask me for the rest if you want.",
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
+/// Says the request does not fit the model's context, in the turn's
+/// language: the turn then fails, nothing sent past the context.
+pub(super) async fn say_too_long(
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let text = match lang {
+        Lang::Fr => "\nC'est trop long pour moi. Raccourcis ta demande.",
+        Lang::En => "\nThat is too long for me. Make your request shorter.",
     };
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
 }

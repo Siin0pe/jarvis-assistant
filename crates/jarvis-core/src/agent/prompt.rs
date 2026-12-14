@@ -8,7 +8,7 @@ use crate::plugins_tool::OffPlugin;
 
 mod budget;
 
-pub(crate) use budget::{Conversation, PromptBudget, bound};
+pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).

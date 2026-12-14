@@ -35,6 +35,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::PluginsList => ("List the plugins", "Lister les fonctions"),
         CoreToolName::PluginsEnable => ("Turn on a plugin", "Activer une fonction"),
         CoreToolName::ConnectionsAdd => ("Add a connection", "Ajouter une connexion"),
+        CoreToolName::ToolsLoad => ("Load tools", "Charger des outils"),
     };
     ToolLabel {
         en: en.to_owned(),
@@ -98,7 +99,8 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         | CoreToolName::TurnStop
         | CoreToolName::LoadSkill
         | CoreToolName::SettingsGet
-        | CoreToolName::PluginsList => reads(name),
+        | CoreToolName::PluginsList
+        | CoreToolName::ToolsLoad => reads(name),
     })
 }
 
@@ -139,8 +141,12 @@ mod tests {
     }
 
     #[test]
-    fn reading_the_settings_and_loading_a_skill_are_reads() {
-        for tool in [CoreToolName::SettingsGet, CoreToolName::LoadSkill] {
+    fn reading_the_settings_and_loading_a_skill_or_tools_are_reads() {
+        for tool in [
+            CoreToolName::SettingsGet,
+            CoreToolName::LoadSkill,
+            CoreToolName::ToolsLoad,
+        ] {
             let policy = core_policy(tool.as_str()).expect("a core tool");
             assert!(policy.read_only, "{tool:?}");
             assert_eq!(policy.confirm, None, "{tool:?}");

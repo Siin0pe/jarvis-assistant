@@ -137,6 +137,10 @@ pub enum ChatError {
     /// The model server refused the API key.
     #[error("the model server refused the api key")]
     Unauthorized,
+    /// The request does not fit the model's context: the server refused it
+    /// (llama-server's `exceed_context_size_error`), with its message.
+    #[error("the request does not fit the model's context: {0}")]
+    ContextFull(String),
     /// The model server answered with another error status.
     #[error("the model server answered {status}: {message}")]
     Status {

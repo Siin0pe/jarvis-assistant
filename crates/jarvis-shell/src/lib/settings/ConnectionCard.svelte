@@ -10,7 +10,7 @@
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
-  import { connectionLine, connectionTools, isConnected, isPending } from "./connections";
+  import { connectionLine, connectionTools, isConnected, isPending, manyToolsWarning } from "./connections";
   import ToolList from "./ToolList.svelte";
 
   let {
@@ -63,6 +63,7 @@
   const connected = $derived(isConnected(info.state));
   const pending = $derived(isPending(info.state));
   const tools = $derived(connectionTools(info.state));
+  const manyTools = $derived(manyToolsWarning(tools, settings));
   const id = $props.id();
 
   /** Runs `action` unless a command is already on its way. */
@@ -118,6 +119,9 @@
 
   <h4>{texts.functions.tabs.tools}</h4>
   {#if connected}
+    {#if manyTools !== null}
+      <p class="note" role="status">{manyTools}</p>
+    {/if}
     <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onremoverule} {onretry} />
   {:else}
     <p class="note">{texts.connections.toolsLater}</p>

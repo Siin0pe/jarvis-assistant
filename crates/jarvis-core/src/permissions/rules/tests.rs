@@ -55,6 +55,25 @@ fn a_pattern_stays_within_its_folder() {
 }
 
 #[test]
+fn only_a_deny_on_the_whole_tool_refuses_the_tool() {
+    let never = Rules::compile(&[rule("files.delete", None, None, Decision::Deny)]).unwrap();
+    assert!(never.refuses_tool("files.delete"));
+    assert!(!never.refuses_tool("files.read"));
+    let on_a_value = Rules::compile(&[rule(
+        "files.delete",
+        Some("/path"),
+        Some("/home/me/**"),
+        Decision::Deny,
+    )])
+    .unwrap();
+    assert!(!on_a_value.refuses_tool("files.delete"));
+    for effect in [Decision::Allow, Decision::Ask] {
+        let rules = Rules::compile(&[rule("files.delete", None, None, effect)]).unwrap();
+        assert!(!rules.refuses_tool("files.delete"), "{effect:?}");
+    }
+}
+
+#[test]
 fn an_allow_on_a_whole_tool_covers_every_call() {
     let rules = [rule("files.delete", None, None, Decision::Allow)];
     let any = call("files.delete", json!({ "path": "/home/me/a.txt" }));

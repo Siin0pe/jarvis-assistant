@@ -208,6 +208,8 @@ pub(crate) struct FakeGate {
     pub(crate) unseen: Vec<String>,
     /// Asks every call on a card, which the user allows.
     pub(crate) confirm: bool,
+    /// The tools the user set to « Jamais ».
+    pub(crate) never: Vec<String>,
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
@@ -272,6 +274,10 @@ impl PlanGate for FakeGate {
         self.slow
             .contains(&call.tool)
             .then(|| format!("{lang:?}: {}", call.tool))
+    }
+
+    fn never(&self, tool: &str) -> bool {
+        self.never.iter().any(|never| never == tool)
     }
 }
 

@@ -9,6 +9,8 @@ import {
   connectionRefusal,
   connectionTools,
   current,
+  MANY_TOOLS,
+  manyToolsWarning,
   proposal,
   proposedName,
   typedAddress,
@@ -50,6 +52,25 @@ describe("connections", () => {
     const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
     expect(level(settings, tools[0])).toBe("ask");
     expect(connectionTools({ status: "disconnected" })).toEqual([]);
+  });
+
+  it("warns when more tools than the model chooses among well are given to it", () => {
+    const tools = connectionTools({
+      status: "connected",
+      tools: Array.from({ length: MANY_TOOLS + 2 }, (_, n) => ({
+        name: `tool_${n}`,
+        description: "Un outil.",
+        confirm: "online_service" as const,
+      })),
+    });
+    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
+    expect(manyToolsWarning(tools, settings)).toBe(
+      "42 outils, c'est beaucoup pour Jarvis : mets « Jamais » sur ceux qui ne te servent pas.",
+    );
+    const never = (name: string) => ({ tool: name, argument: null, pattern: null, effect: "deny" as const });
+    const cut = { ...settings, rules: [never("tool_0"), never("tool_1")] };
+    expect(manyToolsWarning(tools, cut)).toBeNull();
+    expect(manyToolsWarning(tools, null)).toBeNull();
   });
 
   it("says why a command was refused", () => {

@@ -1,0 +1,14 @@
+[
+  { "tool": "list_issues", "request": "Quels sont mes tickets Linear ouverts ?" },
+  { "tool": "list_issues", "request": "Liste les tickets urgents de l'équipe Jarvis." },
+  { "tool": "get_issue", "request": "Qu'est-ce que dit le ticket JAR-444 ?" },
+  { "tool": "get_issue", "request": "Donne-moi l'état du ticket JAR-412." },
+  { "tool": "save_issue", "request": "Crée un ticket Linear : le bouton Envoyer ne répond plus." },
+  { "tool": "save_issue", "request": "Passe le ticket JAR-444 en revue." },
+  { "tool": "save_comment", "request": "Ajoute un commentaire sur JAR-444 : corrigé dans la PR 474." },
+  { "tool": "list_comments", "request": "Lis-moi les commentaires du ticket JAR-444." },
+  { "tool": "list_projects", "request": "Quels projets avons-nous dans Linear ?" },
+  { "tool": "list_teams", "request": "Quelles équipes y a-t-il sur Linear ?" },
+  { "tool": "list_cycles", "request": "On en est à quel cycle dans Linear ?" },
+  { "tool": "list_issue_labels", "request": "Quelles étiquettes existent pour les tickets ?" }
+]

@@ -1,5 +1,6 @@
 //! `LlamaClient`'s other outcomes: a status message that is not JSON, a
-//! request that carries no key, and an endpoint nobody listens on.
+//! request past the context, a request that carries no key, and an endpoint
+//! nobody listens on.
 
 #[path = "support/fake_http.rs"]
 mod fake_http;
@@ -21,6 +22,33 @@ async fn a_status_message_that_is_not_json_is_the_body() {
         ChatError::Status {
             status: 500,
             message: "the model ran out of memory".into(),
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_request_past_the_context_is_told_apart() {
+    // llama-server's answer to a prompt longer than its context.
+    let body = r#"{"error":{"code":400,"message":"request (44253 tokens) exceeds the available context size (32768 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":44253,"n_ctx":32768}}"#;
+    let (endpoint, _) = serve("400 Bad Request", body.into(), 64).await;
+    assert_eq!(
+        collect(&endpoint, &request()).await.unwrap_err(),
+        ChatError::ContextFull(
+            "request (44253 tokens) exceeds the available context size (32768 tokens), try increasing it"
+                .into()
+        )
+    );
+}
+
+#[tokio::test]
+async fn another_bad_request_keeps_its_status() {
+    let body = r#"{"error":{"code":400,"message":"bad grammar","type":"invalid_request_error"}}"#;
+    let (endpoint, _) = serve("400 Bad Request", body.into(), 64).await;
+    assert_eq!(
+        collect(&endpoint, &request()).await.unwrap_err(),
+        ChatError::Status {
+            status: 400,
+            message: "bad grammar".into(),
         }
     );
 }
