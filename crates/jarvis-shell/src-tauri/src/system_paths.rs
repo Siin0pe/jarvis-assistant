@@ -206,8 +206,6 @@ mod tests {
     /// would write into `.ssh`; refused on the card, it does not run.
     #[tokio::test]
     async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
-        use std::collections::HashMap;
-
         use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
         use jarvis_protocol::{
             Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
@@ -278,8 +276,8 @@ mod tests {
                         &PlanFacts {
                             lang: Lang::Fr,
                             untrusted_sources: &[],
-                            settings_now: &HashMap::new(),
-                            plugins_off: &HashMap::new(),
+                            settings_now: &std::collections::HashMap::new(),
+                            plugins_off: &std::collections::HashMap::new(),
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )
