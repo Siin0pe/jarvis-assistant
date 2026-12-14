@@ -15,11 +15,13 @@ mod fakes;
 use std::sync::Arc;
 
 use fakes::{
-    Answer, FakeGate, FakeTools, agent, calls, context, returns, run, says, status, tool_names,
+    Answer, FakeGate, FakeTools, agent, calls, context, returns, run, says, status, text_of,
+    tool_names, turn,
 };
 use jarvis_core::RegisteredTool;
 use jarvis_protocol::{
     ChatError, ChatMessage, ChatRequest, EngineEvent, PluginId, ToolContent, ToolSpec, TurnStatus,
+    UserInput,
 };
 use serde_json::json;
 
@@ -140,6 +142,50 @@ async fn a_connection_with_a_hundred_tools_leaves_every_request_under_the_contex
         .expect("the index is offered")
         .description;
     assert!(index.contains("linear_tool_99"), "{index}");
+}
+
+#[tokio::test]
+async fn a_long_history_beside_a_hundred_tools_drops_its_oldest_exchanges() {
+    // Four exchanges of about 8,000 tokens each: past the context alone.
+    let history: Vec<_> = (0..4)
+        .map(|n| {
+            turn(
+                &format!("t{n}"),
+                UserInput::Text {
+                    text: format!("tour-{n} {}", "a".repeat(12_000)),
+                },
+                &format!("réponse-{n} {}", "b".repeat(12_000)),
+            )
+        })
+        .collect();
+    let tools = with_connection(100);
+    let model = fakes::model(vec![
+        calls(&[("files.read", r#"{"path":"notes.txt"}"#)]),
+        says(&["C'est lu."]),
+    ]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("lis mes notes", history),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    let requests = model.requests();
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        let sent = sent_tokens(request);
+        assert!(sent <= CONTEXT_TOKENS, "{sent} tokens");
+        let texts: Vec<String> = request.messages.iter().map(text_of).collect();
+        assert!(
+            !texts.iter().any(|text| text.starts_with("tour-0 ")),
+            "the oldest exchange is sent"
+        );
+        assert!(
+            texts.iter().any(|text| text.starts_with("tour-3 ")),
+            "the newest exchange is cut"
+        );
+    }
 }
 
 #[tokio::test]
