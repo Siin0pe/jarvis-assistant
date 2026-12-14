@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { shippedPlugins } from '../../../.github/scripts/plugins-bundle.mjs';
 
 const tauri = new URL('../src-tauri/', import.meta.url);
 const nsis = JSON.parse(readFileSync(new URL('tauri.conf.json', tauri), 'utf8')).bundle.windows.nsis;
 const hooks = readFileSync(new URL(nsis.installerHooks, tauri), 'utf8');
 const paths = readFileSync(new URL('../../jarvis-storage/src/paths.rs', import.meta.url), 'utf8');
+const shell = readFileSync(new URL('Cargo.toml', tauri), 'utf8');
 
 const macro = (name) => {
   const found = new RegExp(`^!macro ${name}\\b([\\s\\S]*?)^!macroend`, 'm').exec(hooks);
@@ -19,6 +21,27 @@ for (const hook of ['NSIS_HOOK_PREINSTALL', 'NSIS_HOOK_PREUNINSTALL']) {
     assert.equal(first, '!insertmacro JARVIS_STOP_INSTALLATION_PROCESSES');
   });
 }
+
+for (const hook of ['NSIS_HOOK_PREINSTALL', 'NSIS_HOOK_PREUNINSTALL']) {
+  test(`${hook} deletes every program of Jarvis once its processes are stopped`, () => {
+    const lines = macro(hook).trim().split('\n').map((line) => line.trim());
+    assert.equal(lines.indexOf('!insertmacro JARVIS_DELETE_PROGRAMS'), 1);
+  });
+}
+
+test('the programs deleted are those in the folder named after Jarvis, never the data', () => {
+  const deleted = [...macro('JARVIS_DELETE_PROGRAMS').matchAll(/Delete "([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(deleted, ['$INSTDIR\\jarvis-*.exe']);
+});
+
+test('every program the installer ships has a name the deletion matches', async () => {
+  const main = /^name = "([^"]+)"/m.exec(shell);
+  assert.ok(main, "the shell's package names Jarvis's program");
+  const programs = [main[1], ...(await shippedPlugins()).flatMap((plugin) => plugin.programs)];
+  for (const program of programs) {
+    assert.match(program, /^jarvis-/, `${program}.exe is deleted on update and uninstallation`);
+  }
+});
 
 test('the processes are stopped Jarvis first, then by their program in the installation folder', () => {
   const stop = macro('JARVIS_STOP_INSTALLATION_PROCESSES');

@@ -1,8 +1,10 @@
 # Installs the built NSIS installer, then updates and uninstalls it while
 # plugins started from the installation folder are left suspended, as a
-# plugin Jarvis was starting when it was killed stays (`jarvis-process`).
-# Fails when such a process survives, when a file it held stays, or when the
-# data folder is not kept, or not deleted, as the uninstaller's choice says.
+# plugin Jarvis was starting when it was killed stays (`jarvis-process`), and
+# while the folder holds the program of a plugin an earlier version shipped
+# and this one does not. Fails when such a process survives, when a program
+# or a file it held stays, or when the data folder is not kept, or not
+# deleted, as the uninstaller's choice says.
 #
 # It installs into Jarvis's default folder, `Jarvis` in the local application
 # data folder, which is also Jarvis's data folder: it refuses to run where
@@ -80,6 +82,14 @@ function Get-PluginPrograms {
     return $programs
 }
 
+# The program of a plugin an earlier version shipped and this one does not:
+# a copy of a shipped one, under a name no version ships.
+function Add-RetiredPlugin {
+    $retired = Join-Path $dir 'jarvis-retired.exe'
+    Copy-Item -Path (Get-PluginPrograms)[0] -Destination $retired
+    return $retired
+}
+
 function Start-SuspendedPlugins {
     return @(Get-PluginPrograms | ForEach-Object { [Suspended]::Start($_) })
 }
@@ -109,16 +119,20 @@ Write-Output 'Install'
 Invoke-Program $Setup @('/S')
 Assert-Exists (Join-Path $dir 'jarvis-shell.exe')
 
-Write-Output 'Update over suspended plugins'
+Write-Output 'Update over suspended plugins, one of them retired'
+$retired = Add-RetiredPlugin
 $ids = Start-SuspendedPlugins
 Invoke-Program $Setup @('/S')
 Assert-Ended $ids 'the update'
+Assert-Missing $retired
+Assert-Exists (Join-Path $dir 'jarvis-shell.exe')
 
 Write-Output 'Uninstall, keeping the data'
 $models = Join-Path $dir 'models'
 New-Item -ItemType Directory -Path $models | Out-Null
 Set-Content -Path (Join-Path $models 'model.gguf') -Value 'model'
 Set-Content -Path (Join-Path $dir 'config.toml') -Value 'setting = 1'
+$null = Add-RetiredPlugin
 $programs = Get-PluginPrograms
 $ids = Start-SuspendedPlugins
 Invoke-Uninstaller @('/S')
@@ -131,7 +145,7 @@ Assert-Exists (Join-Path $dir 'config.toml')
 
 Write-Output 'Uninstall, deleting the data'
 Invoke-Program $Setup @('/S')
-$programs = Get-PluginPrograms
+$null = Add-RetiredPlugin
 $ids = Start-SuspendedPlugins
 Invoke-Uninstaller @('/S', '/DELETEAPPDATA')
 Assert-Ended $ids 'the uninstaller'
@@ -143,4 +157,4 @@ if ($left.Count -gt 0) {
 }
 Remove-Item -Path $dir -Recurse -Force
 
-Write-Output 'The installer stops the plugins, and the uninstaller keeps or deletes the data as asked'
+Write-Output 'The installer stops the plugins and deletes the retired ones, and the uninstaller keeps or deletes the data as asked'
