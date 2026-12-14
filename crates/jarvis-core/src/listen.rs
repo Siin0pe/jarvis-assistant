@@ -16,12 +16,15 @@ use parking_lot::Mutex;
 
 use crate::events::EventBus;
 
+mod follow_up;
 mod schedule;
 mod timeouts;
 mod timers;
 mod transition;
 
-use schedule::{Deadline, Timers};
+pub(crate) use follow_up::Exchange;
+pub use follow_up::FollowUp;
+use schedule::{Deadline, Opener, Timers};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, next};
 
@@ -42,7 +45,10 @@ use transition::{Request, next};
 /// kept. After 3 requests (`FOLLOW_UPS_WITHOUT_WAKE`) in a row heard without
 /// it, an answer opens no window and Jarvis goes back to rest: a television
 /// that talks in each window would start a turn in each, and Jarvis would
-/// answer it without end. Each wake starts the count again. Without an
+/// answer it without end. Each wake starts the count again. In a window an
+/// answer opened, only a transcript that answers the conversation is heard
+/// ([`FollowUp`]): a video, a television or people talking among themselves
+/// are ignored, and the window keeps its end. Without an
 /// exchange for [`ListenTimeouts::auto_pause`], Jarvis goes back to rest
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
@@ -246,23 +252,32 @@ impl ListenController {
         }
     }
 
-    /// Whether the transcript that just came (`voice.final`) is a request:
-    /// in a conversation, said inside a window, or started in one. Consumes
-    /// the utterance. A transcript not heard while awake, with no turn
-    /// running and Jarvis silent, takes Jarvis back to rest: awake, he
-    /// never drops a request while showing that he listens.
+    /// Whether the transcript that just came (`voice.final`), read as
+    /// `follow_up`, is a request: in a conversation, said inside a window,
+    /// or started in one, and in a window an answer opened, a reply to the
+    /// conversation. Consumes the utterance. A transcript not heard while
+    /// awake, with no window, no turn running and Jarvis silent, takes
+    /// Jarvis back to rest: awake, he never drops a request while showing
+    /// that he listens.
     ///
-    /// A request heard is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were
-    /// heard without the wake word, the window closes at once, so a voice
-    /// that talks over the answer is not heard either, and the answer opens
-    /// none: Jarvis goes back to rest.
-    pub async fn hears_final(&self) -> bool {
+    /// A transcript from elsewhere in the room is not counted, and the
+    /// window keeps its end. A request heard is counted: once 3
+    /// (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without the wake word, the
+    /// window closes at once, so a voice that talks over the answer is not
+    /// heard either, and the answer opens none: Jarvis goes back to rest.
+    pub async fn hears_final(&self, follow_up: FollowUp) -> bool {
         let _order = self.order.lock().await;
         let (heard, rest) = {
             let active = self.state() == ListenState::Active;
             let mut timers = self.timers.lock();
-            let heard = active && (timers.window.is_some() || timers.utterance_in_window);
+            let in_window = active && (timers.window.is_some() || timers.utterance_in_window);
             timers.utterance_in_window = false;
+            let elsewhere =
+                in_window && timers.opened_by == Opener::Answer && follow_up != FollowUp::Answers;
+            if elsewhere {
+                tracing::info!(?follow_up, "transcript from elsewhere in the room, ignored");
+            }
+            let heard = in_window && !elsewhere;
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
                 if !timers.follows_up() {
@@ -270,7 +285,8 @@ impl ListenController {
                     tracing::info!("requests in a row without the wake word, window closed");
                 }
             }
-            (heard, active && !heard && !timers.busy())
+            let rest = active && !heard && timers.window.is_none() && !timers.busy();
+            (heard, rest)
         };
         if rest {
             tracing::info!("transcript outside a listening window, back to rest");
@@ -355,6 +371,7 @@ impl ListenController {
             if timers.follows_up() {
                 let follow_up = self.timeouts.lock().follow_up;
                 self.arm(&mut timers, Deadline::Window, follow_up);
+                timers.opened_by = Opener::Answer;
                 false
             } else {
                 !timers.busy()
@@ -418,6 +435,7 @@ impl ListenController {
             (Request::Stop, _) => timers.session_end = None,
             (Request::Wake(source), _) => {
                 timers.heard_since_wake = 0;
+                timers.opened_by = Opener::Wake;
                 if source == WakeSource::WakeWord {
                     // The utterance that called him ended with its
                     // transcript: none of it is still to come.

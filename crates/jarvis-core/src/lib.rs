@@ -52,7 +52,7 @@ pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;
-pub use listen::{ListenController, ListenTimeouts, SESSION_END};
+pub use listen::{FollowUp, ListenController, ListenTimeouts, SESSION_END};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ListeningReady, ModelInstaller, ModelReady, PROGRESS_TICK};

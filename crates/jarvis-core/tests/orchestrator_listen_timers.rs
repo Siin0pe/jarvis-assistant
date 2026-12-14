@@ -8,7 +8,8 @@
 //! m'écouter » pauses, what is said next opens no turn, and the pause keeps
 //! the conversation however long it lasts; after three requests in a row
 //! without the wake word, the answer takes Jarvis back to rest; five
-//! minutes without an exchange close the conversation (ADR-0083).
+//! minutes without an exchange close the conversation (ADR-0083); a video
+//! talking in a follow-up window starts no turn.
 
 #![expect(
     clippy::unwrap_used,
@@ -406,4 +407,31 @@ async fn a_wake_lets_jarvis_hear_three_requests_without_it_again() {
     s.voice.emit(said("Six.", Lang::Fr));
     turn_for(&mut s, "Six.").await;
     assert_eq!(s.model.requests().len(), 6);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_video_talking_in_the_follow_up_window_starts_no_turn() {
+    let (mut s, _listener) = woken_for(&[
+        "Demain à Lyon, il fera 12 degrés avec de la pluie.",
+        "À Paris, 9 degrés.",
+    ])
+    .await;
+    s.voice
+        .emit(said("Quel temps fera-t-il demain à Lyon ?", Lang::Fr));
+    turn_for(&mut s, "Quel temps fera-t-il demain à Lyon ?").await;
+    for line in [
+        "Bonjour à tous et bienvenue dans cette nouvelle vidéo sur la cuisine japonaise.",
+        "Aujourd'hui on va voir ensemble comment préparer des sushis maison facilement.",
+    ] {
+        after(1_000).await;
+        s.voice.emit(VoiceEvent::SpeechStart);
+        s.voice.emit(said(line, Lang::Fr));
+    }
+    // The reply on the weather is heard: the first turn to start after the
+    // video's sentences is its own.
+    s.voice
+        .emit(said("Et à Paris, il fera combien de degrés ?", Lang::Fr));
+    turn_for(&mut s, "Et à Paris, il fera combien de degrés ?").await;
+    assert_eq!(s.model.requests().len(), 2);
+    assert_eq!(s.orchestrator.session().turns.len(), 2);
 }

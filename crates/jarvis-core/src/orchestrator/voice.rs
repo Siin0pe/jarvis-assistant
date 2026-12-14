@@ -9,10 +9,12 @@
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. Awake, Jarvis
 //! listens without the wake word only inside a window, after a wake or after
-//! he spoke; « merci » closes it. A barge-in still cuts an answer being
-//! spoken, whatever the state (EF-05, §6.1), and awake, « stop » cuts the
-//! running turn outside a window too: a turn that thinks past the window
-//! still stops. The same task closes the conversation when its end comes
+//! he spoke; « merci » closes it. In the window an answer opened, what is
+//! said is read against the last exchange, and a transcript from elsewhere
+//! in the room (a video, a television) is ignored. A barge-in still cuts an
+//! answer being spoken, whatever the state (EF-05, §6.1), and awake,
+//! « stop » cuts the running turn outside a window too: a turn that thinks
+//! past the window still stops. The same task closes the conversation when its end comes
 //! without an exchange.
 
 use std::sync::{Arc, Weak};
@@ -25,6 +27,7 @@ use tokio::task::JoinHandle;
 use super::Orchestrator;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
+use crate::listen::{Exchange, FollowUp};
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -71,14 +74,14 @@ impl Orchestrator {
                 lang,
                 speech_end_ms,
             } => {
-                if self.listen.hears_final().await {
+                if self.listen.hears_final(self.follow_up(&text)).await {
                     self.on_said(text, lang, speech_end_ms).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
                     self.interrupt_said(speech_end_ms).await;
                 } else {
                     // Never the transcript: it is what the user said (ENF-10).
-                    tracing::info!(state = ?self.listen.state(), "not listening, voice ignored");
+                    tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
                 }
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
@@ -126,6 +129,21 @@ impl Orchestrator {
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
         }
+    }
+
+    /// What `text` is if a window an answer opened hears it: a direct
+    /// command always answers (« merci », « stop », « oui »); anything else
+    /// is read against the conversation's last exchange.
+    fn follow_up(&self, text: &str) -> FollowUp {
+        if DirectCommand::recognize(text).is_some() {
+            return FollowUp::Answers;
+        }
+        let last = self.shared.lock().session.last_answer();
+        let exchange = last.as_deref().map(|turn| Exchange {
+            request: turn.input.text(),
+            answer: &turn.output,
+        });
+        FollowUp::read(text, exchange)
     }
 
     /// Whether `text`, heard awake outside a listening window, is
