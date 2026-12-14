@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // « Fonctions » against a fake core: the plugins listed, one switched off
-// from its page or from the list, a refusal, a tool's permission sent as a rule, and the
-// section when the core lists none.
+// from its page or from the list, a refusal, a tool's permission sent as a rule,
+// the rules on one value taken off, and the section when the core lists
+// none.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -75,7 +76,11 @@ const LIST: CommandOutcome = { status: "plugins", plugins: [WEB, FILES] };
 
 const SETTINGS: PermissionSettings = {
   revision: 4,
-  rules: [{ tool: "files.delete", argument: "/path", pattern: "C:\\a.txt", effect: "allow" }],
+  rules: [
+    { tool: "files.delete", argument: "/path", pattern: "C:\\a.txt", effect: "allow" },
+    { tool: "files.write", argument: "/path", pattern: "D:\\Projets\\brouillon[*].txt", effect: "allow" },
+    { tool: "files.delete", argument: "/path", pattern: "C:\\b.txt", effect: "deny" },
+  ],
   protectedFolders: [],
   forbiddenFolders: [],
 };
@@ -130,6 +135,22 @@ function levelOf(root: HTMLElement, title: string): string | undefined {
 function levels(root: HTMLElement, title: string): string[] {
   const group = find(root, `[role=group][aria-label="${title}"]`);
   return [...group.querySelectorAll("button")].map((one) => one.textContent?.trim() ?? "");
+}
+
+/** The « Retirer » of the rule on `value`. */
+function removeRule(root: HTMLElement, value: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll<HTMLButtonElement>(".rules button")].find(
+    (one) => one.getAttribute("aria-label") === `Retirer la règle ${value}`,
+  );
+  if (found === undefined) throw new Error(`no rule ${value}`);
+  return found;
+}
+
+/** The rules shown under the tool named `tool`. */
+function ruleTexts(root: HTMLElement, tool: string): string[] {
+  const line = [...root.querySelectorAll<HTMLElement>("li.tool")].find((one) => one.dataset.tool === tool);
+  if (line === undefined) throw new Error(`no tool ${tool}`);
+  return [...line.querySelectorAll(".rule")].map((one) => one.textContent?.trim() ?? "");
 }
 
 function row(root: HTMLElement, name: string): HTMLButtonElement {
@@ -354,6 +375,120 @@ describe("FunctionsSection", () => {
     expect(sent.filter((command) => command.type === "permission.update")).toHaveLength(1);
     expect(levelOf(root, "Chercher sur le web")).toBe("Demander");
     expect(levelOf(root, "Lire une page web")).toBe("Demander");
+  });
+
+  it("shows under a tool its rules on one of its values, and nothing more under a tool without one", async () => {
+    const { root } = mount({ "plugin.list": LIST, "permission.settings": PERMISSIONS });
+    await settle();
+    expect(root.querySelector(".rules")).toBeNull();
+    row(root, "Fichiers").click();
+    flushSync();
+    expect(ruleTexts(root, "files.write")).toEqual(["Toujours autorisé pour D:\\Projets\\brouillon*.txt"]);
+    expect(ruleTexts(root, "files.delete")).toEqual(["Toujours autorisé pour C:\\a.txt", "Toujours refusé pour C:\\b.txt"]);
+    // A rule on one value leaves the tool's level as its default.
+    expect(levelOf(root, "Supprimer un fichier")).toBe("Demander");
+  });
+
+  it("takes a rule off: the settings sent whole on the core's revision, the row gone, the focus kept", async () => {
+    const { root, sent } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "accepted" },
+    });
+    await settle();
+    row(root, "Fichiers").click();
+    flushSync();
+    removeRule(root, "C:\\a.txt").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({
+      type: "permission.update",
+      settings: { ...SETTINGS, rules: SETTINGS.rules.slice(1) },
+    });
+    expect(ruleTexts(root, "files.delete")).toEqual(["Toujours refusé pour C:\\b.txt"]);
+    expect(root.textContent).toContain("Règle retirée : C:\\a.txt.");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Retirer la règle C:\\b.txt");
+
+    // The last rule of the tool: the focus goes to its level.
+    removeRule(root, "C:\\b.txt").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({
+      type: "permission.update",
+      settings: { ...SETTINGS, revision: 5, rules: [SETTINGS.rules[1]] },
+    });
+    expect(ruleTexts(root, "files.delete")).toEqual([]);
+    expect(document.activeElement?.textContent?.trim()).toBe("Demander");
+  });
+
+  it("marks a rule being taken off as waiting without disabling its button", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "plugin.list") return Promise.resolve(LIST);
+      if (command.type === "permission.settings") return Promise.resolve(PERMISSIONS);
+      if (command.type === "permission.update") return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    });
+    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send });
+    await settle();
+    row(root, "Fichiers").click();
+    flushSync();
+    const remove = removeRule(root, "C:\\a.txt");
+    remove.click();
+    flushSync();
+    // `disabled` would throw the focus to `<body>` as the button is pressed.
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
+    expect(remove.hasAttribute("disabled")).toBe(false);
+    remove.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "permission.update")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
+  it("reads the rules again after a conflict, and says so", async () => {
+    const newer: PermissionSettings = {
+      ...SETTINGS,
+      revision: 9,
+      rules: [...SETTINGS.rules, { tool: "files.delete", argument: "/path", pattern: "C:\\c.txt", effect: "allow" }],
+    };
+    const reads = [SETTINGS, newer];
+    const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "plugin.list") return LIST;
+      if (command.type === "permission.settings") {
+        return { status: "permission_settings", settings: reads.shift() ?? newer, dataFolder: "C:\\data" };
+      }
+      if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
+      return { status: "rejected", error: { code: "unavailable", command: command.type } };
+    });
+    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send });
+    await settle();
+    row(root, "Fichiers").click();
+    flushSync();
+    removeRule(root, "C:\\a.txt").click();
+    await settle();
+    await settle();
+    expect(ruleTexts(root, "files.delete")).toEqual([
+      "Toujours autorisé pour C:\\a.txt",
+      "Toujours refusé pour C:\\b.txt",
+      "Toujours autorisé pour C:\\c.txt",
+    ]);
+    expect(root.textContent).toContain("ont changé entre-temps");
+  });
+
+  it("keeps the rule the core refused to take off, and says it was refused", async () => {
+    const { root } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
+    });
+    await settle();
+    row(root, "Fichiers").click();
+    flushSync();
+    removeRule(root, "C:\\a.txt").click();
+    await settle();
+    expect(ruleTexts(root, "files.delete")).toHaveLength(2);
+    expect(root.textContent).toContain("Jarvis refuse ce changement.");
   });
 
   it("says in one line that the functions are not there while the core lists none", async () => {

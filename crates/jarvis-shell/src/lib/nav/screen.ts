@@ -10,7 +10,6 @@ export const SETTINGS_SECTIONS = [
   "general",
   "model",
   "listening",
-  "permissions",
   "updates",
   "privacy",
 ] as const;

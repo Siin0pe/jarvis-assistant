@@ -22,10 +22,11 @@ const MODEL_PAGE: (&str, &str) = (
 /// `nav/screen.ts`), each with what the user sets there: the result of
 /// `ui.show` gives it to the model, so it can tell the user what the page
 /// changes and go on with the rest of the request.
-const PAGES: [(&str, &str); 7] = [
+const PAGES: [(&str, &str); 6] = [
     (
         "functions",
-        "the plugins: each one turned on or off, its settings and what its tools may do",
+        "the plugins: each one turned on or off, its settings, what its tools may do and the \
+         rules saved from the permission cards",
     ),
     (
         "general",
@@ -40,18 +41,13 @@ const PAGES: [(&str, &str); 7] = [
          not, and the memories to forget",
     ),
     (
-        "permissions",
-        "what Jarvis asks before doing, the saved rules, and the forbidden and protected \
-         folders",
-    ),
-    (
         "updates",
         "the version running, checking for updates by hand or automatically, and installing one",
     ),
     (
         "privacy",
-        "where to erase the memories and the conversations, and the folders of Jarvis's data \
-         and logs",
+        "where to erase the memories and the conversations, the folders of Jarvis's data and \
+         logs, and the forbidden and protected folders",
     ),
 ];
 

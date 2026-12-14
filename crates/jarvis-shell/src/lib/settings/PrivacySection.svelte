@@ -1,11 +1,19 @@
 <script lang="ts">
   // « Confidentialité »: the screens that erase memories and conversations,
-  // and Jarvis's folders opened in the system's file manager (`folder.open`).
+  // Jarvis's folders opened in the system's file manager (`folder.open`),
+  // and the folders Jarvis may not touch, read from `permission.settings`.
+  // Every change sends the settings whole with `permission.update`, on the
+  // core's revision, and the core decides: a refusal leaves the page as the
+  // core has it.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { JarvisFolder } from "../protocol/JarvisFolder";
+  import type { PermissionSettings } from "../protocol/PermissionSettings";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import PermissionFolders from "./PermissionFolders.svelte";
+  import { accepted, refusalText, withForbidden, withoutForbidden } from "./permissions";
 
   let { send, nav }: { send: Send; nav: Navigator } = $props();
 
@@ -23,6 +31,81 @@
     }
     folderFailed = !accepted;
   }
+
+  type Loaded =
+    | { kind: "loading" }
+    | { kind: "failed" }
+    | { kind: "ready"; settings: PermissionSettings; dataFolder: string };
+
+  let loaded = $state<Loaded>({ kind: "loading" });
+  /** A change is on its way to the core: the controls wait for its answer. */
+  let busy = $state(false);
+  /** The last change's outcome, read by a screen reader. */
+  let notice: { text: string; problem: boolean } | null = $state(null);
+
+  /** Reads the core's settings; `false` when they could not be read. */
+  async function load(): Promise<boolean> {
+    try {
+      const outcome = await send({ type: "permission.settings" });
+      if (outcome.status !== "permission_settings") throw new Error(outcome.status);
+      loaded = { kind: "ready", settings: outcome.settings, dataFolder: outcome.dataFolder };
+      return true;
+    } catch {
+      if (loaded.kind !== "ready") loaded = { kind: "failed" };
+      return false;
+    }
+  }
+
+  /**
+   * Sends the settings `change` makes, whole; `true` once the core accepted
+   * them, and the page shows them. On a conflict the core's newer settings
+   * are read again.
+   */
+  async function update(change: (current: PermissionSettings) => PermissionSettings, done: string): Promise<boolean> {
+    if (busy || loaded.kind !== "ready") return false;
+    const { dataFolder } = loaded;
+    const next = change(loaded.settings);
+    busy = true;
+    notice = null;
+    try {
+      let outcome: CommandOutcome;
+      try {
+        outcome = await send({ type: "permission.update", settings: next });
+      } catch {
+        return refuse(texts.permissions.refused.unreachable);
+      }
+      if (outcome.status !== "rejected") {
+        loaded = { kind: "ready", settings: accepted(next), dataFolder };
+        notice = { text: done, problem: false };
+        return true;
+      }
+      // A conflict: the core's settings changed meanwhile. The controls
+      // wait for them, and say so only once they are shown.
+      if (outcome.error.code === "conflict" && (await load())) {
+        notice = { text: texts.permissions.refused.conflict, problem: true };
+        return false;
+      }
+      return refuse(refusalText(outcome.error));
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** Leaves the page as the core has it, and says why nothing changed. */
+  function refuse(text: string): false {
+    notice = { text, problem: true };
+    return false;
+  }
+
+  function forbid(folder: string): Promise<boolean> {
+    return update((s) => withForbidden(s, folder), texts.permissions.forbiddenAdded(folder));
+  }
+
+  function allow(index: number, folder: string): Promise<boolean> {
+    return update((s) => withoutForbidden(s, index), texts.permissions.forbiddenRemoved(folder));
+  }
+
+  void load();
 </script>
 
 <div class="page">
@@ -60,6 +143,28 @@
       <p class="problem" role="alert">{texts.privacy.openFailed}</p>
     {/if}
   </section>
+
+  <div class="access" aria-busy={loaded.kind === "loading" || busy}>
+    {#if loaded.kind === "loading"}
+      <p class="note" role="status">{texts.permissions.loading}</p>
+    {:else if loaded.kind === "failed"}
+      <p class="note problem" role="alert">{texts.permissions.loadFailed}</p>
+      <Button onclick={() => void load()}>{texts.permissions.retry}</Button>
+    {:else}
+      <PermissionFolders
+        settings={loaded.settings}
+        dataFolder={loaded.dataFolder}
+        {busy}
+        onforbid={forbid}
+        onallow={allow}
+      />
+    {/if}
+    <div role="status">
+      {#if notice !== null}
+        <p class="note" class:problem={notice.problem}>{notice.text}</p>
+      {/if}
+    </div>
+  </div>
 </div>
 
 <style>
@@ -97,6 +202,16 @@
   .problem {
     margin: var(--space-14) 0 0;
     font-size: var(--text-small);
+    color: var(--color-danger);
+  }
+
+  .note {
+    margin: var(--space-16) 0 0;
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  .note.problem {
     color: var(--color-danger);
   }
 </style>

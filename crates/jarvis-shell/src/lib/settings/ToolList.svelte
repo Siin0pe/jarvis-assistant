@@ -3,12 +3,17 @@
   // under it (amber when it changes or deletes), and its permission on the
   // right. A choice is sent at once; the buttons show what the core holds,
   // the held one in the theme's accent. The three choices are offered for
-  // every tool (ADR-0084).
+  // every tool (ADR-0084). Under a tool, its rules on one of its values,
+  // each with « Retirer »; a tool without one shows nothing more
+  // (ADR-0109).
+  import { tick } from "svelte";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
+  import { focusAfterRemoval } from "./focus";
+  import { valueRules } from "./permissions";
   import { LEVELS, toolLines } from "./tools";
 
   let {
@@ -19,6 +24,7 @@
     notice,
     onlevel,
     onallask,
+    onremoverule,
     onretry,
   }: {
     tools: ToolPolicy[];
@@ -28,10 +34,21 @@
     notice: { text: string; problem: boolean } | null;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
+    /** Takes off the rule at `index` of the settings; `true` once the core accepted it. */
+    onremoverule: (index: number, value: string) => Promise<boolean>;
     onretry: () => void;
   } = $props();
 
   const lines = $derived(settings === null ? [] : toolLines(settings, tools));
+  let list: HTMLElement | undefined = $state();
+
+  /** Takes the rule off; the focus goes to the rule that took its place, else to the tool's levels. */
+  async function removeRule(tool: string, position: number, index: number, value: string): Promise<void> {
+    if (busy || !(await onremoverule(index, value))) return;
+    await tick();
+    const row = [...(list?.querySelectorAll<HTMLElement>("li.tool") ?? [])].find((one) => one.dataset.tool === tool);
+    if (row) focusAfterRemoval(row, ".rules button", position, ".levels button[aria-pressed=true]");
+  }
 </script>
 
 {#if tools.length === 0}
@@ -44,9 +61,10 @@
     <p class="note" role="status">{texts.permissions.loading}</p>
   {/if}
 {:else}
-  <ul class="tools">
+  <ul class="tools" bind:this={list}>
     {#each lines as line (line.policy.name)}
-      <li class="tool">
+      {@const rules = valueRules(settings, line.policy.name)}
+      <li class="tool" data-tool={line.policy.name}>
         <p class="what">
           <span class="title">{line.title}</span>
           <span class="risk" class:changes={line.risk !== "read"}>{line.riskText}</span>
@@ -65,6 +83,23 @@
             </button>
           {/each}
         </div>
+        {#if rules.length > 0}
+          <ul class="rules">
+            {#each rules as rule, position (`${rule.index}:${rule.text}`)}
+              <li>
+                <span class="rule">{rule.text}</span>
+                <Button
+                  size="compact"
+                  aria-disabled={busy}
+                  aria-label={texts.permissions.removeRule(rule.value)}
+                  onclick={() => void removeRule(line.policy.name, position, rule.index, rule.value)}
+                >
+                  {texts.permissions.remove}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -120,6 +155,29 @@
 
   .risk.changes {
     color: var(--color-warning);
+  }
+
+  /* The tool's rules on one value, under its name and its levels. */
+  .rules {
+    grid-column: 1 / -1;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rules li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-16);
+    align-items: center;
+    padding: var(--space-4) 0 var(--space-4) var(--space-16);
+    border-left: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .rule {
+    font-size: var(--text-small);
+    color: var(--color-text-soft);
+    overflow-wrap: anywhere;
   }
 
   .levels {

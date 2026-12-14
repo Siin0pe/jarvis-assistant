@@ -1,23 +1,21 @@
-// What the « Autorisations » section shows and sends, read from
-// `permission.settings`. Pure: the section only renders these. Every change
+// What « Fonctions » and « Confidentialité » show and send of
+// `permission.settings`: the rules on one value, under their tool, and the
+// folders (ADR-0109). Pure: the sections only render these. Every change
 // is the whole settings sent back by `permission.update` on the revision the
 // core gave; the core checks them and refuses what it would not apply.
 
 import type { CommandError } from "../protocol/CommandError";
-import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
-import type { PluginInfo } from "../protocol/PluginInfo";
 import { texts } from "../texts";
-import { toolLabel } from "../tool-label";
 
-/** One line of the rules' list. */
-export interface RuleLine {
-  /** The value the rule allows, or the tool when it covers every call. */
-  title: string;
-  /** Which tool, by the name its plugin gives it, or « every call ». */
-  detail: string;
-  /** « Toujours autorisé », « Toujours refusé », « Toujours demandé ». */
-  effect: string;
+/** A rule of one tool on one value, as « Fonctions » shows it under the tool. */
+export interface ValueRule {
+  /** Where the rule sits in `PermissionSettings::rules`. */
+  index: number;
+  /** The value the rule matches, as the user wrote or said it. */
+  value: string;
+  /** « Toujours autorisé pour paul@… ». */
+  text: string;
 }
 
 /** A glob character in a class of its own, as `globset::escape` writes it. */
@@ -36,29 +34,13 @@ export function patternText(pattern: string): string {
   return /[*?[\]{}]/.test(unescaped) ? pattern : pattern.replace(ESCAPED, "$1");
 }
 
-/**
- * The tools' names for the user, from the labels the plugins declare
- * (`engine.tools`), in the HUD's French; a tool without one is absent.
- */
-export function toolNames(plugins: readonly PluginInfo[]): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
-  for (const plugin of plugins) {
-    for (const tool of plugin.manifest.engine?.tools ?? []) {
-      const label = toolLabel(tool.label, "fr");
-      if (label !== null) names.set(tool.name, label);
-    }
-  }
-  return names;
-}
-
-/** The line of `rule`, its tool named by `names`, else as the core gives it. */
-export function ruleLine(rule: PermissionRule, names: ReadonlyMap<string, string> = new Map()): RuleLine {
-  const effect = texts.permissions.effects[rule.effect];
-  const tool = names.get(rule.tool) ?? rule.tool;
-  if (rule.argument === null || rule.pattern === null) {
-    return { title: tool, detail: texts.permissions.wholeTool, effect };
-  }
-  return { title: patternText(rule.pattern), detail: tool, effect };
+/** The rules of `tool` on one value, in the settings' order; its rules on every call are its level. */
+export function valueRules(settings: PermissionSettings, tool: string): ValueRule[] {
+  return settings.rules.flatMap((rule, index) => {
+    if (rule.tool !== tool || rule.argument === null || rule.pattern === null) return [];
+    const value = patternText(rule.pattern);
+    return [{ index, value, text: texts.permissions.valueRule(texts.permissions.effects[rule.effect], value) }];
+  });
 }
 
 /** `settings` without its rule at `index`. */
@@ -78,7 +60,7 @@ export function withoutForbidden(settings: PermissionSettings, index: number): P
 
 /**
  * The settings once the core accepted `sent`: they are the current ones,
- * one revision on (`PermissionSettings::revision`), so the section shows
+ * one revision on (`PermissionSettings::revision`), so the page shows
  * them without asking again.
  */
 export function accepted(sent: PermissionSettings): PermissionSettings {

@@ -1,8 +1,9 @@
-// The rules of « Autorisations »: how a rule reads, the revision
-// after an accepted update, and the folder the field may send.
+// The permissions' rules and folders: how a rule on one value reads under
+// its tool, the revision after an accepted update, and the folder the field
+// may send.
 import { describe, expect, it } from "vitest";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
-import { accepted, folderProblem, patternText, refusalText, ruleLine, withoutRule } from "./permissions";
+import { accepted, folderProblem, patternText, refusalText, valueRules, withoutRule } from "./permissions";
 
 const SETTINGS: PermissionSettings = {
   revision: 1,
@@ -22,25 +23,27 @@ describe("permissions", () => {
     expect(patternText("/home/a[*]/*.txt")).toBe("/home/a[*]/*.txt");
   });
 
-  it("reads a rule on one value, and one on a whole tool, each tool by its name", () => {
-    const names = new Map([
-      ["mail.send", "Envoyer un e-mail"],
-      ["web.search", "Chercher sur le web"],
+  it("reads a tool's rules on one value, each with its place in the settings, and leaves its rules on every call", () => {
+    const settings: PermissionSettings = {
+      ...SETTINGS,
+      rules: [
+        { tool: "files.write", argument: "/path", pattern: "D:\\Projets", effect: "allow" },
+        { tool: "mail.send", argument: null, pattern: null, effect: "ask" },
+        ...SETTINGS.rules,
+        { tool: "mail.send", argument: "/to", pattern: "spam@exemple.fr", effect: "deny" },
+      ],
+    };
+    expect(valueRules(settings, "mail.send")).toEqual([
+      { index: 2, value: "paul@exemple.fr", text: "Toujours autorisé pour paul@exemple.fr" },
+      { index: 3, value: "spam@exemple.fr", text: "Toujours refusé pour spam@exemple.fr" },
     ]);
-    expect(ruleLine(SETTINGS.rules[0], names)).toEqual({
-      title: "paul@exemple.fr",
-      detail: "Envoyer un e-mail",
-      effect: "Toujours autorisé",
-    });
-    expect(ruleLine({ tool: "web.search", argument: null, pattern: null, effect: "deny" }, names)).toEqual({
-      title: "Chercher sur le web",
-      detail: "Tous les appels de cet outil",
-      effect: "Toujours refusé",
-    });
+    expect(valueRules(settings, "files.write")[0].text).toBe("Toujours autorisé pour D:\\Projets");
+    expect(valueRules(settings, "web.search")).toEqual([]);
   });
 
-  it("keeps the core's name for a tool no plugin names", () => {
-    expect(ruleLine(SETTINGS.rules[0]).detail).toBe("mail.send");
+  it("shows a rule's escaped value as it was written", () => {
+    const settings = { ...SETTINGS, rules: [{ tool: "files.delete", argument: "/path", pattern: "C:\\a[*].txt", effect: "allow" as const }] };
+    expect(valueRules(settings, "files.delete")[0].value).toBe("C:\\a*.txt");
   });
 
   it("takes the next revision once accepted, wrapping as a u32", () => {

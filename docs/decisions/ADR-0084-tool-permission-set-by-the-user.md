@@ -1,6 +1,6 @@
 # ADR-0084: Each tool has a permission the user sets: always, ask or never
 
-- Status: Proposed
+- Status: Proposed; the « Autorisations » page of its consequences superseded by [ADR-0109](ADR-0109-permissions-shown-where-they-act.md)
 - Date: 2026-12-13
 - Tickets: JAR-351, JAR-373
 - Supersedes: ADR-0056; the validation levels of [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md) (points 3 and 4); in [ADR-0007](ADR-0007-permission-gate-and-tool-inputs.md), « "Always allow" applies to one precise command, never to a whole category of actions »; in [ADR-0028](ADR-0028-protected-folders-asked.md), point 6 (« always allow » keeps one value, a system command never allowed for good); in [ADR-0085](ADR-0085-mail-plugin.md), a mail asked whatever a rule allows, with no « always » (point 8)
