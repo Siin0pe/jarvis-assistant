@@ -87,14 +87,14 @@ impl Proposed {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: CONNECTIONS_ADD.to_owned(),
-        description: "Add a connection to an MCP server online, at the https address the user \
-                      gave. The user confirms it on a card."
+        description: "Add an MCP server online at the https address the user gave; the user \
+                      confirms it on a card."
             .to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
-                "url": { "type": "string", "description": "The server's https address." },
-                "name": { "type": "string", "description": "A short name for it." },
+                "url": { "type": "string" },
+                "name": { "type": "string" },
             },
             "required": ["url", "name"],
             "additionalProperties": false,

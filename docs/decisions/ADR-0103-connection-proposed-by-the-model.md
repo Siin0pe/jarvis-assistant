@@ -20,7 +20,7 @@ A connection is an MCP server online that reaches the user's account ([ADR-0102]
 ## Consequences
 
 - To « ajoute le serveur MCP https://mcp.example.com/mcp », the user sees a card, clicks « Oui », signs in if the server asks, then asks again.
-- The tool's definition is sent with every request once the host answers it, about 120 tokens; it is not yet measured on the tools bench against Qwen3.5-9B without thinking (`crates/jarvis-core/AGENTS.md`).
+- The tool's definition is sent with every request once the host answers it, about 100 tokens, within the system prompt's 2,000 with the longest prompt the core writes; it is not yet measured on the tools bench against Qwen3.5-9B without thinking (`crates/jarvis-core/AGENTS.md`).
 - A catalogue entry (« connecte mon Gmail ») builds on this tool once the catalogue exists: the entry gives the address, the name and a publisher Jarvis trusts.
 
 ## Not decided here
