@@ -71,7 +71,7 @@ async fn skills_given_in_memory_are_listed_and_loaded_through_the_gate() {
     run(&engine, context("et maintenant", vec![])).await;
     let after = &model.requests()[3];
     assert!(!text_of(&after.messages[0]).contains("mails"));
-    assert_eq!(tool_names(after), ["ui.show"]);
+    assert_eq!(tool_names(after), ["ui.show", "listen.pause", "turn.stop"]);
     assert!(tools.registered.lock().is_empty());
 }
 

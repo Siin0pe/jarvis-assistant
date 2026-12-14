@@ -6,8 +6,8 @@ use proptest::sample::select;
 use super::*;
 
 use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Repeat, Shorter,
-    UnmuteVoice, Yes,
+    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Presence, Repeat,
+    Shorter, UnmuteVoice, Yes,
 };
 
 #[test]
@@ -100,6 +100,11 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Remets ta voix.", UnmuteVoice),
         ("Speak again.", UnmuteVoice),
         ("Voice on.", UnmuteVoice),
+        ("Jarvis, es-tu là ?", Presence),
+        ("Es-tu là, Jarvis ?", Presence),
+        ("Tu es là ?", Presence),
+        ("Jarvis, tu es là ?", Presence),
+        ("Are you there?", Presence),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
     }
@@ -171,6 +176,9 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Ne réponds plus à ses mails.",
         "Stop answering emails from Paul.",
         "Stop responding to that thread.",
+        "Es-tu là demain matin ?",
+        "Tu es là pour m'aider ou pas ?",
+        "Are you there yet?",
         // Longer than a command: for the model.
         "Je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes.",
         "Je t'ai dit de stopper et de plus me parler, au revoir.",

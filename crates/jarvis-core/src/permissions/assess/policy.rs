@@ -24,6 +24,8 @@ fn reads(tool: CoreToolName) -> ToolPolicy {
 fn core_label(tool: CoreToolName) -> ToolLabel {
     let (en, fr) = match tool {
         CoreToolName::UiShow => ("Show a view", "Afficher une vue"),
+        CoreToolName::ListenPause => ("Pause", "Se mettre en pause"),
+        CoreToolName::TurnStop => ("Stop talking", "Arrêter de parler"),
         CoreToolName::LoadSkill => ("Read a skill", "Lire une compétence"),
         CoreToolName::SettingsGet => ("Read the settings", "Lire les réglages"),
         CoreToolName::SettingsSet => ("Change a setting", "Changer un réglage"),
@@ -75,7 +77,13 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)
         },
+        // `listen.pause` and `turn.stop` only take a capability away, as
+        // the direct commands « pause » and « stop » do with no card:
+        // nothing to announce or confirm, even after text from outside
+        // asked for it.
         CoreToolName::UiShow
+        | CoreToolName::ListenPause
+        | CoreToolName::TurnStop
         | CoreToolName::LoadSkill
         | CoreToolName::SettingsGet
         | CoreToolName::PluginsList => reads(name),
@@ -136,6 +144,17 @@ mod tests {
         assert_eq!(list.summary, None);
         assert_eq!(list.always_allow_by, None);
         assert!(!list.untrusted_output, "the manifests are the build's own");
+    }
+
+    #[test]
+    fn pausing_and_stopping_ask_nothing_as_the_direct_commands_do() {
+        for tool in [CoreToolName::ListenPause, CoreToolName::TurnStop] {
+            let policy = core_policy(tool.as_str()).expect("a core tool");
+            assert!(policy.read_only, "{tool:?}: no announcement, no card");
+            assert_eq!(policy.confirm, None, "{tool:?}");
+            assert_eq!(policy.always_allow_by, None, "{tool:?}");
+            assert!(!policy.untrusted_output, "{tool:?}");
+        }
     }
 
     #[test]

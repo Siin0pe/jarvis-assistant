@@ -28,6 +28,7 @@ use super::wait::{self, Due, WaitAnnouncer};
 use crate::clock;
 use crate::events::{Delivery, EventBus};
 use crate::listen::ListenController;
+use crate::quiet_tool::{self, Quiet};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
 
@@ -186,7 +187,7 @@ impl Relay {
                 EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
                 EngineEvent::ToolUse(call) => {
                     answer.acted();
-                    self.on_tool_use(&mut wait, call);
+                    self.on_tool_use(&mut wait, call).await;
                 }
                 EngineEvent::ToolRefused(call) => {
                     answer.acted();
@@ -239,17 +240,27 @@ impl Relay {
         .await;
     }
 
-    /// Shows and records a call the engine runs: `ui.show` opens its view.
-    fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
+    /// Shows and records a call the engine runs: `ui.show` opens its view,
+    /// `listen.pause` pauses listening as « pause » does, the turn left to
+    /// end with its phrase, and `turn.stop` cuts the voice as « stop » does.
+    async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         self.show_working(wait);
         let view = ui_show::is_ui_show(&call).then(|| ui_show::view(&call));
+        let quiet = quiet_tool::quiet(&call);
         log.shared.lock().record_call(&log.turn_id, call.clone());
         log.publish(Event::ToolCall { call });
         // A bad view (`Some(Err(_))`) opens nothing: the loop's result
         // already tells the model why.
         if let Some(Ok(view)) = view {
             log.publish(Event::UiShow { view });
+        }
+        match quiet {
+            Some(Quiet::Pause) => {
+                log.listen.pause().await;
+            }
+            Some(Quiet::Stop) => self.voice.stop().await,
+            None => {}
         }
     }
 

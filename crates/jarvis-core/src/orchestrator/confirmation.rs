@@ -1,14 +1,19 @@
 //! The ready-made phrases that confirm a direct command, in the
 //! language the user spoke. A leaf: the orchestrator's methods name it, so
-//! it imports none of them.
+//! it imports none of them. The pause's phrase is the one `listen.pause`
+//! ends a turn with.
 
 use jarvis_protocol::Lang;
+
+use crate::quiet_tool;
 
 /// A ready-made phrase that confirms a direct command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Confirmation {
     /// « pause »: listening stopped, the conversation is kept.
     Paused,
+    /// « tu es là ? »: Jarvis is there.
+    Here,
     /// « au revoir »: the conversation ended.
     Goodbye,
     /// « répète » or « plus court » before any answer.
@@ -36,8 +41,9 @@ impl Confirmation {
     /// The phrase, in `lang`.
     pub(super) fn text(self, lang: Lang) -> &'static str {
         match (self, lang) {
-            (Self::Paused, Lang::Fr) => "Je me mets en pause.",
-            (Self::Paused, Lang::En) => "Pausing.",
+            (Self::Paused, _) => quiet_tool::paused_text(lang),
+            (Self::Here, Lang::Fr) => "Oui, je suis là.",
+            (Self::Here, Lang::En) => "Yes, I'm here.",
             (Self::Goodbye, Lang::Fr) => "Au revoir.",
             (Self::Goodbye, Lang::En) => "Goodbye.",
             (Self::NothingSaid, Lang::Fr) => "Je n'ai encore rien répondu.",
@@ -70,6 +76,7 @@ mod tests {
     fn every_confirmation_is_written_in_the_users_language() {
         for (confirmation, french, english) in [
             (Confirmation::Paused, "Je me mets en pause.", "Pausing."),
+            (Confirmation::Here, "Oui, je suis là.", "Yes, I'm here."),
             (Confirmation::Goodbye, "Au revoir.", "Goodbye."),
             (
                 Confirmation::NothingSaid,

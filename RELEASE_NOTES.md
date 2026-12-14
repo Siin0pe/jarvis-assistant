@@ -5,7 +5,33 @@ The notes of each release, newest first: the updater shows them in the app, and 
 ## 0.1.0-beta.6
 
 - Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
-- Mail templates: keep the emails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and sends it through your Gmail or Outlook connection once you approve it. Turn it on in "Fonctions".
+- Connections: Jarvis knows how to connect to online services that speak MCP, with the sign-in in your browser and the keys in the Windows credential vault. The screen to add one comes in the next beta.
+- Mail templates: keep the emails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and, once connections can be added, sends it through your Gmail or Outlook connection after you approve it. Turn it on in "Fonctions".
+- Permissions are set tool by tool in "Fonctions": always, ask or never, for every tool. The global validation mode is gone. Jarvis never changes a permission itself.
+- When a function you need is turned off, Jarvis names it and offers to turn it on, instead of saying it cannot. You confirm on a card.
+- A plugin can need another one: turning it on turns on the other too.
+- Study makes real revision sheets and exercises, laid out by the plugin, as PDF by default (Word, HTML or Markdown on request). The quiz asks one short question at a time and answers in one sentence.
+- Files and the new System function know your usual folders (Documents, Desktop, Downloads…) and find the closest path when a name is a little off.
+- Recognition: choose a light, medium or heavy model in the settings. Medium and heavy transcribe each request a second time for fewer mistakes. The chosen model downloads when you pick it and applies without a restart.
+- Recognition follows the language set in the settings.
+- Jarvis hears its name better, even when it comes out as "Travis".
+- Every usual way to say stop ("stop", "arrête-toi", "tais-toi", "chut", "ça suffit"…) stops Jarvis at once, without an answer. A stop ends only the answer it is said over: the next request goes through.
+- Ask Jarvis in your own words to pause or to be quiet and it does. "Tu es là ?" gets an answer straight away.
+- During a conversation, Jarvis keeps only what answers it: a video talking in the background no longer sends requests.
+- When Jarvis opens a settings page, it knows what the page holds and can go on with the rest of your request.
+- Jarvis chains several actions without talking between them.
+- The answer shows at the pace of the voice that reads it.
+- The voice reads numbers, dates, units and Roman numerals in words.
+- Only the voices you can use are shown, and "Écouter un essai" plays a sample of each voice before you download it.
+- Web search spaces its requests, tries again, and falls back on Wikipedia when the search engine refuses.
+- Function windows draw on Jarvis's background, in its style, and update by themselves. The Reminders window adds, moves and marks reminders done, and says what failed.
+- The function bar sits on the side you choose, and its windows can be moved.
+- In "Activité", several calls of the same tool in a row share one box, with how long each took.
+- The first launch: the app's logo and name head the steps, the machine step shows your graphics card, its memory and its driver, the model step says which file you can bring yourself and refuses a split or too large one, and Jarvis stays asleep until the end.
+- Closing the settings takes you back to where you opened them.
+- The setting to start with Windows says where Jarvis's icon sits near the clock.
+- The texts of the welcome screen, the settings and the windows are shorter.
+- Uninstalling stops every Jarvis process and can delete your data when you tick the box.
 
 ## 0.1.0-beta.5
 

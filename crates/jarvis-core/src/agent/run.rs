@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang,
+    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
     Thinking, TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
 };
 use tokio::sync::mpsc;
@@ -18,10 +18,12 @@ use super::prompt;
 use super::skills::{self, LOAD_SKILL};
 use crate::memory_tool;
 use crate::plugins_tool;
+use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 use crate::ui_show::{self, UI_SHOW};
 
 mod action;
+mod ending;
 mod parts;
 mod said;
 mod tools;
@@ -169,13 +171,13 @@ async fn turn(
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         // Only the second try thinks otherwise than the turn.
         let step = StepText::of_step(acted, request.thinking != thinking);
-        let (text, finish) = answer(parts, &request, step, cancel, events).await?;
+        let (text, finish, said) = answer(parts, &request, step, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
-            return say_cut(context.turn.lang, cancel, events).await;
+            return ending::say_cut(context.turn.lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
@@ -202,17 +204,15 @@ async fn turn(
                 .zip(read.into_iter().flatten())
                 .collect();
             acted = true;
-            run_plan(
-                parts,
-                &context.turn,
-                calls,
-                cancel,
-                events,
-                &mut request.messages,
-                &mut untrusted_sources,
-            )
-            .await?;
-            continue;
+            let (turn, messages, sources) =
+                (&context.turn, &mut request.messages, &mut untrusted_sources);
+            let quiet = run_plan(parts, turn, calls, cancel, events, messages, sources).await?;
+            match quiet {
+                None => continue,
+                Some(quiet) => {
+                    return ending::end_quietly(quiet, context, said, cancel, events).await;
+                }
+            }
         }
         // One new try per turn (spec §6.2), then the turn fails.
         if retried {
@@ -222,7 +222,24 @@ async fn turn(
         request.messages.extend(not_run(model_ids, read));
     }
 
-    // Twelve steps: the model says what it did and what is left, without tools.
+    let finish = wrap_up(parts, request, history_turns, budget, cancel, events).await?;
+    *usage = finish.usage.or(*usage);
+    if finish.reason == FinishReason::Length {
+        ending::say_cut(context.turn.lang, cancel, events).await?;
+    }
+    Ok(())
+}
+
+/// After twelve steps, the model says what it did and what is left,
+/// without tools; returns how its answer finished.
+async fn wrap_up(
+    parts: &Parts,
+    mut request: ChatRequest,
+    mut history_turns: Vec<usize>,
+    budget: prompt::PromptBudget,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<ChatFinish, Stop> {
     request.tools.clear();
     request
         .messages
@@ -231,12 +248,8 @@ async fn turn(
         }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let (_, finish) = answer(parts, &request, StepText::open(), cancel, events).await?;
-    *usage = finish.usage.or(*usage);
-    if finish.reason == FinishReason::Length {
-        say_cut(context.turn.lang, cancel, events).await?;
-    }
-    Ok(())
+    let (_, finish, _) = answer(parts, &request, StepText::open(), cancel, events).await?;
+    Ok(finish)
 }
 
 /// The results of an answer with a malformed call: none of its calls runs,
@@ -254,40 +267,26 @@ fn not_run(
     })
 }
 
-/// Says the model's answer was cut by its length limit, in the
-/// turn's language: the text received stays, and none of the cut answer's
-/// tool calls runs.
-async fn say_cut(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    // The line break ends the cut sentence before the notice in the
-    // splitter, so the two are spoken apart.
-    let text = match lang {
-        Lang::Fr => "\nJe m'arrête là, c'était trop long. Demande-moi la suite si tu veux.",
-        Lang::En => "\nI'll stop there, it was too long. Ask me for the rest if you want.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
-}
-
 /// Asks the model and streams the text of the step that `step` lets out;
-/// returns the model's whole text and the finish.
+/// returns the model's whole text, the finish, and whether any of its text
+/// was said.
 async fn answer(
     parts: &Parts,
     request: &ChatRequest,
     mut step: StepText,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
-) -> Result<(String, ChatFinish), Stop> {
+) -> Result<(String, ChatFinish, bool), Stop> {
+    let mut said = false;
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
         .map_err(|err| Stop::Failed(err.to_string()))?;
     loop {
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
-                if let Some(said) = step.feed(&delta) {
-                    emit(events, cancel, EngineEvent::TextDelta(said)).await?;
+                if let Some(out) = step.feed(&delta) {
+                    said |= !out.trim().is_empty();
+                    emit(events, cancel, EngineEvent::TextDelta(out)).await?;
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -300,9 +299,10 @@ async fn answer(
                 let calls = finish.reason != FinishReason::Length && !finish.tool_calls.is_empty();
                 let (text, rest) = step.finish(calls);
                 if let Some(rest) = rest {
+                    said |= !rest.trim().is_empty();
                     emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
                 }
-                return Ok((text, finish));
+                return Ok((text, finish, said));
             }
             Ok(None) => {
                 return Err(Stop::Failed(
@@ -317,7 +317,8 @@ async fn answer(
 /// Has the calls of one answer reviewed together, then runs the allowed
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
-/// the next steps' plans carry.
+/// the next steps' plans carry. Returns how an allowed `listen.pause` or
+/// `turn.stop` ends the turn, a stop over a pause.
 async fn run_plan(
     parts: &Parts,
     turn: &Turn,
@@ -326,8 +327,9 @@ async fn run_plan(
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
     untrusted_sources: &mut Vec<String>,
-) -> Result<(), Stop> {
+) -> Result<Option<Quiet>, Stop> {
     let turn_id = &turn.id;
+    let mut quiet = None;
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan);
@@ -353,6 +355,11 @@ async fn run_plan(
                 let started = Instant::now();
                 let result = execute(parts, turn_id, allowed, cancel).await?;
                 let duration = started.elapsed();
+                quiet = match (quiet, quiet_tool::quiet(allowed)) {
+                    (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
+                    (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
+                    (None, None) => None,
+                };
                 // Read by the model from here on, whatever it says.
                 if parts.gate.untrusted_output(allowed)
                     && !untrusted_sources.contains(&allowed.tool)
@@ -401,7 +408,7 @@ async fn run_plan(
         parts.extend(images);
         messages.push(ChatMessage::User(parts));
     }
-    Ok(())
+    Ok(quiet)
 }
 
 /// Runs one allowed call: the core's own tools here, the others through the
@@ -417,6 +424,11 @@ async fn execute(
     if call.plugin_id.as_str() == CORE_PLUGIN {
         if call.tool == LOAD_SKILL {
             return Ok(skills::load(&parts.skills, call));
+        }
+        // The turn's relay pauses listening or cuts the voice when it sees
+        // the call; the loop then ends the turn.
+        if let Some(quiet) = quiet_tool::quiet(call) {
+            return Ok(text_result(&call.id, quiet_tool::result(quiet).to_owned()));
         }
         // `ui.show` only checks the view here: the orchestrator opens it.
         if call.tool == UI_SHOW {

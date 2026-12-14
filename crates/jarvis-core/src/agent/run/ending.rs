@@ -1,0 +1,48 @@
+//! How a turn ends besides its answer: an answer cut by its length limit,
+//! and a turn that `listen.pause` or `turn.stop` ends.
+
+use jarvis_protocol::{EngineEvent, Lang, TurnContext};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+use super::{Stop, emit};
+use crate::quiet_tool::{self, Quiet};
+
+/// Says the model's answer was cut by its length limit, in the
+/// turn's language: the text received stays, and none of the cut answer's
+/// tool calls runs.
+pub(super) async fn say_cut(
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // The line break ends the cut sentence before the notice in the
+    // splitter, so the two are spoken apart.
+    let text = match lang {
+        Lang::Fr => "\nJe m'arrête là, c'était trop long. Demande-moi la suite si tu veux.",
+        Lang::En => "\nI'll stop there, it was too long. Ask me for the rest if you want.",
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
+/// Ends a turn after `listen.pause` or `turn.stop`, without asking the
+/// model again. A pause ends with the direct command's phrase, in the
+/// turn's language, unless the step that called it said something
+/// (`said`): the user hears the same words as for « pause ». A stop ends the turn interrupted,
+/// as « stop » does: nothing more is said.
+pub(super) async fn end_quietly(
+    quiet: Quiet,
+    context: &TurnContext,
+    said: bool,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    match quiet {
+        Quiet::Stop => Err(Stop::Interrupted),
+        Quiet::Pause if said => Ok(()),
+        Quiet::Pause => {
+            let text = quiet_tool::paused_text(context.turn.lang).to_owned();
+            emit(events, cancel, EngineEvent::TextDelta(text)).await
+        }
+    }
+}
