@@ -15,6 +15,8 @@ fn every_path_is_declared_and_every_writer_asks() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id, PluginId::new("jarvis.study"));
     assert!(!manifest.plugin.default_enabled);
+    // The course open in Word is found with Bureautique's tools.
+    assert_eq!(manifest.plugin.requires, [PluginId::new("jarvis.office")]);
     let engine = manifest.engine.expect("an engine surface");
     let tools: Vec<Tool<'_>> = engine
         .tools

@@ -3,7 +3,9 @@
   // the HUD: its mark, name, what it does, its version and state, its
   // switch; its accesses from its manifest's `permissions`, the granted
   // ones framed; then its tools with their permission, and its own settings
-  // when its manifest declares some.
+  // when its manifest declares some. Off, it names the plugins its switch
+  // turns on too; a switch-off that would turn off plugins needing it waits
+  // for the user's answer.
   import type { Send } from "../bridge/send";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -11,6 +13,7 @@
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
+  import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
   import Switch from "../ui/Switch.svelte";
   import FunctionTile from "./FunctionTile.svelte";
@@ -24,12 +27,16 @@
     on,
     switching,
     refusal,
+    alsoOn,
+    neededBy,
     settings,
     permissionsFailed,
     busy,
     notice,
     send,
     ontoggle,
+    onconfirmoff,
+    oncanceloff,
     onlevel,
     onallask,
     onretry,
@@ -42,6 +49,10 @@
     switching: boolean;
     /** Why the last move was refused. */
     refusal: string | null;
+    /** The plugins it needs that are off, by name. */
+    alsoOn: string[];
+    /** The plugins on that need it, by name, while its switch-off waits. */
+    neededBy: string[] | null;
     /** The permissions, once read. */
     settings: PermissionSettings | null;
     permissionsFailed: boolean;
@@ -50,6 +61,8 @@
     notice: { text: string; problem: boolean } | null;
     send: Send;
     ontoggle: (on: boolean) => void;
+    onconfirmoff: () => void;
+    oncanceloff: () => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
     onretry: () => void;
@@ -84,6 +97,9 @@
         <span>{texts.functions.version(meta.version)}</span>
         <span class:problem={line.problem}>{line.text}</span>
       </p>
+      {#if !on && alsoOn.length > 0}
+        <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
+      {/if}
     </div>
     <Switch
       bind:checked={shown}
@@ -96,6 +112,15 @@
       }}
     />
   </div>
+  {#if neededBy !== null}
+    <div class="confirm" role="alert">
+      <p>{texts.functions.neededBy(neededBy, meta.name)}</p>
+      <div class="actions">
+        <Button variant="warning" onclick={onconfirmoff}>{texts.functions.offAll(neededBy.length)}</Button>
+        <Button onclick={oncanceloff}>{texts.functions.cancel}</Button>
+      </div>
+    </div>
+  {/if}
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
   <h4 class="section-title text-section">{texts.functions.access.title}</h4>
@@ -191,6 +216,30 @@
     font-size: var(--text-caption);
     letter-spacing: var(--tracking-condensed);
     color: var(--color-text-muted);
+  }
+
+  .also {
+    margin-top: var(--space-6);
+    font-size: var(--text-small);
+    color: var(--color-accent);
+  }
+
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-10) var(--space-16);
+    align-items: center;
+    justify-content: space-between;
+    margin: var(--space-16) var(--space-24) 0;
+    padding: var(--space-12) var(--space-16);
+    border: var(--stroke-hairline) solid var(--color-line);
+    border-left-color: var(--color-warning);
+    font-size: var(--text-small);
+  }
+
+  .confirm .actions {
+    display: flex;
+    gap: var(--space-8);
   }
 
   .refusal {

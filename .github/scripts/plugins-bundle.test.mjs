@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { HELD, PLUGINS, SHIPPED, filesUnder, packageArguments, shippedPlugins, stage } from "./plugins-bundle.mjs";
-import { manifestNeeds, missingFrom, stagingPlan, withPlugins } from "./plugins-bundle/plan.mjs";
+import { manifestIdentity, manifestNeeds, missingFrom, stagingPlan, unshippedRequirements, withPlugins } from "./plugins-bundle/plan.mjs";
 
 const WINDOWS = "x86_64-pc-windows-msvc";
 const LINUX = "x86_64-unknown-linux-gnu";
@@ -195,6 +195,46 @@ test("staging fails when a program was not built", async () => {
     );
     assert.ok(!existsSync(join(folder, "t", "resources")));
   });
+});
+
+test("a manifest names its id and the plugins it requires, in its [plugin] section only", () => {
+  const manifest = [
+    "[plugin]",
+    'id = "jarvis.study"',
+    'requires = ["jarvis.office", "jarvis.files"] # a comment',
+    "[[front.popups]]",
+    'id = "not-this"',
+  ].join("\n");
+  assert.deepEqual(manifestIdentity(manifest), { id: "jarvis.study", requires: ["jarvis.office", "jarvis.files"] });
+  assert.deepEqual(manifestIdentity('[plugin]\nid = "jarvis.x"\nrequires = []'), { id: "jarvis.x", requires: [] });
+  assert.deepEqual(manifestIdentity('mcp = [{ name = "x", bin = "jarvis-x" }]'), { id: null, requires: [] });
+  assert.throws(() => manifestIdentity('[plugin]\nrequires = ["jarvis.office",'), /one line/);
+  assert.throws(() => manifestIdentity("[plugin]\nrequires = ['jarvis.office']"), /plain strings/);
+});
+
+test("a plugin that requires one not shipped is named", () => {
+  const plugins = [
+    { folder: "study", id: "jarvis.study", requires: ["jarvis.office"] },
+    { folder: "mail", id: "jarvis.mail", requires: [] },
+  ];
+  assert.deepEqual(unshippedRequirements(plugins), ["plugins/study needs jarvis.office, which is not shipped"]);
+  assert.deepEqual(unshippedRequirements([...plugins, { folder: "office", id: "jarvis.office", requires: [] }]), []);
+});
+
+test("staging refuses a shipped plugin whose requirement is not shipped", async () => {
+  await temp(async (folder) => {
+    await mkdir(join(folder, "study"));
+    await writeFile(
+      join(folder, "study", "jarvis-plugin.toml"),
+      '[plugin]\nid = "jarvis.study"\nrequires = ["jarvis.office"]\n[engine]\nmcp = [{ name = "s", bin = "jarvis-study" }]\n',
+    );
+    await assert.rejects(shippedPlugins(folder, ["study"]), /needs jarvis\.office, which is not shipped/);
+  });
+});
+
+test("every plugin a shipped plugin requires is shipped", async () => {
+  const plugins = await shippedPlugins();
+  assert.ok(plugins.some((plugin) => plugin.requires.length > 0), "a shipped plugin requires another");
 });
 
 test("a shipped folder with no manifest fails", async () => {

@@ -42,6 +42,11 @@ permissions: Array<PluginPermission>,
  */
 hosts: Array<string>, 
 /**
+ * The plugins it needs, as `jarvis.office`: turning it on turns them
+ * on, turning one of them off turns it off (ADR-0095).
+ */
+requires: Array<PluginId>, 
+/**
  * Its icon, drawn by the HUD; required with a window
  * (`[front.window]`), which its icon opens.
  */

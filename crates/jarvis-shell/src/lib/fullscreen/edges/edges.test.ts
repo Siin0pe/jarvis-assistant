@@ -128,6 +128,7 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
         defaultEnabled: true,
         permissions,
         hosts: [],
+        requires: [],
         ...(window ? { icon: "search" as const } : {}),
       },
       engine: null,

@@ -65,6 +65,10 @@ pub struct PluginMeta {
     /// needs the `network` permission. Empty with `network`: any host.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// The plugins it needs, as `jarvis.office`: turning it on turns them
+    /// on, turning one of them off turns it off (ADR-0095).
+    #[serde(default)]
+    pub requires: Vec<PluginId>,
     /// Its icon, drawn by the HUD; required with a window
     /// (`[front.window]`), which its icon opens.
     #[serde(default)]
@@ -249,6 +253,8 @@ pub enum DuplicateKind {
     Mcp,
     /// A tool (`engine.tools`).
     Tool,
+    /// A plugin it needs (`plugin.requires`).
+    Requirement,
 }
 
 impl DuplicateKind {
@@ -263,6 +269,7 @@ impl DuplicateKind {
             Self::Setting => "setting",
             Self::Mcp => "mcp",
             Self::Tool => "tool",
+            Self::Requirement => "requirement",
         }
     }
 }
@@ -294,6 +301,12 @@ pub enum ManifestError {
     /// A description left empty.
     #[error("plugin {0} needs a description")]
     NoDescription(String),
+    /// A plugin that lists itself among the plugins it needs.
+    #[error("plugin {0} cannot require itself")]
+    RequiresItself(String),
+    /// A plugin it needs whose id is not `jarvis.<name>`.
+    #[error("required plugin {0} must be jarvis.<name>")]
+    BadRequirement(String),
     /// A host that is not a lowercase DNS name, as `api.search.brave.com`.
     #[error("host {0:?} is not a lowercase DNS name")]
     BadHost(String),
@@ -396,6 +409,7 @@ mod tests {
             (DuplicateKind::Setting, "setting"),
             (DuplicateKind::Mcp, "mcp"),
             (DuplicateKind::Tool, "tool"),
+            (DuplicateKind::Requirement, "requirement"),
         ] {
             let error = ManifestError::Duplicate {
                 kind,

@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::RequirementError;
 use crate::ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
 use crate::shortcut::ShortcutAction;
 
@@ -45,6 +46,22 @@ pub enum CommandError {
     #[error("unknown plugin {plugin_id}")]
     UnknownPlugin {
         /// The plugin.
+        plugin_id: PluginId,
+    },
+    /// `plugin.enable`: a plugin it needs, directly or through another, is
+    /// not installed. Nothing is turned on.
+    #[error("plugin {plugin_id} needs {requires}, which is not installed")]
+    PluginRequirementMissing {
+        /// The plugin that names it.
+        plugin_id: PluginId,
+        /// The plugin missing.
+        requires: PluginId,
+    },
+    /// `plugin.enable`: it needs itself through the plugins it requires.
+    /// Nothing is turned on.
+    #[error("plugin {plugin_id} needs itself through the plugins it requires")]
+    PluginRequirementCycle {
+        /// A plugin of the cycle.
         plugin_id: PluginId,
     },
     /// No such memory item.
@@ -189,6 +206,8 @@ impl CommandError {
             Self::UnknownToolCall { .. } => "unknown_tool_call",
             Self::UnknownProfile { .. } => "unknown_profile",
             Self::UnknownPlugin { .. } => "unknown_plugin",
+            Self::PluginRequirementMissing { .. } => "plugin_requirement_missing",
+            Self::PluginRequirementCycle { .. } => "plugin_requirement_cycle",
             Self::UnknownMemoryItem { .. } => "unknown_memory_item",
             Self::UnknownSession { .. } => "unknown_session",
             Self::HistoryUnavailable => "history_unavailable",
@@ -208,6 +227,21 @@ impl CommandError {
             Self::ModelUnavailable => "model_unavailable",
             Self::Unavailable { .. } => "unavailable",
             Self::VersionMismatch { .. } => "version_mismatch",
+        }
+    }
+}
+
+impl From<RequirementError> for CommandError {
+    fn from(error: RequirementError) -> Self {
+        match error {
+            RequirementError::Missing {
+                plugin_id,
+                requires,
+            } => Self::PluginRequirementMissing {
+                plugin_id,
+                requires,
+            },
+            RequirementError::Cycle { plugin_id } => Self::PluginRequirementCycle { plugin_id },
         }
     }
 }
@@ -233,6 +267,13 @@ mod tests {
             },
             CommandError::UnknownPlugin {
                 plugin_id: PluginId::new("jarvis.files"),
+            },
+            CommandError::PluginRequirementMissing {
+                plugin_id: PluginId::new("jarvis.study"),
+                requires: PluginId::new("jarvis.office"),
+            },
+            CommandError::PluginRequirementCycle {
+                plugin_id: PluginId::new("jarvis.study"),
             },
             CommandError::UnknownMemoryItem {
                 id: MemoryId::new("m1"),

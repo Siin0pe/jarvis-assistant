@@ -1,7 +1,8 @@
 //! Plugin manifest `jarvis-plugin.toml` (spec §6.4) and plugin state.
 //!
 //! The manifest's types and the API line live in `manifest`, built on the
-//! leaves `interface` and `settings`; `manifest` is checked by `validate`.
+//! leaves `interface` and `settings`; `manifest` is checked by `validate`,
+//! and what the plugins of a build need of one another by `requirements`.
 //! This module keeps the lifecycle of a running plugin and re-exports the
 //! rest, so moving a type between those modules changes no caller.
 
@@ -11,6 +12,7 @@ use ts_rs::TS;
 mod core;
 mod interface;
 mod manifest;
+mod requirements;
 mod settings;
 mod validate;
 
@@ -23,6 +25,7 @@ pub use manifest::{
     DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon,
     PluginManifest, PluginMeta, PluginPermission, ToolPolicy,
 };
+pub use requirements::{RequirementError, Requirements};
 pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Lifecycle of a plugin, published with `plugin.state`.
