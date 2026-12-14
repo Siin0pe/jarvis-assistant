@@ -14,6 +14,7 @@
 //! jarvis-bench chain stop --answers crates/jarvis-bench/corpus/tts/answers.jsonl \
 //!     --voice-model <a VITS voice folder> --out reports
 //! jarvis-bench samples --models <models> --out samples
+//! jarvis-bench recordings --session <dir> --models <models> --recognition light,medium,heavy --out reports
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
@@ -56,6 +57,10 @@ enum Command {
     /// Voice samples: the voice test's sentence spoken with each voice of
     /// `models.lock`, one WAV per voice.
     Samples(jarvis_bench::samples::SamplesArgs),
+    /// The listening chain on a person's recording sessions: wakes on the
+    /// name, on traps and on the room, word error rate in a conversation,
+    /// real-time factor, per recognition model. Counts only in the report.
+    Recordings(jarvis_bench::recordings::RecordingsArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -73,5 +78,6 @@ fn main() -> anyhow::Result<()> {
         Command::Chain(args) => jarvis_bench::chain::run(&args),
         Command::Echo(args) => jarvis_bench::echo::run::run(&args),
         Command::Samples(args) => jarvis_bench::samples::run(&args),
+        Command::Recordings(args) => jarvis_bench::recordings::run(&args),
     }
 }

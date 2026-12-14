@@ -29,6 +29,7 @@ mod control;
 mod events;
 mod hearing;
 mod listening;
+mod offline;
 mod open;
 mod ports;
 mod system;
@@ -50,6 +51,7 @@ use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
 use control::{Command, CommandSender};
 use listening::Listening;
+pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
 pub use system::{OpenOutput, SystemVoice};
 

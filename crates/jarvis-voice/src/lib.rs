@@ -112,8 +112,8 @@ pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
-    ListeningParts, LoadRecognizer, OpenOutput, SpeechParts, SystemVoice, VoiceParts,
-    VoiceServiceClient, VoiceStartError,
+    Listen, ListeningParts, LoadRecognizer, OfflineListening, OpenOutput, SpeechParts, SystemVoice,
+    VoiceParts, VoiceServiceClient, VoiceStartError,
 };
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};

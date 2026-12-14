@@ -22,6 +22,9 @@
 //!   a simulated room under a person's voice, echo removed and voice kept.
 //! - [`samples`]: the voice test's sentence spoken with each voice of
 //!   `models.lock`, the samples the release ships for the HUD.
+//! - [`recordings`]: the listening chain Jarvis runs on a person's own
+//!   recording sessions: wakes on the name, on traps and on the room, and
+//!   the word error rate in a conversation, as counts only.
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
@@ -72,6 +75,7 @@ pub mod fake;
 pub mod load;
 pub mod machine;
 pub mod metrics;
+pub mod recordings;
 pub mod replay;
 pub mod report;
 pub mod samples;

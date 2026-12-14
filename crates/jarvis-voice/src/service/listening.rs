@@ -25,7 +25,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, vad_settings};
+use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings};
 use super::control::{Command, Gate, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
@@ -33,10 +33,8 @@ use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError};
 use crate::clock::Clock;
-use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
 use crate::speech::SpeechDetector;
-use crate::stt::EndpointSettings;
 use crate::vad::Vad;
 
 /// The running listening thread. Dropping it ends the thread at its next
@@ -186,9 +184,7 @@ fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
         format!("speech recognition: {error}")
     };
     let engine = load().map_err(|error| failed(&error))?;
-    let filter = EchoFilter::new(EchoSettings::default()).map_err(|error| failed(&error))?;
-    let settings = EndpointSettings::with_detector(&vad_settings());
-    Hearing::new(engine, &settings, filter, lang).map_err(|error| failed(&error))
+    Hearing::on(engine, lang).map_err(|error| failed(&error))
 }
 
 struct Thread {
