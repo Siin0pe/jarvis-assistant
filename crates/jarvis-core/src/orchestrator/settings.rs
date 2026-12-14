@@ -344,7 +344,7 @@ mod tests {
         MockEngine, MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink,
     };
     use jarvis_protocol::{
-        ListenState, ModelProfile, ModelProfileId, PermissionRequest, ProfileKind, TurnId,
+        ListenState, ModelProfile, ModelProfileId, PermissionRequest, PlanId, ProfileKind, TurnId,
         UserDecision,
     };
 
@@ -400,7 +400,12 @@ mod tests {
     struct NoCards;
 
     impl Cards for NoCards {
-        fn decide_open(&self, _turn_id: &TurnId, _decision: UserDecision) -> SpokenAnswer {
+        fn decide_open(
+            &self,
+            _turn_id: &TurnId,
+            _decision: UserDecision,
+            _heard: &[PlanId],
+        ) -> SpokenAnswer {
             SpokenAnswer::NoCard
         }
 

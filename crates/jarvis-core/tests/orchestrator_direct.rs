@@ -22,7 +22,7 @@ use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
-    Notice, TurnId, TurnStatus, UserDecision, UserInput,
+    Notice, PlanId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput,
 };
 use support::{
     DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
@@ -216,6 +216,61 @@ async fn oui_and_non_answer_the_card_of_the_running_turn() {
         );
     }
     assert_eq!(orchestrator.session().turns.len(), 2);
+}
+
+#[tokio::test]
+async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
+    // A card after text from outside takes a spoken « oui » only for the
+    // step the user heard (ADR-0106): the core tells the cards which plans
+    // the voice said.
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let voice = Arc::new(MockVoiceLink::default());
+    let engine = Arc::new(DrivenEngine::default());
+    let cards = Arc::new(FakeCards::default());
+    let sessions = Arc::new(SessionManager::new(Arc::new(MockSessionStore::new())));
+    let orchestrator = setup_engine_with_cards(
+        engine.clone(),
+        voice.clone(),
+        bus.clone(),
+        true,
+        sessions,
+        cards.clone(),
+    );
+    let _listener = orchestrator.listen().unwrap();
+    wake(&orchestrator, &mut events).await;
+    voice.emit(said("Remplace le texte sélectionné.", Lang::Fr));
+    let started = until(&mut events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await;
+    let turn_id = started.last().unwrap().turn_id.clone().unwrap();
+    let announcement = "Je vais remplacer « hello » par « Bonjour », d'accord ?";
+    bus.publish(
+        Some(turn_id.clone()),
+        Event::ToolPlan {
+            plan: ToolPlan {
+                id: PlanId::new("p1"),
+                calls: Vec::new(),
+                announcement: announcement.to_owned(),
+                untrusted_sources: vec!["writing.get_selection".to_owned()],
+            },
+        },
+    );
+    eventually(|| {
+        voice
+            .spoken()
+            .iter()
+            .any(|(_, text, _)| text.as_str() == announcement)
+    })
+    .await;
+    cards.open(turn_id.clone());
+    voice.emit(said("Oui.", Lang::Fr));
+    eventually(|| cards.decided().last() == Some(&(turn_id.clone(), UserDecision::AllowOnce)))
+        .await;
+    assert_eq!(*cards.heard.lock(), [PlanId::new("p1")]);
+    engine.send(done(TurnStatus::Done));
+    until_ended(&mut events, &turn_id).await;
 }
 
 #[tokio::test]

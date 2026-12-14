@@ -3,7 +3,7 @@
 
 use tokio_util::sync::CancellationToken;
 
-use super::ports::Selection;
+use super::ports::{Selection, Window};
 use crate::error::WritingError;
 
 /// The implementation of [`Selection`] on Linux and macOS.
@@ -29,6 +29,14 @@ impl Selection for SystemSelection {
         _text: &str,
         _cancel: &CancellationToken,
     ) -> Result<(), WritingError> {
+        Err(WritingError::Unavailable(std::env::consts::OS))
+    }
+
+    fn focused(&self) -> Option<Window> {
+        None
+    }
+
+    fn focus(&self, _window: Window, _cancel: &CancellationToken) -> Result<(), WritingError> {
         Err(WritingError::Unavailable(std::env::consts::OS))
     }
 }

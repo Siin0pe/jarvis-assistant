@@ -6,6 +6,25 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::WritingError;
 
+/// A top-level window of the system, as the plugin keeps it between two
+/// calls: the system's handle, held as a number, which no call dereferences.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Window(usize);
+
+impl Window {
+    /// The window of the system's handle `raw`.
+    #[must_use]
+    pub const fn new(raw: usize) -> Self {
+        Self(raw)
+    }
+
+    /// The system's handle.
+    #[must_use]
+    pub const fn raw(self) -> usize {
+        self.0
+    }
+}
+
 /// One system's way of reaching the selection of the application that has the
 /// focus. Tests implement it over a fake, so no test needs a real window.
 pub trait Selection: fmt::Debug + Send + Sync {
@@ -34,4 +53,20 @@ pub trait Selection: fmt::Debug + Send + Sync {
         text: &str,
         cancel: &CancellationToken,
     ) -> Result<(), WritingError>;
+
+    /// The window that has the focus; `None` when none has it, or on a
+    /// system without a selection backend.
+    fn focused(&self) -> Option<Window>;
+
+    /// Gives the focus back to `window`: Jarvis's card takes it between the
+    /// read of a selection and its replacement, and a paste goes to the
+    /// window that has the focus.
+    ///
+    /// # Errors
+    ///
+    /// [`WritingError::FocusLost`] when the window is closed or the system
+    /// keeps the focus elsewhere, [`WritingError::Unavailable`] on a system
+    /// without a selection backend, and [`WritingError::Cancelled`] when
+    /// `cancel` fires first.
+    fn focus(&self, window: Window, cancel: &CancellationToken) -> Result<(), WritingError>;
 }

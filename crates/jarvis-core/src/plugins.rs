@@ -22,6 +22,7 @@ use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 
 use crate::events::{Delivery, EventBus};
+use crate::plugins_tool::SpokenTool;
 
 mod builtin;
 mod notices;
@@ -70,11 +71,14 @@ impl PluginHost {
         voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
-        let tool_names = plugins
+        let spoken_tools = plugins
             .iter()
             .flat_map(|plugin| &plugin.manifest.engine)
             .flat_map(|engine| &engine.tools)
-            .map(|tool| tool.name.clone())
+            .map(|tool| SpokenTool {
+                name: tool.name.clone(),
+                label: tool.label.clone(),
+            })
             .collect();
         let requirements = Requirements::new(plugins.iter().map(|plugin| &plugin.manifest));
         let plugins = plugins
@@ -94,7 +98,7 @@ impl PluginHost {
                 voice_output,
                 offer: Offer::default(),
                 plugins: Mutex::new(plugins),
-                tool_names,
+                spoken_tools,
                 requirements,
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),

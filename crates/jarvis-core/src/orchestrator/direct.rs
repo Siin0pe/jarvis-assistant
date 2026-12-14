@@ -11,7 +11,7 @@
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
-//! (ADR-0030).
+//! unless the card takes it once its step is heard (ADR-0030, ADR-0106).
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
@@ -177,8 +177,8 @@ impl Orchestrator {
     /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it
     /// answers the card the turn waits on, as when said aloud.
     /// Without a card open (one answered by its buttons already), or for a
-    /// « oui » to a card that names untrusted sources (ADR-0030: the card's
-    /// buttons show them), it is refused with the reason, in the user's
+    /// « oui » the card takes on screen only (ADR-0106: the card's buttons
+    /// show its untrusted sources), it is refused with the reason, in the user's
     /// language, and the turn goes on: a new turn would cut it. `None` for
     /// any other text, or when no turn runs: the text is then a request. A
     /// typed « oui, relance-le » answers a plugin's notice.
@@ -210,7 +210,8 @@ impl Orchestrator {
     /// runs.
     async fn decide_card(&self, decision: UserDecision) -> Option<SpokenAnswer> {
         let turn_id = self.running_turn().await?;
-        let answer = self.cards.decide_open(&turn_id, decision);
+        let heard = self.shared.lock().heard_plans(&turn_id);
+        let answer = self.cards.decide_open(&turn_id, decision, &heard);
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity().await;
         }
@@ -248,7 +249,7 @@ impl Orchestrator {
         // (ENF-01) is never this one.
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
         self.voice.stop().await;
-        let mut filter = SpeechFilter::new(self.plugins.tool_names());
+        let mut filter = SpeechFilter::new(self.plugins.spoken_tools(), turn.lang);
         let mut spoke = false;
         for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {

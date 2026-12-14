@@ -127,7 +127,7 @@ impl PluginControl for Plugins {
         self.0.clone()
     }
 
-    fn tool_names(&self) -> Arc<[String]> {
+    fn spoken_tools(&self) -> Arc<[SpokenTool]> {
         Arc::from([])
     }
 

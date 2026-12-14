@@ -31,6 +31,7 @@ const card: Event = {
   request: {
     plan: { id: "plan-1", calls: [], announcement: "Je vais supprimer un fichier.", untrustedSources: [] },
     always: "never",
+    spokenYes: true,
   },
 };
 const answered: Event = { type: "permission.decision", planId: "plan-1", decision: "allow_once", rejected: [] };

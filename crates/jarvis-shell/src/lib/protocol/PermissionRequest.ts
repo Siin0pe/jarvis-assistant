@@ -9,7 +9,8 @@ import type { ToolPlan } from "./ToolPlan";
  * (`status`) and the CLI can show it. The user answers by voice or by text:
  * the card's buttons, the CLI, or "oui" / "non" typed or said. "oui" is
  * `allow_once`, "non" is `deny`; any other request interrupts the turn and
- * starts a new one.
+ * starts a new one. A spoken "non" always answers; a spoken "oui" only
+ * when `spokenYes` says so.
  */
 export type PermissionRequest = { 
 /**
@@ -22,4 +23,12 @@ plan: ToolPlan,
  * ([`AlwaysOffer::of_card`]); never after text from outside. The core
  * takes « always » on a card that does not offer it as « once ».
  */
-always: AlwaysOffer, };
+always: AlwaysOffer, 
+/**
+ * Whether a « oui » said aloud answers the card. Without text from
+ * outside, always. After it (ADR-0030), only for steps that stay on the
+ * computer, said in one sentence, and once Jarvis has said that
+ * sentence aloud, which the core checks: the « oui » then answers what
+ * the user heard (ADR-0106). Otherwise the « oui » is given on screen.
+ */
+spokenYes: boolean, };

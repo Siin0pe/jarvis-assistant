@@ -302,7 +302,7 @@ async fn a_step_after_reading_a_file_names_it_on_the_card() {
         async move { run(&engine, context("range mes notes", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    assert_eq!(plan.untrusted_sources, ["files.read"]);
+    assert_eq!(plan.untrusted_sources, ["Lire un fichier"]);
     decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), ["/real/notes.txt"]);

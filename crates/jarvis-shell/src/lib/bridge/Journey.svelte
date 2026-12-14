@@ -7,6 +7,7 @@
   import type { UserDecision } from "../protocol/UserDecision";
   import type { HudStore } from "../stores/hud.svelte";
   import { journeyTexts as t } from "../texts";
+  import { quoted } from "../approval/card";
   import { decideCommand, interruptCommand, modelNotice, refusal, submitCommand } from "./journey";
   import type { Send } from "./send";
 
@@ -89,14 +90,14 @@
       <h3 id="card-title">{t.card}</h3>
       <p>{card.plan.announcement}</p>
       {#if untrusted.length > 0}
-        <p class="untrusted">{t.untrusted} {untrusted.join(", ")}</p>
+        <p class="untrusted">{t.untrusted} {quoted(untrusted)}</p>
       {/if}
       <div class="row">
         <button type="button" disabled={deciding} onclick={() => decide("allow_once")}>{t.yes}</button>
         <button type="button" disabled={deciding} onclick={() => decide("deny")}>{t.no}</button>
       </div>
       <p class="hint">
-        {untrusted.length > 0 ? t.cardHintOnScreen : t.cardHint}
+        {card.spokenYes ? t.cardHint : t.cardHintOnScreen}
       </p>
     </div>
   {/if}

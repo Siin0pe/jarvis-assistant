@@ -88,7 +88,7 @@ describe("the approval card", () => {
       store.receive({ seq, tsMs: seq, turnId: "turn-1", event });
     receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
     receive(2, { type: "tool.plan", plan });
-    receive(3, { type: "permission.request", request: { plan, always: "never" } });
+    receive(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
     flushSync();
     expect(find(root, "[role=dialog]")).not.toBeNull();
 
@@ -115,7 +115,7 @@ describe("the approval card", () => {
   it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {
     const { store } = await replayed("permission_untrusted", 3_000);
     const root = render(Approval, { store, send: sender().send });
-    expect(find(root, "[role=note]").textContent).toContain("mail.read");
+    expect(find(root, "[role=note]").textContent).toContain("Cette étape suit « Lire un mail » :");
     expect(root.textContent).toContain("dire « non » ; « oui » se donne ici");
   });
 

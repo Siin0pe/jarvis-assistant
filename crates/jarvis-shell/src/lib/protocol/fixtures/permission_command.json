@@ -90,7 +90,8 @@
           "announcement": "Je vais lancer npm test dans api, d'accord ?",
           "untrustedSources": []
         },
-        "always": "tool"
+        "always": "tool",
+        "spokenYes": true
       }
     }
   },

@@ -1,6 +1,7 @@
 //! Windows: the selection through UI Automation, with the clipboard as a
-//! fallback. The clipboard is saved before it is used and put back afterwards,
-//! errors and panics included.
+//! fallback, and the focus given back to the window it is read in. The
+//! clipboard is saved before it is used and put back afterwards, errors and
+//! panics included.
 
 #![expect(
     unsafe_code,
@@ -12,11 +13,12 @@ use tokio_util::sync::CancellationToken;
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
-use super::ports::Selection;
+use super::ports::{Selection, Window};
 use super::text::normalize;
 use crate::error::WritingError;
 
 mod clipboard;
+mod focus;
 mod uia;
 
 /// The implementation of [`Selection`] over UI Automation and the clipboard.
@@ -55,6 +57,15 @@ impl Selection for SystemSelection {
             checked(&current, expected)?;
             clipboard::replace(text, cancel)
         })
+    }
+
+    fn focused(&self) -> Option<Window> {
+        focus::focused()
+    }
+
+    fn focus(&self, window: Window, cancel: &CancellationToken) -> Result<(), WritingError> {
+        let _locked = self.lock.lock();
+        focus::focus(window, cancel)
     }
 }
 

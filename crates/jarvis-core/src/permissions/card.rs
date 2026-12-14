@@ -1,8 +1,8 @@
 //! The validation cards of the plans (ADR-0010): opened by the gate's
-//! review, answered by `permission.decide` or a spoken « oui » / « non »,
-//! closed whichever way the wait ends. A card that names untrusted sources
-//! (ADR-0030) or adds a connection (ADR-0105) takes only « non » by voice:
-//! its « oui » is a click on what the user reads. A leaf of the gate: the
+//! review, answered by `permission.decide` or a spoken « oui » / « non »
+//! (ADR-0106), closed whichever way the wait ends. A card that adds a
+//! connection (ADR-0105) takes only « non » by voice: its « oui » is a
+//! click on what the user reads. A leaf of the gate: the
 //! open cards and the rules of their answers live here, and the gate only
 //! delegates to them.
 
@@ -25,10 +25,6 @@ use crate::orchestrator::SpokenAnswer;
 struct Card {
     /// The turn that waits on it: a spoken « oui » answers its card.
     turn_id: TurnId,
-    /// The card names untrusted sources (ADR-0030), or adds a connection
-    /// (ADR-0105): a spoken « oui », given without reading it, does not
-    /// answer it.
-    on_screen_only: bool,
     /// The calls of the plan that wait for this answer: the ones a
     /// `permission.decide` may reject.
     calls: Vec<ToolCallId>,
@@ -73,12 +69,12 @@ impl OpenCards {
         cancel: &CancellationToken,
     ) -> Option<Answer> {
         let (send, receive) = oneshot::channel();
-        let request = PermissionRequest::new(plan.clone());
+        let mut request = PermissionRequest::new(plan.clone());
+        request.spoken_yes &= !adds_connection(plan);
         self.0.lock().insert(
             plan.id.clone(),
             Card {
                 turn_id: turn_id.clone(),
-                on_screen_only: on_screen_only(plan),
                 calls: to_validate,
                 request: request.clone(),
                 answer: send,
@@ -146,14 +142,23 @@ impl OpenCards {
         Ok(())
     }
 
-    /// Answers the open card of `turn_id` by voice: a card that names
-    /// untrusted sources or adds a connection takes only « non » that way.
-    pub(super) fn decide_spoken(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
+    /// Answers the open card of `turn_id` by voice. « Non » always; « oui »
+    /// only when the card takes a spoken « oui » and, after untrusted
+    /// sources, its plan is among the `heard` ones: the user answers the
+    /// step Jarvis said aloud (ADR-0106).
+    pub(super) fn decide_spoken(
+        &self,
+        turn_id: &TurnId,
+        decision: UserDecision,
+        heard: &[PlanId],
+    ) -> SpokenAnswer {
         let mut open = self.0.lock();
         let Some((plan_id, card)) = open.iter().find(|(_, card)| &card.turn_id == turn_id) else {
             return SpokenAnswer::NoCard;
         };
-        if card.on_screen_only && decision != UserDecision::Deny {
+        let untrusted = !card.request.plan.untrusted_sources.is_empty();
+        let taken = card.request.spoken_yes && (!untrusted || heard.contains(plan_id));
+        if decision != UserDecision::Deny && !taken {
             return SpokenAnswer::OnScreenOnly;
         }
         let plan_id = plan_id.clone();
@@ -170,19 +175,19 @@ impl OpenCards {
     }
 }
 
-/// Whether `plan`'s card takes its « oui » on the screen only: it names
-/// untrusted sources, or one of its calls adds a connection.
-fn on_screen_only(plan: &ToolPlan) -> bool {
-    !plan.untrusted_sources.is_empty()
-        || plan
-            .calls
-            .iter()
-            .any(|planned| connections_tool::is_add(&planned.call))
+/// Whether one of `plan`'s calls adds a connection: its card takes its
+/// « oui » on the screen only (ADR-0105).
+fn adds_connection(plan: &ToolPlan) -> bool {
+    plan.calls
+        .iter()
+        .any(|planned| connections_tool::is_add(&planned.call))
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+
+    use jarvis_protocol::{PermissionReason, PlannedCall, PluginId, ToolCall};
 
     use super::*;
 
@@ -265,6 +270,111 @@ mod tests {
         assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
     }
 
+    /// A card after text from outside, for a step that stays on the
+    /// computer and is said in one sentence: it takes a spoken « oui ».
+    fn local_after_untrusted() -> ToolPlan {
+        let call = PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("t1.1"),
+                plugin_id: PluginId::new("jarvis.writing"),
+                tool: "writing.replace_selection".to_owned(),
+                arguments: serde_json::json!({ "original": "hello world", "text": "Bonjour" }),
+                decision: None,
+                summary: None,
+                label: None,
+            },
+            summary: "Remplacer « hello world » par « Bonjour »".to_owned(),
+            read_only: false,
+            reason: Some(PermissionReason::EditDocument),
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+        };
+        ToolPlan {
+            id: PlanId::new("p1"),
+            calls: vec![call],
+            announcement: "Je vais remplacer « hello world » par « Bonjour », d'accord ?"
+                .to_owned(),
+            untrusted_sources: vec!["writing.get_selection".to_owned()],
+        }
+    }
+
+    /// Opens `plan`'s card for turn `t1`, waits for it, answers it by voice
+    /// with `decision` and the `heard` plans, and returns what that did and
+    /// the answer the turn got, if any.
+    async fn spoken(
+        plan: ToolPlan,
+        decision: UserDecision,
+        heard: &[PlanId],
+    ) -> (SpokenAnswer, Option<UserDecision>) {
+        let cards = Arc::new(OpenCards::default());
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let turn = TurnId::new("t1");
+        let waiting = opened(&cards, &bus, &plan, &turn);
+        while !matches!(
+            events.recv().await.unwrap().event,
+            Event::PermissionRequest { .. }
+        ) {}
+        let said = cards.decide_spoken(&turn, decision, heard);
+        if said == SpokenAnswer::Decided {
+            return (said, waiting.await.unwrap().map(|answer| answer.decision));
+        }
+        waiting.abort();
+        (said, None)
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_after_untrusted_text_answers_the_step_the_user_heard() {
+        let plan = local_after_untrusted();
+        let heard = [plan.id.clone()];
+        assert_eq!(
+            spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
+            (SpokenAnswer::Decided, Some(UserDecision::AllowOnce))
+        );
+        // Not heard (the voice is off, or cut): the screen answers.
+        assert_eq!(
+            spoken(plan.clone(), UserDecision::AllowOnce, &[]).await,
+            (SpokenAnswer::OnScreenOnly, None)
+        );
+        // « Non » is always taken.
+        assert_eq!(
+            spoken(plan, UserDecision::Deny, &[]).await,
+            (SpokenAnswer::Decided, Some(UserDecision::Deny))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
+        let mut plan = local_after_untrusted();
+        plan.calls[0].reason = Some(PermissionReason::SendMail);
+        let heard = [plan.id.clone()];
+        assert_eq!(
+            spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
+            (SpokenAnswer::OnScreenOnly, None)
+        );
+        assert_eq!(
+            spoken(plan, UserDecision::Deny, &heard).await,
+            (SpokenAnswer::Decided, Some(UserDecision::Deny))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_answers_a_card_without_untrusted_text_heard_or_not() {
+        let mut plan = local_after_untrusted();
+        plan.untrusted_sources.clear();
+        plan.calls[0].reason = Some(PermissionReason::SendMail);
+        assert_eq!(
+            spoken(plan.clone(), UserDecision::AllowOnce, &[]).await,
+            (SpokenAnswer::Decided, Some(UserDecision::AllowOnce))
+        );
+        assert_eq!(
+            spoken(plan, UserDecision::Deny, &[]).await,
+            (SpokenAnswer::Decided, Some(UserDecision::Deny))
+        );
+    }
+
     #[test]
     fn a_card_nobody_opened_is_unknown_and_pending_is_empty() {
         let cards = OpenCards::default();
@@ -276,7 +386,7 @@ mod tests {
             })
         );
         assert_eq!(
-            cards.decide_spoken(&TurnId::new("t1"), UserDecision::Deny),
+            cards.decide_spoken(&TurnId::new("t1"), UserDecision::Deny, &[]),
             SpokenAnswer::NoCard
         );
     }
@@ -315,12 +425,16 @@ mod tests {
         ) {}
 
         assert_eq!(
-            cards.decide_spoken(&turn, UserDecision::AllowOnce),
+            cards.decide_spoken(
+                &turn,
+                UserDecision::AllowOnce,
+                std::slice::from_ref(&plan.id)
+            ),
             SpokenAnswer::OnScreenOnly
         );
         assert_eq!(cards.pending().len(), 1, "still open for a click");
         assert_eq!(
-            cards.decide_spoken(&turn, UserDecision::Deny),
+            cards.decide_spoken(&turn, UserDecision::Deny, &[]),
             SpokenAnswer::Decided
         );
         assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);

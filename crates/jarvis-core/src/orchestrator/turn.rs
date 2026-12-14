@@ -28,6 +28,7 @@ use super::wait::{self, Due, WaitAnnouncer};
 use crate::clock;
 use crate::events::{Delivery, EventBus};
 use crate::listen::ListenController;
+use crate::plugins_tool::SpokenTool;
 use crate::quiet_tool::{self, Quiet};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
@@ -56,8 +57,8 @@ pub(super) struct Relay {
     pub(super) hush: CancellationToken,
     /// When the turn started, on tokio's clock: the wait counts from there.
     pub(super) started: tokio::time::Instant,
-    /// The plugins' tool names: a sentence that names one is not said.
-    pub(super) tools: Arc<[String]>,
+    /// The plugins' tools: the voice says each by its label.
+    pub(super) tools: Arc<[SpokenTool]>,
 }
 
 /// The bus, subscribed before the engine started: the relay learns there of
@@ -134,7 +135,7 @@ impl Relay {
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>, mut seen: Seen) {
         let mut sentences = SentenceSplitter::new();
         let mut speech = TurnSpeech {
-            filter: SpeechFilter::new(Arc::clone(&self.tools)),
+            filter: SpeechFilter::new(Arc::clone(&self.tools), self.lang),
             ..TurnSpeech::default()
         };
         let mut first_token_ms = None;
@@ -335,13 +336,10 @@ impl Relay {
         }
     }
 
-    /// Follows the bus for a plan of this turn: its announcement is said
-    /// under the turn's id, so a « stop » cuts it like the rest, the spoken
-    /// wait announcement is off, and the turn is working. A plan with no
-    /// announcement (a step that only reads) says nothing. Behind by more
-    /// than the bus keeps, the relay cannot know what was said: the spoken
-    /// wait announcement is off too (fails closed), as when the bus closed
-    /// (it cannot: the relay's log holds a sender).
+    /// Follows the bus for a plan of this turn: its announcement is said under
+    /// the turn's id, so a « stop » cuts it, and kept as heard once the voice
+    /// takes it (ADR-0106); the turn is working and its wait is not said aloud,
+    /// nor when the relay is behind the bus or the bus closed (fails closed).
     async fn on_seen(
         &self,
         wait: &mut WaitAnnouncer,
@@ -355,7 +353,10 @@ impl Relay {
                 {
                     wait.hush();
                     self.show_working(wait);
-                    self.speak_own(speech, &plan.announcement).await;
+                    if self.speak_own(speech, &plan.announcement).await {
+                        let turn_id = &self.log.turn_id;
+                        self.log.shared.lock().announced(turn_id, &plan.id);
+                    }
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),
@@ -377,17 +378,18 @@ impl Relay {
     /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
     /// filter of its own: the values it quotes are still read without their
     /// marks and addresses, and a code block the answer opened and never
-    /// closed cannot mute it.
-    async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) {
+    /// closed cannot mute it. Whether the voice took it.
+    async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) -> bool {
         if !self.can_speak(speech) {
-            return;
+            return false;
         }
         let Some(text) = SpeechFilter::default().speakable(sentence) else {
-            return;
+            return false;
         };
         // Not in the answer: it shows no more of it.
         let end = speech.reached;
         self.say(speech, text, end).await;
+        !speech.voice_failed
     }
 
     /// Whether a sentence of this turn may be spoken: the turn goes on, the
@@ -400,10 +402,9 @@ impl Relay {
             && self.log.shared.lock().config.settings.voice_output
     }
 
-    /// Hands one sentence to the voice, recorded first with where it ends
-    /// in the answer, so its `tts.sentence` finds it. A voice failure is
-    /// logged once: the rest of the turn goes on in text, which the HUD
-    /// shows as it comes.
+    /// Hands one sentence to the voice, recorded first with where it ends in
+    /// the answer, so its `tts.sentence` finds it. A voice failure is logged
+    /// once: the rest of the turn goes on in text, the HUD showing it as it comes.
     async fn say(&self, speech: &mut TurnSpeech, text: String, end: u32) {
         let turn_id = &self.log.turn_id;
         speech.reached = speech.reached.max(end);

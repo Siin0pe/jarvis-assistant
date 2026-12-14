@@ -65,6 +65,22 @@ impl PermissionReason {
     pub const fn this_time_only(self) -> bool {
         matches!(self, Self::ProtectedFolder | Self::SensitiveSetting)
     }
+
+    /// Whether the step stays on the computer: it sends nothing to a person
+    /// or a service online. A system command can reach the network, and a
+    /// sensitive setting can send data online or turn on a plugin: neither
+    /// stays (ADR-0106).
+    #[must_use]
+    pub const fn stays_on_the_computer(self) -> bool {
+        match self {
+            Self::DeleteFile | Self::EditDocument | Self::ProtectedFolder => true,
+            Self::SystemCommand
+            | Self::SendMail
+            | Self::Invite
+            | Self::SensitiveSetting
+            | Self::OnlineService => false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -84,6 +100,26 @@ mod tests {
             PermissionReason::OnlineService,
         ] {
             assert!(!reason.this_time_only(), "{reason:?}");
+        }
+    }
+
+    #[test]
+    fn a_step_that_sends_something_out_does_not_stay_on_the_computer() {
+        for reason in [
+            PermissionReason::DeleteFile,
+            PermissionReason::EditDocument,
+            PermissionReason::ProtectedFolder,
+        ] {
+            assert!(reason.stays_on_the_computer(), "{reason:?}");
+        }
+        for reason in [
+            PermissionReason::SystemCommand,
+            PermissionReason::SendMail,
+            PermissionReason::Invite,
+            PermissionReason::SensitiveSetting,
+            PermissionReason::OnlineService,
+        ] {
+            assert!(!reason.stays_on_the_computer(), "{reason:?}");
         }
     }
 }

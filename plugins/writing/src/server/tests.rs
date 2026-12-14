@@ -11,23 +11,54 @@ use jarvis_plugins::test_support::{complete, request, text_of};
 use super::*;
 use crate::selection::text::{normalize, selected};
 
-/// A selection that returns fixed text and records the replacements it is
-/// given.
+/// The window of the application the user selected text in.
+const APP: Window = Window::new(1);
+
+/// Jarvis's window, where a card takes the focus and nothing is selected.
+const JARVIS: Window = Window::new(2);
+
+/// A desk of two windows: the application holds the selection, and the
+/// fake records the replacements it is given. Only the window that has the
+/// focus is read and pasted into, as on a real system.
 #[derive(Debug)]
 struct FakeSelection {
     text: String,
+    focused: Arc<Mutex<Window>>,
+    /// Whether the application's window is closed: it cannot get the focus.
+    closed: Arc<Mutex<bool>>,
     written: Arc<Mutex<Vec<String>>>,
 }
 
+/// What a test sees of the fake once the server owns it.
+#[derive(Clone)]
+struct Desk {
+    focused: Arc<Mutex<Window>>,
+    closed: Arc<Mutex<bool>>,
+    written: Arc<Mutex<Vec<String>>>,
+}
+
+impl Desk {
+    /// Jarvis's card opens and takes the focus.
+    fn card_opens(&self) {
+        *self.focused.lock() = JARVIS;
+    }
+}
+
 impl FakeSelection {
-    fn new(text: &str) -> (Self, Arc<Mutex<Vec<String>>>) {
-        let written = Arc::new(Mutex::new(Vec::new()));
+    fn new(text: &str) -> (Self, Desk) {
+        let desk = Desk {
+            focused: Arc::new(Mutex::new(APP)),
+            closed: Arc::new(Mutex::new(false)),
+            written: Arc::new(Mutex::new(Vec::new())),
+        };
         (
             Self {
                 text: text.to_owned(),
-                written: Arc::clone(&written),
+                focused: Arc::clone(&desk.focused),
+                closed: Arc::clone(&desk.closed),
+                written: Arc::clone(&desk.written),
             },
-            written,
+            desk,
         )
     }
 }
@@ -37,7 +68,12 @@ impl Selection for FakeSelection {
         if cancel.is_cancelled() {
             return Err(WritingError::Cancelled);
         }
-        Ok(self.text.clone())
+        // Jarvis's window has no selection: `Ctrl+C` there copies nothing.
+        if *self.focused.lock() == APP {
+            Ok(self.text.clone())
+        } else {
+            Ok(String::new())
+        }
     }
 
     fn replace(
@@ -58,17 +94,88 @@ impl Selection for FakeSelection {
         self.written.lock().push(text.to_owned());
         Ok(())
     }
+
+    fn focused(&self) -> Option<Window> {
+        Some(*self.focused.lock())
+    }
+
+    fn focus(&self, window: Window, cancel: &CancellationToken) -> Result<(), WritingError> {
+        if cancel.is_cancelled() {
+            return Err(WritingError::Cancelled);
+        }
+        if window == APP && *self.closed.lock() {
+            return Err(WritingError::FocusLost);
+        }
+        *self.focused.lock() = window;
+        Ok(())
+    }
 }
 
-/// A server over the selection `text`, with the replacements it records.
-fn server(text: &str) -> (WritingServer, Arc<Mutex<Vec<String>>>) {
-    let (selection, written) = FakeSelection::new(text);
-    (WritingServer::new(selection), written)
+/// A server over the selection `text`, with the desk it reads.
+fn server(text: &str) -> (WritingServer, Desk) {
+    let (selection, desk) = FakeSelection::new(text);
+    (WritingServer::new(selection), desk)
+}
+
+/// Asks `server` for the selection, as the model does to rewrite it.
+async fn read(server: &WritingServer) {
+    let response = server
+        .dispatch(
+            request("writing.get_selection", None),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("a read answers");
+    assert_eq!(complete(response).is_error, Some(false));
+}
+
+/// Asks `server` to replace « Bonjour » with « Salut ».
+async fn replace(server: &WritingServer) -> CallToolResult {
+    let response = server
+        .dispatch(
+            request(
+                "writing.replace_selection",
+                Some(json!({ "original": "Bonjour", "text": "Salut" })),
+            ),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("a replacement answers");
+    complete(response)
+}
+
+#[tokio::test]
+async fn a_card_between_the_read_and_the_replacement_gives_the_focus_back() {
+    let (server, desk) = server("Bonjour");
+    read(&server).await;
+    // The replacement is asked on a card, which takes the focus: the
+    // paste goes to the application only once it has the focus back.
+    desk.card_opens();
+    let result = replace(&server).await;
+    assert_eq!(result.is_error, Some(false), "{result:?}");
+    assert_eq!(*desk.written.lock(), vec!["Salut".to_owned()]);
+    assert_eq!(*desk.focused.lock(), APP);
+}
+
+#[tokio::test]
+async fn a_window_closed_after_the_read_is_a_clear_refusal() {
+    let (server, desk) = server("Bonjour");
+    read(&server).await;
+    desk.card_opens();
+    *desk.closed.lock() = true;
+    let result = replace(&server).await;
+    assert_eq!(result.is_error, Some(true));
+    let text = text_of(&result);
+    assert!(text.contains("could not get the focus back"), "{text}");
+    assert!(!text.contains("Bonjour"), "{text}");
+    assert!(desk.written.lock().is_empty());
+    // Nothing went to Jarvis's window.
+    assert_eq!(*desk.focused.lock(), JARVIS);
 }
 
 #[tokio::test]
 async fn get_selection_returns_the_selected_text() {
-    let (server, _written) = server("Bonjour");
+    let (server, _desk) = server("Bonjour");
     let response = server
         .dispatch(
             request("writing.get_selection", None),
@@ -83,7 +190,7 @@ async fn get_selection_returns_the_selected_text() {
 
 #[tokio::test]
 async fn get_selection_reads_line_endings_as_newlines() {
-    let (server, _written) = server("un\r\ndeux\rtrois");
+    let (server, _desk) = server("un\r\ndeux\rtrois");
     let response = server
         .dispatch(
             request("writing.get_selection", None),
@@ -96,7 +203,7 @@ async fn get_selection_reads_line_endings_as_newlines() {
 
 #[tokio::test]
 async fn an_empty_selection_is_a_tool_error() {
-    let (server, _written) = server("  ");
+    let (server, _desk) = server("  ");
     let response = server
         .dispatch(
             request("writing.get_selection", None),
@@ -114,7 +221,7 @@ async fn an_empty_selection_is_a_tool_error() {
 
 #[tokio::test]
 async fn replace_selection_rewrites_the_text_it_was_shown() {
-    let (server, written) = server("Bonjour");
+    let (server, desk) = server("Bonjour");
     let response = server
         .dispatch(
             request(
@@ -127,12 +234,12 @@ async fn replace_selection_rewrites_the_text_it_was_shown() {
         .expect("a replacement answers");
     let result = complete(response);
     assert_eq!(result.is_error, Some(false), "{result:?}");
-    assert_eq!(*written.lock(), vec!["Salut".to_owned()]);
+    assert_eq!(*desk.written.lock(), vec!["Salut".to_owned()]);
 }
 
 #[tokio::test]
 async fn replace_selection_compares_line_endings_as_newlines() {
-    let (server, written) = server("un\r\ndeux");
+    let (server, desk) = server("un\r\ndeux");
     let response = server
         .dispatch(
             request(
@@ -144,12 +251,12 @@ async fn replace_selection_compares_line_endings_as_newlines() {
         .await
         .expect("a replacement answers");
     assert_eq!(complete(response).is_error, Some(false));
-    assert_eq!(*written.lock(), vec!["trois".to_owned()]);
+    assert_eq!(*desk.written.lock(), vec!["trois".to_owned()]);
 }
 
 #[tokio::test]
 async fn a_selection_that_changed_is_refused_without_its_text() {
-    let (server, written) = server("Autre");
+    let (server, desk) = server("Autre");
     let response = server
         .dispatch(
             request(
@@ -168,12 +275,12 @@ async fn a_selection_that_changed_is_refused_without_its_text() {
     assert!(!text.contains("Autre"), "{text}");
     assert!(!text.contains("Bonjour"), "{text}");
     assert!(!text.contains("Salut"), "{text}");
-    assert!(written.lock().is_empty());
+    assert!(desk.written.lock().is_empty());
 }
 
 #[tokio::test]
 async fn a_cancelled_call_touches_no_selection() {
-    let (server, written) = server("Bonjour");
+    let (server, desk) = server("Bonjour");
     let cancel = CancellationToken::new();
     cancel.cancel();
     let error = server
@@ -187,12 +294,12 @@ async fn a_cancelled_call_touches_no_selection() {
         .await
         .expect_err("the call is cancelled");
     assert!(error.message.contains(CANCELLED), "{error:?}");
-    assert!(written.lock().is_empty());
+    assert!(desk.written.lock().is_empty());
 }
 
 #[tokio::test]
 async fn an_unknown_tool_is_refused() {
-    let (server, _written) = server("Bonjour");
+    let (server, _desk) = server("Bonjour");
     let error = server
         .dispatch(request("writing.cut", None), CancellationToken::new())
         .await
@@ -205,7 +312,7 @@ async fn an_unknown_tool_is_refused() {
 
 #[tokio::test]
 async fn an_unknown_field_is_an_invalid_params_error() {
-    let (server, written) = server("Bonjour");
+    let (server, desk) = server("Bonjour");
     let error = server
         .dispatch(
             request(
@@ -221,7 +328,7 @@ async fn an_unknown_field_is_an_invalid_params_error() {
         .await
         .expect_err("the field is refused");
     assert!(error.message.contains("unknown field"), "{error:?}");
-    assert!(written.lock().is_empty());
+    assert!(desk.written.lock().is_empty());
 }
 
 #[cfg(not(windows))]

@@ -21,25 +21,27 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
+# The window a selection is read in, kept between two calls.
+parking_lot.workspace = true
 
 # Selected text through UI Automation, and the clipboard it falls back on
 # (JAR-32, spec §6.4.4, EF-22).
 [target.'cfg(windows)'.dependencies]
-parking_lot.workspace = true
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_DataExchange",
     "Win32_System_Memory",
     "Win32_System_Ole",
+    "Win32_System_Threading",
     "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]
 jarvis-plugins = { workspace = true, features = ["test-support"] }
 jarvis-protocol.workspace = true
-parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
 
 [lints]

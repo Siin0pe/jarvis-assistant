@@ -277,7 +277,8 @@
           "announcement": "Je vais lancer npm test, d'accord ?",
           "untrustedSources": []
         },
-        "always": "never"
+        "always": "never",
+        "spokenYes": true
       }
     }
   },

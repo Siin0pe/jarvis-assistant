@@ -20,7 +20,7 @@ use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Lang, Localized,
     PermissionReason, PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec,
-    PluginId, StoreError, ToolPlan, ToolPolicy, UserDecision,
+    PluginId, StoreError, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -140,7 +140,10 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             // A file holds text the user may not have written.
             untrusted_output: true,
             slow: None,
-            label: None,
+            label: Some(ToolLabel {
+                en: "Read a file".to_owned(),
+                fr: "Lire un fichier".to_owned(),
+            }),
         },
     ]
 }

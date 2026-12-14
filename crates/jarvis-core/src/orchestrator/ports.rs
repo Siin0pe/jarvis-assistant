@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, SettingsStore, TurnId,
-    UserDecision, VoiceLink,
+    CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, PlanId, SettingsStore,
+    TurnId, UserDecision, VoiceLink,
 };
 
 use crate::clock::Clock;
@@ -96,7 +96,13 @@ pub trait Profiles: Send + Sync {
 pub trait Cards: Send + Sync {
     /// Answers the open card of `turn_id` with `decision`, for every call it
     /// shows: the calls run exactly as the card showed them, none rejected.
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer;
+    /// `heard` are the plans of the turn whose announcement the voice took.
+    fn decide_open(
+        &self,
+        turn_id: &TurnId,
+        decision: UserDecision,
+        heard: &[PlanId],
+    ) -> SpokenAnswer;
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
 }
@@ -108,8 +114,9 @@ pub enum SpokenAnswer {
     Decided,
     /// The turn waits on no card.
     NoCard,
-    /// A « oui » to a card that names untrusted sources (ADR-0030): only the
-    /// card on screen shows them, so it is answered there; the card stays
-    /// open. A « non » is always taken.
+    /// A « oui » the card does not take by voice (ADR-0106): it names
+    /// untrusted sources (ADR-0030), and its step sends something out of the
+    /// computer, is not said in one sentence, or is not heard. It is
+    /// answered on screen; the card stays open. A « non » is always taken.
     OnScreenOnly,
 }

@@ -44,7 +44,7 @@ async fn always_on_a_card_that_does_not_offer_it_counts_once() {
     })
     .await
     .expect("no card");
-    assert_eq!(request.plan.untrusted_sources, ["files.read"]);
+    assert_eq!(request.plan.untrusted_sources, ["Lire un fichier"]);
     assert_eq!(request.always, AlwaysOffer::Never);
 
     decide(

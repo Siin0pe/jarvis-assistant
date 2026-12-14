@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, Session, TokenUsage, ToolCall,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, PlanId, Session, TokenUsage, ToolCall,
     ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 
@@ -76,6 +76,9 @@ struct Measures {
 struct Said {
     turn_id: Option<TurnId>,
     ends: Vec<u32>,
+    /// The plans of that turn whose announcement the voice took: a spoken
+    /// « oui » answers a card the user heard (ADR-0106).
+    announced: Vec<PlanId>,
 }
 
 /// The first word heard of the current turn (ENF-01).
@@ -209,8 +212,26 @@ impl Shared {
         if self.said.turn_id.as_ref() != Some(turn_id) {
             self.said.turn_id = Some(turn_id.clone());
             self.said.ends.clear();
+            self.said.announced.clear();
         }
         self.said.ends.push(end);
+    }
+
+    /// The voice took the announcement of `plan_id`, a plan of `turn_id`,
+    /// right after its sentence ([`Shared::said`]).
+    pub(super) fn announced(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
+        if self.said.turn_id.as_ref() == Some(turn_id) {
+            self.said.announced.push(plan_id.clone());
+        }
+    }
+
+    /// The plans of `turn_id` whose announcement the voice took.
+    pub(super) fn heard_plans(&self, turn_id: &TurnId) -> Vec<PlanId> {
+        if self.said.turn_id.as_ref() == Some(turn_id) {
+            self.said.announced.clone()
+        } else {
+            Vec::new()
+        }
     }
 
     /// Where the sentence `index` the voice took of `turn_id` ends in its

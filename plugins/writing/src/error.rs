@@ -13,6 +13,14 @@ pub enum WritingError {
     /// The selection is no longer the text the model was shown.
     #[error("the selected text changed since it was read")]
     SelectionChanged,
+    /// The application where the text is selected cannot have the focus
+    /// back: it is closed, or the system keeps the focus elsewhere. The paste
+    /// would go to another window.
+    #[error(
+        "the application where the text is selected could not get the focus back: \
+         ask the user to click in it, keep the text selected, then try again"
+    )]
+    FocusLost,
     /// The system refused the clipboard or the synthetic paste.
     #[error("the clipboard could not be used: {0}")]
     Clipboard(String),

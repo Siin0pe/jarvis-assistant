@@ -9,7 +9,7 @@ use jarvis_protocol::{PluginId, PluginInfo, PluginState};
 
 use super::PluginHost;
 use super::state::Inner;
-use crate::plugins_tool::{PluginControl, PluginLink, is_named};
+use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_named};
 
 impl PluginHost {
     /// Answers the `plugins.enable` and the « relance-le » of those who hold
@@ -53,8 +53,8 @@ impl PluginControl for Inner {
         PluginHost::listed(self)
     }
 
-    fn tool_names(&self) -> Arc<[String]> {
-        Arc::clone(&self.tool_names)
+    fn spoken_tools(&self) -> Arc<[SpokenTool]> {
+        Arc::clone(&self.spoken_tools)
     }
 
     async fn enable_named(
