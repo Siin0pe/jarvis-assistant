@@ -90,6 +90,8 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("right"), Target::Core("/functionBar")) => words("droite", "right"),
         (_, Some("medium"), Target::Core("/recognitionModel")) => words("moyen", "medium"),
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
+        (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
+        (_, Some("precise"), Target::Core("/screenReading")) => words("précise", "precise"),
         // A profile by its name on the settings screen, and the light
         // recognition model.
         (_, Some("light"), Target::Profile | Target::Core("/recognitionModel")) => {
@@ -262,6 +264,8 @@ mod tests {
             ("recognitionModel", json!("light"), "léger", "light"),
             ("recognitionModel", json!("medium"), "moyen", "medium"),
             ("recognitionModel", json!("heavy"), "lourd", "heavy"),
+            ("screenReading", json!("fast"), "rapide", "fast"),
+            ("screenReading", json!("precise"), "précise", "precise"),
             ("voiceFr", Value::Null, "par défaut", "default"),
             ("profile", json!("light"), "léger", "light"),
             ("profile", json!("standard"), "standard", "standard"),

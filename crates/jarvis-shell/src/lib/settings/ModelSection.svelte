@@ -3,6 +3,7 @@
   // profile of `profile.list`, `profile.select` on a choice, and the screen
   // follows the core: `profile.changed` moves « Actif », `model.health`
   // says the server restarts, `telemetry.tick` gives the graphics memory.
+  // Below the profiles, « Lecture de l'écran » restarts the server too.
   // The HUD decides nothing: a refusal puts the choice back where the core
   // says it is.
   import type { Send } from "../bridge/send";
@@ -16,6 +17,7 @@
   import RadioCard from "../ui/RadioCard.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
   import { modelStatus, profileCard, refusalText } from "./model";
+  import ScreenReadingRow from "./ScreenReadingRow.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
@@ -149,6 +151,8 @@
       </div>
     {/if}
   {/if}
+
+  <ScreenReadingRow settings={hud.settings} {send} />
 
   <div class="live" role="status">
     {#if refusal !== null}

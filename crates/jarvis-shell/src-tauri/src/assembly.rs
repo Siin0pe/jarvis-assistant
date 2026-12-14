@@ -454,6 +454,8 @@ impl Jarvis {
         );
         // And the recognition model chosen in the settings (ADR-0100).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
+        self.profiles
+            .follow_screen_reading(&self.bus, self.settings.screen_reading);
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {

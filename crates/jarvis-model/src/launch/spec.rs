@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::ModelProfile;
+use jarvis_protocol::{ModelProfile, ScreenReading};
 
 use super::base_url::{HOST, local_port};
 use super::error::ProfileError;
@@ -55,7 +55,11 @@ impl LaunchSpec {
     ///   on the GPU, llama-server adds its worst case (1,124 MiB for
     ///   Qwen3.5-9B's) to the memory `--fit` leaves free, which sends layers
     ///   of the language model to the processor on every card of the
-    ///   catalogue, for a projector that reads only screen captures;
+    ///   catalogue and slows every answer, for a projector that reads only
+    ///   screen captures;
+    /// - each image is read in `reading`'s visual tokens at most
+    ///   (`--image-max-tokens`, [`ScreenReading::image_max_tokens`]): the
+    ///   user's « Lecture de l'écran », fast or precise;
     /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
     ///   slot of the default four holds a recurrent state of its own;
     /// - the log's line shape that `server_log` reads.
@@ -68,6 +72,7 @@ impl LaunchSpec {
     /// absolute or is missing, or the context size is zero.
     pub fn new(
         profile: &ModelProfile,
+        reading: ScreenReading,
         program: &Path,
         models_dir: &Path,
         api_key: String,
@@ -119,6 +124,8 @@ impl LaunchSpec {
                 "--mmproj".into(),
                 mmproj.into(),
                 "--no-mmproj-offload".into(),
+                "--image-max-tokens".into(),
+                reading.image_max_tokens().to_string().into(),
             ]);
         }
         args.extend(

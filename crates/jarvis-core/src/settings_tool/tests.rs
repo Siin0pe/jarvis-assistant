@@ -164,6 +164,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     ok("updateChannel", json!("beta"));
     ok("functionBar", json!("right"));
     ok("recognitionModel", json!("heavy"));
+    ok("screenReading", json!("precise"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -173,6 +174,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("updateChannel", json!("nightly")),
         ("functionBar", json!("bottom")),
         ("recognitionModel", json!("huge")),
+        ("screenReading", json!("sharp")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (

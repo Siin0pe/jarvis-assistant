@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
 use crate::voice::{Lang, RecognitionModel};
@@ -113,6 +114,11 @@ pub struct CoreSettings {
     /// Where the full screen's bar of functions sits; on the left by
     /// default.
     pub function_bar: FunctionBar,
+    /// How finely the model reads a screen capture (« Lecture de
+    /// l'écran »); by default, the one the vision projector's place gives
+    /// ([`ScreenReading::for_projector`]). A change starts the model server
+    /// again.
+    pub screen_reading: ScreenReading,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -141,6 +147,7 @@ impl Default for CoreSettings {
             reduced_motion: false,
             show_telemetry: true,
             function_bar: FunctionBar::Left,
+            screen_reading: ScreenReading::default(),
             shortcuts: Shortcuts::default(),
         }
     }

@@ -2,7 +2,9 @@
 //! `models.lock` id, and the arguments.
 
 use super::*;
-use jarvis_protocol::{ModelProfileId, ProfileKind};
+use jarvis_protocol::{
+    ModelProfileId, PROJECTOR_PLACE, ProfileKind, ProjectorPlace, ScreenReading,
+};
 
 fn profile() -> ModelProfile {
     ModelProfile {
@@ -27,7 +29,13 @@ fn models() -> tempfile::TempDir {
 }
 
 fn spec(profile: &ModelProfile, dir: &Path) -> Result<LaunchSpec, ProfileError> {
-    LaunchSpec::new(profile, Path::new("llama-server.exe"), dir, "k3y".into())
+    LaunchSpec::new(
+        profile,
+        ScreenReading::Fast,
+        Path::new("llama-server.exe"),
+        dir,
+        "k3y".into(),
+    )
 }
 
 fn args(spec: &LaunchSpec) -> Vec<String> {
@@ -74,8 +82,30 @@ fn leaves_gpu_layers_to_llama_server() {
 fn runs_the_vision_projector_on_the_processor() {
     let dir = models();
     let args = args(&spec(&profile(), dir.path()).unwrap());
+    // The default screen reading follows this place.
+    assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Processor);
     assert!(args.contains(&"--no-mmproj-offload".to_owned()));
     assert!(!args.contains(&"--fit-target".to_owned()));
+}
+
+#[test]
+fn each_screen_reading_bounds_an_image_by_its_tokens() {
+    let dir = models();
+    for (reading, tokens) in [
+        (ScreenReading::Fast, "512"),
+        (ScreenReading::Precise, "1280"),
+    ] {
+        let spec = LaunchSpec::new(
+            &profile(),
+            reading,
+            Path::new("llama-server.exe"),
+            dir.path(),
+            "k3y".into(),
+        )
+        .unwrap();
+        let args = args(&spec);
+        assert!(has_pair(&args, "--image-max-tokens", tokens), "{reading:?}");
+    }
 }
 
 #[test]
@@ -189,6 +219,7 @@ fn mmproj_is_optional() {
     let args = args(&spec(&profile, dir.path()).unwrap());
     assert!(!args.contains(&"--mmproj".to_owned()));
     assert!(!args.contains(&"--no-mmproj-offload".to_owned()));
+    assert!(!args.contains(&"--image-max-tokens".to_owned()));
 }
 
 #[test]

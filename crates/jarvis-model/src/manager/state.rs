@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{ModelEndpoint, ModelHealth};
+use jarvis_protocol::{ModelEndpoint, ModelHealth, ScreenReading};
 use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::watch;
@@ -18,6 +18,8 @@ pub(super) struct Inner {
     pub(super) client: Client,
     pub(super) health: watch::Sender<ModelHealth>,
     pub(super) endpoint: Mutex<Option<ModelEndpoint>>,
+    /// How finely each launch reads a screen capture.
+    pub(super) reading: Mutex<ScreenReading>,
 }
 
 impl Inner {

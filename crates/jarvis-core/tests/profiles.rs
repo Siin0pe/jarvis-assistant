@@ -22,8 +22,8 @@ use jarvis_protocol::mock::{
 };
 use jarvis_protocol::{
     CommandError, CoreSettings, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, ProfileKind, TurnId,
-    UserDecision,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, ProfileKind,
+    ScreenReading, TurnId, UserDecision,
 };
 use tokio::sync::broadcast;
 use tokio::sync::watch;
@@ -420,6 +420,9 @@ impl ModelServer for HeldServer {
     }
     async fn endpoint(&self) -> Option<ModelEndpoint> {
         self.inner.endpoint().await
+    }
+    fn read_screens(&self, reading: ScreenReading) {
+        self.inner.read_screens(reading);
     }
 }
 

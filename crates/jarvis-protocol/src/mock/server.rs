@@ -6,6 +6,7 @@ use tokio::sync::watch;
 
 use crate::ids::ModelProfileId;
 use crate::model::{ModelHealth, ModelProfile};
+use crate::screen_reading::ScreenReading;
 use crate::traits::{ModelEndpoint, ModelError, ModelServer};
 
 /// A model server whose behaviour is set by the test.
@@ -18,6 +19,7 @@ pub struct MockModelServer {
     fail_start: Mutex<Option<String>>,
     failing_profiles: Mutex<Vec<ModelProfileId>>,
     starts: Mutex<Vec<ModelProfileId>>,
+    reading: Mutex<ScreenReading>,
 }
 
 impl Default for MockModelServer {
@@ -28,6 +30,7 @@ impl Default for MockModelServer {
             fail_start: Mutex::default(),
             failing_profiles: Mutex::default(),
             starts: Mutex::default(),
+            reading: Mutex::default(),
         }
     }
 }
@@ -53,6 +56,12 @@ impl MockModelServer {
     #[must_use]
     pub fn starts(&self) -> Vec<ModelProfileId> {
         self.starts.lock().clone()
+    }
+
+    /// The screen reading the next start launches with.
+    #[must_use]
+    pub fn reading(&self) -> ScreenReading {
+        *self.reading.lock()
     }
 }
 
@@ -97,5 +106,9 @@ impl ModelServer for MockModelServer {
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
         self.endpoint.lock().clone()
+    }
+
+    fn read_screens(&self, reading: ScreenReading) {
+        *self.reading.lock() = reading;
     }
 }
