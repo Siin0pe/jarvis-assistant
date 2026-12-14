@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer};
+use jarvis_protocol::{
+    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer, ScreenReading,
+};
 use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::{oneshot, watch};
@@ -76,6 +78,7 @@ impl LlamaServerManager {
                 client,
                 health: watch::Sender::new(ModelHealth::Stopped),
                 endpoint: Mutex::new(None),
+                reading: Mutex::new(ScreenReading::default()),
             }),
             supervisor: tokio::sync::Mutex::new(Slot::default()),
         })
@@ -158,6 +161,10 @@ impl ModelServer for LlamaServerManager {
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
         self.inner.endpoint.lock().clone()
+    }
+
+    fn read_screens(&self, reading: ScreenReading) {
+        *self.inner.reading.lock() = reading;
     }
 }
 

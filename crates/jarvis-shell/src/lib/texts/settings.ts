@@ -7,6 +7,7 @@ import type { Decision } from "../protocol/Decision";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ProfileKind } from "../protocol/ProfileKind";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
+import type { ScreenReading } from "../protocol/ScreenReading";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import { connectionTexts } from "./connections";
@@ -101,6 +102,19 @@ export const settings = {
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
     },
+  },
+  /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0088): times measured on the 8 GB profile. */
+  screenReading: {
+    title: "Lecture de l'écran",
+    choices: {
+      fast: { title: "Rapide", help: "Environ 8 s par écran. Un petit chiffre peut être mal lu." },
+      precise: { title: "Précise", help: "Environ 27 s par écran. Lit les petits chiffres." },
+    } satisfies Record<ScreenReading, { title: string; help: string }>,
+    /** Applies the choice moved with the arrow keys. */
+    apply: "Utiliser cette lecture",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : la lecture de l'écran n'a pas changé.",
   },
   voice: {
     title: "Voix",

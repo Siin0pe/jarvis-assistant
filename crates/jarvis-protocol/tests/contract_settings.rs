@@ -2,7 +2,8 @@
 //! `contract.rs`, commands in `contract_commands.rs`.
 
 use jarvis_protocol::{
-    CoreSettings, RecognitionModel, ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts,
+    CoreSettings, RecognitionModel, ScreenReading, ShortcutAction, ShortcutState, ShortcutStatus,
+    Shortcuts,
 };
 use serde_json::json;
 
@@ -55,6 +56,19 @@ fn core_settings_recognize_with_the_light_model_by_default() {
     let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(settings.recognition_model, RecognitionModel::Heavy);
     value["recognitionModel"] = json!("huge");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn core_settings_read_the_screen_fast_or_precisely_and_nothing_else() {
+    // The projector runs on the processor: the default reads fast.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["screenReading"], "fast");
+    let mut value = value;
+    value["screenReading"] = json!("precise");
+    let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(settings.screen_reading, ScreenReading::Precise);
+    value["screenReading"] = json!("sharp");
     assert!(serde_json::from_value::<CoreSettings>(value).is_err());
 }
 

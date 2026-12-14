@@ -164,6 +164,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "recognition model",
     ),
     direct(
+        "screenReading",
+        Target::Core("/screenReading"),
+        "\"fast\" (about 8 s per screen) or \"precise\" (about 27 s, reads small figures)",
+        "lecture de l'écran",
+        "screen reading",
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,

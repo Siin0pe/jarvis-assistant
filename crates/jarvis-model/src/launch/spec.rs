@@ -4,21 +4,12 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::ModelProfile;
+use jarvis_protocol::{ModelProfile, ScreenReading};
 
 use super::base_url::{HOST, local_port};
 use super::error::ProfileError;
 use super::paths::{folder, model_file};
 use crate::server_log::LOG_FORMAT_ARGS;
-
-/// The most visual tokens the vision projector reads from one image
-/// (`--image-max-tokens`): llama-server shrinks a larger image to it.
-///
-/// On the processor, the projector reads an image at about 40 to 65 tokens
-/// a second on the 8 GB profile's card and processor: 512 tokens take about
-/// 8 s and keep a window's title and a code line legible, while 384 or fewer
-/// make the model invent the text it cannot read (ADR-0088).
-const IMAGE_MAX_TOKENS: u32 = 512;
 
 /// One checked launch of `llama-server`: program, arguments and API key.
 ///
@@ -66,9 +57,9 @@ impl LaunchSpec {
     ///   of the language model to the processor on every card of the
     ///   catalogue and slows every answer, for a projector that reads only
     ///   screen captures;
-    /// - each image is read in [`IMAGE_MAX_TOKENS`] tokens at most
-    ///   (`--image-max-tokens`), so a capture on the processor is read in
-    ///   seconds;
+    /// - each image is read in `reading`'s visual tokens at most
+    ///   (`--image-max-tokens`, [`ScreenReading::image_max_tokens`]): the
+    ///   user's « Lecture de l'écran », fast or precise;
     /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
     ///   slot of the default four holds a recurrent state of its own;
     /// - the log's line shape that `server_log` reads.
@@ -81,6 +72,7 @@ impl LaunchSpec {
     /// absolute or is missing, or the context size is zero.
     pub fn new(
         profile: &ModelProfile,
+        reading: ScreenReading,
         program: &Path,
         models_dir: &Path,
         api_key: String,
@@ -133,7 +125,7 @@ impl LaunchSpec {
                 mmproj.into(),
                 "--no-mmproj-offload".into(),
                 "--image-max-tokens".into(),
-                IMAGE_MAX_TOKENS.to_string().into(),
+                reading.image_max_tokens().to_string().into(),
             ]);
         }
         args.extend(

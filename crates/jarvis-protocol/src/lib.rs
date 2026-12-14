@@ -52,6 +52,7 @@ pub mod pipe;
 pub mod plugin;
 pub mod popup;
 pub mod process;
+pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
 pub mod theme;
@@ -131,6 +132,7 @@ pub use popup::{
     WebSource,
 };
 pub use process::ProcessExit;
+pub use screen_reading::{PROJECTOR_PLACE, ProjectorPlace, ScreenReading};
 pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};

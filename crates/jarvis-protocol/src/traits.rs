@@ -18,6 +18,7 @@ use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
 use crate::plugin::ToolPolicy;
+use crate::screen_reading::ScreenReading;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
@@ -408,4 +409,8 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
+    /// How finely the next launches read a screen capture
+    /// (`--image-max-tokens`). A running server keeps its own until it
+    /// starts again.
+    fn read_screens(&self, reading: ScreenReading);
 }

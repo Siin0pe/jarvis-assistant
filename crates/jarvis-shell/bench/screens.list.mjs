@@ -577,7 +577,16 @@ export default [
     demo: "settings",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-150", "JAR-151"],
+    tickets: ["JAR-150", "JAR-151", "JAR-441"],
+  },
+  {
+    // « Lecture de l'écran » under the profiles, in the light theme the
+    // `theme_switch` stream holds from 1 s to 4 s.
+    name: "settings-model-light",
+    title: "Réglages · Modèle et « Lecture de l'écran », en thème clair (?demo=settings_theme_model)",
+    demo: "settings_theme_model",
+    t: 2000,
+    tickets: ["JAR-441"],
   },
   {
     // A switch from Standard to Léger: the server restarts (`model.health`),

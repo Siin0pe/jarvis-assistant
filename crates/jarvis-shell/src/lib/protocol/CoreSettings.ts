@@ -3,6 +3,7 @@ import type { FunctionBar } from "./FunctionBar";
 import type { Lang } from "./Lang";
 import type { QuietHours } from "./QuietHours";
 import type { RecognitionModel } from "./RecognitionModel";
+import type { ScreenReading } from "./ScreenReading";
 import type { Shortcuts } from "./Shortcuts";
 import type { UpdateChannel } from "./UpdateChannel";
 
@@ -116,6 +117,13 @@ showTelemetry: boolean,
  * default.
  */
 functionBar: FunctionBar, 
+/**
+ * How finely the model reads a screen capture (« Lecture de
+ * l'écran »); by default, the one the vision projector's place gives
+ * ([`ScreenReading::for_projector`]). A change starts the model server
+ * again.
+ */
+screenReading: ScreenReading, 
 /**
  * The keys of the global shortcuts. Read at start; only
  * `shortcut.set` changes them, once the system accepts the keys, so

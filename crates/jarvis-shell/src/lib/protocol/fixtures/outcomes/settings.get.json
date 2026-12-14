@@ -20,6 +20,7 @@
     "reducedMotion": false,
     "showTelemetry": true,
     "functionBar": "left",
+    "screenReading": "fast",
     "shortcuts": {
       "wake": "Control+Space",
       "pause": "Control+Shift+KeyP",

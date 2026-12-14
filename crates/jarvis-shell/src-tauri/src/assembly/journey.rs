@@ -14,7 +14,7 @@ use jarvis_core::{
     OnboardingHost, ProfileManager, Profiles, RecognitionChoice, SelectedModels,
 };
 use jarvis_model::{LaunchSpec, ProfileError};
-use jarvis_protocol::{ModelStore, OnboardingProgress, SettingsStore};
+use jarvis_protocol::{ModelStore, OnboardingProgress, ScreenReading, SettingsStore};
 use jarvis_storage::ConfigStore;
 use jarvis_voice::VoiceServiceClient;
 
@@ -66,7 +66,13 @@ impl Journey {
             let named = profile.model_id.is_some() || profile.mmproj_id.is_some();
             named
                 && matches!(
-                    LaunchSpec::new(profile, &program, &models_dir, String::new()),
+                    LaunchSpec::new(
+                        profile,
+                        ScreenReading::default(),
+                        &program,
+                        &models_dir,
+                        String::new(),
+                    ),
                     Err(ProfileError::MissingFile(_))
                 )
         }));
@@ -107,7 +113,14 @@ pub(super) fn check_active_profile(
     models_dir: &Path,
 ) -> anyhow::Result<()> {
     let active = profiles.active();
-    match LaunchSpec::new(&active, program, models_dir, String::new()) {
+    // The files only: the screen reading changes no file.
+    match LaunchSpec::new(
+        &active,
+        ScreenReading::default(),
+        program,
+        models_dir,
+        String::new(),
+    ) {
         Ok(_) => Ok(()),
         Err(ProfileError::MissingFile(file))
             if active.model_id.is_some() || active.mmproj_id.is_some() =>
