@@ -147,16 +147,15 @@ impl Cards {
     pub(crate) fn decks(&self, today: Date) -> Vec<DeckCount> {
         let mut decks: Vec<DeckCount> = Vec::new();
         for card in &self.cards {
-            let index = match decks.iter().position(|deck| deck.name == card.deck) {
-                Some(index) => index,
-                None => {
-                    decks.push(DeckCount {
-                        name: card.deck.clone(),
-                        cards: 0,
-                        due: 0,
-                    });
-                    decks.len() - 1
-                }
+            let index = if let Some(index) = decks.iter().position(|deck| deck.name == card.deck) {
+                index
+            } else {
+                decks.push(DeckCount {
+                    name: card.deck.clone(),
+                    cards: 0,
+                    due: 0,
+                });
+                decks.len() - 1
             };
             decks[index].cards += 1;
             if card.due <= today {
