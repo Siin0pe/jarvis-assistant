@@ -23,8 +23,8 @@ function modelName(file: string): string {
 
 /**
  * The card of `profile`. A profile of the catalogue shows as the journey's
- * model step shows it: the model's name, what it is for and its download, so
- * no internal id reaches the user (ADR-0087). A profile
+ * model step shows it: its title, what it is for, the model's name and its
+ * download, so no internal id reaches the user (ADR-0087). A profile
  * written by hand in `config.toml` shows its kind's title, with its own name
  * beside it when that is not the kind's, then the kind's help.
  */
@@ -42,8 +42,8 @@ export function profileCard(profile: ModelProfile, catalogue: readonly Catalogue
     const step = texts.journey.modelStep;
     return {
       value: profile.name,
-      title: model.name,
-      description: `${step.strengths[model.strength]} ${step.download(volumeText(model.downloadBytes))}`,
+      title: step.titles[model.strength],
+      description: `${step.strengths[model.strength]} ${step.detail(model.name, volumeText(model.downloadBytes))}`,
     };
   }
   const kind = texts.model.kinds[profile.kind];

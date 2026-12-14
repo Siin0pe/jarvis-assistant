@@ -346,6 +346,9 @@
     color: var(--color-text);
   }
 
+  /* Every model reads the same, whether it fits or not: its name, then what
+     it brings and its download in one colour. A model the card cannot hold
+     adds its reason, in the warning colour; its radio is what is off. */
   .facts,
   .strength {
     font-size: var(--text-small);
@@ -353,20 +356,10 @@
     color: var(--color-text-soft);
   }
 
-  .facts {
-    color: var(--color-text-muted);
-  }
-
-  .row.disabled .name,
-  .row.disabled .facts,
-  .row.disabled .strength {
-    color: var(--color-text-muted);
-  }
-
   .reason {
     font-size: var(--text-small);
     line-height: var(--leading-list);
-    color: var(--color-text-muted);
+    color: var(--color-warning);
   }
 
   .bring {
@@ -385,7 +378,7 @@
     margin: var(--space-4) 0 0;
     font-size: var(--text-small);
     line-height: var(--leading-list);
-    color: var(--color-text-muted);
+    color: var(--color-text-soft);
   }
 
   .note {

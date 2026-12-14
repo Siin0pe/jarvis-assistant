@@ -99,7 +99,7 @@
           card: card("NVIDIA GeForce RTX 5080", 16_303, "570.86"),
           driverMinimum: 580,
           driverTooOld: true,
-          proposedProfile: "16gb",
+          proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
           broughtModelMaxMib: 15_279,
         };
@@ -108,7 +108,7 @@
           card: card("NVIDIA GeForce RTX 5080", 16_303, "580.65.06"),
           driverMinimum: 580,
           driverTooOld: false,
-          proposedProfile: "16gb",
+          proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
           broughtModelMaxMib: 15_279,
         };
@@ -129,6 +129,7 @@
     { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, cardGib: 4, strength: "toolUse", fits: cardGib >= 4 },
     { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, cardGib: 8, strength: "balanced", fits: cardGib >= 8 },
     { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, cardGib: 12, strength: "precision", fits: cardGib >= 12 },
+    { profile: "16gb-qwen4", name: "Qwen4-35B-A3B", downloadBytes: 37_912_595_968, vramMib: 15_360, cardGib: 16, strength: "fastLarge", fits: cardGib >= 16 },
     { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, cardGib: 16, strength: "largeDense", fits: cardGib >= 16 },
     { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false },
   ];

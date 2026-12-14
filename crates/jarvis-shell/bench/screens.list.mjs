@@ -228,6 +228,25 @@ export default [
       },
     ];
   }),
+  // « Le modèle » on a large and a small screen, the other models folded
+  // and open: one scroll area, its bar along the window's edge.
+  ...[
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 768 },
+  ].flatMap((viewport) =>
+    [
+      { suffix: "folded", more: { step: "model" }, what: "les autres modèles repliés" },
+      { suffix: "open", more: { step: "model", chosen: "1" }, what: "les autres modèles dépliés" },
+    ].map(({ suffix, more, what }) => ({
+      name: `journey-model-${viewport.width}-${suffix}`,
+      title: `Accueil · Le modèle en ${viewport.width} × ${viewport.height}, ${what} (?demo=journey&${new URLSearchParams(more)})`,
+      demo: "journey",
+      query: more,
+      t: 1600,
+      viewport,
+      tickets: ["JAR-435"],
+    })),
+  ),
   // « Langue et voix »: the English choice, a voice still to
   // download and one the list no longer has.
   ...[

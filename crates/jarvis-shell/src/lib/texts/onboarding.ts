@@ -92,8 +92,14 @@ export const onboardingTexts = {
     proposed: "Recommandé pour ta carte",
     /** The fold that holds every model but the recommended one. */
     others: "Autres modèles",
-    /** Why a model larger than the card cannot be chosen. */
-    tooBig: (gib: number) => `Il demande une carte de ${gib} Go.`,
+    /**
+     * Why a model larger than the card cannot be chosen: the card it asks
+     * for, and the user's card's memory when the core read it (« 8 Go »).
+     */
+    tooBig: (gib: number, has: string | null) =>
+      has === null
+        ? `Demande une carte de ${gib} Go.`
+        : `Demande une carte de ${gib} Go, la tienne en a ${has}.`,
     /** Each model's name in the first view, in plain words. */
     titles: {
       toolUse: "Léger",
@@ -109,8 +115,9 @@ export const onboardingTexts = {
       balanced: "Rapide et juste pour l'usage courant.",
       precision: "Plus juste, un peu plus lent.",
       largeDense: "Réponses plus fines, téléchargement plus léger.",
-      mostCapable: "Les réponses les plus fines.",
-      fastLarge: "Réponses plus fines, et plus rapide.",
+      mostCapable: "Les réponses les plus fines : le même modèle que « Grand et rapide », moins compressé.",
+      fastLarge:
+        "Le même modèle que « Le plus grand », compressé pour une carte de 16 Go ; une table lue sur le disque alourdit son téléchargement.",
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",

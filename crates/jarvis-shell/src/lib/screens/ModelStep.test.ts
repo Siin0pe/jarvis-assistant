@@ -193,7 +193,7 @@ describe("the model step", () => {
     const big = radios(root)["32gb"];
     expect(big?.disabled).toBe(true);
     expect(root.textContent).toContain("Qwen4-35B-A3B");
-    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32));
+    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32, "16 Go"));
   });
 
   it("reports the model the user picks, and sends nothing itself", async () => {
