@@ -430,6 +430,16 @@ fn a_shallow_read_of_a_parent_folder_is_not_judged() {
     }
 }
 
+#[test]
+fn pause_and_stop_take_no_argument_at_the_gate() {
+    for tool in [quiet_tool::LISTEN_PAUSE, quiet_tool::TURN_STOP] {
+        let mut call = crate::permissions::test_support::call(jarvis_protocol::CORE_PLUGIN, tool);
+        assert_eq!(check_core_arguments(&call), Ok(()), "{tool}");
+        call.arguments = json!({ "minutes": 10 });
+        assert!(check_core_arguments(&call).is_err(), "{tool}");
+    }
+}
+
 /// A plugin's tool that only reads, with nothing to confirm.
 fn plain(name: &str) -> ToolPolicy {
     ToolPolicy {

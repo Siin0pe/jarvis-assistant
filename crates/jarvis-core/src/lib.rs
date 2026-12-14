@@ -36,6 +36,7 @@ mod permissions;
 mod plugins;
 mod plugins_tool;
 mod profiles;
+mod quiet_tool;
 mod recognition;
 mod selected_models;
 mod sentence;

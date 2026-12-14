@@ -90,13 +90,16 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &skills, &off, &memories).unwrap();
         // The model's template writes the tools in the system prompt too:
-        // the settings', memory's and plugins' tools count in its budget.
+        // the settings', memory's, plugins' and quieting tools count in its
+        // budget.
         let memory = crate::memory_tool::spec();
         let plugins = crate::plugins_tool::spec();
         let listing = crate::plugins_tool::list_spec();
+        let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()
             .chain([&memory, &plugins, &listing])
+            .chain(&quiet)
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
         let tokens = estimated_tokens(&prompt) + tools;
@@ -185,6 +188,18 @@ fn tells_the_model_to_keep_a_lasting_preference() {
             "When the user states a lasting preference (how they want to be called, how \
              long the answers should be), call memory.remember to keep it; never a one-off \
              request."
+        ),
+        "{prompt}"
+    );
+}
+
+#[test]
+fn tells_the_model_to_answer_a_presence_question_in_one_short_sentence() {
+    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
+    assert!(
+        prompt.contains(
+            "Asked if you are there (\"tu es là ?\"), answer only \"Oui, je suis là.\" in \
+             their language."
         ),
         "{prompt}"
     );

@@ -15,6 +15,7 @@ use super::ports::PathResolver;
 use super::rules::Rules;
 use crate::memory_tool;
 use crate::plugins_tool;
+use crate::quiet_tool;
 use crate::settings_tool;
 
 mod folders;
@@ -297,9 +298,12 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
 }
 
 /// Whether the arguments of a core step can be read: `memory.remember`,
-/// and `plugins.enable` check their own; any other call passes.
+/// `plugins.enable`, `listen.pause` and `turn.stop` check their own; any
+/// other call passes.
 fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
-    memory_tool::check(call).and_then(|()| plugins_tool::check(call))
+    memory_tool::check(call)
+        .and_then(|()| plugins_tool::check(call))
+        .and_then(|()| quiet_tool::check(call))
 }
 
 #[cfg(test)]

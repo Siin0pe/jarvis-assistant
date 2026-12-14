@@ -79,6 +79,8 @@ pub(crate) fn system_prompt(
          answers should be), call memory.remember to keep it; never a one-off request.\n\
          A path may be a usual folder's name, alone or first: \"bureau\", \"documents\", \
          \"téléchargements\" (\"documents/notes.txt\"); never guess the user's folder.\n\
+         Asked if you are there (\"tu es là ?\"), answer only \"Oui, je suis là.\" in \
+         their language.\n\
          {EXAMPLES}\
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
