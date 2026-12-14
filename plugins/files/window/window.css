@@ -1,0 +1,44 @@
+/* The files' window: its layout alone. Its look (text, buttons, list) is the
+   HUD's sheet, sent with the HUD's tokens (`hello`). */
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+/* The list scrolls in its own area; the folders stay in view below it. */
+main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.folders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  flex: none;
+}
+
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.what,
+.where {
+  overflow-wrap: anywhere;
+}

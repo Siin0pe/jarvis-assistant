@@ -11,6 +11,7 @@
   import { texts } from "../texts";
   import FunctionIcon from "../ui/FunctionIcon.svelte";
   import PluginFrame from "./PluginFrame.svelte";
+  import type { Place } from "./host";
   import { KEY_STEP, type Point, type Size } from "./place";
 
   let {
@@ -27,6 +28,7 @@
     onmoved,
     onclose,
     onfront,
+    onopen,
   }: {
     plugin: PluginInfo;
     /** Its top left corner in the full screen. */
@@ -48,6 +50,8 @@
     onmoved: () => void;
     onclose: () => void;
     onfront: () => void;
+    /** Its page asks for a place of the HUD. */
+    onopen: (place: Place) => void;
   } = $props();
 
   const titleId = $props.id();
@@ -122,7 +126,7 @@
     </button>
   </header>
   <div class="page">
-    <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} />
+    <PluginFrame {plugin} {send} {listen} {lang} {appearance} {page} {onopen} />
   </div>
 </div>
 

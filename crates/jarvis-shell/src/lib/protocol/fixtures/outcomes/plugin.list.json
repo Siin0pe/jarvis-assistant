@@ -178,10 +178,32 @@
               "paths": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
+            },
+            {
+              "name": "files.recent",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "changesNothing": false,
+              "summary": null,
+              "label": {
+                "en": "files.recent",
+                "fr": "Lister les derniers changements de fichiers"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
             }
           ]
         },
-        "front": null,
+        "front": {
+          "widgets": [],
+          "popups": [],
+          "window": {
+            "page": "window/index.html"
+          }
+        },
         "interface": null,
         "settings": []
       },
@@ -393,6 +415,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.list",
@@ -408,6 +431,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.add",
@@ -423,6 +447,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.update",
@@ -438,6 +463,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.remove",

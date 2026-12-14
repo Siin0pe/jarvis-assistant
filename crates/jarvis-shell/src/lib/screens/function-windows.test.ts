@@ -4,7 +4,8 @@
 // turned on or off, a page in « Fonctions » for a function without a
 // window, a window opened from its
 // icon and closed by its cross or Escape with the focus back on the icon,
-// moved with the mouse or the arrows, and opened again where it was left.
+// moved with the mouse or the arrows, opened again where it was left, and
+// a page's button that opens « Confidentialité ».
 import { flushSync } from "svelte";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -52,8 +53,8 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
-/** The full screen on a core that lists Rust's built-in plugins, the bar on `side`. */
-async function mount(side: FunctionBar = "left", storage: Storage = memory()) {
+/** The full screen on a core that lists Rust's built-in plugins, the bar on `side`, the pages served at `page`. */
+async function mount(side: FunctionBar = "left", storage: Storage = memory(), page: () => string | null = () => null) {
   const store = new HudStore(systemClock);
   store.state.settings = settings({ functionBar: side });
   const send = vi.fn<Send>(async (command) =>
@@ -62,7 +63,7 @@ async function mount(side: FunctionBar = "left", storage: Storage = memory()) {
       : { status: "rejected", error: { code: "unavailable", command: command.type } },
   );
   const nav = new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false });
-  const root = render(Fullscreen, { nav, store, send, page: () => null, places: new WindowPlaces(storage) });
+  const root = render(Fullscreen, { nav, store, send, page, places: new WindowPlaces(storage) });
   await settle();
   return { root, storage, store, nav };
 }
@@ -117,6 +118,20 @@ describe("the bar of functions", () => {
 });
 
 describe("a function's window", () => {
+  it("opens « Confidentialité » on its folders when its page asks after a click in it", async () => {
+    const { root, nav } = await mount("left", memory(), () => "http://jarvis-plugin.localhost/jarvis.reminders/index.html");
+    icon(root).click();
+    flushSync();
+    const frame = find<HTMLIFrameElement>(windowOf(root)!, "iframe");
+    const page = { postMessage: vi.fn() } as unknown as Window;
+    Object.defineProperty(frame, "contentWindow", { value: page });
+    frame.tabIndex = 0;
+    frame.focus();
+    window.dispatchEvent(new MessageEvent("message", { source: page, origin: "null", data: { type: "open", place: "privacy" } }));
+    flushSync();
+    expect(nav.screen).toEqual({ name: "settings", section: "privacy", folders: true });
+  });
+
   it("opens from its icon, named by its function, and closes from its cross with the focus back on the icon", async () => {
     const { root } = await mount();
     icon(root).click();

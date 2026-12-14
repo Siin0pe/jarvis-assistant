@@ -7,18 +7,85 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
+use std::path::PathBuf;
+use std::sync::Arc;
+
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::change::{Rename, delete, move_to, rename, write};
 use crate::error::FilesError;
+use crate::journal::{Action, Change, Journal, recent_text};
 use crate::look::{list, read, search};
 
-/// The files plugin's server.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FilesServer;
+/// The journal as the server holds it: the reason it could not be read
+/// instead, when its file is not one this build can use. Then nothing is
+/// written over that file, and `files.recent` says why.
+type Kept = Result<Journal, String>;
+
+/// The files plugin's server, and its journal of the changes it made.
+#[derive(Debug, Clone)]
+pub struct FilesServer {
+    folder: PathBuf,
+    journal: Arc<Mutex<Kept>>,
+}
+
+impl FilesServer {
+    /// The server whose journal is in `folder`, the plugin's own data
+    /// folder. A journal that cannot be read leaves every other tool
+    /// working. Blocking: it reads the journal.
+    #[must_use]
+    pub fn open(folder: impl Into<PathBuf>) -> Self {
+        let folder = folder.into();
+        let journal = Journal::load(&folder).map_err(|error| error.to_string());
+        Self {
+            folder,
+            journal: Arc::new(Mutex::new(journal)),
+        }
+    }
+
+    /// `files.recent`'s answer.
+    async fn recent(&self) -> Result<String, FilesError> {
+        match &*self.journal.lock().await {
+            Ok(journal) => Ok(recent_text(journal)),
+            Err(reason) => Err(FilesError::Unreadable {
+                path: self.folder.join(crate::journal::FILE_NAME),
+                reason: reason.clone(),
+            }),
+        }
+    }
+
+    /// Adds `changes` to the journal and saves it; the journal in memory
+    /// changes once it is saved. The save runs in a task of its own that
+    /// holds the journal's lock, so a call cancelled meanwhile never lets
+    /// two saves land out of order.
+    async fn record(&self, changes: Vec<Change>) -> Result<(), FilesError> {
+        let mut guard = Arc::clone(&self.journal).lock_owned().await;
+        let folder = self.folder.clone();
+        let at = folder.clone();
+        let task = tokio::spawn(async move {
+            let Ok(journal) = &*guard else {
+                return Ok(());
+            };
+            let mut next = journal.clone();
+            next.add(changes);
+            let saved = tokio::task::spawn_blocking(move || next.save(&folder).map(|()| next))
+                .await
+                .map_err(|error| FilesError::io(&at)(std::io::Error::other(error)))??;
+            *guard = Ok(saved);
+            Ok(())
+        });
+        task.await
+            .map_err(|error| FilesError::io(&self.folder)(std::io::Error::other(error)))?
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,6 +140,8 @@ enum FilesTool {
     Move,
     #[serde(rename = "files.delete")]
     Delete,
+    #[serde(rename = "files.recent")]
+    Recent,
 }
 
 /// One tool, every argument of which is required.
@@ -155,18 +224,48 @@ fn tools() -> Vec<Tool> {
                      Example: \"supprime brouillon.txt du bureau\" → {\"path\":\"bureau/brouillon.txt\"}.",
                     json!({ "path": path() }),
                 ),
+                FilesTool::Recent => (
+                    "List the last changes this function made to the user's files (written, \
+                     renamed, moved, deleted), newest first, each with its paths and its time in \
+                     seconds since 1970 UTC; it keeps the last 50. \
+                     Example: \"qu'as-tu changé dans mes fichiers ?\" → {}.",
+                    json!({}),
+                ),
             };
             tool(each.name(), description, &properties)
         })
         .collect()
 }
 
-/// Parses the arguments of `name` and does it. Blocking.
+/// What a call did: its text, or why not, and the changes it made.
+type Done = (Result<String, FilesError>, Vec<Change>);
+
+/// The changes a done rename made, one per file.
+fn renamed(folder: &str, renames: &[Rename]) -> Vec<Change> {
+    let folder = std::path::Path::new(folder);
+    renames
+        .iter()
+        .map(|each| {
+            let path = folder.join(&each.from).to_string_lossy().into_owned();
+            let to = folder.join(&each.to).to_string_lossy().into_owned();
+            Change::now(Action::Rename, path, Some(to))
+        })
+        .collect()
+}
+
+/// The changes of a call, once it is done; none when it failed.
+fn changed(done: Result<String, FilesError>, changes: impl FnOnce() -> Vec<Change>) -> Done {
+    let changes = if done.is_ok() { changes() } else { Vec::new() };
+    (done, changes)
+}
+
+/// Parses the arguments of `name` and does it, `files.recent` aside.
+/// Blocking.
 fn run(
     name: &str,
     arguments: Map<String, Value>,
     cancel: &CancellationToken,
-) -> Result<Result<String, FilesError>, ErrorData> {
+) -> Result<Done, ErrorData> {
     // Nothing is started for a call nobody waits for any more.
     if cancel.is_cancelled() {
         return Err(ErrorData::internal_error("cancelled", None));
@@ -178,25 +277,47 @@ fn run(
         ));
     };
     Ok(match tool {
-        FilesTool::List => list(&parse_json_object::<PathArgs>(arguments)?.path),
+        FilesTool::List => (
+            list(&parse_json_object::<PathArgs>(arguments)?.path),
+            Vec::new(),
+        ),
         FilesTool::Search => {
             let args: SearchArgs = parse_json_object(arguments)?;
-            search(&args.path, &args.query, cancel)
+            (search(&args.path, &args.query, cancel), Vec::new())
         }
-        FilesTool::Read => read(&parse_json_object::<PathArgs>(arguments)?.path),
+        FilesTool::Read => (
+            read(&parse_json_object::<PathArgs>(arguments)?.path),
+            Vec::new(),
+        ),
         FilesTool::Write => {
             let args: WriteArgs = parse_json_object(arguments)?;
-            write(&args.path, &args.content)
+            changed(write(&args.path, &args.content), || {
+                vec![Change::now(Action::Write, args.path, None)]
+            })
         }
         FilesTool::Rename => {
             let args: RenameArgs = parse_json_object(arguments)?;
-            rename(&args.folder, &args.renames)
+            changed(rename(&args.folder, &args.renames), || {
+                renamed(&args.folder, &args.renames)
+            })
         }
         FilesTool::Move => {
             let args: MoveArgs = parse_json_object(arguments)?;
-            move_to(&args.from, &args.to)
+            changed(move_to(&args.from, &args.to), || {
+                vec![Change::now(Action::Move, args.from, Some(args.to))]
+            })
         }
-        FilesTool::Delete => delete(&parse_json_object::<PathArgs>(arguments)?.path),
+        FilesTool::Delete => {
+            let path = parse_json_object::<PathArgs>(arguments)?.path;
+            changed(delete(&path), || {
+                vec![Change::now(Action::Delete, path, None)]
+            })
+        }
+        // Answered by the server from its journal, before a blocking thread.
+        FilesTool::Recent => {
+            parse_json_object::<NoArgs>(arguments)?;
+            (Ok(String::new()), Vec::new())
+        }
     })
 }
 
@@ -220,20 +341,74 @@ impl ServerHandler for FilesServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.unwrap_or_default();
         let name = request.name;
+        if FilesTool::from_name(&name) == Some(FilesTool::Recent) {
+            parse_json_object::<NoArgs>(arguments)?;
+            return Ok(answer(self.recent().await));
+        }
         let cancel = context.ct.clone();
-        let done = tokio::task::spawn_blocking(move || run(&name, arguments, &cancel))
+        let (done, changes) = tokio::task::spawn_blocking(move || run(&name, arguments, &cancel))
             .await
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))??;
-        Ok(match done {
-            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
-            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
-        })
+        // The change is done: a journal not written says so after it, and
+        // never turns the change into a failure.
+        let done = match (done, changes.is_empty()) {
+            (Ok(text), false) => match self.record(changes).await {
+                Ok(()) => Ok(text),
+                Err(error) => Ok(format!(
+                    "{text}\nThis change is not in the journal: {error}"
+                )),
+            },
+            (done, _) => done,
+        };
+        Ok(answer(done))
+    }
+}
+
+/// A call's text or why not, as the client reads it.
+fn answer(done: Result<String, FilesError>) -> CallToolResponse {
+    match done {
+        Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
+        Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_that_failed_is_not_journaled() {
+        let (done, changes) = changed(Err(FilesError::Empty("the path")), || {
+            vec![Change::now(Action::Delete, "/a.txt", None)]
+        });
+        assert!(done.is_err());
+        assert_eq!(changes, Vec::new());
+    }
+
+    #[tokio::test]
+    async fn a_change_is_journaled_and_an_unreadable_journal_is_never_written_over() {
+        let folder = tempfile::tempdir().unwrap();
+        let server = FilesServer::open(folder.path());
+        server
+            .record(vec![Change::now(Action::Write, "/home/u/a.txt", None)])
+            .await
+            .unwrap();
+        let recent = server.recent().await.unwrap();
+        assert!(recent.contains("/home/u/a.txt"), "{recent}");
+
+        let file = folder.path().join(crate::journal::FILE_NAME);
+        std::fs::write(&file, "not a journal").unwrap();
+        let server = FilesServer::open(folder.path());
+        assert!(matches!(
+            server.recent().await,
+            Err(FilesError::Unreadable { .. })
+        ));
+        server
+            .record(vec![Change::now(Action::Write, "/home/u/b.txt", None)])
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "not a journal");
+    }
 
     /// A small model copies an example better than it follows a rule: every
     /// tool shows one call, and every path names the usual folders.

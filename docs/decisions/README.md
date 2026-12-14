@@ -112,6 +112,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0105](ADR-0105-connection-proposed-by-the-model.md) | The model proposes a connection with `connections.add { url }`, an MCP server online only; the user adds it with a click on a card asked whatever the tool's permission, with no « toujours », then it connects | Proposed |
 | [0107](ADR-0107-tool-that-changes-nothing.md) | A manifest tool may say `changesNothing`: « Fonctions » shows it as « Lit seulement », the gate never reads it; refused beside `readOnly` or `confirm`; `files.search` says it and stays announced | Proposed |
 | [0109](ADR-0109-permissions-shown-where-they-act.md) | No settings page « Autorisations »: a rule on one value shows under its tool in « Fonctions », with « Retirer »; the forbidden, protected and data folders show in « Confidentialité »; same `permission.settings` and `permission.update` | Proposed |
+| [0110](ADR-0110-files-window-journal-and-open.md) | `jarvis.files` keeps a journal of its last 50 changes (paths and kind, never a content, on this computer), read by `files.recent`; its window lists it, and a page may ask the HUD to open « Confidentialité » on the user's click (`open`) | Proposed |
 
 ## Template
 

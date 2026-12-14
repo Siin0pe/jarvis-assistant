@@ -2,7 +2,8 @@
   // `?demo=function_window` (and `function_window_light`, `_top`,
   // `_right`): the full screen with its bar of functions on that side and
   // the reminders' window opened beside its icon; `?demo=mail_templates_window`
-  // (and `_light`) the mail templates' window. The page is served by
+  // (and `_light`) the mail templates' window; `?demo=files_window` (and
+  // `_light`) the files' window on a journal of the last changes. The page is served by
   // `npm run dev` as the shell serves it (`plugin-windows.dev.ts`), against
   // a core played here, on lists kept in memory: the page's reads come
   // back as the core's answer, and each change is a turn whose events reach
@@ -25,7 +26,10 @@
   import { ReplayClock, ReplaySource } from "./replay";
 
   const demo = new URLSearchParams(location.search).get("demo") ?? "";
-  const shown = (demo.startsWith("mail_templates") ? "jarvis.mail_templates" : "jarvis.reminders") as PluginId;
+  /** The function whose window this demo opens. */
+  const shown = (
+    demo.startsWith("mail_templates") ? "jarvis.mail_templates" : demo.startsWith("files_window") ? "jarvis.files" : "jarvis.reminders"
+  ) as PluginId;
   const light = demo.endsWith("_light");
   const side: FunctionBar = demo.endsWith("_top") ? "top" : demo.endsWith("_right") ? "right" : "left";
   // The page reads the tokens of the document's root, as in the app.
@@ -95,8 +99,20 @@
     if (tool === "reminders.done") list.delete(id);
     if (tool === "reminders.update" && list.has(id)) list.get(id)![2] = String(args.at).replace("T", " ");
     if (tool === "reminders.create") list.set(`r${list.size + 10}`, [String(args.text), "once", String(args.at).replace("T", " ")]);
+    if (tool === "files.recent") return JSON.stringify({ changes });
     return tool === "reminders.list" ? listed() : "Done.";
   }
+
+  /** The files' journal, newest first, as `files.recent` writes it. */
+  const changes = [
+    { at: 1_797_256_800, action: "rename", path: "/home/léa/Images/photo1.jpg", to: "/home/léa/Images/plage.jpg" },
+    { at: 1_797_253_200, action: "move", path: "/home/léa/Téléchargements/facture.pdf", to: "/home/léa/Documents/facture.pdf" },
+    { at: 1_797_249_600, action: "write", path: "/home/léa/Documents/courses.txt" },
+    { at: 1_797_170_400, action: "delete", path: "/home/léa/Bureau/brouillon.txt" },
+  ];
+
+  /** The tools whose answer comes back at once, as a read the gate lets run unseen. */
+  const READS = new Set(["reminders.list", "mail_templates.list", "files.recent"]);
 
   function emit(turnId: string, event: unknown): void {
     const envelope = { seq: ++seq, tsMs: seq, turnId, event } as unknown as EventEnvelope;
@@ -108,7 +124,7 @@
     const turnId = `w${++turns}`;
     const args = command.arguments as Record<string, unknown>;
     const text = answer(command.tool, args);
-    if (command.tool.endsWith(".list")) {
+    if (READS.has(command.tool)) {
       const result = { callId: `${turnId}.1`, content: [{ type: "text", text }], outcome: "done", undo: null };
       return { status: "tool_answered", result } as Awaited<ReturnType<Send>>;
     }

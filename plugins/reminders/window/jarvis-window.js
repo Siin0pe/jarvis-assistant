@@ -1,8 +1,8 @@
 // The page's side of a function window's contract with Jarvis (ADR-0093):
 // call one of its plugin's tools and get one result, cancel a call, hear
-// Jarvis's language and take its look, and hear when the plugin's data may
-// have changed. The HUD is the parent window, the only one the page speaks
-// to.
+// Jarvis's language and take its look, hear when the plugin's data may
+// have changed, and open a place of the HUD on the user's click. The HUD is
+// the parent window, the only one the page speaks to.
 
 /**
  * @typedef {"done" | "failed" | "refused" | "cancelled"} CallOutcome
@@ -15,6 +15,7 @@
  * @typedef {{
  *   call: (tool: string, args: Record<string, unknown>, label: string) => { id: number, done: Promise<CallResult> },
  *   cancel: (id: number) => void,
+ *   open: (place: "privacy") => void,
  * }} Jarvis
  */
 
@@ -59,6 +60,11 @@ export function connect(port, doc, { onhello, onchanged }) {
     },
     cancel(id) {
       port.post({ type: "cancel", id });
+    },
+    // The HUD opens it only while the page's frame has the focus: call it
+    // from a click.
+    open(place) {
+      port.post({ type: "open", place });
     },
   };
 }

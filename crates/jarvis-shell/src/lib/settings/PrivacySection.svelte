@@ -4,7 +4,8 @@
   // and the folders Jarvis may not touch, read from `permission.settings`.
   // Every change sends the settings whole with `permission.update`, on the
   // core's revision, and the core decides: a refusal leaves the page as the
-  // core has it.
+  // core has it. Opened for the folders (`folders`, a function's window
+  // asking for them), it scrolls to them once they are drawn.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -15,7 +16,16 @@
   import PermissionFolders from "./PermissionFolders.svelte";
   import { accepted, refusalText, withForbidden, withoutForbidden } from "./permissions";
 
-  let { send, nav }: { send: Send; nav: Navigator } = $props();
+  let {
+    send,
+    nav,
+    folders = false,
+  }: {
+    send: Send;
+    nav: Navigator;
+    /** Opened for the folders Jarvis may reach: the page scrolls to them. */
+    folders?: boolean;
+  } = $props();
 
   const id = $props.id();
 
@@ -38,6 +48,15 @@
     | { kind: "ready"; settings: PermissionSettings; dataFolder: string };
 
   let loaded = $state<Loaded>({ kind: "loading" });
+  let access: HTMLElement | undefined = $state();
+  /** The page scrolled to the folders once: the user's own scroll is theirs. */
+  let scrolled = false;
+
+  $effect(() => {
+    if (!folders || scrolled || loaded.kind !== "ready" || access === undefined) return;
+    scrolled = true;
+    access.scrollIntoView({ block: "start" });
+  });
   /** A change is on its way to the core: the controls wait for its answer. */
   let busy = $state(false);
   /** The last change's outcome, read by a screen reader. */
@@ -144,7 +163,7 @@
     {/if}
   </section>
 
-  <div class="access" aria-busy={loaded.kind === "loading" || busy}>
+  <div class="access" bind:this={access} aria-busy={loaded.kind === "loading" || busy}>
     {#if loaded.kind === "loading"}
       <p class="note" role="status">{texts.permissions.loading}</p>
     {:else if loaded.kind === "failed"}
