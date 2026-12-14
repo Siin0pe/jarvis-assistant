@@ -51,6 +51,8 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
       },
+      processor: null,
+      memoryTotalMib: null,
       driverMinimum: 580,
       driverTooOld: false,
       proposedProfile: "16gb",
@@ -161,6 +163,8 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
     },
+    processor: { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32 },
+    memoryTotalMib: 65_154,
     driverMinimum: 580,
     driverTooOld: false,
     proposedProfile: "16gb",
@@ -193,25 +197,38 @@ describe("the journey's frame", () => {
     expect(root.querySelector(".lead")).toBeNull();
   });
 
-  it("shows the card, its video memory and its driver", () => {
+  it("shows the card, the processor and the memory, each with its figures", () => {
     const root = render(Journey, { journey: machineStep(machine()) });
 
-    const facts = [...root.querySelectorAll(".fact")].map((fact) => [
-      fact.querySelector("dt")?.textContent,
-      fact.querySelector("dd")?.textContent,
+    const parts = [...root.querySelectorAll(".part")].map((part) => [
+      part.querySelector(".label")?.textContent,
+      part.querySelector(".name")?.textContent ?? null,
+      part.querySelector(".detail")?.textContent ?? null,
+      [...part.querySelectorAll(".figure")].map((figure) => figure.textContent),
     ]);
-    expect(facts).toEqual([
-      ["Carte graphique", "NVIDIA GeForce RTX 5080"],
-      ["Mémoire vidéo", "16 Go"],
-      ["Pilote", "580.65.06"],
+    expect(parts).toEqual([
+      ["Carte graphique", "NVIDIA GeForce RTX 5080", "Pilote 580.65.06", ["16 Go de mémoire vidéo"]],
+      ["Processeur", "AMD Ryzen 9 9950X", null, ["16 cœurs", "32 fils"]],
+      ["Mémoire vive", null, null, ["64 Go"]],
     ]);
     expect(root.querySelectorAll(".advice")).toHaveLength(0);
+  });
+
+  it("draws nothing of a processor or a memory the system did not give", () => {
+    const root = render(Journey, { journey: machineStep(machine({ processor: null, memoryTotalMib: null })) });
+
+    expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
+      "Carte graphique",
+    ]);
   });
 
   it("sends the choice to the next step without an NVIDIA card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
-    expect(root.querySelectorAll(".fact")).toHaveLength(0);
+    expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
+      "Processeur",
+      "Mémoire vive",
+    ]);
     expect(find(root, ".advice").textContent).toBe(
       "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
     );
@@ -221,7 +238,9 @@ describe("the journey's frame", () => {
     const card = { name: "NVIDIA GeForce RTX 5080", vramTotalMib: null, vramFreeMib: null, driverVersion: null };
     const root = render(Journey, { journey: machineStep(machine({ card })) });
 
-    expect(find(root, ".fact:nth-child(2) dd").textContent).toBe("Non communiqué");
+    expect(find(root, ".part.card .name").textContent).toBe("NVIDIA GeForce RTX 5080");
+    expect(root.querySelector(".part.card .figure")).toBeNull();
+    expect(root.querySelector(".part.card .detail")).toBeNull();
     expect(find(root, ".advice").textContent).toBe(
       "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
     );

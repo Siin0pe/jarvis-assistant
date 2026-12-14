@@ -76,9 +76,11 @@ export default [
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
     // The steps that carry their own content.
     const tickets =
-      step === "welcome" || step === "machine"
+      step === "welcome"
         ? ["JAR-263", "JAR-264"]
-        : step === "model"
+        : step === "machine"
+          ? ["JAR-263", "JAR-264", "JAR-434"]
+          : step === "model"
           ? ["JAR-263", "JAR-265"]
           : step === "voice"
             ? ["JAR-263", "JAR-266"]
@@ -109,7 +111,8 @@ export default [
     ];
   }),
   // The machine step's three cases, each from the core's state:
-  // no NVIDIA card, a memory under the smallest model, an old driver.
+  // no NVIDIA card (a processor that gives no core count), a memory under
+  // the smallest model, an old driver.
   ...[
     ["none", "sans carte NVIDIA"],
     ["small", "mémoire sous le plus petit modèle"],
@@ -121,7 +124,7 @@ export default [
       demo: "journey",
       query: { step: "machine", machine },
       t: 1600,
-      tickets: ["JAR-264"],
+      tickets: ["JAR-264", "JAR-434"],
     },
     {
       name: `journey-light-machine-${machine}`,
@@ -129,7 +132,7 @@ export default [
       demo: "journey",
       query: { step: "machine", machine, theme: "light" },
       t: 1600,
-      tickets: ["JAR-264"],
+      tickets: ["JAR-264", "JAR-434"],
     },
   ]),
   // « Prêt » when the microphone step was passed without one « Jarvis »:

@@ -17,9 +17,9 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, Onboarding, OnboardingHost};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe,
-    GpuSample, ModelProfileId, ModelStrength, NvidiaCard, OnboardingProgress, OnboardingState,
-    OnboardingStep as Step,
+    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
+    GpuProbe, GpuSample, Hardware, ModelProfileId, ModelStrength, NvidiaCard, OnboardingProgress,
+    OnboardingState, OnboardingStep as Step,
 };
 use tokio::sync::broadcast;
 
@@ -40,6 +40,20 @@ impl GpuProbe for FakeGpu {
 
     async fn card(&self) -> Option<NvidiaCard> {
         self.0.clone()
+    }
+}
+
+/// A system that gives nothing of its processor or memory.
+struct NoCpu;
+
+#[async_trait]
+impl CpuProbe for NoCpu {
+    async fn sample(&self) -> Option<f32> {
+        None
+    }
+
+    async fn hardware(&self) -> Hardware {
+        Hardware::default()
     }
 }
 
@@ -179,7 +193,7 @@ async fn the_state_says_which_models_fit_the_card_and_whether_a_profile_was_chos
         vram_free_mib: Some(14_100),
         driver_version: Some("580.65.06".to_owned()),
     };
-    s.journey.detect_machine(&FakeGpu::with(card)).await;
+    s.journey.detect_machine(&FakeGpu::with(card), &NoCpu).await;
 
     let state = run(&s.journey, Command::OnboardingGet).await.unwrap();
     let fits: Vec<_> = state

@@ -5,7 +5,7 @@ use crate::command::CommandOutcome;
 use crate::ids::ModelProfileId;
 use crate::model::{CatalogueModel, ModelStrength};
 use crate::onboarding::{
-    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep,
+    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep, Processor,
 };
 
 /// `onboarding.restart`: the journey opened again at its first step, held in
@@ -41,6 +41,12 @@ pub fn onboarding() -> CommandOutcome {
                     vram_free_mib: Some(14_100),
                     driver_version: Some("580.65.06".to_owned()),
                 }),
+                processor: Some(Processor {
+                    name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
+                    cores: Some(16),
+                    threads: Some(32),
+                }),
+                memory_total_mib: Some(65_536),
                 driver_minimum: MINIMUM_DRIVER_MAJOR,
                 driver_too_old: false,
                 proposed_profile: Some(ModelProfileId::new("16gb")),

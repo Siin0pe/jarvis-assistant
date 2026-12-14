@@ -20,6 +20,12 @@
         "vramFreeMib": 14100,
         "driverVersion": "580.65.06"
       },
+      "processor": {
+        "name": "AMD Ryzen 9 9950X 16-Core Processor",
+        "cores": 16,
+        "threads": 32
+      },
+      "memoryTotalMib": 65536,
       "driverMinimum": 580,
       "driverTooOld": false,
       "proposedProfile": "16gb",

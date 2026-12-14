@@ -41,13 +41,18 @@ export const onboardingTexts = {
   /** The machine step, drawn from `OnboardingState.machine`, never guessed. */
   machine: {
     reading: "Lecture de ta machine…",
-    /** A value the driver did not give: shown, never replaced by a zero. */
-    unknown: "Non communiqué",
-    facts: {
+    parts: {
       card: "Carte graphique",
-      memory: "Mémoire vidéo",
-      driver: "Pilote",
+      processor: "Processeur",
+      memory: "Mémoire vive",
     },
+    units: {
+      videoMemory: "Go de mémoire vidéo",
+      memory: "Go",
+      cores: (count: number) => (count === 1 ? "cœur" : "cœurs"),
+      threads: (count: number) => (count === 1 ? "fil" : "fils"),
+    },
+    driver: (version: string) => `Pilote ${version}`,
     advice: {
       noCard: "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
       memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",

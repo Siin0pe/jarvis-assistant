@@ -29,6 +29,7 @@
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { NvidiaCard } from "../protocol/NvidiaCard";
+  import type { Processor } from "../protocol/Processor";
   import type { ModelProfile } from "../protocol/ModelProfile";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
@@ -66,7 +67,9 @@
 
   /**
    * The machine the demo core reports, by `&machine=`: a healthy
-   * RTX 5080 by default, or one of the three cases the machine step explains.
+   * RTX 5080 beside a Ryzen 9 by default, or one of the three cases the
+   * machine step explains. The laptop without an NVIDIA card gives no core
+   * count, as a system that does not report it.
    */
   function machineFrom(asked: string | null): MachineState {
     const card = (name: string, vramTotalMib: number, driverVersion: string): NvidiaCard => ({
@@ -75,10 +78,13 @@
       vramFreeMib: vramTotalMib - 1_024,
       driverVersion,
     });
+    const ryzen: Processor = { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32 };
     switch (asked) {
       case "none":
         return {
           card: null,
+          processor: { name: "Intel(R) Core(TM) Ultra 7 155U", cores: null, threads: 14 },
+          memoryTotalMib: 16_067,
           driverMinimum: 580,
           driverTooOld: false,
           proposedProfile: "4gb",
@@ -88,6 +94,8 @@
       case "small":
         return {
           card: card("NVIDIA GeForce GTX 1650", 3_583, "580.65.06"),
+          processor: { name: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", cores: 6, threads: 6 },
+          memoryTotalMib: 16_310,
           driverMinimum: 580,
           driverTooOld: false,
           proposedProfile: "4gb",
@@ -97,6 +105,8 @@
       case "old":
         return {
           card: card("NVIDIA GeForce RTX 5080", 16_303, "570.86"),
+          processor: ryzen,
+          memoryTotalMib: 65_154,
           driverMinimum: 580,
           driverTooOld: true,
           proposedProfile: "16gb",
@@ -106,6 +116,8 @@
       default:
         return {
           card: card("NVIDIA GeForce RTX 5080", 16_303, "580.65.06"),
+          processor: ryzen,
+          memoryTotalMib: 65_154,
           driverMinimum: 580,
           driverTooOld: false,
           proposedProfile: "16gb",

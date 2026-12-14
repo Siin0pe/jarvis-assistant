@@ -27,14 +27,15 @@ use jarvis_core::{
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, Engine, GpuProbe, ModelServer, ModelStore,
-    PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    Command, CommandOutcome, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer,
+    ModelStore, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
+use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::plugin_windows::PluginWindows;
 use crate::routing::try_route;
@@ -92,6 +93,8 @@ pub struct Jarvis {
     /// The graphics card's probe, also read once by the journey's machine
     /// step.
     gpu: Arc<dyn GpuProbe>,
+    /// The processor's probe, also read once by the journey's machine step.
+    cpu: Arc<dyn CpuProbe>,
     /// What links the journey to the profiles and the installer.
     journey_host: Arc<JourneyHost>,
     /// The recognition model chosen, which the installer follows.
@@ -269,7 +272,8 @@ impl Jarvis {
             version,
         );
         let gpu: Arc<dyn GpuProbe> = gpu::system();
-        let telemetry = telemetry::of(&bus, &orchestrator, &voice, Arc::clone(&gpu));
+        let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
+        let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
         let journey = journey::Journey::assemble(
             &bus,
@@ -307,6 +311,7 @@ impl Jarvis {
             models: journey.installer,
             onboarding: journey.onboarding,
             gpu,
+            cpu,
             journey_host: journey.host,
             recognition,
             plugins,
@@ -420,9 +425,11 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
-        // The card, once: the journey's machine step and the tier it
-        // proposes.
-        self.onboarding.detect_machine(self.gpu.as_ref()).await;
+        // The card, the processor and the memory, once: the journey's
+        // machine step and the tier it proposes.
+        self.onboarding
+            .detect_machine(self.gpu.as_ref(), self.cpu.as_ref())
+            .await;
         // The card read: the largest model file the user may bring.
         self.profiles.limit_brought_model(
             self.onboarding

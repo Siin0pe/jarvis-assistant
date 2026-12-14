@@ -53,6 +53,8 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
       },
+      processor: null,
+      memoryTotalMib: null,
       driverMinimum: 580,
       driverTooOld: false,
       proposedProfile: "16gb",

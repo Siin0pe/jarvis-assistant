@@ -5,8 +5,8 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, MINIMUM_DRIVER_MAJOR, MachineState, ModelProfileId, NvidiaCard,
-    OnboardingProgress, OnboardingStep,
+    CatalogueModel, CatalogueTier, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, ModelProfileId,
+    NvidiaCard, OnboardingProgress, OnboardingStep,
 };
 
 /// What the core knows of the machine when it judges a step.
@@ -171,11 +171,18 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
 }
 
 /// What the core found of the machine: the card, whether its
-/// driver is old enough to run the CUDA build, and the catalogue's proposal.
+/// driver is old enough to run the CUDA build, the catalogue's proposal,
+/// and the processor and memory as the system gave them.
 #[must_use]
-pub fn machine(card: Option<NvidiaCard>, tiers: &[CatalogueTier]) -> MachineState {
+pub fn machine(
+    card: Option<NvidiaCard>,
+    hardware: Hardware,
+    tiers: &[CatalogueTier],
+) -> MachineState {
     let vram_mib = card.as_ref().and_then(|card| card.vram_total_mib);
     MachineState {
+        processor: hardware.processor,
+        memory_total_mib: hardware.memory_total_mib,
         driver_minimum: MINIMUM_DRIVER_MAJOR,
         driver_too_old: card
             .as_ref()

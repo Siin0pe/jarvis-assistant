@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Lang, ListenState, NvidiaCard,
-    TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Hardware, Lang, ListenState,
+    NvidiaCard, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -103,6 +103,10 @@ impl CpuProbe for CountingCpu {
     async fn sample(&self) -> Option<f32> {
         Some(f32::from(10 + self.0.fetch_add(1, Ordering::Relaxed)))
     }
+
+    async fn hardware(&self) -> Hardware {
+        Hardware::default()
+    }
 }
 
 /// A system that gives no load.
@@ -112,5 +116,9 @@ pub(crate) struct NoCpu;
 impl CpuProbe for NoCpu {
     async fn sample(&self) -> Option<f32> {
         None
+    }
+
+    async fn hardware(&self) -> Hardware {
+        Hardware::default()
     }
 }
