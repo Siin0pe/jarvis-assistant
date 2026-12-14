@@ -9,7 +9,7 @@ use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, ORIGIN, REFERER};
 use url::Url;
 
-use crate::client::{content_type, decode, one_line, read_limited};
+use crate::body::{content_type, decode, one_line, read_limited};
 use crate::config::{self, MAX_RESULTS};
 use crate::{Error, SearchHit};
 

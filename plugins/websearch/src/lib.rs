@@ -29,12 +29,15 @@
 //! [ADR-0030]: ../../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md
 
 #![forbid(unsafe_code)]
+mod body;
 mod client;
 mod config;
 mod duckduckgo;
 mod error;
 mod guard;
+mod pace;
 mod page;
+mod report;
 mod search;
 mod tools;
 mod wikipedia;
@@ -43,5 +46,5 @@ pub use client::WebSearch;
 pub use config::{Config, MAX_PAGE_BYTES, MAX_QUERY_CHARS, MAX_TEXT_BYTES, browser_search_url};
 pub use error::{Error, SearchFailure};
 pub use page::Page;
-pub use search::{SearchEngine, SearchHit, SearchReport};
+pub use report::{SearchEngine, SearchHit, SearchReport};
 pub use tools::{READ_TOOL, SEARCH_TOOL, WebSearchServer};

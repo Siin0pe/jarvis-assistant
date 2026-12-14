@@ -3,92 +3,11 @@
 
 use std::time::Duration;
 
-use parking_lot::Mutex;
 use tokio::time::Instant;
 
 use crate::config::MAX_QUERY_CHARS;
-use crate::{Error, SearchFailure, WebSearch, duckduckgo, wikipedia};
-
-/// One page an engine found.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchHit {
-    /// Its title, as the engine shows it.
-    pub title: String,
-    /// Its address, the redirect decoded.
-    pub url: String,
-    /// The snippet under it, when the engine gives one.
-    pub snippet: String,
-}
-
-/// The engine that gave a search's results.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SearchEngine {
-    /// `DuckDuckGo`'s HTML endpoint, the first one asked.
-    DuckDuckGo,
-    /// Wikipedia's search, asked when `DuckDuckGo` gives nothing.
-    Wikipedia,
-}
-
-impl SearchEngine {
-    /// The engine's name, as the model reads it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::DuckDuckGo => "DuckDuckGo",
-            Self::Wikipedia => "Wikipedia",
-        }
-    }
-}
-
-/// What a search found: the first page of results of one engine.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchReport {
-    /// The engine that answered.
-    pub engine: SearchEngine,
-    /// The results, in the engine's order, one address once.
-    pub hits: Vec<SearchHit>,
-    /// Why `DuckDuckGo` gave nothing, when the fallback answered.
-    pub refused: Option<SearchFailure>,
-}
-
-impl SearchReport {
-    /// Whether the engine found nothing.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.hits.is_empty()
-    }
-}
-
-/// The least time between two requests to the first engine, shared by every
-/// search of the plugin: each request takes the next free slot.
-#[derive(Debug)]
-pub(crate) struct Pace {
-    interval: Duration,
-    /// The first instant the next request may leave; `None` before the first.
-    next: Mutex<Option<Instant>>,
-}
-
-impl Pace {
-    pub(crate) fn new(interval: Duration) -> Self {
-        Self {
-            interval,
-            next: Mutex::new(None),
-        }
-    }
-
-    /// The instant a request may leave, taken when it is no later than
-    /// `limit`; `None`, and nothing taken, when the next free slot is later.
-    fn take_before(&self, limit: Instant) -> Option<Instant> {
-        let now = Instant::now();
-        let mut next = self.next.lock();
-        let slot = next.map_or(now, |free| free.max(now));
-        if slot > limit {
-            return None;
-        }
-        *next = Some(slot + self.interval);
-        Some(slot)
-    }
-}
+use crate::report::{SearchEngine, SearchHit, SearchReport};
+use crate::{Error, WebSearch, duckduckgo, wikipedia};
 
 impl WebSearch {
     /// Searches `query`: `DuckDuckGo`'s HTML endpoint, tried a second time

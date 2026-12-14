@@ -8,7 +8,7 @@ use reqwest::header::{ACCEPT, USER_AGENT};
 use serde::Deserialize;
 use url::Url;
 
-use crate::client::{one_line, read_limited};
+use crate::body::{one_line, read_limited};
 use crate::config::{FALLBACK_USER_AGENT, MAX_RESULTS};
 use crate::{Error, SearchHit};
 

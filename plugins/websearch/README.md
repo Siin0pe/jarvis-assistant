@@ -83,12 +83,15 @@ The refusal reads « the address is on this machine or a private network ».
 | File | Holds |
 |---|---|
 | `src/config.rs` | The endpoints, the `User-Agent` of each and every limit |
-| `src/search.rs` | A whole search: the pace, the second try, the fallback and the time budget |
+| `src/search.rs` | A whole search: the second try, the fallback and the time budget |
+| `src/report.rs` | What a search found: the engine that answered and its results |
+| `src/pace.rs` | The pace of `DuckDuckGo`: the least time between two of its requests |
 | `src/duckduckgo.rs` | The request to `DuckDuckGo`'s HTML page, the block detection and the parsing of results |
 | `src/wikipedia.rs` | The fallback: Wikipedia's search API and its results |
 | `src/page.rs` | The page read, its media type and its cleaning |
 | `src/guard.rs` | The private-network guard: the resolver and the redirect policy |
-| `src/client.rs` | The HTTP client and its bounded body |
+| `src/client.rs` | The HTTP client |
+| `src/body.rs` | A response's bounded body, its media type and its decoding |
 | `src/error.rs` | What can go wrong, and the few kinds of search failure the model is told about |
 | `src/tools.rs` | The MCP server: the two tools, their schemas and the texts the model reads |
 
