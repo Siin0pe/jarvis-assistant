@@ -17,7 +17,7 @@
 mod lexicon;
 
 use lexicon::{
-    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ONSETS,
+    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS,
     HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, REQUEST_OPENERS,
     SPELLINGS, YOU,
 };
@@ -300,26 +300,32 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
 
 /// Whether `word`, followed by `next`, is a spelling of the name that
 /// counts only where a call stands: glued to an interjection, or one that
-/// sounds like it followed by a comma or by a word that opens a request.
+/// sounds like it followed by a comma, by a word that opens a request, or
+/// said alone, the whole text (« Charvis. »).
 fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
     let glued = GLUED
         .iter()
         .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_name));
-    let request_follows = text[word.end..].trim_start().starts_with(',')
+    let alone = text[..word.start].trim().is_empty()
+        && text[word.end..]
+            .chars()
+            .all(|c| c.is_whitespace() || matches!(c, '.' | '!' | '?' | '…'));
+    let request_follows = (alone && sounds_like_name(&word.key, HEARD_ALONE_ONSETS))
+        || text[word.end..].trim_start().starts_with(',')
         || next.is_some_and(|next| {
             REQUEST_OPENERS.contains(&next.key.as_str())
                 && text[word.end..next.start].trim().is_empty()
         });
-    glued || (sounds_like_name(&word.key) && request_follows)
+    glued || (sounds_like_name(&word.key, HEARD_ONSETS) && request_follows)
 }
 
 /// Whether a folded word sounds like « Jarvis » heard with another first
-/// sound: a sound of [`HEARD_ONSETS`], `a`, an optional `r`, `v` and an
+/// sound: a sound of `onsets` ([`HEARD_ONSETS`] or [`HEARD_ALONE_ONSETS`]), `a`, an optional `r`, `v` and an
 /// ending of [`NAME_ENDINGS`], repeated letters reduced (« Travis »,
 /// « Tavis », « Charvis »).
-fn sounds_like_name(key: &str) -> bool {
+fn sounds_like_name(key: &str, onsets: &[&str]) -> bool {
     let reduced = reduced(key);
-    HEARD_ONSETS.iter().any(|onset| {
+    onsets.iter().any(|onset| {
         reduced
             .strip_prefix(onset)
             .and_then(|rest| rest.strip_prefix('a'))
@@ -416,7 +422,7 @@ fn has_letters(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressing, is_name, sounds_like_name};
+    use super::{Addressing, HEARD_ALONE_ONSETS, HEARD_ONSETS, is_name, sounds_like_name};
 
     #[test]
     fn spellings_of_the_name_are_reduced_before_they_are_compared() {
@@ -439,13 +445,23 @@ mod tests {
             "travis", "tavis", "charvis", "chavis", "garvis", "tchavis", "zarvis", "travi",
             "travisse", "shavis", "chavez", "charvice", "parvis", "pavice", "parvez",
         ] {
-            assert!(sounds_like_name(word), "{word}");
+            assert!(sounds_like_name(word, HEARD_ONSETS), "{word}");
         }
         for word in [
             "davis", "avis", "gervais", "jervis", "travail", "travers", "gravis", "marvin",
             "service", "trav", "jarive", "chaise", "paris", "pave", "pavillon", "privez",
         ] {
-            assert!(!sounds_like_name(word), "{word}");
+            assert!(!sounds_like_name(word, HEARD_ONSETS), "{word}");
+        }
+    }
+
+    #[test]
+    fn only_some_first_sounds_count_for_a_word_said_alone() {
+        for word in ["charvis", "shavis", "tchavis", "chavez", "parvis", "pavice"] {
+            assert!(sounds_like_name(word, HEARD_ALONE_ONSETS), "{word}");
+        }
+        for word in ["travis", "tavis", "drarvis", "garvis", "zarvis"] {
+            assert!(!sounds_like_name(word, HEARD_ALONE_ONSETS), "{word}");
         }
     }
 
