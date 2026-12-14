@@ -240,11 +240,7 @@ async fn turn(
                 deferred: &deferred,
             };
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
-            let quiet = if calls.is_empty() {
-                None
-            } else {
-                run_plan(parts, within, calls, cancel, events, messages, sources).await?
-            };
+            let quiet = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             request.messages.extend(held);
             if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
@@ -322,7 +318,7 @@ async fn answer(
     let mut said = false;
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
-        .map_err(model_failed)?;
+        .map_err(|err| model_failed(&err))?;
     loop {
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
@@ -351,14 +347,14 @@ async fn answer(
                     "the answer ended without finishing".to_owned(),
                 ));
             }
-            Err(err) => return Err(model_failed(err)),
+            Err(err) => return Err(model_failed(&err)),
         }
     }
 }
 
 /// How the turn stops on a model's error: a request past the context is told
 /// to the user.
-fn model_failed(err: ChatError) -> Stop {
+fn model_failed(err: &ChatError) -> Stop {
     match err {
         ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
         ChatError::Connection(_)
@@ -389,6 +385,10 @@ async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     untrusted_sources: &mut Vec<String>,
 ) -> Result<Option<Quiet>, Stop> {
+    // Every call of the answer waits for its tool to load: no plan to review.
+    if calls.is_empty() {
+        return Ok(None);
+    }
     let turn_id = &turn.id;
     let mut quiet = None;
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();

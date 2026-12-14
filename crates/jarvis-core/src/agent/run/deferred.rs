@@ -124,10 +124,14 @@ impl Deferred {
         }
         let mut text = format!("Loaded: {}. Call them now.", loaded.join(", "));
         if !full.is_empty() {
-            text.push_str(&format!(" No room left for: {}.", full.join(", ")));
+            text.push_str(" No room left for: ");
+            text.push_str(&full.join(", "));
+            text.push('.');
         }
         if !unknown.is_empty() {
-            text.push_str(&format!(" No such tool: {}.", unknown.join(", ")));
+            text.push_str(" No such tool: ");
+            text.push_str(&unknown.join(", "));
+            text.push('.');
         }
         text_result(&call.id, text)
     }
@@ -271,7 +275,9 @@ fn load_spec(deferred: &[ToolSpec], share: usize) -> ToolSpec {
             description.push_str(name);
             listed += 1;
         }
-        description.push_str(&format!("and {} more.\n", names.len() - listed));
+        description.push_str("and ");
+        description.push_str(&(names.len() - listed).to_string());
+        description.push_str(" more.\n");
     }
     ToolSpec {
         name: TOOLS_LOAD.to_owned(),

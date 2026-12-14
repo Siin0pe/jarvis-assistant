@@ -1,9 +1,11 @@
-use jarvis_protocol::{PluginId, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolSpec};
 use serde_json::json;
 
 use super::super::ports::RegisteredTool;
+use super::super::skills::LOAD_SKILL;
 use super::tools::{CoreTool, fit_tools, tool_specs};
 use super::*;
+use crate::ui_show::UI_SHOW;
 
 fn tool(name: &str, plugin: &str) -> RegisteredTool {
     RegisteredTool {
