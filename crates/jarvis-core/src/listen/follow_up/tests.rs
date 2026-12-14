@@ -157,16 +157,73 @@ fn without_an_exchange_a_reply_answers() {
 }
 
 proptest! {
-    /// A transcript of a few words answers, whatever they are.
+    /// A transcript of a few words answers, whatever they are, once one of
+    /// them is not a sound.
     #[test]
-    fn any_few_words_answer(said in proptest::collection::vec("[a-zéèàç]{1,12}", 0..=REPLY_WORDS)) {
-        let said = said.join(" ");
+    fn any_few_words_answer(
+        word in "[a-zéèàç]{1,12}".prop_filter("a word, not a sound", |w| !lexicon::SOUNDS.contains(&w.as_str())),
+        others in proptest::collection::vec("[a-zéèàç]{1,12}", 0..REPLY_WORDS),
+    ) {
+        let said = std::iter::once(word).chain(others).collect::<Vec<_>>().join(" ");
         prop_assert_eq!(FollowUp::read(&said, Some(WEATHER)), FollowUp::Answers);
+    }
+
+    /// Sounds alone are never a request.
+    #[test]
+    fn any_sounds_are_empty(
+        said in proptest::collection::vec(
+            proptest::sample::select(lexicon::SOUNDS),
+            0..=8,
+        ),
+    ) {
+        let said = said.join(", ");
+        prop_assert_eq!(FollowUp::read(&said, Some(WEATHER)), FollowUp::Empty);
+        prop_assert_eq!(FollowUp::read(&said, None), FollowUp::Empty);
     }
 
     /// Past the flow's length, nothing answers.
     #[test]
     fn any_flow_is_no_reply(said in "[a-zé ]{201,400}") {
         prop_assert_eq!(FollowUp::read(&said, Some(WEATHER)), FollowUp::Flow);
+    }
+}
+
+#[test]
+fn a_transcript_with_no_word_of_a_request_is_empty_in_any_window() {
+    for said in [
+        "",
+        " ",
+        "...",
+        "Euh.",
+        "Hmm, hmm.",
+        "Euh... ah.",
+        "Uh, um.",
+        "Mh. Oh. Hein ?",
+    ] {
+        assert_eq!(
+            FollowUp::read(said, Some(WEATHER)),
+            FollowUp::Empty,
+            "{said}"
+        );
+        assert_eq!(FollowUp::read(said, None), FollowUp::Empty, "{said}");
+    }
+}
+
+#[test]
+fn a_short_word_that_answers_is_never_empty() {
+    // « ok » may answer a question of Jarvis; a word with a sound is a word.
+    for said in [
+        "Ok.",
+        "D'accord.",
+        "Euh, oui.",
+        "Bon, euh, Lyon.",
+        "Hmm, et Paris ?",
+    ] {
+        assert_ne!(
+            FollowUp::read(said, Some(WEATHER)),
+            FollowUp::Empty,
+            "{said}"
+        );
+        assert_eq!(FollowUp::read(said, None), FollowUp::Answers, "{said}");
     }
 }

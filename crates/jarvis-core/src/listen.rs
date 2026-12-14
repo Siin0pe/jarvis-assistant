@@ -261,8 +261,10 @@ impl ListenController {
     /// that he listens.
     ///
     /// A transcript from elsewhere in the room is not counted, and the
-    /// window keeps its end. A request heard is counted: once 3
-    /// (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without the wake word, the
+    /// window keeps its end; so is one with no word of a request
+    /// ([`FollowUp::Empty`]), whatever opened the window. A request heard
+    /// is counted: once 3 (`FOLLOW_UPS_WITHOUT_WAKE`) were heard without
+    /// the wake word, the
     /// window closes at once, so a voice that talks over the answer is not
     /// heard either, and the answer opens none: Jarvis goes back to rest.
     pub async fn hears_final(&self, follow_up: FollowUp) -> bool {
@@ -272,8 +274,10 @@ impl ListenController {
             let mut timers = self.timers.lock();
             let in_window = active && (timers.window.is_some() || timers.utterance_in_window);
             timers.utterance_in_window = false;
-            let elsewhere =
-                in_window && timers.opened_by == Opener::Answer && follow_up != FollowUp::Answers;
+            // No word of a request is no request, whatever opened the window.
+            let elsewhere = in_window
+                && (follow_up == FollowUp::Empty
+                    || (timers.opened_by == Opener::Answer && follow_up != FollowUp::Answers));
             if elsewhere {
                 tracing::info!(?follow_up, "transcript from elsewhere in the room, ignored");
             }

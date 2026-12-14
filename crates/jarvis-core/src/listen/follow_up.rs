@@ -1,6 +1,7 @@
 //! [`FollowUp`]: whether a transcript heard in a follow-up window, the
 //! window an answer opens, answers the conversation or comes from elsewhere
 //! in the room: a video, a television, people talking among themselves.
+//! A transcript with no word of a request, in any window, is none.
 //!
 //! Without « Jarvis », nothing tells the user's voice from another but the
 //! words themselves. A reply to Jarvis is short, speaks to him, or takes up
@@ -12,7 +13,7 @@ mod lexicon;
 
 use std::collections::HashSet;
 
-use lexicon::{ASKS_YOU, COMMON, FILLERS, IMPERATIVES, PLEASE, YOU};
+use lexicon::{ASKS_YOU, COMMON, FILLERS, IMPERATIVES, PLEASE, SOUNDS, YOU};
 
 use crate::direct_command::words;
 
@@ -41,6 +42,10 @@ pub enum FollowUp {
     Flow,
     /// Neither said to Jarvis nor about the last exchange: ignored.
     Unrelated,
+    /// No word of a request: nothing but sounds (« euh », « hmm »), or no
+    /// word at all. Never a request, in any window, and the window keeps its
+    /// end.
+    Empty,
 }
 
 /// The conversation's last exchange: what the user asked and what Jarvis
@@ -54,7 +59,8 @@ pub(crate) struct Exchange<'a> {
 impl FollowUp {
     /// What `said`, heard in a follow-up window, is after `exchange`.
     ///
-    /// A flow of speech is never a reply. Without an exchange (a new
+    /// A flow of speech is never a reply, nor a text with no word but
+    /// sounds. The direct commands (« oui », « merci ») are read before. Without an exchange (a new
     /// conversation asked by voice), nothing says what a reply would be
     /// about, and the transcript answers. Otherwise it answers when it is
     /// short ([`REPLY_WORDS`]), speaks to Jarvis (the second person
@@ -64,10 +70,13 @@ impl FollowUp {
         if said.chars().count() > FLOW_CHARS {
             return Self::Flow;
         }
+        let words = words(said);
+        if words.iter().all(|word| SOUNDS.contains(&word.as_str())) {
+            return Self::Empty;
+        }
         let Some(exchange) = exchange else {
             return Self::Answers;
         };
-        let words = words(said);
         if words.len() <= REPLY_WORDS || speaks_to_jarvis(&words) || takes_up(&words, exchange) {
             Self::Answers
         } else {
