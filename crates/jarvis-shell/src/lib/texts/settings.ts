@@ -8,7 +8,6 @@ import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ProfileKind } from "../protocol/ProfileKind";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
-import type { ValidationMode } from "../protocol/ValidationMode";
 import { pluginTexts } from "./plugins";
 import { privacyTexts } from "./privacy";
 
@@ -224,17 +223,7 @@ export const settings = {
   },
   permissions: {
     rulesTitle: "Autorisations",
-    rulesLead: "Ce que Jarvis fait sans te demander.",
-    validationLabel: "Jarvis te demande avant",
-    validation: {
-      off: "Jamais (déconseillé)",
-      sensitive: "Suppression, commande, e-mail, invitation",
-      actions: "Toute action qui change quelque chose",
-      all: "Chaque outil, même pour lire",
-    } satisfies Record<ValidationMode, string>,
-    offWarning: "Jarvis agira sans te demander, même poussé par une page web ou un e-mail. Seuls les dossiers protégés restent demandés.",
-    offConfirm: "Couper les validations",
-    offCancel: "Garder les validations",
+    rulesLead: "Chaque outil se règle dans « Fonctions ».",
     rulesListTitle: "Règles enregistrées",
     rulesEmpty: "Aucune règle.",
     effects: {
@@ -267,7 +256,6 @@ export const settings = {
     loading: "Lecture des autorisations…",
     loadFailed: "Jarvis n'a pas pu lire les autorisations.",
     retry: "Réessayer",
-    saved: "Enregistré.",
     refused: {
       conflict: "Les autorisations ont changé entre-temps. Recommence.",
       stale: "Les autorisations ont changé entre-temps : rouvre cette page.",

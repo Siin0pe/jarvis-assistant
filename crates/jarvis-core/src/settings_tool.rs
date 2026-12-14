@@ -4,8 +4,8 @@
 //! the orchestrator answers them: all read the tools' contract here.
 //!
 //! The model can never widen what it may do: [`SETTINGS`] is the whole list
-//! of what it can change, and the permissions (rules, protected and
-//! forbidden folders, validation level) are not in it. A change is a
+//! of what it can change, and the permissions (each tool's permission,
+//! rules, protected and forbidden folders) are not in it. A change is a
 //! [`Change`], a type that cannot hold one of them (ADR-0007, ADR-0030).
 
 use std::collections::HashMap;
@@ -71,8 +71,8 @@ struct SetArgs {
 struct GetArgs {}
 
 /// What the model is told when it asks to change what it cannot.
-const NOT_YOURS: &str = "The permissions (rules, protected folders, validation level) and \
-the plugins are changed only by the user, on the settings screen.";
+const NOT_YOURS: &str = "The permissions (each tool's permission, rules, protected folders) \
+and the plugins are changed only by the user, on the settings screen.";
 
 /// The change `settings.set` with `arguments` asks for.
 ///

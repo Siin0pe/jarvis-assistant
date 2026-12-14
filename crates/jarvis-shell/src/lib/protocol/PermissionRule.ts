@@ -9,7 +9,9 @@ import type { Decision } from "./Decision";
  *
  * A rule with no argument is the tool's own permission, set in the
  * settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
- * `deny` (« Jamais ») for every call of the tool (ADR-0084).
+ * `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+ * tool without one keeps its default: « Demander » when it has a reason to
+ * confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
  *
  * Applied by the core's `PermissionGate`, never by the plugin. Fields are
  * `camelCase`, like the rest of `permissions.toml`.
@@ -21,8 +23,7 @@ export type PermissionRule = {
 tool: string, 
 /**
  * JSON pointer of the argument the rule looks at, for example `/path` or
- * `/to`. `None`, with no `pattern`: every call of the tool, refused for
- * an `allow` on a tool that asks for confirmation ([`Self::check`]).
+ * `/to`. `None`, with no `pattern`: every call of the tool.
  */
 argument: string | null, 
 /**
@@ -37,8 +38,7 @@ argument: string | null,
 pattern: string | null, 
 /**
  * What to do when it matches. `deny` wins over `ask`, which wins over
- * `allow`. An `ask` covers a whole tool only, and asks in every
- * validation mode, `off` included (ADR-0084); one on an argument is
- * refused ([`Self::check`]).
+ * `allow`. An `ask` covers a whole tool only (ADR-0084); one on an
+ * argument is refused ([`Self::check`]).
  */
 effect: Decision, };

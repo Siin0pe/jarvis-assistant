@@ -140,7 +140,8 @@ impl DataDir {
         self.root.join("config.toml")
     }
 
-    /// `permissions.toml`: validation level, rules and protected folders.
+    /// `permissions.toml`: rules, each tool's permission among them, and the
+    /// protected and forbidden folders.
     #[must_use]
     pub fn permissions_file(&self) -> PathBuf {
         self.root.join("permissions.toml")

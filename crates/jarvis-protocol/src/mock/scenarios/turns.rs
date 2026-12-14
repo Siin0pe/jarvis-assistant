@@ -96,7 +96,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             needs_validation: true,
             value: Some("C:\\Users\\me\\Documents\\brouillon.docx".into()),
             folder: None,
-            always: AlwaysOffer::Value,
+            always: AlwaysOffer::Tool,
         }],
         announcement: "Je vais supprimer brouillon.docx, d'accord ?".into(),
         untrusted_sources: Vec::new(),

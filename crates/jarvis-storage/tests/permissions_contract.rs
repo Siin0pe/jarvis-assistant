@@ -3,15 +3,12 @@
 
 use std::fs;
 
-use jarvis_protocol::{
-    Decision, PermissionRule, PermissionSettings, PermissionStore, ValidationMode,
-};
+use jarvis_protocol::{Decision, PermissionRule, PermissionSettings, PermissionStore};
 use jarvis_storage::ConfigPermissions;
 
 fn settings(revision: u32) -> PermissionSettings {
     PermissionSettings {
         revision,
-        validation: ValidationMode::Sensitive,
         rules: vec![PermissionRule {
             tool: "files.delete".to_owned(),
             argument: Some("/path".to_owned()),
@@ -37,14 +34,14 @@ fn a_file_with_an_unknown_key_is_refused_and_kept() {
 }
 
 #[test]
-fn a_file_with_an_unknown_validation_mode_is_refused_and_kept() {
+fn a_file_with_an_unknown_effect_is_refused_and_kept() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     let store = ConfigPermissions::new(&path);
     store.save(&settings(1)).unwrap();
     let typed = fs::read_to_string(&path)
         .unwrap()
-        .replace("\"sensitive\"", "\"sometimes\"");
+        .replace("\"allow\"", "\"sometimes\"");
     fs::write(&path, &typed).unwrap();
 
     assert!(store.save(&settings(2)).is_err());
@@ -55,7 +52,7 @@ fn a_file_with_an_unknown_validation_mode_is_refused_and_kept() {
 fn a_rule_with_a_blank_pattern_is_refused_and_kept() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
-    let typed = "revision = 1\nvalidation = \"sensitive\"\nprotectedFolders = []\n\
+    let typed = "revision = 1\nprotectedFolders = []\n\
                  [[rules]]\ntool = \"files.delete\"\nargument = \"/path\"\n\
                  pattern = \"   \"\neffect = \"allow\"\n";
     fs::write(&path, typed).unwrap();

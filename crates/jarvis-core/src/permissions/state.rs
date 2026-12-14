@@ -85,7 +85,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ValidationMode};
+    use jarvis_protocol::{CORE_PLUGIN, PluginId};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -94,7 +94,6 @@ mod tests {
         State {
             settings: PermissionSettings {
                 revision: 0,
-                validation: ValidationMode::Sensitive,
                 rules: Vec::new(),
                 protected_folders: Vec::new(),
                 forbidden_folders: Vec::new(),
@@ -155,7 +154,6 @@ mod tests {
         }
         let settings = PermissionSettings {
             revision: 0,
-            validation: ValidationMode::Sensitive,
             rules: Vec::new(),
             protected_folders: vec!["/b".to_owned(), "/a".to_owned(), "/b".to_owned()],
             forbidden_folders: Vec::new(),

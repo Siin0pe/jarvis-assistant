@@ -7,7 +7,6 @@ import type { CommandError } from "../protocol/CommandError";
 import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { PluginInfo } from "../protocol/PluginInfo";
-import type { ValidationMode } from "../protocol/ValidationMode";
 import { texts } from "../texts";
 import { toolLabel } from "../tool-label";
 
@@ -62,9 +61,6 @@ export function ruleLine(rule: PermissionRule, names: ReadonlyMap<string, string
   return { title: patternText(rule.pattern), detail: tool, effect };
 }
 
-/** The validation modes, from the least asked to the most, as the select lists them. */
-export const VALIDATION_MODES: readonly ValidationMode[] = ["off", "sensitive", "actions", "all"];
-
 /** `settings` without its rule at `index`. */
 export function withoutRule(settings: PermissionSettings, index: number): PermissionSettings {
   return { ...settings, rules: settings.rules.filter((_, i) => i !== index) };
@@ -78,11 +74,6 @@ export function withForbidden(settings: PermissionSettings, folder: string): Per
 /** `settings` without the forbidden folder at `index`. */
 export function withoutForbidden(settings: PermissionSettings, index: number): PermissionSettings {
   return { ...settings, forbiddenFolders: settings.forbiddenFolders.filter((_, i) => i !== index) };
-}
-
-/** `settings` validated in `mode`. */
-export function withValidation(settings: PermissionSettings, mode: ValidationMode): PermissionSettings {
-  return { ...settings, validation: mode };
 }
 
 /**

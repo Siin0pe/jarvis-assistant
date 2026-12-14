@@ -156,15 +156,17 @@ pub struct EngineSurface {
 pub struct ToolPolicy {
     /// Tool name, as listed by the MCP server.
     pub name: String,
-    /// Why the tool needs confirmation, if it does (rule 2).
+    /// Why the tool needs confirmation, if it does (rule 2). It gives the
+    /// tool's default permission: « Demander » with a reason, « Toujours »
+    /// without (ADR-0084).
     pub confirm: Option<PermissionReason>,
     /// Confirm only when this argument is present and not empty, for
     /// example `/attendees` for an event that invites people; needs
     /// `confirm`.
     pub confirm_when: Option<String>,
-    /// `true` when the tool only reads: no announcement and no validation
-    /// in the `actions` mode. Unless it is also `shallow`, a folder that
-    /// holds a guarded one is judged as a change would be (ADR-0054).
+    /// `true` when the tool only reads: no announcement. Unless it is also
+    /// `shallow`, a folder that holds a guarded one is judged as a change
+    /// would be (ADR-0054).
     #[serde(default)]
     pub read_only: bool,
     /// `true` when a `read_only` tool reads only the path it is given and
@@ -195,11 +197,9 @@ pub struct ToolPolicy {
     /// their parent.
     #[serde(default)]
     pub paths: Vec<String>,
-    /// The argument « always allow » keeps for a tool that confirms, as a
-    /// JSON pointer to a string, for example `/with` for an invitation:
-    /// « always » then allows that guest only. Without it, the first of `paths`.
-    /// Ignored for a system command, which is never allowed for good
-    /// (ADR-0028).
+    /// The argument the card shows as the exact value approved, as a JSON
+    /// pointer to a string, for example `/with` for an invitation. Without
+    /// it, the first of `paths`, else `confirm_when`.
     pub always_allow_by: Option<String>,
     /// `true` when the tool's result holds text from outside, which neither
     /// Jarvis nor the user wrote: a mail, a web page, a file. A step the

@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {
-    let off = settings(ValidationMode::Off, &[]);
+    let off = settings(&[]);
     let one = [PathBuf::from("/home/me/.ssh")];
     let planned = planned(assess_in(
         delete("/home/me"),
@@ -53,7 +53,7 @@ fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {
 
 #[test]
 fn the_summary_is_in_the_turn_s_language() {
-    let off = settings(ValidationMode::Off, &[]);
+    let off = settings(&[]);
     let one = [PathBuf::from("/home/me/.ssh")];
     let planned = planned(assess_in_lang(
         Lang::En,
@@ -75,7 +75,7 @@ fn the_summary_is_in_the_turn_s_language() {
 
 #[test]
 fn a_protected_folder_held_by_two_paths_is_named_once() {
-    let off = settings(ValidationMode::Off, &[]);
+    let off = settings(&[]);
     let protected = [PathBuf::from("/home/me/.ssh")];
     let policy = ToolPolicy {
         name: "files.move".to_owned(),

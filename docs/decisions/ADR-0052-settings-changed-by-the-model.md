@@ -1,6 +1,6 @@
 # ADR-0052: The model changes Jarvis's settings, never the permissions
 
-- Status: Proposed
+- Status: Proposed; « the user's validation mode still holds » (point 5) superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): `settings.set` follows its permission, « Toujours » by default
 - Date: 2026-12-08
 - Ticket: JAR-192
 

@@ -95,8 +95,8 @@ pub struct PlanFacts<'a> {
 #[async_trait]
 pub trait PlanGate: Send + Sync {
     /// Reviews the tool calls of one model answer together, as one plan:
-    /// announces it (`tool.plan`), asks for validation when the user's mode
-    /// wants it (`permission.request`) and waits for the answer. Returns one
+    /// announces it (`tool.plan`), asks for validation when a tool's
+    /// permission wants it (`permission.request`) and waits for the answer. Returns one
     /// [`Reviewed`] per call; the loop matches them by call id and refuses a
     /// call left out. Every tool call goes through here: none runs without it
     /// (spec §6.2). `facts` says what the plan shows besides the calls.
@@ -110,7 +110,7 @@ pub trait PlanGate: Send + Sync {
 
     /// The call as it runs when `call` may run unseen, outside any turn: a
     /// plugin's tool that only reads, its paths judged as for any call, that
-    /// the validation mode and the user's rules neither announce nor ask.
+    /// its permission and the user's rules neither announce nor ask.
     /// `None` for any other call, which goes through
     /// [`review`](Self::review) in a turn. By default, none runs unseen.
     async fn unseen(&self, _call: ToolCall, _lang: Lang) -> Option<ToolCall> {

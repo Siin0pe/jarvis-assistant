@@ -341,7 +341,7 @@ fn an_unreadable_config_is_named() {
 #[test]
 fn unreadable_permissions_are_named() {
     let setup = setup();
-    fs::write(setup.data.permissions_file(), "validation = \"never\"\n").unwrap();
+    fs::write(setup.data.permissions_file(), "revision = \"never\"\n").unwrap();
     let error = start_error(&setup);
     assert!(error.starts_with("permissions: cannot read"), "{error}");
     assert!(error.contains("permissions.toml"), "{error}");

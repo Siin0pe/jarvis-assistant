@@ -105,7 +105,7 @@ pub use onboarding::{
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
-    PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
+    PlannedCall, RuleError, ToolPlan, UserDecision,
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
@@ -148,4 +148,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 43;
+pub const PROTOCOL_VERSION: u32 = 44;

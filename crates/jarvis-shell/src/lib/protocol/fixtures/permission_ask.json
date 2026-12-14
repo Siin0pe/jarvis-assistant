@@ -38,7 +38,7 @@
             "needsValidation": true,
             "value": "C:\\Users\\me\\Documents\\brouillon.docx",
             "folder": null,
-            "always": "value"
+            "always": "tool"
           }
         ],
         "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
@@ -73,13 +73,13 @@
               "needsValidation": true,
               "value": "C:\\Users\\me\\Documents\\brouillon.docx",
               "folder": null,
-              "always": "value"
+              "always": "tool"
             }
           ],
           "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
           "untrustedSources": []
         },
-        "always": "value"
+        "always": "tool"
       }
     }
   },

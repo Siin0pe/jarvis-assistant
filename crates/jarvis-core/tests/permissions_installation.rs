@@ -17,12 +17,11 @@ mod support;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
-use jarvis_protocol::{Decision, PermissionRule, PermissionSettings, ValidationMode};
+use jarvis_protocol::{Decision, PermissionRule, PermissionSettings};
 use support::{ran, settings, setup_with};
 
-/// The model's turn on `call`, under a rule that allows every call of its
-/// tool, in `off` mode: nothing the user set asks a card. Returns what ran
-/// and the result the model read.
+/// The model's turn on `call`, its tool set to « Toujours »: nothing the
+/// user set asks a card. Returns what ran and the result the model read.
 async fn refused_at_once(tool: &str, arguments: &str) -> (Vec<String>, String) {
     let allow = PermissionRule {
         tool: tool.to_owned(),
@@ -36,7 +35,7 @@ async fn refused_at_once(tool: &str, arguments: &str) -> (Vec<String>, String) {
             rules: vec![allow],
             protected_folders: Vec::new(),
             forbidden_folders: Vec::new(),
-            ..settings(ValidationMode::Off)
+            ..settings()
         },
     )
     .await;

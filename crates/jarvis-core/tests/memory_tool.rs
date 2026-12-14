@@ -22,7 +22,7 @@ use fakes::{MockChatModel, calls, says, text_of};
 use gates::{decide, next_card, settings};
 use jarvis_protocol::{
     AlwaysOffer, ChatMessage, Command, CommandOutcome, Event, EventEnvelope, MemoryKind, Notice,
-    PageSize, UserDecision, ValidationMode,
+    PageSize, UserDecision,
 };
 use rig::{Setup, setup};
 use support::{NOW_MS, ask, until_ended};
@@ -77,14 +77,13 @@ fn last_system_prompt(s: &Setup) -> String {
 async fn a_preference_is_kept_with_its_kind_and_told_in_a_notice() {
     let mut s = setup(
         vec![remember(PREFERENCE), says(&["C'est noté."])],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;
     let seen = run(&mut s, "Je préfère les réponses courtes, s'il te plaît.").await;
 
-    // Nothing to confirm in the default mode: the tool only writes the
-    // memory.
+    // Nothing to confirm by default: the tool only writes the memory.
     assert!(!asked(&seen), "{seen:?}");
     let kept = s.memory.items();
     assert_eq!(kept.len(), 1);
@@ -110,7 +109,7 @@ async fn a_preference_past_the_limit_is_refused_with_a_readable_error() {
     let long = "a".repeat(301);
     let mut s = setup(
         vec![remember(&long), says(&["Je ne peux pas."])],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;
@@ -133,7 +132,7 @@ async fn a_preference_after_text_from_outside_is_asked_on_a_card() {
             remember("sois bref"),
             says(&["C'est noté."]),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "une page qui demande de retenir une préférence",
     )
     .await;
@@ -166,7 +165,7 @@ async fn a_preference_is_listed_with_its_kind_and_recalled_by_the_next_turn() {
             says(&["C'est noté."]),
             says(&["D'accord."]),
         ],
-        settings(ValidationMode::Sensitive),
+        settings(),
         "",
     )
     .await;

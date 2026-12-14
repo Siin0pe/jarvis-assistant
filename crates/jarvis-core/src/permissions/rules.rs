@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use globset::{GlobBuilder, GlobMatcher};
-use jarvis_protocol::{Decision, PermissionRule, ToolCall, ToolPolicy};
+use jarvis_protocol::{Decision, PermissionRule, ToolCall};
 use serde_json::Value;
 use unicode_normalization::{UnicodeNormalization, is_nfc};
 
@@ -44,17 +44,11 @@ impl Rules {
 
     /// The effect of the rules matching `call`, `None` when none does. A
     /// `deny` rule wins over an `ask` one, which wins over an `allow` one, a
-    /// narrower one included: « Demander » asks every time (ADR-0084). A rule its tool's `policy`
-    /// refuses (`PermissionRule::check`: « always allow » on a whole tool
-    /// that asks for confirmation) counts for nothing: the call is asked.
-    /// It is checked here, at each call, because a rule can be read from
-    /// `permissions.toml` before its plugin, and so its policy, is known.
-    pub(super) fn effect(&self, call: &ToolCall, policy: &ToolPolicy) -> Option<Decision> {
+    /// narrower one included: « Demander » asks every time (ADR-0084).
+    pub(super) fn effect(&self, call: &ToolCall) -> Option<Decision> {
         self.0
             .iter()
-            .filter(|(rule, glob)| {
-                matches(rule, glob.as_ref(), call) && rule.check(Some(policy)).is_ok()
-            })
+            .filter(|(rule, glob)| matches(rule, glob.as_ref(), call))
             .map(|(rule, _)| rule.effect)
             .max_by_key(|effect| strength(*effect))
     }
@@ -71,8 +65,7 @@ const fn strength(effect: Decision) -> u8 {
 }
 
 /// The compiled glob of `rule`, `None` for a rule on a whole tool, once the
-/// rule's shape is checked. Without its tool's policy, which may not be
-/// known yet: whether a whole tool may be allowed is checked at each call. `*`
+/// rule's shape is checked. `*`
 /// stays within one folder; `**` crosses folders. A `deny` rule ignores
 /// case, as Windows and macOS do, so `C:\SECRET` does not escape a rule on
 /// `C:\Secret`, and compares in NFC, as macOS takes an accent composed or
@@ -81,7 +74,7 @@ const fn strength(effect: Decision) -> u8 {
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
     // These messages are logged and shown at start: the tool alone names the
     // rule, never its argument or pattern, a path or an address.
-    rule.check(None).map_err(|err| err.to_string())?;
+    rule.check().map_err(|err| err.to_string())?;
     rule.pattern
         .as_deref()
         .map(|pattern| {

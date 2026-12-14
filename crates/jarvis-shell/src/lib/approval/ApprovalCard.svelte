@@ -111,7 +111,7 @@
   </div>
   {#if request.always !== "never"}
     <Button size="compact" aria-disabled={busy} onclick={() => { if (!busy) onanswer("always_allow"); }}>
-      {request.always === "value" ? texts.approval.alwaysValue : texts.approval.alwaysTool}
+      {texts.approval.alwaysTool}
     </Button>
   {/if}
 

@@ -3,28 +3,24 @@
   // two columns of rows with a button at their end). The settings come from
   // `permission.settings`; every change sends them whole with
   // `permission.update`, on the core's revision, and the core decides: a
-  // refusal leaves the screen as the core has it. Nothing here offers what
-  // the core refuses: no rule is added by hand, so no « always » on a whole
-  // confirmed tool or a system command; rules come from the cards' answers.
+  // refusal leaves the screen as the core has it. No rule is added by hand
+  // here: a tool's permission is set in « Fonctions », and the other rules
+  // come from the cards' answers.
   import { tick } from "svelte";
   import type { Send } from "../bridge/send";
   import { loadPlugins } from "../fullscreen/edges/functions";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
-  import type { ValidationMode } from "../protocol/ValidationMode";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import Select from "../ui/Select.svelte";
   import { focusAfterRemoval } from "./focus";
   import PermissionFolders from "./PermissionFolders.svelte";
   import {
-    VALIDATION_MODES,
     accepted,
     refusalText,
     ruleLine,
     toolNames,
     withForbidden,
-    withValidation,
     withoutForbidden,
     withoutRule,
   } from "./permissions";
@@ -41,16 +37,12 @@
   let busy = $state(false);
   /** The last change's outcome, read by a screen reader. */
   let notice: { text: string; problem: boolean } | null = $state(null);
-  /** The mode the select shows: the core's, or « off » while the warning asks. */
-  let mode = $state<ValidationMode>("sensitive");
-  let confirmingOff = $state(false);
   let rulesList: HTMLElement | undefined = $state();
 
   const settings = $derived(loaded.kind === "ready" ? loaded.settings : null);
   /** The tools' names from `plugin.list`; empty until it answers, or when it cannot. */
   let names = $state<ReadonlyMap<string, string>>(new Map());
   const lines = $derived(settings?.rules.map((rule) => ruleLine(rule, names)) ?? []);
-  const modes = VALIDATION_MODES.map((value) => ({ value, label: texts.permissions.validation[value] }));
 
   /** Reads the core's settings; `false` when they could not be read. */
   async function load(): Promise<boolean> {
@@ -67,8 +59,6 @@
 
   function show(next: PermissionSettings, dataFolder: string): void {
     loaded = { kind: "ready", settings: next, dataFolder };
-    mode = next.validation;
-    confirmingOff = false;
   }
 
   /**
@@ -108,8 +98,6 @@
   /** Leaves the screen as the core has it, and says why nothing changed. */
   function refuse(text: string): false {
     notice = { text, problem: true };
-    if (loaded.kind === "ready") mode = loaded.settings.validation;
-    confirmingOff = false;
     return false;
   }
 
@@ -120,33 +108,12 @@
     if (rulesList) focusAfterRemoval(rulesList, "li button", index, "h3");
   }
 
-  /** Reads the select itself: its own `change` may reach this before the binding. */
-  function onmode(event: Event): void {
-    mode = (event.currentTarget as HTMLSelectElement).value as ValidationMode;
-    if (settings === null || mode === settings.validation) {
-      confirmingOff = false;
-      return;
-    }
-    confirmingOff = mode === "off";
-    const chosen = mode;
-    if (!confirmingOff) void update((s) => withValidation(s, chosen), texts.permissions.saved);
-  }
-
-  function turnOff(): void {
-    void update((s) => withValidation(s, "off"), texts.permissions.saved);
-  }
-
   function forbid(folder: string): Promise<boolean> {
     return update((s) => withForbidden(s, folder), texts.permissions.forbiddenAdded(folder));
   }
 
   function allow(index: number, folder: string): Promise<boolean> {
     return update((s) => withoutForbidden(s, index), texts.permissions.forbiddenRemoved(folder));
-  }
-
-  function keepValidation(): void {
-    confirmingOff = false;
-    mode = settings?.validation ?? mode;
   }
 
   /** Reads the tools' names from the plugins; the core's names stay without them. */
@@ -170,22 +137,6 @@
       <p class="note problem" role="alert">{texts.permissions.loadFailed}</p>
       <Button onclick={() => void load()}>{texts.permissions.retry}</Button>
     {:else}
-      <div class="validation">
-        <label for="validation-mode">{texts.permissions.validationLabel}</label>
-        <Select id="validation-mode" options={modes} bind:value={mode} disabled={busy} onchange={onmode} />
-      </div>
-      {#if confirmingOff}
-        <div class="warning" role="alert">
-          <p>{texts.permissions.offWarning}</p>
-          <div class="actions">
-            <Button variant="danger" aria-disabled={busy} onclick={turnOff}>
-              {texts.permissions.offConfirm}
-            </Button>
-            <Button onclick={keepValidation}>{texts.permissions.offCancel}</Button>
-          </div>
-        </div>
-      {/if}
-
       <div class="rules" bind:this={rulesList}>
         <h3 class="list-title" tabindex="-1">{texts.permissions.rulesListTitle}</h3>
         {#if lines.length === 0}
@@ -244,31 +195,6 @@
     margin: var(--space-8) 0 var(--space-24);
     font-size: var(--text-lead);
     color: var(--color-text-muted);
-  }
-
-  .validation {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-    font-size: var(--text-body);
-  }
-
-  .warning {
-    margin-top: var(--space-16);
-    padding: var(--space-14) var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-warning);
-    border-radius: var(--radius);
-    font-size: var(--text-small);
-  }
-
-  .warning p {
-    margin: 0 0 var(--space-12);
-  }
-
-  .actions {
-    display: flex;
-    gap: var(--space-10);
-    flex-wrap: wrap;
   }
 
   .rules {

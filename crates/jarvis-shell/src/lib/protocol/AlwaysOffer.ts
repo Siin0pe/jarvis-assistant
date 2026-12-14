@@ -3,4 +3,4 @@
 /**
  * What « always allow » keeps for a call, as the card offers it.
  */
-export type AlwaysOffer = "never" | "value" | "tool";
+export type AlwaysOffer = "never" | "tool";

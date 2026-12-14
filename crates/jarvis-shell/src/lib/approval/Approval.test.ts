@@ -102,17 +102,14 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
-  it("offers « always » for a precise value, never for a system command nor after text from outside", async () => {
+  it("offers « always » for the whole tool, never after text from outside", async () => {
+    const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);
-    expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
+    expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(always);
     const mail = await replayed("permission_untrusted", 3_000);
     expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
     const deletion = await replayed("permission_ask", 1_000);
-    expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual([
-      "Lancer",
-      "Non",
-      "Toujours pour cette valeur",
-    ]);
+    expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual(always);
   });
 
   it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {

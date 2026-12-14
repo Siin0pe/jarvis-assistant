@@ -21,9 +21,9 @@ use fakes::{FakeTools, calls, context, returns, run, says};
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Lang, PermissionSettings, PermissionStore,
-    PluginEngineSpec, PluginId, StoreError, ValidationMode,
+    PluginEngineSpec, PluginId, StoreError,
 };
-use support::{DATA, Paths, Saved, policies, ran, settings};
+use support::{DATA, Paths, Saved, asking, policies, ran, settings};
 
 /// A store that takes `SLOW` to save, and says when it starts.
 #[derive(Debug)]
@@ -52,7 +52,7 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
             data: DATA,
             installation: &[],
         },
-        settings(ValidationMode::Sensitive),
+        settings(),
         Lang::Fr,
     )
     .unwrap();
@@ -60,7 +60,7 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
         let gate = gate.clone();
         async move {
             gate.try_handle(Command::PermissionUpdate {
-                settings: settings(ValidationMode::All),
+                settings: asking(&["files.read"]),
             })
             .await
             .unwrap()
@@ -76,7 +76,7 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
         panic!("no settings");
     };
     assert!(start.elapsed() < SLOW / 5, "{:?}", start.elapsed());
-    assert_eq!(settings.validation, ValidationMode::All);
+    assert_eq!(settings.rules, asking(&["files.read"]).rules);
     assert_eq!(update.await.unwrap(), CommandOutcome::Accepted);
 }
 
@@ -105,7 +105,7 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
             data: DATA,
             installation: &[],
         },
-        settings(ValidationMode::Sensitive),
+        settings(),
         Lang::Fr,
     )
     .unwrap();
@@ -113,7 +113,7 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
         let gate = gate.clone();
         tokio::spawn(async move {
             gate.try_handle(Command::PermissionUpdate {
-                settings: settings(ValidationMode::All),
+                settings: asking(&["files.read"]),
             })
             .await
             .unwrap()
@@ -155,7 +155,7 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
 async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
     // A step resolves its paths on a blocking thread from a snapshot of the
     // state: an update meanwhile does not wait for the disk, and the step
-    // keeps the settings it started with (`off`: no card), never half of
+    // keeps the settings it started with (a read runs with no card), never half of
     // the new ones.
     let (started, resolving) = std::sync::mpsc::sync_channel(1);
     let gate = PermissionGate::new(
@@ -166,7 +166,7 @@ async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
             data: DATA,
             installation: &[],
         },
-        settings(ValidationMode::Off),
+        settings(),
         Lang::Fr,
     )
     .unwrap();
@@ -199,7 +199,7 @@ async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
     let start = Instant::now();
     let outcome = gate
         .try_handle(Command::PermissionUpdate {
-            settings: settings(ValidationMode::All),
+            settings: asking(&["files.read"]),
         })
         .await
         .unwrap();

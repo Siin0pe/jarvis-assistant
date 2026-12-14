@@ -1,6 +1,6 @@
 # ADR-0061: A plugin given up is turned on again by voice
 
-- Status: Proposed
+- Status: Proposed; « or when the user's validation mode asks » (point 3) superseded by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md): or when its permission asks
 - Date: 2026-12-08
 - Ticket: JAR-176
 

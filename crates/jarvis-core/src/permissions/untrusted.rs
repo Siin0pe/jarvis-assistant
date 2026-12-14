@@ -59,7 +59,7 @@ mod tests {
             needs_validation: false,
             value: Some("sois bref".to_owned()),
             folder: None,
-            always: AlwaysOffer::Value,
+            always: AlwaysOffer::Tool,
         }
     }
 

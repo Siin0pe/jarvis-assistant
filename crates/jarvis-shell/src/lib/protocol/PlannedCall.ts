@@ -28,7 +28,7 @@ readOnly: boolean,
 reason: PermissionReason | null, 
 /**
  * `true` when the user must validate this call before it runs, given
- * the [`ValidationMode`] and the rules.
+ * its tool's permission and the rules.
  */
 needsValidation: boolean, 
 /**

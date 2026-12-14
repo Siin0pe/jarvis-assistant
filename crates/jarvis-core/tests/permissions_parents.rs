@@ -18,20 +18,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
-use jarvis_protocol::{CommandOutcome, PermissionReason, UserDecision, ValidationMode};
-use support::{decide, next_card, ran, setup};
+use jarvis_protocol::{CommandOutcome, PermissionReason, UserDecision};
+use support::{allowing, decide, next_card, ran, setup};
 
 #[tokio::test]
 async fn a_write_to_the_parent_of_a_protected_folder_is_asked() {
     // The protected folder is /real/secret: deleting /real deletes it too
-    // (ADR-0054). In `off` mode, a write judged as a read would run with no
-    // card.
+    // (ADR-0054). With the tool set to « Toujours », a write judged as a
+    // read would run with no card.
     let mut s = setup(
         vec![
             calls(&[("files.delete", r#"{"path":"/real"}"#)]),
             says(&["d'accord"]),
         ],
-        ValidationMode::Off,
+        allowing(&["files.delete"]),
     )
     .await;
     let turn = tokio::spawn({
@@ -56,13 +56,13 @@ async fn a_write_to_the_parent_of_a_protected_folder_is_asked() {
 #[tokio::test]
 async fn a_write_to_the_parent_of_the_data_folder_is_refused() {
     // The data folder is /data/jarvis: deleting /data would take it along,
-    // whatever the mode, with no question.
+    // whatever the tool's permission, with no question.
     let s = setup(
         vec![
             calls(&[("files.delete", r#"{"path":"/data"}"#)]),
             says(&["ok"]),
         ],
-        ValidationMode::Off,
+        allowing(&["files.delete"]),
     )
     .await;
     tokio::time::timeout(

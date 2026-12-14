@@ -11,7 +11,7 @@ async function cardOf(fixture: string): Promise<PermissionRequest> {
   throw new Error(`no card in ${fixture}`);
 }
 
-/** A card of one call asked by the validation mode alone: not risky. */
+/** A card of one call asked only because its tool is set to « Demander »: not risky. */
 async function modeOnly(): Promise<PermissionRequest> {
   const card = structuredClone(await cardOf("permission_ask"));
   card.plan.calls[0].reason = null;

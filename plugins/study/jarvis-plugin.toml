@@ -5,8 +5,7 @@
 # files, asked on a card; `paths` declares every path argument, so the
 # permission gate canonicalizes it and applies the protected folders. The
 # quiz keeps its questions and score in memory only and writes nothing: none
-# of its tools has a confirmation reason, so the default validation level
-# asks no card.
+# of its tools has a confirmation reason, so none asks a card by default.
 [plugin]
 id = "jarvis.study"
 name = "Révisions"

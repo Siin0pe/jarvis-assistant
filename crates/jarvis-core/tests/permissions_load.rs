@@ -16,7 +16,7 @@ use std::io;
 use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PathResolver, PermissionGate};
-use jarvis_protocol::{Decision, Lang, PermissionRule, PermissionSettings, ValidationMode};
+use jarvis_protocol::{Decision, Lang, PermissionRule, PermissionSettings};
 use support::{DATA, Paths, Saved, settings};
 
 /// A rule on the whole `tool`.
@@ -48,7 +48,7 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
         },
         PermissionSettings {
             rules: vec![rule],
-            ..settings(ValidationMode::Sensitive)
+            ..settings()
         },
         Lang::Fr,
     )
@@ -177,13 +177,13 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
 
     // The data folder first, then a protected one: the cause is kept, never
     // turned into "no protected folder".
-    let data = gate("/nope", settings(ValidationMode::Sensitive)).unwrap_err();
+    let data = gate("/nope", settings()).unwrap_err();
     assert_eq!(data.kind(), io::ErrorKind::NotFound);
     let protected = gate(
         "/data",
         PermissionSettings {
             protected_folders: vec!["/nope".to_owned()],
-            ..settings(ValidationMode::Sensitive)
+            ..settings()
         },
     )
     .unwrap_err();
@@ -198,7 +198,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
             data: "/data",
             installation: &["/nope"],
         },
-        settings(ValidationMode::Sensitive),
+        settings(),
         Lang::Fr,
     )
     .unwrap_err();

@@ -4,8 +4,8 @@
 //!
 //! - A request that carries a tool's result gets [`AFTER_TOOL`], or
 //!   [`REFUSED`] when the user refused the call.
-//! - « Montre … » gets one call of the core's `ui.show`, so a validation
-//!   card opens when every call is asked (`validation = "all"`).
+//! - « Montre … » gets one call of the core's `ui.show`, so a card opens
+//!   when the tool is set to « Demander ».
 //! - « Perroquet … » gets one call of the test plugin's `echo.say`.
 //! - « Raconte … » gets [`SLOW_WORDS`], one word every [`SLOW_PACE`], for an
 //!   interruption mid-answer.

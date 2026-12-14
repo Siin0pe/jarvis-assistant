@@ -1,6 +1,6 @@
 //! The core tools on plugins. `plugins.enable`: « réactive le plugin Mail »
 //! runs the same command as the settings' button, with no card unless the
-//! turn read text from outside (ADR-0030) or the validation mode asks one.
+//! turn read text from outside (ADR-0030) or the user set it to « Demander ».
 //! `plugins.list`: « quels plugins as-tu ? » reads what `plugin.list` gives,
 //! each plugin with its state and what its tools do, and changes nothing.
 //!

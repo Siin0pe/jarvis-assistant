@@ -12,9 +12,7 @@ export const conversation = {
     waiting: "J'attends ta réponse",
     run: "Lancer",
     no: "Non",
-    /** « Toujours », for the precise value shown (ADR-0010). */
-    alwaysValue: "Toujours pour cette valeur",
-    /** « Toujours », for a tool asked only by the validation mode. */
+    /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
     alwaysTool: "Toujours pour cet outil",
     /** Before the folder a call acts in. */
     folder: "Dans",
