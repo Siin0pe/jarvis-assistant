@@ -1,6 +1,6 @@
 # jarvis-assistant
 
-Jarvis is a voice-driven desktop assistant: a language model served by llama.cpp, speech recognition and synthesis, a HUD, and built-in plugins (files, web search, reminders, Office, study, writing, screen).
+Jarvis is a voice-driven desktop assistant: a language model served by llama.cpp, speech recognition and synthesis, a HUD, and built-in plugins (files, web search, reminders, Office, study, writing, screen, system, mail templates).
 
 **Platforms:** Windows 10 and 11, x64. Linux x86_64: development builds only, some functions are Windows-only ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)). macOS: not built ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)).
 

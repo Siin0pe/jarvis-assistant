@@ -47,6 +47,7 @@ export const ALLOWED = [
   { from: "jarvis-websearch", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-office", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-system", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
+  { from: "jarvis-mail-templates", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-office", to: "jarvis-ooxml", reason: "reads and writes the closed files of Word, PowerPoint and Excel" },
   { from: "jarvis-study", to: "jarvis-ooxml", reason: "reads a course's .docx and .pptx" },
   { from: "jarvis-shell", to: "jarvis-core", reason: "the composition root assembles the core" },
@@ -78,6 +79,8 @@ export const ALLOWED_DEV = [
   { from: "jarvis-websearch", to: "jarvis-protocol", reason: "its manifest test" },
   { from: "jarvis-writing", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
   { from: "jarvis-writing", to: "jarvis-protocol", reason: "its manifest test" },
+  { from: "jarvis-mail-templates", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
+  { from: "jarvis-mail-templates", to: "jarvis-protocol", reason: "its manifest test" },
   { from: "jarvis-shell", to: "jarvis-bench", reason: "its voice-chain test replays the bench's corpus" },
   { from: "jarvis-shell", to: "jarvis-echo", reason: "its plugin test starts the test plugin" },
 ];

@@ -1,0 +1,24 @@
+# Jarvis's mail templates plugin: keeps the user's mail templates, a subject
+# and a text with fields written in braces (`{prénom}`), and fills one with
+# the values the model gives. It sends nothing and reaches nothing outside
+# its own file: the model sends the filled mail with the send tool of the
+# user's mail connection (Gmail, Outlook), which asks on its own card
+# (ADR-0098). The templates are the user's own words, so no output is
+# untrusted.
+[plugin]
+id = "jarvis.mail_templates"
+name = "Modèles de mails"
+description = "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook."
+version = "0.1.0"
+api = "1"
+icon = "pen"
+defaultEnabled = false
+
+[engine]
+mcp = [{ name = "mail_templates", bin = "jarvis-mail-templates" }]
+tools = [
+  { name = "mail_templates.list", label = { en = "List the mail templates", fr = "Lister les modèles de mails" }, readOnly = true, summary = { en = "List the mail templates", fr = "Lister les modèles de mails" } },
+  { name = "mail_templates.add", label = { en = "Add a mail template", fr = "Ajouter un modèle de mail" }, summary = { en = 'Add the mail template "{/name}"', fr = "Ajouter le modèle de mail « {/name} »" } },
+  { name = "mail_templates.remove", label = { en = "Remove a mail template", fr = "Retirer un modèle de mail" }, summary = { en = 'Remove the mail template "{/name}"', fr = "Retirer le modèle de mail « {/name} »" } },
+  { name = "mail_templates.fill", label = { en = "Fill a mail template", fr = "Remplir un modèle de mail" }, readOnly = true, summary = { en = 'Fill the mail template "{/name}"', fr = "Remplir le modèle de mail « {/name} »" } },
+]

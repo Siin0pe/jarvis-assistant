@@ -35,6 +35,11 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
+- `mail-templates/`: `jarvis.mail_templates` keeps the user's mail templates,
+  with fields written in braces (`{prénom}`), and fills one, naming the fields
+  still without a value. It sends nothing: the model sends the filled mail with
+  the send tool of the user's mail connection (Gmail, Outlook)
+  ([ADR-0098](../docs/decisions/ADR-0098-mail-templates-plugin.md)).
 
 ## How Jarvis finds a plugin
 
