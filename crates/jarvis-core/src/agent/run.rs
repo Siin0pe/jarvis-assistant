@@ -153,7 +153,8 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
-        let step = StepText::new(acted);
+        // Only the second try thinks otherwise than the turn.
+        let step = StepText::of_step(acted, request.thinking != thinking);
         let (text, finish) = answer(parts, &request, step, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
@@ -167,7 +168,7 @@ async fn turn(
             if let Some(second) = claims::second_try(&text, thinking, acted || asked_again) {
                 asked_again = true;
                 request.thinking = second;
-                // Ends the first answer's sentence before the second's.
+                // Ends the first answer's sentence before the next step's.
                 emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
                 continue;
             }

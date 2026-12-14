@@ -53,3 +53,10 @@ fn an_open_step_streams_everything() {
     let mut step = StepText::open();
     assert_eq!(step.feed("J'ai cherché").as_deref(), Some("J'ai cherché"));
 }
+
+#[test]
+fn a_held_step_says_nothing_with_or_without_calls() {
+    let deltas = ["Je m'arrête.", " Dis-moi si tu veux que je continue."];
+    assert_eq!(play(StepText::held(), &deltas, false), "");
+    assert_eq!(play(StepText::held(), &deltas, true), "");
+}
