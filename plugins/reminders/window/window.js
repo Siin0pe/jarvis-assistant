@@ -32,11 +32,8 @@ export function start(doc, port, now = () => new Date()) {
   /** whether the list changed while it was being read: it is read again */
   let stale = false;
 
-  const jarvis = connect(port, {
+  const jarvis = connect(port, doc, {
     onhello(hello) {
-      for (const [token, value] of Object.entries(hello.theme ?? {})) {
-        if (token.startsWith("--")) doc.documentElement.style.setProperty(token, String(value));
-      }
       w = words(hello.lang);
       retitle();
       if (!greeted) {
@@ -118,7 +115,7 @@ export function start(doc, port, now = () => new Date()) {
         text.className = "text";
         text.textContent = reminder.text;
         const detail = doc.createElement("p");
-        detail.className = "when";
+        detail.className = "when muted";
         detail.textContent = [whenText(reminder, w), repeatText(reminder, w)].filter(Boolean).join(" · ");
         body.append(text, detail);
         const actions = doc.createElement("div");

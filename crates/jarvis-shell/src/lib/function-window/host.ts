@@ -1,9 +1,10 @@
 // The contract between a plugin's window and the core (ADR-0093): where its
 // page is served, what it may ask, and what it hears. The page sits in a
 // sandboxed frame of an opaque origin (`PluginFrame.svelte`) and talks only
-// through `postMessage`: it calls its own plugin's tools and gets one
-// result per call, and hears when its plugin's data may have changed.
-// Nothing else reaches it, and nothing else leaves it.
+// through `postMessage`: it takes the HUD's look and says so (`ready`),
+// calls its own plugin's tools and gets one result per call, and hears when
+// its plugin's data may have changed. Nothing else reaches it, and nothing
+// else leaves it.
 
 import type { Send } from "../bridge/send";
 import type { KeySystem } from "../platform";
@@ -16,6 +17,10 @@ import type { PluginId } from "../protocol/PluginId";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnStatus } from "../protocol/TurnStatus";
+import sairaRegular from "@fontsource/saira/files/saira-latin-400-normal.woff2?inline";
+import condensedMedium from "@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2?inline";
+import condensedSemibold from "@fontsource/saira-condensed/files/saira-condensed-latin-600-normal.woff2?inline";
+import KIT from "./kit.css?raw";
 
 /** The scheme the shell serves the pages under (`plugin_windows.rs`). */
 const SCHEME = "jarvis-plugin";
@@ -46,7 +51,17 @@ export type FromPage =
   | { type: "call"; id: number; tool: string; arguments?: { [key in string]: JsonValue }; label: string }
   /** Stop waiting for a call: its answer is `cancelled`, and a change still
    * running is interrupted. */
-  | { type: "cancel"; id: number };
+  | { type: "cancel"; id: number }
+  /** The page took the look of the last `hello`: its frame shows. */
+  | { type: "ready" };
+
+/**
+ * Whether the page says it took the HUD's look (`ready`): its frame stays
+ * hidden until then, so the page never shows without it.
+ */
+export function isReady(data: unknown): boolean {
+  return typeof data === "object" && data !== null && (data as { type?: unknown }).type === "ready";
+}
 
 /** How a call ended, as the page reads it. */
 export type CallOutcome =
@@ -62,7 +77,7 @@ export type CallOutcome =
 /** What the HUD tells the page. */
 export type ToPage =
   /** The HUD's language and look, at load and at each change of theme. */
-  | { type: "hello"; api: number; lang: string; theme: Record<string, string> }
+  | ({ type: "hello"; api: number; lang: string } & Look)
   /** The answer to a `call`, once: the tool's text, empty when it gave none. */
   | { type: "result"; id: number; outcome: CallOutcome; text: string }
   /** The plugin's data may have changed, by the page, by voice or by the
@@ -329,8 +344,8 @@ function textOf(result: ToolResult): string {
 
 /**
  * The HUD's tokens a page receives, so its window looks like Jarvis: the
- * colours, the spacing, the type scale and the shapes. The fonts' names
- * come with them; the files stay the HUD's.
+ * colours, the glow, the spacing, the type scale, the shapes and the
+ * motion; every one `kit.css` reads is here.
  */
 export const THEME_TOKENS = [
   "--color-bg",
@@ -346,6 +361,9 @@ export const THEME_TOKENS = [
   "--color-line-faint",
   "--color-line-strong",
   "--color-danger",
+  "--color-danger-line",
+  "--color-danger-fill",
+  "--color-panel-glass",
   "--color-success",
   "--color-warning",
   "--font-sans",
@@ -359,20 +377,51 @@ export const THEME_TOKENS = [
   "--weight-medium",
   "--weight-semibold",
   "--tracking-condensed",
+  "--tracking-button",
   "--leading-body",
+  "--leading-list",
   "--radius",
   "--stroke-hairline",
   "--clip-chamfer-sm",
   "--target-compact",
   "--field-min",
   "--focus-ring",
+  "--focus-offset",
+  "--focus-offset-chamfer",
+  "--shadow-glow",
+  "--duration-switch",
+  "--ease-fade",
   "--space-4",
+  "--space-6",
   "--space-8",
   "--space-12",
   "--space-16",
   "--space-24",
   "--space-32",
 ] as const;
+
+/** A font the page adds to its own (`FontFace`): its family, weight and file. */
+export interface PageFont {
+  family: string;
+  weight: number;
+  data: ArrayBuffer;
+}
+
+/**
+ * The HUD's look, as a page needs it to look like Jarvis: the tokens' values,
+ * the colour scheme its root must take, the sheet of its text, buttons,
+ * fields and lists (`kit.css`), and the fonts that sheet names.
+ *
+ * The page's root takes the scheme of the frame: when the two differ, the
+ * browser paints the page's canvas opaque instead of transparent
+ * (CSS Color Adjustment 1, `color-scheme`), a dark square on the window.
+ */
+export interface Look {
+  theme: Record<string, string>;
+  colorScheme: string;
+  style: string;
+  fonts: PageFont[];
+}
 
 /** The values of the theme tokens on `element`, as the HUD draws them now. */
 export function themeOf(element: Element): Record<string, string> {
@@ -383,4 +432,35 @@ export function themeOf(element: Element): Record<string, string> {
     if (value !== "") theme[token] = value;
   }
   return theme;
+}
+
+/** The HUD's look on `element`, as the page's frame inherits it. */
+export function lookOf(element: Element): Look {
+  const scheme = getComputedStyle(element).getPropertyValue("color-scheme").trim();
+  return { theme: themeOf(element), colorScheme: scheme === "" ? "normal" : scheme, style: KIT, fonts: pageFonts() };
+}
+
+/**
+ * The fonts the kit names, in the weights it uses. A page's CSP serves fonts
+ * from its own folder only; a `FontFace` built from bytes fetches nothing.
+ */
+const FONTS = [
+  { family: "Saira", weight: 400, url: sairaRegular },
+  { family: "Saira Condensed", weight: 500, url: condensedMedium },
+  { family: "Saira Condensed", weight: 600, url: condensedSemibold },
+] as const;
+
+let fonts: PageFont[] | null = null;
+
+function pageFonts(): PageFont[] {
+  fonts ??= FONTS.map(({ family, weight, url }) => ({ family, weight, data: bytes(url) }));
+  return fonts;
+}
+
+/** The bytes of a `data:` URL in base 64, as Vite inlines a file. */
+function bytes(url: string): ArrayBuffer {
+  const binary = atob(url.slice(url.indexOf(",") + 1));
+  const data = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
+  return data.buffer;
 }

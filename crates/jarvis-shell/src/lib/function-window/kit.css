@@ -1,0 +1,269 @@
+/*
+ * The look of a plugin's window page: the HUD's text, buttons, fields and
+ * lists, drawn on the window's own ground (the page stays transparent).
+ * The HUD sends this sheet with its tokens (`hello`), and the page
+ * puts it in a `<style>`: a page writes plain HTML and looks like Jarvis.
+ *
+ * - `button`: the HUD's outlined button, its two corners cut; `.primary`
+ *   the accent, `.danger` the danger; `aria-disabled="true"` or `disabled`
+ *   dims it.
+ * - `.field`: a `<label>` holding its text and its `input`, `select` or
+ *   `textarea`.
+ * - `.list`: a `<ul>` of rows split by a faint line; `.muted` a line of
+ *   detail; `.status` the line that says what happens.
+ * - `.panel`: a group on the HUD's glass, an accent hairline, the glow.
+ */
+
+:root {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text);
+  background: transparent;
+}
+
+/* The HUD's scroll bars (`design/base.css`): Chromium drops the prefixed
+   rules once a standard one applies, so the standard ones wait behind this
+   condition. */
+::-webkit-scrollbar {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: var(--radius);
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--color-accent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+body {
+  margin: 0;
+  background: transparent;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--color-accent);
+  font-family: var(--font-condensed);
+  font-size: var(--text-section);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-condensed);
+}
+
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The chamfer is drawn by `::before`, so the focus outline stays whole. */
+button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--target-compact);
+  padding: 0 var(--space-12);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-condensed);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-button);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  background: transparent;
+  clip-path: var(--clip-chamfer-sm);
+  transition: background-color var(--duration-switch) var(--ease-fade);
+}
+
+button:hover::before {
+  background: var(--color-accent-fill);
+}
+
+button:focus-visible {
+  outline-offset: var(--focus-offset-chamfer);
+}
+
+button.primary {
+  min-height: var(--field-min);
+  padding: 0 var(--space-16);
+  color: var(--color-on-accent);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+button.primary::before {
+  border-color: transparent;
+  background: var(--color-accent);
+}
+
+button.primary:hover::before {
+  background: var(--color-text);
+}
+
+button.danger {
+  color: var(--color-danger);
+}
+
+button.danger::before {
+  border-color: var(--color-danger-line);
+}
+
+button.danger:hover::before {
+  background: var(--color-danger-fill);
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+button:disabled::before,
+button[aria-disabled="true"]::before {
+  border-color: transparent;
+  background: var(--color-line);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  color: var(--color-text-soft);
+  font-size: var(--text-small);
+}
+
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  min-height: var(--field-min);
+  padding: 0 var(--space-12);
+  border: var(--stroke-hairline) solid var(--color-line-faint);
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: var(--weight-regular) var(--text-body) var(--font-sans);
+  transition: border-color var(--duration-switch) var(--ease-fade);
+}
+
+textarea {
+  padding: var(--space-8) var(--space-12);
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--color-line-strong);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  cursor: not-allowed;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  padding: var(--space-12) 0;
+  border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  line-height: var(--leading-list);
+}
+
+.list > li:first-child {
+  border-top: var(--stroke-hairline) solid var(--color-line-faint);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.status {
+  min-height: calc(var(--text-small) * var(--leading-body));
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.status:empty {
+  display: none;
+}
+
+.panel {
+  padding: var(--space-16);
+  border: var(--stroke-hairline) solid var(--color-line);
+  background: var(--color-panel-glass);
+  box-shadow: var(--shadow-glow);
+}
+
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

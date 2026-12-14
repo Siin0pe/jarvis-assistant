@@ -1,12 +1,15 @@
 // The page's side of a function window's contract with Jarvis (ADR-0093):
 // call one of its plugin's tools and get one result, cancel a call, hear
-// Jarvis's language and look, and hear when the plugin's data may have
-// changed. The HUD is the parent window, the only one the page speaks to.
+// Jarvis's language and take its look, and hear when the plugin's data may
+// have changed. The HUD is the parent window, the only one the page speaks
+// to.
 
 /**
  * @typedef {"done" | "failed" | "refused" | "cancelled"} CallOutcome
  * @typedef {{ outcome: CallOutcome, text: string }} CallResult
- * @typedef {{ api: number, lang: string, theme: Record<string, string> }} Hello
+ * @typedef {{ family: string, weight: number, data: ArrayBuffer }} PageFont
+ * @typedef {{ api: number, lang: string, theme: Record<string, string>,
+ *   colorScheme: string, style: string, fonts: PageFont[] }} Hello
  * @typedef {{ post: (message: unknown) => void,
  *   listen: (onmessage: (data: any) => void) => void }} Port
  * @typedef {{
@@ -19,19 +22,26 @@
 export const API = 1;
 
 /**
- * Connects to Jarvis through `port`: `onhello` at load and at each change
- * of language or theme, `onchanged` when the plugin's data may have changed.
+ * Connects `doc` to Jarvis through `port`: at load and at each change of
+ * language or theme, `doc` takes Jarvis's look, `onhello` runs, and the HUD
+ * hears `ready`, which shows the page's frame; `onchanged` runs when the
+ * plugin's data may have changed.
  * @param {Port} port
+ * @param {Document} doc
  * @param {{ onhello: (hello: Hello) => void, onchanged: () => void }} handlers
  * @returns {Jarvis}
  */
-export function connect(port, { onhello, onchanged }) {
+export function connect(port, doc, { onhello, onchanged }) {
   let next = 1;
   /** @type {Map<number, (result: CallResult) => void>} */
   const waiting = new Map();
   port.listen((data) => {
     if (typeof data !== "object" || data === null) return;
-    if (data.type === "hello") onhello(data);
+    if (data.type === "hello") {
+      takeLook(doc, data);
+      onhello(data);
+      port.post({ type: "ready" });
+    }
     else if (data.type === "changed") onchanged();
     else if (data.type === "result") {
       const resolve = waiting.get(data.id);
@@ -51,6 +61,45 @@ export function connect(port, { onhello, onchanged }) {
       port.post({ type: "cancel", id });
     },
   };
+}
+
+/**
+ * Takes Jarvis's look on `doc`: its tokens on the root, its colour scheme
+ * (the frame's: a root of another scheme turns the window's ground opaque),
+ * its sheet in one `<style>`, and its fonts the first time.
+ * @param {Document} doc
+ * @param {Partial<Hello>} hello
+ */
+function takeLook(doc, hello) {
+  const root = doc.documentElement;
+  for (const [token, value] of Object.entries(hello.theme ?? {})) {
+    if (token.startsWith("--")) root.style.setProperty(token, String(value));
+  }
+  if (typeof hello.colorScheme === "string") root.style.setProperty("color-scheme", hello.colorScheme);
+  if (typeof hello.style !== "string") return;
+  let sheet = doc.head.querySelector("style[data-jarvis-look]");
+  if (sheet === null) {
+    sheet = doc.createElement("style");
+    sheet.setAttribute("data-jarvis-look", "");
+    doc.head.append(sheet);
+    addFonts(doc, hello.fonts ?? []);
+  }
+  sheet.textContent = hello.style;
+}
+
+/**
+ * @param {Document} doc
+ * @param {PageFont[]} fonts
+ */
+function addFonts(doc, fonts) {
+  if (typeof FontFace === "undefined" || !Array.isArray(fonts)) return;
+  for (const font of fonts) {
+    try {
+      doc.fonts.add(new FontFace(font.family, font.data, { weight: String(font.weight) }));
+    } catch {
+      // A font the page cannot read: the system's font stands in.
+    }
+  }
 }
 
 /**
