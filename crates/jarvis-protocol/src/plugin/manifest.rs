@@ -154,6 +154,10 @@ pub struct EngineSurface {
 /// What the core's `PermissionGate` knows about one tool (ADR-0007), to
 /// announce it, validate it and check its paths. A tool not listed here
 /// never runs (ADR-0053): list every tool of the plugin.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "flags a plugin writes in its manifest; `validate` refuses the combinations that disagree"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
