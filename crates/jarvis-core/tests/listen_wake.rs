@@ -47,7 +47,7 @@ fn rested(s: &mut Setup) -> bool {
 /// Moves the clock by `ms` and wakes Jarvis by his name at that instant,
 /// before the timers due then have run.
 async fn wake_at(listen: &ListenController, ms: u64) {
-    let (_, state) = tokio::join!(
+    let ((), state) = tokio::join!(
         tokio::time::advance(Duration::from_millis(ms)),
         listen.wake(WakeSource::WakeWord),
     );
