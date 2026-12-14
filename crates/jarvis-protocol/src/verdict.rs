@@ -47,7 +47,8 @@ pub enum PermissionReason {
     /// settings.
     ProtectedFolder,
     /// A setting about privacy, data sent online, or listening and stopping
-    /// (ADR-0055), changed by the model with `settings.set`: asked
+    /// (ADR-0055), changed by the model with `settings.set`, or a plugin the
+    /// user left off, turned on with `plugins.enable` (ADR-0099): asked
     /// each time, whatever the tool's permission.
     SensitiveSetting,
 }

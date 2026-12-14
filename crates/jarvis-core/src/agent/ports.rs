@@ -89,6 +89,9 @@ pub struct PlanFacts<'a> {
     /// For each `settings.set` of the plan, the value in use of its setting,
     /// which the card shows next to the new one.
     pub settings_now: &'a HashMap<ToolCallId, Value>,
+    /// For each `plugins.enable` of the plan that names a plugin the user
+    /// left off, that plugin's name: the card asks to turn it on.
+    pub plugins_off: &'a HashMap<ToolCallId, String>,
 }
 
 /// The permission gate (ADR-0007, ADR-0010).

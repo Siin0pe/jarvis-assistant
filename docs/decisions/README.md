@@ -102,6 +102,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0095](ADR-0095-plugins-that-need-others.md) | A plugin names the plugins it needs (`[plugin] requires`): turning it on turns them on, turning one off turns it off after « Fonctions » asks, a plugin needed and absent or a cycle is refused, the installer ships them together, and the plugin's tool descriptions and skill give the model the order | Proposed |
 | [0097](ADR-0097-follow-up-heard-when-it-answers.md) | In the window an answer opened, a transcript is a request only when it answers the conversation: short, said to Jarvis, or taking up the last exchange, and never past 200 characters; a video or a television is ignored, not counted, and the window keeps its end | Proposed |
 | [0098](ADR-0098-mail-templates-plugin.md) | `jarvis.mail_templates` keeps the user's mail templates and fills them, naming the fields still without a value; it sends nothing, and the model sends the filled mail with the send tool of the user's mail connection, reviewed on its own card | Proposed |
+| [0099](ADR-0099-plugins-off-offered-by-the-model.md) | The system prompt names the plugins that are off, one line each; the model offers one with `plugins.enable` instead of saying it cannot, and a plugin the user left off turns on only on the user's « oui » on a card, whatever the tool's permission | Proposed |
 
 ## Template
 

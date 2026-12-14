@@ -117,6 +117,7 @@ impl Machine {
                     lang: Lang::Fr,
                     untrusted_sources: &[],
                     settings_now: &HashMap::new(),
+                    plugins_off: &HashMap::new(),
                 },
                 &CancellationToken::new(),
             )

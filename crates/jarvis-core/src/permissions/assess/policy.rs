@@ -29,7 +29,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::SettingsSet => ("Change a setting", "Changer un réglage"),
         CoreToolName::MemoryRemember => ("Remember a preference", "Retenir une préférence"),
         CoreToolName::PluginsList => ("List the plugins", "Lister les fonctions"),
-        CoreToolName::PluginsEnable => ("Restart a plugin", "Rallumer une fonction"),
+        CoreToolName::PluginsEnable => ("Turn on a plugin", "Activer une fonction"),
     };
     ToolLabel {
         en: en.to_owned(),
@@ -64,8 +64,8 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         CoreToolName::PluginsEnable => ToolPolicy {
             read_only: false,
             summary: Some(summary(
-                "Restart the plugin {/plugin}",
-                "Rallumer la fonction {/plugin}",
+                "Turn on the plugin {/plugin}",
+                "Activer la fonction {/plugin}",
             )),
             ..reads(name)
         },
@@ -139,13 +139,13 @@ mod tests {
     }
 
     #[test]
-    fn restarting_a_plugin_is_a_step_with_its_own_summary() {
+    fn turning_a_plugin_on_is_a_step_with_its_own_summary() {
         let enable = core_policy(CoreToolName::PluginsEnable.as_str()).expect("a core tool");
-        assert!(!enable.read_only, "it starts a plugin again");
+        assert!(!enable.read_only, "it starts a plugin");
         assert_eq!(enable.always_allow_by, None);
         let summary = enable.summary.expect("a summary");
-        assert_eq!(summary.en, "Restart the plugin {/plugin}");
-        assert_eq!(summary.fr, "Rallumer la fonction {/plugin}");
+        assert_eq!(summary.en, "Turn on the plugin {/plugin}");
+        assert_eq!(summary.fr, "Activer la fonction {/plugin}");
     }
 
     #[test]

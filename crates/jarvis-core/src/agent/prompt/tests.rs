@@ -51,8 +51,8 @@ fn context() -> TurnContext {
 
 /// The longest system prompt the core writes: the longest time zone name
 /// and system, each language, and every optional block present. What
-/// plugins add is not bounded by the core: one skill and one line of
-/// context stand for it.
+/// plugins add is not bounded by the core: one skill, one plugin that is
+/// off and one line of context stand for it.
 #[test]
 fn the_longest_system_prompt_stays_within_the_token_budget() {
     let mut context = context();
@@ -71,6 +71,10 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         name: "mails".to_owned(),
         summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
     }];
+    let off = [OffPlugin {
+        name: "Bureautique".to_owned(),
+        description: "Lit et modifie tes documents Word, PowerPoint et Excel.".to_owned(),
+    }];
     // As many recalled requests as the memory gives, each as long as
     // it keeps (four-byte characters fill its bytes as well as any).
     let memories: Vec<MemoryItem> = (0..crate::memory::RECALL_K)
@@ -84,7 +88,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         .collect();
     for lang in [Lang::Fr, Lang::En] {
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &skills, &memories).unwrap();
+        let prompt = system_prompt(&context, &skills, &off, &memories).unwrap();
         // The model's template writes the tools in the system prompt too:
         // the settings', memory's and plugins' tools count in its budget.
         let memory = crate::memory_tool::spec();
@@ -103,7 +107,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
 #[test]
 fn asks_for_brief_spoken_answers_in_the_turn_language() {
     let mut context = context();
-    let french = system_prompt(&context, &[], &[]).unwrap();
+    let french = system_prompt(&context, &[], &[], &[]).unwrap();
     assert!(
         french.contains("\nYou speak: keep answers brief.\n"),
         "{french}"
@@ -116,7 +120,7 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
         "{french}"
     );
     context.turn.lang = Lang::En;
-    let english = system_prompt(&context, &[], &[]).unwrap();
+    let english = system_prompt(&context, &[], &[], &[]).unwrap();
     assert!(english.contains("Answer in English.\n"), "{english}");
     assert!(!english.contains("Tutoie"), "{english}");
 }
@@ -126,7 +130,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[]).unwrap();
         assert!(
             prompt
                 .contains("\nNever write a tool's name or a call in your answer: call the tool.\n"),
@@ -137,7 +141,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 
 #[test]
 fn tells_the_model_to_chain_its_tools_without_a_word() {
-    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "Write nothing between two tool calls, and never answer before their results.\n"
@@ -148,7 +152,7 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 
 #[test]
 fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "When the request asks for several things (\"ouvre … et dis-moi …\"), do every one \
@@ -163,7 +167,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[]).unwrap();
         assert!(prompt.contains("usual folder's name"), "{prompt}");
         assert!(
             prompt.contains("files.list {\"path\":\"bureau\"}"),
@@ -175,7 +179,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
 
 #[test]
 fn tells_the_model_to_keep_a_lasting_preference() {
-    let prompt = system_prompt(&context(), &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "When the user states a lasting preference (how they want to be called, how \
@@ -198,7 +202,7 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
             summary: "Prendre des notes.".to_owned(),
         },
     ];
-    let prompt = system_prompt(&context(), &skills, &[]).unwrap();
+    let prompt = system_prompt(&context(), &skills, &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "Skills: call load_skill with a skill's name to read it before following it.\n"
@@ -212,13 +216,43 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
 }
 
 #[test]
+fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
+    let off = [
+        OffPlugin {
+            name: "Fichiers".to_owned(),
+            description: "Liste, lit et écrit des fichiers.".to_owned(),
+        },
+        OffPlugin {
+            name: "Rédaction".to_owned(),
+            description: "Corrige le texte que tu sélectionnes.".to_owned(),
+        },
+    ];
+    let prompt = system_prompt(&context(), &[], &off, &[]).unwrap();
+    assert!(
+        prompt.contains(&format!(
+            "{OFF_PLUGINS}- Fichiers: Liste, lit et écrit des fichiers\n\
+             - Rédaction: Corrige le texte que tu sélectionnes\n"
+        )),
+        "{prompt}"
+    );
+    assert!(
+        OFF_PLUGINS.contains(crate::plugins_tool::PLUGINS_ENABLE),
+        "the line names the tool that turns a plugin on"
+    );
+    assert!(OFF_PLUGINS.contains("never say you cannot"));
+
+    let none = system_prompt(&context(), &[], &[], &[]).unwrap();
+    assert!(!none.contains(OFF_PLUGINS), "{none}");
+}
+
+#[test]
 fn the_applications_context_follows_the_prompt() {
     let mut context = context();
     context.extra_context = vec![
         "Le presse-papiers contient une adresse.".to_owned(),
         "L'agenda est vide.".to_owned(),
     ];
-    let prompt = system_prompt(&context, &[], &[]).unwrap();
+    let prompt = system_prompt(&context, &[], &[], &[]).unwrap();
     assert!(
         prompt.ends_with("Le presse-papiers contient une adresse.\nL'agenda est vide.\n"),
         "{prompt}"
@@ -235,9 +269,15 @@ fn lists_the_recalled_requests_as_context_only() {
         created_at_ms: 0,
     };
     let context = context();
-    let none = system_prompt(&context, &[], &[]).unwrap();
+    let none = system_prompt(&context, &[], &[], &[]).unwrap();
     assert!(!none.contains(RECALLED), "{none}");
-    let some = system_prompt(&context, &[], &[item("mets du jazz"), item("météo à Lyon")]).unwrap();
+    let some = system_prompt(
+        &context,
+        &[],
+        &[],
+        &[item("mets du jazz"), item("météo à Lyon")],
+    )
+    .unwrap();
     assert!(
         some.contains(&format!("{RECALLED}- mets du jazz\n- météo à Lyon\n")),
         "{some}"
