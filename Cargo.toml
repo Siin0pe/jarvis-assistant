@@ -84,7 +84,7 @@ syn = { version = "2", features = ["full"] }
 
 # Storage
 # `bundled` compiles SQLite from source: no system SQLite needed on Windows.
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 rusqlite_migration = "2.9"
 keyring-core = "1.1"
 windows-native-keyring-store = "1.1"
@@ -173,7 +173,7 @@ nvml-wrapper = "0.13"
 windows-capture = "2.0.1"
 # PNG encoding of a capture, and the base64 MCP carries it in.
 png = "0.18"
-base64 = "0.22"
+base64 = "0.23"
 
 # Voice (JAR-81): speech detection, recognition and synthesis on ONNX
 # Runtime. Linked statically (ADR-0024); CI gives the verified libraries in
