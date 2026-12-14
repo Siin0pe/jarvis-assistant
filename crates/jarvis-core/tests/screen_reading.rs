@@ -102,6 +102,6 @@ async fn a_server_not_started_takes_the_reading_at_its_start() {
     manager.follow_screen_reading(&bus, ScreenReading::Fast);
     bus.publish(None, chosen(ScreenReading::Precise));
     tokio::time::sleep(Duration::from_millis(200)).await;
-    assert!(server.starts().is_empty());
+    assert_eq!(server.starts(), []);
     assert_eq!(server.reading(), ScreenReading::Precise);
 }
