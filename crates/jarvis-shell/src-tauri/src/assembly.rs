@@ -20,9 +20,9 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    EventBus, JourneyHost, LanguageGate, ListeningReady, Memory, ModelInstaller, Onboarding,
-    Orchestrator, OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost,
-    ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding, Orchestrator,
+    OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -40,6 +40,7 @@ use crate::routing::try_route;
 use config::{shown_theme, system_time_zone};
 use database::open_database;
 use engine::agent_loop;
+use listening::VoiceListening;
 use permissions::permission_gate;
 use plugins::plugin_host;
 use updates::update_manager;
@@ -51,6 +52,7 @@ mod config;
 mod database;
 mod engine;
 mod journey;
+mod listening;
 mod permissions;
 mod plugins;
 mod sidecar;
@@ -468,16 +470,5 @@ impl Jarvis {
         }
         // Last: on Windows the installer takes over and ends Jarvis.
         self.updates.install_on_exit().await;
-    }
-}
-
-/// The voice told that its listening models are installed: it opens
-/// the listening it could not start without them, so Jarvis hears his name
-/// without a restart (ADR-0080).
-struct VoiceListening(Arc<VoiceServiceClient>);
-
-impl ListeningReady for VoiceListening {
-    fn ready(&self) {
-        self.0.listening_installed();
     }
 }
