@@ -4,12 +4,14 @@
     {
       "id": "alsa:default",
       "name": "Microphone interne",
-      "isDefault": true
+      "isDefault": true,
+      "processed": false
     },
     {
       "id": "alsa:usb-headset",
       "name": "Casque USB",
-      "isDefault": false
+      "isDefault": false,
+      "processed": false
     }
   ]
 }

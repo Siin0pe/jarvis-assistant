@@ -10,6 +10,7 @@ use jarvis_protocol::AudioDevice;
 
 use super::backend::{AudioBackend, InputDevice, SampleSink, StreamFormat};
 use super::error::CaptureError;
+use super::processed::processed_by_name;
 
 /// The system's microphones, through its default audio host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -89,7 +90,8 @@ fn default_id(host: &cpal::Host) -> Option<DeviceId> {
 }
 
 /// The protocol's description of a microphone. Its name is the id when the
-/// system gives none.
+/// system gives none; a known suppressor's name marks it processed, and the
+/// listening thread adds the ones whose signal shows a gate.
 fn describe(device: &cpal::Device, id: &DeviceId, default_id: Option<&DeviceId>) -> AudioDevice {
     let name = device.description().map_or_else(
         |error| {
@@ -99,6 +101,7 @@ fn describe(device: &cpal::Device, id: &DeviceId, default_id: Option<&DeviceId>)
         |d| d.name().to_owned(),
     );
     AudioDevice {
+        processed: processed_by_name(&name),
         name,
         is_default: default_id == Some(id),
         id: id.to_string(),

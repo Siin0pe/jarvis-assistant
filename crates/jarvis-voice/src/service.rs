@@ -364,13 +364,19 @@ impl VoiceLink for VoiceServiceClient {
     }
 
     async fn input_devices(&self) -> Vec<AudioDevice> {
-        let Some(audio) = self.state.lock().listening.as_ref().map(Listening::audio) else {
+        let Some((audio, gated)) = self.state.lock().listening.as_ref().map(Listening::audio)
+        else {
             return Vec::new();
         };
         // Listing asks the audio system: off the async threads.
         let listed = tokio::task::spawn_blocking(move || audio.input_devices()).await;
         match listed {
-            Ok(Ok(devices)) => devices,
+            Ok(Ok(mut devices)) => {
+                for device in &mut devices {
+                    device.processed |= gated.contains(&device.id);
+                }
+                devices
+            }
             Ok(Err(error)) => {
                 tracing::warn!(%error, "cannot list the microphones");
                 Vec::new()

@@ -125,6 +125,7 @@ pub fn audio_devices() -> CommandOutcome {
         id: id.to_owned(),
         name: name.to_owned(),
         is_default,
+        processed: false,
     };
     CommandOutcome::AudioDevices {
         devices: vec![

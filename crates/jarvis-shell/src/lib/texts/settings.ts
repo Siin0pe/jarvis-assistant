@@ -127,6 +127,10 @@ export const settings = {
     /** A microphone the settings name but the system no longer lists. */
     absentDevice: (id: string) => `${id} (absent)`,
     noMicrophone: "Aucun micro trouvé : branches-en un.",
+    /** A noise suppressor reshapes the voice on the microphone in use. */
+    processed: "Ce micro filtre ta voix et Jarvis l'entend mal.",
+    /** Switches to the direct microphone, named. */
+    useDirect: (name: string) => `Utiliser ${name}`,
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",

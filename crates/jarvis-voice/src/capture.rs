@@ -7,6 +7,7 @@
 
 mod backend;
 mod error;
+mod processed;
 mod system;
 
 use std::sync::Arc;
@@ -18,6 +19,8 @@ use jarvis_protocol::AudioDevice;
 use backend::SinkState;
 pub use backend::{AudioBackend, InputDevice, SampleSink, StopReporter, StreamFormat};
 pub use error::CaptureError;
+use processed::GateSignature;
+pub(crate) use processed::GatedMicrophones;
 
 use crate::resample::{ResampleError, Resampler};
 use crate::vad::samples_in;
@@ -44,6 +47,10 @@ pub struct ReadReport {
     /// Microphone frames dropped since the last read because the ring was
     /// full: the listening thread fell behind.
     pub dropped: u64,
+    /// The microphone's signal showed a noise gate's signature, for the
+    /// first time in this capture: a suppressor reshapes the voice
+    /// (`AudioDevice::processed`).
+    pub gated: bool,
 }
 
 /// A running microphone capture. Dropping it stops the microphone.
@@ -56,6 +63,8 @@ pub struct AudioCapture {
     consumer: rtrb::Consumer<f32>,
     state: Arc<SinkState>,
     resampler: Resampler,
+    /// Reads the native samples for a noise gate's signature.
+    signature: GateSignature,
 }
 
 impl std::fmt::Debug for AudioCapture {
@@ -107,6 +116,7 @@ impl AudioCapture {
             consumer,
             state,
             resampler,
+            signature: GateSignature::new(format.sample_rate),
         })
     }
 
@@ -144,6 +154,7 @@ impl AudioCapture {
                 })
         });
         let before = out.len();
+        let mut gated = false;
         let available = self.consumer.slots();
         if available > 0 {
             let chunk =
@@ -153,6 +164,8 @@ impl AudioCapture {
                         reason: format!("ring read: {error}"),
                     })?;
             let (first, second) = chunk.as_slices();
+            let in_first = self.signature.feed(first);
+            gated = self.signature.feed(second) || in_first;
             self.resampler
                 .process(first, out)
                 .map_err(resample_failed)?;
@@ -175,6 +188,7 @@ impl AudioCapture {
         Ok(ReadReport {
             samples: out.len() - before,
             dropped,
+            gated,
         })
     }
 }

@@ -246,6 +246,7 @@ fn device() -> AudioDevice {
         id: "room".to_owned(),
         name: "Room microphone".to_owned(),
         is_default: true,
+        processed: false,
     }
 }
 

@@ -61,6 +61,7 @@ impl PacedMicrophone {
                 id: "paced".to_owned(),
                 name: "Paced recording".to_owned(),
                 is_default: true,
+                processed: false,
             },
             format,
             samples: samples.into(),

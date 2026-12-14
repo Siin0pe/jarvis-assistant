@@ -184,7 +184,7 @@ describe("MainWindow outside the demo", () => {
     const store = new HudStore({ now: () => 0 });
     const send = async (command: Command): Promise<CommandOutcome> => {
       if (command.type === "audio.devices") {
-        return { status: "audio_devices", devices: [{ id: "mic-a", name: "Micro interne", isDefault: true }] };
+        return { status: "audio_devices", devices: [{ id: "mic-a", name: "Micro interne", isDefault: true, processed: false }] };
       }
       if (command.type === "settings.get") return { status: "settings", settings: settings({ revision: 4 }) };
       return { status: "accepted" };

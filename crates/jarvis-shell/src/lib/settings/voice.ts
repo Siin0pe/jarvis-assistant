@@ -38,6 +38,23 @@ export function microphoneOptions(devices: readonly AudioDevice[] | null, chosen
   return options;
 }
 
+/**
+ * When a noise suppressor reshapes the voice on the microphone in use (the
+ * one the settings name, or the system's default while they follow it):
+ * the direct microphone to offer instead, the system's default when it is
+ * direct, else the first direct one listed, `null` when none is. `null`
+ * when the microphone in use is direct, or not listed.
+ */
+export function processedMicrophone(
+  devices: readonly AudioDevice[] | null,
+  chosen: string | null,
+): { direct: AudioDevice | null } | null {
+  const inUse = devices?.find((device) => (chosen === null ? device.isDefault : device.id === chosen));
+  if (devices === null || inUse === undefined || !inUse.processed) return null;
+  const direct = devices.filter((device) => !device.processed);
+  return { direct: direct.find((device) => device.isDefault) ?? direct[0] ?? null };
+}
+
 /** The setting of `inputDevice` for a value of the list. */
 export function inputDevice(value: string): string | null {
   return value === SYSTEM_MICROPHONE ? null : value;

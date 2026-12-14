@@ -31,7 +31,7 @@ use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
-use crate::capture::{AudioBackend, AudioCapture, CaptureError};
+use crate::capture::{AudioBackend, AudioCapture, CaptureError, GatedMicrophones};
 use crate::clock::Clock;
 use crate::levels::{InputMeter, Levels};
 use crate::speech::SpeechDetector;
@@ -42,6 +42,8 @@ use crate::vad::Vad;
 pub(super) struct Listening {
     /// The microphones, for `input_devices`.
     audio: Arc<dyn AudioBackend>,
+    /// The microphones whose signal showed a noise gate, for `input_devices`.
+    gated: GatedMicrophones,
 }
 
 impl std::fmt::Debug for Listening {
@@ -103,6 +105,7 @@ impl Listening {
             canceller
         });
         let audio = Arc::clone(&parts.audio);
+        let gated = GatedMicrophones::default();
         let device = wanted.device;
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
@@ -120,6 +123,7 @@ impl Listening {
                 let mut thread = Thread {
                     audio,
                     device,
+                    gated: gated.clone(),
                     capture: None,
                     canceller,
                     detector,
@@ -168,12 +172,13 @@ impl Listening {
         let health = open.recv().map_err(|_thread_ended| {
             VoiceStartError::Thread("the listening thread ended while it started".to_owned())
         })?;
-        Ok((Self { audio: parts.audio }, health))
+        let audio = parts.audio;
+        Ok((Self { audio, gated }, health))
     }
 
-    /// The microphones.
-    pub(super) fn audio(&self) -> Arc<dyn AudioBackend> {
-        Arc::clone(&self.audio)
+    /// The microphones, and those whose signal showed a noise gate.
+    pub(super) fn audio(&self) -> (Arc<dyn AudioBackend>, GatedMicrophones) {
+        (Arc::clone(&self.audio), self.gated.clone())
     }
 }
 
@@ -190,6 +195,7 @@ fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
 struct Thread {
     audio: Arc<dyn AudioBackend>,
     device: Option<String>,
+    gated: GatedMicrophones,
     /// `None` while muted or after the microphone was lost.
     capture: Option<AudioCapture>,
     /// `None` without a voice: nothing to remove.
@@ -261,6 +267,9 @@ impl Thread {
             };
             raw.clear();
             let read = capture.read(&mut raw);
+            if read.as_ref().is_ok_and(|report| report.gated) {
+                self.gated.add(capture.device());
+            }
             // The echo filter compares its own readings; the levels are
             // measured on the clock a test can step.
             let now = Instant::now();

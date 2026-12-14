@@ -102,6 +102,7 @@ fn device() -> AudioDevice {
         id: "file".to_owned(),
         name: "file".to_owned(),
         is_default: true,
+        processed: false,
     }
 }
 

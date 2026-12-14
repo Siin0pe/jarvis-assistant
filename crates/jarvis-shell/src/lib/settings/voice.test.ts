@@ -3,12 +3,20 @@
 import { describe, expect, it } from "vitest";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
-import { inputDevice, microphoneOptions, SYSTEM_MICROPHONE, voiceInUse, voiceOptions, withVoice } from "./voice";
+import {
+  inputDevice,
+  microphoneOptions,
+  processedMicrophone,
+  SYSTEM_MICROPHONE,
+  voiceInUse,
+  voiceOptions,
+  withVoice,
+} from "./voice";
 
 describe("microphoneOptions", () => {
   const devices = [
-    { id: "a", name: "Interne", isDefault: true },
-    { id: "b", name: "Casque", isDefault: false },
+    { id: "a", name: "Interne", isDefault: true, processed: false },
+    { id: "b", name: "Casque", isDefault: false, processed: false },
   ];
 
   it("puts the system's microphone first and marks the default", () => {
@@ -35,6 +43,33 @@ describe("microphoneOptions", () => {
   it("maps the system's choice to no device", () => {
     expect(inputDevice(SYSTEM_MICROPHONE)).toBeNull();
     expect(inputDevice("b")).toBe("b");
+  });
+});
+
+describe("processedMicrophone", () => {
+  const broadcast = { id: "nb", name: "Microphone (NVIDIA Broadcast)", isDefault: true, processed: true };
+  const headset = { id: "h", name: "Casque", isDefault: false, processed: false };
+  const builtIn = { id: "i", name: "Interne", isDefault: false, processed: false };
+
+  it("offers the first direct microphone for a processed one followed as the default", () => {
+    expect(processedMicrophone([broadcast, headset, builtIn], null)).toEqual({ direct: headset });
+  });
+
+  it("offers the system's default when it is direct", () => {
+    const chosen = { ...broadcast, isDefault: false };
+    expect(processedMicrophone([chosen, headset, { ...builtIn, isDefault: true }], "nb")).toEqual({
+      direct: { ...builtIn, isDefault: true },
+    });
+  });
+
+  it("says the microphone is processed even with no direct one to offer", () => {
+    expect(processedMicrophone([broadcast], "nb")).toEqual({ direct: null });
+  });
+
+  it("says nothing of a direct microphone, nor before the list comes", () => {
+    expect(processedMicrophone([broadcast, headset], "h")).toBeNull();
+    expect(processedMicrophone(null, "nb")).toBeNull();
+    expect(processedMicrophone([headset], "gone")).toBeNull();
   });
 });
 

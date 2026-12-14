@@ -17,6 +17,7 @@
   import type { HudState } from "../stores/hud";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
   import { texts } from "../texts";
+  import ProcessedMicrophone from "./ProcessedMicrophone.svelte";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import Select from "../ui/Select.svelte";
@@ -250,6 +251,11 @@
                 <Button size="compact" onclick={() => void loadDevices()}>{texts.voice.retry}</Button>
               {/if}
             </div>
+            <ProcessedMicrophone
+              devices={listedDevices}
+              chosen={shown.inputDevice}
+              choose={(id) => void change({ inputDevice: id })}
+            />
           {/snippet}
         </SettingRow>
       </div>

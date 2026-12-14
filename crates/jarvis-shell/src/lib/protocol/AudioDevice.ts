@@ -15,4 +15,10 @@ name: string,
 /**
  * The system default.
  */
-isDefault: boolean, };
+isDefault: boolean, 
+/**
+ * A noise suppressor reshapes the voice on this microphone (a known
+ * virtual device, or a signal gated to digital silence between the
+ * words): Jarvis hears it badly, and the HUD offers a direct one.
+ */
+processed: boolean, };
