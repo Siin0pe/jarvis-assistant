@@ -6,7 +6,6 @@ import type { CoreSettings } from "./CoreSettings";
 import type { HistoryCursor } from "./HistoryCursor";
 import type { HudScreen } from "./HudScreen";
 import type { JarvisFolder } from "./JarvisFolder";
-import type { JsonValue } from "./serde_json/JsonValue";
 import type { Lang } from "./Lang";
 import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryId } from "./MemoryId";
@@ -26,6 +25,7 @@ import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
 import type { VoiceMode } from "./VoiceMode";
+import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
  * Commands accepted by the core (spec §6.7).

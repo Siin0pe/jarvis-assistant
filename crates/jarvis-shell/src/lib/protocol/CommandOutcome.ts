@@ -107,7 +107,7 @@ settings: PermissionSettings,
  */
 dataFolder: string, } | { "status": "shortcuts", 
 /**
- * Each global shortcut, in [`ShortcutAction::ALL`] order.
+ * Each global shortcut, in [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
  */
 shortcuts: Array<ShortcutStatus>, } | { "status": "autostart", 
 /**
