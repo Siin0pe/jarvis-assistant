@@ -57,7 +57,7 @@ pub enum Cue {
     Command,
     /// No exchange to read it against: a new conversation asked by voice.
     NoExchange,
-    /// 4 words or fewer ([`REPLY_WORDS`]).
+    /// 4 words or fewer (`REPLY_WORDS`).
     Short,
     /// The second person singular, « can you », « please », a request's
     /// verb at its head.

@@ -1,7 +1,7 @@
 //! A trap's sentence said over Jarvis's voice, in a conversation: the user
 //! cuts Jarvis and goes on speaking. The voice that stands for Jarvis's
 //! plays from the scene's start through a simulated room
-//! ([`Scene`](crate::echo::Scene), the echo bench's defaults: 80 ms, a
+//! ([`crate::echo::Scene`], the echo bench's defaults: 80 ms, a
 //! 300 ms reverberation, the voice as loud as the echo), the sentence
 //! starts [`OVER_AT`] later, and Jarvis's
 //! [`EchoCanceller`](jarvis_voice::EchoCanceller) cleans the microphone

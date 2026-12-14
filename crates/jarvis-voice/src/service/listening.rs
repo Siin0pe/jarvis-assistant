@@ -18,6 +18,8 @@
 //! The recognizer loads first thing on the thread, which raises
 //! it above other programs as it does (ADR-0035).
 
+mod gate;
+
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -388,25 +390,7 @@ impl Thread {
         } else if self.capture.is_none() && self.started {
             self.open();
         }
-        if !was_open && self.gate.open() && self.detector.is_speaking() {
-            // The gate opened during an utterance (the shortcut, the key):
-            // it starts for the core as the gate opens, in its window.
-            self.send(VoiceEvent::SpeechStart);
-        }
-        if was_open && !self.gate.open() && self.gate.mode == VoiceMode::Ptt {
-            // The key released ends the utterance where the audio stops; a
-            // gate closed otherwise drops it at the next block.
-            if self.detector.finish().is_some() {
-                tracing::debug!("utterance cut by the key");
-            }
-            if let Some(hearing) = self.hearing.as_mut() {
-                let mut heard = Vec::new();
-                hearing.finish(&self.detector, epoch_ms(), now, &mut heard);
-                for event in heard {
-                    events::send(&self.events, event);
-                }
-            }
-        }
+        self.gate_moved(was_open, now);
     }
 
     /// Opens the microphone again: after a mute, a change of microphone, or
