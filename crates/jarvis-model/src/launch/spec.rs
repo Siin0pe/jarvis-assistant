@@ -11,6 +11,15 @@ use super::error::ProfileError;
 use super::paths::{folder, model_file};
 use crate::server_log::LOG_FORMAT_ARGS;
 
+/// The most visual tokens the vision projector reads from one image
+/// (`--image-max-tokens`): llama-server shrinks a larger image to it.
+///
+/// On the processor, the projector reads an image at about 40 to 65 tokens
+/// a second on the 8 GB profile's card and processor: 512 tokens take about
+/// 8 s and keep a window's title and a code line legible, while 384 or fewer
+/// make the model invent the text it cannot read (ADR-0088).
+const IMAGE_MAX_TOKENS: u32 = 512;
+
 /// One checked launch of `llama-server`: program, arguments and API key.
 ///
 /// Its `Debug` output hides the key.
@@ -55,7 +64,11 @@ impl LaunchSpec {
     ///   on the GPU, llama-server adds its worst case (1,124 MiB for
     ///   Qwen3.5-9B's) to the memory `--fit` leaves free, which sends layers
     ///   of the language model to the processor on every card of the
-    ///   catalogue, for a projector that reads only screen captures;
+    ///   catalogue and slows every answer, for a projector that reads only
+    ///   screen captures;
+    /// - each image is read in [`IMAGE_MAX_TOKENS`] tokens at most
+    ///   (`--image-max-tokens`), so a capture on the processor is read in
+    ///   seconds;
     /// - one slot (`--parallel 1`): Jarvis runs one turn at a time, and each
     ///   slot of the default four holds a recurrent state of its own;
     /// - the log's line shape that `server_log` reads.
@@ -119,6 +132,8 @@ impl LaunchSpec {
                 "--mmproj".into(),
                 mmproj.into(),
                 "--no-mmproj-offload".into(),
+                "--image-max-tokens".into(),
+                IMAGE_MAX_TOKENS.to_string().into(),
             ]);
         }
         args.extend(

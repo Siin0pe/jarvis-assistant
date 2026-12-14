@@ -19,7 +19,7 @@ a start that fails says so with a notice. The HUD's model settings do not send t
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
 | Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped: the CUDA build, [ADR-0070](../decisions/ADR-0070-llama-server-cuda-sidecar.md)), or `JARVIS_LLAMA_SERVER` in a development build |
 | Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
-| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR), run on the processor (`--no-mmproj-offload`, [ADR-0088](../decisions/ADR-0088-language-model-whole-on-the-gpu.md)) |
+| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR), run on the processor (`--no-mmproj-offload`), each image read in 512 visual tokens at most (`--image-max-tokens 512`, [ADR-0088](../decisions/ADR-0088-language-model-whole-on-the-gpu.md)) |
 | Context | 32,768 tokens |
 | KV cache | `q8_0`, flash attention on |
 | GPU layers | llama-server defaults (`-ngl auto`, `--fit on`, 1,024 MiB left free): all on the GPU when they fit, partial offload otherwise. The projector on the processor and one slot (`--parallel 1`) keep the 8 GB profile whole on the GPU while the rest of the machine takes up to 1,482 MiB of the card (ADR-0088) |

@@ -79,6 +79,13 @@ fn runs_the_vision_projector_on_the_processor() {
 }
 
 #[test]
+fn reads_each_image_within_the_projectors_token_bound() {
+    let dir = models();
+    let args = args(&spec(&profile(), dir.path()).unwrap());
+    assert!(has_pair(&args, "--image-max-tokens", "512"));
+}
+
+#[test]
 fn serves_one_turn_at_a_time() {
     let dir = models();
     let args = args(&spec(&profile(), dir.path()).unwrap());
@@ -189,6 +196,7 @@ fn mmproj_is_optional() {
     let args = args(&spec(&profile, dir.path()).unwrap());
     assert!(!args.contains(&"--mmproj".to_owned()));
     assert!(!args.contains(&"--no-mmproj-offload".to_owned()));
+    assert!(!args.contains(&"--image-max-tokens".to_owned()));
 }
 
 #[test]
