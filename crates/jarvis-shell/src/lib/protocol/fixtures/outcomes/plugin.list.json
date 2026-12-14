@@ -393,6 +393,7 @@
               "confirmWhen": null,
               "readOnly": true,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.list",
@@ -408,6 +409,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.add",
@@ -423,6 +425,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.update",
@@ -438,6 +441,7 @@
               "confirmWhen": null,
               "readOnly": false,
               "shallow": false,
+              "changesNothing": false,
               "summary": null,
               "label": {
                 "en": "mail_templates.remove",
