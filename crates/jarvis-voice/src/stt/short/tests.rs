@@ -235,7 +235,12 @@ fn name_from(heard: &str) -> Option<Recovered> {
 #[test]
 fn at_rest_a_take_whose_copy_reads_as_a_call_gives_the_name() {
     // Each copy of the take is read alone: one heard right is enough.
-    for heard in ["Jarvis, Jarvis", "Service, Jarvis", "Jarvi. Jarvi"] {
+    for heard in [
+        "Jarvis, Jarvis",
+        "Service, Jarvis",
+        "Jarvi. Jarvi",
+        "Janvis, Jarvis",
+    ] {
         assert_eq!(
             name_from(heard),
             Some(Recovered {
@@ -255,6 +260,9 @@ fn at_rest_a_take_of_another_word_or_an_answer_gives_nothing() {
         "J'arrive, j'arrive",
         "oui",
         "stop",
+        "Travis, travis",
+        "Garvis, garvis",
+        "Parvis, parvis",
     ] {
         assert_eq!(name_from(heard), None, "{heard}");
     }

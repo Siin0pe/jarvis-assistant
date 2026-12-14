@@ -124,7 +124,8 @@ const NAME: &str = "Jarvis";
 
 /// Whether a take's `text` says the name: the take is given to the model
 /// several times, so each copy, cut at its punctuation, is read alone, and
-/// one read as a call ([`Addressing`]) is enough.
+/// one read as a call ([`Addressing`]) is enough. The whole take is never
+/// read: the comma between two copies is no comma after a call.
 fn name_said(text: &str) -> bool {
     text.split([',', '.', '!', '?', ';'])
         .any(|copy| matches!(Addressing::read(copy), Addressing::Call { .. }))

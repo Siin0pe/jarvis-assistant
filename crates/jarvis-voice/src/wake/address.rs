@@ -422,7 +422,7 @@ mod tests {
     fn spellings_of_the_name_are_reduced_before_they_are_compared() {
         for name in [
             "jarvis", "jarvisse", "jarviss", "jarvi", "djarvis", "jarvys", "javis", "javvis",
-            "jardis", "jarvist", "jarves", "jarvice", "jarviste",
+            "jardis", "jarvist", "jarves", "jarvice", "jarviste", "janvis", "jarvez",
         ] {
             assert!(is_name(name), "{name}");
         }
@@ -437,13 +437,13 @@ mod tests {
     fn words_that_sound_like_the_name_with_another_first_sound_are_heard() {
         for word in [
             "travis", "tavis", "charvis", "chavis", "garvis", "tchavis", "zarvis", "travi",
-            "travisse", "shavis",
+            "travisse", "shavis", "chavez", "charvice", "parvis", "pavice", "parvez",
         ] {
             assert!(sounds_like_name(word), "{word}");
         }
         for word in [
             "davis", "avis", "gervais", "jervis", "travail", "travers", "gravis", "marvin",
-            "service", "trav", "jarive", "chaise",
+            "service", "trav", "jarive", "chaise", "paris", "pave", "pavillon", "privez",
         ] {
             assert!(!sounds_like_name(word), "{word}");
         }

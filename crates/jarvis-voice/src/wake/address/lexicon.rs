@@ -11,25 +11,25 @@
 /// reduced (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
 /// « Jarvis », « Jarvisse » (a French spelling of the name),
 /// « Jarvi » (how the French voices say « Jarvis »),
-/// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves ».
+/// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves », « Jarvez ».
 pub(super) const NAME_ENDINGS: &[&str] = &[
-    "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es",
+    "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es", "ez",
 ];
 
 /// Other spellings of the name Nemotron writes, once repeated letters are
 /// reduced (« J'avvis » is `javis`); « J'arvis » is read as one word,
 /// `jarvis` (ADR-0080).
-pub(super) const SPELLINGS: &[&str] = &["javis", "jardis"];
+pub(super) const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
 
 /// Sounds a recognizer writes for the « dj » of a half-heard « Jarvis »,
 /// before `a`, an optional `r`, `v` and an ending of [`NAME_ENDINGS`]:
-/// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis ». Such a word
-/// is a real name elsewhere, so it counts only where a call stands: first
-/// in the sentence, followed by a comma or by a word of
-/// [`REQUEST_OPENERS`]. The vowel is always `a`: « Gervais » and
+/// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis », « Parvis »,
+/// « Chavez ». Such a word is a real name or word elsewhere, so it counts
+/// only where a call stands: first in the sentence, and followed by a
+/// comma or by a word of [`REQUEST_OPENERS`]. The vowel is always `a`: « Gervais » and
 /// « Jervis » are never the name, nor « J'arrive » (no `v`) or « Davis »
 /// (a `d` alone).
-pub(super) const HEARD_ONSETS: &[&str] = &["tch", "ch", "sh", "tr", "dr", "t", "g", "z"];
+pub(super) const HEARD_ONSETS: &[&str] = &["tch", "ch", "sh", "tr", "dr", "t", "g", "z", "p"];
 
 /// Words that open a request right after a half-heard name with no comma
 /// between them: « Travis qu'elle heure… » for « Jarvis, quelle heure… »,
