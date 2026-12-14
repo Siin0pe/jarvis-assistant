@@ -310,16 +310,16 @@ fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
             REQUEST_OPENERS.contains(&next.key.as_str())
                 && text[word.end..next.start].trim().is_empty()
         });
-    glued || (sounds_like_name(&word.key, HEARD_ONSETS) && request_follows)
+    glued || (sounds_like_name(&word.key) && request_follows)
 }
 
 /// Whether a folded word sounds like « Jarvis » heard with another first
-/// sound: a sound of `onsets`, `a`, an optional `r`, `v` and an ending of
-/// [`NAME_ENDINGS`], repeated letters reduced (« Travis », « Tavis »,
-/// « Charvis »).
-fn sounds_like_name(key: &str, onsets: &[&str]) -> bool {
+/// sound: a sound of [`HEARD_ONSETS`], `a`, an optional `r`, `v` and an
+/// ending of [`NAME_ENDINGS`], repeated letters reduced (« Travis »,
+/// « Tavis », « Charvis »).
+fn sounds_like_name(key: &str) -> bool {
     let reduced = reduced(key);
-    onsets.iter().any(|onset| {
+    HEARD_ONSETS.iter().any(|onset| {
         reduced
             .strip_prefix(onset)
             .and_then(|rest| rest.strip_prefix('a'))
@@ -416,7 +416,7 @@ fn has_letters(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressing, HEARD_ONSETS, is_name, sounds_like_name};
+    use super::{Addressing, is_name, sounds_like_name};
 
     #[test]
     fn spellings_of_the_name_are_reduced_before_they_are_compared() {
@@ -439,13 +439,13 @@ mod tests {
             "travis", "tavis", "charvis", "chavis", "garvis", "tchavis", "zarvis", "travi",
             "travisse", "shavis", "chavez", "charvice", "parvis", "pavice", "parvez",
         ] {
-            assert!(sounds_like_name(word, HEARD_ONSETS), "{word}");
+            assert!(sounds_like_name(word), "{word}");
         }
         for word in [
             "davis", "avis", "gervais", "jervis", "travail", "travers", "gravis", "marvin",
             "service", "trav", "jarive", "chaise", "paris", "pave", "pavillon", "privez",
         ] {
-            assert!(!sounds_like_name(word, HEARD_ONSETS), "{word}");
+            assert!(!sounds_like_name(word), "{word}");
         }
     }
 
