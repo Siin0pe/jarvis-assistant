@@ -238,6 +238,13 @@ pub(crate) fn started(id: &str) -> Entry {
     Entry::Event(VoiceEvent::TtsStarted { turn_id: turn(id) })
 }
 
+pub(crate) fn sentence(id: &str, index: u32) -> Entry {
+    Entry::Event(VoiceEvent::TtsSentence {
+        turn_id: turn(id),
+        index,
+    })
+}
+
 pub(crate) fn ended(id: &str) -> Entry {
     Entry::Event(VoiceEvent::TtsEnded { turn_id: turn(id) })
 }
@@ -250,11 +257,17 @@ pub(crate) fn played(text: &str) -> Entry {
     Entry::Played(text.to_owned())
 }
 
-/// The log without the syntheses: what is heard and the events.
+/// The log without the syntheses and the sentences' events: what is heard,
+/// and the turns' starts and ends.
 pub(crate) fn heard(entries: &[Entry]) -> Vec<Entry> {
     entries
         .iter()
-        .filter(|entry| !matches!(entry, Entry::Synthesized(_)))
+        .filter(|entry| {
+            !matches!(
+                entry,
+                Entry::Synthesized(_) | Entry::Event(VoiceEvent::TtsSentence { .. })
+            )
+        })
         .cloned()
         .collect()
 }

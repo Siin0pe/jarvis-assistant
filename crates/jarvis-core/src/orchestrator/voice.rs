@@ -3,7 +3,8 @@
 //! (`voice.ptt`), a spoken request starts a turn or runs a direct
 //! command (`direct.rs`), a barge-in ends the turn, and the speech state
 //! and the first word heard (ENF-01, published as `turn.first_word`) come
-//! from `tts.started` / `tts.ended`.
+//! from `tts.started` / `tts.ended`, and the sentence the voice reads
+//! (`speech.sentence`) from `tts.sentence`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. Awake, Jarvis
@@ -101,6 +102,16 @@ impl Orchestrator {
                 self.listen.on_tts_started().await;
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });
+            }
+            VoiceEvent::TtsSentence { turn_id, .. } if is_test_speech(&turn_id) => {}
+            // Where the sentence ends in the answer: the HUD shows the answer
+            // as far as the voice reads it.
+            VoiceEvent::TtsSentence { turn_id, index } => {
+                let end = self.shared.lock().said_end(&turn_id, index);
+                if let Some(end) = end {
+                    self.bus
+                        .publish(Some(turn_id), Event::SpeechSentence { end: Some(end) });
+                }
             }
             VoiceEvent::TtsEnded { turn_id } => {
                 // An answer is an exchange: the automatic pause counts from

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth, VoiceInfo};
+use jarvis_protocol::{AudioDevice, Lang, TurnId, VoiceEvent, VoiceHealth, VoiceInfo};
 use jarvis_voice::{
     AudioBackend, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice, ListeningParts,
     OutputError, SampleSink, ShortStep, Speech, SpeechParts, StreamFormat, SttEngine, SttError,
@@ -319,6 +319,20 @@ pub(crate) async fn next(events: &mut UnboundedReceiver<VoiceEvent>) -> VoiceEve
         .await
         .expect("no voice event")
         .expect("voice events closed")
+}
+
+/// Waits for `turn`'s first sound: its `tts.started`, then its first
+/// sentence's `tts.sentence`.
+pub(crate) async fn sounds(events: &mut UnboundedReceiver<VoiceEvent>, turn: &TurnId) {
+    let started = VoiceEvent::TtsStarted {
+        turn_id: turn.clone(),
+    };
+    assert_eq!(next(events).await, started);
+    let sentence = VoiceEvent::TtsSentence {
+        turn_id: turn.clone(),
+        index: 0,
+    };
+    assert_eq!(next(events).await, sentence);
 }
 
 impl FakeParts {

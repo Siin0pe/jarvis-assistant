@@ -146,10 +146,7 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
         .await
         .unwrap();
     voice.end_turn(turn.clone()).await;
-    assert_eq!(
-        next(&mut events).await,
-        VoiceEvent::TtsStarted { turn_id: turn }
-    );
+    fakes::sounds(&mut events, &turn).await;
     drop(release);
     assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
     assert_eq!(
@@ -222,12 +219,7 @@ async fn a_started_voice_speaks_a_turn_and_ends_it() {
         .unwrap();
     voice.end_turn(turn.clone()).await;
 
-    assert_eq!(
-        next(&mut events).await,
-        VoiceEvent::TtsStarted {
-            turn_id: turn.clone()
-        }
-    );
+    fakes::sounds(&mut events, &turn).await;
     assert_eq!(
         next(&mut events).await,
         VoiceEvent::TtsEnded { turn_id: turn }
@@ -377,10 +369,7 @@ async fn over_jarvis(heard: &'static str, audio: &[f32]) -> Vec<VoiceEvent> {
         .await
         .unwrap();
     voice.end_turn(turn.clone()).await;
-    assert_eq!(
-        next(&mut events).await,
-        VoiceEvent::TtsStarted { turn_id: turn }
-    );
+    fakes::sounds(&mut events, &turn).await;
 
     say(&sink, audio).await;
     let mut after = Vec::new();

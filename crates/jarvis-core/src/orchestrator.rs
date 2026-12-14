@@ -22,6 +22,7 @@ use crate::plugins_tool::PluginLink;
 use crate::sessions::SessionManager;
 use crate::settings_tool::ShortcutKeys;
 
+mod answer;
 mod assistant_memory;
 mod assistant_plugins;
 mod assistant_settings;

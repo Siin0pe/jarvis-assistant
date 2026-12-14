@@ -157,6 +157,7 @@ fn events_use_spec_names() {
             "profile.changed",
         ),
         (Event::SpeechState { speaking: true }, "speech.state"),
+        (Event::SpeechSentence { end: Some(42) }, "speech.sentence"),
         (
             Event::ModelHealth {
                 health: ModelHealth::Starting,
@@ -318,6 +319,13 @@ fn voice_events_use_spec_names() {
                 turn_id: turn.clone(),
             },
             "tts.started",
+        ),
+        (
+            VoiceEvent::TtsSentence {
+                turn_id: turn.clone(),
+                index: 2,
+            },
+            "tts.sentence",
         ),
         (VoiceEvent::TtsEnded { turn_id: turn }, "tts.ended"),
         (VoiceEvent::SpeechStart, "voice.speech_start"),

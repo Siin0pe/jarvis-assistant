@@ -84,6 +84,7 @@ impl Current {
             | Event::PermissionDecision { .. }
             | Event::TurnEnded { .. }
             | Event::TurnFirstWord { .. }
+            | Event::SpeechSentence { .. }
             | Event::ListenState { .. }
             | Event::ListenWoke { .. }
             | Event::TelemetryTick { .. }

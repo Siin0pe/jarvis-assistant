@@ -9,16 +9,25 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use jarvis_protocol::Lang;
+use jarvis_protocol::{Lang, VoiceEvent};
 use tts::{
-    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
-    started, synthesized, turn, wait_for,
+    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, sentence, speaker,
+    speaker_with, started, synthesized, turn, wait_for,
 };
 
 fn syntheses(entries: &[Entry]) -> Vec<Entry> {
     entries
         .iter()
         .filter(|entry| matches!(entry, Entry::Synthesized(_)))
+        .cloned()
+        .collect()
+}
+
+/// The sentences' events of the log, in order.
+fn sentences(entries: &[Entry]) -> Vec<Entry> {
+    entries
+        .iter()
+        .filter(|entry| matches!(entry, Entry::Event(VoiceEvent::TtsSentence { .. })))
         .cloned()
         .collect()
 }
@@ -53,8 +62,13 @@ fn starts_at_the_first_sound_without_waiting_for_the_rest_of_the_answer() {
     let entries = wait_for(&log, &woken, &played(FIRST));
     assert_eq!(
         entries,
-        [synthesized(FIRST), started("a"), played(FIRST)],
-        "tts.started just before the first sound"
+        [
+            synthesized(FIRST),
+            started("a"),
+            sentence("a", 0),
+            played(FIRST)
+        ],
+        "tts.started and tts.sentence just before the first sound"
     );
     std::thread::sleep(Duration::from_millis(200));
     assert!(
@@ -160,6 +174,48 @@ fn plays_one_sentence_right_after_another() {
             "{gap:?} of silence between sentences"
         );
     }
+}
+
+#[test]
+fn each_sentence_is_announced_just_before_its_sound_with_its_index() {
+    let (speaker, log, woken) = speaker(0);
+    for text in [FIRST, "…silent…", SECOND] {
+        speaker.speak(text.to_owned(), turn("a"), Lang::Fr).unwrap();
+    }
+    speaker.end_turn(turn("a")).unwrap();
+    let entries = wait_for(&log, &woken, &ended("a"));
+    // The sentence without sound is never announced; the next one keeps
+    // its place in the turn.
+    assert_eq!(sentences(&entries), [sentence("a", 0), sentence("a", 2)]);
+    let announced = entries.iter().position(|e| *e == sentence("a", 2));
+    let sound = entries.iter().position(|e| *e == played(SECOND));
+    assert_eq!(announced.map(|at| at + 1), sound, "{entries:#?}");
+}
+
+#[test]
+fn sentences_joined_into_one_sound_give_the_last_index() {
+    let (speaker, log, woken) = speaker(15);
+    for text in ["Oui.", FIRST, "Voilà."] {
+        speaker.speak(text.to_owned(), turn("a"), Lang::Fr).unwrap();
+    }
+    speaker.end_turn(turn("a")).unwrap();
+    let entries = wait_for(&log, &woken, &ended("a"));
+    assert_eq!(sentences(&entries), [sentence("a", 1), sentence("a", 2)]);
+}
+
+#[test]
+fn each_turn_counts_its_sentences_from_zero() {
+    let (speaker, log, woken) = speaker(0);
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    speaker
+        .speak(SECOND.to_owned(), turn("b"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("b")).unwrap();
+    let entries = wait_for(&log, &woken, &ended("b"));
+    assert_eq!(sentences(&entries), [sentence("a", 0), sentence("b", 0)]);
 }
 
 #[test]

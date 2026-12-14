@@ -32,6 +32,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "turn.ended",
     "turn.first_word",
     "speech.state",
+    "speech.sentence",
     "listen.state",
     "listen.woke",
     "telemetry.tick",
@@ -177,6 +178,18 @@ pub enum Event {
     SpeechState {
         /// `true` while the assistant's voice is playing.
         speaking: bool,
+    },
+    /// Jarvis's voice starts saying a sentence of the turn's answer,
+    /// relayed from `tts.sentence`: while the voice reads the answer, the
+    /// HUD shows it up to there.
+    #[serde(rename = "speech.sentence")]
+    SpeechSentence {
+        /// Where the sentence ends in the turn's answer, the text of its
+        /// `turn.delta`s put together, in UTF-16 code units (JavaScript's
+        /// `length`). `None`: the voice reads no more of the answer (it
+        /// refused a sentence, or the answer had nothing to read), whose
+        /// rest shows as it comes.
+        end: Option<u32>,
     },
     /// The listening state changed, including the automatic pause (EF-28).
     #[serde(rename = "listen.state")]
