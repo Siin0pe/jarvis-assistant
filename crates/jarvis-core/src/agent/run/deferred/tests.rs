@@ -55,7 +55,7 @@ fn connections_within_a_tenth_of_the_context_are_sent_whole() {
     let all = specs.clone();
     let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
     assert_eq!(kept, all);
-    assert!(deferred.specs.is_empty());
+    assert_eq!(deferred.specs.len(), 0);
     assert!(!owners.contains_key(TOOLS_LOAD));
 }
 
@@ -186,5 +186,5 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
     // Loaded: the next call of it runs.
     let (run, held) = deferred.hold(vec![call("linear_5")]);
     assert_eq!(run.len(), 1);
-    assert!(held.is_empty());
+    assert_eq!(held.len(), 0);
 }
