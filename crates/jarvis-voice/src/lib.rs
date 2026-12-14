@@ -106,7 +106,7 @@ pub use capture::{
     StopReporter, StreamFormat, SystemAudio,
 };
 pub use clock::{Clock, SteppedClock, SystemClock, Worker, WorkerGuard};
-pub use echo::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
+pub use echo::{ECHO_RUN_WORDS, EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};

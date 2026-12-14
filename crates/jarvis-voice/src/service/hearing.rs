@@ -414,8 +414,13 @@ impl Hearing {
                     self.barge_in(out);
                 }
                 // The user's words, without the echo of Jarvis's voice that
-                // opened the utterance.
-                let said = after_words(text, self.echo_words, *lang);
+                // opened the utterance or came between them.
+                let kept = (self.filter).without_echo(
+                    after_words(text, self.echo_words, *lang),
+                    *lang,
+                    read.now,
+                );
+                let said = kept.as_str();
                 if read.requests {
                     // Called again during a conversation: the window opens
                     // again, and all the user's words are the request.
