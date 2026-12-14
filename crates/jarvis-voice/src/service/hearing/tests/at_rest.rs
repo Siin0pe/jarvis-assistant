@@ -135,3 +135,36 @@ fn a_call_in_a_conversation_is_a_wake_and_the_whole_request() {
         ["Wake", "final: Jarvis, et demain ?"]
     );
 }
+
+/// A rig at rest whose stream gives no text, and whose short take reads
+/// `heard`.
+fn at_rest_short(heard: &str) -> Rig {
+    let mut rig = rig_of(
+        ScriptedStt::new(
+            Vec::new(),
+            Duration::from_millis(200),
+            Duration::from_secs(30),
+        )
+        .hearing_short(&[heard]),
+    );
+    rig.names = true;
+    rig
+}
+
+#[test]
+fn the_name_said_alone_with_no_text_from_the_stream_wakes_jarvis() {
+    let mut rig = at_rest_short("Jarvis, Jarvis");
+    let mut events = rig.read(2_000, false, false);
+    events.extend(rig.read(600, true, false));
+    events.extend(rig.read(6_000, false, false));
+    assert_eq!(texts(&events), ["Wake"]);
+}
+
+#[test]
+fn another_short_word_at_rest_with_no_text_wakes_nothing() {
+    let mut rig = at_rest_short("Charles, Charles");
+    let mut events = rig.read(2_000, false, false);
+    events.extend(rig.read(600, true, false));
+    events.extend(rig.read(6_000, false, false));
+    assert_eq!(events, []);
+}

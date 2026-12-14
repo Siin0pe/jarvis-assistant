@@ -119,7 +119,7 @@ pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
     BEAM_PATHS, BLANK_PENALTY, Block, EndpointSettings, Endpointer, NAME_BOOST_SCORE,
-    Retranscriber, SECOND_PASS_THREADS, STT_MODEL_ID, SecondPass, ShortStep, ShortTake,
+    Retranscriber, SECOND_PASS_THREADS, STT_MODEL_ID, SecondPass, ShortStep, ShortTake, ShortWord,
     StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
     TwoPass,
 };
