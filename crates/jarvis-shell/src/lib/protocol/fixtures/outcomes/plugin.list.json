@@ -334,6 +334,106 @@
       "state": {
         "status": "running"
       }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.mail_templates",
+          "name": "Modèles de mails",
+          "description": "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [],
+          "hosts": [],
+          "requires": [],
+          "icon": "pen"
+        },
+        "engine": {
+          "mcp": [
+            {
+              "name": "mail_templates",
+              "bin": "jarvis-mail_templates"
+            }
+          ],
+          "skills": "skills/",
+          "hooks": [],
+          "tools": [
+            {
+              "name": "mail_templates.list",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": true,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "mail_templates.list",
+                "fr": "Lister les modèles de mails"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "mail_templates.add",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "mail_templates.add",
+                "fr": "Ajouter un modèle de mail"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "mail_templates.update",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "mail_templates.update",
+                "fr": "Modifier un modèle de mail"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            },
+            {
+              "name": "mail_templates.remove",
+              "confirm": null,
+              "confirmWhen": null,
+              "readOnly": false,
+              "shallow": false,
+              "summary": null,
+              "label": {
+                "en": "mail_templates.remove",
+                "fr": "Retirer un modèle de mail"
+              },
+              "paths": [],
+              "alwaysAllowBy": null,
+              "untrustedOutput": false
+            }
+          ]
+        },
+        "front": {
+          "widgets": [],
+          "popups": [],
+          "window": {
+            "page": "window/index.html"
+          }
+        },
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
     }
   ]
 }

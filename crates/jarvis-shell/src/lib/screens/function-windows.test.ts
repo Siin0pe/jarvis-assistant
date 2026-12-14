@@ -94,7 +94,7 @@ describe("the bar of functions", () => {
     for (const side of ["left", "top", "right"] as const) {
       const { root } = await mount(side);
       expect(find(root, ".side").classList.contains(side)).toBe(true);
-      expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels"]);
+      expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels", "Modèles de mails"]);
       document.body.innerHTML = "";
     }
   });
@@ -102,9 +102,9 @@ describe("the bar of functions", () => {
   it("follows `plugin.state` without reading the list again: an icon comes with a function turned on and goes with it", async () => {
     const { root, store } = await mount();
     publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "disabled" } });
-    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Rappels"]);
+    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Rappels", "Modèles de mails"]);
     publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "starting" } });
-    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels"]);
+    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels", "Modèles de mails"]);
   });
 
   it("opens the page in « Fonctions » of a function without a window", async () => {

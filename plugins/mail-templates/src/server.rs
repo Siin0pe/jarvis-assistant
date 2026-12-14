@@ -57,6 +57,17 @@ struct AddArgs {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct UpdateArgs {
+    name: String,
+    #[serde(default)]
+    new_name: Option<String>,
+    #[serde(default)]
+    subject: String,
+    body: String,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NameArgs {
     name: String,
@@ -128,6 +139,16 @@ impl TemplatesServer {
                     fields.join(", ")
                 )
             })
+        })
+        .await
+    }
+
+    async fn update(&self, arguments: UpdateArgs) -> Result<String, TemplatesError> {
+        let name = arguments.new_name.as_deref().unwrap_or(&arguments.name);
+        let template = Template::new(name, &arguments.subject, &arguments.body)?;
+        self.change(move |book| {
+            let changed = book.replace(&arguments.name, template)?;
+            Ok(format!("Template « {} » changed.", changed.name))
         })
         .await
     }
@@ -219,6 +240,7 @@ impl ServerHandler for TemplatesServer {
         let done = match tool {
             TemplatesTool::List => self.list(parse(arguments)?).await,
             TemplatesTool::Add => self.add(parse(arguments)?).await,
+            TemplatesTool::Update => self.update(parse(arguments)?).await,
             TemplatesTool::Remove => self.remove(parse(arguments)?).await,
             TemplatesTool::Fill => self.fill(parse(arguments)?).await,
         };

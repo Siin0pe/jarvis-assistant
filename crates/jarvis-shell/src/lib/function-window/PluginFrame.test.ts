@@ -29,7 +29,7 @@ function frame(): HTMLIFrameElement {
 }
 
 describe("PluginFrame", () => {
-  it("sends the page the frame's colour scheme and the sheet, and shows it once the page is ready", () => {
+  it("sends the page the frame's colour scheme and the sheet, and shows it once the page is ready, loading until then", () => {
     const iframe = frame();
     iframe.style.setProperty("color-scheme", "light");
     // happy-dom loads no frame: the page's window is a stand-in that keeps what it is told.
@@ -43,6 +43,7 @@ describe("PluginFrame", () => {
     expect(hello.colorScheme).toBe("light");
     expect(hello.style).toContain("button");
     expect(iframe.classList).not.toContain("ready");
+    expect(iframe.getAttribute("aria-busy")).toBe("true");
     // A message from elsewhere does not show it.
     window.dispatchEvent(new MessageEvent("message", { source: window, origin: "null", data: { type: "ready" } }));
     flushSync();
@@ -50,5 +51,6 @@ describe("PluginFrame", () => {
     window.dispatchEvent(new MessageEvent("message", { source: page, origin: "null", data: { type: "ready" } }));
     flushSync();
     expect(iframe.classList).toContain("ready");
+    expect(iframe.hasAttribute("aria-busy")).toBe(false);
   });
 });

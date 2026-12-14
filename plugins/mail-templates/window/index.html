@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Modèles de mails</title>
+    <link rel="stylesheet" href="window.css" />
+    <script type="module" src="window.js"></script>
+  </head>
+  <body>
+    <main>
+      <h2 id="list-title" class="visually-hidden">Modèles de mails</h2>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <ul id="list" class="list" aria-labelledby="list-title"></ul>
+      <section id="editor" class="editor" aria-labelledby="editor-title">
+        <h3 id="editor-title">Nouveau modèle</h3>
+        <label class="field">
+          <span id="name-label">Nom</span>
+          <input id="name" type="text" maxlength="80" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span id="subject-label">Objet</span>
+          <input id="subject" type="text" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span id="body-label">Texte</span>
+          <textarea id="body" rows="4" aria-describedby="hint"></textarea>
+        </label>
+        <p id="hint" class="muted">Écris les champs à remplir entre accolades, comme {prénom}.</p>
+        <div class="actions">
+          <button id="save" type="button" class="primary">Ajouter</button>
+          <button id="cancel" type="button" hidden>Annuler</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

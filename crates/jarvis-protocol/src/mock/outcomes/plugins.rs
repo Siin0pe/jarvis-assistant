@@ -56,6 +56,7 @@ fn plugin(
                     "reminders" => PluginIcon::Bell,
                     "websearch" => PluginIcon::Search,
                     "files" => PluginIcon::Folder,
+                    "mail_templates" => PluginIcon::Pen,
                     _ => PluginIcon::Document,
                 }),
             },
@@ -74,6 +75,56 @@ fn plugin(
         },
         state: PluginState::Running,
     }
+}
+
+/// The page every window of the demo's plugins names.
+fn window() -> FrontSurface {
+    FrontSurface {
+        widgets: Vec::new(),
+        popups: Vec::new(),
+        window: Some(PluginWindow {
+            page: "window/index.html".to_owned(),
+        }),
+    }
+}
+
+/// The mail templates plugin, with its window.
+fn mail_templates() -> PluginInfo {
+    let mut templates = plugin(
+        "mail_templates",
+        "Modèles de mails",
+        "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+        Vec::new(),
+        &[],
+        vec![
+            tool(
+                "mail_templates.list",
+                "Lister les modèles de mails",
+                true,
+                None,
+            ),
+            tool(
+                "mail_templates.add",
+                "Ajouter un modèle de mail",
+                false,
+                None,
+            ),
+            tool(
+                "mail_templates.update",
+                "Modifier un modèle de mail",
+                false,
+                None,
+            ),
+            tool(
+                "mail_templates.remove",
+                "Retirer un modèle de mail",
+                false,
+                None,
+            ),
+        ],
+    );
+    templates.manifest.front = Some(window());
+    templates
 }
 
 /// The reminders plugin, with its window.
@@ -96,13 +147,7 @@ fn reminders() -> PluginInfo {
             ),
         ],
     );
-    reminders.manifest.front = Some(FrontSurface {
-        widgets: Vec::new(),
-        popups: Vec::new(),
-        window: Some(PluginWindow {
-            page: "window/index.html".to_owned(),
-        }),
-    });
+    reminders.manifest.front = Some(window());
     reminders
 }
 
@@ -159,6 +204,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 ],
             ),
             reminders(),
+            mail_templates(),
         ],
     }
 }
@@ -173,7 +219,7 @@ mod tests {
         let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
             panic!("plugin.list answers plugins");
         };
-        assert_eq!(plugins.len(), 4);
+        assert_eq!(plugins.len(), 5);
         for plugin in plugins {
             plugin.manifest.validate().unwrap();
         }

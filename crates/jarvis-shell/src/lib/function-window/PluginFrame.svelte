@@ -5,8 +5,8 @@
   // its calls go to the core with its plugin's id set here, each answered
   // once, and it hears when its plugin's data may have changed (`host.ts`).
   // The frame takes the HUD's colour scheme, and the page its look with it
-  // (`hello`); the frame stays hidden until the page says it took it
-  // (`ready`).
+  // (`hello`); the frame stays hidden, and says it loads (`aria-busy`),
+  // until the page says it took it (`ready`).
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { currentKeySystem } from "../platform";
@@ -80,6 +80,7 @@
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
     class:ready
+    aria-busy={ready ? undefined : "true"}
     onload={() => (loaded = true)}
   ></iframe>
 {/if}
