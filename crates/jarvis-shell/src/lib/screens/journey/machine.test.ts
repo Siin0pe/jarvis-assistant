@@ -47,7 +47,7 @@ describe("the machine the core found", () => {
 
     expect(view?.facts.map((fact) => fact.value)).toEqual(["Non communiqué", "Non communiqué", "Non communiqué"]);
     expect(view?.advice).toEqual([
-      "Jarvis n'a pas pu lire la mémoire vidéo de ta carte : choisis ton modèle à l'étape suivante.",
+      "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
     ]);
   });
 
@@ -56,7 +56,7 @@ describe("the machine the core found", () => {
 
     expect(view?.facts).toEqual([]);
     expect(view?.advice).toEqual([
-      "Jarvis n'a pas trouvé de carte NVIDIA : choisis ton modèle à l'étape suivante, les réponses seront plus lentes.",
+      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
     ]);
   });
 
@@ -68,7 +68,7 @@ describe("the machine the core found", () => {
 
   it("says the driver version the core reports as the minimum", () => {
     expect(machineView(machine({ driverTooOld: true, driverMinimum: 600 }))?.advice).toEqual([
-      "Ton pilote NVIDIA est trop ancien : la version 600 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
+      "Mets à jour ton pilote NVIDIA (version 600 ou plus), puis relance Jarvis.",
     ]);
   });
 
@@ -77,7 +77,7 @@ describe("the machine the core found", () => {
 
     expect(advice).toHaveLength(2);
     expect(advice?.[0]).toContain("un peu juste");
-    expect(advice?.[1]).toContain("trop ancien");
+    expect(advice?.[1]).toContain("pilote NVIDIA");
   });
 
   it("shows nothing before the core read the machine", () => {

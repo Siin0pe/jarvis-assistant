@@ -140,7 +140,7 @@ describe("ListeningSection", () => {
     await press(pause, "Space", { ctrlKey: true });
     expect(pause.textContent).toContain("Ctrl + Espace : ces touches sont déjà celles de « Jarvis ».");
     await press(pause, "F4", { altKey: true });
-    expect(pause.textContent).toContain("Alt + F4 : une autre application ou le système a déjà ces touches.");
+    expect(pause.textContent).toContain("Alt + F4 : ces touches sont déjà prises.");
 
     expect(sent.filter((c) => c.type === "shortcut.set").map((c) => (c as { keys: string }).keys)).toEqual([
       "KeyJ",
@@ -186,7 +186,7 @@ describe("ListeningSection", () => {
     });
     expect(card(root, "« Jarvis »").textContent).toContain("Les raccourcis ne marchent pas sur ce système.");
     expect(keysOf(card(root, "« Jarvis, pause »"))).toEqual(["Alt", "P"]);
-    expect(card(root, "« Jarvis, pause »").textContent).toContain("Une autre application ou le système a déjà ces touches");
+    expect(card(root, "« Jarvis, pause »").textContent).toContain("Ces touches sont déjà prises : ce raccourci ne marche pas");
     expect(card(root, "« Jarvis, stop »").querySelector(".problem")).toBeNull();
   });
 
@@ -209,7 +209,7 @@ describe("ListeningSection", () => {
       ],
     });
     expect(keysOf(pause)).toEqual(["Ctrl", "Maj", "P"]);
-    expect(pause.textContent).toContain("Une autre application ou le système a déjà ces touches");
+    expect(pause.textContent).toContain("Ces touches sont déjà prises : ce raccourci ne marche pas");
   });
 
   it("sends the automatic pause chosen with the settings read, and shows it", async () => {

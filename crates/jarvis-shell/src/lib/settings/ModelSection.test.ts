@@ -71,7 +71,7 @@ describe("ModelSection", () => {
     await settle();
     expect(radios(root)).toEqual({ standard: true, light: false });
     expect([badge(root, "standard"), badge(root, "light")]).toEqual(["Actif", ""]);
-    expect(find(root, "fieldset").textContent).toContain("Modèle plus petit, plus rapide");
+    expect(find(root, "fieldset").textContent).toContain("Plus rapide, un peu moins précis");
   });
 
   it("selects a profile, shows the restart, then follows profile.changed", async () => {

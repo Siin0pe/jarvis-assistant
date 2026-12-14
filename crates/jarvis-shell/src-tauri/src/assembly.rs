@@ -15,7 +15,7 @@
 //! the secrets. None of them is replaced by a fake: each stand-in says what
 //! is missing.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, bail};
@@ -45,6 +45,9 @@ use permissions::permission_gate;
 use plugins::plugin_host;
 use updates::update_manager;
 
+pub(crate) use sidecar::exe_dir;
+pub use sidecar::{LLAMA_SERVER_ENV, llama_server_program};
+
 mod config;
 mod database;
 mod engine;
@@ -55,30 +58,6 @@ mod plugins;
 mod sidecar;
 mod telemetry;
 mod updates;
-
-/// Environment variable naming the llama-server program, for a development
-/// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
-pub const LLAMA_SERVER_ENV: &str = "JARVIS_LLAMA_SERVER";
-
-/// The llama-server program: [`LLAMA_SERVER_ENV`] when set and not empty,
-/// else `llama-server` next to the Jarvis executable, where Tauri puts a
-/// sidecar.
-///
-/// # Errors
-///
-/// When the Jarvis executable cannot be located.
-pub fn llama_server_program() -> anyhow::Result<PathBuf> {
-    let from_env = std::env::var_os(LLAMA_SERVER_ENV);
-    Ok(sidecar::llama_server_in(from_env.as_deref(), &exe_dir()?))
-}
-
-/// The folder of the executable, where Tauri puts the sidecars.
-pub(crate) fn exe_dir() -> anyhow::Result<PathBuf> {
-    let exe = std::env::current_exe().context("cannot locate the Jarvis executable")?;
-    exe.parent()
-        .map(Path::to_path_buf)
-        .context("the Jarvis executable has no parent folder")
-}
 
 /// Jarvis assembled: the orchestrator that runs the turns, the bus of its
 /// events, and the model server it talks to.
