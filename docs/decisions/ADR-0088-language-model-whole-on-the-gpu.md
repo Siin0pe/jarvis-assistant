@@ -47,7 +47,7 @@ llama-server writes its log, placement included, to its error output. With none 
 ## Consequences
 
 - On an 8 GB card, the whole language model fits on the GPU while the rest of the machine takes up to 1,482 MiB of video memory (8,187 − 6,705), against 208 MiB with the projector on the GPU.
-- Reading a screen capture costs processor time: the projector (876 MiB of F16 weights) encodes the image on the CPU, about 8 s for one screen. The screen plugin shares a look's 1,280 tokens between its screens ([plugins](../architecture/plugins.md)) and llama-server bounds each image to 512, so a look at three screens (405 tokens each) takes about 20 s.
+- Reading a screen capture costs processor time: the projector (876 MiB of F16 weights) encodes the image on the CPU, about 8 s for one screen. The screen plugin shares a look's 1,280 tokens between its screens ([plugins](../architecture/plugins.md)) and llama-server bounds each image to 512, so a look at three screens (405 tokens each) takes about 20 s. These two times are the target of a look on the 8 GB profile ([numbers](../rules/numbers.md)).
 - A smaller projector (a quantized `mmproj`) would leave room on the GPU beside the whole model; the catalogue ships the F16 one.
 - The log shows, at each start, how many layers reached the GPU and what `--fit` decided, and after each answer its prompt and generation speeds: a slow model on a user's machine can be explained from their log.
 - A new line worth logging is a new entry in `server_log`'s list, with a test; a debug verbosity is never passed to llama-server.
