@@ -42,11 +42,13 @@ A connected server's tools go to the engine through the `ServerHost` port, owned
 The catalogue is **built** ([ADR-0104](../decisions/ADR-0104-connection-catalogue.md)): `connection.catalogue` lists Google Agenda, then Gmail, each with its address (Google's `/mcp/v1self`, the endpoint for a client without elicitation), its publisher, what it reads (`ConnectionReading`) and changes (`ConnectionChange`), and its sign-in (`client_of_the_user`: a client the user creates in their own Google project); the sign-in with the user's client and Outlook are planned.
 At start every recorded connection connects without a browser, a server that asks a sign-in left disconnected; a server that closes the connection is `failed { lost }`, its tools removed.
 
-The screen plugin is **built**: `jarvis.screen` (`plugins/screen`) gives the model `screen.look { x, y, width, height }`.
-The four values are a zone in pixels from the primary screen's top-left corner, parsed into a flat struct with `deny_unknown_fields`; leaving all four out looks at the whole primary screen.
-A partial zone, a zero size, a start before the screen, a zone that leaves it, and an unknown field are refused before the image is sent.
-The result is an MCP image content (`image/png`), the path EF-09 sends a capture to the vision projector on;
-the tool is `readOnly` and its output is `untrustedOutput`, so a step the model asks after reading the screen is flagged on the card (ADR-0030). Windows captures through Windows Graphics Capture (`windows-capture`, MIT);
+The screen plugin is **built**: `jarvis.screen` (`plugins/screen`) gives the model `screen.list` and `screen.look { screen, x, y, width, height }`.
+`screen.list` gives the screens numbered left to right, then top to bottom, each with its name, size, place on the desktop, and whether it is the primary one or holds the active window (`Screens`).
+`screen.look` captures the screen of the active window when `screen` is left out (the primary one when no window has the focus), one screen by its number, or `"all"`; the four other values are a zone in pixels from the chosen screen's top-left corner, parsed into a flat struct with `deny_unknown_fields`, and leaving them out looks at the whole screen.
+A partial zone, a zero size, a start before the screen, a zone that leaves it, a zone on `"all"`, a screen number past the last, and an unknown field are refused before the image is sent.
+Each capture is brought within its share of the look's visual tokens before it is sent (`shrink`): one look spends at most 1,280 tokens of 32x32 pixels, shared between its screens with at least 256 each, the range the Qwen3-VL README gives for one image; a 1920x1080 screen alone goes at 1504x832, three together at 864x480 each, each pixel the mean of the block it covers, and a capture within its share goes as it is. The text before each image gives the screen, the captured size and the size sent, so the model can look again at a zone to read small text.
+The result is an MCP image content (`image/png`) per screen, the path EF-09 sends a capture to the vision projector on;
+both tools are `readOnly` and the look's output is `untrustedOutput`, so a step the model asks after reading the screen is flagged on the card (ADR-0030). Windows lists the screens through `display-info` (Apache-2.0) and captures through Windows Graphics Capture (`windows-capture`, MIT);
 Linux and macOS refuse with a reason, their port (X11 and the PipeWire portal, ScreenCaptureKit) being planned, and choosing the zone by drawing it above the screen (the screen popup) is planned: the zone comes from the tool's arguments.
 Since the model chooses the zone and a read-only look asks no card, the plugin is off until the user turns it on in « Fonctions ».
 

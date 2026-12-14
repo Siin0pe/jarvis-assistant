@@ -1,23 +1,31 @@
 //! `jarvis-screen`, Jarvis's screen plugin: an MCP server on stdio
-//! that looks at a zone of the primary screen and returns the image to the
-//! model's vision projector (EF-09).
+//! that looks at the user's screens and returns their images to the model's
+//! vision projector (EF-09).
 //!
-//! Its tool is `screen.look { x, y, width, height }`: the four arguments give
-//! a zone in pixels from the primary screen's top-left corner; leaving all
-//! four out captures the whole primary screen. The arguments are parsed with
-//! `deny_unknown_fields`, the zone is checked against the captured screen
-//! before it is cut, and the result is an MCP image content holding a PNG.
+//! `screen.list` gives the screens, numbered left to right with their name,
+//! size and place. `screen.look { screen, x, y, width, height }` captures one
+//! screen (the active window's by default, or a number from the list) or
+//! `"all"` of them; the four other arguments give a zone in pixels from the
+//! chosen screen's top-left corner, and leaving them out captures the whole
+//! screen. The arguments are parsed with `deny_unknown_fields`, the zone is
+//! checked against the captured screen before it is cut, and each capture is
+//! brought within its share of the look's visual tokens ([`shrink`]) before
+//! it goes as an MCP image content holding a PNG.
 //!
-//! Windows capture uses Windows Graphics Capture through `windows-capture`.
-//! An interactive selector above the screen, and capture on Linux and macOS,
-//! are follow-ups.
+//! Windows lists the screens through `display-info` and captures through
+//! Windows Graphics Capture (`windows-capture`). An interactive selector
+//! above the screen, and capture on Linux and macOS, are follow-ups.
 
 #![forbid(unsafe_code)]
 mod capture;
+#[cfg(test)]
+mod fake;
 mod frame;
 mod look;
 mod png;
+mod screens;
 mod server;
+mod shrink;
 mod zone;
 
 use std::process::ExitCode;
@@ -57,19 +65,24 @@ mod tests {
     use jarvis_protocol::PluginManifest;
 
     #[test]
-    fn the_manifest_declares_the_look_tool() {
+    fn the_manifest_declares_the_list_and_look_tools() {
         let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
             .expect("the screen manifest is valid");
         assert_eq!(manifest.plugin.id.as_str(), "jarvis.screen");
         // The user turns it on: the model picks the zone, with no card.
         assert!(!manifest.plugin.default_enabled);
         let engine = manifest.engine.expect("an engine surface");
-        let tool = engine
-            .tools
-            .iter()
-            .find(|tool| tool.name == "screen.look")
-            .expect("the look tool is declared");
-        assert!(tool.read_only);
-        assert!(tool.untrusted_output);
+        let tool = |name: &str| {
+            engine
+                .tools
+                .iter()
+                .find(|tool| tool.name == name)
+                .expect("the tool is declared")
+        };
+        let look = tool("screen.look");
+        assert!(look.read_only);
+        assert!(look.untrusted_output);
+        let list = tool("screen.list");
+        assert!(list.read_only);
     }
 }

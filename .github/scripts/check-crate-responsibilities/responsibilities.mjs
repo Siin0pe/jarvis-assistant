@@ -386,6 +386,13 @@ export const RESPONSIBILITIES = [
     platforms: ["windows"],
     reason: "Windows Graphics Capture for a zone of the screen",
   },
+  {
+    pkg: "jarvis-screen",
+    crate: "display_info",
+    module: "jarvis_screen::capture::windows",
+    platforms: ["windows"],
+    reason: "the screens, their names and places, read without unsafe of the plugin's own",
+  },
 
   // The bench is a development tool outside the application (docs/architecture.md):
   // its whole crate may use the instruments it measures with.

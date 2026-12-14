@@ -1,9 +1,10 @@
-# Jarvis's screen plugin (JAR-25): looks at a zone of the screen and gives the
-# image to the model's vision projector (EF-09).
+# Jarvis's screen plugin: lists the screens, looks at one, a zone of
+# it or all of them, and gives the images to the model's vision projector
+# (EF-09).
 [plugin]
 id = "jarvis.screen"
 name = "Écran"
-description = "Regarde une zone de l'écran."
+description = "Regarde tes écrans."
 version = "0.1.0"
 api = "1"
 icon = "monitor"
@@ -15,5 +16,6 @@ permissions = ["screen"]
 [engine]
 mcp = [{ name = "screen", bin = "jarvis-screen" }]
 tools = [
+  { name = "screen.list", label = { en = "List the screens", fr = "Lister les écrans" }, readOnly = true, summary = { en = "List the screens", fr = "Lister les écrans" } },
   { name = "screen.look", label = { en = "Look at the screen", fr = "Regarder l'écran" }, readOnly = true, summary = { en = "Look at the screen", fr = "Regarder l'écran" }, untrustedOutput = true },
 ]

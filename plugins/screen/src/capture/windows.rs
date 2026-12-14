@@ -1,10 +1,14 @@
 //! Windows screen capture, through Windows Graphics Capture (`windows-capture`,
-//! MIT): one frame of the primary monitor, then the plugin cuts the requested
-//! zone out of it.
+//! MIT): one frame of the chosen monitor, then the plugin cuts the requested
+//! zone out of it. The monitors, their names and their places on the desktop
+//! come from `display-info` (Apache-2.0), which reads them with
+//! `GetMonitorInfoW` and `EnumDisplaySettingsW`, so the plugin keeps no
+//! `unsafe` of its own.
 
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
+use display_info::DisplayInfo;
 use tokio_util::sync::CancellationToken;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame as CapturedFrame;
@@ -14,9 +18,11 @@ use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
+use windows_capture::window::Window;
 
 use super::ports::Capturer;
 use crate::frame::{CaptureError, Frame};
+use crate::screens::Display;
 
 /// The 30 s a tool gets (§6.2): a capture that has sent no frame by then is
 /// given up.
@@ -32,11 +38,42 @@ const CANCEL_POLL: Duration = Duration::from_millis(100);
 pub(crate) struct SystemCapturer;
 
 impl Capturer for SystemCapturer {
-    fn capture(&self, cancel: &CancellationToken) -> Result<Frame, CaptureError> {
+    fn screens(&self) -> Result<Vec<Display>, CaptureError> {
+        let displays = DisplayInfo::all().map_err(|err| CaptureError::Capture(err.to_string()))?;
+        // The monitor holding most of the foreground window; none when no
+        // window has the focus (the desktop, a locked session).
+        let active = Window::foreground()
+            .ok()
+            .and_then(|window| window.monitor())
+            .map(|monitor| monitor.as_raw_hmonitor());
+        Ok(displays
+            .into_iter()
+            .map(|display| Display {
+                active: active == Some(display.raw_handle.0),
+                name: if display.friendly_name.trim().is_empty() {
+                    display.name.clone()
+                } else {
+                    display.friendly_name
+                },
+                id: display.name,
+                x: display.x,
+                y: display.y,
+                width: display.width,
+                height: display.height,
+                primary: display.is_primary,
+            })
+            .collect())
+    }
+
+    fn capture(&self, screen: &Display, cancel: &CancellationToken) -> Result<Frame, CaptureError> {
         if cancel.is_cancelled() {
             return Err(CaptureError::Cancelled);
         }
-        let monitor = Monitor::primary().map_err(|err| CaptureError::Capture(err.to_string()))?;
+        // Found again by its system name: a screen unplugged since the list
+        // is an error, never another screen.
+        let display = DisplayInfo::from_name(&screen.id)
+            .map_err(|err| CaptureError::Capture(format!("{}: {err}", screen.id)))?;
+        let monitor = Monitor::from_raw_hmonitor(display.raw_handle.0);
         let (sender, receiver) = sync_channel(1);
         let settings = Settings::new(
             monitor,
