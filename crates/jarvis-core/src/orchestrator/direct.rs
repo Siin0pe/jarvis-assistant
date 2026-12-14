@@ -52,7 +52,7 @@ impl Orchestrator {
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(?command, "direct command");
-                self.run(command, lang).await
+                self.run(command, lang, speech_end_ms).await
             }
         };
         if let Handled::ByTheModel(instruction) = handled {
@@ -72,12 +72,13 @@ impl Orchestrator {
         }
     }
 
-    /// Runs `command`, said in `lang`, or says that the model handles it.
-    async fn run(&self, command: DirectCommand, lang: Lang) -> Handled {
+    /// Runs `command`, said in `lang` with its speech ended at
+    /// `speech_end_ms`, or says that the model handles it.
+    async fn run(&self, command: DirectCommand, lang: Lang, speech_end_ms: u64) -> Handled {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => self.interrupt_current().await,
+            DirectCommand::Interrupt => self.interrupt_said(speech_end_ms).await,
             DirectCommand::Pause => {
                 self.listen.pause().await;
                 self.confirm(Confirmation::Paused, lang);

@@ -66,6 +66,11 @@ pub(super) struct Hearing {
     /// The turn whose voice sounds: from its `tts.started` to its
     /// `tts.ended`.
     sounding: Option<TurnId>,
+    /// The turn the utterance under way is heard over: the one sounding when
+    /// it began, or the first to sound during it. Only that turn is cut by
+    /// it: once a « stop » cuts it, the next answer may start while the
+    /// stop's text is still to come, and the stop is not for that answer.
+    over: Option<TurnId>,
     /// The language of what Jarvis said last: a partial text has none yet.
     said_lang: Lang,
     /// The recognizer is fed: an utterance is under way.
@@ -126,6 +131,7 @@ impl Hearing {
             endpointer,
             filter,
             sounding: None,
+            over: None,
             said_lang: lang,
             feeding: false,
             quiet: 0,
@@ -227,6 +233,7 @@ impl Hearing {
             self.judged_at = None;
             self.barged = false;
             self.echo_words = 0;
+            self.over = None;
             Block {
                 samples: &self.audio,
                 speech: &replay,
@@ -234,12 +241,16 @@ impl Hearing {
                 read_at_ms: read.at_ms,
             }
         };
+        if self.over.is_none() {
+            self.over.clone_from(&self.sounding);
+        }
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(&event, read, out);
                 self.judged_at = None;
                 self.barged = false;
                 self.echo_words = 0;
+                self.over.clone_from(&self.sounding);
             }
             Ok(None) => self.judge_partial(read.now, out),
             Err(error) => tracing::warn!(%error, "speech recognition failed"),
@@ -346,7 +357,7 @@ impl Hearing {
     /// once per utterance. Once words of the utterance were judged his echo,
     /// the words after them decide alone ([`after_echo`]).
     fn judge_partial(&mut self, now: Instant, out: &mut Vec<VoiceEvent>) {
-        if self.barged || self.sounding.is_none() {
+        if !self.may_cut() {
             return;
         }
         let at = self.endpointer.heard_at();
@@ -401,7 +412,7 @@ impl Hearing {
             Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
             Heard::Nothing => tracing::debug!("transcript without words dropped"),
             Heard::User => {
-                if self.sounding.is_some() && !self.barged {
+                if self.may_cut() {
                     self.barge_in(out);
                 }
                 // The user's words, without the echo of Jarvis's voice that
@@ -431,7 +442,7 @@ impl Hearing {
     fn addressed(&mut self, text: &str, lang: Lang, speech_end_ms: u64, out: &mut Vec<VoiceEvent>) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
-                if self.sounding.is_some() && !self.barged {
+                if self.may_cut() {
                     self.barge_in(out);
                 }
                 out.push(VoiceEvent::Wake);
@@ -447,6 +458,12 @@ impl Hearing {
             Addressing::Mention => tracing::debug!("Jarvis spoken of, not called"),
             Addressing::Doubt => tracing::debug!("no call heard"),
         }
+    }
+
+    /// Whether the utterance under way may still cut Jarvis: the turn it is
+    /// heard over sounds, and it has not cut it already.
+    fn may_cut(&self) -> bool {
+        !self.barged && self.sounding.is_some() && self.sounding == self.over
     }
 
     fn barge_in(&mut self, out: &mut Vec<VoiceEvent>) {
