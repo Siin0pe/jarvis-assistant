@@ -135,7 +135,7 @@ fn the_cards_the_human_named_get_the_tier_of_their_size() {
 fn no_card_or_unknown_memory_still_proposes_the_smallest_and_accuses_nobody() {
     assert_eq!(proposed(None).as_deref(), Some("4gb"));
     assert!(!below_smallest_tier(None, &tiers()));
-    let machine = machine(None, &tiers());
+    let machine = machine(None, Hardware::default(), &tiers());
     assert!(machine.card.is_none());
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("4gb")));
@@ -166,7 +166,7 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
         driver_version: Some("570.86".to_owned()),
     };
 
-    let machine = machine(Some(card.clone()), &tiers());
+    let machine = machine(Some(card.clone()), Hardware::default(), &tiers());
 
     assert_eq!(machine.card, Some(card));
     assert_eq!(machine.driver_minimum, MINIMUM_DRIVER_MAJOR);
@@ -211,6 +211,7 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
                 vram_free_mib: None,
                 driver_version: Some("580.65.06".to_owned()),
             }),
+            Hardware::default(),
             &tiers(),
         )
     };
@@ -227,7 +228,7 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     assert!(fits(&model("4gb", 4), Some(&at(3_583))));
     assert!(!fits(&model("8gb", 8), Some(&at(3_583))));
     // No card: the proposed smallest alone accuses nobody else.
-    let no_card = machine(None, &tiers());
+    let no_card = machine(None, Hardware::default(), &tiers());
     assert!(fits(&model("4gb", 4), Some(&no_card)));
     assert!(!fits(&model("8gb", 8), Some(&no_card)));
     // The card is not read yet: no model is refused.
@@ -239,4 +240,26 @@ fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
     // A 16 GB card (16,303 MiB, as a driver reports it) gets Qwen4, listed
     // first, never the 27B beside it (ADR-0087).
     assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
+}
+
+#[test]
+fn the_machine_carries_the_processor_and_the_memory_the_system_gave() {
+    let processor = jarvis_protocol::Processor {
+        name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
+        cores: Some(16),
+        threads: Some(32),
+    };
+    let hardware = Hardware {
+        processor: Some(processor.clone()),
+        memory_total_mib: Some(65_536),
+    };
+
+    let read = machine(None, hardware, &tiers());
+
+    assert_eq!(read.processor, Some(processor));
+    assert_eq!(read.memory_total_mib, Some(65_536));
+    // Nothing given: nothing shown, never a zero.
+    let unread = machine(None, Hardware::default(), &tiers());
+    assert_eq!(unread.processor, None);
+    assert_eq!(unread.memory_total_mib, None);
 }

@@ -25,7 +25,7 @@ use crate::model::CatalogueModel;
 pub enum OnboardingStep {
     /// What Jarvis does, what stays on the computer.
     Welcome,
-    /// The graphics card, its memory, the driver.
+    /// The graphics card, the processor, the memory.
     Machine,
     /// The language model, by profile.
     Model,
@@ -110,6 +110,23 @@ pub struct NvidiaCard {
     pub driver_version: Option<String>,
 }
 
+/// The processor, as the system reports it.
+///
+/// Each value the system did not give is `None`, never a made-up zero, and
+/// the HUD shows none of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Processor {
+    /// The processor's name, as the system reports it, for example
+    /// `AMD Ryzen 9 9950X 16-Core Processor`.
+    pub name: Option<String>,
+    /// Physical cores, every processor of the machine together.
+    pub cores: Option<u32>,
+    /// Threads the system runs at once: the logical processors.
+    pub threads: Option<u32>,
+}
+
 /// What the core found of the machine, for the journey's « The machine »
 /// step. The core decides it; the HUD only draws it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -118,6 +135,10 @@ pub struct NvidiaCard {
 pub struct MachineState {
     /// The NVIDIA card, `None` on a machine without one.
     pub card: Option<NvidiaCard>,
+    /// The processor, `None` when the system gave nothing of it.
+    pub processor: Option<Processor>,
+    /// The machine's memory, in MiB; `None` when the system did not give it.
+    pub memory_total_mib: Option<u32>,
     /// The driver major version the CUDA build needs
     /// ([`MINIMUM_DRIVER_MAJOR`]).
     pub driver_minimum: u32,

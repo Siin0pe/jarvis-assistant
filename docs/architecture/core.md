@@ -181,7 +181,7 @@ The same probe reads the card a single time for the journey's machine step (`Gpu
 the kernel's `/sys/class/drm/card*/device/` counters on Linux for AMD (`gpu/sysfs.rs`, bytes turned into MiB); on macOS no reading (planned), every value `None` with one debug line (`gpu/macos.rs`).
 NVML is initialized a single time and a failed load remembered, so a machine without it is neither retried nor logged every second; every blocking call (NVML's, the counter files') runs on the blocking pool.
 A card of another vendor on Windows (DXGI's `QueryVideoMemoryInfo` and PDH's "GPU Engine" counters) and macOS's Metal reading are planned: such a machine shows none, never a made-up zero (`gpu/windows.rs`, `gpu/macos.rs`).
-The CPU load of the whole machine comes from the `CpuProbe` port (`jarvis_protocol::cpu`), which the shell implements with `sysinfo` (`cpu.rs`): one `System` for the life of Jarvis, refreshed on the blocking pool.
+The CPU load of the whole machine comes from the `CpuProbe` port (`jarvis_protocol::cpu`), which the shell implements with `sysinfo` (`cpu.rs`): one `System` for the life of Jarvis, refreshed on the blocking pool. The same port gives the journey's machine step the processor and the memory once (`CpuProbe::hardware`), read by a `System` of its own.
 A load covers the time since the previous reading, so the core drops the first one of each feed (`cpuPercent` is `None` on the first tick after the HUD is shown).
 The speed is live: `jarvis-model` asks llama-server for its `timings` on every chunk (`timings_per_token`), gives `ChatEvent::Speed`, the loop relays it as `EngineEvent::Speed` and the orchestrator keeps it;
 a speed of 0, which llama.cpp sends for the first token (`n_gen_tps`, `tools/server/server-common.h`), is no speed.

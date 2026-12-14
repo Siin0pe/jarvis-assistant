@@ -78,7 +78,7 @@ pub use connection::{
     ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionState, ConnectionStore,
     ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
 };
-pub use cpu::CpuProbe;
+pub use cpu::{CpuProbe, Hardware};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
@@ -110,7 +110,7 @@ pub use notice::{
 };
 pub use onboarding::{
     MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingProgress, OnboardingState,
-    OnboardingStep,
+    OnboardingStep, Processor,
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,

@@ -10,8 +10,8 @@
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe,
-    MachineState, ModelProfileId, OnboardingProgress, OnboardingState, OnboardingStep,
+    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
+    GpuProbe, MachineState, ModelProfileId, OnboardingProgress, OnboardingState, OnboardingStep,
     SettingsStore,
 };
 use parking_lot::Mutex;
@@ -103,18 +103,24 @@ impl Onboarding {
         onboarding
     }
 
-    /// Reads the card once, at start, logs what it read, and publishes the
-    /// journey's state with what the machine step shows and the tier the
-    /// catalogue proposes.
+    /// Reads the card, the processor and the memory once, at start, logs
+    /// what it read, and publishes the journey's state with what the
+    /// machine step shows and the tier the catalogue proposes.
     /// A machine without NVML, or with no NVIDIA card, answers no
-    /// card.
-    pub async fn detect_machine(&self, gpu: &dyn GpuProbe) {
-        let machine = policy::machine(gpu.card().await, &self.tiers);
+    /// card; a value the system did not give stays unknown.
+    pub async fn detect_machine(&self, gpu: &dyn GpuProbe, cpu: &dyn CpuProbe) {
+        let (card, hardware) = tokio::join!(gpu.card(), cpu.hardware());
+        let machine = policy::machine(card, hardware, &self.tiers);
         let card = machine.card.as_ref();
+        let processor = machine.processor.as_ref();
         tracing::info!(
             card = card.and_then(|card| card.name.as_deref()),
             vram_total_mib = card.and_then(|card| card.vram_total_mib),
             driver = card.and_then(|card| card.driver_version.as_deref()),
+            processor = processor.and_then(|processor| processor.name.as_deref()),
+            cores = processor.and_then(|processor| processor.cores),
+            threads = processor.and_then(|processor| processor.threads),
+            memory_total_mib = machine.memory_total_mib,
             proposed_profile = machine
                 .proposed_profile
                 .as_ref()

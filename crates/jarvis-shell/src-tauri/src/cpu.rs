@@ -1,19 +1,24 @@
-//! The processor's load for the HUD's telemetry
+//! The processor's load for the HUD's telemetry, and the processor and
+//! memory the journey's machine step shows
 //! ([`CpuProbe`](jarvis_protocol::CpuProbe)), read with `sysinfo`
 //! on every system. The shell plugs [`SystemCpu`] into the core's
-//! `Telemetry`.
+//! `Telemetry` and its journey.
 //!
 //! One `System` lives as long as Jarvis: `sysinfo` computes the load between
 //! two refreshes of the same instance, and the telemetry's second is past its
-//! `MINIMUM_CPU_UPDATE_INTERVAL` (200 ms). The reading runs on the blocking
-//! pool.
+//! `MINIMUM_CPU_UPDATE_INTERVAL` (200 ms). The processor and memory are read
+//! once, by a `System` of their own. Every reading runs on the blocking
+//! pool, and a value `sysinfo` does not give stays `None`, never zero.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::CpuProbe;
+use jarvis_protocol::{CpuProbe, Hardware, Processor};
 use parking_lot::Mutex;
-use sysinfo::System;
+use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
+
+/// Bytes in one MiB.
+const MIB: u64 = 1024 * 1024;
 
 /// The whole machine's load.
 #[derive(Debug, Default)]
@@ -40,11 +45,96 @@ impl CpuProbe for SystemCpu {
             }
         }
     }
+
+    async fn hardware(&self) -> Hardware {
+        match tokio::task::spawn_blocking(hardware).await {
+            Ok(hardware) => hardware,
+            Err(err) => {
+                tracing::warn!(error = %err, "the processor and memory were not read");
+                Hardware::default()
+            }
+        }
+    }
+}
+
+/// The processor's name, cores and threads, and the machine's memory, as
+/// `sysinfo` lists them: the name of its first processor (every one
+/// carries the same), its physical cores, its logical processors, and the
+/// total memory.
+fn hardware() -> Hardware {
+    let system = System::new_with_specifics(
+        RefreshKind::nothing()
+            .with_cpu(CpuRefreshKind::nothing())
+            .with_memory(MemoryRefreshKind::nothing().with_ram()),
+    );
+    let cpus = system.cpus();
+    let name = cpus
+        .first()
+        .map(|cpu| cpu.brand().trim())
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned);
+    let cores = System::physical_core_count().and_then(positive);
+    let threads = positive(cpus.len());
+    let processor = (name.is_some() || cores.is_some() || threads.is_some()).then_some(Processor {
+        name,
+        cores,
+        threads,
+    });
+    let memory_total_mib = u32::try_from(system.total_memory() / MIB)
+        .ok()
+        .filter(|&mib| mib > 0);
+    Hardware {
+        processor,
+        memory_total_mib,
+    }
+}
+
+/// A count the system gave, `None` for zero: a list it could not read.
+fn positive(count: usize) -> Option<u32> {
+    u32::try_from(count).ok().filter(|&count| count > 0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn the_machine_reads_its_processor_and_its_memory() {
+        let hardware = SystemCpu::default().hardware().await;
+
+        let processor = hardware.processor.expect("a processor to read");
+        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+        // Every system CI runs on gives the logical processors; a runner's
+        // limit on this process may give it fewer than the machine has.
+        let read = processor.threads.expect("the threads to read");
+        assert!(
+            usize::try_from(read).expect("a count") >= threads,
+            "{read} threads read, {threads} available"
+        );
+        if let Some(cores) = processor.cores {
+            assert!(
+                (1..=read).contains(&cores),
+                "{cores} cores of {read} threads"
+            );
+        }
+        assert!(
+            processor
+                .name
+                .as_deref()
+                .is_none_or(|name| !name.trim().is_empty()),
+            "a name, or none: never blank"
+        );
+        // At least 256 MiB: a machine that runs these tests has that much,
+        // and a reading in bytes or in GiB would miss it by far.
+        let memory = hardware.memory_total_mib.expect("the memory to read");
+        assert!((256..16_777_216).contains(&memory), "{memory} MiB");
+    }
+
+    #[test]
+    fn a_count_of_zero_is_unknown() {
+        assert_eq!(positive(0), None);
+        assert_eq!(positive(32), Some(32));
+    }
 
     #[tokio::test]
     async fn a_busy_processor_reads_its_share_of_the_load() {

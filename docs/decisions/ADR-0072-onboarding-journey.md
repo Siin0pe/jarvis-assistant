@@ -22,7 +22,7 @@ What exists, and is reused:
 | Step | Id (protocol) | What it settles |
 |---|---|---|
 | 1. Welcome | `welcome` | what Jarvis does, what stays on the computer |
-| 2. The machine | `machine` | the card and its memory, or none; the driver (JAR-262) |
+| 2. The machine | `machine` | the card and its memory, or none; the driver (JAR-262); the processor, its cores and threads, and the memory |
 | 3. The model | `model` | the language model, by profile (`profile.select`) |
 | 4. Language and voice | `voice` | the language, the voice of that language, a test listen |
 | 5. Microphone and wake word | `microphone` | the microphone, its level, one « Jarvis » said |

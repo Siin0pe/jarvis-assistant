@@ -2,7 +2,8 @@
 //! the core finds of the graphics card, whether its driver can run the CUDA
 //! build, and the catalogue tier it proposes. A fake NVML answers for the
 //! representative cards: none, 6 GB, 16 GB (an RTX 5080), 32 GB, and a
-//! driver older than 580.
+//! driver older than 580. A fake system answers for the processor and the
+//! memory.
 
 #![expect(
     clippy::unwrap_used,
@@ -17,8 +18,8 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, Onboarding};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CatalogueTier, Command, CommandOutcome, Event, GpuProbe, GpuSample, MachineState,
-    ModelProfileId, NvidiaCard, OnboardingState,
+    CatalogueTier, Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, Hardware,
+    MachineState, ModelProfileId, NvidiaCard, OnboardingState, Processor,
 };
 use tokio::sync::broadcast;
 
@@ -47,6 +48,34 @@ impl GpuProbe for FakeNvml {
     }
 
     async fn card(&self) -> Option<NvidiaCard> {
+        self.0.clone()
+    }
+}
+
+/// The system as the test sets it: its processor and memory.
+#[derive(Default)]
+struct FakeSystem(Hardware);
+
+impl FakeSystem {
+    fn ryzen() -> Self {
+        Self(Hardware {
+            processor: Some(Processor {
+                name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
+                cores: Some(16),
+                threads: Some(32),
+            }),
+            memory_total_mib: Some(65_536),
+        })
+    }
+}
+
+#[async_trait]
+impl CpuProbe for FakeSystem {
+    async fn sample(&self) -> Option<f32> {
+        None
+    }
+
+    async fn hardware(&self) -> Hardware {
         self.0.clone()
     }
 }
@@ -92,7 +121,7 @@ async fn state(journey: &Onboarding) -> OnboardingState {
 /// The machine after `gpu` was read.
 async fn machine_of(gpu: &FakeNvml) -> MachineState {
     let (journey, _events) = journey();
-    journey.detect_machine(gpu).await;
+    journey.detect_machine(gpu, &FakeSystem::default()).await;
     state(&journey).await.machine.expect("the machine was read")
 }
 
@@ -103,7 +132,7 @@ async fn the_command_reports_the_card_and_the_tier_it_proposes() {
     assert_eq!(state(&journey).await.machine, None);
 
     journey
-        .detect_machine(&FakeNvml::with(16_303, "580.65.06"))
+        .detect_machine(&FakeNvml::with(16_303, "580.65.06"), &FakeSystem::ryzen())
         .await;
 
     let machine = state(&journey).await.machine.expect("the machine was read");
@@ -112,6 +141,14 @@ async fn the_command_reports_the_card_and_the_tier_it_proposes() {
     assert_eq!(card.vram_total_mib, Some(16_303));
     assert_eq!(card.vram_free_mib, Some(15_279));
     assert_eq!(card.driver_version.as_deref(), Some("580.65.06"));
+    let processor = machine.processor.clone().expect("a Ryzen 9");
+    assert_eq!(
+        processor.name.as_deref(),
+        Some("AMD Ryzen 9 9950X 16-Core Processor")
+    );
+    assert_eq!(processor.cores, Some(16));
+    assert_eq!(processor.threads, Some(32));
+    assert_eq!(machine.memory_total_mib, Some(65_536));
     assert_eq!(machine.driver_minimum, 580);
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
@@ -126,7 +163,7 @@ async fn the_reading_publishes_the_journeys_state_again() {
     assert_eq!(first.machine, None);
 
     journey
-        .detect_machine(&FakeNvml::with(32_760, "580.65.06"))
+        .detect_machine(&FakeNvml::with(32_760, "580.65.06"), &FakeSystem::default())
         .await;
 
     let second = until_machine(&mut events).await;
@@ -193,5 +230,16 @@ async fn a_driver_older_than_the_cuda_build_is_flagged_with_its_minimum() {
     assert_eq!(machine.driver_minimum, 580);
     // The card's tier is still proposed: updating the driver is what it
     // needs, not a smaller model.
+    assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
+}
+
+#[tokio::test]
+async fn a_system_that_gives_nothing_of_its_processor_or_memory_shows_none() {
+    let machine = machine_of(&FakeNvml::with(16_303, "580.65.06")).await;
+
+    // Unknown, never a zero the HUD would show.
+    assert_eq!(machine.processor, None);
+    assert_eq!(machine.memory_total_mib, None);
+    // The card is read all the same.
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
 }

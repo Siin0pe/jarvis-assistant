@@ -316,7 +316,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "sysinfo",
     module: "jarvis_shell_lib::cpu",
-    reason: "the CPU probe of the telemetry",
+    reason: "the CPU probe: the telemetry's load, the journey's processor and memory",
   },
   {
     pkg: "jarvis-shell",
