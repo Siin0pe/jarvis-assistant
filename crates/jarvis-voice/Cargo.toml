@@ -76,7 +76,7 @@ thread-priority = "3.1"
 # The process's quality of service (`SetProcessInformation`), which
 # `thread-priority` does not set: MIT or Apache-2.0, rust-version 1.71, the
 # 0.61 already in the lockfile.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [dev-dependencies]
 anyhow.workspace = true
