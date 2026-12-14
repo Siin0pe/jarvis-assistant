@@ -55,7 +55,8 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: LISTEN_PAUSE.to_owned(),
-            description: "Pause until « Jarvis », asked in any words; « pause » alone means you.".to_owned(),
+            description: "Pause until « Jarvis », asked in any words; « pause » alone means you."
+                .to_owned(),
             input_schema: no_arguments(),
         },
         ToolSpec {
@@ -165,9 +166,7 @@ mod tests {
     fn the_pause_tool_says_a_bare_pause_is_for_jarvis() {
         let [pause, stop] = specs();
         assert!(
-            pause
-                .description
-                .contains("« pause » alone means you."),
+            pause.description.contains("« pause » alone means you."),
             "{}",
             pause.description
         );
