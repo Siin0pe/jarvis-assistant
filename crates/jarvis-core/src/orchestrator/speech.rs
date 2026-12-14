@@ -122,10 +122,15 @@ impl SpeechFilter {
                 Lang::Fr => format!("« {} »", label.fr),
                 Lang::En => format!("\"{}\"", label.en),
             };
-            let at: Vec<usize> = mentions(&said, &tool.name).collect();
-            for start in at.into_iter().rev() {
-                said.replace_range(start..start + tool.name.len(), &quoted);
+            let mut out = String::with_capacity(said.len() + quoted.len());
+            let mut done = 0;
+            for start in mentions(&said, &tool.name) {
+                out.push_str(&said[done..start]);
+                out.push_str(&quoted);
+                done = start + tool.name.len();
             }
+            out.push_str(&said[done..]);
+            said = out;
         }
         Some(said)
     }
