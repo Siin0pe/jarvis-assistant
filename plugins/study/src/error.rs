@@ -19,6 +19,22 @@ pub enum StudyError {
         /// The system's reason.
         source: std::io::Error,
     },
+    /// The plugin's own file could not be written.
+    #[error("{path:?} could not be written: {source}")]
+    Save {
+        /// The plugin's file or folder.
+        path: String,
+        /// The system's reason.
+        source: std::io::Error,
+    },
+    /// The plugin's own file is not one this build can use.
+    #[error("{path:?} is not a cards file this build reads: {reason}")]
+    Stored {
+        /// The plugin's file.
+        path: String,
+        /// What is wrong with it, never its text: it holds the user's cards.
+        reason: String,
+    },
     /// A file whose format this plugin does not read.
     #[error("{path:?} is not a course file this plugin reads: use a .pdf, .docx or .pptx file")]
     Unsupported {

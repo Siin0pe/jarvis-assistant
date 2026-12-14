@@ -1,8 +1,9 @@
 //! The manifest is what the permission gate reads: the readers are read-only,
-//! the writers ask on a card, every path is declared, and the quiz tools keep
-//! their state in memory.
+//! the writers ask on a card, every path is declared, the quiz tools keep
+//! their state in memory, and the revision cards are the plugin's own record,
+//! shown in its window.
 
-use jarvis_protocol::{PermissionReason, PluginId, PluginManifest};
+use jarvis_protocol::{PermissionReason, PluginIcon, PluginId, PluginManifest};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
@@ -53,6 +54,10 @@ fn every_path_is_declared_and_every_writer_asks() {
             ("study.quiz_start", false, None, vec![], false),
             ("study.quiz_answer", false, None, vec![], false),
             ("study.quiz_score", true, None, vec![], false),
+            ("study.decks", true, None, vec![], false),
+            ("study.cards_due", true, None, vec![], false),
+            ("study.add_card", false, None, vec![], false),
+            ("study.review_card", false, None, vec![], false),
         ]
     );
 }
@@ -74,4 +79,15 @@ fn the_exercises_take_one_path_and_the_quiz_none() {
     for name in ["study.quiz_start", "study.quiz_answer", "study.quiz_score"] {
         assert!(tool(name).paths.is_empty(), "{name}");
     }
+}
+
+#[test]
+fn the_cards_have_a_window_with_the_book_icon() {
+    let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
+    let window = manifest
+        .front
+        .and_then(|front| front.window)
+        .expect("a window");
+    assert_eq!(window.page, "window/index.html");
+    assert_eq!(manifest.plugin.icon, Some(PluginIcon::Book));
 }

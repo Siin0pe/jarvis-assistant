@@ -14,15 +14,24 @@
 //! questions, the current one and the score in memory, under a quiz id, and
 //! tell the model to answer in one short sentence.
 //!
+//! The revision cards are the plugin's own record: decks of cards, a question
+//! and its answer each, reviewed on the Leitner system (`study.decks`,
+//! `study.cards_due`, `study.add_card`, `study.review_card`), kept in
+//! `cards.json` under `<data folder>/plugin-data/jarvis.study/`. The plugin's
+//! window lists the decks and the cards due today, reviews them, and adds a
+//! card.
+//!
 //! Every path comes from the permission gate, which declares and checks it in
 //! the manifest; the server validates it again.
 //!
 //! ```
 //! assert_eq!(jarvis_study::MAX_TEXT_BYTES, 256 * 1024);
 //! assert_eq!(jarvis_study::MAX_QUESTIONS, 10);
+//! assert_eq!(jarvis_study::INTERVAL_DAYS, [1, 2, 4, 7, 14]);
 //! ```
 
 #![forbid(unsafe_code)]
+mod cards;
 mod course;
 mod document;
 mod error;
@@ -34,6 +43,9 @@ mod render;
 mod server;
 mod sheet;
 
+pub use cards::{
+    DECK_MAX_CHARS, INTERVAL_DAYS, MAX_CARDS, MAX_DECKS, MAX_DUE_LISTED, SIDE_MAX_CHARS,
+};
 pub use course::{Course, Kind, MAX_TEXT_BYTES, Page};
 pub use error::StudyError;
 pub use exercises::{CORRECTION_SUFFIX, MAX_EXERCISES, MAX_EXERCISES_BYTES};

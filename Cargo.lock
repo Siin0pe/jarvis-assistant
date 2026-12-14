@@ -3270,10 +3270,12 @@ dependencies = [
 name = "jarvis-study"
 version = "0.1.0-beta.7"
 dependencies = [
+ "dirs 7.0.0",
  "jarvis-ooxml",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
+ "jiff 1.1.0",
  "lopdf",
  "open",
  "parking_lot",

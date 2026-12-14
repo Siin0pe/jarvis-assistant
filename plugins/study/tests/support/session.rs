@@ -2,6 +2,7 @@
 
 #![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]
 
+use std::path::Path;
 use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
@@ -17,14 +18,23 @@ use tokio_util::sync::CancellationToken;
 /// Long enough for a loaded runner, far below the test's 30 s limit.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// The plugin's server, as the core starts it.
+/// The plugin's server, as the core starts it, its data folder in the
+/// build's temporary folder, where no test writes.
 pub(crate) async fn start() -> Box<dyn McpSession> {
+    start_in(&Path::new(env!("CARGO_TARGET_TMPDIR")).join("study-unwritten")).await
+}
+
+/// The plugin's server, as the core starts it, its cards kept in `data`.
+pub(crate) async fn start_in(data: &Path) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "study".to_owned(),
         command: env!("CARGO_BIN_EXE_jarvis-study").to_owned(),
         args: Vec::new(),
-        env: Vec::new(),
+        env: vec![(
+            "JARVIS_DATA_DIR".to_owned(),
+            data.to_string_lossy().into_owned(),
+        )],
     };
     timeout(
         WAIT,
