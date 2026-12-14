@@ -316,6 +316,10 @@ fn half_heard_spellings_count_only_where_a_call_stands() {
         ("Davis, quelle heure est-il ?", Addressing::Doubt),
         // Alone in its sentence, but not the whole text.
         ("Travis. Il est parti.", Addressing::Doubt),
+        // Said alone, a first name: only ch, sh, tch and p count alone.
+        ("Travis", Addressing::Doubt),
+        ("Travis ?", Addressing::Doubt),
+        ("Garvis.", Addressing::Doubt),
         ("Il est parti. Parvis.", Addressing::Doubt),
     ]);
 }

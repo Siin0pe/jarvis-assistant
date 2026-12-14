@@ -264,6 +264,8 @@ fn at_rest_a_take_of_another_word_or_an_answer_gives_nothing() {
         "J'arrive, j'arrive",
         "oui",
         "stop",
+        "Travis, travis",
+        "Garvis, garvis",
     ] {
         assert_eq!(name_from(heard), None, "{heard}");
     }
