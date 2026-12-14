@@ -16,6 +16,7 @@ use super::claims;
 use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL};
+use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
@@ -459,6 +460,12 @@ async fn execute(
         }
         if plugins_tool::is_enable(call) {
             return match plugins_tool::run(&parts.plugins_tool, call).await {
+                Ok(text) => text_result(&call.id, text),
+                Err(reason) => error_result(&call.id, &reason),
+            };
+        }
+        if connections_tool::is_add(call) {
+            return match connections_tool::run(&parts.connections_tool, call).await {
                 Ok(text) => text_result(&call.id, text),
                 Err(reason) => error_result(&call.id, &reason),
             };

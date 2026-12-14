@@ -264,6 +264,7 @@ impl Jarvis {
         );
         orchestrator.answer_plugins(&plugins, &links.plugins);
         let connections = connection_host(servers, &store, &bus, settings.language, recorded);
+        connections.answer_tool(&links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),

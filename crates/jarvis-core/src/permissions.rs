@@ -9,6 +9,7 @@
 mod always;
 mod assess;
 mod card;
+mod connections_card;
 mod own;
 mod plugins_card;
 mod ports;

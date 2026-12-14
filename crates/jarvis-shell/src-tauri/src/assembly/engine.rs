@@ -5,19 +5,21 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use jarvis_core::{
-    AgentLoop, Memory, MemoryLink, PermissionGate, PluginLink, SettingsLink, ToolRegistry,
+    AgentLoop, ConnectionLink, Memory, MemoryLink, PermissionGate, PluginLink, SettingsLink,
+    ToolRegistry,
 };
 use jarvis_model::{LlamaClient, LlamaServerManager, LocalModel};
 use jarvis_protocol::ModelServer;
 
 /// What gives the model its `settings.get`, `settings.set`,
-/// `memory.remember` and `plugins.enable` once what
+/// `memory.remember`, `plugins.enable` and `connections.add` once what
 /// answers them, made after the loop, exists.
 #[derive(Default)]
 pub(super) struct Links {
     pub(super) settings: SettingsLink,
     pub(super) memory: MemoryLink,
     pub(super) plugins: PluginLink,
+    pub(super) connections: ConnectionLink,
 }
 
 /// The agent loop on the local model, and its links.
@@ -40,6 +42,7 @@ pub(super) fn agent_loop(
     .with_memory(Arc::clone(memory))
     .with_settings_tools(links.settings.clone())
     .with_memory_tool(links.memory.clone())
-    .with_plugins_tool(links.plugins.clone());
+    .with_plugins_tool(links.plugins.clone())
+    .with_connections_tool(links.connections.clone());
     Ok((engine, links))
 }

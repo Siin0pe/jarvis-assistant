@@ -32,6 +32,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::MemoryRemember => ("Remember a preference", "Retenir une préférence"),
         CoreToolName::PluginsList => ("List the plugins", "Lister les fonctions"),
         CoreToolName::PluginsEnable => ("Turn on a plugin", "Activer une fonction"),
+        CoreToolName::ConnectionsAdd => ("Add a connection", "Ajouter une connexion"),
     };
     ToolLabel {
         en: en.to_owned(),
@@ -48,8 +49,8 @@ fn summary(en: &str, fr: &str) -> Localized {
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set`, `memory.remember` and `plugins.enable`,
-/// steps like any other. « Always » covers one setting only
+/// `settings.set`, `memory.remember`, `plugins.enable` and
+/// `connections.add`, steps like any other. « Always » covers one setting only
 /// (ADR-0010), and nothing for a preference: each one is the user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
 /// for a plugin's tool no manifest describes (ADR-0053): the gate
@@ -68,6 +69,15 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             summary: Some(summary(
                 "Turn on the plugin {/plugin}",
                 "Activer la fonction {/plugin}",
+            )),
+            ..reads(name)
+        },
+        CoreToolName::ConnectionsAdd => ToolPolicy {
+            read_only: false,
+            // `connections_card` words the card.
+            summary: Some(summary(
+                "Add the connection {/name}",
+                "Ajouter la connexion {/name}",
             )),
             ..reads(name)
         },
@@ -165,6 +175,14 @@ mod tests {
         let summary = enable.summary.expect("a summary");
         assert_eq!(summary.en, "Turn on the plugin {/plugin}");
         assert_eq!(summary.fr, "Activer la fonction {/plugin}");
+    }
+
+    #[test]
+    fn adding_a_connection_is_a_step_with_no_always() {
+        let add = core_policy(CoreToolName::ConnectionsAdd.as_str()).expect("a core tool");
+        assert!(!add.read_only, "it adds a connection");
+        assert_eq!(add.always_allow_by, None);
+        assert!(!add.untrusted_output, "the core's own tool");
     }
 
     #[test]

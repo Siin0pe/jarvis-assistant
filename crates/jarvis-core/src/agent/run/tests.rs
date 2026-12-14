@@ -75,6 +75,16 @@ fn the_plugins_tools_are_offered_only_when_there_is_a_plugin() {
 }
 
 #[test]
+fn the_connections_tool_is_offered_only_when_the_host_answers_it() {
+    let tool = crate::connections_tool::CONNECTIONS_ADD;
+    let (owners, specs) = tool_specs(Vec::new(), &[CoreTool::Connections]);
+    assert!(names(&specs).contains(&tool));
+    assert_eq!(owners.get(tool), Some(&PluginId::new(CORE_PLUGIN)));
+    let (_, without) = tool_specs(Vec::new(), &[]);
+    assert!(!names(&without).contains(&tool), "{without:?}");
+}
+
+#[test]
 fn load_skill_is_offered_only_when_there_are_skills() {
     let (owners, specs) = tool_specs(Vec::new(), &[CoreTool::Skills]);
     assert!(names(&specs).contains(&LOAD_SKILL));

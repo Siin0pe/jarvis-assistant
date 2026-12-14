@@ -1,22 +1,26 @@
 //! A step that follows text from outside (ADR-0030): the model may have been
-//! steered by that text. `memory.remember` and `plugins.enable`
-//! then ask a card, never run direct, and the answer counts once:
-//! the plan already names the sources, and a lasting rule would keep what
-//! that text may have chosen.
+//! steered by that text. `memory.remember`, `plugins.enable` and
+//! `connections.add` then ask a card, never run direct, and the answer
+//! counts once: the plan already names the sources, and a lasting rule
+//! would keep what that text may have chosen.
 
 use jarvis_protocol::{AlwaysOffer, Decision, PlannedCall, ToolCall};
 
+use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 
 /// Whether `call` is a core step whose answer counts once: it asks a card
 /// after text from outside, and « always » is never offered for it.
 pub(super) fn asked_once(call: &ToolCall) -> bool {
-    memory_tool::is_remember(call) || plugins_tool::is_enable(call)
+    memory_tool::is_remember(call)
+        || plugins_tool::is_enable(call)
+        || connections_tool::is_add(call)
 }
 
-/// Makes each `memory.remember` and `plugins.enable` of `calls` wait for a
-/// card, when the turn read text from outside (`untrusted_sources`).
+/// Makes each `memory.remember`, `plugins.enable` and `connections.add` of
+/// `calls` wait for a card, when the turn read text from outside
+/// (`untrusted_sources`).
 pub(super) fn ask_core_steps_after_untrusted(
     calls: &mut [PlannedCall],
     untrusted_sources: &[String],

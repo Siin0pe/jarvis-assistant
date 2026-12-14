@@ -24,6 +24,7 @@
 mod agent;
 mod clock;
 mod connections;
+mod connections_tool;
 mod direct_command;
 mod events;
 mod listen;
@@ -53,6 +54,7 @@ pub use agent::{
 };
 pub use clock::Clock;
 pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
+pub use connections_tool::ConnectionLink;
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
