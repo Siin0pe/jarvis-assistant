@@ -26,17 +26,10 @@ pub(super) const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
 /// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis », « Parvis »,
 /// « Chavez ». Such a word is a real name or word elsewhere, so it counts
 /// only where a call stands: first in the sentence, and followed by a
-/// comma or by a word of [`REQUEST_OPENERS`]; or said alone, the whole
-/// text, with a first sound of [`HEARD_ALONE_ONSETS`]. The vowel is always `a`: « Gervais » and
+/// comma or by a word of [`REQUEST_OPENERS`]. The vowel is always `a`: « Gervais » and
 /// « Jervis » are never the name, nor « J'arrive » (no `v`) or « Davis »
 /// (a `d` alone).
 pub(super) const HEARD_ONSETS: &[&str] = &["tch", "ch", "sh", "tr", "dr", "t", "g", "z", "p"];
-
-/// The first sounds of [`HEARD_ONSETS`] whose word counts said alone, the
-/// whole text (« Charvis. », « Parvis ? »): the recognizer writes the name
-/// said alone that way. « Travis » said alone is a first name, never the
-/// name: `t`, `tr`, `dr`, `g` and `z` need a comma or a request after them.
-pub(super) const HEARD_ALONE_ONSETS: &[&str] = &["tch", "ch", "sh", "p"];
 
 /// Words that open a request right after a half-heard name with no comma
 /// between them: « Travis qu'elle heure… » for « Jarvis, quelle heure… »,

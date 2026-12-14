@@ -239,10 +239,6 @@ fn at_rest_a_take_whose_copy_reads_as_a_call_gives_the_name() {
         "Jarvis, Jarvis",
         "Service, Jarvis",
         "Jarvi. Jarvi",
-        "Sharvis, charvis",
-        "Chavez, chavez",
-        "Parvis, parvis",
-        "Pavice, pavise",
         "Janvis, Jarvis",
     ] {
         assert_eq!(
@@ -266,6 +262,7 @@ fn at_rest_a_take_of_another_word_or_an_answer_gives_nothing() {
         "stop",
         "Travis, travis",
         "Garvis, garvis",
+        "Parvis, parvis",
     ] {
         assert_eq!(name_from(heard), None, "{heard}");
     }
