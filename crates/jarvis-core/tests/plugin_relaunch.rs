@@ -211,7 +211,7 @@ async fn the_models_tool_leaves_off_a_plugin_the_user_did_not_allow_on_a_card() 
 /// Jarvis with `plugin_on` or not, a plugin that writes files.
 fn files(plugin_on: bool) -> plugin_host::Setup {
     let mut files = plugin("jarvis.files", "files", plugin_on, Vec::new());
-    files.manifest.plugin.description = "Écrit des fichiers.".to_owned();
+    "Écrit des fichiers.".clone_into(&mut files.manifest.plugin.description);
     plugin_host::setup(
         FakeLauncher::with(&[("files", &["files.write"])]),
         vec![files],
