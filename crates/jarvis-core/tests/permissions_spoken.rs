@@ -97,8 +97,11 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_once_its_step_is_heard(
     assert_eq!(plan.untrusted_sources, ["Lire un fichier"]);
     // Jarvis said the step aloud: the « oui » answers what the user heard.
     assert_eq!(
-        s.gate
-            .decide_open(&turn_id, UserDecision::AllowOnce, std::slice::from_ref(&plan.id)),
+        s.gate.decide_open(
+            &turn_id,
+            UserDecision::AllowOnce,
+            std::slice::from_ref(&plan.id)
+        ),
         SpokenAnswer::Decided
     );
     turn.await.unwrap();

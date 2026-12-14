@@ -208,11 +208,11 @@ mod tests {
         // card.
         let long = replace(&format!("Remplacer « {fits}bbbbbbbbbb »"));
         assert_eq!(
-            spoken(Lang::Fr, &[long.clone()]),
+            spoken(Lang::Fr, std::slice::from_ref(&long)),
             "Remplacer le texte sélectionné, d'accord ?"
         );
         assert_eq!(
-            spoken(Lang::En, &[long.clone()]),
+            spoken(Lang::En, std::slice::from_ref(&long)),
             "Replace the selected text, all right?"
         );
         // Each name once, and a step with no label as it is said.
