@@ -1,7 +1,5 @@
 //! The files of a voice's folder, as the engine adapters read them: why a
-//! folder cannot be listed, and a path as the model code takes it. Shared
-//! by sherpa-onnx's voices and Pocket TTS's, so neither adapter owns the
-//! rule the other needs.
+//! folder cannot be listed, and a path as the model code takes it.
 
 use std::path::Path;
 
@@ -20,8 +18,7 @@ pub(super) fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError 
     }
 }
 
-/// `path` as the UTF-8 string sherpa-onnx's C API takes, and Pocket TTS's
-/// model code.
+/// `path` as the UTF-8 string Pocket TTS's model code takes.
 pub(super) fn utf8(path: &Path) -> Result<String, VoiceSetupError> {
     path.to_str()
         .map(str::to_owned)

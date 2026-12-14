@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, bail};
 use jarvis_models::Manifest;
 use jarvis_protocol::voice_sample;
-use jarvis_voice::{CatalogVoice, SherpaSettings, TtsEngine, VoiceCatalog, Voices};
+use jarvis_voice::{CatalogVoice, TtsEngine, VoiceCatalog, Voices};
 
 use crate::wav;
 
@@ -35,9 +35,6 @@ pub struct SamplesArgs {
     /// Folder of the samples: one `<id>.wav` per voice.
     #[arg(long, required_unless_present = "list")]
     pub out: Option<PathBuf>,
-    /// Inference threads of each voice.
-    #[arg(long, default_value_t = 2)]
-    pub threads: u32,
 }
 
 /// Speaks the sample of every voice of the manifest built into the binary,
@@ -58,10 +55,7 @@ pub fn run(args: &SamplesArgs) -> anyhow::Result<()> {
         bail!("models.lock lists no voice");
     }
     std::fs::create_dir_all(out).with_context(|| format!("samples folder {}", out.display()))?;
-    let settings = SherpaSettings {
-        threads: args.threads,
-    };
-    speak_each(&voices, out, |voice| load(voice, &settings))?;
+    speak_each(&voices, out, load)?;
     let path = out.join(NOTICE_FILE);
     std::fs::write(&path, notice(&manifest))
         .with_context(|| format!("notice {}", path.display()))?;
@@ -149,9 +143,9 @@ pub fn speak_each(
 }
 
 /// Loads `voice` alone, as Jarvis loads it, warm-up included.
-fn load(voice: &CatalogVoice, settings: &SherpaSettings) -> anyhow::Result<Box<dyn TtsEngine>> {
+fn load(voice: &CatalogVoice) -> anyhow::Result<Box<dyn TtsEngine>> {
     let choice = BTreeMap::from([(voice.lang, voice.id.clone())]);
-    let started = Voices::start(VoiceCatalog::new(vec![voice.clone()]), settings, &choice)?;
+    let started = Voices::start(VoiceCatalog::new(vec![voice.clone()]), &choice)?;
     if let Some(error) = started.unavailable.into_values().next() {
         return Err(error.into());
     }

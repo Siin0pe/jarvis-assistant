@@ -17,7 +17,6 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arc_swap::ArcSwap;
-use jarvis_models::VoiceEngine;
 use jarvis_protocol::Lang;
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -31,26 +30,8 @@ mod fake;
 mod files;
 mod pocket;
 mod ports;
-mod sherpa;
 
 use ports::{VoiceLoader, VoiceModel};
-pub use sherpa::SherpaSettings;
-
-/// The loader of each engine (ADR-0035, ADR-0042): sherpa-onnx for VITS,
-/// Kyutai's model code for Pocket TTS.
-struct Engines {
-    sherpa: sherpa::SherpaLoader,
-    pocket: pocket::PocketLoader,
-}
-
-impl VoiceLoader for Engines {
-    fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError> {
-        match voice.engine {
-            VoiceEngine::Pocket => self.pocket.load(voice),
-            _ => self.sherpa.load(voice),
-        }
-    }
-}
 
 /// A voice in use.
 struct LoadedVoice {
@@ -128,8 +109,10 @@ fn ids(in_use: &InUse) -> BTreeMap<Lang, String> {
 
 impl Voices {
     /// Loads and warms up the voice of each language, Pocket TTS's models
-    /// through Kyutai's code and VITS's through sherpa-onnx, from `choices` (`CoreSettings.voices`); a language without a
-    /// choice gets its first voice in the catalog. Each language loads on
+    /// through Kyutai's code (ADR-0042), from `choices`
+    /// (`CoreSettings.voices`); a language without a choice, or whose
+    /// choice the catalog does not list, gets its first voice in the
+    /// catalog. Each language loads on
     /// its own: a voice that fails (a model not downloaded yet) leaves its
     /// language without a voice, listed in
     /// [`unavailable`](StartedVoices::unavailable), and the others speak.
@@ -137,19 +120,14 @@ impl Voices {
     ///
     /// # Errors
     ///
-    /// A [`VoiceSetupError`] when a choice is unknown or of another
-    /// language, or a setting is out of range.
+    /// A [`VoiceSetupError`] when a choice reads another language.
     pub fn start(
         catalog: VoiceCatalog,
-        settings: &SherpaSettings,
         choices: &BTreeMap<Lang, String>,
     ) -> Result<StartedVoices, VoiceSetupError> {
         Self::with_loader(
             catalog,
-            Arc::new(Engines {
-                sherpa: sherpa::SherpaLoader::new(settings)?,
-                pocket: pocket::PocketLoader::new(),
-            }),
+            Arc::new(pocket::PocketLoader::new()),
             Arc::new(SystemPriority),
             choices,
         )

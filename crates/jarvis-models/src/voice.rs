@@ -5,13 +5,14 @@
 //!
 //! ```toml
 //! [[models]]
-//! id = "vits-coqui-fr-css10"
+//! id = "pocket-tts-fr-estelle"
+//! app = "voice"
 //! # …
 //!
 //! [models.voice]
-//! name = "Coqui CSS10"
+//! name = "Estelle"
 //! lang = "fr"
-//! engine = "vits"
+//! engine = "pocket"
 //! speaker = 0
 //! ```
 
@@ -33,16 +34,12 @@ pub struct Voice {
     pub speaker: u32,
 }
 
-/// The engines that run a voice. Only the ones that read text without a
-/// GPL phonemizer (ADR-0032, ADR-0042).
+/// The engines that run a voice: only ones that read text without a GPL
+/// phonemizer (ADR-0042).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum VoiceEngine {
-    /// A VITS model that reads characters, or phonemes from a lexicon
-    /// (`lexicon.txt`), never through espeak-ng: its folder holds one
-    /// `.onnx` file and `tokens.txt`.
-    Vits,
     /// Kyutai's Pocket TTS, which reads text through its own tokenizer:
     /// its folder holds `model.safetensors`, `tokenizer.json` and one
     /// predefined voice state, `<voice>.safetensors` (ADR-0042). `jarvis-voice`
@@ -57,37 +54,29 @@ mod tests {
     #[test]
     fn a_voice_is_read_with_its_language() {
         let voice: Voice =
-            toml::from_str("name = \"Ann\"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3\n")
+            toml::from_str("name = \"Ann\"\nlang = \"en\"\nengine = \"pocket\"\nspeaker = 3\n")
                 .unwrap();
         assert_eq!(
             voice,
             Voice {
                 name: "Ann".to_owned(),
                 lang: Lang::En,
-                engine: VoiceEngine::Vits,
+                engine: VoiceEngine::Pocket,
                 speaker: 3
             }
         );
     }
 
     #[test]
-    fn a_pocket_voice_is_read() {
-        let voice: Voice =
-            toml::from_str("name = \"E\"\nlang = \"fr\"\nengine = \"pocket\"\nspeaker = 0\n")
-                .unwrap();
-        assert_eq!(voice.engine, VoiceEngine::Pocket);
-    }
-
-    #[test]
     fn a_voice_jarvis_cannot_read_is_refused() {
         for voice in [
             // Unknown language, engine or field; a missing speaker or name.
-            "name = \"A\"\nlang = \"de\"\nengine = \"vits\"\nspeaker = 0",
+            "name = \"A\"\nlang = \"de\"\nengine = \"pocket\"\nspeaker = 0",
             "name = \"A\"\nlang = \"fr\"\nengine = \"piper\"\nspeaker = 0",
-            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"\nspeaker = 0\ndefault = true",
-            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"",
-            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"\nspeaker = -1",
-            "lang = \"fr\"\nengine = \"vits\"\nspeaker = 0",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"pocket\"\nspeaker = 0\ndefault = true",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"pocket\"",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"pocket\"\nspeaker = -1",
+            "lang = \"fr\"\nengine = \"pocket\"\nspeaker = 0",
         ] {
             assert!(toml::from_str::<Voice>(voice).is_err(), "{voice}");
         }

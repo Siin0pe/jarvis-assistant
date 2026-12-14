@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 // The « Langue et voix » step: the language and the voice of that
 // language are written as one setting each through `settings.update`, the
-// voices come from `voice.list` and never from a list in the code, a voice
-// still to download cannot be chosen and its test plays the sample the HUD
-// ships, and the test listen of an installed voice goes to the core with the
-// chosen language (`voice.test`).
+// voices come from `voice.list` and never from a list in the code, only a
+// voice the user can choose is shown, and the voice in use while it
+// downloads, whose test plays the sample the HUD ships, and the test listen
+// of an installed voice goes to the core with the chosen language
+// (`voice.test`).
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
@@ -27,7 +28,7 @@ const SETTINGS = settings({ revision: 4 });
 const VOICES: VoiceInfo[] = [
   { id: "estelle", lang: "fr", name: "Estelle", installed: true },
   { id: "azelma", lang: "en", name: "Azelma", installed: true },
-  { id: "coqui", lang: "fr", name: "Coqui CSS10", installed: false },
+  { id: "louise", lang: "fr", name: "Louise", installed: false },
   { id: "claire", lang: "fr", name: "Claire", installed: true },
 ];
 
@@ -126,9 +127,8 @@ describe("the language and voice step", () => {
 
     expect(pressed(root, ".language")).toEqual(["Français"]);
     const rows = [...root.querySelectorAll(".voice")].map((one) => one.textContent?.trim());
-    expect(rows).toEqual(["Estelle", "Coqui CSS10 À télécharger", "Claire"]);
+    expect(rows).toEqual(["Estelle", "Claire"]);
     expect(pressed(root, ".voice")).toEqual(["Estelle"]);
-    expect(named<HTMLButtonElement>(root, ".voice", "Coqui CSS10").disabled).toBe(true);
   });
 
   it("writes the language alone when another is chosen", async () => {
@@ -174,15 +174,23 @@ describe("the language and voice step", () => {
     expect(pressed(root, ".voice")).toEqual(["Estelle"]);
   });
 
-  it("never sends a choice for a voice still to download", async () => {
-    const { send, sent } = core();
+  it("shows no voice the user cannot choose, only the one in use while it downloads", async () => {
+    const { send } = core();
     const root = render(VoiceStep, { settings: SETTINGS, send });
     await settled();
 
-    named<HTMLButtonElement>(root, ".voice", "Coqui CSS10").click();
-    await settled();
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".voice")];
+    expect(rows.map((one) => one.disabled)).toEqual([false, false]);
+    expect(root.textContent).not.toContain("Louise");
 
-    expect(sent.filter((command) => command.type === "settings.update")).toEqual([]);
+    const downloading = VOICES.map((voice) => (voice.id === "estelle" ? { ...voice, installed: false } : voice));
+    const second = render(VoiceStep, { settings: SETTINGS, send: core(downloading).send });
+    await settled();
+    const shown = [...second.querySelectorAll<HTMLButtonElement>(".voice")];
+    expect(shown.map((one) => [one.textContent?.trim(), one.disabled])).toEqual([
+      [`Estelle ${texts.journey.voiceStep.downloading}`, true],
+      ["Claire", false],
+    ]);
   });
 
   it("says a sentence in the chosen language with voice.test", async () => {
@@ -241,23 +249,19 @@ describe("the language and voice step", () => {
     );
   });
 
-  it("keeps a voice the core no longer lists, says so, and sends no test for it", async () => {
-    const gone = settings({ revision: 4, voices: { fr: "voix-disparue" } });
+  it("shows the language's default voice when the settings name one the core does not list", async () => {
+    const unlisted = settings({ revision: 4, voices: { fr: "une-voix-hors-liste" } });
     const { send, sent } = core();
-    const root = render(VoiceStep, { settings: gone, send });
+    const root = render(VoiceStep, { settings: unlisted, send });
     await settled();
 
-    const row = named<HTMLButtonElement>(root, ".voice", "voix-disparue");
-    expect(row.textContent).toContain(texts.journey.voiceStep.absent);
-    expect(root.textContent).toContain(texts.journey.voiceStep.absentVoice("voix-disparue"));
+    const rows = [...root.querySelectorAll(".voice")].map((one) => one.textContent?.trim());
+    expect(rows).toEqual(["Estelle", "Claire"]);
+    expect(pressed(root, ".voice")).toEqual(["Estelle"]);
 
     find(root, ".listen button").click();
     await settled();
-
-    expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, ".live").textContent).toContain(
-      texts.journey.voiceStep.absentVoice("voix-disparue"),
-    );
+    expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
   });
 
   it("says when the language has no voice at all, once, and offers no test", async () => {
@@ -364,7 +368,7 @@ describe("the language and voice step", () => {
     flushSync();
     await settled();
 
-    expect(target.textContent).toContain(texts.journey.voiceStep.toDownload);
+    expect(target.textContent).toContain(texts.journey.voiceStep.downloading);
     expect(named<HTMLButtonElement>(target, ".voice", "Estelle").disabled).toBe(true);
     expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(1);
 
@@ -377,7 +381,7 @@ describe("the language and voice step", () => {
     expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(2);
     const row = named<HTMLButtonElement>(target, ".voice", "Estelle");
     expect(row.disabled).toBe(false);
-    expect(target.textContent).not.toContain(texts.journey.voiceStep.toDownload);
+    expect(target.textContent).not.toContain(texts.journey.voiceStep.downloading);
 
     find(target, ".listen button").click();
     await settled();

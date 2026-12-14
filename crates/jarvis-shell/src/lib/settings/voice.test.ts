@@ -54,13 +54,17 @@ describe("voices", () => {
     expect(voiceInUse([], settings({}))).toBeNull();
   });
 
-  it("lists the language's voices, the chosen one choosable even when it is to download", () => {
-    expect(voiceOptions(voices, "fr", "fr-a")).toEqual([
+  it("uses the language's first voice when the settings name one the list lacks or of another language", () => {
+    expect(voiceInUse(voices, settings({ fr: "une-voix-hors-liste" }))).toBe("fr-a");
+    expect(voiceInUse(voices, settings({ fr: "en-a" }))).toBe("fr-a");
+  });
+
+  it("offers the downloaded voices, and the voice in use while it downloads, never another to download", () => {
+    expect(voiceOptions(voices, "fr", "fr-a")).toEqual([{ value: "fr-a", label: "A" }]);
+    expect(voiceOptions(voices, "fr", "fr-b")).toEqual([
       { value: "fr-a", label: "A" },
-      { value: "fr-b", label: "C (à télécharger)", disabled: true },
+      { value: "fr-b", label: "C (en téléchargement)" },
     ]);
-    expect(voiceOptions(voices, "fr", "fr-b")[1]).toEqual({ value: "fr-b", label: "C (à télécharger)", disabled: false });
-    expect(voiceOptions(voices, "fr", "gone").at(-1)).toEqual({ value: "gone", label: "Voix absente" });
     // The list not read: the chosen voice alone, as is.
     expect(voiceOptions(null, "fr", "fr-b")).toEqual([{ value: "fr-b", label: "fr-b" }]);
     expect(voiceOptions(null, "fr", null)).toEqual([]);

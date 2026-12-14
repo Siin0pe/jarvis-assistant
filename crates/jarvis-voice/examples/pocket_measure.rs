@@ -26,7 +26,7 @@ use std::time::Instant;
 
 use jarvis_models::VoiceEngine;
 use jarvis_protocol::Lang;
-use jarvis_voice::{CatalogVoice, SherpaSettings, StartedVoices, TtsEngine, VoiceCatalog, Voices};
+use jarvis_voice::{CatalogVoice, StartedVoices, TtsEngine, VoiceCatalog, Voices};
 use tokio_util::sync::CancellationToken;
 
 fn folder(variable: &str) -> PathBuf {
@@ -44,12 +44,7 @@ fn pocket(id: &str, lang: Lang, variable: &str) -> CatalogVoice {
 }
 
 fn start(voices: Vec<CatalogVoice>) -> StartedVoices {
-    let started = Voices::start(
-        VoiceCatalog::new(voices),
-        &SherpaSettings { threads: 2 },
-        &BTreeMap::new(),
-    )
-    .unwrap();
+    let started = Voices::start(VoiceCatalog::new(voices), &BTreeMap::new()).unwrap();
     assert!(started.unavailable.is_empty(), "{:?}", started.unavailable);
     started
 }

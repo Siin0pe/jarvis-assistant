@@ -144,10 +144,8 @@ export const onboardingTexts = {
     voice: "Voix",
     /** The languages of the journey, in their own names. */
     languages: { fr: "Français", en: "Anglais" } satisfies Record<Lang, string>,
-    /** A voice whose model is not downloaded, on its row. */
-    toDownload: "À télécharger",
-    /** A voice the settings name but the core no longer lists, on its row. */
-    absent: "Absente",
+    /** The voice in use while its model downloads, on its row. */
+    downloading: "En téléchargement",
     /** The test listen's button. */
     test: "Écouter un essai",
     /**
@@ -156,9 +154,6 @@ export const onboardingTexts = {
      */
     notDownloaded: (name: string) =>
       `La voix ${name} n'est pas encore téléchargée.`,
-    /** The settings name a voice the core no longer lists. */
-    absentVoice: (name: string) =>
-      `La voix ${name} n'est plus disponible : choisis-en une autre.`,
     /** `voice.list` has no voice for this language: nothing to test. */
     noVoice: "Aucune voix pour cette langue.",
     /** `voice.list` while it is read. */

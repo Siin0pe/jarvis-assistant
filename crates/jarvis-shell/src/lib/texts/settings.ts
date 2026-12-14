@@ -108,10 +108,8 @@ export const settings = {
     /** Waking on the name is off: nothing is transcribed at rest. */
     wakeWordOff: "Le raccourci réveille toujours Jarvis.",
     voice: "Voix de Jarvis",
-    /** A voice of `models.lock` whose model is not downloaded. */
-    toDownload: (name: string) => `${name} (à télécharger)`,
-    /** A voice the settings name but the core no longer lists. */
-    absentVoice: "Voix absente",
+    /** The voice in use while its model downloads. */
+    downloading: (name: string) => `${name} (en téléchargement)`,
     noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
     voicesFailed: "Jarvis n'a pas pu lire les voix.",
     testRefused: "Jarvis n'a pas pu tester la voix.",

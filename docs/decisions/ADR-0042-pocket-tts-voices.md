@@ -90,8 +90,8 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 
   estelle (CC0) and the code (MIT and Apache-2.0, whose license files `vendor/` keeps) ask for nothing more. Kyutai's prohibited uses apply: no impersonation, and no generated audio passed off as a real person's recording.
 - `jarvis-bench tts --engine kyutai-pocket` measures the voices through the vendored code and the voice's sentence queue, as the engine of `jarvis-voice` will run them.
-- `models.lock` lists the two Pocket voices **after** Coqui VITS until `jarvis-voice` runs them (the ticket that follows JAR-123, then JAR-99 and JAR-100). French therefore keeps a voice the build runs, and English gets « voice unavailable » at start instead of « no voice ». The PR that adds the engine moves them first and removes VITS from the voices.
-- **`jarvis-voice` runs VITS only** (`SherpaLoader`). The Pocket engine is a new adapter of the `VoiceLoader` port, not a configuration of sherpa-onnx.
+- `models.lock` lists the two Pocket voices, each its language's default, with `app = "voice"`: the installer downloads them at first start.
+- **`jarvis-voice` runs Pocket only.** The engine is an adapter of the `VoiceLoader` port (`PocketLoader`), not a configuration of sherpa-onnx.
   - The `TtsEngine` port takes a whole sentence's speech. Pocket's first sound could come after its first frames instead of its whole first sentence, which needs a port that streams.
 - **Updating the vendored code** is a copy of the new upstream commit, or crates.io package, plus the changes `vendor/README.md` lists. The copies of `pulp`, `xn-gemm` and `tokenizers` add about 3 MB of source to the repository, and they are ours to update until their upstreams drop `paste`. A move to crates.io, once xn-ptts publishes Pocket's support, removes the copy and the pre-release exception.
 - On the reference machine French is near real time. The i5 is the floor Jarvis must run on, not a judge of latency. The Ryzen 5 5500X3D desktop's 0.27 leaves a modern CPU four times the margin.
@@ -100,8 +100,8 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 
 ## The engine in `jarvis-voice` (JAR-128, 2026-12-07)
 
-- The Pocket engine is built: `tts/engine/pocket.rs`, an adapter of the `VoiceLoader` port, beside sherpa-onnx's. int8 where the build and the processor have AVX2, f32 otherwise; xn's threads stay at one per processor, since `xn::set_num_threads` writes `RAYON_NUM_THREADS` into the process's environment, unsound once other threads run.
-- **VITS stays in the catalog**, after the two Pocket voices: Pocket is each language's default, VITS a French voice to choose. Ticket JAR-128 decided this, against the consequence above that removed it.
+- The Pocket engine is built: `tts/engine/pocket.rs`, the adapter of the `VoiceLoader` port. int8 where the build and the processor have AVX2, f32 otherwise; xn's threads stay at one per processor, since `xn::set_num_threads` writes `RAYON_NUM_THREADS` into the process's environment, unsound once other threads run.
+- **A voice shown is a voice Jarvis can use.** The catalog holds the two Pocket voices only. Every model with a `[models.voice]` table has `app = "voice"` (`Model::validate` refuses one without), so the settings and the first launch list only voices the installer downloads. A choice in `config.toml` that names a voice the catalog does not list speaks with the language's default voice, without an error (`VoiceCatalog::choose`).
 - Speech is played as it is computed: each pass of Kyutai's decoder is one part, played at once. Two changes to the vendored decoder (`vendor/README.md`): it checks the stop flag before each pass, and it takes 4 frames at most per pass. Under load, its passes had doubled in size up to 21 frames, and a stop waited for the pass under way.
 - Estimates on the reference machine (i5-3470, f32, the Pocket stack optimized), measured with `pocket_model`'s ignored test. It was never at rest that night: about ten other workers kept its load average near 17.
   - Under that load: first sound 0.74 to 0.94 s, real-time factor 2.2 to 2.9.

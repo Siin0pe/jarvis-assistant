@@ -14,47 +14,48 @@ import {
 const VOICES: VoiceInfo[] = [
   { id: "estelle", lang: "fr", name: "Estelle", installed: true },
   { id: "azelma", lang: "en", name: "Azelma", installed: true },
-  { id: "coqui", lang: "fr", name: "Coqui CSS10", installed: false },
+  { id: "louise", lang: "fr", name: "Louise", installed: false },
+  { id: "claire", lang: "fr", name: "Claire", installed: true },
 ];
 
 describe("the language and voice step's choices", () => {
-  it("lists the voices of the settings' language only, in the manifest's order", () => {
+  it("lists the downloaded voices of the settings' language only, in the manifest's order", () => {
     expect(voiceChoices(VOICES, settings())).toEqual([
-      { id: "estelle", name: "Estelle", installed: true, absent: false },
-      { id: "coqui", name: "Coqui CSS10", installed: false, absent: false },
+      { id: "estelle", name: "Estelle", installed: true },
+      { id: "claire", name: "Claire", installed: true },
     ]);
     expect(voiceChoices(VOICES, settings({ language: "en" }))).toEqual([
-      { id: "azelma", name: "Azelma", installed: true, absent: false },
+      { id: "azelma", name: "Azelma", installed: true },
+    ]);
+  });
+
+  it("keeps the voice in use while its model downloads, and no other voice to download", () => {
+    const first = VOICES.map((voice) => (voice.id === "estelle" ? { ...voice, installed: false } : voice));
+    expect(voiceChoices(first, settings())).toEqual([
+      { id: "estelle", name: "Estelle", installed: false },
+      { id: "claire", name: "Claire", installed: true },
     ]);
   });
 
   it("takes the voice the settings name, else the language's first one, the core's default", () => {
     expect(chosenVoice(VOICES, settings())?.id).toBe("estelle");
     expect(chosenVoice(VOICES, settings({ language: "en" }))?.id).toBe("azelma");
-    expect(chosenVoice(VOICES, settings({ voices: { fr: "coqui" } }))?.id).toBe("coqui");
+    expect(chosenVoice(VOICES, settings({ voices: { fr: "claire" } }))?.id).toBe("claire");
     expect(chosenVoice([], settings())).toBeNull();
   });
 
-  it("keeps a voice the settings name but the list lacks, marked absent", () => {
-    const gone = settings({ voices: { fr: "voix-disparue" } });
-    expect(chosenVoice(VOICES, gone)).toEqual({
-      id: "voix-disparue",
-      name: "voix-disparue",
-      installed: false,
-      absent: true,
-    });
-    expect(voiceChoices(VOICES, gone).at(-1)).toEqual({
-      id: "voix-disparue",
-      name: "voix-disparue",
-      installed: false,
-      absent: true,
-    });
+  it("takes the language's default voice when the settings name one the list lacks or of another language", () => {
+    expect(chosenVoice(VOICES, settings({ voices: { fr: "une-voix-hors-liste" } }))?.id).toBe("estelle");
+    expect(chosenVoice(VOICES, settings({ voices: { fr: "azelma" } }))?.id).toBe("estelle");
+    expect(voiceChoices(VOICES, settings({ voices: { fr: "une-voix-hors-liste" } })).map((one) => one.id)).toEqual([
+      "estelle",
+      "claire",
+    ]);
   });
 
-  it("lets only a downloaded, listed voice be chosen", () => {
-    expect(mayChoose({ id: "estelle", name: "Estelle", installed: true, absent: false })).toBe(true);
-    expect(mayChoose({ id: "coqui", name: "Coqui", installed: false, absent: false })).toBe(false);
-    expect(mayChoose({ id: "gone", name: "gone", installed: true, absent: true })).toBe(false);
+  it("lets only a downloaded voice be chosen", () => {
+    expect(mayChoose({ id: "estelle", name: "Estelle", installed: true })).toBe(true);
+    expect(mayChoose({ id: "louise", name: "Louise", installed: false })).toBe(false);
   });
 
   it("changes the language alone, and the voice of the current language alone", () => {

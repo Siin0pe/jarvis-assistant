@@ -338,13 +338,8 @@ mod tests {
     }
 
     #[test]
-    fn another_engine_or_speaker_is_refused() {
+    fn another_speaker_is_refused() {
         let dir = tempfile::tempdir().unwrap();
-        let vits = CatalogVoice {
-            engine: VoiceEngine::Vits,
-            ..voice(dir.path())
-        };
-        assert!(matches!(load(&vits), Err(VoiceSetupError::Engine { .. })));
         let second = CatalogVoice {
             speaker: 1,
             ..voice(dir.path())

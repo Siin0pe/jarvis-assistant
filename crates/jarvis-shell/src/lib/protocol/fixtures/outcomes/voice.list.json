@@ -11,12 +11,6 @@
       "id": "pocket-tts-en-azelma",
       "lang": "en",
       "name": "Azelma",
-      "installed": true
-    },
-    {
-      "id": "vits-coqui-fr-css10",
-      "lang": "fr",
-      "name": "Coqui CSS10",
       "installed": false
     }
   ]

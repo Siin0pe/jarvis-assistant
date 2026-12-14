@@ -183,9 +183,9 @@ async fn settings_take_only_an_installed_voice_of_its_language() {
     // In the mock's list but not downloaded; another language's; unknown.
     for (lang, id, reason) in [
         (
-            Lang::Fr,
-            "vits-coqui-fr-css10",
-            "voice vits-coqui-fr-css10 is not downloaded",
+            Lang::En,
+            "pocket-tts-en-azelma",
+            "voice pocket-tts-en-azelma is not downloaded",
         ),
         (
             Lang::Fr,
