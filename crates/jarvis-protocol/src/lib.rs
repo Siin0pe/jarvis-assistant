@@ -32,6 +32,7 @@
 pub mod autostart;
 pub mod chat;
 pub mod command;
+pub mod connection;
 pub mod cpu;
 pub mod event;
 pub mod feed;
@@ -70,6 +71,12 @@ pub use chat::{
     Thinking,
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
+pub use connection::{
+    CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES,
+    ClientRegistration, ConnectError, Connection, ConnectionAuthorization, ConnectionFailure,
+    ConnectionInfo, ConnectionInputError, ConnectionMetadata, ConnectionState, ConnectionStore,
+    ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
+};
 pub use cpu::CpuProbe;
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
@@ -80,9 +87,10 @@ pub use history::{
     SessionHead, SessionSummary,
 };
 pub use ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId, ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
+    ToolCallId, TurnId,
 };
-pub use mcp::{McpLauncher, McpSession, NoticeSender};
+pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };

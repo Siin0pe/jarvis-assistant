@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-plugins"
-description = "Jarvis plugin servers: starts a plugin's MCP server and talks to it with rmcp."
+description = "Jarvis MCP clients: starts a plugin's MCP server, reaches a connection's server online, and talks to both with rmcp."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,13 +16,24 @@ test-support = []
 jarvis-protocol.workspace = true
 jarvis-process.workspace = true
 async-trait.workspace = true
-rmcp = { workspace = true, features = ["client", "transport-async-rw"] }
+# The connections (ADR-0102): Streamable HTTP and the MCP authorization,
+# over the system's TLS as `jarvis.websearch`'s `reqwest`.
+rmcp = { workspace = true, features = [
+    "client",
+    "transport-async-rw",
+    "transport-streamable-http-client-reqwest",
+    "auth",
+    "reqwest-native-tls",
+] }
+open.workspace = true
+reqwest.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

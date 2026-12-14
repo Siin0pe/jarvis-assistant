@@ -222,6 +222,21 @@ export const RESPONSIBILITIES = [
     reason: "ADR-0017: the job object, process group and thread-death wrapper",
   },
 
+  // Connections (ADR-0102): the MCP servers online and their sign-in, the
+  // only modules of the MCP client that reach the network or the browser.
+  {
+    pkg: "jarvis-plugins",
+    crate: "reqwest",
+    module: "jarvis_plugins::connection",
+    reason: "ADR-0102: a connection's server reached over Streamable HTTP, rmcp's transport on reqwest",
+  },
+  {
+    pkg: "jarvis-plugins",
+    crate: "open",
+    module: "jarvis_plugins::connection::browser",
+    reason: "ADR-0102: the sign-in page opened in the default browser (RFC 8252 §4.1)",
+  },
+
   // Web search: the only module of the plugin that reaches the network.
   {
     pkg: "jarvis-websearch",

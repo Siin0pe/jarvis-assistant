@@ -5,8 +5,8 @@
 
 use async_trait::async_trait;
 use jarvis_core::{
-    ModelInstaller, Onboarding, Orchestrator, PermissionGate, PluginHost, StatusBoard, Telemetry,
-    UpdateManager,
+    ConnectionHost, ModelInstaller, Onboarding, Orchestrator, PermissionGate, PluginHost,
+    StatusBoard, Telemetry, UpdateManager,
 };
 use jarvis_protocol::{Command, CommandOutcome};
 
@@ -72,6 +72,13 @@ impl Handler for UpdateManager {
 
 #[async_trait]
 impl Handler for PluginHost {
+    async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        Self::try_handle(self, command).await
+    }
+}
+
+#[async_trait]
+impl Handler for ConnectionHost {
     async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         Self::try_handle(self, command).await
     }

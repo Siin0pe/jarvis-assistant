@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, Lang, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId,
-    ToolPolicy, ToolResult, ToolSpec, TurnId,
+    EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit,
+    ToolCall, ToolCallId, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -47,6 +47,34 @@ pub trait ToolExecutor: Send + Sync {
     /// [`EngineError::Mcp`] when a server cannot start or lists its tools
     /// wrongly.
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError>;
+
+    /// Adds the tools of one server already running, owned by `owner`: a
+    /// connection's server online (ADR-0102). [`unregister`](Self::unregister)
+    /// removes them. An executor that runs no such server stops it and
+    /// refuses it.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Mcp`] when the server lists a tool twice or one that
+    /// another owner has.
+    async fn attach(
+        &self,
+        owner: &PluginId,
+        session: Box<dyn McpSession>,
+    ) -> Result<(), EngineError> {
+        session.stop().await;
+        Err(EngineError::Mcp {
+            plugin_id: owner.clone(),
+            name: owner.to_string(),
+            reason: "this executor runs no server online".to_owned(),
+        })
+    }
+
+    /// Waits until a server of `owner` stops on its own, and says how;
+    /// `None` once it is removed, or when it is not there.
+    async fn stopped(&self, _owner: &PluginId) -> Option<ProcessExit> {
+        None
+    }
 
     /// Stops a plugin's servers and removes its tools (plugin disabled).
     async fn unregister(&self, plugin_id: &PluginId);

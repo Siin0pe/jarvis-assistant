@@ -4,12 +4,13 @@
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, InstallPhase,
-    LatencyStats, ListenState, LookMode, LookRect, ModelHealth, ModelInstall, ModelProfile,
-    ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
-    PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
-    ProfileKind, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId,
-    TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
+    AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
+    EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
+    ModelInstall, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
+    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
+    PopupId, PopupSurface, PrivacyNote, ProfileKind, ScreenLookPopup, ToolCall, ToolCallId,
+    ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -149,6 +150,19 @@ fn events_use_spec_names() {
                 state: PluginState::Restarting { attempt: 2 },
             },
             "plugin.state",
+        ),
+        (
+            Event::ConnectionState {
+                connection_id: ConnectionId::new("c1"),
+                state: ConnectionState::Authorizing,
+            },
+            "connection.state",
+        ),
+        (
+            Event::ConnectionRemoved {
+                connection_id: ConnectionId::new("c1"),
+            },
+            "connection.removed",
         ),
         (
             Event::ProfileChanged {

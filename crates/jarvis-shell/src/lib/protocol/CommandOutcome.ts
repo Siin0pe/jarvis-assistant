@@ -2,6 +2,8 @@
 import type { AudioDevice } from "./AudioDevice";
 import type { Autostart } from "./Autostart";
 import type { CommandError } from "./CommandError";
+import type { ConnectionInfo } from "./ConnectionInfo";
+import type { ConnectionMetadata } from "./ConnectionMetadata";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
 import type { HistoryCursor } from "./HistoryCursor";
@@ -115,7 +117,19 @@ autostart: Autostart, } | { "status": "onboarding",
 /**
  * Where the journey stands.
  */
-onboarding: OnboardingState, } | { "status": "rejected", 
+onboarding: OnboardingState, } | { "status": "connections", 
+/**
+ * The connections, in the order they were added.
+ */
+connections: Array<ConnectionInfo>, } | { "status": "connection", 
+/**
+ * The connection and where it stands.
+ */
+connection: ConnectionInfo, } | { "status": "connection_metadata", 
+/**
+ * What the server publishes about its sign-in.
+ */
+metadata: ConnectionMetadata, } | { "status": "rejected", 
 /**
  * Why.
  */

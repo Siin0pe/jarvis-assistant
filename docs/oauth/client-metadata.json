@@ -1,0 +1,10 @@
+{
+  "client_id": "https://raw.githubusercontent.com/Siin0pe/jarvis-assistant/main/docs/oauth/client-metadata.json",
+  "client_name": "Jarvis",
+  "client_uri": "https://github.com/Siin0pe/jarvis-assistant",
+  "application_type": "native",
+  "redirect_uris": ["http://127.0.0.1/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}

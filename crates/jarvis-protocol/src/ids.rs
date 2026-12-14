@@ -71,6 +71,11 @@ string_id!(
     /// A notice shown to the user.
     NoticeId
 );
+string_id!(
+    /// A connection to an MCP server online (ADR-0102), drawn by the core
+    /// when the user adds it.
+    ConnectionId
+);
 
 #[cfg(test)]
 mod tests {

@@ -89,6 +89,8 @@ impl Current {
             | Event::ListenWoke { .. }
             | Event::TelemetryTick { .. }
             | Event::PluginState { .. }
+            | Event::ConnectionState { .. }
+            | Event::ConnectionRemoved { .. }
             | Event::ModelHealth { .. }
             | Event::ProfileChanged { .. }
             | Event::SettingsChanged { .. }

@@ -1,18 +1,17 @@
 //! One running MCP server: its tools, its calls, and the task that watches
-//! its process.
+//! its process, or its connection for a server online.
 
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId};
-use rmcp::Peer;
 use rmcp::service::{RoleClient, RunningService};
+use rmcp::{ClientHandler, Peer};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::notices::Notices;
 use crate::{convert, describe};
 
-/// A plugin's MCP server, reached through `rmcp`.
+/// A plugin's MCP server, or a connection's, reached through `rmcp`.
 pub(crate) struct RmcpSession {
     plugin_id: PluginId,
     server: String,
@@ -29,13 +28,15 @@ pub(crate) struct RmcpSession {
 }
 
 impl RmcpSession {
-    /// Watches `child`, serving `service`, until it stops or `stop` fires.
-    pub(crate) fn run(
+    /// Watches `child`, a plugin's process, or the connection alone for a
+    /// server online (`None`), serving `service`, until it stops or `stop`
+    /// fires.
+    pub(crate) fn run<H: ClientHandler>(
         plugin_id: PluginId,
         server: String,
         tools: Vec<ToolSpec>,
-        child: Child,
-        service: RunningService<RoleClient, Notices>,
+        child: Option<Child>,
+        service: RunningService<RoleClient, H>,
         stop: CancellationToken,
     ) -> Self {
         let (exit_sender, exit) = watch::channel(None);
@@ -64,14 +65,40 @@ impl RmcpSession {
 /// (which closes the connection), then makes sure the process is gone and
 /// publishes how it ended. A stop Jarvis asked for is told apart by the
 /// caller, which asked: this side only keeps it out of the warnings.
-async fn watch_server(
+async fn watch_server<H: ClientHandler>(
     plugin_id: PluginId,
     server: String,
-    mut child: Child,
-    service: RunningService<RoleClient, Notices>,
+    child: Option<Child>,
+    service: RunningService<RoleClient, H>,
     stop: CancellationToken,
     exit: watch::Sender<Option<ProcessExit>>,
 ) {
+    let ended = if let Some(child) = child {
+        watch_process(&plugin_id, &server, child, service, &stop).await
+    } else {
+        let quit = service.waiting().await;
+        if !stop.is_cancelled() {
+            tracing::warn!(plugin_id = %plugin_id, server = %server, reason = ?quit, "MCP server online closed the connection");
+        }
+        ProcessExit {
+            status: "the connection closed".to_owned(),
+            last_error_line: None,
+        }
+    };
+    // Closes the connection if the process died first.
+    stop.cancel();
+    exit.send_replace(Some(ended));
+}
+
+/// Waits until a plugin's process exits or its connection closes, and kills
+/// it in the second case.
+async fn watch_process<H: ClientHandler>(
+    plugin_id: &PluginId,
+    server: &str,
+    mut child: Child,
+    service: RunningService<RoleClient, H>,
+    stop: &CancellationToken,
+) -> ProcessExit {
     let (ended, closed_first) = tokio::select! {
         ended = child.wait() => (ended, false),
         quit = service.waiting() => {
@@ -92,12 +119,10 @@ async fn watch_server(
         }
         ended.status
     };
-    // Closes the connection if the process died first.
-    stop.cancel();
-    exit.send_replace(Some(ProcessExit {
+    ProcessExit {
         status,
         last_error_line: ended.last_error_line,
-    }));
+    }
 }
 
 #[async_trait]
