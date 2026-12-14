@@ -1,6 +1,6 @@
 # ADR-0106: A spoken « oui » answers a card after text from outside when Jarvis said its step aloud and the step stays on the computer
 
-- Status: Proposed; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »
+- Status: Accepted; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »
 - Date: 2026-12-14
 - Ticket: JAR-443
 
@@ -21,17 +21,18 @@ The risk ADR-0030 addresses is indirect prompt injection: a text read from outsi
    - every step the card asks stays on the computer: `PermissionReason::stays_on_the_computer` is true for a deletion, a change to a document or to the selected text, and a protected folder; false for a system command, a mail, an invitation, a sensitive setting and a service online. A step asked with no reason (a tool set to « Demander », a core step after text from outside) is not known to stay: it is answered on screen;
    - the plan's announcement is said in one sentence (no line break, no mark that ends a sentence followed by more text): a value quoted in it that holds a sentence of its own makes it two, and the card is answered on screen;
    - Jarvis said that sentence aloud: the turn's relay records each plan whose announcement the voice took (`Shared::announced`), and the orchestrator gives these plans to the card with the « oui » (`Cards::decide_open`). With the voice off, a « stop » that cut it, or a voice that refused it, the card is answered on screen.
-3. **A spoken « non » is always taken.**
-4. **The HUD's voice hint reads `spokenYes`**: « oui ou non » when the card takes both by voice, « non » otherwise.
-5. **The card names each source by its tool's label**, in the turn's language, as « Fonctions » does: the gate writes `ToolPlan::untrusted_sources` from the manifests' labels (« Cette étape suit « Lire le texte sélectionné » »), and a tool no manifest labels keeps its name. The user reads what was read, never a tool's code.
-6. Everything else in ADR-0030 holds: the card names the untrusted sources, offers no « always », and the warning is computed by the core.
+3. **An announcement past 200 characters is said by the names of its steps** (`ANNOUNCEMENT_CHARS`, the bound past which a transcript is a flow of speech, `FLOW_CHARS`): « Remplacer le texte sélectionné, d'accord ? », each tool by its label, a step of a tool with no label as it is said. The detail stays on the card. That sentence is the one the user hears, so a spoken « oui » to it is taken under point 2, and a step that sends something out is still answered on screen.
+4. **A spoken « non » is always taken.**
+5. **The HUD's voice hint reads `spokenYes`**: « oui ou non » when the card takes both by voice, « non » otherwise.
+6. **The card names each source by its tool's label**, in the turn's language, as « Fonctions » does: the gate writes `ToolPlan::untrusted_sources` from the manifests' labels (« Cette étape suit « Lire le texte sélectionné » »), and a tool no manifest labels keeps its name. The user reads what was read, never a tool's code.
+7. Everything else in ADR-0030 holds: the card names the untrusted sources, offers no « always », and the warning is computed by the core.
 
 ## Consequences
 
 - The writing plugin's replacement is answered by voice, and the focus stays in the application where the text is selected.
 - A step that sends something out of the computer after text from outside is still answered on screen, whatever the voice said.
 - `PermissionRequest` has a new field: the TypeScript bindings and the protocol's fixtures change. `Cards::decide_open` takes the plans heard.
-- A long selection quoted in one sentence is read aloud whole. Bounding the length of a spoken announcement is open for later.
+- A long selection is never read aloud: past 200 characters, the user hears the action's name and reads the detail on the card.
 
 ## Sources
 

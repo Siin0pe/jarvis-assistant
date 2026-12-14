@@ -25,7 +25,7 @@ mod timers;
 mod transition;
 mod utterance;
 
-pub(crate) use follow_up::Exchange;
+pub(crate) use follow_up::{Exchange, FLOW_CHARS};
 pub use follow_up::{Cue, FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
 use schedule::{Deadline, Opener, Timers, Utterance};
