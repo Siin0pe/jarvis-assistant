@@ -19,7 +19,6 @@ export const settings = {
     general: "Général",
     model: "Modèle et voix",
     listening: "Écoute et mémoire",
-    permissions: "Autorisations",
     updates: "Mises à jour",
     privacy: "Confidentialité",
   } satisfies Record<SettingsSection, string>,
@@ -254,23 +253,19 @@ export const settings = {
     },
   },
   permissions: {
-    rulesTitle: "Autorisations",
-    rulesLead: "Chaque outil se règle dans « Fonctions ».",
-    rulesListTitle: "Règles enregistrées",
-    rulesEmpty: "Aucune règle.",
     effects: {
       allow: "Toujours autorisé",
       deny: "Toujours refusé",
       ask: "Toujours demandé",
     } satisfies Record<Decision, string>,
-    /** A rule on every call of a tool. */
-    wholeTool: "Tous les appels de cet outil",
+    /** A rule of a tool on one value: « Toujours autorisé pour D:\Projets ». */
+    valueRule: (effect: string, value: string) => `${effect} pour ${value}`,
     remove: "Retirer",
     /** Names the button for a screen reader: « Retirer la règle paul@… ». */
     removeRule: (what: string) => `Retirer la règle ${what}`,
     removeFolder: (folder: string) => `Retirer le dossier ${folder}`,
     removed: (what: string) => `Règle retirée : ${what}.`,
-    foldersTitle: "Dossiers",
+    foldersTitle: "Accès aux dossiers",
     forbiddenTitle: "Interdits",
     forbiddenHelp: "Toujours refusés.",
     forbiddenEmpty: "Aucun dossier interdit.",

@@ -26,7 +26,7 @@ import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
-import SettingsPermissionsDemo from "./SettingsPermissionsDemo.svelte";
+import SettingsRulesDemo from "./SettingsRulesDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
@@ -55,8 +55,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The listening commands, their keys and the automatic pause.
   settings_listening: SettingsListeningDemo,
   settings_listening_wayland: SettingsWaylandDemo,
-  // « Autorisations », a rule taken off, and « Confidentialité ».
-  settings_permissions: SettingsPermissionsDemo,
+  // « Fonctions » on the rules of « Fichiers », one taken off, and « Confidentialité ».
+  settings_rules: SettingsRulesDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
   // « Général » at « Relancer l'accueil ».

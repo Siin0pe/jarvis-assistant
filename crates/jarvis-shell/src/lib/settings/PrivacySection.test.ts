@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-// « Confidentialité » against a fake core: the screens that erase, and the
-// folders opened by name.
+// « Confidentialité » against a fake core: the screens that erase, the
+// folders opened by name, and the forbidden folders, each change sent whole
+// on the core's revision; a conflict and a refusal.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Navigator } from "../nav/navigator.svelte";
+import type { PermissionSettings } from "../protocol/PermissionSettings";
 import { find, render } from "../ui/test/mount";
 import PrivacySection from "./PrivacySection.svelte";
 
@@ -43,6 +45,75 @@ function button(root: HTMLElement, name: string): HTMLButtonElement {
   return found;
 }
 
+const SETTINGS: PermissionSettings = {
+  revision: 7,
+  rules: [{ tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" }],
+  protectedFolders: ["/etc", "/home/lea/.ssh"],
+  forbiddenFolders: ["/home/lea/Banque"],
+};
+const DATA = "/home/lea/.local/share/jarvis";
+
+type Answer = CommandOutcome | ((command: Command) => CommandOutcome);
+
+/** A core that answers `permission.settings` with `listed`, then each update with the next of `updates`. */
+function permissionCore(updates: Answer[], listed: PermissionSettings[] = [SETTINGS]): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    if (command.type === "permission.settings") {
+      const settings = listed.length > 1 ? (listed.shift() as PermissionSettings) : listed[0];
+      return { status: "permission_settings", settings, dataFolder: DATA };
+    }
+    const answer = updates.shift() ?? { status: "accepted" };
+    return typeof answer === "function" ? answer(command) : answer;
+  });
+  return { send, sent };
+}
+
+/** A core whose `permission.settings` answers, and whose updates wait for `answer`. */
+function waitingCore(): { send: Send; sent: Command[]; answer: (outcome: CommandOutcome) => void } {
+  const sent: Command[] = [];
+  const held = { answer: (_: CommandOutcome) => {} };
+  const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    if (command.type === "permission.settings") {
+      return Promise.resolve({ status: "permission_settings", settings: SETTINGS, dataFolder: DATA });
+    }
+    return new Promise((resolve) => (held.answer = resolve));
+  });
+  return { send, sent, answer: (outcome) => held.answer(outcome) };
+}
+
+function permissionMount(send: Send): HTMLElement {
+  return render(PrivacySection, { send, nav: nav() });
+}
+
+/** The settings each `permission.update` sent. */
+function updates(sent: Command[]): PermissionSettings[] {
+  return sent.flatMap((command) => (command.type === "permission.update" ? [command.settings] : []));
+}
+
+function paths(root: HTMLElement): string[] {
+  return [...root.querySelectorAll(".path")].map((element) => element.textContent?.trim() ?? "");
+}
+
+function labelled(root: HTMLElement, label: string): HTMLButtonElement {
+  return find(root, `button[aria-label="${label}"]`);
+}
+
+function type(root: HTMLElement, folder: string): HTMLInputElement {
+  const field = find<HTMLInputElement>(root, "form input");
+  field.value = folder;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+  return field;
+}
+
+/** The status line of the folders' changes. */
+function said(root: HTMLElement): string {
+  return find(root, ".access > [role=status]").textContent ?? "";
+}
+
 describe("PrivacySection", () => {
   it("opens the screens that erase memories and conversations", async () => {
     const navigator = nav();
@@ -62,7 +133,7 @@ describe("PrivacySection", () => {
     await settle();
     expect(sent).toContainEqual({ type: "folder.open", folder: "data" });
     expect(sent).toContainEqual({ type: "folder.open", folder: "logs" });
-    expect(root.querySelector("[role=alert]")).toBeNull();
+    expect(root.textContent).not.toContain("Jarvis n'a pas pu ouvrir le dossier.");
   });
 
   it("says when a folder did not open", async () => {
@@ -71,5 +142,115 @@ describe("PrivacySection", () => {
     button(root, "Journaux").click();
     await settle();
     expect(find(root, "[role=alert]").textContent).toBe("Jarvis n'a pas pu ouvrir le dossier.");
+  });
+
+  it("shows the forbidden folders, Jarvis's data folder and the protected ones", async () => {
+    const root = permissionMount(permissionCore([]).send);
+    await settle();
+    expect(paths(root)).toEqual(["/home/lea/Banque", DATA, "/etc", "/home/lea/.ssh"]);
+  });
+
+  it("forbids a folder typed in the field, then sends the next change on the next revision", async () => {
+    const { send, sent } = permissionCore([{ status: "accepted" }, { status: "accepted" }]);
+    const root = permissionMount(send);
+    await settle();
+    const field = type(root, "  /home/lea/Santé ");
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await settle();
+    expect(updates(sent)[0]).toEqual({ ...SETTINGS, forbiddenFolders: ["/home/lea/Banque", "/home/lea/Santé"] });
+    expect(paths(root).slice(0, 2)).toEqual(["/home/lea/Banque", "/home/lea/Santé"]);
+    expect(field.value).toBe("");
+    expect(said(root)).toContain("Dossier interdit : /home/lea/Santé.");
+
+    labelled(root, "Retirer le dossier /home/lea/Banque").click();
+    await settle();
+    expect(updates(sent)[1]).toEqual({ ...SETTINGS, revision: 8, forbiddenFolders: ["/home/lea/Santé"] });
+    // The focus stays in the list, on the folder that took the place.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Retirer le dossier /home/lea/Santé");
+  });
+
+  it("marks a folder being forbidden as waiting without disabling the button", async () => {
+    const { send, sent, answer } = waitingCore();
+    const root = permissionMount(send);
+    await settle();
+    type(root, "/home/lea/Santé");
+    const add = find<HTMLButtonElement>(root, "form button");
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    flushSync();
+    // `disabled` would throw the focus to `<body>` as the button is pressed.
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(add.hasAttribute("disabled")).toBe(false);
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    flushSync();
+    expect(updates(sent)).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
+  it("sends no folder already forbidden", async () => {
+    const { send, sent } = permissionCore([]);
+    const root = permissionMount(send);
+    await settle();
+    type(root, "/home/lea/Banque");
+    expect(find<HTMLButtonElement>(root, "form button").disabled).toBe(true);
+    expect(find(root, "form").textContent).toContain("déjà interdit");
+    expect(updates(sent)).toEqual([]);
+  });
+
+  it("reads the settings again after a conflict, and says so", async () => {
+    const newer = { ...SETTINGS, revision: 9, forbiddenFolders: [...SETTINGS.forbiddenFolders, "/home/lea/Impôts"] };
+    const { send } = permissionCore([{ status: "rejected", error: { code: "conflict", current: 9 } }], [SETTINGS, newer]);
+    const root = permissionMount(send);
+    await settle();
+    labelled(root, "Retirer le dossier /home/lea/Banque").click();
+    await settle();
+    await settle();
+    expect(paths(root)).toContain("/home/lea/Impôts");
+    expect(paths(root)).toContain("/home/lea/Banque");
+    expect(said(root)).toContain("ont changé entre-temps");
+  });
+
+  it("asks to reopen the page when the settings cannot be read again after a conflict", async () => {
+    let reads = 0;
+    const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
+      reads += 1;
+      if (reads > 1) throw new Error("bridge down");
+      return { status: "permission_settings", settings: SETTINGS, dataFolder: DATA };
+    });
+    const root = permissionMount(send);
+    await settle();
+    labelled(root, "Retirer le dossier /home/lea/Banque").click();
+    await settle();
+    await settle();
+    expect(paths(root)).toContain("/home/lea/Banque");
+    expect(said(root)).toContain("rouvre cette page");
+  });
+
+  it("keeps the folder the core refused to take off, and says it was refused", async () => {
+    const { send } = permissionCore([{ status: "rejected", error: { code: "invalid_argument", reason: "a folder cannot be resolved" } }]);
+    const root = permissionMount(send);
+    await settle();
+    labelled(root, "Retirer le dossier /home/lea/Banque").click();
+    await settle();
+    expect(paths(root)[0]).toBe("/home/lea/Banque");
+    expect(said(root)).toContain("Jarvis refuse ce changement.");
+  });
+
+  it("says when the folders cannot be read, and reads them again on « Réessayer »", async () => {
+    let reads = 0;
+    const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+      reads += 1;
+      if (command.type === "permission.settings" && reads > 1) {
+        return { status: "permission_settings", settings: SETTINGS, dataFolder: DATA };
+      }
+      throw new Error("bridge down");
+    });
+    const root = permissionMount(send);
+    await settle();
+    expect(find(root, ".access [role=alert]").textContent).toBe("Jarvis n'a pas pu lire les autorisations.");
+    find<HTMLButtonElement>(root, ".access button").click();
+    await settle();
+    expect(paths(root)[0]).toBe("/home/lea/Banque");
   });
 });

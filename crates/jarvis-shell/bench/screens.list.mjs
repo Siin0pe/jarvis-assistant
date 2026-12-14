@@ -641,24 +641,32 @@ export default [
     demo: "settings_listening_wayland",
     t: 0,
     tickets: ["JAR-152"],
-    // No mockup draws « Autorisations »: it is set beside « Écoute et
-    // mémoire », whose two columns of rows it follows.
-    name: "settings-permissions",
-    title: "Réglages · Autorisations (?demo=settings_permissions), sans maquette : face à « Écoute et mémoire »",
-    demo: "settings_permissions",
-    t: 0,
-    mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-155"],
+  },
+  {
+    // The rules on one value, under their tool of « Fichiers ».
+    name: "settings-rules",
+    title: "Réglages · Fonctions, les règles enregistrées sous les outils de « Fichiers » (?demo=settings_rules)",
+    demo: "settings_rules",
+    t: 500,
+    tickets: ["JAR-155", "JAR-442"],
+  },
+  {
+    name: "settings-light-rules",
+    title: "Réglages en thème clair · Fonctions, les règles sous les outils de « Fichiers » (?demo=settings_rules&theme=light)",
+    demo: "settings_rules",
+    query: { theme: "light" },
+    t: 2000,
+    tickets: ["JAR-442"],
   },
   {
     // The first rule's « Retirer » takes the focus, is pressed, and the list
     // closes up with the focus on the rule that took its place.
     name: "settings-rule-removal",
-    title: "Réglages · retrait d'une règle « toujours » (?demo=settings_rule_removal)",
+    title: "Réglages · Fonctions, retrait d'une règle « toujours » (?demo=settings_rule_removal)",
     demo: "settings_rule_removal",
     t: 2400,
     animation: { fromMs: 0, durationMs: 2400, fps: 15 },
-    tickets: ["JAR-155"],
+    tickets: ["JAR-155", "JAR-442"],
   },
   {
     name: "settings-privacy",
@@ -666,7 +674,7 @@ export default [
     demo: "settings_privacy",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-155"],
+    tickets: ["JAR-155", "JAR-442"],
   },
   {
     name: "settings-functions",
@@ -708,7 +716,7 @@ export default [
     animation: { fromMs: 500, durationMs: 4000, fps: 15 },
     tickets: ["JAR-154"],
   },
-  ...["functions", "general", "model", "listening", "permissions", "updates", "privacy"].map((section) => ({
+  ...["functions", "general", "model", "listening", "updates", "privacy"].map((section) => ({
     name: `settings-light-${section}`,
     title: `Réglages en thème clair · ${section} (?demo=settings_theme_${section})`,
     demo: `settings_theme_${section}`,

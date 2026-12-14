@@ -7,7 +7,8 @@
   // `?demo=settings_voice` replays `voice_settings`, the voice column's
   // settings changing. `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
-  // the session cannot have. A `stream` replays another fixture, and
+  // the session cannot have. A `plugin` opens « Fonctions » on that
+  // function's page. A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
   // refuses them. Dev only.
   import { onDestroy } from "svelte";
@@ -15,6 +16,7 @@
   import type { Clock } from "../clock";
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
+  import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
@@ -24,11 +26,13 @@
 
   let {
     section = "model",
+    plugin,
     stream = "profile_switch",
     without = [],
     scrollTo = null,
   }: {
     section?: SettingsSection;
+    plugin?: PluginId;
     stream?: string;
     without?: Command["type"][];
     /**
@@ -98,5 +102,5 @@
 </script>
 
 {#if store !== null}
-  <MainWindow hud={store.state} {send} {windows} {clock} screen={{ name: "settings", section }} />
+  <MainWindow hud={store.state} {send} {windows} {clock} screen={{ name: "settings", section, plugin }} />
 {/if}

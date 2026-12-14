@@ -7,7 +7,9 @@
   // settings. Everything shown of a plugin comes from its manifest and its
   // state. A tool's permission is a rule of `permission.settings`, sent
   // whole with `permission.update` on the core's revision (ADR-0084): only
-  // the user changes it, here. The core turns on what a plugin needs with it, and off what needs a plugin
+  // the user changes it, here. Under a tool, its rules on one of its values
+  // (`permissions.toml`), each taken off with « Retirer ». The core turns on
+  // what a plugin needs with it, and off what needs a plugin
   // turned off (ADR-0095): the page says the first, and asks first for the
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
@@ -33,7 +35,7 @@
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
   import { alsoOff, alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
-  import { accepted, refusalText } from "./permissions";
+  import { accepted, refusalText, withoutRule } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
   let {
@@ -219,9 +221,15 @@
     else asked[pluginId] = { on, seen: hud.plugins[pluginId] };
   }
 
-  /** Sends the permissions `change` makes, whole, on the core's revision. */
-  async function update(change: (current: PermissionSettings) => PermissionSettings): Promise<void> {
-    if (busy || permissions.kind !== "ready") return;
+  /**
+   * Sends the permissions `change` makes, whole, on the core's revision;
+   * `true` once the core accepted them, then `done` is said.
+   */
+  async function update(
+    change: (current: PermissionSettings) => PermissionSettings,
+    done: string = texts.functions.saved,
+  ): Promise<boolean> {
+    if (busy || permissions.kind !== "ready") return false;
     const next = change(permissions.settings);
     busy = true;
     notice = null;
@@ -231,16 +239,19 @@
         outcome = await send({ type: "permission.update", settings: next });
       } catch {
         notice = { text: texts.permissions.refused.unreachable, problem: true };
-        return;
+        return false;
       }
       if (outcome.status !== "rejected") {
         permissions = { kind: "ready", settings: accepted(next) };
-        notice = { text: texts.functions.saved, problem: false };
-      } else if (outcome.error.code === "conflict" && (await loadPermissions())) {
+        notice = { text: done, problem: false };
+        return true;
+      }
+      if (outcome.error.code === "conflict" && (await loadPermissions())) {
         notice = { text: texts.permissions.refused.conflict, problem: true };
       } else {
         notice = { text: refusalText(outcome.error), problem: true };
       }
+      return false;
     } finally {
       busy = false;
     }
@@ -313,6 +324,8 @@
         oncancelremove={() => (removing = null)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
+        onremoverule={(index: number, value: string) =>
+          update((s) => withoutRule(s, index), texts.permissions.removed(value))}
         onretry={() => void loadPermissions()}
       />
     {:else if selected !== null}
@@ -335,6 +348,8 @@
         oncanceloff={() => (confirming = null)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
+        onremoverule={(index: number, value: string) =>
+          update((s) => withoutRule(s, index), texts.permissions.removed(value))}
         onretry={() => void loadPermissions()}
       />
     {/if}

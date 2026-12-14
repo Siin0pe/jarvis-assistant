@@ -30,6 +30,7 @@
     oncancelremove,
     onlevel,
     onallask,
+    onremoverule,
     onretry,
   }: {
     /** The connection and its last state. */
@@ -53,6 +54,7 @@
     oncancelremove: () => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
+    onremoverule: (index: number, value: string) => Promise<boolean>;
     onretry: () => void;
   } = $props();
 
@@ -116,7 +118,7 @@
 
   <h4>{texts.functions.tabs.tools}</h4>
   {#if connected}
-    <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
+    <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onremoverule} {onretry} />
   {:else}
     <p class="note">{texts.connections.toolsLater}</p>
   {/if}

@@ -246,8 +246,8 @@ impl PermissionRule {
     }
 }
 
-/// What the "Autorisations" settings screen and the plugin page show and
-/// edit (spec §6.6, ADR-0007, ADR-0084).
+/// What the settings' « Fonctions » and « Confidentialité » pages show and
+/// edit (spec §6.6, ADR-0007, ADR-0084, ADR-0109).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
