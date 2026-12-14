@@ -77,8 +77,8 @@ export const onboardingTexts = {
   /** The preselected profile could not be written when the model step was left. */
   profileRefused: "Jarvis n'a pas pu enregistrer le modèle présélectionné.",
   /**
-   * « Le modèle »: the catalogue as a list, the model the card
-   * proposes, and the user's own GGUF file. The core decides what fits;
+   * « Le modèle »: the model the card proposes first, the rest of the
+   * catalogue folded, and the user's own GGUF file. The core decides what fits;
    * the step only shows it and reports the choice.
    */
   modelStep: {
@@ -86,18 +86,31 @@ export const onboardingTexts = {
     list: "Modèles de langage",
     /** The download size, on a row. */
     download: (size: string) => `Téléchargement ${size}`,
-    /** The proposed model's sober mark. */
-    proposed: "Proposé pour ta carte",
+    /** A folded row's facts: the model's name and its download. */
+    detail: (name: string, size: string) => `${name} · Téléchargement ${size}`,
+    /** The recommended model's mark. */
+    proposed: "Recommandé pour ta carte",
+    /** The fold that holds every model but the recommended one. */
+    others: "Autres modèles",
     /** Why a model larger than the card cannot be chosen. */
     tooBig: (gib: number) => `Il demande une carte de ${gib} Go.`,
-    /** What each model does best, in the research note's words. */
+    /** Each model's name in the first view, in plain words. */
+    titles: {
+      toolUse: "Léger",
+      balanced: "Équilibré",
+      precision: "Précis",
+      largeDense: "Grand et éprouvé",
+      mostCapable: "Le plus grand",
+      fastLarge: "Grand et rapide",
+    } satisfies Record<ModelStrength, string>,
+    /** What each model brings, in one line. */
     strengths: {
-      toolUse: "Le plus léger, pour une petite carte.",
-      balanced: "Rapide, pour l'usage courant.",
-      precision: "Le même, plus précis mais plus lourd.",
-      largeDense: "Orienté fiabilité : éprouvé, plus léger à télécharger.",
-      mostCapable: "Les réponses les plus fines, sur une grosse carte.",
-      fastLarge: "Orienté vitesse : plus récent et plus rapide.",
+      toolUse: "Répond vite, même sur une petite carte.",
+      balanced: "Rapide et juste pour l'usage courant.",
+      precision: "Plus juste, un peu plus lent.",
+      largeDense: "Réponses plus fines, téléchargement plus léger.",
+      mostCapable: "Les réponses les plus fines.",
+      fastLarge: "Réponses plus fines, et plus rapide.",
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",

@@ -51,8 +51,8 @@ The system prompt, 7 tools and « Bonjour. » make 1,137 prompt tokens, under §
      - It is the safe choice if Qwen4's tool calls turn out wrong (see below).
    - **Of two tiers for one card size, the first of the catalogue is proposed** (`propose_profile`).
 3. **Each 16 GB row says what it is for**, in the HUD's words:
-   - Qwen4 has the new strength `fastLarge`: « Orienté vitesse : plus récent et plus rapide. »
-   - The 27B keeps `largeDense`: « Orienté fiabilité : éprouvé, plus léger à télécharger. »
+   - Qwen4 has the new strength `fastLarge`: « Réponses plus fines, et plus rapide. »
+   - The 27B keeps `largeDense`: « Réponses plus fines, téléchargement plus léger. »
    - The download size stays on each row. No quality is claimed for one over the other, since neither was measured on this bench.
 4. **The 32 GB profile keeps Qwen4-35B-A3B `Q4_K_M`.**
 

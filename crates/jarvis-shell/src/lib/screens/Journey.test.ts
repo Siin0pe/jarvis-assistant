@@ -379,7 +379,7 @@ describe("the journey's frame", () => {
     await settled();
 
     expect(find(root, "h1").textContent).toBe("Le modèle");
-    expect(root.textContent).toContain("Qwen3.8-27B");
+    expect(root.textContent).toContain(texts.journey.modelStep.titles.largeDense);
     expect(root.textContent).toContain(texts.journey.modelStep.proposed);
     expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32));
   });

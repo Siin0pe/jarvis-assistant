@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// « Le modèle » inside the journey: the catalogue as a list, the
-// proposed tier preselected, a model too large for the card, and a GGUF file
-// the core refuses. The step only reports the choice; the frame sends it.
+// « Le modèle » inside the journey: the proposed model first and
+// preselected, the rest of the catalogue folded, a model too large for the
+// card, and a GGUF file the core refuses. The step only reports the choice; the frame sends it.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -119,7 +119,7 @@ function radios(root: HTMLElement): Record<string, HTMLInputElement> {
 }
 
 describe("the model step", () => {
-  it("lists the catalogue with its size, its memory and what it does best", async () => {
+  it("lists the catalogue with its size and what it brings", async () => {
     const { send } = core();
     const root = render(ModelStep, {
       journey: journey(),
@@ -130,13 +130,59 @@ describe("the model step", () => {
     await settled();
 
     const inputs = radios(root);
-    expect(Object.keys(inputs)).toEqual(["4gb", "8gb", "12gb", "16gb", "32gb"]);
+    expect(Object.keys(inputs)).toEqual(["16gb", "4gb", "8gb", "12gb", "32gb"]);
     expect(inputs["16gb"]?.checked).toBe(true);
     expect(inputs["8gb"]?.checked).toBe(false);
     expect(root.textContent).toContain("Qwen3.5-9B");
     expect(root.textContent).toContain("Téléchargement 6,6 Go");
     expect(root.textContent).toContain(texts.journey.modelStep.strengths.balanced);
     expect(root.textContent).toContain(texts.journey.modelStep.proposed);
+  });
+
+  it("shows the proposed model first in plain words, and folds the others", async () => {
+    const { send } = core();
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send });
+    await settled();
+
+    const recommended = find(root, "[data-model-recommended]");
+    expect(recommended.querySelector<HTMLInputElement>("input")?.value).toBe("16gb");
+    expect(recommended.textContent).toContain(texts.journey.modelStep.proposed);
+    expect(recommended.textContent).toContain(texts.journey.modelStep.titles.balanced);
+    expect(recommended.textContent).toContain(texts.journey.modelStep.strengths.balanced);
+    expect(recommended.textContent).toContain("Téléchargement 14,1 Go");
+    expect(recommended.textContent).not.toContain("Qwen");
+    const fold = find<HTMLDetailsElement>(root, "details");
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector("summary")?.textContent).toBe(texts.journey.modelStep.others);
+    expect(fold.querySelectorAll("input[type=radio]")).toHaveLength(4);
+  });
+
+  it("opens the fold when the recorded choice is one of its models", async () => {
+    const { send } = core();
+    const root = render(ModelStep, {
+      journey: journey({ profileChosen: true }),
+      choice: null,
+      onchoose: () => {},
+      send,
+    });
+    await settled();
+
+    expect(find<HTMLDetailsElement>(root, "details").open).toBe(true);
+  });
+
+  it("lists every model openly when the card was not read", async () => {
+    const { send } = core();
+    const root = render(ModelStep, {
+      journey: journey({ machine: null }),
+      choice: null,
+      onchoose: () => {},
+      send,
+    });
+    await settled();
+
+    expect(root.querySelector("[data-model-recommended]")).toBeNull();
+    expect(root.querySelector("details")).toBeNull();
+    expect(Object.keys(radios(root))).toEqual(["4gb", "8gb", "12gb", "16gb", "32gb"]);
   });
 
   it("keeps a model larger than the card visible, with the reason and no way to choose it", async () => {

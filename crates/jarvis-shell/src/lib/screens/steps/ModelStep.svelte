@@ -1,8 +1,9 @@
 <script lang="ts">
-  // « Le modèle » (ADR-0072): the catalogue as one clear list, the
-  // card's proposed model preselected and marked, a model larger than the
-  // card shown with the reason it does not fit, and « Utiliser ton propre
-  // modèle » for a GGUF file on the user's disk. The step decides no rule:
+  // « Le modèle » (ADR-0072): the card's proposed model first, on its own,
+  // with what it brings in one line; the rest of the catalogue folded under
+  // « Autres modèles », a model larger than the card shown there with the
+  // reason it does not fit, and « Utiliser ton propre modèle » for a GGUF
+  // file on the user's disk. The step decides no rule:
   // the core judged what fits and checks the file; the choice is view state
   // until the frame sends `profile.select` when the step is left (ADR-0072 point 3).
   import { send as coreSend, type Send } from "../../bridge/send";
@@ -17,6 +18,8 @@
     customProfiles,
     initialModelChoice,
     modelRows,
+    otherRows,
+    recommendedRow,
     type ModelRow,
   } from "../model-step";
   import { pickGguf, type PickFile } from "../pick";
@@ -53,9 +56,19 @@
 
   const rows = $derived(modelRows(journey, listed ?? []));
   const hint = $derived(bringHint(journey));
+  const recommended = $derived(recommendedRow(rows));
+  const others = $derived(otherRows(rows, recommended));
   // The step shows the frame's selection; until the frame has one, the one
   // ADR-0072 prescribes: the recorded choice, else the card's proposal.
   const selected = $derived(choice ?? initialModelChoice(journey, active));
+  /** The fold is open: view state, opened at once when the selection is
+   * one of the folded rows, so the choice is never hidden. */
+  let othersOpen = $state(false);
+  $effect(() => {
+    if (recommended !== null && selected !== null && selected !== recommended.profile) {
+      othersOpen = true;
+    }
+  });
 
   /** Reads the profiles once, so a model brought at an earlier launch is
    * shown beside the catalogue. */
@@ -116,45 +129,32 @@
   void load();
 </script>
 
-<div class="step">
-  <fieldset class="list">
-    <legend class="visually-hidden">{texts.journey.modelStep.list}</legend>
-    {#each rows as row (row.profile)}
-      <label class="row" class:disabled={row.reason !== null}>
-        <input
-          type="radio"
-          name="journey-model"
-          value={row.profile}
-          checked={selected === row.profile}
-          disabled={busy || row.reason !== null}
-          onchange={() => choose(row)}
-        />
-        <span class="text">
-          <span class="head">
-            <span class="name">{row.name}</span>
-            {#if row.proposed}
-              <span class="proposed">{texts.journey.modelStep.proposed}</span>
-            {/if}
-          </span>
-          {#if row.download !== null}
-            <span class="facts">{texts.journey.modelStep.download(row.download)}</span>
-          {/if}
-          {#if row.strength !== null}
-            <span class="strength">{row.strength}</span>
-          {/if}
-          {#if row.reason !== null}
-            <span class="reason">{row.reason}</span>
-          {/if}
-        </span>
-      </label>
-    {/each}
-  </fieldset>
+{#snippet modelRow(row: ModelRow)}
+  <label class="row" class:disabled={row.reason !== null}>
+    <input
+      type="radio"
+      name="journey-model"
+      value={row.profile}
+      checked={selected === row.profile}
+      disabled={busy || row.reason !== null}
+      onchange={() => choose(row)}
+    />
+    <span class="text">
+      <span class="name">{row.title}</span>
+      {#if row.strength !== null}
+        <span class="strength">{row.strength}</span>
+      {/if}
+      {#if row.download !== null}
+        <span class="facts">{texts.journey.modelStep.detail(row.name, row.download)}</span>
+      {/if}
+      {#if row.reason !== null}
+        <span class="reason">{row.reason}</span>
+      {/if}
+    </span>
+  </label>
+{/snippet}
 
-  {#if unreadable}
-    <p class="note" role="status">{texts.journey.modelStep.failed}</p>
-    <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
-  {/if}
-
+{#snippet bringButton()}
   <div class="bring">
     <Button
       aria-disabled={busy}
@@ -169,6 +169,56 @@
     </div>
   </div>
   <p class="hint" id="journey-model-hint">{hint}</p>
+{/snippet}
+
+<div class="step">
+  <fieldset class="list">
+    <legend class="visually-hidden">{texts.journey.modelStep.list}</legend>
+    {#if recommended !== null}
+      <label class="recommended" data-model-recommended="true">
+        <input
+          type="radio"
+          name="journey-model"
+          value={recommended.profile}
+          checked={selected === recommended.profile}
+          disabled={busy}
+          onchange={() => choose(recommended)}
+        />
+        <span class="text">
+          <span class="mark">{texts.journey.modelStep.proposed}</span>
+          <span class="title">{recommended.title}</span>
+          {#if recommended.strength !== null}
+            <span class="gain">{recommended.strength}</span>
+          {/if}
+          {#if recommended.download !== null}
+            <span class="facts">{texts.journey.modelStep.download(recommended.download)}</span>
+          {/if}
+        </span>
+      </label>
+
+      <details class="others" bind:open={othersOpen}>
+        <summary>{texts.journey.modelStep.others}</summary>
+        <div class="rows">
+          {#each others as row (row.profile)}
+            {@render modelRow(row)}
+          {/each}
+        </div>
+        {@render bringButton()}
+      </details>
+    {:else}
+      <div class="rows">
+        {#each rows as row (row.profile)}
+          {@render modelRow(row)}
+        {/each}
+      </div>
+      {@render bringButton()}
+    {/if}
+  </fieldset>
+
+  {#if unreadable}
+    <p class="note" role="status">{texts.journey.modelStep.failed}</p>
+    <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
+  {/if}
 
   {#if problem !== null}
     <p class="problem" role="alert">{problem}</p>
@@ -176,8 +226,9 @@
 </div>
 
 <style>
-  /* The frame's title and lead, then two sizes: the model's name and the
-     facts below it. Rows on one plane, separated by hairlines, no cards. */
+  /* The frame's title and lead, then the recommended model on its own: its
+     mark, its plain name, what it brings and its download. The other models
+     fold below it, as rows on one plane separated by hairlines. */
   .step {
     max-width: 600px;
     margin-top: var(--space-24);
@@ -187,6 +238,76 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  .recommended {
+    display: flex;
+    gap: var(--space-14);
+    padding: var(--space-16) var(--space-18);
+    border: var(--stroke-hairline) solid var(--color-line);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  .recommended:has(input:checked) {
+    border-color: var(--color-accent);
+  }
+
+  .mark {
+    font-size: var(--text-small);
+    color: var(--color-accent);
+  }
+
+  .title {
+    font-size: var(--text-subtitle);
+    line-height: var(--leading-title);
+    color: var(--color-text);
+  }
+
+  .gain {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
+  }
+
+  .others {
+    margin-top: var(--space-20);
+  }
+
+  summary {
+    min-height: var(--target-min);
+    display: flex;
+    list-style: none;
+    align-items: center;
+    font-size: var(--text-small);
+    color: var(--color-text-soft);
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin: 0 var(--space-10) 0 2px;
+    border-right: var(--stroke-hairline) solid currentcolor;
+    border-bottom: var(--stroke-hairline) solid currentcolor;
+    transform: rotate(-45deg);
+  }
+
+  .others[open] summary::before {
+    transform: rotate(45deg);
+  }
+
+  summary:hover {
+    color: var(--color-text);
+  }
+
+  .rows {
+    margin-top: var(--space-8);
   }
 
   .row {
@@ -220,21 +341,9 @@
     min-width: 0;
   }
 
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-12);
-  }
-
   .name {
     font-size: var(--text-body);
     color: var(--color-text);
-  }
-
-  .proposed {
-    font-size: var(--text-small);
-    color: var(--color-accent);
   }
 
   .facts,
@@ -244,7 +353,7 @@
     color: var(--color-text-soft);
   }
 
-  .strength {
+  .facts {
     color: var(--color-text-muted);
   }
 
