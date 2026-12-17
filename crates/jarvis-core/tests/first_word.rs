@@ -49,7 +49,7 @@ const REST_MS: u64 = 1_000;
 /// End of speech to first sound, the measure ENF-01 asks for: the
 /// transcript, the thinking and the synthesis (400 + 300 + 250), written out
 /// so a change of one step's time shows in the expected value.
-const FIRST_WORD_MS: u32 = 950;
+const FIRST_WORD_MS: jarvis_protocol::Millis = jarvis_protocol::Millis::new(950);
 
 /// A model that thinks for [`THINKING_MS`] on `clock` when asked, streams
 /// `events`, then waits for `release` before it finishes: the turn is still
@@ -210,7 +210,7 @@ fn ended_latency(ended: &[EventEnvelope]) -> LatencyStats {
 }
 
 /// The turn as the history store recorded it, once it holds `wanted`.
-async fn recorded(s: &Setup, wanted: Option<u32>) -> LatencyStats {
+async fn recorded(s: &Setup, wanted: Option<jarvis_protocol::Millis>) -> LatencyStats {
     let session_id = s.orchestrator.session().id;
     let latency = || {
         s.history

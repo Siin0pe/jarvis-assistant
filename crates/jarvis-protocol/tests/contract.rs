@@ -92,7 +92,7 @@ fn events_use_spec_names() {
                         label: "Restaurer a.txt".into(),
                     }),
                 },
-                duration_ms: Some(1_200),
+                duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },
             "tool.result",
         ),
@@ -137,8 +137,8 @@ fn events_use_spec_names() {
                 gpu_percent: None,
                 cpu_percent: Some(12.5),
                 tokens_per_second: Some(31.5),
-                last_first_token_ms: Some(420),
-                last_first_word_ms: Some(1_200),
+                last_first_token_ms: Some(jarvis_protocol::Millis::new(420)),
+                last_first_word_ms: Some(jarvis_protocol::Millis::new(1_200)),
                 context_used_tokens: 4_096,
                 context_max_tokens: 32_768,
             },
@@ -287,7 +287,12 @@ fn events_use_spec_names() {
             "ui.show",
         ),
         (Event::TurnWorking, "turn.working"),
-        (Event::TurnFirstWord { after_ms: 1_300 }, "turn.first_word"),
+        (
+            Event::TurnFirstWord {
+                after_ms: jarvis_protocol::Millis::new(1_300),
+            },
+            "turn.first_word",
+        ),
         (
             Event::ModelsState {
                 install: ModelInstall {

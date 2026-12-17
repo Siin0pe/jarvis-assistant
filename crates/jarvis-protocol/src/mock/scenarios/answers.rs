@@ -79,16 +79,16 @@ fn stream(mut script: Script, first_ms: u64, text: &str) -> Script {
 /// The end of a turn that wrote its first word `first_token_ms` in.
 fn ended(
     status: TurnStatus,
-    first_token_ms: u32,
-    first_word_ms: Option<u32>,
-    total_ms: u32,
+    first_token_ms: u64,
+    first_word_ms: Option<u64>,
+    total_ms: u64,
 ) -> Event {
     Event::TurnEnded {
         status,
         latency: LatencyStats {
-            first_token_ms: Some(first_token_ms),
-            first_word_ms,
-            total_ms,
+            first_token_ms: Some(crate::Millis::new(first_token_ms)),
+            first_word_ms: first_word_ms.map(crate::Millis::new),
+            total_ms: crate::Millis::new(total_ms),
         },
         error: None,
     }

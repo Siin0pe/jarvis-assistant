@@ -464,7 +464,7 @@ mod tests {
         let orchestrator = orchestrator();
         let applied = orchestrator
             .change_settings(|in_use| {
-                in_use.idle_timeout_ms = 1_000;
+                in_use.idle_timeout_ms = jarvis_protocol::Millis::new(1_000);
                 Ok::<_, CommandError>(true)
             })
             .unwrap();

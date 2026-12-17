@@ -36,7 +36,9 @@ impl Script {
             duration_ms: duration_ms @ None,
         } = &mut event
         {
-            *duration_ms = self.started_ms(&result.call_id).map(|at| self.ts_ms - at);
+            *duration_ms = self
+                .started_ms(&result.call_id)
+                .map(|at| crate::Millis::new(self.ts_ms - at));
         }
         let turn_id = if outside_turn(&event) {
             None
@@ -55,7 +57,8 @@ impl Script {
     /// The voice's first sound, `ms` after the previous event and
     /// `after_ms` after the end of speech: the core publishes
     /// `turn.first_word` just before `speech.state`.
-    pub(super) fn first_sound(self, ms: u64, after_ms: u32) -> Self {
+    pub(super) fn first_sound(self, ms: u64, after_ms: u64) -> Self {
+        let after_ms = crate::Millis::new(after_ms);
         self.after(ms, Event::TurnFirstWord { after_ms })
             .after(0, Event::SpeechState { speaking: true })
     }

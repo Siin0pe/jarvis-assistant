@@ -1,6 +1,6 @@
 //! Sessions and turns (spec §6.2, DCD §7).
 
-use crate::units::Timestamp;
+use crate::units::{Millis, Timestamp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -103,11 +103,11 @@ pub enum TurnStatus {
 #[ts(export)]
 pub struct LatencyStats {
     /// First text delta from the model.
-    pub first_token_ms: Option<u32>,
+    pub first_token_ms: Option<Millis>,
     /// First word heard by the user (ENF-01). `None` when the voice is off.
-    pub first_word_ms: Option<u32>,
+    pub first_word_ms: Option<Millis>,
     /// End of the turn.
-    pub total_ms: u32,
+    pub total_ms: Millis,
 }
 
 /// One request and its answer.
@@ -234,9 +234,9 @@ mod tests {
     }
 
     const LATENCY: LatencyStats = LatencyStats {
-        first_token_ms: Some(10),
+        first_token_ms: Some(crate::Millis::new(10)),
         first_word_ms: None,
-        total_ms: 50,
+        total_ms: crate::Millis::new(50),
     };
 
     #[test]

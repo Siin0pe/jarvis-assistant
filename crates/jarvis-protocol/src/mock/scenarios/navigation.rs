@@ -95,9 +95,9 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(900),
-                    first_word_ms: Some(1_200),
-                    total_ms: 1_400,
+                    first_token_ms: Some(crate::Millis::new(900)),
+                    first_word_ms: Some(crate::Millis::new(1_200)),
+                    total_ms: crate::Millis::new(1_400),
                 },
                 error: None,
             },

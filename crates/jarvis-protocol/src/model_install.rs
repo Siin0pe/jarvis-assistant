@@ -128,7 +128,7 @@ pub struct ModelInstall {
     pub total_bytes: u64,
     /// Time left at the speed of this run, while it runs and once it has
     /// measured one; `None` otherwise.
-    pub remaining_ms: Option<u64>,
+    pub remaining_ms: Option<crate::Millis>,
     /// Why the installed models could not be read, when `phase` is
     /// `failed` for that reason; a model's own failure is in its item.
     pub error: Option<ModelFailure>,

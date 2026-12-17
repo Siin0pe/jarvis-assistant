@@ -357,7 +357,10 @@ async fn a_delay_the_user_approves_is_applied() {
     let card = next_card(&mut s.events).await;
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     until_ended(&mut s.events, &turn).await;
-    assert_eq!(s.orchestrator.settings().follow_up_ms, 200_000);
+    assert_eq!(
+        s.orchestrator.settings().follow_up_ms,
+        jarvis_protocol::Millis::new(200_000)
+    );
 }
 
 #[tokio::test]
@@ -370,7 +373,7 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
     .await;
     // Set on the settings screen, past what the model may ask for.
     let mut wanted = s.orchestrator.settings();
-    wanted.auto_pause_ms = 3_600_000;
+    wanted.auto_pause_ms = jarvis_protocol::Millis::new(3_600_000);
     s.orchestrator
         .try_handle(Command::SettingsUpdate {
             settings: Box::new(wanted),
@@ -422,9 +425,9 @@ async fn the_user_still_sets_any_delay_on_the_settings_screen() {
     // The ceiling is the model's alone.
     let s = setup(Vec::new(), settings(), "").await;
     let mut wanted = s.orchestrator.settings();
-    wanted.idle_timeout_ms = u32::MAX;
-    wanted.follow_up_ms = u32::MAX;
-    wanted.auto_pause_ms = u32::MAX;
+    wanted.idle_timeout_ms = jarvis_protocol::Millis::new(u64::from(u32::MAX));
+    wanted.follow_up_ms = jarvis_protocol::Millis::new(u64::from(u32::MAX));
+    wanted.auto_pause_ms = jarvis_protocol::Millis::new(u64::from(u32::MAX));
     wanted.echo_cancellation = false;
     s.orchestrator
         .try_handle(Command::SettingsUpdate {
@@ -434,8 +437,16 @@ async fn the_user_still_sets_any_delay_on_the_settings_screen() {
         .unwrap();
     let now = s.orchestrator.settings();
     assert_eq!(
-        (now.idle_timeout_ms, now.follow_up_ms, now.auto_pause_ms),
-        (u32::MAX, u32::MAX, u32::MAX)
+        (
+            now.idle_timeout_ms.get(),
+            now.follow_up_ms.get(),
+            now.auto_pause_ms.get()
+        ),
+        (
+            u64::from(u32::MAX),
+            u64::from(u32::MAX),
+            u64::from(u32::MAX)
+        )
     );
     assert!(!now.echo_cancellation);
 }

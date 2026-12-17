@@ -152,9 +152,9 @@ pub fn web_search() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(1_600),
+                    first_token_ms: Some(crate::Millis::new(1_600)),
                     first_word_ms: None,
-                    total_ms: 2_600,
+                    total_ms: crate::Millis::new(2_600),
                 },
                 error: None,
             },
@@ -165,7 +165,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
 
 /// One reading of the indicators on a busy card: the loads, the speed and
 /// the context.
-fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u32, context: u32) -> Event {
+fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u64, context: u32) -> Event {
     Event::TelemetryTick {
         vram_used_mib: Some(if gpu > 10.0 { 17_400 } else { 14_541 }),
         vram_total_mib: Some(24_576),
@@ -173,7 +173,7 @@ fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u32, context: u32) ->
         cpu_percent: Some(cpu),
         tokens_per_second: Some(speed),
         last_first_word_ms: None,
-        last_first_token_ms: Some(first_token_ms),
+        last_first_token_ms: Some(crate::Millis::new(first_token_ms)),
         context_used_tokens: context,
         context_max_tokens: CONTEXT_MAX,
     }
@@ -219,9 +219,9 @@ pub fn indicators() -> Vec<EventEnvelope> {
         Event::TurnEnded {
             status: TurnStatus::Done,
             latency: LatencyStats {
-                first_token_ms: Some(410),
+                first_token_ms: Some(crate::Millis::new(410)),
                 first_word_ms: None,
-                total_ms: 6_300,
+                total_ms: crate::Millis::new(6_300),
             },
             error: None,
         },

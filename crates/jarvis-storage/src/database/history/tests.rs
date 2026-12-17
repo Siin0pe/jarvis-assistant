@@ -49,9 +49,9 @@ fn saving_a_turn_again_updates_it_in_place() {
     }
     // The first word of « a » was heard after its end.
     saved.turns[0].latency = Some(LatencyStats {
-        first_token_ms: Some(5),
-        first_word_ms: Some(900),
-        total_ms: 10,
+        first_token_ms: Some(jarvis_protocol::Millis::new(5)),
+        first_word_ms: Some(jarvis_protocol::Millis::new(900)),
+        total_ms: jarvis_protocol::Millis::new(10),
     });
     saved.updated_at_ms = jarvis_protocol::Timestamp::new(3_000);
     db.save_turn(&head(&saved), &saved.turns[0]).unwrap();

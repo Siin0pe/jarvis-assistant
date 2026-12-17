@@ -1,6 +1,4 @@
-//! The wall clock, a port given by the application ([`Clock`]), and
-//! latencies in milliseconds: saturating, never wrapping (`Millis::of`
-//! counts a `Duration`).
+//! The wall clock, a port given by the application ([`Clock`]).
 
 use std::fmt::Debug;
 
@@ -10,22 +8,4 @@ use std::fmt::Debug;
 pub trait Clock: Send + Sync + Debug {
     /// Now, in milliseconds since the Unix epoch.
     fn now(&self) -> jarvis_protocol::Timestamp;
-}
-
-/// A latency for [`LatencyStats`](jarvis_protocol::LatencyStats), which holds
-/// a `u32`: saturates at `u32::MAX`, after 49 days. The one saturating
-/// conversion of the core.
-pub(crate) fn latency_ms(millis: u64) -> u32 {
-    u32::try_from(millis).unwrap_or(u32::MAX)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn saturates_instead_of_wrapping() {
-        assert_eq!(latency_ms(u64::from(u32::MAX) + 1), u32::MAX);
-        assert_eq!(latency_ms(1_234), 1_234);
-    }
 }

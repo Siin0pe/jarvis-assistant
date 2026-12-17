@@ -177,9 +177,9 @@ fn ended() -> Event {
     Event::TurnEnded {
         status: TurnStatus::Done,
         latency: LatencyStats {
-            first_token_ms: Some(6_220),
-            first_word_ms: Some(1_300),
-            total_ms: 9_430,
+            first_token_ms: Some(crate::Millis::new(6_220)),
+            first_word_ms: Some(crate::Millis::new(1_300)),
+            total_ms: crate::Millis::new(9_430),
         },
         error: None,
     }

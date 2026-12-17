@@ -229,7 +229,7 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
             cpu_percent: None,
             tokens_per_second: Some(18.5),
             last_first_token_ms: first_token,
-            last_first_word_ms: Some(700),
+            last_first_word_ms: Some(jarvis_protocol::Millis::new(700)),
             context_used_tokens: 1_234,
             context_max_tokens: 32_768,
         }]
@@ -298,7 +298,7 @@ async fn the_first_token_is_known_while_the_answer_is_written() {
     f.engine.send(EngineEvent::TextDelta("Demain".into()));
     eventually(|| f.orchestrator.measures().first_token_ms.is_some()).await;
     let first = f.orchestrator.measures().first_token_ms.unwrap();
-    assert!((30..10_000).contains(&first), "{first} ms");
+    assert!((30..10_000).contains(&first.get()), "{first}");
     // Later text does not move it.
     std::thread::sleep(Duration::from_millis(30));
     f.engine.send(EngineEvent::TextDelta(" aussi.".into()));

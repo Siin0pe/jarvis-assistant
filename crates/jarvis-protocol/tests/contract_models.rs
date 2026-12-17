@@ -34,7 +34,7 @@ fn models_state_carries_each_model_and_the_whole() {
             ],
             done_bytes: 1_000,
             total_bytes: 6_000,
-            remaining_ms: Some(9_000),
+            remaining_ms: Some(jarvis_protocol::Millis::new(9_000)),
             error: None,
         },
     };

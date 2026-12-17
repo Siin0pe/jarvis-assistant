@@ -139,7 +139,7 @@ pub enum Event {
         /// around the call: the HUD's chronometer, which the events'
         /// `tsMs` cannot give, since a call and its result may reach the
         /// bus together. `None` for a call that never ran.
-        duration_ms: Option<u64>,
+        duration_ms: Option<Millis>,
     },
     /// The plan just announced needs validation: "Je continue ?" is shown
     /// and spoken, and the turn waits for the answer.
@@ -176,7 +176,7 @@ pub enum Event {
     #[serde(rename = "turn.first_word")]
     TurnFirstWord {
         /// Milliseconds from the end of the request to the first word.
-        after_ms: u32,
+        after_ms: Millis,
     },
     /// Jarvis started or stopped speaking (orb "parole" state), relayed
     /// from `tts.started` / `tts.ended`.
@@ -231,9 +231,9 @@ pub enum Event {
         tokens_per_second: Option<f32>,
         /// First token of the last answer that wrote one, in milliseconds
         /// from its turn's start.
-        last_first_token_ms: Option<u32>,
+        last_first_token_ms: Option<Millis>,
         /// First word heard on the last turn, in milliseconds.
-        last_first_word_ms: Option<u32>,
+        last_first_word_ms: Option<Millis>,
         /// Context used by the current session, in tokens.
         context_used_tokens: u32,
         /// Context size of the profile, in tokens.

@@ -127,7 +127,7 @@ async fn an_invalid_value_is_refused_before_any_effect() {
     let refusals = [
         (
             CoreSettings {
-                idle_timeout_ms: 0,
+                idle_timeout_ms: jarvis_protocol::Millis::new(0),
                 voice_output: false,
                 ..before.clone()
             },
@@ -221,13 +221,16 @@ async fn settings_not_recorded_still_apply_and_say_so() {
     // The next change records both, once the disk is back.
     s.settings.fail_save(false);
     let settings = CoreSettings {
-        idle_timeout_ms: 5_000,
+        idle_timeout_ms: jarvis_protocol::Millis::new(5_000),
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);
     let recorded = s.settings.settings().unwrap();
     assert!(recorded.thinking);
-    assert_eq!(recorded.idle_timeout_ms, 5_000);
+    assert_eq!(
+        recorded.idle_timeout_ms,
+        jarvis_protocol::Millis::new(5_000)
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -237,8 +240,8 @@ async fn new_listening_timers_apply_from_the_next_wake() {
     let settings = CoreSettings {
         // The shortest choice of the settings screen, inside a window
         // longer than it.
-        auto_pause_ms: 10_000,
-        idle_timeout_ms: 30_000,
+        auto_pause_ms: jarvis_protocol::Millis::new(10_000),
+        idle_timeout_ms: jarvis_protocol::Millis::new(30_000),
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);

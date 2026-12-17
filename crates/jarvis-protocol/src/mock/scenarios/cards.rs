@@ -42,13 +42,13 @@ fn decided(call: &ToolCall) -> Event {
     }
 }
 
-fn ended(total_ms: u32) -> Event {
+fn ended(total_ms: u64) -> Event {
     Event::TurnEnded {
         status: TurnStatus::Done,
         latency: LatencyStats {
-            first_token_ms: Some(600),
-            first_word_ms: Some(900),
-            total_ms,
+            first_token_ms: Some(crate::Millis::new(600)),
+            first_word_ms: Some(crate::Millis::new(900)),
+            total_ms: crate::Millis::new(total_ms),
         },
         error: None,
     }

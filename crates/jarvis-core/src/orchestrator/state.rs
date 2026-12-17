@@ -13,7 +13,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
-use crate::clock::{self, Clock};
+use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
 /// The shared state.
@@ -43,11 +43,11 @@ pub struct TurnMeasures {
     pub tokens_per_second: Option<f32>,
     /// First token of the last answer that wrote one, from its turn's start,
     /// set as soon as it comes.
-    pub first_token_ms: Option<u32>,
+    pub first_token_ms: Option<jarvis_protocol::Millis>,
     /// First word heard of the last turn spoken (`tts.started`, ENF-01),
     /// the value `turn.ended` carries or, when the voice speaks after the
     /// turn ended, the one recorded in the turn then.
-    pub first_word_ms: Option<u32>,
+    pub first_word_ms: Option<jarvis_protocol::Millis>,
     /// Tokens the open session holds in the active profile's context: the
     /// prompt and the answer of its last model request (`usage`). 0 for a
     /// session that has sent nothing to that profile's model yet: a profile
@@ -62,8 +62,8 @@ pub struct TurnMeasures {
 #[derive(Debug, Default)]
 struct Measures {
     tokens_per_second: Option<f32>,
-    first_token_ms: Option<u32>,
-    first_word_ms: Option<u32>,
+    first_token_ms: Option<jarvis_protocol::Millis>,
+    first_word_ms: Option<jarvis_protocol::Millis>,
     /// The open session's, with the profile whose model counted them;
     /// reset with the session.
     context: Option<(ModelProfileId, u32)>,
@@ -88,7 +88,7 @@ struct FirstWord {
     /// End of speech for a spoken request, the turn's start otherwise
     /// (epoch milliseconds).
     since_ms: jarvis_protocol::Timestamp,
-    after_ms: Option<u32>,
+    after_ms: Option<jarvis_protocol::Millis>,
 }
 
 impl Shared {
@@ -184,13 +184,13 @@ impl Shared {
     /// first word, once, in the turn's latency if it has already ended,
     /// and records the ended turn again. Returns the measure when this call
     /// took it, `None` when it was taken already or the turn is not heard.
-    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<u32> {
+    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
         let now = self.clock.now();
         let heard = self
             .heard
             .as_mut()
             .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())?;
-        let after_ms = clock::latency_ms(now.since(heard.since_ms).get());
+        let after_ms = now.since(heard.since_ms);
         heard.after_ms = Some(after_ms);
         self.measures.first_word_ms = Some(after_ms);
         // Still running: its end reads the first word (`first_word_ms`).
@@ -244,7 +244,7 @@ impl Shared {
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.
-    pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<u32> {
+    pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
         self.heard
             .as_ref()
             .filter(|heard| &heard.turn_id == turn_id)
@@ -258,7 +258,7 @@ impl Shared {
 
     /// The first token of the answer being written, `after_ms` into its
     /// turn.
-    pub(super) fn first_token(&mut self, after_ms: u32) {
+    pub(super) fn first_token(&mut self, after_ms: jarvis_protocol::Millis) {
         self.measures.first_token_ms = Some(after_ms);
     }
 
@@ -420,9 +420,15 @@ mod tests {
             None,
         );
         let turn = context.turn.id;
-        assert_eq!(shared.first_word(&turn), Some(0));
+        assert_eq!(
+            shared.first_word(&turn),
+            Some(jarvis_protocol::Millis::new(0))
+        );
         assert_eq!(shared.first_word(&turn), None, "already taken");
-        assert_eq!(shared.first_word_ms(&turn), Some(0));
+        assert_eq!(
+            shared.first_word_ms(&turn),
+            Some(jarvis_protocol::Millis::new(0))
+        );
         assert_eq!(shared.first_word(&TurnId::new("another")), None);
     }
 

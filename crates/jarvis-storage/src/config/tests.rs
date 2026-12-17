@@ -170,7 +170,7 @@ reducedMotion = false
             full,
             CoreSettings {
                 revision: 3,
-                follow_up_ms: 6_000,
+                follow_up_ms: jarvis_protocol::Millis::new(6_000),
                 thinking: true,
                 ..CoreSettings::default()
             },

@@ -141,7 +141,9 @@ async fn install_one(
                 let received = speed.received + bytes.received();
                 shared.update(token, |install| {
                     bytes.write_to(install, n);
-                    install.remaining_ms = speed.remaining_ms(received, left_to_receive(install));
+                    install.remaining_ms = speed
+                        .remaining_ms(received, left_to_receive(install))
+                        .map(jarvis_protocol::Millis::new);
                 });
             }
         }

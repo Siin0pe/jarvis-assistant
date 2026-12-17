@@ -255,7 +255,10 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     tokio::time::advance(PROGRESS_TICK).await;
     let moving = until_state(&mut events, |install| install.done_bytes == 4_000).await;
     assert_eq!(moving.items[0].done_bytes, 4_000);
-    assert_eq!(moving.remaining_ms, Some(3_000));
+    assert_eq!(
+        moving.remaining_ms,
+        Some(jarvis_protocol::Millis::new(3_000))
+    );
 }
 
 #[tokio::test]
@@ -436,7 +439,10 @@ async fn the_time_left_counts_only_the_bytes_received_and_the_models_still_to_ge
     tokio::task::yield_now().await;
     tokio::time::advance(PROGRESS_TICK).await;
     let moving = until_state(&mut events, |install| install.items[1].done_bytes == 6_000).await;
-    assert_eq!(moving.remaining_ms, Some(2_000));
+    assert_eq!(
+        moving.remaining_ms,
+        Some(jarvis_protocol::Millis::new(2_000))
+    );
 }
 
 #[tokio::test]

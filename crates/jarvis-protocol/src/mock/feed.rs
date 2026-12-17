@@ -47,9 +47,9 @@ pub fn snapshot_mid_turn() -> Feed {
                     tool_calls: Vec::new(),
                     tool_results: Vec::new(),
                     latency: Some(LatencyStats {
-                        first_token_ms: Some(420),
-                        first_word_ms: Some(910),
-                        total_ms: 1_300,
+                        first_token_ms: Some(crate::Millis::new(420)),
+                        first_word_ms: Some(crate::Millis::new(910)),
+                        total_ms: crate::Millis::new(1_300),
                     }),
                     started_at_ms: crate::Timestamp::new(1_796_636_000_000),
                     ended_at_ms: Some(crate::Timestamp::new(1_796_636_001_300)),

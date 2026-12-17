@@ -32,8 +32,8 @@ pub fn idle_events() -> Vec<EventEnvelope> {
                 gpu_percent: Some(1.5),
                 cpu_percent: Some(2.0),
                 tokens_per_second: Some(32.0),
-                last_first_token_ms: Some(420),
-                last_first_word_ms: Some(780),
+                last_first_token_ms: Some(crate::Millis::new(420)),
+                last_first_word_ms: Some(crate::Millis::new(780)),
                 context_used_tokens: 6_144,
                 context_max_tokens: 32_768,
             },
@@ -106,12 +106,12 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
         announcement: "Je reporte le rappel de dix minutes.".into(),
         untrusted_sources: Vec::new(),
     };
-    let ended = |total_ms| Event::TurnEnded {
+    let ended = |total_ms: u64| Event::TurnEnded {
         status: TurnStatus::Done,
         latency: LatencyStats {
             first_token_ms: None,
-            first_word_ms: Some(180),
-            total_ms,
+            first_word_ms: Some(crate::Millis::new(180)),
+            total_ms: crate::Millis::new(total_ms),
         },
         error: None,
     };

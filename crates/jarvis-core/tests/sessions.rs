@@ -97,7 +97,11 @@ async fn a_turn_waiting_to_be_recorded_is_recorded_once_in_its_latest_version() 
     assert_eq!(s.history.saves(), [first, second.clone()]);
     let recorded = s.history.session(&s.orchestrator.session().id).unwrap();
     let latency = recorded.turns[1].latency.unwrap();
-    assert_eq!(latency.first_word_ms, Some(1_000), "{latency:?}");
+    assert_eq!(
+        latency.first_word_ms,
+        Some(jarvis_protocol::Millis::new(1_000)),
+        "{latency:?}"
+    );
 }
 
 #[tokio::test]
@@ -119,7 +123,7 @@ async fn a_first_word_heard_after_the_turn_was_recorded_is_recorded_again() {
     let recorded = s.history.session(&s.orchestrator.session().id).unwrap();
     assert_eq!(
         recorded.turns[0].latency.unwrap().first_word_ms,
-        Some(1_000)
+        Some(jarvis_protocol::Millis::new(1_000))
     );
 }
 
