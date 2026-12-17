@@ -7,13 +7,13 @@ fn profile(name: &str) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
         kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
 }

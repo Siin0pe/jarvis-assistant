@@ -4,7 +4,7 @@
 use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line_len};
 
 /// The profile's context size the budget is computed from (spec §6.3).
-pub(crate) const CONTEXT_TOKENS: usize = 32_768;
+pub(crate) const CONTEXT_TOKENS: usize = jarvis_protocol::CATALOGUE_CONTEXT as usize;
 
 /// The part of the context kept for the conversation, the rest left for the
 /// answer (spec §6.3: the history is summarized past 24,000 of 32,768

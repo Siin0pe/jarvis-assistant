@@ -56,7 +56,7 @@ async fn starts_a_real_llama_server_behind_its_key() {
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     };
 

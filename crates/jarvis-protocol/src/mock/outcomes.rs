@@ -85,13 +85,13 @@ pub fn profile_list() -> CommandOutcome {
     let profile = |name: &str, kind, model: &str| ModelProfile {
         name: ModelProfileId::new(name),
         kind,
-        base_url: "http://127.0.0.1:8080".to_owned(),
+        base_url: crate::LOCAL_MODEL_SERVER.to_owned(),
         model: model.to_owned(),
         mmproj: None,
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: crate::CATALOGUE_CONTEXT,
         local: true,
     };
     CommandOutcome::Profiles {

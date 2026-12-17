@@ -23,13 +23,13 @@ fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("standard"),
         kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "Qwen3.8-27B-Q3_K_M.gguf".into(),
         mmproj: Some("mmproj-Qwen3.8-27B.gguf".into()),
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
 }
@@ -243,7 +243,7 @@ async fn model_server_publishes_changes_and_endpoint() {
 #[test]
 fn model_endpoint_debug_hides_the_key() {
     let endpoint = jarvis_protocol::ModelEndpoint {
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         api_key: Some("secret-key".into()),
     };
     let shown = format!("{endpoint:?}");

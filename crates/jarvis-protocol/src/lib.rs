@@ -97,8 +97,8 @@ pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };
 pub use model::{
-    CUSTOM_PROFILE, CatalogueModel, CatalogueTier, ModelHealth, ModelProfile, ModelStrength,
-    ProfileKind, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
+    ModelHealth, ModelProfile, ModelStrength, ProfileKind, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{

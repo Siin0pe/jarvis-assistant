@@ -19,10 +19,10 @@ pub use jarvis_protocol::CUSTOM_PROFILE;
 use crate::manifest::Manifest;
 
 /// The address llama-server listens on for a local profile.
-const BASE_URL: &str = "http://127.0.0.1:8080";
+const BASE_URL: &str = jarvis_protocol::LOCAL_MODEL_SERVER;
 
 /// The context every profile of the catalogue is sized for.
-const CTX_SIZE: u32 = 32_768;
+const CTX_SIZE: u32 = jarvis_protocol::CATALOGUE_CONTEXT;
 
 /// The profile the first start selects until the onboarding lets
 /// the user choose: the middle of the catalogue.

@@ -145,6 +145,14 @@ pub struct SavedProfiles {
 /// replaces it.
 pub const CUSTOM_PROFILE: &str = "custom";
 
+/// The address of the local model server: llama-server's default port, on
+/// the loopback. Every profile of the catalogue and a brought model use it.
+pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
+
+/// The context, in tokens, every profile of the catalogue and a brought
+/// model are sized for (spec §6.3).
+pub const CATALOGUE_CONTEXT: u32 = 32_768;
+
 impl ModelProfile {
     /// The profile of a GGUF file the user brought, at an
     /// absolute path on their disk: read where it is, never copied, with
@@ -158,13 +166,13 @@ impl ModelProfile {
         Self {
             name: ModelProfileId::new(CUSTOM_PROFILE),
             kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
+            base_url: LOCAL_MODEL_SERVER.to_owned(),
             model,
             mmproj: None,
             model_id: None,
             mmproj_id: None,
             model_path: Some(path.to_owned()),
-            ctx_size: 32_768,
+            ctx_size: CATALOGUE_CONTEXT,
             local: true,
         }
     }
