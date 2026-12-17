@@ -318,7 +318,7 @@ mod tests {
         let heard = VoiceEvent::Final {
             text: "il fait beau".to_owned(),
             lang: Lang::Fr,
-            speech_end_ms: 0,
+            speech_end_ms: jarvis_protocol::Timestamp::new(0),
         };
         let opened = Opened::of(
             &[

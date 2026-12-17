@@ -1,5 +1,6 @@
 //! Sessions and turns (spec §6.2, DCD §7).
 
+use crate::units::{Millis, Timestamp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -102,11 +103,11 @@ pub enum TurnStatus {
 #[ts(export)]
 pub struct LatencyStats {
     /// First text delta from the model.
-    pub first_token_ms: Option<u32>,
+    pub first_token_ms: Option<Millis>,
     /// First word heard by the user (ENF-01). `None` when the voice is off.
-    pub first_word_ms: Option<u32>,
+    pub first_word_ms: Option<Millis>,
     /// End of the turn.
-    pub total_ms: u32,
+    pub total_ms: Millis,
 }
 
 /// One request and its answer.
@@ -134,9 +135,9 @@ pub struct Turn {
     /// Latency measures, once the turn ended.
     pub latency: Option<LatencyStats>,
     /// Start, in milliseconds since the Unix epoch.
-    pub started_at_ms: u64,
+    pub started_at_ms: Timestamp,
     /// End, in milliseconds since the Unix epoch.
-    pub ended_at_ms: Option<u64>,
+    pub ended_at_ms: Option<Timestamp>,
 }
 
 impl TurnStatus {
@@ -176,7 +177,7 @@ impl Turn {
         &mut self,
         status: TurnStatus,
         latency: LatencyStats,
-        ended_at_ms: u64,
+        ended_at_ms: Timestamp,
     ) -> Result<(), TurnError> {
         if self.status.is_final() {
             return Err(TurnError::AlreadyOver {
@@ -206,9 +207,9 @@ pub struct Session {
     /// Model profile in use.
     pub profile: ModelProfileId,
     /// Creation, in milliseconds since the Unix epoch.
-    pub created_at_ms: u64,
+    pub created_at_ms: Timestamp,
     /// Last activity, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
+    pub updated_at_ms: Timestamp,
 }
 
 #[cfg(test)]
@@ -227,28 +228,33 @@ mod tests {
             tool_calls: Vec::new(),
             tool_results: Vec::new(),
             latency: None,
-            started_at_ms: 1_000,
+            started_at_ms: crate::Timestamp::new(1_000),
             ended_at_ms: None,
         }
     }
 
     const LATENCY: LatencyStats = LatencyStats {
-        first_token_ms: Some(10),
+        first_token_ms: Some(crate::Millis::new(10)),
         first_word_ms: None,
-        total_ms: 50,
+        total_ms: crate::Millis::new(50),
     };
 
     #[test]
     fn a_running_turn_ends_once() {
         let mut turn = running();
-        turn.end(TurnStatus::Interrupted, LATENCY, 1_050).unwrap();
+        turn.end(TurnStatus::Interrupted, LATENCY, Timestamp::new(1_050))
+            .unwrap();
         assert_eq!(turn.status, TurnStatus::Interrupted);
         assert_eq!(turn.latency, Some(LATENCY));
-        assert_eq!(turn.ended_at_ms, Some(1_050));
+        assert_eq!(turn.ended_at_ms, Some(Timestamp::new(1_050)));
 
         let ended = turn.clone();
         assert_eq!(
-            turn.end(TurnStatus::Done, LatencyStats::default(), 2_000),
+            turn.end(
+                TurnStatus::Done,
+                LatencyStats::default(),
+                Timestamp::new(2_000)
+            ),
             Err(TurnError::AlreadyOver {
                 turn_id: TurnId::new("t1"),
                 status: TurnStatus::Interrupted,
@@ -261,7 +267,8 @@ mod tests {
     fn a_turn_waiting_for_permission_can_end() {
         let mut turn = running();
         turn.status = TurnStatus::WaitingPermission;
-        turn.end(TurnStatus::Done, LATENCY, 1_050).unwrap();
+        turn.end(TurnStatus::Done, LATENCY, Timestamp::new(1_050))
+            .unwrap();
         assert_eq!(turn.status, TurnStatus::Done);
     }
 
@@ -270,7 +277,7 @@ mod tests {
         for status in [TurnStatus::Running, TurnStatus::WaitingPermission] {
             let mut turn = running();
             assert_eq!(
-                turn.end(status, LATENCY, 1_050),
+                turn.end(status, LATENCY, Timestamp::new(1_050)),
                 Err(TurnError::NotAnEnd(status))
             );
             assert_eq!(turn, running());

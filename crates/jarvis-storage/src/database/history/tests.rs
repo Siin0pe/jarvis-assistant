@@ -49,11 +49,11 @@ fn saving_a_turn_again_updates_it_in_place() {
     }
     // The first word of « a » was heard after its end.
     saved.turns[0].latency = Some(LatencyStats {
-        first_token_ms: Some(5),
-        first_word_ms: Some(900),
-        total_ms: 10,
+        first_token_ms: Some(jarvis_protocol::Millis::new(5)),
+        first_word_ms: Some(jarvis_protocol::Millis::new(900)),
+        total_ms: jarvis_protocol::Millis::new(10),
     });
-    saved.updated_at_ms = 3_000;
+    saved.updated_at_ms = jarvis_protocol::Timestamp::new(3_000);
     db.save_turn(&head(&saved), &saved.turns[0]).unwrap();
 
     let loaded = db.load_session(&saved.id).unwrap().unwrap();
@@ -103,16 +103,19 @@ fn saving_again_replaces_turns() {
     db.save_session(&session("s1", &["a", "b", "c"], 1_000))
         .unwrap();
     let mut shorter = session("s1", &["a"], 1_000);
-    shorter.updated_at_ms = 2_000;
+    shorter.updated_at_ms = jarvis_protocol::Timestamp::new(2_000);
     db.save_session(&shorter).unwrap();
     assert_eq!(db.load_session(&shorter.id).unwrap(), Some(shorter));
 
     // The creation time of a session never changes once stored.
     let mut later = session("s1", &["a"], 5_000);
-    later.updated_at_ms = 6_000;
+    later.updated_at_ms = jarvis_protocol::Timestamp::new(6_000);
     db.save_session(&later).unwrap();
     let loaded = db.load_session(&later.id).unwrap().unwrap();
-    assert_eq!((loaded.created_at_ms, loaded.updated_at_ms), (1_000, 6_000));
+    assert_eq!(
+        (loaded.created_at_ms.get(), loaded.updated_at_ms.get()),
+        (1_000, 6_000)
+    );
 }
 
 #[test]
@@ -127,7 +130,7 @@ fn deleting_a_session_removes_its_turns_and_keeps_its_memory_unsourced() {
         kind: MemoryKind::Preference,
         content: "café sans sucre".into(),
         source_session: Some(gone.id.clone()),
-        created_at_ms: 1_500,
+        created_at_ms: jarvis_protocol::Timestamp::new(1_500),
     };
     db.remember(std::slice::from_ref(&taught)).unwrap();
 

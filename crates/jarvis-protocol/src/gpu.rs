@@ -16,9 +16,9 @@ use crate::onboarding::NvidiaCard;
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct GpuSample {
     /// Video memory used, in MiB.
-    pub vram_used_mib: Option<u32>,
+    pub vram_used_mib: Option<crate::Mib>,
     /// Video memory of the card, in MiB.
-    pub vram_total_mib: Option<u32>,
+    pub vram_total_mib: Option<crate::Mib>,
     /// Load of the card, 0 to 100.
     pub gpu_percent: Option<f32>,
 }

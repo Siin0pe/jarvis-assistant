@@ -19,8 +19,8 @@ pub(crate) struct FixedGpu;
 impl GpuProbe for FixedGpu {
     async fn sample(&self) -> GpuSample {
         GpuSample {
-            vram_used_mib: Some(5_120),
-            vram_total_mib: Some(8_188),
+            vram_used_mib: Some(jarvis_protocol::Mib::new(5_120)),
+            vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             gpu_percent: Some(37.5),
         }
     }
@@ -28,8 +28,8 @@ impl GpuProbe for FixedGpu {
     async fn card(&self) -> Option<NvidiaCard> {
         Some(NvidiaCard {
             name: Some("NVIDIA GeForce RTX 3060".to_owned()),
-            vram_total_mib: Some(8_188),
-            vram_free_mib: Some(3_068),
+            vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
+            vram_free_mib: Some(jarvis_protocol::Mib::new(3_068)),
             driver_version: Some("580.65.06".to_owned()),
         })
     }

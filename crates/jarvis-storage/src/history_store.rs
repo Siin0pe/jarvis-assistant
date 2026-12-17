@@ -86,8 +86,8 @@ mod tests {
         let head = SessionHead {
             id: SessionId::new("s1"),
             profile: ModelProfileId::new("local"),
-            created_at_ms: 1_000,
-            updated_at_ms: 1_010,
+            created_at_ms: jarvis_protocol::Timestamp::new(1_000),
+            updated_at_ms: jarvis_protocol::Timestamp::new(1_010),
         };
         let turn = Turn {
             id: TurnId::new("t1"),
@@ -101,14 +101,17 @@ mod tests {
             tool_calls: Vec::new(),
             tool_results: Vec::new(),
             latency: None,
-            started_at_ms: 1_000,
-            ended_at_ms: Some(1_010),
+            started_at_ms: jarvis_protocol::Timestamp::new(1_000),
+            ended_at_ms: Some(jarvis_protocol::Timestamp::new(1_010)),
         };
         store.save_turn(&head, &turn).unwrap();
 
         let session = store.load_session(&head.id).unwrap().unwrap();
         assert_eq!(session.turns, [turn]);
-        assert_eq!(session.updated_at_ms, 1_010);
+        assert_eq!(
+            session.updated_at_ms,
+            jarvis_protocol::Timestamp::new(1_010)
+        );
         let page = store.list_sessions(&HistoryQuery::default()).unwrap();
         assert_eq!(page.sessions[0].preview, "bonjour");
         assert_eq!(page.next, None);

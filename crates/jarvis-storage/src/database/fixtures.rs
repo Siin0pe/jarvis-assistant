@@ -17,8 +17,8 @@ pub(super) fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
         tool_calls: Vec::new(),
         tool_results: Vec::new(),
         latency: None,
-        started_at_ms: at,
-        ended_at_ms: Some(at + 10),
+        started_at_ms: jarvis_protocol::Timestamp::new(at),
+        ended_at_ms: Some(jarvis_protocol::Timestamp::new(at + 10)),
     }
 }
 
@@ -31,7 +31,7 @@ pub(super) fn session(id: &str, texts: &[&str], updated: u64) -> Session {
             .map(|(i, text)| turn(id, &format!("{id}-t{i}"), text, updated + i))
             .collect(),
         profile: ModelProfileId::new("local"),
-        created_at_ms: updated,
-        updated_at_ms: updated,
+        created_at_ms: jarvis_protocol::Timestamp::new(updated),
+        updated_at_ms: jarvis_protocol::Timestamp::new(updated),
     }
 }

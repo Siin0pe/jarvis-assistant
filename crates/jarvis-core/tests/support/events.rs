@@ -23,7 +23,7 @@ pub(crate) fn said(text: &str, lang: Lang) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.into(),
         lang,
-        speech_end_ms: NOW_MS,
+        speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS),
     }
 }
 

@@ -143,8 +143,8 @@ mod tests {
             part: ModelPart::Language,
             lang: None,
             status,
-            done_bytes: 0,
-            total_bytes: 0,
+            done_bytes: jarvis_protocol::Bytes::new(0),
+            total_bytes: jarvis_protocol::Bytes::new(0),
         }
     }
 
@@ -152,13 +152,13 @@ mod tests {
         ModelProfile {
             name: ModelProfileId::new("8gb"),
             kind: ProfileKind::Light,
-            base_url: "http://127.0.0.1:8080".into(),
+            base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
             model: "model.gguf".into(),
             mmproj: None,
             model_id: model_id.map(str::to_owned),
             mmproj_id: mmproj_id.map(str::to_owned),
             model_path: None,
-            ctx_size: 32_768,
+            ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }
     }

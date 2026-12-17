@@ -29,8 +29,8 @@ pub fn updates() -> Vec<EventEnvelope> {
             Event::UpdateState {
                 state: UpdateState::Downloading {
                     version: "0.2.0".to_owned(),
-                    done_bytes: 20_000_000,
-                    total_bytes: Some(84_000_000),
+                    done_bytes: crate::Bytes::new(20_000_000),
+                    total_bytes: Some(crate::Bytes::new(84_000_000)),
                 },
             },
         )
@@ -39,8 +39,8 @@ pub fn updates() -> Vec<EventEnvelope> {
             Event::UpdateState {
                 state: UpdateState::Downloading {
                     version: "0.2.0".to_owned(),
-                    done_bytes: 84_000_000,
-                    total_bytes: Some(84_000_000),
+                    done_bytes: crate::Bytes::new(84_000_000),
+                    total_bytes: Some(crate::Bytes::new(84_000_000)),
                 },
             },
         )
@@ -50,7 +50,7 @@ pub fn updates() -> Vec<EventEnvelope> {
                 state: UpdateState::Ready {
                     version: "0.2.0".to_owned(),
                     notes: NOTES.to_owned(),
-                    size_bytes: Some(84_000_000),
+                    size_bytes: Some(crate::Bytes::new(84_000_000)),
                 },
             },
         )

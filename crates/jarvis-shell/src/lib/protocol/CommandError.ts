@@ -2,6 +2,7 @@
 import type { ConnectionFailure } from "./ConnectionFailure";
 import type { ConnectionId } from "./ConnectionId";
 import type { MemoryId } from "./MemoryId";
+import type { Mib } from "./Mib";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { OnboardingStep } from "./OnboardingStep";
 import type { PlanId } from "./PlanId";
@@ -114,11 +115,11 @@ path: string,
 /**
  * The file's size, in MiB.
  */
-sizeMib: number, 
+sizeMib: Mib, 
 /**
  * The largest file the card holds, in MiB.
  */
-maxMib: number, } | { "code": "voice_unavailable", 
+maxMib: Mib, } | { "code": "voice_unavailable", 
 /**
  * Why, for the user.
  */

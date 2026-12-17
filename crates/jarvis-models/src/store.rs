@@ -105,7 +105,11 @@ impl ModelStore for ModelsFolder {
                         model_id: model.id.clone(),
                         part,
                         lang: model.voice.as_ref().map(|voice| voice.lang),
-                        size: model.files.iter().map(|file| file.size).sum(),
+                        size: model
+                            .files
+                            .iter()
+                            .map(|file| jarvis_protocol::Bytes::new(file.size))
+                            .sum(),
                         installed: installed(&dest, model).map_err(|err| store_error(&err))?,
                     })
                 })

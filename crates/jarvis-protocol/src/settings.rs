@@ -59,13 +59,13 @@ pub struct CoreSettings {
     pub language: Lang,
     /// Silence after « Jarvis » said alone before listening goes back to
     /// rest (§6.1), 8 000 by default.
-    pub idle_timeout_ms: u32,
+    pub idle_timeout_ms: crate::Millis,
     /// Silence before an active conversation pauses by itself (EF-28),
     /// 60 000 by default.
-    pub auto_pause_ms: u32,
+    pub auto_pause_ms: crate::Millis,
     /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
     /// it keeps listening without the wake word, 20 000 by default.
-    pub follow_up_ms: u32,
+    pub follow_up_ms: crate::Millis,
     /// Saying « Jarvis » wakes Jarvis, `true` by default: his
     /// name is looked for in the transcript at rest (ADR-0080). When off,
     /// only the shortcut and the HUD wake him, and nothing is transcribed
@@ -130,9 +130,9 @@ impl Default for CoreSettings {
         Self {
             revision: 0,
             language: Lang::Fr,
-            idle_timeout_ms: 8_000,
-            auto_pause_ms: 60_000,
-            follow_up_ms: 20_000,
+            idle_timeout_ms: crate::Millis::new(8_000),
+            auto_pause_ms: crate::Millis::new(60_000),
+            follow_up_ms: crate::Millis::new(20_000),
             wake_word: true,
             input_device: None,
             voices: BTreeMap::new(),
@@ -181,7 +181,7 @@ impl CoreSettings {
             ("followUpMs", self.follow_up_ms),
             ("autoPauseMs", self.auto_pause_ms),
         ] {
-            if delay == 0 {
+            if delay == crate::Millis::new(0) {
                 return Err(SettingsError::NoDelay(key));
             }
         }
@@ -228,21 +228,21 @@ mod tests {
         let refused = [
             (
                 CoreSettings {
-                    idle_timeout_ms: 0,
+                    idle_timeout_ms: crate::Millis::new(0),
                     ..base.clone()
                 },
                 SettingsError::NoDelay("idleTimeoutMs"),
             ),
             (
                 CoreSettings {
-                    follow_up_ms: 0,
+                    follow_up_ms: crate::Millis::new(0),
                     ..base.clone()
                 },
                 SettingsError::NoDelay("followUpMs"),
             ),
             (
                 CoreSettings {
-                    auto_pause_ms: 0,
+                    auto_pause_ms: crate::Millis::new(0),
                     ..base.clone()
                 },
                 SettingsError::NoDelay("autoPauseMs"),
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn the_bounds_themselves_pass() {
         let settings = CoreSettings {
-            idle_timeout_ms: 1,
+            idle_timeout_ms: crate::Millis::new(1),
             quiet_hours: Some(QuietHours {
                 start_min: 0,
                 end_min: 1_439,

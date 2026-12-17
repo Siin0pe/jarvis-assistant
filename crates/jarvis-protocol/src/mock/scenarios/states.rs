@@ -193,9 +193,9 @@ pub fn core_states() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(2_400),
-                    first_word_ms: Some(2_550),
-                    total_ms: 4_610,
+                    first_token_ms: Some(crate::Millis::new(2_400)),
+                    first_word_ms: Some(crate::Millis::new(2_550)),
+                    total_ms: crate::Millis::new(4_610),
                 },
                 error: None,
             },
@@ -306,9 +306,9 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
                 // From `turn.started`: the first `turn.delta` 3,111 ms
                 // later, `speech.state` on at 3,401 ms, the end at 5,811 ms.
                 latency: LatencyStats {
-                    first_token_ms: Some(3_111),
-                    first_word_ms: Some(3_401),
-                    total_ms: 5_811,
+                    first_token_ms: Some(crate::Millis::new(3_111)),
+                    first_word_ms: Some(crate::Millis::new(3_401)),
+                    total_ms: crate::Millis::new(5_811),
                 },
                 error: None,
             },
@@ -362,9 +362,9 @@ pub fn orb_cycle() -> Vec<EventEnvelope> {
                 // From `turn.started`: the first `turn.delta` 2,200 ms
                 // later, `speech.state` on at 2,500 ms, the end at 2,510 ms.
                 latency: LatencyStats {
-                    first_token_ms: Some(2_200),
-                    first_word_ms: Some(2_500),
-                    total_ms: 2_510,
+                    first_token_ms: Some(crate::Millis::new(2_200)),
+                    first_word_ms: Some(crate::Millis::new(2_500)),
+                    total_ms: crate::Millis::new(2_510),
                 },
                 error: None,
             },
@@ -395,13 +395,13 @@ pub fn telemetry() -> Vec<EventEnvelope> {
         script = script.after(
             if second == 0 { 0 } else { 1_000 },
             Event::TelemetryTick {
-                vram_used_mib: Some(if busy { 17_400 } else { 15_200 }),
-                vram_total_mib: Some(24_576),
+                vram_used_mib: Some(crate::Mib::new(if busy { 17_400 } else { 15_200 })),
+                vram_total_mib: Some(crate::Mib::new(24_576)),
                 gpu_percent: Some(gpu_percent),
                 cpu_percent: Some(if busy { 46.0 } else { 3.0 }),
                 tokens_per_second: Some(31.5),
-                last_first_token_ms: Some(420),
-                last_first_word_ms: Some(780),
+                last_first_token_ms: Some(crate::Millis::new(420)),
+                last_first_word_ms: Some(crate::Millis::new(780)),
                 context_used_tokens: 6_144 + 256 * second,
                 context_max_tokens: 32_768,
             },

@@ -203,10 +203,10 @@ pub(crate) fn input_text(input: &UserInput) -> &str {
 ///
 /// # Errors
 ///
-/// The reason, when `zone` is not an IANA time zone or `now_ms` is out of
+/// The reason, when `zone` is not an IANA time zone or `now` is out of
 /// range.
-fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
-    let now = i64::try_from(now_ms)
+fn local_datetime(now: jarvis_protocol::Timestamp, zone: &str) -> Result<String, String> {
+    let now = i64::try_from(now.get())
         .map_err(|err| err.to_string())
         .and_then(|ms| jiff::Timestamp::from_millisecond(ms).map_err(|err| err.to_string()))
         .map_err(|err| format!("the clock is out of range: {err}"))?;

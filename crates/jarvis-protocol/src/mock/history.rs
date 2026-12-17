@@ -7,6 +7,7 @@
 //! with the outcome recorded for that exact command, never with one written
 //! by hand.
 
+use crate::units::Timestamp;
 use serde::Serialize;
 use serde_json::json;
 
@@ -63,7 +64,7 @@ pub struct Exchange {
 #[serde(rename_all = "camelCase")]
 pub struct Exchanges {
     /// The demo's now, in milliseconds since the Unix epoch.
-    pub now_ms: u64,
+    pub now_ms: Timestamp,
     /// The commands answered, each with its answer.
     pub exchanges: Vec<Exchange>,
 }
@@ -115,14 +116,14 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
             tool_calls: calls,
             tool_results: results,
             latency: None,
-            started_at_ms: at,
-            ended_at_ms: Some(at + 4_000),
+            started_at_ms: crate::Timestamp::new(at),
+            ended_at_ms: Some(crate::Timestamp::new(at + 4_000)),
         };
         let head = SessionHead {
             id: session_id,
             profile: ModelProfileId::new("standard"),
-            created_at_ms: at,
-            updated_at_ms: at + 4_000,
+            created_at_ms: crate::Timestamp::new(at),
+            updated_at_ms: crate::Timestamp::new(at + 4_000),
         };
         store.save_turn(&head, &turn)?;
     }
@@ -235,7 +236,7 @@ fn searches<'a>(queries: &'a [&'a str]) -> impl Iterator<Item = Option<&'a str>>
 /// As [`demo_store`] and [`exchanges`].
 pub fn all() -> Result<Vec<(&'static str, Exchanges)>, StoreError> {
     let set = |exchanges| Exchanges {
-        now_ms: DEMO_NOW_MS,
+        now_ms: crate::Timestamp::new(DEMO_NOW_MS),
         exchanges,
     };
     Ok(vec![

@@ -31,9 +31,9 @@ pub const SESSION_END: Duration = Duration::from_mins(5);
 impl From<&CoreSettings> for ListenTimeouts {
     fn from(settings: &CoreSettings) -> Self {
         Self {
-            idle: Duration::from_millis(settings.idle_timeout_ms.into()),
-            follow_up: Duration::from_millis(settings.follow_up_ms.into()),
-            auto_pause: Duration::from_millis(settings.auto_pause_ms.into()),
+            idle: settings.idle_timeout_ms.duration(),
+            follow_up: settings.follow_up_ms.duration(),
+            auto_pause: settings.auto_pause_ms.duration(),
             session_end: SESSION_END,
         }
     }
@@ -66,9 +66,9 @@ mod tests {
     #[test]
     fn each_timeout_comes_from_its_own_setting() {
         let settings = CoreSettings {
-            idle_timeout_ms: 1,
-            follow_up_ms: 2,
-            auto_pause_ms: 3,
+            idle_timeout_ms: jarvis_protocol::Millis::new(1),
+            follow_up_ms: jarvis_protocol::Millis::new(2),
+            auto_pause_ms: jarvis_protocol::Millis::new(3),
             ..CoreSettings::default()
         };
         let timeouts = ListenTimeouts::from(&settings);

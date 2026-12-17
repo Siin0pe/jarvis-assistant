@@ -92,7 +92,7 @@ fn events_use_spec_names() {
                         label: "Restaurer a.txt".into(),
                     }),
                 },
-                duration_ms: Some(1_200),
+                duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },
             "tool.result",
         ),
@@ -132,13 +132,13 @@ fn events_use_spec_names() {
         ),
         (
             Event::TelemetryTick {
-                vram_used_mib: Some(14_000),
-                vram_total_mib: Some(24_576),
+                vram_used_mib: Some(jarvis_protocol::Mib::new(14_000)),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(24_576)),
                 gpu_percent: None,
                 cpu_percent: Some(12.5),
                 tokens_per_second: Some(31.5),
-                last_first_token_ms: Some(420),
-                last_first_word_ms: Some(1_200),
+                last_first_token_ms: Some(jarvis_protocol::Millis::new(420)),
+                last_first_word_ms: Some(jarvis_protocol::Millis::new(1_200)),
                 context_used_tokens: 4_096,
                 context_max_tokens: 32_768,
             },
@@ -287,14 +287,19 @@ fn events_use_spec_names() {
             "ui.show",
         ),
         (Event::TurnWorking, "turn.working"),
-        (Event::TurnFirstWord { after_ms: 1_300 }, "turn.first_word"),
+        (
+            Event::TurnFirstWord {
+                after_ms: jarvis_protocol::Millis::new(1_300),
+            },
+            "turn.first_word",
+        ),
         (
             Event::ModelsState {
                 install: ModelInstall {
                     phase: InstallPhase::Ready,
                     items: Vec::new(),
-                    done_bytes: 0,
-                    total_bytes: 0,
+                    done_bytes: jarvis_protocol::Bytes::new(0),
+                    total_bytes: jarvis_protocol::Bytes::new(0),
                     remaining_ms: None,
                     error: None,
                 },
@@ -323,7 +328,7 @@ fn voice_events_use_spec_names() {
             VoiceEvent::Final {
                 text: "bonjour".into(),
                 lang: Lang::Fr,
-                speech_end_ms: 1_796_302_800_000,
+                speech_end_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
             },
             "voice.final",
         ),
@@ -359,7 +364,7 @@ fn voice_events_use_spec_names() {
 fn envelope_matches_the_hud_shape() {
     let envelope = EventEnvelope {
         seq: 3,
-        ts_ms: 1200,
+        ts_ms: jarvis_protocol::Millis::new(1200),
         turn_id: Some(TurnId::new("t1")),
         event: Event::PermissionDecision {
             plan_id: PlanId::new("p1"),
@@ -421,13 +426,13 @@ fn model_profile_is_camel_case() {
     let profile = ModelProfile {
         name: ModelProfileId::new("standard"),
         kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     };
     assert_eq!(

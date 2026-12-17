@@ -12,7 +12,7 @@ pub(crate) const WRITTEN: &str = "# My Jarvis\n\n[settings]\n# Answers in Englis
 pub(crate) fn recorded() -> CoreSettings {
     CoreSettings {
         language: Lang::En,
-        idle_timeout_ms: 5_000,
+        idle_timeout_ms: jarvis_protocol::Millis::new(5_000),
         ..CoreSettings::default()
     }
 }

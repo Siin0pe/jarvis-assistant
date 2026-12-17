@@ -25,7 +25,6 @@ use super::answer::{AnswerText, utf16_len};
 use super::speech::SpeechFilter;
 use super::state::Shared;
 use super::wait::{self, Due, WaitAnnouncer};
-use crate::clock;
 use crate::events::{Delivery, EventBus};
 use crate::listen::ListenController;
 use crate::plugins_tool::SpokenTool;
@@ -273,7 +272,7 @@ impl Relay {
             .record_result(&log.turn_id, result.clone());
         log.publish(Event::ToolResult {
             result,
-            duration_ms: duration.map(clock::millis),
+            duration_ms: duration.map(jarvis_protocol::Millis::of),
         });
     }
 
@@ -445,7 +444,7 @@ impl TurnLog {
     async fn end(
         &self,
         status: TurnStatus,
-        first_token_ms: Option<u32>,
+        first_token_ms: Option<jarvis_protocol::Millis>,
         error: Option<String>,
         usage: Option<TokenUsage>,
     ) {
@@ -475,7 +474,7 @@ impl TurnLog {
 
     /// Adds `text` to the turn's answer and publishes it; the first one
     /// sets the turn's first token.
-    fn delta(&self, text: String, first_token_ms: &mut Option<u32>) {
+    fn delta(&self, text: String, first_token_ms: &mut Option<jarvis_protocol::Millis>) {
         // Appended and published under one lock: a reader of the session and
         // the bus's `seq` together (`Orchestrator::session_at`) sees both or
         // neither.
@@ -493,8 +492,8 @@ impl TurnLog {
         self.bus.publish(Some(self.turn_id.clone()), event);
     }
 
-    /// Milliseconds since the turn started. Saturates after 49 days.
-    fn elapsed_ms(&self) -> u32 {
-        clock::latency_ms(clock::millis(self.started.elapsed()))
+    /// The time since the turn started.
+    fn elapsed_ms(&self) -> jarvis_protocol::Millis {
+        jarvis_protocol::Millis::of(self.started.elapsed())
     }
 }

@@ -310,7 +310,11 @@ impl Orchestrator {
 
     /// Starts a turn, after interrupting the running one. `speech_end_ms`
     /// is when a spoken request ended, for its first word (ENF-01).
-    async fn start(&self, input: UserInput, speech_end_ms: Option<u64>) -> TurnId {
+    async fn start(
+        &self,
+        input: UserInput,
+        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+    ) -> TurnId {
         self.start_with(input, speech_end_ms, None, None).await
     }
 
@@ -320,7 +324,7 @@ impl Orchestrator {
     async fn start_with(
         &self,
         input: UserInput,
-        speech_end_ms: Option<u64>,
+        speech_end_ms: Option<jarvis_protocol::Timestamp>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> TurnId {
@@ -416,7 +420,7 @@ impl Orchestrator {
     /// does. A turn that started after it answers a later request, typed or
     /// said, and goes on: its transcript can come once that turn runs (the
     /// end of the utterance, a short word read again).
-    async fn interrupt_said(&self, said_at_ms: u64) {
+    async fn interrupt_said(&self, said_at_ms: jarvis_protocol::Timestamp) {
         let mut running = self.running.lock().await;
         if running
             .as_ref()

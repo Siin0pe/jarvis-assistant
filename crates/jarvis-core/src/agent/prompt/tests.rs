@@ -22,7 +22,7 @@ fn context() -> TurnContext {
         tool_calls: Vec::new(),
         tool_results: Vec::new(),
         latency: None,
-        started_at_ms: 0,
+        started_at_ms: jarvis_protocol::Timestamp::new(0),
         ended_at_ms: None,
     };
     TurnContext {
@@ -31,17 +31,17 @@ fn context() -> TurnContext {
         profile: ModelProfile {
             name: ModelProfileId::new("standard"),
             kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
+            base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
             model_id: None,
             mmproj_id: None,
             model_path: None,
-            ctx_size: 32_768,
+            ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         },
         extra_context: Vec::new(),
-        now_ms: 1_796_373_000_000,
+        now_ms: jarvis_protocol::Timestamp::new(1_796_373_000_000),
         time_zone: PARIS.to_owned(),
         os: "freebsd".to_owned(),
         thinking: false,
@@ -83,7 +83,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             kind: jarvis_protocol::MemoryKind::Request,
             content: "😀".repeat(jarvis_protocol::MEMORY_ITEM_MAX_BYTES / 4),
             source_session: None,
-            created_at_ms: 0,
+            created_at_ms: jarvis_protocol::Timestamp::new(0),
         })
         .collect();
     for lang in [Lang::Fr, Lang::En] {
@@ -270,7 +270,7 @@ fn lists_the_recalled_requests_as_context_only() {
         kind: jarvis_protocol::MemoryKind::Request,
         content: content.to_owned(),
         source_session: None,
-        created_at_ms: 0,
+        created_at_ms: jarvis_protocol::Timestamp::new(0),
     };
     let context = context();
     let none = system_prompt(&context, &[], &[], &[]).unwrap();
@@ -292,16 +292,16 @@ fn lists_the_recalled_requests_as_context_only() {
 fn gives_the_local_time_with_daylight_saving() {
     // 2026-12-04 08:30 UTC: winter in Paris, UTC+1.
     assert_eq!(
-        local_datetime(1_796_373_000_000, PARIS).unwrap(),
+        local_datetime(jarvis_protocol::Timestamp::new(1_796_373_000_000), PARIS).unwrap(),
         "2026-12-04 09:30 (UTC+01:00)"
     );
     // 2026-07-14 12:00 UTC: summer in Paris, UTC+2.
     assert_eq!(
-        local_datetime(1_784_030_400_000, PARIS).unwrap(),
+        local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), PARIS).unwrap(),
         "2026-07-14 14:00 (UTC+02:00)"
     );
     assert_eq!(
-        local_datetime(1_784_030_400_000, "UTC").unwrap(),
+        local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), "UTC").unwrap(),
         "2026-07-14 12:00 (UTC+00:00)"
     );
 }
@@ -310,19 +310,23 @@ fn gives_the_local_time_with_daylight_saving() {
 fn crosses_days_and_leap_days() {
     // 2000-02-29 12:34 UTC, a leap day.
     assert_eq!(
-        local_datetime(951_827_640_000, PARIS).unwrap(),
+        local_datetime(jarvis_protocol::Timestamp::new(951_827_640_000), PARIS).unwrap(),
         "2000-02-29 13:34 (UTC+01:00)"
     );
     // 2024-12-31 23:59 UTC is already the new year in Paris.
     assert_eq!(
-        local_datetime(1_735_689_540_000, PARIS).unwrap(),
+        local_datetime(jarvis_protocol::Timestamp::new(1_735_689_540_000), PARIS).unwrap(),
         "2025-01-01 00:59 (UTC+01:00)"
     );
 }
 
 #[test]
 fn refuses_an_unknown_time_zone() {
-    let err = local_datetime(1_796_373_000_000, "Mars/Olympus").unwrap_err();
+    let err = local_datetime(
+        jarvis_protocol::Timestamp::new(1_796_373_000_000),
+        "Mars/Olympus",
+    )
+    .unwrap_err();
     assert!(
         err.starts_with("unknown time zone \"Mars/Olympus\""),
         "{err}"

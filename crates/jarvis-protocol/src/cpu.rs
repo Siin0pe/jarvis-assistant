@@ -15,7 +15,7 @@ pub struct Hardware {
     /// The processor, `None` when the system lists none.
     pub processor: Option<Processor>,
     /// The machine's memory, in MiB.
-    pub memory_total_mib: Option<u32>,
+    pub memory_total_mib: Option<crate::Mib>,
 }
 
 /// Reads the load of the whole machine, once a second while the HUD is

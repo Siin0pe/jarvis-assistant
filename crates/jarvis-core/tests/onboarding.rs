@@ -103,7 +103,7 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
     .into_iter()
     .map(|(name, size_gib)| CatalogueTier {
         profile: ModelProfileId::new(name),
-        size_gib,
+        size_gib: jarvis_protocol::Gib::new(size_gib),
     })
     .collect();
     let models = [
@@ -118,9 +118,9 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
     .map(|(index, (name, model, strength))| CatalogueModel {
         profile: ModelProfileId::new(name),
         name: model.to_owned(),
-        download_bytes: 1_000 * (u64::try_from(index).unwrap() + 1),
-        vram_mib: 1_000,
-        card_gib: 4 * (u32::try_from(index).unwrap() + 1),
+        download_bytes: jarvis_protocol::Bytes::new(1_000 * (u64::try_from(index).unwrap() + 1)),
+        vram_mib: jarvis_protocol::Mib::new(1_000),
+        card_gib: jarvis_protocol::Gib::new(4 * (u32::try_from(index).unwrap() + 1)),
         strength,
         fits: true,
     })
@@ -189,8 +189,8 @@ async fn the_state_says_which_models_fit_the_card_and_whether_a_profile_was_chos
     let s = setup(None);
     let card = jarvis_protocol::NvidiaCard {
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-        vram_total_mib: Some(16_303),
-        vram_free_mib: Some(14_100),
+        vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
+        vram_free_mib: Some(jarvis_protocol::Mib::new(14_100)),
         driver_version: Some("580.65.06".to_owned()),
     };
     s.journey.detect_machine(&FakeGpu::with(card), &NoCpu).await;

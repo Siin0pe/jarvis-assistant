@@ -5,6 +5,8 @@ import type { CoreSettings } from "./CoreSettings";
 import type { HudView } from "./HudView";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
+import type { Mib } from "./Mib";
+import type { Millis } from "./Millis";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelInstall } from "./ModelInstall";
 import type { ModelProfileId } from "./ModelProfileId";
@@ -77,7 +79,7 @@ result: ToolResult,
  * `tsMs` cannot give, since a call and its result may reach the
  * bus together. `None` for a call that never ran.
  */
-durationMs: number | null, } | { "type": "permission.request", 
+durationMs: Millis | null, } | { "type": "permission.request", 
 /**
  * The card to show.
  */
@@ -109,7 +111,7 @@ error: string | null, } | { "type": "turn.first_word",
 /**
  * Milliseconds from the end of the request to the first word.
  */
-afterMs: number, } | { "type": "speech.state", 
+afterMs: Millis, } | { "type": "speech.state", 
 /**
  * `true` while the assistant's voice is playing.
  */
@@ -133,11 +135,11 @@ source: WakeSource, } | { "type": "telemetry.tick",
 /**
  * VRAM used, in MiB.
  */
-vramUsedMib: number | null, 
+vramUsedMib: Mib | null, 
 /**
  * VRAM available, in MiB.
  */
-vramTotalMib: number | null, 
+vramTotalMib: Mib | null, 
 /**
  * GPU load, 0 to 100.
  */
@@ -156,11 +158,11 @@ tokensPerSecond: number | null,
  * First token of the last answer that wrote one, in milliseconds
  * from its turn's start.
  */
-lastFirstTokenMs: number | null, 
+lastFirstTokenMs: Millis | null, 
 /**
  * First word heard on the last turn, in milliseconds.
  */
-lastFirstWordMs: number | null, 
+lastFirstWordMs: Millis | null, 
 /**
  * Context used by the current session, in tokens.
  */

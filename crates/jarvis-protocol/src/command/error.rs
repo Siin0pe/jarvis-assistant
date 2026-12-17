@@ -188,9 +188,9 @@ pub enum CommandError {
         /// The file the user chose.
         path: String,
         /// The file's size, in MiB.
-        size_mib: u32,
+        size_mib: crate::Mib,
         /// The largest file the card holds, in MiB.
-        max_mib: u32,
+        max_mib: crate::Mib,
     },
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
@@ -350,8 +350,8 @@ mod tests {
             },
             CommandError::ModelTooLarge {
                 path: String::new(),
-                size_mib: 20_480,
-                max_mib: 15_279,
+                size_mib: crate::Mib::new(20_480),
+                max_mib: crate::Mib::new(15_279),
             },
             CommandError::VoiceUnavailable {
                 reason: String::new(),

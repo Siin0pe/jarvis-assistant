@@ -44,7 +44,7 @@ impl TestCore {
                     tool_calls: Vec::new(),
                     tool_results: Vec::new(),
                     latency: None,
-                    started_at_ms: 0,
+                    started_at_ms: jarvis_protocol::Timestamp::new(0),
                     ended_at_ms: None,
                 });
             }
@@ -80,8 +80,8 @@ impl Snapshots for Snapshot {
             id: turn.session_id.clone(),
             turns: vec![turn],
             profile: status.profile.clone(),
-            created_at_ms: 0,
-            updated_at_ms: 0,
+            created_at_ms: jarvis_protocol::Timestamp::new(0),
+            updated_at_ms: jarvis_protocol::Timestamp::new(0),
         });
         CoreState {
             seq: core.seq,
@@ -95,11 +95,11 @@ impl Snapshots for Snapshot {
 async fn play(bus: EventBus, core: Arc<Mutex<TestCore>>) {
     let scenario = scenarios::full_turn();
     loop {
-        let mut previous = scenario.first().map_or(0, |e| e.ts_ms);
+        let mut previous = scenario.first().map_or(0, |e| e.ts_ms.get());
         let mut deltas = 0;
         for envelope in &scenario {
-            tokio::time::sleep(Duration::from_millis(envelope.ts_ms - previous)).await;
-            previous = envelope.ts_ms;
+            tokio::time::sleep(Duration::from_millis(envelope.ts_ms.get() - previous)).await;
+            previous = envelope.ts_ms.get();
             core.lock()
                 .apply(envelope.turn_id.as_ref(), &envelope.event);
             bus.publish(envelope.turn_id.clone(), envelope.event.clone());

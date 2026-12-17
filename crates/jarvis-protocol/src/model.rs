@@ -31,7 +31,7 @@ pub struct CatalogueTier {
     /// The profile of the tier, `4gb` to `32gb`.
     pub profile: ModelProfileId,
     /// The size of the card the tier is for, in GiB: 4, 8, 12, 16 or 32.
-    pub size_gib: u32,
+    pub size_gib: crate::Gib,
 }
 
 /// What a model of the catalogue does best. The journey's « Le modèle » step names each
@@ -75,12 +75,12 @@ pub struct CatalogueModel {
     /// `Qwen3.5-9B`.
     pub name: String,
     /// The bytes to download: the model and its vision projector.
-    pub download_bytes: u64,
+    pub download_bytes: crate::Bytes,
     /// The video memory the model uses at a 32k context with vision, in
     /// MiB, as the research note estimates it.
-    pub vram_mib: u32,
+    pub vram_mib: crate::Mib,
     /// The size of the card the tier is for, in GiB.
-    pub card_gib: u32,
+    pub card_gib: crate::Gib,
     /// What the model does best.
     pub strength: ModelStrength,
     /// The model fits the card the core found. A card below the smallest
@@ -145,6 +145,14 @@ pub struct SavedProfiles {
 /// replaces it.
 pub const CUSTOM_PROFILE: &str = "custom";
 
+/// The address of the local model server: llama-server's default port, on
+/// the loopback. Every profile of the catalogue and a brought model use it.
+pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
+
+/// The context, in tokens, every profile of the catalogue and a brought
+/// model are sized for (spec §6.3).
+pub const CATALOGUE_CONTEXT: u32 = 32_768;
+
 impl ModelProfile {
     /// The profile of a GGUF file the user brought, at an
     /// absolute path on their disk: read where it is, never copied, with
@@ -158,13 +166,13 @@ impl ModelProfile {
         Self {
             name: ModelProfileId::new(CUSTOM_PROFILE),
             kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
+            base_url: LOCAL_MODEL_SERVER.to_owned(),
             model,
             mmproj: None,
             model_id: None,
             mmproj_id: None,
             model_path: Some(path.to_owned()),
-            ctx_size: 32_768,
+            ctx_size: CATALOGUE_CONTEXT,
             local: true,
         }
     }
@@ -191,9 +199,9 @@ pub enum ModelHealth {
         /// The file.
         file: String,
         /// Bytes downloaded.
-        done_bytes: u64,
+        done_bytes: crate::Bytes,
         /// Size, when known.
-        total_bytes: Option<u64>,
+        total_bytes: Option<crate::Bytes>,
     },
     /// Loading the model.
     Starting,
@@ -221,7 +229,7 @@ mod tests {
             ModelHealth::Stopped,
             ModelHealth::Downloading {
                 file: "m.gguf".into(),
-                done_bytes: 1,
+                done_bytes: crate::Bytes::new(1),
                 total_bytes: None,
             },
             ModelHealth::Starting,
@@ -244,8 +252,8 @@ mod tests {
         assert_eq!(
             serde_json::to_value(ModelHealth::Downloading {
                 file: "m.gguf".into(),
-                done_bytes: 3,
-                total_bytes: Some(9),
+                done_bytes: crate::Bytes::new(3),
+                total_bytes: Some(crate::Bytes::new(9)),
             })
             .unwrap(),
             serde_json::json!({

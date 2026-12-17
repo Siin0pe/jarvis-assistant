@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize, Session, SessionHead,
-    SessionId, SessionStore, StoreError, Turn, TurnId, TurnStatus,
+    SessionId, SessionStore, StoreError, Timestamp, Turn, TurnId, TurnStatus,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -41,14 +41,14 @@ impl OpenSession {
         }
     }
 
-    /// A new conversation on `profile`, opened at `now_ms`.
-    pub(crate) fn new(profile: ModelProfileId, now_ms: u64) -> Self {
+    /// A new conversation on `profile`, opened at `now`.
+    pub(crate) fn new(profile: ModelProfileId, now: Timestamp) -> Self {
         Self {
             head: SessionHead {
                 id: SessionId::new(Uuid::now_v7().to_string()),
                 profile,
-                created_at_ms: now_ms,
-                updated_at_ms: now_ms,
+                created_at_ms: now,
+                updated_at_ms: now,
             },
             turns: Vec::new(),
         }
@@ -68,16 +68,16 @@ impl OpenSession {
         self.turns.clone()
     }
 
-    /// Adds `turn` on `profile` at `now_ms`.
-    pub(crate) fn push(&mut self, turn: Turn, profile: ModelProfileId, now_ms: u64) {
+    /// Adds `turn` on `profile` at `now`.
+    pub(crate) fn push(&mut self, turn: Turn, profile: ModelProfileId, now: Timestamp) {
         self.turns.push(Arc::new(turn));
         self.head.profile = profile;
-        self.head.updated_at_ms = now_ms;
+        self.head.updated_at_ms = now;
     }
 
-    /// Marks activity at `now_ms`.
-    pub(crate) fn touch(&mut self, now_ms: u64) {
-        self.head.updated_at_ms = now_ms;
+    /// Marks activity at `now`.
+    pub(crate) fn touch(&mut self, now: Timestamp) {
+        self.head.updated_at_ms = now;
     }
 
     /// The turn `id`, shared: a record of it copies a pointer.

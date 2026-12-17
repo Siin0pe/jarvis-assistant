@@ -67,21 +67,21 @@ fn reproducible(events: &[EventEnvelope], turn_id: &TurnId) -> String {
         .zip(1..)
         .map(|(envelope, seq)| EventEnvelope {
             seq,
-            ts_ms: seq * FIXTURE_STEP_MS,
+            ts_ms: jarvis_protocol::Millis::new(seq * FIXTURE_STEP_MS),
             turn_id: envelope.turn_id.clone(),
             event: match &envelope.event {
                 Event::TurnEnded { status, error, .. } => Event::TurnEnded {
                     status: *status,
                     latency: LatencyStats {
-                        first_token_ms: Some(400),
+                        first_token_ms: Some(jarvis_protocol::Millis::new(400)),
                         first_word_ms: None,
-                        total_ms: 1_800,
+                        total_ms: jarvis_protocol::Millis::new(1_800),
                     },
                     error: error.clone(),
                 },
                 Event::ToolResult { result, .. } => Event::ToolResult {
                     result: result.clone(),
-                    duration_ms: Some(1_200),
+                    duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
                 },
                 event => event.clone(),
             },

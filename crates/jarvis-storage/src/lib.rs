@@ -12,7 +12,7 @@
 //! # Example
 //!
 //! ```
-//! use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind};
+//! use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind, Timestamp};
 //! use jarvis_storage::Database;
 //!
 //! let mut db = Database::open_in_memory()?;
@@ -21,7 +21,7 @@
 //!     kind: MemoryKind::Preference,
 //!     content: "prefers short answers".into(),
 //!     source_session: None,
-//!     created_at_ms: 0,
+//!     created_at_ms: Timestamp::new(0),
 //! }])?;
 //! assert_eq!(db.recall("short", 4)?.len(), 1);
 //! # Ok::<(), jarvis_storage::StorageError>(())

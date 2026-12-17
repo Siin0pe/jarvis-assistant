@@ -185,7 +185,7 @@ pub enum VoiceEvent {
         lang: Lang,
         /// End of speech, in milliseconds since the Unix epoch: the start of
         /// the latency measures (ENF-01).
-        speech_end_ms: u64,
+        speech_end_ms: crate::Timestamp,
     },
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
@@ -244,7 +244,7 @@ mod tests {
         let event = VoiceEvent::Final {
             text: "bonjour".into(),
             lang: Lang::En,
-            speech_end_ms: 1_796_302_800_000,
+            speech_end_ms: crate::Timestamp::new(1_796_302_800_000),
         };
         assert_eq!(
             serde_json::to_value(&event).unwrap(),

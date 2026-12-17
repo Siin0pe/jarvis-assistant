@@ -21,8 +21,8 @@ fn turn(id: &str, input: UserInput, status: TurnStatus, ended_at_ms: u64) -> Arc
         tool_calls: Vec::new(),
         tool_results: Vec::new(),
         latency: None,
-        started_at_ms: 0,
-        ended_at_ms: Some(ended_at_ms),
+        started_at_ms: jarvis_protocol::Timestamp::new(0),
+        ended_at_ms: Some(jarvis_protocol::Timestamp::new(ended_at_ms)),
     })
 }
 
@@ -56,7 +56,7 @@ fn keeps_each_request_answered_to_its_end_once() {
     let items = requests(&SessionId::new("s1"), &turns);
     let kept: Vec<(&str, u64)> = items
         .iter()
-        .map(|item| (item.content.as_str(), item.created_at_ms))
+        .map(|item| (item.content.as_str(), item.created_at_ms.get()))
         .collect();
     assert_eq!(kept, [("mets du jazz", 1), (fits.as_str(), 7)]);
     assert!(items.iter().all(|item| item.kind == MemoryKind::Request
@@ -119,7 +119,10 @@ async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
     let memory = Memory::new(store.clone());
     assert_eq!(
         memory
-            .remember_preference("je préfère les réponses courtes".to_owned(), 7)
+            .remember_preference(
+                "je préfère les réponses courtes".to_owned(),
+                jarvis_protocol::Timestamp::new(7)
+            )
             .await,
         Ok(true)
     );
@@ -127,7 +130,7 @@ async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].kind, MemoryKind::Preference);
     assert_eq!(kept[0].content, "je préfère les réponses courtes");
-    assert_eq!(kept[0].created_at_ms, 7);
+    assert_eq!(kept[0].created_at_ms, jarvis_protocol::Timestamp::new(7));
     assert_eq!(
         memory.recall("des réponses courtes").await,
         kept,
@@ -143,7 +146,9 @@ async fn a_memory_that_is_off_keeps_no_preference() {
     let memory = Memory::new(store.clone());
     memory.set_enabled(false);
     assert_eq!(
-        memory.remember_preference("sois bref".to_owned(), 7).await,
+        memory
+            .remember_preference("sois bref".to_owned(), jarvis_protocol::Timestamp::new(7))
+            .await,
         Ok(false)
     );
     assert_eq!(store.items(), []);
@@ -158,7 +163,7 @@ async fn a_preference_the_store_refuses_is_an_error() {
     let memory = Memory::new(store);
     assert!(
         memory
-            .remember_preference("sois bref".to_owned(), 7)
+            .remember_preference("sois bref".to_owned(), jarvis_protocol::Timestamp::new(7))
             .await
             .is_err()
     );
@@ -253,7 +258,9 @@ async fn a_preference_requested_before_a_clear_does_not_come_back() {
     store.clear_entered.notified().await;
 
     // The model's preference is asked while the clear is erasing it.
-    let mut remembering = std::pin::pin!(memory.remember_preference("sois bref".to_owned(), 7));
+    let mut remembering = std::pin::pin!(
+        memory.remember_preference("sois bref".to_owned(), jarvis_protocol::Timestamp::new(7))
+    );
     // Poll once: the write registers under the generation this clear will
     // invalidate, before the sealed store lets it go on.
     let first = std::future::poll_fn(|cx| Poll::Ready(remembering.as_mut().poll(cx))).await;

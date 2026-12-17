@@ -363,13 +363,13 @@ mod tests {
         ModelProfile {
             name: ModelProfileId::new("standard"),
             kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
+            base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
             model_id: None,
             mmproj_id: None,
             model_path: None,
-            ctx_size: 32_768,
+            ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }
     }
@@ -419,8 +419,8 @@ mod tests {
     struct FixedClock;
 
     impl Clock for FixedClock {
-        fn now_ms(&self) -> u64 {
-            1_796_373_000_000
+        fn now(&self) -> jarvis_protocol::Timestamp {
+            jarvis_protocol::Timestamp::new(1_796_373_000_000)
         }
     }
 
@@ -464,7 +464,7 @@ mod tests {
         let orchestrator = orchestrator();
         let applied = orchestrator
             .change_settings(|in_use| {
-                in_use.idle_timeout_ms = 1_000;
+                in_use.idle_timeout_ms = jarvis_protocol::Millis::new(1_000);
                 Ok::<_, CommandError>(true)
             })
             .unwrap();

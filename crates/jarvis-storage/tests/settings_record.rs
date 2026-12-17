@@ -21,7 +21,7 @@ fn only_the_changed_keys_are_written_and_the_comments_stay() {
     std::fs::write(&path, WRITTEN).unwrap();
     let store = ConfigStore::new(&path);
     let settings = CoreSettings {
-        idle_timeout_ms: 9_000,
+        idle_timeout_ms: jarvis_protocol::Millis::new(9_000),
         thinking: true,
         ..recorded()
     };

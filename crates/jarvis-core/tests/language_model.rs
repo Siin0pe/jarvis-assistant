@@ -47,7 +47,7 @@ fn needed(id: &str, part: ModelPart, installed: bool) -> NeededModel {
         model_id: id.to_owned(),
         part,
         lang: None,
-        size: 1_000,
+        size: jarvis_protocol::Bytes::new(1_000),
         installed,
     }
 }
@@ -58,13 +58,13 @@ fn profile(name: &str, model_id: Option<&str>, mmproj_id: Option<&str>) -> Model
     ModelProfile {
         name: ModelProfileId::new(name),
         kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: mmproj_id.map(|_| "mmproj.gguf".to_owned()),
         model_id: model_id.map(str::to_owned),
         mmproj_id: mmproj_id.map(str::to_owned),
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
 }

@@ -139,7 +139,7 @@ pub(super) fn fin(text: &str, lang: Lang, speech_end_ms: u64) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.to_owned(),
         lang,
-        speech_end_ms: T0 + speech_end_ms,
+        speech_end_ms: jarvis_protocol::Timestamp::new(T0 + speech_end_ms),
     }
 }
 

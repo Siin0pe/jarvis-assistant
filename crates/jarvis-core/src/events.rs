@@ -9,8 +9,6 @@ use parking_lot::Mutex;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use crate::clock;
-
 mod current;
 mod popups;
 
@@ -128,8 +126,8 @@ impl EventBus {
 
     /// The bus's clock now, on the scale of an event's `tsMs`.
     #[must_use]
-    pub fn now_ms(&self) -> u64 {
-        clock::millis(self.inner.started.elapsed())
+    pub fn now(&self) -> jarvis_protocol::Millis {
+        jarvis_protocol::Millis::of(self.inner.started.elapsed())
     }
 
     /// Publishes `event`, with the turn it belongs to.
@@ -145,7 +143,7 @@ impl EventBus {
         let envelope = EventEnvelope {
             seq: state.seq,
             // Saturates after 584 million years of uptime.
-            ts_ms: self.now_ms(),
+            ts_ms: self.now(),
             turn_id,
             event,
         };

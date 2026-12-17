@@ -295,13 +295,13 @@ pub(crate) fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("standard"),
         kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
+        base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
         model_id: None,
         mmproj_id: None,
         model_path: None,
-        ctx_size: 32_768,
+        ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
 }
@@ -317,7 +317,7 @@ pub(crate) fn turn(id: &str, input: UserInput, output: &str) -> Turn {
         tool_calls: Vec::new(),
         tool_results: Vec::new(),
         latency: None,
-        started_at_ms: 0,
+        started_at_ms: jarvis_protocol::Timestamp::new(0),
         ended_at_ms: None,
     }
 }
@@ -336,7 +336,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         turn: current,
         profile: profile(),
         extra_context: Vec::new(),
-        now_ms: 1_796_373_000_000,
+        now_ms: jarvis_protocol::Timestamp::new(1_796_373_000_000),
         time_zone: "Europe/Paris".into(),
         // A system no machine of the project runs: it can only come from here.
         os: "freebsd".into(),

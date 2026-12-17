@@ -66,8 +66,10 @@ fn card(path: &Path) -> GpuSample {
 
 /// A byte count as MiB; a value too large for the protocol's `u32` stays
 /// unknown.
-fn read_mib(path: &Path) -> Option<u32> {
-    u32::try_from(read_number(path)? / BYTES_PER_MIB).ok()
+fn read_mib(path: &Path) -> Option<jarvis_protocol::Mib> {
+    u32::try_from(read_number(path)? / BYTES_PER_MIB)
+        .ok()
+        .map(jarvis_protocol::Mib::new)
 }
 
 /// A load, 0 to 100. A number past 100 is garbage from the driver, not a
@@ -110,8 +112,8 @@ mod tests {
         assert_eq!(
             sample(drm.path()),
             GpuSample {
-                vram_used_mib: Some(2_048),
-                vram_total_mib: Some(8_192),
+                vram_used_mib: Some(jarvis_protocol::Mib::new(2_048)),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(8_192)),
                 gpu_percent: Some(37.0),
             }
         );
@@ -125,8 +127,8 @@ mod tests {
         assert_eq!(
             sample(drm.path()),
             GpuSample {
-                vram_used_mib: Some(1_024),
-                vram_total_mib: Some(4_096),
+                vram_used_mib: Some(jarvis_protocol::Mib::new(1_024)),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(4_096)),
                 gpu_percent: None,
             }
         );
@@ -142,7 +144,7 @@ mod tests {
             sample(drm.path()),
             GpuSample {
                 vram_used_mib: None,
-                vram_total_mib: Some(4_096),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(4_096)),
                 gpu_percent: None,
             }
         );

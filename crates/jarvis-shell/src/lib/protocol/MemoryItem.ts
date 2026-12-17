@@ -2,6 +2,7 @@
 import type { MemoryId } from "./MemoryId";
 import type { MemoryKind } from "./MemoryKind";
 import type { SessionId } from "./SessionId";
+import type { Timestamp } from "./Timestamp";
 
 /**
  * One remembered item, shown and erasable in the settings.
@@ -28,4 +29,4 @@ sourceSession: SessionId | null,
  * When it was last remembered, in milliseconds since the Unix epoch
  * (« Retenu le … »).
  */
-createdAtMs: number, };
+createdAtMs: Timestamp, };

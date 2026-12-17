@@ -36,7 +36,9 @@ impl Script {
             duration_ms: duration_ms @ None,
         } = &mut event
         {
-            *duration_ms = self.started_ms(&result.call_id).map(|at| self.ts_ms - at);
+            *duration_ms = self
+                .started_ms(&result.call_id)
+                .map(|at| crate::Millis::new(self.ts_ms - at));
         }
         let turn_id = if outside_turn(&event) {
             None
@@ -45,7 +47,7 @@ impl Script {
         };
         self.events.push(EventEnvelope {
             seq: self.seq,
-            ts_ms: self.ts_ms,
+            ts_ms: crate::Millis::new(self.ts_ms),
             turn_id,
             event,
         });
@@ -55,7 +57,8 @@ impl Script {
     /// The voice's first sound, `ms` after the previous event and
     /// `after_ms` after the end of speech: the core publishes
     /// `turn.first_word` just before `speech.state`.
-    pub(super) fn first_sound(self, ms: u64, after_ms: u32) -> Self {
+    pub(super) fn first_sound(self, ms: u64, after_ms: u64) -> Self {
+        let after_ms = crate::Millis::new(after_ms);
         self.after(ms, Event::TurnFirstWord { after_ms })
             .after(0, Event::SpeechState { speaking: true })
     }
@@ -66,7 +69,7 @@ impl Script {
             .iter()
             .rev()
             .find_map(|envelope| match &envelope.event {
-                Event::ToolCall { call } if &call.id == id => Some(envelope.ts_ms),
+                Event::ToolCall { call } if &call.id == id => Some(envelope.ts_ms.get()),
                 _ => None,
             })
     }

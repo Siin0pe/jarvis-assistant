@@ -255,7 +255,7 @@ async fn speech_state_and_first_word_come_from_the_voice() {
     s.voice.emit(VoiceEvent::Final {
         text: "salut".into(),
         lang: Lang::Fr,
-        speech_end_ms: NOW_MS - 1_000,
+        speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS - 1_000),
     });
     let started = next(&mut s.events).await;
     let turn_id = started.turn_id.unwrap();
@@ -278,7 +278,10 @@ async fn speech_state_and_first_word_come_from_the_voice() {
     };
     // Measured from the end of speech (ENF-01), not from the turn's start:
     // the clock is stopped, so exactly the second before it.
-    assert_eq!(latency.first_word_ms, Some(1_000));
+    assert_eq!(
+        latency.first_word_ms,
+        Some(jarvis_protocol::Millis::new(1_000))
+    );
 
     s.voice.emit(VoiceEvent::TtsEnded {
         turn_id: turn_id.clone(),

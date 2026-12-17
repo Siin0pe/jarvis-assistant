@@ -13,7 +13,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
-use crate::clock::{self, Clock};
+use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
 /// The shared state.
@@ -43,11 +43,11 @@ pub struct TurnMeasures {
     pub tokens_per_second: Option<f32>,
     /// First token of the last answer that wrote one, from its turn's start,
     /// set as soon as it comes.
-    pub first_token_ms: Option<u32>,
+    pub first_token_ms: Option<jarvis_protocol::Millis>,
     /// First word heard of the last turn spoken (`tts.started`, ENF-01),
     /// the value `turn.ended` carries or, when the voice speaks after the
     /// turn ended, the one recorded in the turn then.
-    pub first_word_ms: Option<u32>,
+    pub first_word_ms: Option<jarvis_protocol::Millis>,
     /// Tokens the open session holds in the active profile's context: the
     /// prompt and the answer of its last model request (`usage`). 0 for a
     /// session that has sent nothing to that profile's model yet: a profile
@@ -62,8 +62,8 @@ pub struct TurnMeasures {
 #[derive(Debug, Default)]
 struct Measures {
     tokens_per_second: Option<f32>,
-    first_token_ms: Option<u32>,
-    first_word_ms: Option<u32>,
+    first_token_ms: Option<jarvis_protocol::Millis>,
+    first_word_ms: Option<jarvis_protocol::Millis>,
     /// The open session's, with the profile whose model counted them;
     /// reset with the session.
     context: Option<(ModelProfileId, u32)>,
@@ -87,8 +87,8 @@ struct FirstWord {
     turn_id: TurnId,
     /// End of speech for a spoken request, the turn's start otherwise
     /// (epoch milliseconds).
-    since_ms: u64,
-    after_ms: Option<u32>,
+    since_ms: jarvis_protocol::Timestamp,
+    after_ms: Option<jarvis_protocol::Millis>,
 }
 
 impl Shared {
@@ -100,7 +100,7 @@ impl Shared {
         sessions: Arc<SessionManager>,
     ) -> Self {
         Self {
-            session: OpenSession::new(profile.name.clone(), clock.now_ms()),
+            session: OpenSession::new(profile.name.clone(), clock.now()),
             config,
             model: None,
             heard: None,
@@ -118,7 +118,7 @@ impl Shared {
         &mut self,
         input: UserInput,
         profile: ModelProfile,
-        speech_end_ms: Option<u64>,
+        speech_end_ms: Option<jarvis_protocol::Timestamp>,
     ) -> TurnContext {
         let lang = match &input {
             UserInput::Voice { lang, .. } => *lang,
@@ -126,7 +126,7 @@ impl Shared {
                 self.config.settings.language
             }
         };
-        let now = self.clock.now_ms();
+        let now = self.clock.now();
         let turn = Turn {
             id: TurnId::new(Uuid::now_v7().to_string()),
             session_id: self.session.id().clone(),
@@ -184,13 +184,13 @@ impl Shared {
     /// first word, once, in the turn's latency if it has already ended,
     /// and records the ended turn again. Returns the measure when this call
     /// took it, `None` when it was taken already or the turn is not heard.
-    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<u32> {
-        let now = self.clock.now_ms();
+    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
+        let now = self.clock.now();
         let heard = self
             .heard
             .as_mut()
             .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())?;
-        let after_ms = clock::latency_ms(now.saturating_sub(heard.since_ms));
+        let after_ms = now.since(heard.since_ms);
         heard.after_ms = Some(after_ms);
         self.measures.first_word_ms = Some(after_ms);
         // Still running: its end reads the first word (`first_word_ms`).
@@ -244,7 +244,7 @@ impl Shared {
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.
-    pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<u32> {
+    pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
         self.heard
             .as_ref()
             .filter(|heard| &heard.turn_id == turn_id)
@@ -258,7 +258,7 @@ impl Shared {
 
     /// The first token of the answer being written, `after_ms` into its
     /// turn.
-    pub(super) fn first_token(&mut self, after_ms: u32) {
+    pub(super) fn first_token(&mut self, after_ms: jarvis_protocol::Millis) {
         self.measures.first_token_ms = Some(after_ms);
     }
 
@@ -303,15 +303,15 @@ impl Shared {
     }
 
     /// Now, in milliseconds since the Unix epoch: the injected clock's.
-    pub(super) fn now_ms(&self) -> u64 {
-        self.clock.now_ms()
+    pub(super) fn now(&self) -> jarvis_protocol::Timestamp {
+        self.clock.now()
     }
 
     /// Ends the turn with its status and latency, and records it. A turn
     /// that is not this session's or has ended already is a bug (a session
     /// closes only once its turn ended): logged, and not recorded.
     pub(super) fn end(&mut self, turn_id: &TurnId, status: TurnStatus, latency: LatencyStats) {
-        let now = self.clock.now_ms();
+        let now = self.clock.now();
         let Some(turn) = self.session.turn_mut(turn_id) else {
             tracing::error!("the turn that ends is not in the open session: not recorded");
             return;
@@ -330,7 +330,7 @@ impl Shared {
     /// closed session back: its requests go to the memory (ADR-0039), and
     /// `history.delete` reopens it when the store cannot delete it.
     pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
-        self.reopen(OpenSession::new(profile.name.clone(), self.clock.now_ms()))
+        self.reopen(OpenSession::new(profile.name.clone(), self.clock.now()))
     }
 
     /// Opens `session` in place of the open one, which it gives back, as it
@@ -376,8 +376,8 @@ mod tests {
     struct TestClock(AtomicU64);
 
     impl Clock for TestClock {
-        fn now_ms(&self) -> u64 {
-            self.0.load(Ordering::SeqCst)
+        fn now(&self) -> jarvis_protocol::Timestamp {
+            jarvis_protocol::Timestamp::new(self.0.load(Ordering::SeqCst))
         }
     }
 
@@ -385,13 +385,13 @@ mod tests {
         ModelProfile {
             name: ModelProfileId::new(name),
             kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
+            base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
             model_id: None,
             mmproj_id: None,
             model_path: None,
-            ctx_size: 32_768,
+            ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }
     }
@@ -420,9 +420,15 @@ mod tests {
             None,
         );
         let turn = context.turn.id;
-        assert_eq!(shared.first_word(&turn), Some(0));
+        assert_eq!(
+            shared.first_word(&turn),
+            Some(jarvis_protocol::Millis::new(0))
+        );
         assert_eq!(shared.first_word(&turn), None, "already taken");
-        assert_eq!(shared.first_word_ms(&turn), Some(0));
+        assert_eq!(
+            shared.first_word_ms(&turn),
+            Some(jarvis_protocol::Millis::new(0))
+        );
         assert_eq!(shared.first_word(&TurnId::new("another")), None);
     }
 

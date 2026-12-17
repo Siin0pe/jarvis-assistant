@@ -2,6 +2,7 @@
 import type { Lang } from "./Lang";
 import type { LatencyStats } from "./LatencyStats";
 import type { SessionId } from "./SessionId";
+import type { Timestamp } from "./Timestamp";
 import type { ToolCall } from "./ToolCall";
 import type { ToolResult } from "./ToolResult";
 import type { TurnId } from "./TurnId";
@@ -52,8 +53,8 @@ latency: LatencyStats | null,
 /**
  * Start, in milliseconds since the Unix epoch.
  */
-startedAtMs: number, 
+startedAtMs: Timestamp, 
 /**
  * End, in milliseconds since the Unix epoch.
  */
-endedAtMs: number | null, };
+endedAtMs: Timestamp | null, };

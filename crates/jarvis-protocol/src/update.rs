@@ -74,7 +74,7 @@ pub enum UpdateState {
     /// Nothing to install.
     UpToDate {
         /// Last check, in milliseconds since the Unix epoch.
-        checked_at_ms: Option<u64>,
+        checked_at_ms: Option<crate::Timestamp>,
     },
     /// Checking.
     Checking,
@@ -83,9 +83,9 @@ pub enum UpdateState {
         /// The new version.
         version: String,
         /// Bytes downloaded.
-        done_bytes: u64,
+        done_bytes: crate::Bytes,
         /// Size, when known.
-        total_bytes: Option<u64>,
+        total_bytes: Option<crate::Bytes>,
     },
     /// Downloaded and verified: installed at the next restart, or now by
     /// `update.install`.
@@ -95,7 +95,7 @@ pub enum UpdateState {
         /// Release notes, Markdown.
         notes: String,
         /// Size of the package, when the download reported it.
-        size_bytes: Option<u64>,
+        size_bytes: Option<crate::Bytes>,
     },
     /// Just installed: sent once, at the first start of the new version,
     /// so the HUD shows the notes.
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(
             serde_json::to_value(UpdateState::Downloading {
                 version: "1.2.0".into(),
-                done_bytes: 1,
+                done_bytes: crate::Bytes::new(1),
                 total_bytes: None,
             })
             .unwrap(),
@@ -284,7 +284,7 @@ mod tests {
             serde_json::to_value(UpdateState::Ready {
                 version: "1.2.0".into(),
                 notes: "Notes".into(),
-                size_bytes: Some(84_000_000),
+                size_bytes: Some(crate::Bytes::new(84_000_000)),
             })
             .unwrap(),
             serde_json::json!({

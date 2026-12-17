@@ -75,8 +75,8 @@ mod tests {
         assert_eq!(
             probe.sample().await,
             GpuSample {
-                vram_used_mib: Some(2_048),
-                vram_total_mib: Some(8_192),
+                vram_used_mib: Some(jarvis_protocol::Mib::new(2_048)),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(8_192)),
                 gpu_percent: Some(37.0),
             }
         );

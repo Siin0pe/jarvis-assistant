@@ -85,7 +85,7 @@ fn hardware() -> Hardware {
         .filter(|&mib| mib > 0);
     Hardware {
         processor,
-        memory_total_mib,
+        memory_total_mib: memory_total_mib.map(jarvis_protocol::Mib::new),
     }
 }
 
@@ -127,7 +127,7 @@ mod tests {
         // At least 256 MiB: a machine that runs these tests has that much,
         // and a reading in bytes or in GiB would miss it by far.
         let memory = hardware.memory_total_mib.expect("the memory to read");
-        assert!((256..16_777_216).contains(&memory), "{memory} MiB");
+        assert!((256..16_777_216).contains(&memory.get()), "{memory}");
     }
 
     #[test]

@@ -22,7 +22,7 @@ fn state(
     status.extend(next);
     status.resize(NEEDED.len(), (ModelItemStatus::Waiting, 0));
     let mut install = install(phase, &status);
-    install.remaining_ms = remaining_ms;
+    install.remaining_ms = remaining_ms.map(crate::Millis::new);
     Event::ModelsState { install }
 }
 

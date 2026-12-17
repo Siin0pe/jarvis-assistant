@@ -212,8 +212,8 @@ mod tests {
         assert!(!update_waits(Some(&UpdateState::Checking)));
         assert!(!update_waits(Some(&UpdateState::Downloading {
             version: "0.2.0".to_owned(),
-            done_bytes: 1,
-            total_bytes: Some(2),
+            done_bytes: jarvis_protocol::Bytes::new(1),
+            total_bytes: Some(jarvis_protocol::Bytes::new(2)),
         })));
         assert!(!update_waits(Some(&UpdateState::Installed {
             version: "0.2.0".to_owned(),

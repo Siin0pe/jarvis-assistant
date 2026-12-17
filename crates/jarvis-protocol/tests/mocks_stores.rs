@@ -73,14 +73,14 @@ fn the_memory_store_keeps_one_item_per_content() {
         kind: MemoryKind::Request,
         content: "mets la musique".into(),
         source_session: None,
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     };
     store.remember(&[item("m1", 10)]).unwrap();
     store.remember(&[item("m2", 20)]).unwrap();
     assert_eq!(store.items().len(), 1);
     assert_eq!(
         store.items()[0].created_at_ms,
-        20,
+        jarvis_protocol::Timestamp::new(20),
         "the kept item takes the new date"
     );
 }
@@ -93,7 +93,7 @@ fn the_memory_store_lists_newest_first_and_pages() {
         kind: MemoryKind::Request,
         content: id.into(),
         source_session: None,
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     };
     store
         .remember(&[item("a", 1), item("b", 2), item("c", 2)])
@@ -115,7 +115,7 @@ async fn the_model_store_reports_the_bytes_of_a_model_it_installs() {
         model_id: "silero-vad-v6".into(),
         part: ModelPart::Listening,
         lang: None,
-        size: 42,
+        size: jarvis_protocol::Bytes::new(42),
         installed: false,
     };
     let store = MockModelStore::needing(vec![model]);
@@ -132,8 +132,8 @@ async fn the_model_store_reports_the_bytes_of_a_model_it_installs() {
     assert_eq!(
         *seen.lock(),
         vec![InstallProgress {
-            on_disk: 42,
-            received: 42,
+            on_disk: jarvis_protocol::Bytes::new(42),
+            received: jarvis_protocol::Bytes::new(42),
         }]
     );
 }

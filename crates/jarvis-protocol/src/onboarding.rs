@@ -103,9 +103,9 @@ pub struct NvidiaCard {
     /// `NVIDIA GeForce RTX 5080`.
     pub name: Option<String>,
     /// Total video memory, in MiB.
-    pub vram_total_mib: Option<u32>,
+    pub vram_total_mib: Option<crate::Mib>,
     /// Free video memory, in MiB.
-    pub vram_free_mib: Option<u32>,
+    pub vram_free_mib: Option<crate::Mib>,
     /// The driver's version, as it reports it, for example `580.65.06`.
     pub driver_version: Option<String>,
 }
@@ -138,7 +138,7 @@ pub struct MachineState {
     /// The processor, `None` when the system gave nothing of it.
     pub processor: Option<Processor>,
     /// The machine's memory, in MiB; `None` when the system did not give it.
-    pub memory_total_mib: Option<u32>,
+    pub memory_total_mib: Option<crate::Mib>,
     /// The driver major version the CUDA build needs
     /// ([`MINIMUM_DRIVER_MAJOR`]).
     pub driver_minimum: u32,
@@ -154,7 +154,7 @@ pub struct MachineState {
     /// The largest GGUF file the user may bring for this card, in MiB: its
     /// video memory less what the model server leaves free. `None` when the
     /// card's memory is unknown, and then no size is refused.
-    pub brought_model_max_mib: Option<u32>,
+    pub brought_model_max_mib: Option<crate::Mib>,
 }
 
 /// Where the journey stands, as `onboarding.state` publishes it and

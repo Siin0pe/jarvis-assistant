@@ -72,9 +72,9 @@ pub fn full_turn() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(400),
-                    first_word_ms: Some(780),
-                    total_ms: 1_990,
+                    first_token_ms: Some(crate::Millis::new(400)),
+                    first_word_ms: Some(crate::Millis::new(780)),
+                    total_ms: crate::Millis::new(1_990),
                 },
                 error: None,
             },
@@ -157,9 +157,9 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(600),
-                    first_word_ms: Some(760),
-                    total_ms: 4_310,
+                    first_token_ms: Some(crate::Millis::new(600)),
+                    first_word_ms: Some(crate::Millis::new(760)),
+                    total_ms: crate::Millis::new(4_310),
                 },
                 error: None,
             },
@@ -203,9 +203,9 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Interrupted,
                 latency: LatencyStats {
-                    first_token_ms: Some(500),
+                    first_token_ms: Some(crate::Millis::new(500)),
                     first_word_ms: None,
-                    total_ms: 3_250,
+                    total_ms: crate::Millis::new(3_250),
                 },
                 error: None,
             },
@@ -230,9 +230,9 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
-                    first_token_ms: Some(450),
+                    first_token_ms: Some(crate::Millis::new(450)),
                     first_word_ms: None,
-                    total_ms: 460,
+                    total_ms: crate::Millis::new(460),
                 },
                 error: None,
             },
@@ -267,7 +267,7 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
                 latency: LatencyStats {
                     first_token_ms: None,
                     first_word_ms: None,
-                    total_ms: 905,
+                    total_ms: crate::Millis::new(905),
                 },
                 error: Some("Le modèle s'est arrêté. Redémarrage en cours.".into()),
             },

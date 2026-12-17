@@ -12,8 +12,8 @@ fn session(id: &str) -> Session {
         id: SessionId::new(id),
         turns: Vec::new(),
         profile: ModelProfileId::new("local"),
-        created_at_ms: 1_000,
-        updated_at_ms: 1_000,
+        created_at_ms: jarvis_protocol::Timestamp::new(1_000),
+        updated_at_ms: jarvis_protocol::Timestamp::new(1_000),
     }
 }
 
@@ -23,7 +23,7 @@ fn item(id: &str, kind: MemoryKind, content: &str, source: Option<&str>, at: u64
         kind,
         content: content.into(),
         source_session: source.map(SessionId::new),
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
 }
 
@@ -141,7 +141,7 @@ fn a_cursor_above_i64_is_refused_when_listing_the_memory() {
     db.remember(&[item("m1", MemoryKind::Request, "x", None, 1)])
         .unwrap();
     let cursor = MemoryCursor {
-        created_at_ms: u64::MAX,
+        created_at_ms: jarvis_protocol::Timestamp::new(u64::MAX),
         id: MemoryId::new("m1"),
     };
 

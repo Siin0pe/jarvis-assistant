@@ -141,7 +141,9 @@ async fn install_one(
                 let received = speed.received + bytes.received();
                 shared.update(token, |install| {
                     bytes.write_to(install, n);
-                    install.remaining_ms = speed.remaining_ms(received, left_to_receive(install));
+                    install.remaining_ms = speed
+                        .remaining_ms(received, left_to_receive(install))
+                        .map(jarvis_protocol::Millis::new);
                 });
             }
         }
@@ -209,7 +211,7 @@ impl Bytes {
 
     /// Bytes received from the network for this model in this run.
     fn received(&self) -> u64 {
-        self.0.lock().map_or(0, |now| now.received)
+        self.0.lock().map_or(0, |now| now.received.get())
     }
 
     /// Sets item `n`'s bytes to the latest report, if any.
@@ -232,7 +234,7 @@ fn left_to_receive(install: &ModelInstall) -> u64 {
                 ModelItemStatus::Waiting | ModelItemStatus::Downloading
             )
         })
-        .map(|item| item.total_bytes.saturating_sub(item.done_bytes))
+        .map(|item| item.total_bytes.saturating_sub(item.done_bytes).get())
         .sum()
 }
 
@@ -247,7 +249,11 @@ fn item(model: NeededModel) -> ModelItem {
         } else {
             ModelItemStatus::Waiting
         },
-        done_bytes: if model.installed { model.size } else { 0 },
+        done_bytes: if model.installed {
+            model.size
+        } else {
+            jarvis_protocol::Bytes::new(0)
+        },
         total_bytes: model.size,
     }
 }

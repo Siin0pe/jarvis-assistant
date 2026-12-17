@@ -59,6 +59,7 @@ pub mod theme;
 pub mod tool;
 pub mod traits;
 pub mod turn;
+pub mod units;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -97,8 +98,8 @@ pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };
 pub use model::{
-    CUSTOM_PROFILE, CatalogueModel, CatalogueTier, ModelHealth, ModelProfile, ModelStrength,
-    ProfileKind, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
+    ModelHealth, ModelProfile, ModelStrength, ProfileKind, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -147,6 +148,7 @@ pub use traits::{
     SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
+pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
