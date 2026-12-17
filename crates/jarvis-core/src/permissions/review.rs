@@ -123,6 +123,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().untrusted_output(call)
     }
 
+    fn ids(&self, call: &ToolCall) -> Vec<String> {
+        self.inner.state.load().ids(call)
+    }
+
     fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         self.inner.state.load().slow(call, lang)
     }

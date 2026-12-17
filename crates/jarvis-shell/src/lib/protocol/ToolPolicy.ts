@@ -74,6 +74,14 @@ label?: ToolLabel,
  */
 paths: Array<string>, 
 /**
+ * JSON pointers of the arguments that name an object by an identifier
+ * a tool gave, for example `/id` for a reminder to cancel. The agent
+ * loop runs the model's call only when each value appeared in a tool
+ * result of the turn, so an identifier the model made up never reaches
+ * the plugin (ADR-0112).
+ */
+ids: Array<string>, 
+/**
  * The argument the card shows as the exact value approved, as a JSON
  * pointer to a string, for example `/with` for an invitation. Without
  * it, the first of `paths`, else `confirm_when`.

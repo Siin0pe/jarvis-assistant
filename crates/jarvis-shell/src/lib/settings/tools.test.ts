@@ -15,6 +15,7 @@ const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] 
   changesNothing: false,
   summary: null,
   paths: [],
+  ids: [],
   alwaysAllowBy: null,
   untrustedOutput: false,
 });
@@ -45,6 +46,10 @@ describe("risk", () => {
     expect(risk(DELETE)).toBe("delete");
     expect(risk(WRITE)).toBe("change");
     expect(risk(SEND)).toBe("change");
+  });
+
+  it("reads a reminder cancelled as a deletion, like a file deleted", () => {
+    expect(risk(policy("reminders.cancel", false, "delete_data"))).toBe("delete");
   });
 
   it("reads a tool that changes nothing as a read, though the gate announces it", () => {

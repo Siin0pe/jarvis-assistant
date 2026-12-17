@@ -119,6 +119,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
                 fr: "Supprimer {/path}".to_owned(),
             }),
             paths: vec!["/path".to_owned()],
+            ids: Vec::new(),
             always_allow_by: None,
             untrusted_output: false,
             slow: None,
@@ -136,6 +137,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
                 fr: "Lire {/path}".to_owned(),
             }),
             paths: vec!["/path".to_owned()],
+            ids: Vec::new(),
             always_allow_by: None,
             // A file holds text the user may not have written.
             untrusted_output: true,

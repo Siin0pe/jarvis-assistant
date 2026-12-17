@@ -15,6 +15,7 @@ use crate::verdict::PermissionReason;
 /// and why it asks for confirmation, if it does.
 fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>) -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: name.to_owned(),
         confirm,
         confirm_when: None,

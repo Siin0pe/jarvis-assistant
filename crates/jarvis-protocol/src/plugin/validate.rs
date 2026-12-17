@@ -316,7 +316,12 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
     }
     for tool in &engine.tools {
         name_check("tool", &tool.name, Dots::Allowed)?;
-        if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
+        if let Some(bad) = tool
+            .paths
+            .iter()
+            .chain(&tool.ids)
+            .find(|p| !p.starts_with('/'))
+        {
             return Err(ManifestError::BadPointer(bad.clone()));
         }
         if let Some(pointer) = &tool.confirm_when

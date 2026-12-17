@@ -215,6 +215,8 @@ pub(crate) struct FakeGate {
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
     pub(crate) slow: Vec<String>,
+    /// The tools whose `/id` must come from a tool result (ADR-0112).
+    pub(crate) ids: Vec<String>,
 }
 
 impl FakeGate {
@@ -278,6 +280,14 @@ impl PlanGate for FakeGate {
 
     fn never(&self, tool: &str) -> bool {
         self.never.iter().any(|never| never == tool)
+    }
+
+    fn ids(&self, call: &ToolCall) -> Vec<String> {
+        if self.ids.contains(&call.tool) {
+            vec!["/id".to_owned()]
+        } else {
+            Vec::new()
+        }
     }
 }
 

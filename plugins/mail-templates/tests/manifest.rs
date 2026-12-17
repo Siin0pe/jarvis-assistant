@@ -36,7 +36,8 @@ fn the_readers_read_and_the_plugin_sends_nothing() {
             ("mail_templates.list", true, false, false),
             ("mail_templates.add", false, false, false),
             ("mail_templates.update", false, false, false),
-            ("mail_templates.remove", false, false, false),
+            // A template removed asks first (ADR-0112).
+            ("mail_templates.remove", false, false, true),
             ("mail_templates.fill", true, false, false),
         ]
     );

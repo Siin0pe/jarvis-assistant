@@ -5,6 +5,7 @@ use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolCall, ToolLabel,
 /// A tool that only reads or shows, with nothing to confirm.
 fn reads(tool: CoreToolName) -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: tool.as_str().to_owned(),
         confirm: None,
         confirm_when: None,
@@ -64,6 +65,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         CoreToolName::MemoryRemember => ToolPolicy {
             read_only: false,
             summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
+            ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
             ..reads(name)
         },
@@ -87,6 +89,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
         CoreToolName::SettingsSet => ToolPolicy {
             read_only: false,
             // No template: `settings_card` words each change.
+            ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)
         },

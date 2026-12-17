@@ -97,6 +97,7 @@ fn delete(path: &str) -> ToolCall {
 
 fn delete_policy() -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: "files.delete".to_owned(),
         confirm: Some(PermissionReason::DeleteFile),
         confirm_when: None,
@@ -345,6 +346,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         shallow: false,
         summary: Some(summary("Create {/title}", "Créer {/title}")),
         paths: Vec::new(),
+        ids: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
         slow: None,
@@ -447,6 +449,7 @@ fn pause_and_stop_take_no_argument_at_the_gate() {
 /// A plugin's tool that only reads, with nothing to confirm.
 fn plain(name: &str) -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: name.to_owned(),
         confirm: None,
         confirm_when: None,

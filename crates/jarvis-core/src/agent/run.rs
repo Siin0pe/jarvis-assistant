@@ -13,6 +13,7 @@ use super::calls::{CallReader, refused_result, result_text};
 use super::claims;
 use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
+use super::seen;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
@@ -214,8 +215,11 @@ async fn turn(
             }
             return Ok(());
         }
-        let read: Vec<Result<ToolCall, String>> =
-            requested.iter().map(|call| reader.read(call)).collect();
+        // An id the model passes must come from a tool result (ADR-0112).
+        let read: Vec<Result<ToolCall, String>> = requested
+            .iter()
+            .map(|call| seen::checked(&*parts.gate, reader.read(call)?, &request.messages))
+            .collect();
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
         request.messages.push(ChatMessage::Assistant {
             text,

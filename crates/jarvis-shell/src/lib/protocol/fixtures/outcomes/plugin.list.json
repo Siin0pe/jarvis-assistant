@@ -42,6 +42,7 @@
                 "fr": "Chercher sur le web"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -58,6 +59,7 @@
                 "fr": "Lire une page web"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             }
@@ -112,6 +114,7 @@
                 "fr": "Chercher des fichiers"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -128,6 +131,7 @@
                 "fr": "Lire un fichier"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -144,6 +148,7 @@
                 "fr": "Écrire un fichier"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -160,6 +165,7 @@
                 "fr": "Supprimer un fichier"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -176,6 +182,7 @@
                 "fr": "Lancer une commande"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -192,6 +199,7 @@
                 "fr": "Lister les derniers changements de fichiers"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             }
@@ -250,6 +258,7 @@
                 "fr": "Lire un Word"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -266,6 +275,7 @@
                 "fr": "Modifier un Word"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             }
@@ -318,6 +328,7 @@
                 "fr": "Lister les rappels"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -334,6 +345,7 @@
                 "fr": "Créer un rappel"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -350,6 +362,7 @@
                 "fr": "Modifier un rappel"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -366,6 +379,7 @@
                 "fr": "Marquer un rappel comme fait"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             }
@@ -422,6 +436,7 @@
                 "fr": "Lister les modèles de mails"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -438,6 +453,7 @@
                 "fr": "Ajouter un modèle de mail"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -454,6 +470,7 @@
                 "fr": "Modifier un modèle de mail"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             },
@@ -470,6 +487,7 @@
                 "fr": "Retirer un modèle de mail"
               },
               "paths": [],
+              "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false
             }

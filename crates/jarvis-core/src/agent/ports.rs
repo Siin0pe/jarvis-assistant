@@ -154,6 +154,14 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
+    /// The arguments of `call` that name an object by an identifier a tool
+    /// gave, as JSON pointers (its manifest's `ids`, ADR-0112): the loop
+    /// runs the model's call only when each value appeared in a tool result
+    /// of the turn. By default, none.
+    fn ids(&self, _call: &ToolCall) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
