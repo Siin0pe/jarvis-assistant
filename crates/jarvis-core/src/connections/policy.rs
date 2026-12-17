@@ -13,6 +13,7 @@ pub(super) const REASON: PermissionReason = PermissionReason::OnlineService;
 /// The gate's metadata for `spec`, a tool of a connection's server.
 pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: spec.name.clone(),
         confirm: Some(REASON),
         confirm_when: None,

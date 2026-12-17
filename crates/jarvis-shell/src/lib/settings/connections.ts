@@ -70,6 +70,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     changesNothing: false,
     summary: null,
     paths: [],
+    ids: [],
     alwaysAllowBy: null,
     untrustedOutput: true,
   }));

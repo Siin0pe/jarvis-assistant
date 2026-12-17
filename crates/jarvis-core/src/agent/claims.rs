@@ -111,7 +111,7 @@ mod tests {
             "Je retiens que tu es végétarien.",
             "J'ai bien noté ta préférence pour les réponses très courtes.",
             "C’est noté. Je vais te répondre très brièvement dorénavant.",
-            "Je le note : à partir de maintenant, je t'appellerai Umar.",
+            "Je le note : à partir de maintenant, je t'appellerai Alex.",
             "I'll pause listening now.",
             "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
             "Je n’ai pas accès aux paramètres de Jarvis.",

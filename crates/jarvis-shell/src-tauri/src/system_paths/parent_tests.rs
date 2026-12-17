@@ -31,6 +31,7 @@ fn text(path: &Path) -> String {
 
 fn policy(name: &str, read_only: bool) -> ToolPolicy {
     ToolPolicy {
+        ids: Vec::new(),
         name: name.to_owned(),
         confirm: None,
         confirm_when: None,

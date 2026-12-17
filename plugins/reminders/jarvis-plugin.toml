@@ -2,7 +2,8 @@
 # plugin, not the core. It creates, lists, changes and answers reminders in
 # the user's local time zone, rings them as spoken notices with « C'est fait »
 # and « Plus tard », and rings the missed ones together at the start. Its data
-# is its own folder; it needs no path argument and asks for no confirmation.
+# is its own folder; it needs no path argument. A reminder is changed or
+# cancelled by an id a listing gave (ADR-0112), and a cancel asks first.
 # Its window (`window/`) lists the reminders to come, adds one, marks one done
 # or moves it later, through its own tools only.
 [plugin]
@@ -23,8 +24,8 @@ mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
 tools = [
   { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = { en = 'Create the reminder "{/text}"', fr = "Créer le rappel « {/text} »" } },
   { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, readOnly = true, summary = { en = "List the reminders", fr = "Lister les rappels" } },
-  { name = "reminders.update", label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" } },
-  { name = "reminders.done", label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" } },
-  { name = "reminders.snooze", label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" } },
-  { name = "reminders.cancel", label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = { en = "Cancel a reminder", fr = "Annuler un rappel" } },
+  { name = "reminders.update", ids = ["/id"], label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" } },
+  { name = "reminders.done", ids = ["/id"], label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" } },
+  { name = "reminders.snooze", ids = ["/id"], label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" } },
+  { name = "reminders.cancel", confirm = "delete_data", ids = ["/id"], label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = { en = "Cancel a reminder", fr = "Annuler un rappel" } },
 ]

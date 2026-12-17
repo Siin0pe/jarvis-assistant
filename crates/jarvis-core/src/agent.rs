@@ -26,6 +26,7 @@ mod claims;
 mod ports;
 mod prompt;
 mod run;
+mod seen;
 mod unseen;
 
 pub(crate) use calls::error_result;

@@ -30,6 +30,9 @@ pub enum Decision {
 pub enum PermissionReason {
     /// A file deletion.
     DeleteFile,
+    /// A deletion of the user's data that is not a file: a reminder
+    /// cancelled, a mail template removed (ADR-0112).
+    DeleteData,
     /// A system command.
     SystemCommand,
     /// Sending a mail (EF-20).
@@ -73,7 +76,9 @@ impl PermissionReason {
     #[must_use]
     pub const fn stays_on_the_computer(self) -> bool {
         match self {
-            Self::DeleteFile | Self::EditDocument | Self::ProtectedFolder => true,
+            Self::DeleteFile | Self::DeleteData | Self::EditDocument | Self::ProtectedFolder => {
+                true
+            }
             Self::SystemCommand
             | Self::SendMail
             | Self::Invite
@@ -94,6 +99,7 @@ mod tests {
         for reason in [
             PermissionReason::SendMail,
             PermissionReason::DeleteFile,
+            PermissionReason::DeleteData,
             PermissionReason::SystemCommand,
             PermissionReason::Invite,
             PermissionReason::EditDocument,
@@ -107,6 +113,7 @@ mod tests {
     fn a_step_that_sends_something_out_does_not_stay_on_the_computer() {
         for reason in [
             PermissionReason::DeleteFile,
+            PermissionReason::DeleteData,
             PermissionReason::EditDocument,
             PermissionReason::ProtectedFolder,
         ] {

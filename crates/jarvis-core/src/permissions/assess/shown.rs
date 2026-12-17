@@ -80,6 +80,7 @@ mod tests {
 
     fn policy(confirm: Option<PermissionReason>, paths: &[&str], by: Option<&str>) -> ToolPolicy {
         ToolPolicy {
+            ids: Vec::new(),
             name: "t".to_owned(),
             confirm,
             confirm_when: None,

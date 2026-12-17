@@ -30,6 +30,7 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
           summary: null,
           label: null,
           paths: [],
+          ids: [],
           alwaysAllowBy: null,
           untrustedOutput: false,
         })),

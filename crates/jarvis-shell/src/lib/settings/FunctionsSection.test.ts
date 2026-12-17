@@ -27,6 +27,7 @@ const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["
   summary: null,
   label: { en: name, fr },
   paths: [],
+  ids: [],
   alwaysAllowBy: null,
   untrustedOutput: false,
 });

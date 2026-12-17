@@ -13,6 +13,7 @@ Types are defined once in Rust (serde) and generated in TypeScript for the HUD i
 On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` everywhere, in `config.toml`, `permissions.toml` and the plugin manifest too (checked when `jarvis-protocol` builds); identifiers are strings.
 Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
 A manifest accepts only the shortcut keys the shell can register, an `alwaysAllowBy` that is a JSON pointer, plugin, server and widget names that are not blank, and hosts that are not IP addresses.
+A tool may declare `ids`, the JSON pointers of the arguments that name an object by an identifier a tool gave (`/id` for a reminder): the agent loop runs the model's call only when each value appeared as a whole word in a tool result of the turn, and tells the model to list first otherwise ([ADR-0112](../decisions/ADR-0112-ids-come-from-a-tool.md)).
 A tool may declare `label = { en, fr }`, its short name for the activity: the gate copies it into the call and the HUD shows it in the settings' language, English by default ([ADR-0064](../decisions/ADR-0064-tool-labels.md)).
 `[plugin]` carries a `description` (required, not blank) and `hosts`, the DNS names its network access reaches (lowercase, RFC 1123, only with the `network` permission), both shown in the settings.
 Design and gaps with the spec: the protocol's design document in Linear.

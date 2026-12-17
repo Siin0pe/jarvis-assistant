@@ -76,6 +76,12 @@ mod parent_tests;
 mod tests {
     use std::path::{Path, PathBuf};
 
+    use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
+    use jarvis_protocol::{
+        Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall, ToolCallId,
+        ToolPolicy, TurnId, UserDecision,
+    };
+
     use super::*;
 
     fn canonical(path: &Path) -> PathBuf {
@@ -206,12 +212,6 @@ mod tests {
     /// would write into `.ssh`; refused on the card, it does not run.
     #[tokio::test]
     async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
-        use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
-        use jarvis_protocol::{
-            Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
-            ToolCallId, ToolPolicy, TurnId, UserDecision,
-        };
-
         let temp = tempfile::tempdir().unwrap();
         let dir = canonical(temp.path());
         let ssh = dir.join(".ssh");
@@ -246,6 +246,7 @@ mod tests {
                 shallow: false,
                 summary: None,
                 paths: vec!["/path".to_owned()],
+                ids: Vec::new(),
                 always_allow_by: None,
                 untrusted_output: false,
                 slow: None,

@@ -45,6 +45,14 @@ impl State {
             .is_none_or(|policy| policy.untrusted_output)
     }
 
+    /// The arguments of `call` that name an object by an identifier a tool
+    /// gave (ADR-0112); none for a tool no manifest lists.
+    pub(super) fn ids(&self, call: &ToolCall) -> Vec<String> {
+        self.policy(call)
+            .map(|policy| policy.ids.clone())
+            .unwrap_or_default()
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
@@ -139,6 +147,7 @@ mod tests {
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
             ToolPolicy {
                 untrusted_output: true,
+                ids: Vec::new(),
                 always_allow_by: None,
                 ..assess::core_policy("settings.set").expect("a core tool")
             },
