@@ -66,7 +66,7 @@ async fn the_language_model_and_its_projector_are_needed_as_their_parts() {
             (
                 model.model_id.as_str(),
                 model.part,
-                model.size,
+                model.size.get(),
                 model.installed,
             )
         })

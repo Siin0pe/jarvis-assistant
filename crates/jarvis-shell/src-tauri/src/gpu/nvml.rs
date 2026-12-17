@@ -86,8 +86,14 @@ fn read(nvml: &Nvml) -> Option<GpuSample> {
         return None;
     }
     Some(GpuSample {
-        vram_used_mib: memory.as_ref().and_then(|memory| mib(memory.used)),
-        vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
+        vram_used_mib: memory
+            .as_ref()
+            .and_then(|memory| mib(memory.used))
+            .map(jarvis_protocol::Mib::new),
+        vram_total_mib: memory
+            .as_ref()
+            .and_then(|memory| mib(memory.total))
+            .map(jarvis_protocol::Mib::new),
         gpu_percent: usage.and_then(|usage| percent(usage.gpu)),
     })
 }
@@ -116,8 +122,14 @@ fn card(
 ) -> NvidiaCard {
     NvidiaCard {
         name,
-        vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
-        vram_free_mib: memory.as_ref().and_then(|memory| mib(memory.free)),
+        vram_total_mib: memory
+            .as_ref()
+            .and_then(|memory| mib(memory.total))
+            .map(jarvis_protocol::Mib::new),
+        vram_free_mib: memory
+            .as_ref()
+            .and_then(|memory| mib(memory.free))
+            .map(jarvis_protocol::Mib::new),
         driver_version,
     }
 }
@@ -174,8 +186,8 @@ mod tests {
             Some("580.65.06".to_owned()),
         );
 
-        assert_eq!(card.vram_total_mib, Some(8_192));
-        assert_eq!(card.vram_free_mib, Some(3_072));
+        assert_eq!(card.vram_total_mib, Some(jarvis_protocol::Mib::new(8_192)));
+        assert_eq!(card.vram_free_mib, Some(jarvis_protocol::Mib::new(3_072)));
         assert_eq!(card.name.as_deref(), Some("NVIDIA GeForce RTX 3060"));
         assert_eq!(card.driver_version.as_deref(), Some("580.65.06"));
     }

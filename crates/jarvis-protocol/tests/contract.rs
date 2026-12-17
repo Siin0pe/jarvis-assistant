@@ -132,8 +132,8 @@ fn events_use_spec_names() {
         ),
         (
             Event::TelemetryTick {
-                vram_used_mib: Some(14_000),
-                vram_total_mib: Some(24_576),
+                vram_used_mib: Some(jarvis_protocol::Mib::new(14_000)),
+                vram_total_mib: Some(jarvis_protocol::Mib::new(24_576)),
                 gpu_percent: None,
                 cpu_percent: Some(12.5),
                 tokens_per_second: Some(31.5),
@@ -298,8 +298,8 @@ fn events_use_spec_names() {
                 install: ModelInstall {
                     phase: InstallPhase::Ready,
                     items: Vec::new(),
-                    done_bytes: 0,
-                    total_bytes: 0,
+                    done_bytes: jarvis_protocol::Bytes::new(0),
+                    total_bytes: jarvis_protocol::Bytes::new(0),
                     remaining_ms: None,
                     error: None,
                 },

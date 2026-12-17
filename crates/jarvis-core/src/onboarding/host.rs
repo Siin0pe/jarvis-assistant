@@ -143,8 +143,8 @@ mod tests {
             part: ModelPart::Language,
             lang: None,
             status,
-            done_bytes: 0,
-            total_bytes: 0,
+            done_bytes: jarvis_protocol::Bytes::new(0),
+            total_bytes: jarvis_protocol::Bytes::new(0),
         }
     }
 

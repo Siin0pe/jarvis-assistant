@@ -15,7 +15,7 @@ pub struct ModelFileHead {
     /// Its first bytes, fewer when the file is shorter.
     pub bytes: Vec<u8>,
     /// The whole file's size, in bytes.
-    pub size: u64,
+    pub size: crate::Bytes,
 }
 
 /// Why a model file could not be read. The reason is for the user; the

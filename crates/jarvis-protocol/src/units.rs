@@ -103,6 +103,67 @@ impl Millis {
     }
 }
 
+impl Mib {
+    /// The same memory in whole GiB, rounded to the nearest: a driver
+    /// reserves a little, so a card sold as 16 GiB reports 16,303 MiB.
+    #[must_use]
+    pub const fn whole_gib(self) -> Gib {
+        Gib(self.0.saturating_add(512) / 1024)
+    }
+
+    /// The memory left from `self` once `used` is taken; zero when `used`
+    /// is more.
+    #[must_use]
+    pub const fn saturating_sub(self, used: Self) -> Self {
+        Self(self.0.saturating_sub(used.0))
+    }
+}
+
+impl Gib {
+    /// The same memory in MiB, saturating instead of wrapping.
+    #[must_use]
+    pub const fn mib(self) -> Mib {
+        Mib(self.0.saturating_mul(1024))
+    }
+}
+
+impl Bytes {
+    /// The same size in MiB, rounded up: a file a few bytes past a limit is
+    /// past it. Saturates at `u32::MAX` MiB, 4 PiB.
+    #[must_use]
+    pub fn mib_rounded_up(self) -> Mib {
+        Mib(u32::try_from(self.0.div_ceil(1 << 20)).unwrap_or(u32::MAX))
+    }
+
+    /// The bytes left from `self` once `done` are counted; zero when `done`
+    /// is more.
+    #[must_use]
+    pub const fn saturating_sub(self, done: Self) -> Self {
+        Self(self.0.saturating_sub(done.0))
+    }
+}
+
+/// A sum of sizes saturates instead of wrapping.
+impl std::ops::Add for Bytes {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self(self.0.saturating_add(other.0))
+    }
+}
+
+impl std::ops::AddAssign for Bytes {
+    fn add_assign(&mut self, other: Self) {
+        *self = *self + other;
+    }
+}
+
+impl std::iter::Sum for Bytes {
+    fn sum<I: Iterator<Item = Self>>(sizes: I) -> Self {
+        sizes.fold(Self(0), |total, size| total + size)
+    }
+}
+
 impl From<Duration> for Millis {
     fn from(duration: Duration) -> Self {
         Self::of(duration)
@@ -147,6 +208,24 @@ mod tests {
         );
         assert_eq!(Millis::of(Duration::MAX), Millis::new(u64::MAX));
         assert_eq!(Millis::new(1_500).duration(), Duration::from_millis(1_500));
+    }
+
+    #[test]
+    fn a_card_counts_in_whole_gib_rounded_to_the_nearest() {
+        assert_eq!(Mib::new(16_303).whole_gib(), Gib::new(16));
+        assert_eq!(Mib::new(3_583).whole_gib(), Gib::new(3));
+        assert_eq!(Gib::new(4).mib(), Mib::new(4_096));
+        assert_eq!(Mib::new(1_000).saturating_sub(Mib::new(1_024)), Mib::new(0));
+    }
+
+    #[test]
+    fn sizes_add_up_without_wrapping() {
+        let sizes = [Bytes::new(3), Bytes::new(4)];
+        assert_eq!(sizes.into_iter().sum::<Bytes>(), Bytes::new(7));
+        assert_eq!(Bytes::new(u64::MAX) + Bytes::new(1), Bytes::new(u64::MAX));
+        assert_eq!(Bytes::new(3).saturating_sub(Bytes::new(4)), Bytes::new(0));
+        assert_eq!(Bytes::new((1 << 20) + 1).mib_rounded_up(), Mib::new(2));
+        assert_eq!(Bytes::new(1 << 20).mib_rounded_up(), Mib::new(1));
     }
 
     #[test]

@@ -292,7 +292,7 @@ impl Shared {
                 UpdateState::Ready {
                     version: update.version,
                     notes: update.notes,
-                    size_bytes,
+                    size_bytes: size_bytes.map(jarvis_protocol::Bytes::new),
                 }
             }
             Err(UpdaterError::Unavailable(reason)) => {
@@ -317,7 +317,7 @@ impl Shared {
         };
         self.set(UpdateState::Downloading {
             version: update.version.clone(),
-            done_bytes: 0,
+            done_bytes: jarvis_protocol::Bytes::new(0),
             total_bytes: None,
         });
         let last = Mutex::new(Instant::now());
@@ -331,8 +331,8 @@ impl Shared {
                 *last = Instant::now();
                 self.set(UpdateState::Downloading {
                     version: update.version.clone(),
-                    done_bytes,
-                    total_bytes,
+                    done_bytes: jarvis_protocol::Bytes::new(done_bytes),
+                    total_bytes: total_bytes.map(jarvis_protocol::Bytes::new),
                 });
             }
         };

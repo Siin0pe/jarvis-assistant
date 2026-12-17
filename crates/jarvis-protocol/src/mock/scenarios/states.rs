@@ -395,8 +395,8 @@ pub fn telemetry() -> Vec<EventEnvelope> {
         script = script.after(
             if second == 0 { 0 } else { 1_000 },
             Event::TelemetryTick {
-                vram_used_mib: Some(if busy { 17_400 } else { 15_200 }),
-                vram_total_mib: Some(24_576),
+                vram_used_mib: Some(crate::Mib::new(if busy { 17_400 } else { 15_200 })),
+                vram_total_mib: Some(crate::Mib::new(24_576)),
                 gpu_percent: Some(gpu_percent),
                 cpu_percent: Some(if busy { 46.0 } else { 3.0 }),
                 tokens_per_second: Some(31.5),

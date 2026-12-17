@@ -76,24 +76,24 @@ fn tiers() -> Vec<CatalogueTier> {
     .into_iter()
     .map(|(name, size_gib)| CatalogueTier {
         profile: ModelProfileId::new(name),
-        size_gib,
+        size_gib: jarvis_protocol::Gib::new(size_gib),
     })
     .collect()
 }
 
 fn proposed(vram_mib: Option<u32>) -> Option<String> {
-    propose_profile(vram_mib, &tiers()).map(|profile| profile.as_str().to_owned())
+    propose_profile(vram_mib.map(Mib::new), &tiers()).map(|profile| profile.as_str().to_owned())
 }
 
 #[test]
 fn the_largest_tier_the_memory_reaches_is_proposed_at_its_boundaries() {
     // Below the smallest tier: the smallest, said too small.
     assert_eq!(proposed(Some(3_583)).as_deref(), Some("4gb"));
-    assert!(below_smallest_tier(Some(3_583), &tiers()));
+    assert!(below_smallest_tier(Some(Mib::new(3_583)), &tiers()));
     assert_eq!(proposed(Some(4_095)).as_deref(), Some("4gb"));
-    assert!(below_smallest_tier(Some(4_095), &tiers()));
+    assert!(below_smallest_tier(Some(Mib::new(4_095)), &tiers()));
     assert_eq!(proposed(Some(4_096)).as_deref(), Some("4gb"));
-    assert!(!below_smallest_tier(Some(4_096), &tiers()));
+    assert!(!below_smallest_tier(Some(Mib::new(4_096)), &tiers()));
     // A card is counted in whole GiB, rounded: 7 679 MiB is 7 GiB and
     // 7 680 is 8, as 16 303 MiB is the 16 GiB of an RTX 5080.
     assert_eq!(proposed(Some(7_679)).as_deref(), Some("4gb"));
@@ -142,7 +142,7 @@ fn no_card_or_unknown_memory_still_proposes_the_smallest_and_accuses_nobody() {
     assert!(!machine.below_smallest_tier);
     assert_eq!(machine.brought_model_max_mib, None);
     // A catalogue with no tier proposes nothing.
-    assert_eq!(propose_profile(Some(32_760), &[]), None);
+    assert_eq!(propose_profile(Some(Mib::new(32_760)), &[]), None);
 }
 
 #[test]
@@ -161,8 +161,8 @@ fn a_driver_older_than_the_cuda_build_is_flagged_and_an_unreadable_one_is_not() 
 fn the_machine_carries_the_card_the_driver_and_the_proposal() {
     let card = NvidiaCard {
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-        vram_total_mib: Some(16_303),
-        vram_free_mib: Some(14_100),
+        vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
+        vram_free_mib: Some(jarvis_protocol::Mib::new(14_100)),
         driver_version: Some("570.86".to_owned()),
     };
 
@@ -176,15 +176,24 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
         Some(ModelProfileId::new("16gb-qwen4"))
     );
     assert!(!machine.below_smallest_tier);
-    assert_eq!(machine.brought_model_max_mib, Some(15_279));
+    assert_eq!(machine.brought_model_max_mib, Some(Mib::new(15_279)));
 }
 
 #[test]
 fn a_brought_model_may_fill_the_card_less_the_room_fit_leaves_free() {
-    assert_eq!(brought_model_max_mib(Some(16_303)), Some(15_279));
-    assert_eq!(brought_model_max_mib(Some(8_187)), Some(7_163));
+    assert_eq!(
+        brought_model_max_mib(Some(Mib::new(16_303))),
+        Some(Mib::new(15_279))
+    );
+    assert_eq!(
+        brought_model_max_mib(Some(Mib::new(8_187))),
+        Some(Mib::new(7_163))
+    );
     // A card smaller than the room left free takes no file at all.
-    assert_eq!(brought_model_max_mib(Some(512)), Some(0));
+    assert_eq!(
+        brought_model_max_mib(Some(Mib::new(512))),
+        Some(Mib::new(0))
+    );
     // Memory unknown: no size refused.
     assert_eq!(brought_model_max_mib(None), None);
 }
@@ -193,9 +202,9 @@ fn model(profile: &str, card_gib: u32) -> CatalogueModel {
     CatalogueModel {
         profile: ModelProfileId::new(profile),
         name: profile.to_owned(),
-        download_bytes: 0,
-        vram_mib: 0,
-        card_gib,
+        download_bytes: jarvis_protocol::Bytes::new(0),
+        vram_mib: jarvis_protocol::Mib::new(0),
+        card_gib: jarvis_protocol::Gib::new(card_gib),
         strength: jarvis_protocol::ModelStrength::Balanced,
         fits: true,
     }
@@ -203,11 +212,11 @@ fn model(profile: &str, card_gib: u32) -> CatalogueModel {
 
 #[test]
 fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
-    let card = |mib| {
+    let card = |mib: u32| {
         machine(
             Some(NvidiaCard {
                 name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-                vram_total_mib: Some(mib),
+                vram_total_mib: Some(Mib::new(mib)),
                 vram_free_mib: None,
                 driver_version: Some("580.65.06".to_owned()),
             }),
@@ -251,13 +260,13 @@ fn the_machine_carries_the_processor_and_the_memory_the_system_gave() {
     };
     let hardware = Hardware {
         processor: Some(processor.clone()),
-        memory_total_mib: Some(65_536),
+        memory_total_mib: Some(jarvis_protocol::Mib::new(65_536)),
     };
 
     let read = machine(None, hardware, &tiers());
 
     assert_eq!(read.processor, Some(processor));
-    assert_eq!(read.memory_total_mib, Some(65_536));
+    assert_eq!(read.memory_total_mib, Some(Mib::new(65_536)));
     // Nothing given: nothing shown, never a zero.
     let unread = machine(None, Hardware::default(), &tiers());
     assert_eq!(unread.processor, None);

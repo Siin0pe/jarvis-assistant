@@ -5,6 +5,7 @@ import type { CoreSettings } from "./CoreSettings";
 import type { HudView } from "./HudView";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
+import type { Mib } from "./Mib";
 import type { Millis } from "./Millis";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelInstall } from "./ModelInstall";
@@ -134,11 +135,11 @@ source: WakeSource, } | { "type": "telemetry.tick",
 /**
  * VRAM used, in MiB.
  */
-vramUsedMib: number | null, 
+vramUsedMib: Mib | null, 
 /**
  * VRAM available, in MiB.
  */
-vramTotalMib: number | null, 
+vramTotalMib: Mib | null, 
 /**
  * GPU load, 0 to 100.
  */

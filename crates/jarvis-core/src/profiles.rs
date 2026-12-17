@@ -71,7 +71,7 @@ struct Inner {
     /// The largest file `profile.add` accepts, in MiB, from the card the
     /// journey read; `None` while it is unknown, and then no size is
     /// refused.
-    brought_max_mib: Mutex<Option<u32>>,
+    brought_max_mib: Mutex<Option<jarvis_protocol::Mib>>,
     /// The model's name of each profile of the catalogue, set at assembly:
     /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
@@ -191,7 +191,7 @@ impl ProfileManager {
     /// Sets the largest GGUF file `profile.add` accepts, in MiB, from the
     /// card the journey read (`MachineState::brought_model_max_mib`); `None`
     /// refuses no size.
-    pub fn limit_brought_model(&self, max_mib: Option<u32>) {
+    pub fn limit_brought_model(&self, max_mib: Option<jarvis_protocol::Mib>) {
         *self.inner.brought_max_mib.lock() = max_mib;
     }
 

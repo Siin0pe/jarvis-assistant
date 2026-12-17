@@ -216,8 +216,8 @@ async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() 
     let reports = Mutex::new(Vec::new());
     let stop = cancel.clone();
     let progress = |now: InstallProgress| {
-        reports.lock().push(now.on_disk);
-        if now.on_disk == 8_000 {
+        reports.lock().push(now.on_disk.get());
+        if now.on_disk.get() == 8_000 {
             stop.cancel();
         }
     };
@@ -246,13 +246,13 @@ async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() 
     assert_eq!(outcome, Outcome::Installed);
     let first = resumed.lock().first().copied().unwrap();
     assert_eq!(
-        (first.on_disk, first.received),
+        (first.on_disk.get(), first.received.get()),
         (8_000, 0),
         "the bytes kept, none received yet"
     );
     let last = resumed.lock().last().copied().unwrap();
     assert_eq!(
-        (last.on_disk, last.received),
+        (last.on_disk.get(), last.received.get()),
         (20_000, 12_000),
         "the bytes kept were not received again"
     );
@@ -348,8 +348,8 @@ async fn a_pause_between_two_files_starts_no_work_on_the_next_one() {
     let stop = cancel.clone();
     let reports = Mutex::new(Vec::new());
     let progress = |now: InstallProgress| {
-        reports.lock().push(now.on_disk);
-        if now.on_disk == first.len() as u64 {
+        reports.lock().push(now.on_disk.get());
+        if now.on_disk.get() == first.len() as u64 {
             stop.cancel();
         }
     };

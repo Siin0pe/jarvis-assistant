@@ -34,8 +34,8 @@ async fn a_newer_version_downloads_in_the_background_and_is_ready() {
     assert!(
         states.contains(&UpdateState::Downloading {
             version: "0.1.1".into(),
-            done_bytes: 10,
-            total_bytes: Some(10),
+            done_bytes: jarvis_protocol::Bytes::new(10),
+            total_bytes: Some(jarvis_protocol::Bytes::new(10)),
         }),
         "{states:?}"
     );

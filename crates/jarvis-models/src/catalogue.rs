@@ -175,7 +175,7 @@ pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
         })
         .map(|tier| CatalogueTier {
             profile: ModelProfileId::new(tier.name),
-            size_gib: tier.size_gib,
+            size_gib: jarvis_protocol::Gib::new(tier.size_gib),
         })
         .collect()
 }
@@ -201,9 +201,9 @@ pub fn models(manifest: &Manifest) -> Vec<CatalogueModel> {
             Some(CatalogueModel {
                 profile: ModelProfileId::new(tier.name),
                 name: tier.model_name.to_owned(),
-                download_bytes: model + vision,
-                vram_mib: tier.vram_mib,
-                card_gib: tier.size_gib,
+                download_bytes: jarvis_protocol::Bytes::new(model + vision),
+                vram_mib: jarvis_protocol::Mib::new(tier.vram_mib),
+                card_gib: jarvis_protocol::Gib::new(tier.size_gib),
                 strength: tier.strength,
                 fits: true,
             })

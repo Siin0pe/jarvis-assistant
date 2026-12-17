@@ -17,9 +17,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_core::{EventBus, ModelInstaller, PROGRESS_TICK};
 use jarvis_protocol::{
-    Command, CommandOutcome, Event, EventEnvelope, InstallOutcome, InstallPhase, InstallProgress,
-    Lang, ModelFailure, ModelInstall, ModelItemStatus, ModelPart, ModelStore, ModelStoreError,
-    NeededModel,
+    Bytes, Command, CommandOutcome, Event, EventEnvelope, InstallOutcome, InstallPhase,
+    InstallProgress, Lang, Millis, ModelFailure, ModelInstall, ModelItemStatus, ModelPart,
+    ModelStore, ModelStoreError, NeededModel,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, mpsc};
@@ -36,7 +36,7 @@ fn held_error(failure: ModelFailure) -> ModelStoreError {
 /// What a held download does next.
 enum Step {
     /// Reports this many bytes on disk, and received by this call.
-    Bytes { on_disk: u64, received: u64 },
+    Bytes { on_disk: Bytes, received: Bytes },
     /// Ends the download.
     End(Result<(), ModelFailure>),
 }
@@ -126,7 +126,7 @@ fn needed(id: &str, size: u64, installed: bool) -> NeededModel {
         model_id: id.to_owned(),
         part: ModelPart::Listening,
         lang: None,
-        size,
+        size: Bytes::new(size),
         installed,
     }
 }
@@ -173,7 +173,10 @@ async fn installed_models_are_never_downloaded_again() {
         statuses(&ready),
         [ModelItemStatus::Ready, ModelItemStatus::Ready]
     );
-    assert_eq!((ready.done_bytes, ready.total_bytes), (1_000, 1_000));
+    assert_eq!(
+        (ready.done_bytes, ready.total_bytes),
+        (Bytes::new(1_000), Bytes::new(1_000))
+    );
     assert_eq!(store.calls(), Vec::<String>::new());
     // Asked again, nothing is downloaded either.
     assert_eq!(
@@ -208,11 +211,11 @@ async fn missing_models_are_downloaded_one_at_a_time_in_order() {
     })
     .await;
     assert_eq!(second.items[1].status, ModelItemStatus::Ready);
-    assert_eq!(second.done_bytes, 1_000);
+    assert_eq!(second.done_bytes, Bytes::new(1_000));
     steps.send(Step::End(Ok(()))).await.unwrap();
 
     let ready = until_state(&mut events, |install| install.phase == InstallPhase::Ready).await;
-    assert_eq!(ready.done_bytes, 1_500);
+    assert_eq!(ready.done_bytes, Bytes::new(1_500));
     assert_eq!(store.calls(), ["stt", "voice"]);
 }
 
@@ -231,14 +234,14 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     // 2,000 bytes kept by an earlier run: they took no time of this one.
     steps
         .send(Step::Bytes {
-            on_disk: 2_000,
-            received: 0,
+            on_disk: Bytes::new(2_000),
+            received: Bytes::new(0),
         })
         .await
         .unwrap();
     tokio::task::yield_now().await;
     tokio::time::advance(PROGRESS_TICK).await;
-    let kept = until_state(&mut events, |install| install.done_bytes == 2_000).await;
+    let kept = until_state(&mut events, |install| install.done_bytes.get() == 2_000).await;
     assert_eq!(kept.remaining_ms, None, "nothing received yet");
 
     // 2,000 more bytes in the second tick: 2,000 bytes a second (the
@@ -246,19 +249,16 @@ async fn progress_is_reported_each_tick_with_the_time_left() {
     // left take 3 s.
     steps
         .send(Step::Bytes {
-            on_disk: 4_000,
-            received: 2_000,
+            on_disk: Bytes::new(4_000),
+            received: Bytes::new(2_000),
         })
         .await
         .unwrap();
     tokio::task::yield_now().await;
     tokio::time::advance(PROGRESS_TICK).await;
-    let moving = until_state(&mut events, |install| install.done_bytes == 4_000).await;
-    assert_eq!(moving.items[0].done_bytes, 4_000);
-    assert_eq!(
-        moving.remaining_ms,
-        Some(jarvis_protocol::Millis::new(3_000))
-    );
+    let moving = until_state(&mut events, |install| install.done_bytes.get() == 4_000).await;
+    assert_eq!(moving.items[0].done_bytes, Bytes::new(4_000));
+    assert_eq!(moving.remaining_ms, Some(Millis::new(3_000)));
 }
 
 #[tokio::test]
@@ -325,8 +325,8 @@ async fn a_failed_model_lets_the_others_install_and_is_tried_again_on_request() 
 
     steps
         .send(Step::Bytes {
-            on_disk: 300,
-            received: 300,
+            on_disk: Bytes::new(300),
+            received: Bytes::new(300),
         })
         .await
         .unwrap();
@@ -345,7 +345,11 @@ async fn a_failed_model_lets_the_others_install_and_is_tried_again_on_request() 
             ModelItemStatus::Ready
         ]
     );
-    assert_eq!(failed.items[0].done_bytes, 300, "the bytes kept are shown");
+    assert_eq!(
+        failed.items[0].done_bytes.get(),
+        300,
+        "the bytes kept are shown"
+    );
     // Not tried again by itself.
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(store.calls(), ["stt", "voice"]);
@@ -420,29 +424,32 @@ async fn the_time_left_counts_only_the_bytes_received_and_the_models_still_to_ge
     // 500 s.
     steps
         .send(Step::Bytes {
-            on_disk: 4_000,
-            received: 0,
+            on_disk: Bytes::new(4_000),
+            received: Bytes::new(0),
         })
         .await
         .unwrap();
     tokio::task::yield_now().await;
     tokio::time::advance(PROGRESS_TICK).await;
-    let found = until_state(&mut events, |install| install.items[1].done_bytes == 4_000).await;
+    let found = until_state(&mut events, |install| {
+        install.items[1].done_bytes == Bytes::new(4_000)
+    })
+    .await;
     assert_eq!(found.remaining_ms, None, "nothing received yet");
     steps
         .send(Step::Bytes {
-            on_disk: 6_000,
-            received: 2_000,
+            on_disk: Bytes::new(6_000),
+            received: Bytes::new(2_000),
         })
         .await
         .unwrap();
     tokio::task::yield_now().await;
     tokio::time::advance(PROGRESS_TICK).await;
-    let moving = until_state(&mut events, |install| install.items[1].done_bytes == 6_000).await;
-    assert_eq!(
-        moving.remaining_ms,
-        Some(jarvis_protocol::Millis::new(2_000))
-    );
+    let moving = until_state(&mut events, |install| {
+        install.items[1].done_bytes.get() == 6_000
+    })
+    .await;
+    assert_eq!(moving.remaining_ms, Some(Millis::new(2_000)));
 }
 
 #[tokio::test]

@@ -41,9 +41,9 @@ pub struct ModelItem {
     pub status: ModelItemStatus,
     /// Bytes on disk: the whole size once ready, the bytes received so far
     /// (those an earlier run kept included) while it downloads.
-    pub done_bytes: u64,
+    pub done_bytes: crate::Bytes,
     /// Its size, from `models.lock`.
-    pub total_bytes: u64,
+    pub total_bytes: crate::Bytes,
 }
 
 /// Where one model stands.
@@ -123,9 +123,9 @@ pub struct ModelInstall {
     /// Each model Jarvis needs, in `models.lock`'s order.
     pub items: Vec<ModelItem>,
     /// Bytes on disk, every model counted.
-    pub done_bytes: u64,
+    pub done_bytes: crate::Bytes,
     /// Size of every model.
-    pub total_bytes: u64,
+    pub total_bytes: crate::Bytes,
     /// Time left at the speed of this run, while it runs and once it has
     /// measured one; `None` otherwise.
     pub remaining_ms: Option<crate::Millis>,
@@ -142,8 +142,8 @@ impl ModelInstall {
         let mut install = Self {
             phase,
             items,
-            done_bytes: 0,
-            total_bytes: 0,
+            done_bytes: crate::Bytes::new(0),
+            total_bytes: crate::Bytes::new(0),
             remaining_ms: None,
             error: None,
         };
@@ -168,7 +168,7 @@ pub struct NeededModel {
     /// The language of a voice.
     pub lang: Option<Lang>,
     /// Its size.
-    pub size: u64,
+    pub size: crate::Bytes,
     /// Already installed, in the version `models.lock` names.
     pub installed: bool,
 }
@@ -200,10 +200,10 @@ pub struct ModelStoreError {
 pub struct InstallProgress {
     /// Bytes of the model on disk, the files a resume or an earlier run
     /// kept included.
-    pub on_disk: u64,
+    pub on_disk: crate::Bytes,
     /// Bytes received from the network by this call only: the speed and
     /// the time left are computed from them, never from what was on disk.
-    pub received: u64,
+    pub received: crate::Bytes,
 }
 
 /// The models of `models.lock` that Jarvis needs, on disk (`<data>/models/`):
@@ -252,8 +252,8 @@ mod tests {
             part: ModelPart::Listening,
             lang: None,
             status: ModelItemStatus::Downloading,
-            done_bytes,
-            total_bytes,
+            done_bytes: crate::Bytes::new(done_bytes),
+            total_bytes: crate::Bytes::new(total_bytes),
         }
     }
 
@@ -261,8 +261,8 @@ mod tests {
     fn an_install_sums_its_items() {
         let install = ModelInstall::new(InstallPhase::Running, vec![item(10, 40), item(5, 60)]);
         assert_eq!(install.phase, InstallPhase::Running);
-        assert_eq!(install.done_bytes, 15);
-        assert_eq!(install.total_bytes, 100);
+        assert_eq!(install.done_bytes, crate::Bytes::new(15));
+        assert_eq!(install.total_bytes, crate::Bytes::new(100));
         assert_eq!(install.remaining_ms, None);
         assert_eq!(install.error, None);
     }
@@ -270,11 +270,11 @@ mod tests {
     #[test]
     fn recount_follows_the_items_after_a_change() {
         let mut install = ModelInstall::new(InstallPhase::Running, vec![item(1, 2)]);
-        install.items[0].done_bytes = 2;
+        install.items[0].done_bytes = crate::Bytes::new(2);
         install.items.push(item(3, 4));
         install.recount();
-        assert_eq!(install.done_bytes, 5);
-        assert_eq!(install.total_bytes, 6);
+        assert_eq!(install.done_bytes, crate::Bytes::new(5));
+        assert_eq!(install.total_bytes, crate::Bytes::new(6));
     }
 
     #[test]

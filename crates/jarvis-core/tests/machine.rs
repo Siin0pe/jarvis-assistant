@@ -30,8 +30,8 @@ impl FakeNvml {
     fn with(vram_total_mib: u32, driver_version: &str) -> Self {
         Self(Some(NvidiaCard {
             name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-            vram_total_mib: Some(vram_total_mib),
-            vram_free_mib: Some(vram_total_mib - 1_024),
+            vram_total_mib: Some(jarvis_protocol::Mib::new(vram_total_mib)),
+            vram_free_mib: Some(jarvis_protocol::Mib::new(vram_total_mib - 1_024)),
             driver_version: Some(driver_version.to_owned()),
         }))
     }
@@ -64,7 +64,7 @@ impl FakeSystem {
                 cores: Some(16),
                 threads: Some(32),
             }),
-            memory_total_mib: Some(65_536),
+            memory_total_mib: Some(jarvis_protocol::Mib::new(65_536)),
         })
     }
 }
@@ -94,7 +94,7 @@ fn tiers() -> Vec<CatalogueTier> {
     .into_iter()
     .map(|(name, size_gib)| CatalogueTier {
         profile: ModelProfileId::new(name),
-        size_gib,
+        size_gib: jarvis_protocol::Gib::new(size_gib),
     })
     .collect()
 }
@@ -138,8 +138,8 @@ async fn the_command_reports_the_card_and_the_tier_it_proposes() {
     let machine = state(&journey).await.machine.expect("the machine was read");
     let card = machine.card.clone().expect("an RTX 5080");
     assert_eq!(card.name.as_deref(), Some("NVIDIA GeForce RTX 5080"));
-    assert_eq!(card.vram_total_mib, Some(16_303));
-    assert_eq!(card.vram_free_mib, Some(15_279));
+    assert_eq!(card.vram_total_mib, Some(jarvis_protocol::Mib::new(16_303)));
+    assert_eq!(card.vram_free_mib, Some(jarvis_protocol::Mib::new(15_279)));
     assert_eq!(card.driver_version.as_deref(), Some("580.65.06"));
     let processor = machine.processor.clone().expect("a Ryzen 9");
     assert_eq!(
@@ -148,7 +148,10 @@ async fn the_command_reports_the_card_and_the_tier_it_proposes() {
     );
     assert_eq!(processor.cores, Some(16));
     assert_eq!(processor.threads, Some(32));
-    assert_eq!(machine.memory_total_mib, Some(65_536));
+    assert_eq!(
+        machine.memory_total_mib,
+        Some(jarvis_protocol::Mib::new(65_536))
+    );
     assert_eq!(machine.driver_minimum, 580);
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));

@@ -32,7 +32,7 @@ impl ModelFiles for DiskModelFiles {
         Ok(ModelFileHead {
             canonical: file.to_string_lossy().into_owned(),
             bytes,
-            size,
+            size: jarvis_protocol::Bytes::new(size),
         })
     }
 }
@@ -54,7 +54,7 @@ mod tests {
         let detour = dir.path().join("sub").join("..").join("model.gguf");
         let head = DiskModelFiles.head(&detour.to_string_lossy(), 8).unwrap();
         assert_eq!(head.bytes, b"GGUF\x03\x00\x00\x00");
-        assert_eq!(head.size, 17, "the whole file's size");
+        assert_eq!(head.size.get(), 17, "the whole file's size");
         let expected = soft_canonicalize(&path).unwrap();
         assert_eq!(head.canonical, expected.to_string_lossy());
     }
@@ -66,7 +66,7 @@ mod tests {
         std::fs::write(&path, b"GG").unwrap();
         let head = DiskModelFiles.head(&path.to_string_lossy(), 8).unwrap();
         assert_eq!(head.bytes, b"GG");
-        assert_eq!(head.size, 2);
+        assert_eq!(head.size, jarvis_protocol::Bytes::new(2));
     }
 
     #[test]

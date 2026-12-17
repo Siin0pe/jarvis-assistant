@@ -31,7 +31,7 @@ pub struct CatalogueTier {
     /// The profile of the tier, `4gb` to `32gb`.
     pub profile: ModelProfileId,
     /// The size of the card the tier is for, in GiB: 4, 8, 12, 16 or 32.
-    pub size_gib: u32,
+    pub size_gib: crate::Gib,
 }
 
 /// What a model of the catalogue does best. The journey's « Le modèle » step names each
@@ -75,12 +75,12 @@ pub struct CatalogueModel {
     /// `Qwen3.5-9B`.
     pub name: String,
     /// The bytes to download: the model and its vision projector.
-    pub download_bytes: u64,
+    pub download_bytes: crate::Bytes,
     /// The video memory the model uses at a 32k context with vision, in
     /// MiB, as the research note estimates it.
-    pub vram_mib: u32,
+    pub vram_mib: crate::Mib,
     /// The size of the card the tier is for, in GiB.
-    pub card_gib: u32,
+    pub card_gib: crate::Gib,
     /// What the model does best.
     pub strength: ModelStrength,
     /// The model fits the card the core found. A card below the smallest
@@ -199,9 +199,9 @@ pub enum ModelHealth {
         /// The file.
         file: String,
         /// Bytes downloaded.
-        done_bytes: u64,
+        done_bytes: crate::Bytes,
         /// Size, when known.
-        total_bytes: Option<u64>,
+        total_bytes: Option<crate::Bytes>,
     },
     /// Loading the model.
     Starting,
@@ -229,7 +229,7 @@ mod tests {
             ModelHealth::Stopped,
             ModelHealth::Downloading {
                 file: "m.gguf".into(),
-                done_bytes: 1,
+                done_bytes: crate::Bytes::new(1),
                 total_bytes: None,
             },
             ModelHealth::Starting,
@@ -252,8 +252,8 @@ mod tests {
         assert_eq!(
             serde_json::to_value(ModelHealth::Downloading {
                 file: "m.gguf".into(),
-                done_bytes: 3,
-                total_bytes: Some(9),
+                done_bytes: crate::Bytes::new(3),
+                total_bytes: Some(crate::Bytes::new(9)),
             })
             .unwrap(),
             serde_json::json!({

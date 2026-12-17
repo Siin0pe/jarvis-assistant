@@ -5,8 +5,8 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, ModelProfileId,
-    NvidiaCard, OnboardingProgress, OnboardingStep,
+    CatalogueModel, CatalogueTier, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, Mib,
+    ModelProfileId, NvidiaCard, OnboardingProgress, OnboardingStep,
 };
 
 /// What the core knows of the machine when it judges a step.
@@ -97,12 +97,6 @@ fn smallest_tier(tiers: &[CatalogueTier]) -> Option<&CatalogueTier> {
     tiers.iter().min_by_key(|tier| tier.size_gib)
 }
 
-/// The card's video memory in whole GiB, rounded to the nearest: a driver
-/// reserves a little, so a card sold as 16 GiB reports 16,303 MiB.
-fn whole_gib(vram_mib: u32) -> u32 {
-    vram_mib.saturating_add(512) / 1024
-}
-
 /// The tier the catalogue proposes for a card of `vram_mib` of video memory:
 /// the largest whose card size the memory reaches, so the room the catalogue
 /// left for the desktop stays; of two tiers for one card size, the first of
@@ -111,10 +105,10 @@ fn whole_gib(vram_mib: u32) -> u32 {
 /// give it), so the journey goes on; [`below_smallest_tier`] says the card
 /// is too small.
 #[must_use]
-pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option<ModelProfileId> {
+pub fn propose_profile(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> Option<ModelProfileId> {
     let smallest = smallest_tier(tiers)?;
     let fits = vram_mib.and_then(|total| {
-        let gib = whole_gib(total);
+        let gib = total.whole_gib();
         // Reversed: `max_by_key` keeps the last of equal sizes, and the first
         // of the catalogue is the one proposed.
         tiers
@@ -129,23 +123,23 @@ pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option
 /// The card's video memory is below the smallest tier of the catalogue:
 /// the smallest model then runs partly on the processor.
 #[must_use]
-pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bool {
+pub fn below_smallest_tier(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> bool {
     match (vram_mib, smallest_tier(tiers)) {
-        (Some(total), Some(smallest)) => total < smallest.size_gib * 1024,
+        (Some(total), Some(smallest)) => total < smallest.size_gib.mib(),
         _ => false,
     }
 }
 
 /// The video memory llama-server's `--fit` leaves free on the card, in MiB
 /// (its default `--fit-target`, ADR-0088).
-pub const FIT_FREE_MIB: u32 = 1_024;
+pub const FIT_FREE_MIB: Mib = Mib::new(1_024);
 
 /// The largest GGUF file the user may bring for a card of `vram_mib` of
 /// video memory: the card's memory less what `--fit` leaves free, so the
 /// model's weights all sit on the card. `None` when the memory is unknown
 /// (no card, or a driver that did not give it): no size is then refused.
 #[must_use]
-pub fn brought_model_max_mib(vram_mib: Option<u32>) -> Option<u32> {
+pub fn brought_model_max_mib(vram_mib: Option<Mib>) -> Option<Mib> {
     vram_mib.map(|total| total.saturating_sub(FIT_FREE_MIB))
 }
 
@@ -167,7 +161,7 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
         .card
         .as_ref()
         .and_then(|card| card.vram_total_mib)
-        .is_some_and(|total| model.card_gib <= whole_gib(total))
+        .is_some_and(|total| model.card_gib <= total.whole_gib())
 }
 
 /// What the core found of the machine: the card, whether its

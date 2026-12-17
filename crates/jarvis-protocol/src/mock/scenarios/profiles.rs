@@ -20,8 +20,8 @@ const VRAM_TOTAL_MIB: u32 = 24_576;
 #[must_use]
 pub fn profile_switch() -> Vec<EventEnvelope> {
     let tick = |vram: Option<u32>| Event::TelemetryTick {
-        vram_used_mib: vram,
-        vram_total_mib: Some(VRAM_TOTAL_MIB),
+        vram_used_mib: vram.map(crate::Mib::new),
+        vram_total_mib: Some(crate::Mib::new(VRAM_TOTAL_MIB)),
         gpu_percent: Some(1.0),
         cpu_percent: None,
         tokens_per_second: None,

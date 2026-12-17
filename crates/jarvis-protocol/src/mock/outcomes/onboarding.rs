@@ -37,8 +37,8 @@ pub fn onboarding() -> CommandOutcome {
             machine: Some(MachineState {
                 card: Some(NvidiaCard {
                     name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-                    vram_total_mib: Some(16_303),
-                    vram_free_mib: Some(14_100),
+                    vram_total_mib: Some(crate::Mib::new(16_303)),
+                    vram_free_mib: Some(crate::Mib::new(14_100)),
                     driver_version: Some("580.65.06".to_owned()),
                 }),
                 processor: Some(Processor {
@@ -46,12 +46,12 @@ pub fn onboarding() -> CommandOutcome {
                     cores: Some(16),
                     threads: Some(32),
                 }),
-                memory_total_mib: Some(65_536),
+                memory_total_mib: Some(crate::Mib::new(65_536)),
                 driver_minimum: MINIMUM_DRIVER_MAJOR,
                 driver_too_old: false,
                 proposed_profile: Some(ModelProfileId::new("16gb")),
                 below_smallest_tier: false,
-                brought_model_max_mib: Some(15_279),
+                brought_model_max_mib: Some(crate::Mib::new(15_279)),
             }),
             models: vec![
                 demo_model(
@@ -118,9 +118,9 @@ fn demo_model(
     CatalogueModel {
         profile: ModelProfileId::new(profile),
         name: name.to_owned(),
-        download_bytes,
-        vram_mib,
-        card_gib,
+        download_bytes: crate::Bytes::new(download_bytes),
+        vram_mib: crate::Mib::new(vram_mib),
+        card_gib: crate::Gib::new(card_gib),
         strength,
         fits,
     }

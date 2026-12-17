@@ -47,12 +47,12 @@ pub fn install(phase: InstallPhase, status: &[(ModelItemStatus, u64)]) -> ModelI
             part,
             lang,
             status: status.clone(),
-            done_bytes: if *status == ModelItemStatus::Ready {
+            done_bytes: crate::Bytes::new(if *status == ModelItemStatus::Ready {
                 size
             } else {
                 (*done).min(size)
-            },
-            total_bytes: size,
+            }),
+            total_bytes: crate::Bytes::new(size),
         })
         .collect();
     ModelInstall::new(phase, items)

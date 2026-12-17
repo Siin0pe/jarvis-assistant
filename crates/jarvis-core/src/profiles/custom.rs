@@ -16,8 +16,6 @@ const GGUF_VERSIONS: [u32; 2] = [2, 3];
 const HEADER_LEN: usize = 8;
 
 /// The bytes of a MiB.
-const MIB: u64 = 1_024 * 1_024;
-
 /// The profile of the GGUF file at `path`, once it is checked: an absolute
 /// path to a readable file, resolved through links and `..` to its canonical
 /// form (the profile keeps that path, never the one typed), whose header is
@@ -35,7 +33,7 @@ const MIB: u64 = 1_024 * 1_024;
 pub(crate) fn checked(
     files: &dyn ModelFiles,
     path: &str,
-    max_mib: Option<u32>,
+    max_mib: Option<jarvis_protocol::Mib>,
 ) -> Result<ModelProfile, CommandError> {
     if !Path::new(path).is_absolute() {
         return Err(refused("the model path must be absolute"));
@@ -69,7 +67,7 @@ pub(crate) fn checked(
     }
     if let Some(max_mib) = max_mib {
         // Rounded up: a file a few bytes past the limit is past it.
-        let size_mib = u32::try_from(head.size.div_ceil(MIB)).unwrap_or(u32::MAX);
+        let size_mib = head.size.mib_rounded_up();
         if size_mib > max_mib {
             return Err(CommandError::ModelTooLarge {
                 path: path.to_owned(),

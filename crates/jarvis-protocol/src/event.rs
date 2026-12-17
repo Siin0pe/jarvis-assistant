@@ -218,9 +218,9 @@ pub enum Event {
     #[serde(rename = "telemetry.tick")]
     TelemetryTick {
         /// VRAM used, in MiB.
-        vram_used_mib: Option<u32>,
+        vram_used_mib: Option<crate::Mib>,
         /// VRAM available, in MiB.
-        vram_total_mib: Option<u32>,
+        vram_total_mib: Option<crate::Mib>,
         /// GPU load, 0 to 100.
         gpu_percent: Option<f32>,
         /// CPU load of the whole machine since the previous tick, 0 to 100.

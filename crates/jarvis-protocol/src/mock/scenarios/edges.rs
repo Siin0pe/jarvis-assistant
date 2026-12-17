@@ -20,8 +20,8 @@ const CONTEXT_MAX: u32 = 32_768;
 /// A tick of `telemetry.tick`: graphics memory in MiB, speed, context used.
 fn tick(vram_used_mib: Option<u32>, tokens_per_second: Option<f32>, context: u32) -> Event {
     Event::TelemetryTick {
-        vram_used_mib,
-        vram_total_mib: Some(24_576),
+        vram_used_mib: vram_used_mib.map(crate::Mib::new),
+        vram_total_mib: Some(crate::Mib::new(24_576)),
         gpu_percent: None,
         cpu_percent: None,
         tokens_per_second,
@@ -167,8 +167,8 @@ pub fn web_search() -> Vec<EventEnvelope> {
 /// the context.
 fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u64, context: u32) -> Event {
     Event::TelemetryTick {
-        vram_used_mib: Some(if gpu > 10.0 { 17_400 } else { 14_541 }),
-        vram_total_mib: Some(24_576),
+        vram_used_mib: Some(crate::Mib::new(if gpu > 10.0 { 17_400 } else { 14_541 })),
+        vram_total_mib: Some(crate::Mib::new(24_576)),
         gpu_percent: Some(gpu),
         cpu_percent: Some(cpu),
         tokens_per_second: Some(speed),

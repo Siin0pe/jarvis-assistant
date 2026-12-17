@@ -43,7 +43,7 @@ impl ModelFiles for Disk {
         Ok(ModelFileHead {
             canonical: file.to_string_lossy().into_owned(),
             bytes,
-            size,
+            size: jarvis_protocol::Bytes::new(size),
         })
     }
 }
@@ -326,7 +326,8 @@ async fn one_part_of_a_split_model_is_refused_and_a_whole_one_is_not() {
 #[tokio::test]
 async fn a_file_larger_than_the_card_holds_is_refused_with_both_sizes() {
     let s = manager();
-    s.manager.limit_brought_model(Some(1));
+    s.manager
+        .limit_brought_model(Some(jarvis_protocol::Mib::new(1)));
     let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
     bytes.resize(1_024 * 1_024 + 1, 0);
     let path = file(s.dir.path(), "gros.gguf", &bytes);
@@ -337,8 +338,8 @@ async fn a_file_larger_than_the_card_holds_is_refused_with_both_sizes() {
         error,
         CommandError::ModelTooLarge {
             path: text(&path),
-            size_mib: 2,
-            max_mib: 1,
+            size_mib: jarvis_protocol::Mib::new(2),
+            max_mib: jarvis_protocol::Mib::new(1),
         }
     );
     assert_eq!(s.store.custom_model(), None);

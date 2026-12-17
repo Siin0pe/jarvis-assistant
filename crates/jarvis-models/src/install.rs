@@ -192,8 +192,8 @@ impl Installer {
             }
             let report = |on_disk: u64| {
                 progress(InstallProgress {
-                    on_disk: before + on_disk,
-                    received: received.load(Ordering::Relaxed),
+                    on_disk: jarvis_protocol::Bytes::new(before + on_disk),
+                    received: jarvis_protocol::Bytes::new(received.load(Ordering::Relaxed)),
                 });
             };
             let watch = Watch {

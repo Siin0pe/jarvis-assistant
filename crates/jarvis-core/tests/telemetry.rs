@@ -223,8 +223,8 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
     assert_eq!(
         ticks(&seen),
         [&Event::TelemetryTick {
-            vram_used_mib: Some(5_120),
-            vram_total_mib: Some(8_188),
+            vram_used_mib: Some(jarvis_protocol::Mib::new(5_120)),
+            vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             gpu_percent: Some(37.5),
             cpu_percent: None,
             tokens_per_second: Some(18.5),

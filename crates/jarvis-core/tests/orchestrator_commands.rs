@@ -78,8 +78,8 @@ async fn turn_submit_is_refused_for_every_model_that_cannot_answer() {
         ModelHealth::Starting,
         ModelHealth::Downloading {
             file: "model.gguf".into(),
-            done_bytes: 1,
-            total_bytes: Some(2),
+            done_bytes: jarvis_protocol::Bytes::new(1),
+            total_bytes: Some(jarvis_protocol::Bytes::new(2)),
         },
         ModelHealth::Down {
             reason: "crashed".into(),

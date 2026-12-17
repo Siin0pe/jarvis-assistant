@@ -27,8 +27,8 @@ pub fn idle_events() -> Vec<EventEnvelope> {
         .after(
             1_000,
             Event::TelemetryTick {
-                vram_used_mib: Some(15_200),
-                vram_total_mib: Some(24_576),
+                vram_used_mib: Some(crate::Mib::new(15_200)),
+                vram_total_mib: Some(crate::Mib::new(24_576)),
                 gpu_percent: Some(1.5),
                 cpu_percent: Some(2.0),
                 tokens_per_second: Some(32.0),

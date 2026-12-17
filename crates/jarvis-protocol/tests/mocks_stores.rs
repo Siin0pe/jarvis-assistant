@@ -115,7 +115,7 @@ async fn the_model_store_reports_the_bytes_of_a_model_it_installs() {
         model_id: "silero-vad-v6".into(),
         part: ModelPart::Listening,
         lang: None,
-        size: 42,
+        size: jarvis_protocol::Bytes::new(42),
         installed: false,
     };
     let store = MockModelStore::needing(vec![model]);
@@ -132,8 +132,8 @@ async fn the_model_store_reports_the_bytes_of_a_model_it_installs() {
     assert_eq!(
         *seen.lock(),
         vec![InstallProgress {
-            on_disk: 42,
-            received: 42,
+            on_disk: jarvis_protocol::Bytes::new(42),
+            received: jarvis_protocol::Bytes::new(42),
         }]
     );
 }

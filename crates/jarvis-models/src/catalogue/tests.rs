@@ -107,7 +107,7 @@ fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
     // list of its own.
     let sizes: Vec<_> = tiers(&Manifest::bundled().unwrap())
         .into_iter()
-        .map(|tier| (tier.profile.as_str().to_owned(), tier.size_gib))
+        .map(|tier| (tier.profile.as_str().to_owned(), tier.size_gib.get()))
         .collect();
     assert_eq!(
         sizes,
@@ -153,9 +153,9 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
             (
                 model.profile.as_str().to_owned(),
                 model.name.clone(),
-                model.download_bytes,
-                model.vram_mib,
-                model.card_gib,
+                model.download_bytes.get(),
+                model.vram_mib.get(),
+                model.card_gib.get(),
                 model.strength,
             )
         })
@@ -216,7 +216,7 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
     // The GiB the research note gives, in tenths, is what the MiB holds.
     for (model, tenths) in models.iter().zip([42, 67, 98, 150, 145, 212]) {
         assert_eq!(
-            (u64::from(model.vram_mib) * 10 + 512) / 1024,
+            (u64::from(model.vram_mib.get()) * 10 + 512) / 1024,
             tenths,
             "{}",
             model.profile

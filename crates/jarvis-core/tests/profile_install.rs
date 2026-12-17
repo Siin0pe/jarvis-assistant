@@ -50,7 +50,7 @@ fn language(id: &str, installed: bool) -> NeededModel {
         model_id: id.to_owned(),
         part: ModelPart::Language,
         lang: None,
-        size: 1_000,
+        size: jarvis_protocol::Bytes::new(1_000),
         installed,
     }
 }

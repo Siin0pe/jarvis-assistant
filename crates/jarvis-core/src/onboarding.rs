@@ -115,12 +115,14 @@ impl Onboarding {
         let processor = machine.processor.as_ref();
         tracing::info!(
             card = card.and_then(|card| card.name.as_deref()),
-            vram_total_mib = card.and_then(|card| card.vram_total_mib),
+            vram_total_mib = card
+                .and_then(|card| card.vram_total_mib)
+                .map(jarvis_protocol::Mib::get),
             driver = card.and_then(|card| card.driver_version.as_deref()),
             processor = processor.and_then(|processor| processor.name.as_deref()),
             cores = processor.and_then(|processor| processor.cores),
             threads = processor.and_then(|processor| processor.threads),
-            memory_total_mib = machine.memory_total_mib,
+            memory_total_mib = machine.memory_total_mib.map(jarvis_protocol::Mib::get),
             proposed_profile = machine
                 .proposed_profile
                 .as_ref()
