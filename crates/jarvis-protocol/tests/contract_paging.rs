@@ -22,7 +22,7 @@ fn history_pages_with_a_cursor() {
         Command::HistoryList {
             query: None,
             after: Some(HistoryCursor {
-                updated_at_ms: 2_000,
+                updated_at_ms: jarvis_protocol::Timestamp::new(2_000),
                 session_id: SessionId::new("s1"),
             }),
             limit: PageSize::new(20).unwrap(),
@@ -56,7 +56,7 @@ fn memory_pages_with_a_cursor_and_a_total() {
         serde_json::from_value::<Command>(next).unwrap(),
         Command::MemoryList {
             after: Some(MemoryCursor {
-                created_at_ms: 2_000,
+                created_at_ms: jarvis_protocol::Timestamp::new(2_000),
                 id: MemoryId::new("m1"),
             }),
             limit: PageSize::new(5).unwrap(),
@@ -73,7 +73,7 @@ fn memory_pages_with_a_cursor_and_a_total() {
         kind: MemoryKind::Request,
         content: "mets la musique".into(),
         source_session: Some(SessionId::new("s1")),
-        created_at_ms: 1_000,
+        created_at_ms: jarvis_protocol::Timestamp::new(1_000),
     };
     let answer = CommandOutcome::Memory {
         next: Some(MemoryCursor::after(&item)),

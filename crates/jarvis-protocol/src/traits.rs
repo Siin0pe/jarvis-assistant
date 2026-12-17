@@ -4,6 +4,7 @@
 //! Implementations: `AgentLoop`, the voice chain,
 //! `LlamaServerManager`. Mocks live in [`crate::mock`].
 
+use crate::units::Timestamp;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,7 +50,7 @@ pub struct TurnContext {
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
     /// the model turns "demain à 9 h" into a date with them.
-    pub now_ms: u64,
+    pub now_ms: Timestamp,
     /// The system's IANA time zone, for example `Europe/Paris`.
     pub time_zone: String,
     /// The system Jarvis runs on, as Rust names it (`windows`, `linux`,

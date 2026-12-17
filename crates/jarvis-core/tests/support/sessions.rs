@@ -33,7 +33,7 @@ pub(crate) async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
     s.voice.emit(VoiceEvent::Final {
         text: text.into(),
         lang: Lang::Fr,
-        speech_end_ms: NOW_MS - 1_000,
+        speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS - 1_000),
     });
     let started = until(&mut s.events, |e| {
         matches!(e.event, Event::TurnStarted { .. })

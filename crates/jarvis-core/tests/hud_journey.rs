@@ -67,7 +67,7 @@ fn reproducible(events: &[EventEnvelope], turn_id: &TurnId) -> String {
         .zip(1..)
         .map(|(envelope, seq)| EventEnvelope {
             seq,
-            ts_ms: seq * FIXTURE_STEP_MS,
+            ts_ms: jarvis_protocol::Millis::new(seq * FIXTURE_STEP_MS),
             turn_id: envelope.turn_id.clone(),
             event: match &envelope.event {
                 Event::TurnEnded { status, error, .. } => Event::TurnEnded {

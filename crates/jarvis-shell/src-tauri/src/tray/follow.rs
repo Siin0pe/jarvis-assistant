@@ -174,7 +174,7 @@ mod tests {
     fn envelope(seq: u64, event: Event) -> EventEnvelope {
         EventEnvelope {
             seq,
-            ts_ms: 0,
+            ts_ms: jarvis_protocol::Millis::new(0),
             turn_id: None,
             event,
         }

@@ -78,7 +78,7 @@ fn event(seq: u64, turn_id: Option<&TurnId>, event: Event) -> PipeFrame {
     PipeFrame::Event {
         envelope: EventEnvelope {
             seq,
-            ts_ms: seq * 10,
+            ts_ms: jarvis_protocol::Millis::new(seq * 10),
             turn_id: turn_id.cloned(),
             event,
         },

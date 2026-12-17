@@ -444,7 +444,13 @@ impl Hearing {
     /// A text heard at rest: a call sends `voice.wake`, then its request
     /// when it says one (« Jarvis, quelle heure est-il ? »); a
     /// mention or a doubt opens nothing.
-    fn addressed(&mut self, text: &str, lang: Lang, speech_end_ms: u64, out: &mut Vec<VoiceEvent>) {
+    fn addressed(
+        &mut self,
+        text: &str,
+        lang: Lang,
+        speech_end_ms: jarvis_protocol::Timestamp,
+        out: &mut Vec<VoiceEvent>,
+    ) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
                 if self.may_cut() {

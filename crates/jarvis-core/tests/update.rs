@@ -59,7 +59,7 @@ async fn the_check_runs_at_start_then_every_six_hours() {
     assert_eq!(
         rig.states().last(),
         Some(&UpdateState::UpToDate {
-            checked_at_ms: Some(1_000)
+            checked_at_ms: Some(jarvis_protocol::Timestamp::new(1_000))
         })
     );
     tokio::time::advance(CHECK_EVERY.saturating_sub(Duration::from_secs(1))).await;

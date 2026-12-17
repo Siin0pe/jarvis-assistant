@@ -73,14 +73,14 @@ fn the_memory_store_keeps_one_item_per_content() {
         kind: MemoryKind::Request,
         content: "mets la musique".into(),
         source_session: None,
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     };
     store.remember(&[item("m1", 10)]).unwrap();
     store.remember(&[item("m2", 20)]).unwrap();
     assert_eq!(store.items().len(), 1);
     assert_eq!(
         store.items()[0].created_at_ms,
-        20,
+        jarvis_protocol::Timestamp::new(20),
         "the kept item takes the new date"
     );
 }
@@ -93,7 +93,7 @@ fn the_memory_store_lists_newest_first_and_pages() {
         kind: MemoryKind::Request,
         content: id.into(),
         source_session: None,
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     };
     store
         .remember(&[item("a", 1), item("b", 2), item("c", 2)])

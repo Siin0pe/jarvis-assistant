@@ -146,7 +146,7 @@ fn answer() -> Vec<ChatEvent> {
 /// [`TRANSCRIPT_MS`] later: returns the turn it starts.
 async fn ask_aloud(s: &mut Setup) -> TurnId {
     wake(&s.orchestrator, &mut s.events).await;
-    let speech_end_ms = s.clock.now_ms();
+    let speech_end_ms = s.clock.now();
     s.clock.advance(TRANSCRIPT_MS);
     s.voice.emit(VoiceEvent::Final {
         text: "quel temps fait-il".into(),

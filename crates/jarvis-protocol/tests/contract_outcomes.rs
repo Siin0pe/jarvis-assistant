@@ -14,11 +14,11 @@ fn the_paged_and_profile_answers_keep_the_huds_shape() {
             id: SessionId::new("s1"),
             preview: "ouvre Word".into(),
             turn_count: 2,
-            created_at_ms: 10,
-            updated_at_ms: 20,
+            created_at_ms: jarvis_protocol::Timestamp::new(10),
+            updated_at_ms: jarvis_protocol::Timestamp::new(20),
         }],
         next: Some(HistoryCursor {
-            updated_at_ms: 20,
+            updated_at_ms: jarvis_protocol::Timestamp::new(20),
             session_id: SessionId::new("s1"),
         }),
     };

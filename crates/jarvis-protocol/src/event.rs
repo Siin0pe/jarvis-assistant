@@ -1,5 +1,6 @@
 //! Events published by the core (spec §6.7).
 
+use crate::units::Millis;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -68,7 +69,7 @@ pub struct EventEnvelope {
     /// Increasing number, per core run: a gap means a lost event.
     pub seq: u64,
     /// Monotonic time since the core started, in milliseconds.
-    pub ts_ms: u64,
+    pub ts_ms: Millis,
     /// The turn it belongs to, if any.
     pub turn_id: Option<TurnId>,
     /// The event.

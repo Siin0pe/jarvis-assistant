@@ -33,7 +33,7 @@ pub enum Feed {
         seq: u64,
         /// The bus's clock when the snapshot was taken, as an event's
         /// `tsMs`.
-        ts_ms: u64,
+        ts_ms: crate::Millis,
         /// The core's state (`status`), boxed: the events' messages, the
         /// most frequent, stay small.
         status: Box<CoreStatus>,
@@ -58,7 +58,7 @@ mod tests {
         let feed = Feed::Events {
             events: vec![EventEnvelope {
                 seq: 3,
-                ts_ms: 40,
+                ts_ms: crate::Millis::new(40),
                 turn_id: None,
                 event: Event::VoiceOutput { enabled: true },
             }],

@@ -18,7 +18,7 @@ fn item(id: &str, content: &str, at: u64) -> MemoryItem {
         kind: MemoryKind::Request,
         content: content.into(),
         source_session: Some(SessionId::new("s1")),
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
 }
 

@@ -24,7 +24,7 @@ pub fn snapshot_mid_turn() -> Feed {
     Feed::Snapshot {
         missed: 1_500,
         seq: 2_600,
-        ts_ms: 95_000,
+        ts_ms: crate::Millis::new(95_000),
         status: Box::new(CoreStatus {
             listen: ListenState::Active,
             session_id: Some(session_id.clone()),
@@ -51,8 +51,8 @@ pub fn snapshot_mid_turn() -> Feed {
                         first_word_ms: Some(910),
                         total_ms: 1_300,
                     }),
-                    started_at_ms: 1_796_636_000_000,
-                    ended_at_ms: Some(1_796_636_001_300),
+                    started_at_ms: crate::Timestamp::new(1_796_636_000_000),
+                    ended_at_ms: Some(crate::Timestamp::new(1_796_636_001_300)),
                 },
                 Turn {
                     id: running,
@@ -66,13 +66,13 @@ pub fn snapshot_mid_turn() -> Feed {
                     tool_calls: Vec::new(),
                     tool_results: Vec::new(),
                     latency: None,
-                    started_at_ms: 1_796_636_060_000,
+                    started_at_ms: crate::Timestamp::new(1_796_636_060_000),
                     ended_at_ms: None,
                 },
             ],
             profile,
-            created_at_ms: 1_796_636_000_000,
-            updated_at_ms: 1_796_636_060_000,
+            created_at_ms: crate::Timestamp::new(1_796_636_000_000),
+            updated_at_ms: crate::Timestamp::new(1_796_636_060_000),
         }),
     }
 }

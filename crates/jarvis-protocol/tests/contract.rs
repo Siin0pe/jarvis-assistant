@@ -323,7 +323,7 @@ fn voice_events_use_spec_names() {
             VoiceEvent::Final {
                 text: "bonjour".into(),
                 lang: Lang::Fr,
-                speech_end_ms: 1_796_302_800_000,
+                speech_end_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
             },
             "voice.final",
         ),
@@ -359,7 +359,7 @@ fn voice_events_use_spec_names() {
 fn envelope_matches_the_hud_shape() {
     let envelope = EventEnvelope {
         seq: 3,
-        ts_ms: 1200,
+        ts_ms: jarvis_protocol::Millis::new(1200),
         turn_id: Some(TurnId::new("t1")),
         event: Event::PermissionDecision {
             plan_id: PlanId::new("p1"),

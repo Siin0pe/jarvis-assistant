@@ -155,8 +155,8 @@ impl Turns for FakeTurns {
 pub(crate) struct FixedClock;
 
 impl Clock for FixedClock {
-    fn now_ms(&self) -> u64 {
-        1_000
+    fn now(&self) -> jarvis_protocol::Timestamp {
+        jarvis_protocol::Timestamp::new(1_000)
     }
 }
 

@@ -2,6 +2,7 @@
 import type { ChangeStatus } from "./ChangeStatus";
 import type { DiffLine } from "./DiffLine";
 import type { PopupAction } from "./PopupAction";
+import type { Timestamp } from "./Timestamp";
 
 /**
  * `FileChange`: a change Jarvis made to a file.
@@ -18,7 +19,7 @@ folder: string,
 /**
  * When the change was written, in milliseconds since the epoch.
  */
-changedAtMs: number, 
+changedAtMs: Timestamp, 
 /**
  * Where the change stands.
  */

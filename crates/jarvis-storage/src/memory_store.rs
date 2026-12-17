@@ -96,7 +96,7 @@ mod tests {
             kind: MemoryKind::Request,
             content: "mets du jazz".into(),
             source_session: Some(SessionId::new("never recorded")),
-            created_at_ms: 1_000,
+            created_at_ms: jarvis_protocol::Timestamp::new(1_000),
         };
         store.remember(std::slice::from_ref(&item)).unwrap();
         let kept = MemoryItem {

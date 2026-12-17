@@ -89,7 +89,10 @@ async fn a_preference_is_kept_with_its_kind_and_told_in_a_notice() {
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].kind, MemoryKind::Preference);
     assert_eq!(kept[0].content, PREFERENCE);
-    assert_eq!(kept[0].created_at_ms, NOW_MS);
+    assert_eq!(
+        kept[0].created_at_ms,
+        jarvis_protocol::Timestamp::new(NOW_MS)
+    );
     assert_eq!(
         results(&s.model).last().unwrap(),
         "The preference was remembered."

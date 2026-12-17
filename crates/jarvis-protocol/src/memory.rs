@@ -2,6 +2,7 @@
 //! conversation to the next, how `memory.list` pages them, and the
 //! [`MemoryStore`] port that keeps them.
 
+use crate::units::Timestamp;
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -48,7 +49,7 @@ pub struct MemoryItem {
     pub source_session: Option<SessionId>,
     /// When it was last remembered, in milliseconds since the Unix epoch
     /// (« Retenu le … »).
-    pub created_at_ms: u64,
+    pub created_at_ms: Timestamp,
 }
 
 /// Where the next page of `memory.list` starts: the last item of the
@@ -62,7 +63,7 @@ pub struct MemoryItem {
 #[ts(export)]
 pub struct MemoryCursor {
     /// That item's [`MemoryItem::created_at_ms`].
-    pub created_at_ms: u64,
+    pub created_at_ms: Timestamp,
     /// That item.
     pub id: MemoryId,
 }
@@ -158,12 +159,12 @@ mod tests {
             kind: MemoryKind::Request,
             content: "mets la musique".into(),
             source_session: None,
-            created_at_ms: 7,
+            created_at_ms: crate::Timestamp::new(7),
         };
         assert_eq!(
             MemoryCursor::after(&item),
             MemoryCursor {
-                created_at_ms: 7,
+                created_at_ms: crate::Timestamp::new(7),
                 id: MemoryId::new("m1"),
             }
         );

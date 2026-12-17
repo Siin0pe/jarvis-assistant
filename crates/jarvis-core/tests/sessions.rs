@@ -328,7 +328,7 @@ async fn the_end_of_a_turn_dates_the_session() {
     let turn_id = orchestrator.submit(ask("a")).await;
     assert_eq!(
         orchestrator.session().updated_at_ms,
-        NOW_MS,
+        jarvis_protocol::Timestamp::new(NOW_MS),
         "dated at the turn's start"
     );
 
@@ -338,10 +338,13 @@ async fn the_end_of_a_turn_dates_the_session() {
     until_ended(&mut events, &turn_id).await;
 
     let session = orchestrator.session();
-    assert_eq!(session.created_at_ms, NOW_MS);
+    assert_eq!(
+        session.created_at_ms,
+        jarvis_protocol::Timestamp::new(NOW_MS)
+    );
     assert_eq!(
         session.updated_at_ms,
-        NOW_MS + 30_000,
+        jarvis_protocol::Timestamp::new(NOW_MS + 30_000),
         "the end of the turn dates the session again"
     );
 }

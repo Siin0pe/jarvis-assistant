@@ -1,6 +1,7 @@
 //! The conversation history (EF-15): how past sessions are listed, and what
 //! the [`SessionStore`](crate::SessionStore) port reads and writes.
 
+use crate::units::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -25,7 +26,7 @@ pub const HISTORY_PREVIEW_CHARS: usize = 120;
 #[ts(export)]
 pub struct HistoryCursor {
     /// Last activity of that session, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
+    pub updated_at_ms: Timestamp,
     /// That session.
     pub session_id: SessionId,
 }
@@ -54,9 +55,9 @@ pub struct SessionSummary {
     /// Number of turns.
     pub turn_count: u32,
     /// Creation, in milliseconds since the Unix epoch.
-    pub created_at_ms: u64,
+    pub created_at_ms: Timestamp,
     /// Last activity, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
+    pub updated_at_ms: Timestamp,
 }
 
 /// How many items one page holds, sessions of `history.list` or memory
@@ -151,9 +152,9 @@ pub struct SessionHead {
     /// Model profile in use.
     pub profile: ModelProfileId,
     /// Creation, in milliseconds since the Unix epoch.
-    pub created_at_ms: u64,
+    pub created_at_ms: Timestamp,
     /// Last activity, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
+    pub updated_at_ms: Timestamp,
 }
 
 #[cfg(test)]
@@ -183,13 +184,13 @@ mod tests {
             id: SessionId::new("s1"),
             preview: "une demande".into(),
             turn_count: 2,
-            created_at_ms: 10,
-            updated_at_ms: 20,
+            created_at_ms: crate::Timestamp::new(10),
+            updated_at_ms: crate::Timestamp::new(20),
         };
         assert_eq!(
             HistoryCursor::after(&session),
             HistoryCursor {
-                updated_at_ms: 20,
+                updated_at_ms: crate::Timestamp::new(20),
                 session_id: SessionId::new("s1"),
             }
         );

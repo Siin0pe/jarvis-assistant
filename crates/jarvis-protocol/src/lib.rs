@@ -59,6 +59,7 @@ pub mod theme;
 pub mod tool;
 pub mod traits;
 pub mod turn;
+pub mod units;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -147,6 +148,7 @@ pub use traits::{
     SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
+pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,

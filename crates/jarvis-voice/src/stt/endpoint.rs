@@ -484,10 +484,10 @@ impl<E: SttEngine> Endpointer<E> {
 }
 
 /// The instant of the sample at `position`, on the clock of `block`.
-fn ms_at(position: u64, block: &Block<'_>) -> u64 {
+fn ms_at(position: u64, block: &Block<'_>) -> jarvis_protocol::Timestamp {
     // Samples are 1/16 ms: count back from the block's last sample.
     let before_ms = block.end.saturating_sub(position) * 1_000 / u64::from(SAMPLE_RATE);
-    block.read_at_ms.saturating_sub(before_ms)
+    jarvis_protocol::Timestamp::new(block.read_at_ms.saturating_sub(before_ms))
 }
 
 #[cfg(test)]

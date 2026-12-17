@@ -40,7 +40,7 @@ fn context() -> TurnContext {
         turn: turn(),
         profile: profile(),
         extra_context: vec![],
-        now_ms: 1_796_302_800_000,
+        now_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
         time_zone: "Europe/Paris".into(),
         os: "windows".into(),
         thinking: false,
@@ -61,7 +61,7 @@ fn turn() -> Turn {
         tool_calls: vec![],
         tool_results: vec![],
         latency: None,
-        started_at_ms: 0,
+        started_at_ms: jarvis_protocol::Timestamp::new(0),
         ended_at_ms: None,
     }
 }
@@ -289,8 +289,8 @@ fn head(id: &str, updated_at_ms: u64) -> SessionHead {
     SessionHead {
         id: SessionId::new(id),
         profile: ModelProfileId::new("standard"),
-        created_at_ms: 0,
-        updated_at_ms,
+        created_at_ms: jarvis_protocol::Timestamp::new(0),
+        updated_at_ms: jarvis_protocol::Timestamp::new(updated_at_ms),
     }
 }
 

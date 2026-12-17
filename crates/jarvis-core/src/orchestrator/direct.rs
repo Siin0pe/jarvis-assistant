@@ -46,7 +46,12 @@ enum Handled {
 impl Orchestrator {
     /// A request said in `lang`, its speech ended at `speech_end_ms`: a
     /// direct command runs at once, anything else goes to the model.
-    pub(super) async fn on_said(&self, text: String, lang: Lang, speech_end_ms: u64) {
+    pub(super) async fn on_said(
+        &self,
+        text: String,
+        lang: Lang,
+        speech_end_ms: jarvis_protocol::Timestamp,
+    ) {
         let handled = match DirectCommand::recognize(&text) {
             None => Handled::ByTheModel(None),
             Some(command) => {
@@ -74,7 +79,12 @@ impl Orchestrator {
 
     /// Runs `command`, said in `lang` with its speech ended at
     /// `speech_end_ms`, or says that the model handles it.
-    async fn run(&self, command: DirectCommand, lang: Lang, speech_end_ms: u64) -> Handled {
+    async fn run(
+        &self,
+        command: DirectCommand,
+        lang: Lang,
+        speech_end_ms: jarvis_protocol::Timestamp,
+    ) -> Handled {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.

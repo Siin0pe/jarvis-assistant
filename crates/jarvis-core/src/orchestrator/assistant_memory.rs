@@ -25,8 +25,8 @@ impl Orchestrator {
 impl MemoryControl for Orchestrator {
     async fn remember(self: Arc<Self>, text: String) -> Result<String, String> {
         // Read under the lock, then let it go: the write waits.
-        let now_ms = self.shared.lock().now_ms();
-        match self.memory.remember_preference(text.clone(), now_ms).await {
+        let now = self.shared.lock().now();
+        match self.memory.remember_preference(text.clone(), now).await {
             Ok(true) => {
                 let lang = self.settings().language;
                 self.bus

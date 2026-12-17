@@ -93,9 +93,18 @@ async fn the_time_and_the_system_come_from_the_application() {
     until_ended(&mut s.events, &turn_id).await;
 
     let session = s.orchestrator.session();
-    assert_eq!(session.created_at_ms, NOW_MS);
-    assert_eq!(session.turns[0].started_at_ms, NOW_MS);
-    assert_eq!(session.turns[0].ended_at_ms, Some(NOW_MS));
+    assert_eq!(
+        session.created_at_ms,
+        jarvis_protocol::Timestamp::new(NOW_MS)
+    );
+    assert_eq!(
+        session.turns[0].started_at_ms,
+        jarvis_protocol::Timestamp::new(NOW_MS)
+    );
+    assert_eq!(
+        session.turns[0].ended_at_ms,
+        Some(jarvis_protocol::Timestamp::new(NOW_MS))
+    );
     let system = text_of(&s.model.requests()[0].messages[0]);
     assert!(system.contains("2026-12-04 09:30 (UTC+01:00)"), "{system}");
     assert!(system.contains("(freebsd)"), "{system}");

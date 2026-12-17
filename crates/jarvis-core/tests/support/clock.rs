@@ -13,8 +13,8 @@ pub(crate) const NOW_MS: u64 = 1_796_373_000_000;
 pub(crate) struct FixedClock;
 
 impl Clock for FixedClock {
-    fn now_ms(&self) -> u64 {
-        NOW_MS
+    fn now(&self) -> jarvis_protocol::Timestamp {
+        jarvis_protocol::Timestamp::new(NOW_MS)
     }
 }
 
@@ -34,7 +34,7 @@ impl ManualClock {
 }
 
 impl Clock for ManualClock {
-    fn now_ms(&self) -> u64 {
-        self.0.load(Ordering::SeqCst)
+    fn now(&self) -> jarvis_protocol::Timestamp {
+        jarvis_protocol::Timestamp::new(self.0.load(Ordering::SeqCst))
     }
 }

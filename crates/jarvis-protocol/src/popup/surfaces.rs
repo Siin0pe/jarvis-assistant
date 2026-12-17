@@ -1,6 +1,7 @@
 //! The data of each popup surface: the shapes the HUD's popups
 //! already read, in text and numbers.
 
+use crate::units::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -193,7 +194,7 @@ pub struct FileChangePopup {
     /// The folder that holds it, as the user knows it.
     pub folder: String,
     /// When the change was written, in milliseconds since the epoch.
-    pub changed_at_ms: u64,
+    pub changed_at_ms: Timestamp,
     /// Where the change stands.
     pub status: ChangeStatus,
     /// The lines of the diff.

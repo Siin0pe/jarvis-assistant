@@ -125,8 +125,8 @@ async fn next_health(events: &mut broadcast::Receiver<EventEnvelope>) -> ModelHe
 struct ZeroClock;
 
 impl Clock for ZeroClock {
-    fn now_ms(&self) -> u64 {
-        0
+    fn now(&self) -> jarvis_protocol::Timestamp {
+        jarvis_protocol::Timestamp::new(0)
     }
 }
 

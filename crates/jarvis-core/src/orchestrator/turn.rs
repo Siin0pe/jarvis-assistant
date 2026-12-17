@@ -273,7 +273,7 @@ impl Relay {
             .record_result(&log.turn_id, result.clone());
         log.publish(Event::ToolResult {
             result,
-            duration_ms: duration.map(clock::millis),
+            duration_ms: duration.map(|duration| jarvis_protocol::Millis::of(duration).get()),
         });
     }
 
@@ -495,6 +495,6 @@ impl TurnLog {
 
     /// Milliseconds since the turn started. Saturates after 49 days.
     fn elapsed_ms(&self) -> u32 {
-        clock::latency_ms(clock::millis(self.started.elapsed()))
+        clock::latency_ms(jarvis_protocol::Millis::of(self.started.elapsed()).get())
     }
 }

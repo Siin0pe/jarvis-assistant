@@ -255,7 +255,7 @@ async fn speech_state_and_first_word_come_from_the_voice() {
     s.voice.emit(VoiceEvent::Final {
         text: "salut".into(),
         lang: Lang::Fr,
-        speech_end_ms: NOW_MS - 1_000,
+        speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS - 1_000),
     });
     let started = next(&mut s.events).await;
     let turn_id = started.turn_id.unwrap();

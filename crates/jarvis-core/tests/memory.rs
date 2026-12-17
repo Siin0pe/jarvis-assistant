@@ -29,7 +29,7 @@ fn item(id: &str, content: &str, at: u64) -> MemoryItem {
         kind: MemoryKind::Request,
         content: content.into(),
         source_session: None,
-        created_at_ms: at,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
 }
 
@@ -79,7 +79,7 @@ async fn a_closed_conversation_leaves_its_requests_in_memory() {
     assert!(
         kept.iter()
             .all(|item| item.source_session == Some(session.clone())
-                && item.created_at_ms == NOW_MS
+                && item.created_at_ms == jarvis_protocol::Timestamp::new(NOW_MS)
                 && item.kind == MemoryKind::Request)
     );
     // The history was written before: each item's session is there.

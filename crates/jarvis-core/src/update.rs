@@ -282,7 +282,7 @@ impl Shared {
         inner.phase = Phase::Idle;
         let state = match result {
             Ok(Fetched::UpToDate) => UpdateState::UpToDate {
-                checked_at_ms: Some(self.ports.clock.now_ms()),
+                checked_at_ms: Some(self.ports.clock.now()),
             },
             Ok(Fetched::Stopped) => UpdateState::UpToDate {
                 checked_at_ms: None,

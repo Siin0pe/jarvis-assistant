@@ -157,7 +157,7 @@ pub fn popup_file_change() -> Vec<EventEnvelope> {
     let surface = PopupSurface::FileChange(FileChangePopup {
         file: "jest.config.js".into(),
         folder: "~/projets/api".into(),
-        changed_at_ms: 1_796_803_200_000,
+        changed_at_ms: crate::Timestamp::new(1_796_803_200_000),
         status: ChangeStatus::Applied,
         lines: vec![
             DiffLine::Kept {

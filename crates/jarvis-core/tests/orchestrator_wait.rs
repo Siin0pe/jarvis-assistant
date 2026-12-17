@@ -399,7 +399,7 @@ async fn stop_said_ends_the_timers_with_the_turn() {
     s.voice.emit(VoiceEvent::Final {
         text: "Jarvis, stop !".into(),
         lang: Lang::Fr,
-        speech_end_ms: support::NOW_MS,
+        speech_end_ms: jarvis_protocol::Timestamp::new(support::NOW_MS),
     });
     s.at(60_000).await;
     assert_eq!(

@@ -45,7 +45,7 @@ pub(super) fn memory_list() -> CommandOutcome {
             kind: MemoryKind::Request,
             content: content.to_owned(),
             source_session: None,
-            created_at_ms,
+            created_at_ms: crate::Timestamp::new(created_at_ms),
         })
         .collect();
     let next = items.last().map(MemoryCursor::after);

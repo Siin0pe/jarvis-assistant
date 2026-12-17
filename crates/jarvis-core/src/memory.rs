@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jarvis_protocol::{
     CommandError, CommandOutcome, MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryId, MemoryItem,
-    MemoryKind, MemoryStore, PageSize, SessionId, StoreError, Turn, TurnStatus, UserInput,
+    MemoryKind, MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus,
+    UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::Mutex as AsyncMutex;
@@ -233,7 +234,7 @@ impl Memory {
     pub(crate) async fn remember_preference(
         &self,
         text: String,
-        now_ms: u64,
+        now: Timestamp,
     ) -> Result<bool, StoreError> {
         if !self.is_enabled() {
             return Ok(false);
@@ -243,7 +244,7 @@ impl Memory {
             kind: MemoryKind::Preference,
             content: text,
             source_session: None,
-            created_at_ms: now_ms,
+            created_at_ms: now,
         };
         // The generation this preference is asked under: a clear that runs
         // after this point drops the write. Serialized with the

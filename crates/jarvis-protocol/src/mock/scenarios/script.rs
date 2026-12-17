@@ -45,7 +45,7 @@ impl Script {
         };
         self.events.push(EventEnvelope {
             seq: self.seq,
-            ts_ms: self.ts_ms,
+            ts_ms: crate::Millis::new(self.ts_ms),
             turn_id,
             event,
         });
@@ -66,7 +66,7 @@ impl Script {
             .iter()
             .rev()
             .find_map(|envelope| match &envelope.event {
-                Event::ToolCall { call } if &call.id == id => Some(envelope.ts_ms),
+                Event::ToolCall { call } if &call.id == id => Some(envelope.ts_ms.get()),
                 _ => None,
             })
     }

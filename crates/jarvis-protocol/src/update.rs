@@ -74,7 +74,7 @@ pub enum UpdateState {
     /// Nothing to install.
     UpToDate {
         /// Last check, in milliseconds since the Unix epoch.
-        checked_at_ms: Option<u64>,
+        checked_at_ms: Option<crate::Timestamp>,
     },
     /// Checking.
     Checking,

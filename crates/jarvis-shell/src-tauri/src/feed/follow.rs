@@ -64,7 +64,7 @@ impl Follower {
     /// HUD skips it when it comes (its `seq` is not past the snapshot's).
     async fn snapshot(&self, missed: u64, in_flight: &mut bool) -> Result<(), End> {
         self.ready(in_flight).await?;
-        let ts_ms = self.bus.now_ms();
+        let ts_ms = self.bus.now();
         let state = self.snapshots.snapshot();
         if missed > 0 {
             tracing::warn!(
