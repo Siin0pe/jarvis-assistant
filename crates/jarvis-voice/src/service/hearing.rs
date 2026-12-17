@@ -30,7 +30,7 @@
 
 use std::time::{Duration, Instant};
 
-use jarvis_protocol::{Lang, TurnId, VoiceEvent};
+use jarvis_protocol::{Lang, Timestamp, TurnId, VoiceEvent};
 
 use super::config::{READ_EVERY, vad_settings};
 use crate::answer::JarvisVoice;
@@ -444,13 +444,7 @@ impl Hearing {
     /// A text heard at rest: a call sends `voice.wake`, then its request
     /// when it says one (« Jarvis, quelle heure est-il ? »); a
     /// mention or a doubt opens nothing.
-    fn addressed(
-        &mut self,
-        text: &str,
-        lang: Lang,
-        speech_end_ms: jarvis_protocol::Timestamp,
-        out: &mut Vec<VoiceEvent>,
-    ) {
+    fn addressed(&mut self, text: &str, lang: Lang, end: Timestamp, out: &mut Vec<VoiceEvent>) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
                 if self.may_cut() {
@@ -461,7 +455,7 @@ impl Hearing {
                     out.push(VoiceEvent::Final {
                         text: (self.whole).request(&mut self.endpointer, text, lang, request),
                         lang,
-                        speech_end_ms,
+                        speech_end_ms: end,
                     });
                 }
             }
