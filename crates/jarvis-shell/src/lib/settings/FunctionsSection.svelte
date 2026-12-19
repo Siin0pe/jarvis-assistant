@@ -45,7 +45,7 @@
   }: {
     hud: HudState;
     send: Send;
-    /** The plugin whose page shows first, when the bar of functions opened it. */
+    /** The plugin whose page shows first, when the screen names one. */
     opened?: PluginId;
   } = $props();
 

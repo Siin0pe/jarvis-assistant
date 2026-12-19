@@ -1,6 +1,6 @@
-//! The full screen's edges: the model's state in the header, the
-//! function in use among the chips, and the telemetry in the footer, with the
-//! minute of readings its curves draw.
+//! The full screen's edges: the model's state in the header, a tool call
+//! running, and the telemetry in the footer, with the minute of readings its
+//! curves draw.
 
 use serde_json::json;
 
@@ -89,7 +89,7 @@ pub fn model_down() -> Vec<EventEnvelope> {
 
 /// The mockup's instant: the web search runs for a spoken request while
 /// the telemetry reads 14.2 / 24 GB, 38 tokens/s and 19,000 tokens of
-/// context. The `jarvis.web` chip is the active one while its call runs.
+/// context. The web search has no window, so no icon in the bar of functions.
 #[must_use]
 pub fn web_search() -> Vec<EventEnvelope> {
     let call = |decision| ToolCall {

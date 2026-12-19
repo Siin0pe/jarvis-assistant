@@ -244,7 +244,7 @@ describe("FunctionsSection", () => {
     expect(row(root, "Fichiers").textContent).toContain(texts.functions.failed);
   });
 
-  it("opens on the page of the function the bar asked for", async () => {
+  it("opens on the page of the function the screen names", async () => {
     const store = new HudStore({ now: () => 0 });
     const { send } = core({ "plugin.list": LIST });
     const root = render(FunctionsSection, { hud: store.state, send, opened: "jarvis.files" });

@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 // The functions' windows over the full screen, on the plugins the core
 // lists: the bar on the side the settings say, following each function
-// turned on or off, a page in « Fonctions » for a function without a
-// window, a window opened from its
+// with a window turned on or off, a window opened from its
 // icon and closed by its cross or Escape with the focus back on the icon,
 // moved with the mouse or the arrows, opened again where it was left, and
 // a page's button that opens « Confidentialité ».
@@ -91,29 +90,36 @@ function corner(element: HTMLElement): { x: number; y: number } {
 }
 
 describe("the bar of functions", () => {
-  it("shows an icon for each function on, on the side the settings say", async () => {
+  it("shows an icon for each function on that has a window, on the side the settings say", async () => {
     for (const side of ["left", "top", "right"] as const) {
       const { root } = await mount(side);
       expect(find(root, ".side").classList.contains(side)).toBe(true);
-      expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels", "Modèles de mails"]);
+      expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
       document.body.innerHTML = "";
     }
   });
 
   it("follows `plugin.state` without reading the list again: an icon comes with a function turned on and goes with it", async () => {
     const { root, store } = await mount();
-    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "disabled" } });
-    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Rappels", "Modèles de mails"]);
-    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "starting" } });
-    expect(names(root)).toEqual(["Recherche web", "Fichiers et écran", "Documents Office", "Rappels", "Modèles de mails"]);
+    publish(store, { type: "plugin.state", pluginId: "jarvis.reminders", state: { status: "disabled" } });
+    expect(names(root)).toEqual(["Fichiers et écran", "Modèles de mails"]);
+    publish(store, { type: "plugin.state", pluginId: "jarvis.reminders", state: { status: "starting" } });
+    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
   });
 
-  it("opens the page in « Fonctions » of a function without a window", async () => {
-    const { root, nav } = await mount();
-    find<HTMLButtonElement>(root, '.bar [data-plugin="jarvis.office"]').click();
-    flushSync();
-    expect(nav.screen).toEqual({ name: "settings", section: "functions", plugin: "jarvis.office" });
-    expect(windowOf(root)).toBeNull();
+  it("adds no icon for a function without a window turned on", async () => {
+    const { root, store } = await mount();
+    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "disabled" } });
+    publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "starting" } });
+    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
+  });
+
+  it("shows no bar once no function with a window is on", async () => {
+    const { root, store } = await mount();
+    for (const pluginId of ["jarvis.files", "jarvis.reminders", "jarvis.mail_templates"]) {
+      publish(store, { type: "plugin.state", pluginId, state: { status: "disabled" } });
+    }
+    expect(root.querySelector(".bar")).toBeNull();
   });
 });
 
