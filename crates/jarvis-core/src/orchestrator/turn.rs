@@ -181,7 +181,8 @@ impl Relay {
                     continue;
                 }
                 Wake::Seen(envelope) => {
-                    self.on_seen(&mut wait, &mut speech, envelope).await;
+                    self.on_seen(&mut text, &mut wait, &mut speech, &mut notice, envelope)
+                        .await;
                     continue;
                 }
             };
@@ -380,8 +381,10 @@ impl Relay {
     /// nor when the relay is behind the bus or the bus closed (fails closed).
     async fn on_seen(
         &self,
+        text: &mut TurnText,
         wait: &mut WaitAnnouncer,
         speech: &mut TurnSpeech,
+        notice: &mut Option<NoticeId>,
         seen: Result<EventEnvelope, RecvError>,
     ) {
         match seen {
@@ -389,6 +392,10 @@ impl Relay {
                 if let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
+                    // The calls run, and stream, only after the card: the
+                    // text ahead of them shows whole while it is open.
+                    let piece = text.names.flush();
+                    self.write(text, piece, speech, wait, notice).await;
                     wait.hush();
                     self.show_working(wait);
                     if self.speak_own(speech, &plan.announcement).await {

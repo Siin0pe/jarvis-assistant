@@ -35,9 +35,11 @@ enum Found<'a> {
 impl ToolNames {
     /// The core's tools and the plugins' `tools`, labelled in `lang`.
     pub(super) fn new(tools: &[SpokenTool], lang: Lang) -> Self {
+        // « “ » opens only: a `"` after « Done. » would close that sentence
+        // for the splitter, and hold it back.
         let quoted = |label: &ToolLabel| match lang {
             Lang::Fr => format!("« {} »", label.fr),
-            Lang::En => format!("\"{}\"", label.en),
+            Lang::En => format!("“{}”", label.en),
         };
         let core = CoreToolName::ALL.into_iter().map(|tool| ToolName {
             name: tool.as_str().to_owned(),
@@ -83,39 +85,43 @@ impl ToolNames {
     /// of its name.
     pub(super) fn labelled(&self, line: &str) -> String {
         let mut shown = String::with_capacity(line.len());
-        self.label_into(&mut shown, line, &mut None, true);
+        self.label_into(&mut shown, line, &mut Read::default(), true);
         shown
     }
 
     /// Appends `text` to `shown`, its tools labelled, and returns what must
     /// wait for the text that follows; nothing waits when `text` is the
-    /// `last` one. `before` is the character read ahead of `text`, moved to
-    /// the last one read.
+    /// `last` one. `read` is what came ahead of `text`, moved past what goes
+    /// out.
     fn label_into<'t>(
         &self,
         shown: &mut String,
         text: &'t str,
-        before: &mut Option<char>,
+        read: &mut Read,
         last: bool,
     ) -> &'t str {
         let mut rest = text;
         while let Some(c) = rest.chars().next() {
-            let mut read = c.len_utf8();
-            let found = if starts_word(*before) {
+            let found = if !read.in_code && starts_word(read.before) {
                 self.find(rest, last)
             } else {
                 Found::Word
             };
-            match found {
+            let len = match found {
                 Found::Undecided => return rest,
                 Found::Name { len, label } => {
                     shown.push_str(label);
-                    read = len;
+                    len
                 }
-                Found::Word => shown.push(c),
+                Found::Word => {
+                    shown.push(c);
+                    c.len_utf8()
+                }
+            };
+            for c in rest[..len].chars() {
+                read.pass(c);
             }
-            *before = rest[..read].chars().next_back();
-            rest = &rest[read..];
+            rest = &rest[len..];
         }
         rest
     }
@@ -149,6 +155,45 @@ impl ToolNames {
     }
 }
 
+/// What a text read so far says of the text to come.
+#[derive(Debug, Default)]
+struct Read {
+    /// The last character read.
+    before: Option<char>,
+    /// Inside a fenced code block: its text is code, left as written.
+    in_code: bool,
+    line: Line,
+}
+
+/// Where the line being read stands, to find a code fence at its start.
+#[derive(Debug, Default, Clone, Copy)]
+enum Line {
+    /// Nothing but spaces so far.
+    #[default]
+    Start,
+    /// It starts with this mark, once or twice.
+    Marks(char, u8),
+    /// Past its start.
+    Text,
+}
+
+impl Read {
+    fn pass(&mut self, c: char) {
+        self.before = Some(c);
+        self.line = match self.line {
+            _ if c == '\n' => Line::Start,
+            Line::Start if c.is_whitespace() => Line::Start,
+            Line::Start if matches!(c, '`' | '~') => Line::Marks(c, 1),
+            Line::Marks(mark, 1) if c == mark => Line::Marks(mark, 2),
+            Line::Marks(mark, _) if c == mark => {
+                self.in_code = !self.in_code;
+                Line::Text
+            }
+            Line::Start | Line::Marks(..) | Line::Text => Line::Text,
+        };
+    }
+}
+
 /// Whether a name may start after `before`: `ui.show` is no name in
 /// `menu.ui.show` nor in `xui.show`.
 fn starts_word(before: Option<char>) -> bool {
@@ -156,7 +201,7 @@ fn starts_word(before: Option<char>) -> bool {
 }
 
 /// Whether a name ends ahead of `after`: `ui.show.` at the end of a
-/// sentence, but not `ui.shows` nor `ui.show.x`.
+/// sentence, but not `ui.shows`, `ui.show.x` nor `ui.show/x`.
 fn ends_word(after: &str) -> bool {
     let mut after = after.chars();
     !after
@@ -164,8 +209,10 @@ fn ends_word(after: &str) -> bool {
         .is_some_and(|c| in_word(c) || (c == '.' && after.next().is_some_and(in_word)))
 }
 
+/// Whether `c` goes on a word: the marks of a path, an address or a
+/// hyphenated name do, so none is rewritten in its middle.
 fn in_word(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    c.is_alphanumeric() || matches!(c, '_' | '/' | '\\' | '-' | '@')
 }
 
 /// Labels the tools of an answer as it streams. A name can come cut between
@@ -176,8 +223,8 @@ pub(super) struct ShownNames {
     names: Arc<ToolNames>,
     /// The start of a word that may become a name, at most a name and a `.`.
     held: String,
-    /// The character read ahead of `held`.
-    before: Option<char>,
+    /// What came ahead of `held`.
+    read: Read,
 }
 
 impl ShownNames {
@@ -186,7 +233,7 @@ impl ShownNames {
         Self {
             names,
             held: String::new(),
-            before: None,
+            read: Read::default(),
         }
     }
 
@@ -197,19 +244,20 @@ impl ShownNames {
         let mut shown = String::with_capacity(text.len());
         let held = self
             .names
-            .label_into(&mut shown, &text, &mut self.before, false);
+            .label_into(&mut shown, &text, &mut self.read, false);
         held.clone_into(&mut self.held);
         shown
     }
 
     /// What still waits, when no text follows it: ahead of a tool call, or at
-    /// the end of the turn. The text after it starts a new word.
+    /// the end of the turn. The text after it starts a new line.
     pub(super) fn flush(&mut self) -> String {
         let held = std::mem::take(&mut self.held);
         let mut shown = String::with_capacity(held.len());
         self.names
-            .label_into(&mut shown, &held, &mut self.before, true);
-        self.before = None;
+            .label_into(&mut shown, &held, &mut self.read, true);
+        self.read.before = None;
+        self.read.line = Line::Start;
         shown
     }
 }
@@ -219,6 +267,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+    use crate::sentence::SentenceSplitter;
 
     fn names(lang: Lang) -> Arc<ToolNames> {
         let tool = |name: &str, label: Option<(&str, &str)>| SpokenTool {
@@ -259,7 +308,7 @@ mod tests {
         );
         assert_eq!(
             shown(Lang::En, &["With reminders.create or ui.show."]).concat(),
-            "With \"Create a reminder\" or \"Show a view\"."
+            "With “Create a reminder” or “Show a view”."
         );
     }
 
@@ -323,9 +372,37 @@ mod tests {
             "Il y a ui.shows et ui.show.x ici.",
             "Je lance mail.sort sur ta boîte.",
             "Quel weather demain ?",
+            "Voir https://example.com/docs/files.read ou files.read/a.",
+            r"Ouvre skills/load_skill/main.py et C:\files.read\a.",
+            "Le paquet my-files.read et files.read-only, moi@files.read.",
         ] {
             assert_eq!(shown(Lang::Fr, &[text]).concat(), text);
         }
+    }
+
+    #[test]
+    fn a_code_block_stays_as_written() {
+        let block = "Voici :\n```python\ntheme = settings.get(\"theme\")\n```\n";
+        assert_eq!(
+            shown(Lang::Fr, &[block, "Avec settings.get."]).concat(),
+            format!("{block}Avec « Lire les réglages ».")
+        );
+        // The fence and the name cut between deltas, and tildes.
+        assert_eq!(
+            shown(Lang::Fr, &["~", "~~\nui.", "show\n~~", "~\nui.show"]).concat(),
+            "~~~\nui.show\n~~~\n« Afficher une vue »"
+        );
+        // Marks inside a line open no block.
+        assert_eq!(
+            shown(Lang::Fr, &["`ui.show` et ``` ui.show"]).concat(),
+            "`« Afficher une vue »` et ``` « Afficher une vue »"
+        );
+    }
+
+    #[test]
+    fn an_english_label_ends_no_sentence_before_it() {
+        let text = shown(Lang::En, &["Done. ui.show is next."]).concat();
+        assert_eq!(SentenceSplitter::new().feed(&text), ["Done."]);
     }
 
     proptest! {
@@ -334,7 +411,7 @@ mod tests {
             parts in prop::collection::vec(
                 prop::sample::select(vec![
                     "reminders.create", "files.read", "files.read_pdf", "ui.show", "mail.sort",
-                    "remin", "ui", " ", ".", "_", "é", "🙂", "\n", "`",
+                    "remin", "ui", " ", ".", "_", "é", "🙂", "\n", "`", "```", "/",
                 ]),
                 0..12,
             ),

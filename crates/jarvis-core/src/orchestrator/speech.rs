@@ -269,7 +269,7 @@ mod tests {
             english
                 .speakable("writing.replace_selection needs your answer.")
                 .as_deref(),
-            Some("\"Replace the selected text\" needs your answer.")
+            Some("“Replace the selected text” needs your answer.")
         );
     }
 

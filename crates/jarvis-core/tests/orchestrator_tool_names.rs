@@ -19,15 +19,16 @@ mod support;
 use std::sync::Arc;
 
 use fakes::{FakeTools, says};
-use jarvis_core::{Orchestrator, PluginLink};
+use jarvis_core::{EventBus, Orchestrator, PluginLink};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PluginId, ToolCall, ToolCallId,
-    ToolLabel, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
+    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId,
+    ToolLabel, ToolPlan, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
 };
 use mcp::{FakeLauncher, FakePluginStore};
 use support::{
-    DrivenEngine, ask, done, setup, setup_engine_with_voice, spoken_turn, until, until_ended, wake,
+    DrivenEngine, ask, done, setup, setup_engine_on, setup_engine_with_voice, spoken_turn, until,
+    until_ended, wake,
 };
 use tokio::sync::broadcast;
 
@@ -121,7 +122,7 @@ async fn a_plugins_tool_is_shown_kept_and_said_by_its_label() {
         (
             Lang::En,
             "Remind me of the bread.",
-            "Je passe par \"Create a reminder\".",
+            "Je passe par “Create a reminder”.",
         ),
     ] {
         let plugins = reminders();
@@ -202,6 +203,33 @@ async fn what_waits_is_written_before_a_call() {
             "Je passe par « Afficher une vue »\nVoilà."
         );
     }
+}
+
+#[tokio::test]
+async fn what_waits_is_written_before_a_plan_is_said() {
+    let engine = Arc::new(DrivenEngine::default());
+    let voice = Arc::new(MockVoiceLink::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let orchestrator = setup_engine_on(engine.clone(), voice, bus.clone(), true);
+    let turn_id = orchestrator.submit(ask("aide-moi")).await;
+    writes(&engine, "Je passe par ui.show.");
+    until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
+
+    // The calls wait for the user's answer: the engine streams nothing.
+    bus.publish(
+        Some(turn_id),
+        Event::ToolPlan {
+            plan: ToolPlan {
+                id: PlanId::new("plan-1"),
+                announcement: "Je vais ranger, d'accord ?".to_owned(),
+                calls: Vec::new(),
+                untrusted_sources: Vec::new(),
+            },
+        },
+    );
+    let seen = until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
+    assert_eq!(deltas(&seen), ["« Afficher une vue »."]);
 }
 
 #[tokio::test]
