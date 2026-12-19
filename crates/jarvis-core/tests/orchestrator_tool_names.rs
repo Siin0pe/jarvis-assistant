@@ -242,6 +242,15 @@ async fn what_waits_is_written_when_the_turn_fails() {
 }
 
 #[tokio::test]
+async fn what_waits_is_written_when_the_engine_stops_without_done() {
+    let (engine, orchestrator, mut events, _voice, turn_id) = driven().await;
+    writes(&engine, "Avec ui.show");
+    engine.hang_up();
+    until_ended(&mut events, &turn_id).await;
+    assert_eq!(kept(&orchestrator), "Avec « Afficher une vue »");
+}
+
+#[tokio::test]
 async fn what_waits_is_written_when_the_turn_is_interrupted() {
     let (engine, orchestrator, mut events, voice, first) = driven().await;
     writes(&engine, "Avec ui.sh");
