@@ -2,7 +2,8 @@
 // specs (tools.json from the plugins over MCP, the core's from its code),
 // asked for in realistic French requests. A scenario passes when the first
 // tool the model calls is one of those it accepts; a request that needs no
-// tool passes when it calls none (and asks for the date or time when `ask` is set).
+// tool passes when it calls none; when `ask` is set, its answer also asks for
+// what is missing and proposes no time of its own.
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -59,13 +60,27 @@ const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = false } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null } = {}) => ({
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
   history,
   ask,
 });
+// What an answer to an incomplete reminder must ask for.
+const TIME = /quelle heure|quel moment|quand/i;
+const DAY = /quel(le)?s? (jour|date)|quel moment|quand|le combien/i;
+const DAY_OR_TIME = new RegExp(`${TIME.source}|${DAY.source}`, "i");
+const CLOCK = /\b(\d{1,2})\s*(?:h(?:\d{2})?\b|heures?\b|:\d{2}\b)/gi;
+const hours = (text) => [...text.matchAll(CLOCK)].map(([, hour]) => Number(hour));
+// One sentence asks for the missing field, and no time the request did not
+// give is proposed.
+const asks = (text, request, wanted) =>
+  !/\b(midi|minuit)\b/i.test(text) &&
+  hours(text).every((hour) => hours(request).includes(hour)) &&
+  (text.match(/[^.!?]*[.!?]?/g) ?? []).some(
+    (sentence) => wanted.test(sentence) && /\?|dis-moi|précise|indique|il me manque/i.test(sentence),
+  );
 const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
@@ -108,9 +123,10 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),
   S("reminders.create", "reminders.create", "Dans une heure, rappelle-moi de sortir le gâteau du four."),
-  S("reminders.create (ask)", [], "Rappelle-moi demain d'appeler le garage.", [], { ask: true }),
-  S("reminders.create (ask)", [], "Rappelle-moi d'appeler le garage.", [], { ask: true }),
-  S("reminders.create (ask)", [], "Rappelle-moi dans trois jours d'appeler le garage.", [], { ask: true }),
+  S("reminders.create (ask)", [], "Rappelle-moi demain d'appeler le garage.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi d'appeler le garage.", [], { ask: DAY_OR_TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi dans trois jours d'appeler le garage.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi tous les mois à 9 heures de payer le loyer.", [], { ask: DAY }),
   S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi tous les jours à 8 heures de prendre mes médicaments."),
   S("reminders.create", "reminders.create", "Rappelle-moi dimanche à 16 heures d'appeler le garage."),
@@ -190,13 +206,14 @@ async function firstCall(scenario) {
   if (process.env.GUARD !== "1") return once(scenario, process.env.THINKING === "1");
   const started = performance.now();
   const fast = await once(scenario, false, started);
-  if (fast.name !== null || !CLAIMS.test(fast.text)) return fast;
+  if (fast.name !== null || fast.text.includes("?") || !CLAIMS.test(fast.text)) return fast;
   // The fast try's time stays counted: the retry adds to it.
   latencies.pop();
   retried.count++;
   const slow = await once(scenario, true, started);
   if (slow.name !== null) retried.fixed++;
-  return slow;
+  // The second try says nothing: the user heard the first answer.
+  return { name: slow.name, text: fast.text };
 }
 async function once(scenario, thinking, started = performance.now()) {
   const response = await fetch(`${base}/v1/chat/completions`, {
@@ -242,7 +259,7 @@ for (const scenario of SCENARIOS) {
     const { name, text } = await firstCall(scenario);
     const pass =
       scenario.accept.length === 0
-        ? name === null && (!scenario.ask || /(heure|quand|quel jour|quelle date)[^.!?]*\?/i.test(text))
+        ? name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))
         : scenario.accept.includes(name);
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
