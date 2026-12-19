@@ -482,8 +482,8 @@ export default [
     tickets: ["JAR-143"],
   },
   {
-    // The web search runs: « Web » is the chip in use; four plugins, two of
-    // which may reach the Internet, so the tagline says so.
+    // The web search runs; the bar holds the three plugins with a window, so
+    // the web search has no icon there.
     name: "edges-full",
     title: "Plein écran : en-tête, horloge, fonctions et télémétrie (?demo=edges)",
     demo: "edges",

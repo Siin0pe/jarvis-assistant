@@ -2,7 +2,7 @@
   // The full screen fed by a replayed fixture, its plugins listed by Rust's
   // `plugin.list` outcome. One page under four names, so the
   // capture bench reaches each case by name alone:
-  // - `?demo=edges`: the web search of the mockup, four plugins;
+  // - `?demo=edges`: the web search of the mockup, three icons in the bar;
   // - `?demo=edges_bare`: the same with no plugin listed (no chip; the header's
   //   corner actions stay);
   // - `?demo=edges_starting`: the model loading, then ready;
