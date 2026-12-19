@@ -6,6 +6,8 @@
 //! [`super::bring_back`] and the HUD's switch fill the screen when it comes
 //! back.
 
+use jarvis_protocol::OnboardingState;
+
 use super::names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
 use super::reveal::AtStart;
 
@@ -22,9 +24,10 @@ pub(crate) enum Opening {
 }
 
 impl Opening {
-    /// What a start asked `hidden` opens, `journey_open` saying whether the
-    /// first-launch journey is still to finish.
-    pub(crate) fn of(hidden: bool, journey_open: bool) -> Self {
+    /// What a start asked `hidden` opens, `journey` being where the
+    /// first-launch journey stands.
+    pub(crate) fn of(hidden: bool, journey: Option<&OnboardingState>) -> Self {
+        let journey_open = journey.is_some_and(|journey| journey.open);
         match (hidden, journey_open) {
             (false, _) => Self::FullScreen,
             (true, false) => Self::Orb,
@@ -61,6 +64,8 @@ impl Opening {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::CommandOutcome;
+    use jarvis_protocol::mock::outcomes;
     use tauri::utils::config::WindowConfig;
 
     use super::*;
@@ -90,16 +95,29 @@ mod tests {
             .unwrap()
     }
 
+    fn journey(open: bool) -> OnboardingState {
+        let CommandOutcome::Onboarding { mut onboarding } = outcomes::onboarding() else {
+            unreachable!("the mock of `onboarding.get` answers the journey");
+        };
+        onboarding.open = open;
+        onboarding
+    }
+
     #[test]
     fn the_computer_opens_the_orb_and_the_user_the_full_screen() {
-        assert_eq!(Opening::of(true, false), Opening::Orb);
-        assert_eq!(Opening::of(false, false), Opening::FullScreen);
-        assert_eq!(Opening::of(false, true), Opening::FullScreen);
+        let closed = journey(false);
+        assert_eq!(Opening::of(true, Some(&closed)), Opening::Orb);
+        assert_eq!(Opening::of(true, None), Opening::Orb);
+        assert_eq!(Opening::of(false, Some(&closed)), Opening::FullScreen);
+        assert_eq!(
+            Opening::of(false, Some(&journey(true))),
+            Opening::FullScreen
+        );
     }
 
     #[test]
     fn an_unfinished_journey_opens_no_window_with_the_computer() {
-        assert_eq!(Opening::of(true, true), Opening::Nothing);
+        assert_eq!(Opening::of(true, Some(&journey(true))), Opening::Nothing);
     }
 
     #[test]

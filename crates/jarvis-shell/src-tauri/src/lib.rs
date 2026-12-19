@@ -217,7 +217,7 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let opening = prepare_windows(&mut context, journey_open(&jarvis.status()));
+    let opening = prepare_windows(&mut context, jarvis.status().onboarding.as_ref());
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
@@ -300,20 +300,15 @@ pub fn run() -> anyhow::Result<i32> {
     Ok(code)
 }
 
-/// Whether the first-launch journey is still to finish, as `status` says it.
-fn journey_open(status: &jarvis_protocol::CoreStatus) -> bool {
-    status
-        .onboarding
-        .as_ref()
-        .is_some_and(|journey| journey.open)
-}
-
 /// What this start opens, the windows of `context` prepared for it:
 /// `--hidden` opens the orb alone, or no window while the first-launch
-/// journey is open (`journey_open`).
-fn prepare_windows(context: &mut tauri::Context, journey_open: bool) -> hud_windows::Opening {
+/// journey is open.
+fn prepare_windows(
+    context: &mut tauri::Context,
+    journey: Option<&jarvis_protocol::OnboardingState>,
+) -> hud_windows::Opening {
     let hidden = started_hidden(std::env::args_os().skip(1));
-    let opening = hud_windows::Opening::of(hidden, journey_open);
+    let opening = hud_windows::Opening::of(hidden, journey);
     tracing::info!(?opening, "windows at start");
     opening.prepare(context.config_mut());
     opening
