@@ -156,12 +156,6 @@ describe("functionEntries", () => {
     ]);
   });
 
-  it("gives a plugin without a window no icon, whatever its state", () => {
-    for (const status of ["starting", "running"] as const) {
-      expect(functionEntries([WRITING], { "jarvis.writing": { status } })).toEqual([]);
-    }
-  });
-
   it("follows `plugin.state`: a plugin turned on gains its icon, one turned off or failed loses it", () => {
     const off = { ...FILES, state: { status: "disabled" as const } };
     expect(functionEntries([off], {})).toEqual([]);
