@@ -19,6 +19,11 @@
 //! second try says nothing (`StepText::held`): the first answer was said
 //! already, and only the tool the second one calls counts. « Je m'arrête »
 //! asked again is never heard twice.
+//!
+//! An answer that asks the user something is never asked again: it waits for
+//! the reply, and a silent second try could act on what the question asks for
+//! (« Je vais te le rappeler. À quelle heure ? » would create the reminder at
+//! an invented time).
 
 use jarvis_protocol::Thinking;
 
@@ -28,11 +33,12 @@ use jarvis_protocol::Thinking;
 pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// The thinking to ask an answer again with, when it claimed an action,
-/// called no tool, and nothing ran or was asked again this turn; `None`
-/// otherwise. After a tool ran, « c'est noté » reports it, and a second
+/// asked nothing, called no tool, and nothing ran or was asked again this
+/// turn; `None` otherwise. After a tool ran, « c'est noté » reports it, and a second
 /// try could run it twice; with thinking on, the model already thought.
 pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claims_an_action(text))
+    let asks_the_user = text.contains('?');
+    (!acted_or_asked && !asks_the_user && thinking == Thinking::Off && claims_an_action(text))
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
