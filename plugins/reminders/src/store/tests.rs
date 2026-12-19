@@ -282,6 +282,114 @@ fn a_mark_after_a_change_leaves_the_change_alone() {
 }
 
 #[test]
+fn an_update_says_the_old_and_the_new_reminder() {
+    let mut store = Store::default();
+    let mut repeating = new("sortir le linge", "2026-12-10T09:00:00");
+    repeating.repeat = Repeat::Daily;
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    let said = store
+        .update(
+            "rem-1",
+            Change {
+                at: Some(at("2026-12-10T10:30:00")),
+                ..Change::default()
+            },
+        )
+        .expect("changed");
+    assert_eq!(
+        said,
+        "Reminder updated: was « sortir le linge » (every day), next 2026-12-10 09:00 (UTC+01:00); now « sortir le linge » (every day), next 2026-12-10 10:30 (UTC+01:00)."
+    );
+}
+
+#[test]
+fn changing_the_time_keeps_the_text_and_the_repeat() {
+    let mut store = Store::default();
+    let mut repeating = new("appeler Paul", "2026-12-10T09:00:00");
+    repeating.repeat = Repeat::Weekly;
+    repeating.days = vec![DayName::Monday, DayName::Thursday];
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    store
+        .update(
+            "rem-1",
+            Change {
+                at: Some(at("2026-12-10T10:30:00")),
+                ..Change::default()
+            },
+        )
+        .expect("changed");
+    let reminder = &store.reminders[0];
+    assert_eq!(reminder.text, "appeler Paul");
+    assert_eq!(
+        reminder.start().expect("a date"),
+        at("2026-12-10T10:30:00")
+    );
+    assert_eq!(reminder.repeat, Repeat::Weekly);
+    assert_eq!(reminder.days, [DayName::Monday, DayName::Thursday]);
+}
+
+#[test]
+fn an_update_of_an_unknown_id_names_it() {
+    let mut store = Store::default();
+    let error = store
+        .update(
+            "rem-9",
+            Change {
+                text: Some("appeler Paul".into()),
+                ..Change::default()
+            },
+        )
+        .expect_err("refused");
+    assert!(matches!(&error, RemindersError::Unknown(id) if id == "rem-9"));
+    assert_eq!(error.to_string(), "no reminder has the id \"rem-9\"");
+    assert_eq!(store.reminders, Vec::new());
+}
+
+#[test]
+fn a_refused_update_leaves_the_reminder_as_it_was() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut store = Store::default();
+    let mut repeating = new("appeler Paul", "2026-12-10T09:00:00");
+    repeating.repeat = Repeat::Daily;
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    store.save(folder.path()).expect("saved");
+    let before = store.clone();
+    let path = folder.path().join(FILE_NAME);
+    let saved = fs::read(&path).expect("the file");
+
+    let empty = store
+        .update(
+            "rem-1",
+            Change {
+                text: Some("   ".into()),
+                at: Some(at("2026-12-11T10:00:00")),
+                repeat: Some(Repeat::Yearly),
+                ..Change::default()
+            },
+        )
+        .expect_err("an empty text is refused");
+    assert!(matches!(empty, RemindersError::BadText { .. }), "{empty}");
+    assert_eq!(store, before);
+    assert_eq!(Store::load(folder.path()).expect("loaded"), before);
+    assert_eq!(fs::read(&path).expect("the file"), saved);
+
+    let zone = store
+        .update(
+            "rem-1",
+            Change {
+                text: Some("appeler Marie".into()),
+                time_zone: Some("Mars/Olympus".into()),
+                ..Change::default()
+            },
+        )
+        .expect_err("an unknown time zone is refused");
+    assert!(matches!(zone, RemindersError::Invalid(_)), "{zone}");
+    assert_eq!(store, before);
+    assert_eq!(Store::load(folder.path()).expect("loaded"), before);
+    assert_eq!(fs::read(&path).expect("the file"), saved);
+}
+
+#[test]
 fn an_update_of_the_schedule_starts_the_reminder_anew() {
     let mut store = Store::default();
     let mut repeating = new("sortir le linge", "2026-12-10T09:00:00");
