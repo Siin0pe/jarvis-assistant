@@ -320,10 +320,7 @@ fn changing_the_time_keeps_the_text_and_the_repeat() {
         .expect("changed");
     let reminder = &store.reminders[0];
     assert_eq!(reminder.text, "appeler Paul");
-    assert_eq!(
-        reminder.start().expect("a date"),
-        at("2026-12-10T10:30:00")
-    );
+    assert_eq!(reminder.start().expect("a date"), at("2026-12-10T10:30:00"));
     assert_eq!(reminder.repeat, Repeat::Weekly);
     assert_eq!(reminder.days, [DayName::Monday, DayName::Thursday]);
 }
