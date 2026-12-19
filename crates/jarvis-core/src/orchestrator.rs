@@ -39,7 +39,9 @@ mod settings;
 mod speech;
 mod state;
 mod theme;
+mod tool_names;
 mod turn;
+mod turn_log;
 mod voice;
 mod voice_replies;
 mod voices;
@@ -373,7 +375,7 @@ impl Orchestrator {
         let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
         let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
         let relay = turn::Relay {
-            log: turn::TurnLog {
+            log: turn_log::TurnLog {
                 bus: self.bus.clone(),
                 shared: Arc::clone(&self.shared),
                 turn_id: turn_id.clone(),

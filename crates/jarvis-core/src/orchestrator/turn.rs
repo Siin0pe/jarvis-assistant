@@ -6,15 +6,14 @@
 
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TokenUsage,
-    ToolCall, ToolResult, TurnId, TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeId, NoticeLevel, ToolCall, ToolResult,
+    TurnStatus, VoiceLink,
 };
-use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
 use tokio::time::Sleep;
@@ -23,27 +22,14 @@ use tracing::Instrument;
 
 use super::answer::{AnswerText, utf16_len};
 use super::speech::SpeechFilter;
-use super::state::Shared;
+use super::tool_names::{ShownNames, ToolNames};
+use super::turn_log::TurnLog;
 use super::wait::{self, Due, WaitAnnouncer};
-use crate::events::{Delivery, EventBus};
-use crate::listen::ListenController;
+use crate::events::Delivery;
 use crate::plugins_tool::SpokenTool;
 use crate::quiet_tool::{self, Quiet};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
-
-/// Where a turn is recorded: the session (which queues it for the store
-/// when it ends) and the bus.
-#[derive(Debug, Clone)]
-pub(super) struct TurnLog {
-    pub(super) bus: EventBus,
-    pub(super) shared: Arc<Mutex<Shared>>,
-    pub(super) turn_id: TurnId,
-    pub(super) started: Instant,
-    /// Told of the turn's end: the automatic pause counts again, and the
-    /// follow-up window opens.
-    pub(super) listen: Arc<ListenController>,
-}
 
 /// What a turn task needs.
 pub(super) struct Relay {
@@ -56,7 +42,7 @@ pub(super) struct Relay {
     pub(super) hush: CancellationToken,
     /// When the turn started, on tokio's clock: the wait counts from there.
     pub(super) started: tokio::time::Instant,
-    /// The plugins' tools: the voice says each by its label.
+    /// The plugins' tools: the answer names each by its label.
     pub(super) tools: Arc<[SpokenTool]>,
 }
 
@@ -74,6 +60,33 @@ enum Wake {
     Due,
     /// An event on the bus.
     Seen(Result<EventEnvelope, RecvError>),
+}
+
+/// What a turn has written so far.
+struct TurnText {
+    /// Writes the tools' labels in place of their names, ahead of
+    /// everything that reads the answer.
+    names: ShownNames,
+    answer: AnswerText,
+    sentences: SentenceSplitter,
+    first_token_ms: Option<Millis>,
+}
+
+impl TurnText {
+    /// The text to write ahead of `event`: what a delta lets out, and what
+    /// still waits when a call or the end of the turn comes.
+    fn lets_out(&mut self, event: &EngineEvent) -> String {
+        match event {
+            EngineEvent::TextDelta(delta) => self.names.feed(delta),
+            EngineEvent::ToolUse(_) | EngineEvent::ToolRefused(_) | EngineEvent::Done { .. } => {
+                self.names.flush()
+            }
+            EngineEvent::Speed(_)
+            | EngineEvent::ToolSlow(_)
+            | EngineEvent::ToolProgress { .. }
+            | EngineEvent::ToolResult { .. } => String::new(),
+        }
+    }
 }
 
 /// What a turn has said aloud so far.
@@ -132,13 +145,17 @@ impl Relay {
     /// Relays the engine's stream until its `Done`, then publishes
     /// `turn.ended`.
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>, mut seen: Seen) {
-        let mut sentences = SentenceSplitter::new();
+        let names = Arc::new(ToolNames::new(&self.tools, self.lang));
         let mut speech = TurnSpeech {
-            filter: SpeechFilter::new(Arc::clone(&self.tools), self.lang),
+            filter: SpeechFilter::new(Arc::clone(&names)),
             ..TurnSpeech::default()
         };
-        let mut first_token_ms = None;
-        let mut answer = AnswerText::default();
+        let mut text = TurnText {
+            names: ShownNames::new(names),
+            answer: AnswerText::default(),
+            sentences: SentenceSplitter::new(),
+            first_token_ms: None,
+        };
         let mut wait = WaitAnnouncer::new(self.started);
         // The spoken announcement on screen, closed when the answer comes.
         let mut notice = None;
@@ -168,29 +185,19 @@ impl Relay {
                     continue;
                 }
             };
+            let piece = text.lets_out(&event);
+            self.write(&mut text, piece, &mut speech, &mut wait, &mut notice)
+                .await;
             match event {
-                EngineEvent::TextDelta(text) => {
-                    let text = answer.text(text);
-                    wait.text(tokio::time::Instant::now());
-                    self.close(&mut notice);
-                    let ready = sentences.feed(&text);
-                    // The sentences ready end before what the splitter holds.
-                    let end = answer
-                        .length()
-                        .saturating_sub(utf16_len(sentences.pending()));
-                    log.delta(text, &mut first_token_ms);
-                    for sentence in ready {
-                        self.speak(&mut speech, &sentence, end).await;
-                    }
-                }
+                EngineEvent::TextDelta(_) => {}
                 EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
                 EngineEvent::ToolSlow(text) => notice = notice.or(self.announce(&mut wait, &text)),
                 EngineEvent::ToolUse(call) => {
-                    answer.acted();
+                    text.answer.acted();
                     self.on_tool_use(&mut wait, call).await;
                 }
                 EngineEvent::ToolRefused(call) => {
-                    answer.acted();
+                    text.answer.acted();
                     // Kept in the turn so the history and a snapshot show it
                     // refused; it never started, so no `tool.call`.
                     log.shared.lock().record_call(&log.turn_id, call);
@@ -217,27 +224,59 @@ impl Relay {
                     // An interrupted answer stops where it is: its last words
                     // are not spoken.
                     if status != TurnStatus::Interrupted
-                        && let Some(rest) = sentences.flush()
+                        && let Some(rest) = text.sentences.flush()
                     {
-                        self.speak(&mut speech, &rest, answer.length()).await;
+                        self.speak(&mut speech, &rest, text.answer.length()).await;
                     }
                     self.end_speech(&speech).await;
                     self.close(&mut notice);
-                    log.end(status, first_token_ms, error, usage).await;
+                    log.end(status, text.first_token_ms, error, usage).await;
                     return;
                 }
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
+        let piece = text.names.flush();
+        self.write(&mut text, piece, &mut speech, &mut wait, &mut notice)
+            .await;
         self.end_speech(&speech).await;
         self.close(&mut notice);
         log.end(
             TurnStatus::Failed,
-            first_token_ms,
+            text.first_token_ms,
             Some("the engine stopped without ending the turn".to_owned()),
             None,
         )
         .await;
+    }
+
+    /// Writes `piece` in the answer, shown and recorded, and speaks the
+    /// sentences it completes. An empty one (a word still held) is no text
+    /// yet: nothing is published, and the first token is still to come.
+    async fn write(
+        &self,
+        text: &mut TurnText,
+        piece: String,
+        speech: &mut TurnSpeech,
+        wait: &mut WaitAnnouncer,
+        notice: &mut Option<NoticeId>,
+    ) {
+        if piece.is_empty() {
+            return;
+        }
+        let piece = text.answer.text(piece);
+        wait.text(tokio::time::Instant::now());
+        self.close(notice);
+        let ready = text.sentences.feed(&piece);
+        // The sentences ready end before what the splitter holds.
+        let end = text
+            .answer
+            .length()
+            .saturating_sub(utf16_len(text.sentences.pending()));
+        self.log.delta(piece, &mut text.first_token_ms);
+        for sentence in ready {
+            self.speak(speech, &sentence, end).await;
+        }
     }
 
     /// Shows and records a call the engine runs: `ui.show` opens its view,
@@ -435,65 +474,5 @@ impl Relay {
         if voice_on && !speech.voice_failed {
             self.log.publish(Event::SpeechSentence { end: None });
         }
-    }
-}
-
-impl TurnLog {
-    /// Closes the turn in the session, records it and the engine's token
-    /// counts (`usage`, for the telemetry), and publishes `turn.ended`.
-    async fn end(
-        &self,
-        status: TurnStatus,
-        first_token_ms: Option<jarvis_protocol::Millis>,
-        error: Option<String>,
-        usage: Option<TokenUsage>,
-    ) {
-        let latency = {
-            // One lock for the first word and the end (which records): a
-            // first word heard meanwhile is either in this latency or
-            // recorded after it, never lost nor overtaken.
-            let mut shared = self.shared.lock();
-            let latency = LatencyStats {
-                first_token_ms,
-                // Set by `tts.started`; a first word heard after the end is
-                // added to the session's turn.
-                first_word_ms: shared.first_word_ms(&self.turn_id),
-                total_ms: self.elapsed_ms(),
-            };
-            shared.measured(&self.turn_id, usage);
-            shared.end(&self.turn_id, status, latency);
-            latency
-        };
-        self.publish(Event::TurnEnded {
-            status,
-            latency,
-            error,
-        });
-        self.listen.on_turn_ended().await;
-    }
-
-    /// Adds `text` to the turn's answer and publishes it; the first one
-    /// sets the turn's first token.
-    fn delta(&self, text: String, first_token_ms: &mut Option<jarvis_protocol::Millis>) {
-        // Appended and published under one lock: a reader of the session and
-        // the bus's `seq` together (`Orchestrator::session_at`) sees both or
-        // neither.
-        let mut shared = self.shared.lock();
-        if first_token_ms.is_none() {
-            let elapsed = self.elapsed_ms();
-            *first_token_ms = Some(elapsed);
-            shared.first_token(elapsed);
-        }
-        shared.append(&self.turn_id, &text);
-        self.publish(Event::TurnDelta { text });
-    }
-
-    fn publish(&self, event: Event) {
-        self.bus.publish(Some(self.turn_id.clone()), event);
-    }
-
-    /// The time since the turn started.
-    fn elapsed_ms(&self) -> jarvis_protocol::Millis {
-        jarvis_protocol::Millis::of(self.started.elapsed())
     }
 }

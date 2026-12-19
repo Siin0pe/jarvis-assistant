@@ -15,6 +15,8 @@
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
+use std::sync::Arc;
+
 use jarvis_protocol::{
     CommandError, CommandOutcome, Lang, NoticeLevel, TurnId, UserDecision, UserInput,
 };
@@ -24,6 +26,7 @@ use super::Orchestrator;
 use super::confirmation::Confirmation;
 use super::ports::SpokenAnswer;
 use super::speech::SpeechFilter;
+use super::tool_names::ToolNames;
 use crate::DirectCommand;
 use crate::events::Delivery;
 use crate::sentence::SentenceSplitter;
@@ -259,7 +262,8 @@ impl Orchestrator {
         // (ENF-01) is never this one.
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
         self.voice.stop().await;
-        let mut filter = SpeechFilter::new(self.plugins.spoken_tools(), turn.lang);
+        let names = ToolNames::new(&self.plugins.spoken_tools(), turn.lang);
+        let mut filter = SpeechFilter::new(Arc::new(names));
         let mut spoke = false;
         for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
