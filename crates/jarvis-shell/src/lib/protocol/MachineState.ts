@@ -3,6 +3,7 @@ import type { Mib } from "./Mib";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { NvidiaCard } from "./NvidiaCard";
 import type { Processor } from "./Processor";
+import type { RecognitionModel } from "./RecognitionModel";
 
 /**
  * What the core found of the machine, for the journey's « The machine »
@@ -46,4 +47,9 @@ belowSmallestTier: boolean,
  * video memory less what the model server leaves free. `None` when the
  * card's memory is unknown, and then no size is refused.
  */
-broughtModelMaxMib: Mib | null, };
+broughtModelMaxMib: Mib | null, 
+/**
+ * The recognition model the journey recommends for the processor,
+ * preselected on a first launch (ADR-0114).
+ */
+recommendedRecognition: RecognitionModel, };

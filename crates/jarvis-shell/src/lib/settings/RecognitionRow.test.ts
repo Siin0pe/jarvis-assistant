@@ -116,6 +116,13 @@ describe("RecognitionRow", () => {
     );
   });
 
+  it("says which model the journey recommends for the processor", () => {
+    const labels = recognitionOptions("medium", null, "medium").map((option) => option.label);
+
+    expect(labels).toEqual(["Léger", "Moyen (150 Mo à télécharger) · recommandé", "Lourd (490 Mo à télécharger)"]);
+    expect(recognitionOptions("light", null, null).map((option) => option.label)[1]).toBe("Moyen (150 Mo à télécharger)");
+  });
+
   it("puts its label above the list in the journey, without the line of progress", async () => {
     const { send } = core({ "settings.get": { status: "settings", settings: settings({ recognitionModel: "heavy" }) } });
     const root = render(RecognitionRow, {

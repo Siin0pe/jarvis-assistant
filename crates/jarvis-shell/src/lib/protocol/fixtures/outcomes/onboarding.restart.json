@@ -23,14 +23,16 @@
       "processor": {
         "name": "AMD Ryzen 9 9950X 16-Core Processor",
         "cores": 16,
-        "threads": 32
+        "threads": 32,
+        "avx2": true
       },
       "memoryTotalMib": 65536,
       "driverMinimum": 580,
       "driverTooOld": false,
       "proposedProfile": "16gb",
       "belowSmallestTier": false,
-      "broughtModelMaxMib": 15279
+      "broughtModelMaxMib": 15279,
+      "recommendedRecognition": "medium"
     },
     "models": [
       {
