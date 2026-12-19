@@ -8,6 +8,9 @@ use jarvis_protocol::{CoreToolName, Lang, ToolLabel};
 
 use crate::core_label::core_label;
 use crate::plugins_tool::SpokenTool;
+use markdown::Markdown;
+
+mod markdown;
 
 /// The names of the tools the model may write, each with what the user
 /// reads in its place. A name is known only when it holds a `.` or a `_`,
@@ -85,7 +88,7 @@ impl ToolNames {
     /// of its name.
     pub(super) fn labelled(&self, line: &str) -> String {
         let mut shown = String::with_capacity(line.len());
-        self.label_into(&mut shown, line, &mut Read::default(), true);
+        self.label_into(&mut shown, line, &mut Markdown::default(), true);
         shown
     }
 
@@ -97,12 +100,12 @@ impl ToolNames {
         &self,
         shown: &mut String,
         text: &'t str,
-        read: &mut Read,
+        read: &mut Markdown,
         last: bool,
     ) -> &'t str {
         let mut rest = text;
         while let Some(c) = rest.chars().next() {
-            let found = if !read.in_code && starts_word(read.before) {
+            let found = if !read.verbatim() && starts_word(read.before()) {
                 self.find(rest, last)
             } else {
                 Found::Word
@@ -155,45 +158,6 @@ impl ToolNames {
     }
 }
 
-/// What a text read so far says of the text to come.
-#[derive(Debug, Default)]
-struct Read {
-    /// The last character read.
-    before: Option<char>,
-    /// Inside a fenced code block: its text is code, left as written.
-    in_code: bool,
-    line: Line,
-}
-
-/// Where the line being read stands, to find a code fence at its start.
-#[derive(Debug, Default, Clone, Copy)]
-enum Line {
-    /// Nothing but spaces so far.
-    #[default]
-    Start,
-    /// It starts with this mark, once or twice.
-    Marks(char, u8),
-    /// Past its start.
-    Text,
-}
-
-impl Read {
-    fn pass(&mut self, c: char) {
-        self.before = Some(c);
-        self.line = match self.line {
-            _ if c == '\n' => Line::Start,
-            Line::Start if c.is_whitespace() => Line::Start,
-            Line::Start if matches!(c, '`' | '~') => Line::Marks(c, 1),
-            Line::Marks(mark, 1) if c == mark => Line::Marks(mark, 2),
-            Line::Marks(mark, _) if c == mark => {
-                self.in_code = !self.in_code;
-                Line::Text
-            }
-            Line::Start | Line::Marks(..) | Line::Text => Line::Text,
-        };
-    }
-}
-
 /// Whether a name may start after `before`: `ui.show` is no name in
 /// `menu.ui.show` nor in `xui.show`.
 fn starts_word(before: Option<char>) -> bool {
@@ -224,7 +188,7 @@ pub(super) struct ShownNames {
     /// The start of a word that may become a name, at most a name and a `.`.
     held: String,
     /// What came ahead of `held`.
-    read: Read,
+    read: Markdown,
 }
 
 impl ShownNames {
@@ -233,7 +197,7 @@ impl ShownNames {
         Self {
             names,
             held: String::new(),
-            read: Read::default(),
+            read: Markdown::default(),
         }
     }
 
@@ -256,8 +220,7 @@ impl ShownNames {
         let mut shown = String::with_capacity(held.len());
         self.names
             .label_into(&mut shown, &held, &mut self.read, true);
-        self.read.before = None;
-        self.read.line = Line::Start;
+        self.read.break_line();
         shown
     }
 }
@@ -400,6 +363,40 @@ mod tests {
     }
 
     #[test]
+    fn a_fence_closes_only_its_own_block() {
+        // Code within a line opens no block.
+        assert_eq!(
+            shown(Lang::Fr, &["```ui.show``` ouvre.\nPuis ui.show."]).concat(),
+            "```ui.show``` ouvre.\nPuis « Afficher une vue »."
+        );
+        // A block in a list or a quote, and one that holds a shorter fence or
+        // the other mark.
+        for block in [
+            "1. ```python\n   x = settings.get(1)\n   ```\n",
+            "- ```\n  ui.show\n  ```\n",
+            "> ```\n> ui.show\n> ```\n",
+            "~~~\n```\nui.show\n~~~\n",
+            "````\n```\nui.show\n````\n",
+            "```\n``` non\nui.show\n```\n",
+        ] {
+            let text = format!("{block}Avec ui.show.");
+            assert_eq!(
+                shown(Lang::Fr, &[&text]).concat(),
+                format!("{block}Avec « Afficher une vue ».")
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_in_an_address_stays_as_written() {
+        let address = "https://example.com/api?method=settings.get#ui.show";
+        assert_eq!(
+            shown(Lang::Fr, &["Voir https:/", &address[7..], " ou ui.show."]).concat(),
+            format!("Voir {address} ou « Afficher une vue ».")
+        );
+    }
+
+    #[test]
     fn an_english_label_ends_no_sentence_before_it() {
         let text = shown(Lang::En, &["Done. ui.show is next."]).concat();
         assert_eq!(SentenceSplitter::new().feed(&text), ["Done."]);
@@ -411,7 +408,7 @@ mod tests {
             parts in prop::collection::vec(
                 prop::sample::select(vec![
                     "reminders.create", "files.read", "files.read_pdf", "ui.show", "mail.sort",
-                    "remin", "ui", " ", ".", "_", "é", "🙂", "\n", "`", "```", "/",
+                    "remin", "ui", " ", ".", "_", "é", "🙂", "\n", "`", "```", "~", "/", ":", "- ", "1", ">",
                 ]),
                 0..12,
             ),
