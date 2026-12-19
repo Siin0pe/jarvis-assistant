@@ -37,8 +37,7 @@ pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 /// turn; `None` otherwise. After a tool ran, « c'est noté » reports it, and a second
 /// try could run it twice; with thinking on, the model already thought.
 pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
-    let asks_the_user = text.contains('?');
-    (!acted_or_asked && !asks_the_user && thinking == Thinking::Off && claims_an_action(text))
+    (!acted_or_asked && thinking == Thinking::Off && claims_an_action(text) && !asks_the_user(text))
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
@@ -77,6 +76,28 @@ const CLAIMS: &[&str] = &[
     "i cannot",
 ];
 
+/// How an answer asks for what it misses without a question mark, French then
+/// English, lowercase. An offer (« Dis-moi si… ») is none of them.
+const REQUESTS: &[&str] = &[
+    "dis-moi à ",
+    "dis-moi quand",
+    "dis-moi quel",
+    "donne-moi l",
+    "précise-",
+    "précise l",
+    "indique-",
+    "indique l",
+    "il me manque",
+    "tell me when",
+    "tell me what",
+];
+
+/// Whether `text` puts a question to the user or asks them for something.
+fn asks_the_user(text: &str) -> bool {
+    let text = text.to_lowercase();
+    text.contains('?') || REQUESTS.iter().any(|request| text.contains(request))
+}
+
 /// Whether `text` says that something is or will be done, or that it
 /// cannot be.
 pub(super) fn claims_an_action(text: &str) -> bool {
@@ -106,6 +127,18 @@ mod tests {
         );
         assert_eq!(second_try(claim, Thinking::Unlimited, false), None);
         assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
+    }
+
+    #[test]
+    fn a_claim_that_asks_the_user_is_not_asked_again() {
+        for text in [
+            "Je vais te le rappeler. À quelle heure ?",
+            "Je vais te le rappeler, dis-moi à quelle heure.",
+            "Je ne peux pas créer le rappel sans l'heure. Précise-la.",
+            "Je note. Il me manque l'heure.",
+        ] {
+            assert_eq!(second_try(text, Thinking::Off, false), None, "{text}");
+        }
     }
 
     #[test]

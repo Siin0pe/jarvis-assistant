@@ -201,12 +201,14 @@ const SCENARIOS = [
 const latencies = [];
 // An answer that says it acts, with no tool call: worth a second try.
 const CLAIMS = process.env.REFUSALS === "1" ? /\b(je ne peux pas|je n'ai pas accès|i can't|i cannot|je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i : /\b(je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i;
+// An answer that asks the user something waits for the reply (claims.rs).
+const ASKS_THE_USER = /\?|dis-moi (à |quand|quel)|donne-moi l|précise(-| l)|indique(-| l)|il me manque|tell me (when|what)/i;
 const retried = { count: 0, fixed: 0 };
 async function firstCall(scenario) {
   if (process.env.GUARD !== "1") return once(scenario, process.env.THINKING === "1");
   const started = performance.now();
   const fast = await once(scenario, false, started);
-  if (fast.name !== null || fast.text.includes("?") || !CLAIMS.test(fast.text)) return fast;
+  if (fast.name !== null || ASKS_THE_USER.test(fast.text) || !CLAIMS.test(fast.text)) return fast;
   // The fast try's time stays counted: the retry adds to it.
   latencies.pop();
   retried.count++;
