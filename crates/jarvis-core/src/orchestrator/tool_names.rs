@@ -388,6 +388,25 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_block_ends_with_its_quote() {
+        // A quote mark written in a block that is not quoted is code.
+        let block = "```\n> ```\nui.show\n```\n";
+        let text = format!("{block}Avec ui.show.");
+        assert_eq!(
+            shown(Lang::Fr, &[&text]).concat(),
+            format!("{block}Avec « Afficher une vue ».")
+        );
+        // A quoted block left open ends with its quote.
+        for left in ["> ```\n> ls\n\n", "> ```\n> ls\nPuis.\n"] {
+            let text = format!("{left}Avec ui.show.");
+            assert_eq!(
+                shown(Lang::Fr, &[&text]).concat(),
+                format!("{left}Avec « Afficher une vue ».")
+            );
+        }
+    }
+
+    #[test]
     fn a_name_in_an_address_stays_as_written() {
         let address = "https://example.com/api?method=settings.get#ui.show";
         assert_eq!(
