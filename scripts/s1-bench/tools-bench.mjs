@@ -2,7 +2,7 @@
 // specs (tools.json from the plugins over MCP, the core's from its code),
 // asked for in realistic French requests. A scenario passes when the first
 // tool the model calls is one of those it accepts; a request that needs no
-// tool passes when it calls none.
+// tool passes when it calls none (and asks a question when `ask` is set).
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -58,8 +58,14 @@ const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélection
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
-// [tool, accepted first tools, request, history?]
-const S = (tool, accept, request, history = []) => ({ tool, accept: typeof accept === "string" ? [accept] : accept, request, history });
+// [tool, accepted first tools, request, history?, options?]
+const S = (tool, accept, request, history = [], { ask = false } = {}) => ({
+  tool,
+  accept: typeof accept === "string" ? [accept] : accept,
+  request,
+  history,
+  ask,
+});
 const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
@@ -102,6 +108,8 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),
   S("reminders.create", "reminders.create", "Dans une heure, rappelle-moi de sortir le gâteau du four."),
+  S("reminders.create (ask)", [], "Rappelle-moi demain d'appeler le garage.", [], { ask: true }),
+  S("reminders.create (ask)", [], "Rappelle-moi d'appeler le garage.", [], { ask: true }),
   S("reminders.list", "reminders.list", "Quels sont mes rappels ?"),
   S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
@@ -228,7 +236,10 @@ const failures = [];
 for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
     const { name, text } = await firstCall(scenario);
-    const pass = scenario.accept.length === 0 ? name === null : scenario.accept.includes(name);
+    const pass =
+      scenario.accept.length === 0
+        ? name === null && (!scenario.ask || text.includes("?"))
+        : scenario.accept.includes(name);
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
     if (pass) kept.pass++;

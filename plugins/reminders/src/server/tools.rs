@@ -62,7 +62,7 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating. The user's request gives the date: compute it from the current date and time zone in the system prompt.",
+            "Create a reminder, one time or repeating. The user's request gives the date and time, or a duration such as \"in an hour\": compute them from the current date and time zone in the system prompt. If the date or the time is missing, do not call this tool and never invent it: ask the user for the missing date or time first.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -136,14 +136,40 @@ pub(crate) fn list() -> Vec<Tool> {
 }
 
 #[cfg(test)]
-mod order_tests {
+mod tests {
     use super::list;
-    use crate::names::RemindersTool;
+    use crate::names::{CREATE, RemindersTool};
 
     #[test]
     fn the_tools_served_are_every_name_in_order() {
         let served: Vec<String> = list().into_iter().map(|tool| tool.name.into()).collect();
         let named: Vec<&str> = RemindersTool::ALL.iter().map(RemindersTool::name).collect();
         assert_eq!(served, named);
+    }
+
+    #[test]
+    fn create_asks_for_a_missing_date_or_time_without_inventing_it() {
+        let create = list()
+            .into_iter()
+            .find(|tool| tool.name.as_ref() == CREATE)
+            .expect("reminders.create");
+        let description = create.description.as_deref().expect("a description");
+        let lower = description.to_ascii_lowercase();
+        assert!(
+            lower.contains("missing") && lower.contains("ask"),
+            "expected the description to ask for a missing date or time: {description}"
+        );
+        assert!(
+            lower.contains("do not call") || lower.contains("never call"),
+            "expected the description to forbid calling without a date or time: {description}"
+        );
+        assert!(
+            lower.contains("invent") || lower.contains("guess"),
+            "expected the description to forbid inventing a date or time: {description}"
+        );
+        assert!(
+            lower.contains("duration"),
+            "expected the description to keep a duration as a direct call: {description}"
+        );
     }
 }
