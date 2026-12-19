@@ -62,7 +62,7 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating. The user's request gives the date and time: compute them from the current date and time zone in the system prompt. A time alone means its next occurrence, a daily reminder needs no date, and a duration in minutes or hours such as \"in an hour\" gives both. Otherwise, if the date or the time is missing, do not call this tool and never invent it: ask only for the missing date or time.",
+            "Create a reminder, one time or repeating. The user's request gives the date and time: compute them from the current date and time zone in the system prompt. A time alone means the next occurrence of a one-time reminder, a daily or weekdays reminder needs no date, a weekly, monthly or yearly one needs its day, and a duration in minutes or hours such as \"in an hour\" gives both. Otherwise, if the date or the time is missing, do not call this tool and never invent it: ask only for the missing date or time.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -154,26 +154,18 @@ mod tests {
             .find(|tool| tool.name.as_ref() == CREATE)
             .expect("reminders.create");
         let description = create.description.as_deref().expect("a description");
-        let lower = description.to_ascii_lowercase();
-        assert!(
-            lower.contains("missing") && lower.contains("ask"),
-            "expected the description to ask for a missing date or time: {description}"
-        );
-        assert!(
-            lower.contains("do not call") || lower.contains("never call"),
-            "expected the description to forbid calling without a date or time: {description}"
-        );
-        assert!(
-            lower.contains("invent") || lower.contains("guess"),
-            "expected the description to forbid inventing a date or time: {description}"
-        );
-        assert!(
-            lower.contains("duration in minutes or hours"),
-            "expected the description to keep a short duration as a direct call: {description}"
-        );
-        assert!(
-            lower.contains("time alone") && lower.contains("daily reminder needs no date"),
-            "expected the description to keep an evident date as a direct call: {description}"
-        );
+        for rule in [
+            "if the date or the time is missing, do not call this tool and never invent it",
+            "ask only for the missing date or time",
+            "A time alone means the next occurrence of a one-time reminder",
+            "a daily or weekdays reminder needs no date",
+            "a weekly, monthly or yearly one needs its day",
+            "a duration in minutes or hours",
+        ] {
+            assert!(
+                description.contains(rule),
+                "expected « {rule} » in: {description}"
+            );
+        }
     }
 }
