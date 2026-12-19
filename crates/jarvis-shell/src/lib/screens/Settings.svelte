@@ -10,7 +10,6 @@
   import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
-  import type { PluginId } from "../protocol/PluginId";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
   import GeneralSection from "../settings/GeneralSection.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
@@ -27,7 +26,6 @@
   let {
     nav,
     section,
-    plugin,
     folders = false,
     hud,
     send,
@@ -36,8 +34,6 @@
   }: {
     nav: Navigator;
     section: SettingsSection;
-    /** The function whose page « Fonctions » opens on. */
-    plugin?: PluginId;
     /** « Confidentialité » opens on the folders Jarvis may reach. */
     folders?: boolean;
     hud: HudState;
@@ -64,7 +60,7 @@
     {/each}
   {/snippet}
   {#if section === "functions"}
-    <FunctionsSection {hud} {send} opened={plugin} />
+    <FunctionsSection {hud} {send} />
   {:else if section === "general"}
     <GeneralSection {hud} {send} {theme} />
   {:else if section === "model"}

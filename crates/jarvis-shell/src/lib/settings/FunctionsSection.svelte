@@ -14,7 +14,6 @@
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
   // connexion » opens the window that adds one.
-  import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -41,12 +40,9 @@
   let {
     hud,
     send,
-    opened,
   }: {
     hud: HudState;
     send: Send;
-    /** The plugin whose page shows first, when the bar of functions opened it. */
-    opened?: PluginId;
   } = $props();
 
   type Listed =
@@ -65,7 +61,7 @@
 
   let listed = $state<Listed>({ kind: "loading" });
   let permissions = $state<Permissions>({ kind: "loading" });
-  let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
+  let chosen = $state<PluginId | ConnectionId | null>(null);
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
   /** Connection commands not yet answered, and the last refusal of each. */

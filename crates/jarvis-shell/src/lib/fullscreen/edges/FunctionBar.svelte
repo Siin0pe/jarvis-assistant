@@ -1,10 +1,9 @@
 <script lang="ts">
-  // The full screen's bar of functions: an icon for each function on, on
-  // the glass of the panels between two corner brackets, down
+  // The full screen's bar of functions: an icon for each function on that
+  // has a window, on the glass of the panels between two corner brackets, down
   // the left side, across the top or down the right side as the settings
   // say. Each icon is a real button, named by its function, that opens or
-  // closes its window (`aria-pressed`), or opens its page in « Fonctions »
-  // when it has no window; the function in use carries the
+  // closes its window (`aria-pressed`); the function in use carries the
   // still square of `StatusBadge`. The icons are `CornerActions`' buttons:
   // the accent dimmed at rest, lit on hover, focus or while open, and the
   // name in a tooltip toward the room.
@@ -28,7 +27,7 @@
     active: PluginId | null;
     /** The functions whose window is open. */
     open: readonly PluginId[];
-    /** Opens or closes a function's window, or opens its page; its button gives where it sits. */
+    /** Opens or closes a function's window; its button gives where it sits. */
     ontoggle: (id: PluginId, button: HTMLElement) => void;
   } = $props();
 </script>
@@ -41,7 +40,7 @@
         type="button"
         class="action"
         aria-label={entry.name}
-        aria-pressed={entry.window ? open.includes(entry.id) : undefined}
+        aria-pressed={open.includes(entry.id)}
         data-plugin={entry.id}
         onclick={(event) => ontoggle(entry.id, event.currentTarget)}
       >

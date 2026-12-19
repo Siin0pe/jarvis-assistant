@@ -146,25 +146,28 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
 
 const WEB = plugin("jarvis.web", "Web", ["network"]);
 const FILES = plugin("jarvis.files", "Fichiers", ["files"]);
-const REMINDERS = plugin("jarvis.reminders", "Rappels", ["notify"], false);
+const WRITING = plugin("jarvis.writing", "Rédaction", ["notify"], false);
 
 describe("functionEntries", () => {
-  it("lists every plugin on, in the core's order, and says which declare a window", () => {
-    expect(functionEntries([WEB, REMINDERS, FILES], {})).toEqual([
-      { id: "jarvis.web", name: "Web", icon: "search", window: true },
-      { id: "jarvis.reminders", name: "Rappels", icon: null, window: false },
-      { id: "jarvis.files", name: "Fichiers", icon: "search", window: true },
+  it("lists the plugins on that declare a window, in the core's order", () => {
+    expect(functionEntries([WEB, WRITING, FILES], {})).toEqual([
+      { id: "jarvis.web", name: "Web", icon: "search" },
+      { id: "jarvis.files", name: "Fichiers", icon: "search" },
     ]);
   });
 
+  it("gives a plugin without a window no icon, whatever its state", () => {
+    for (const status of ["starting", "running"] as const) {
+      expect(functionEntries([WRITING], { "jarvis.writing": { status } })).toEqual([]);
+    }
+  });
+
   it("follows `plugin.state`: a plugin turned on gains its icon, one turned off or failed loses it", () => {
-    const off = { ...REMINDERS, state: { status: "disabled" as const } };
+    const off = { ...FILES, state: { status: "disabled" as const } };
     expect(functionEntries([off], {})).toEqual([]);
-    expect(functionEntries([off], { "jarvis.reminders": { status: "starting" } })).toEqual([
-      { id: "jarvis.reminders", name: "Rappels", icon: null, window: false },
-    ]);
+    expect(functionEntries([off], { "jarvis.files": { status: "starting" } })).toHaveLength(1);
     expect(functionEntries([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([
-      { id: "jarvis.files", name: "Fichiers", icon: "search", window: true },
+      { id: "jarvis.files", name: "Fichiers", icon: "search" },
     ]);
     expect(functionEntries([WEB], { "jarvis.web": { status: "failed", reason: "x" } })).toEqual([]);
     expect(functionEntries([WEB], { "jarvis.web": { status: "restarting", attempt: 1 } })).toHaveLength(1);

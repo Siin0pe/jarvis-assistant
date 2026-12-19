@@ -84,9 +84,8 @@ describe("Header", () => {
 
 describe("FunctionBar", () => {
   const entries = [
-    { id: "jarvis.reminders", name: "Rappels", icon: "bell" as const, window: true },
-    { id: "jarvis.files", name: "Fichiers", icon: null, window: true },
-    { id: "jarvis.writing", name: "Rédaction", icon: null, window: false },
+    { id: "jarvis.reminders", name: "Rappels", icon: "bell" as const },
+    { id: "jarvis.files", name: "Fichiers", icon: null },
   ];
 
   it("names each icon by its function, marks the open windows and opens one from its button", () => {
@@ -96,9 +95,8 @@ describe("FunctionBar", () => {
     expect(nav.getAttribute("aria-label")).toBe(texts.functions.label);
     expect(nav.classList.contains("left")).toBe(true);
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels", "Fichiers", "Rédaction"]);
-    // A function without a window opens its page: a plain button, not a toggle.
-    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", null]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Rappels", "Fichiers"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
     // An icon drawn by the HUD; a function without one shows its initial.
     expect(buttons[0].querySelector("svg path")).not.toBeNull();
     expect(buttons[1].textContent).toContain("F");
