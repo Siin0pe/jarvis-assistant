@@ -397,11 +397,16 @@ mod tests {
             format!("{block}Avec « Afficher une vue ».")
         );
         // A quoted block left open ends with its quote.
-        for left in ["> ```\n> ls\n\n", "> ```\n> ls\nPuis.\n"] {
-            let text = format!("{left}Avec ui.show.");
+        for left in [
+            "> ```\n> ls\n\n",
+            "> ```\n> ls\nPuis.\n",
+            "> ```\n> ls\n",
+            "> > ```\n> ",
+        ] {
+            let text = format!("{left}ui.show ok.");
             assert_eq!(
                 shown(Lang::Fr, &[&text]).concat(),
-                format!("{left}Avec « Afficher une vue ».")
+                format!("{left}« Afficher une vue » ok.")
             );
         }
     }

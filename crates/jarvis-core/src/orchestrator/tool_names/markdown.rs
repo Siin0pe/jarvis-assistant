@@ -67,9 +67,11 @@ impl Markdown {
         self.before
     }
 
-    /// Whether what comes is code or an address, left as written.
+    /// Whether the word that comes is code or an address, left as written.
     pub(super) fn verbatim(&self) -> bool {
-        self.fence.is_some()
+        // A line that starts short of the block's quotes has left the block.
+        self.fence
+            .is_some_and(|open| !matches!(self.line, Line::Start) || self.quotes >= open.quotes)
             || matches!(self.line, Line::Opening(..) | Line::Marks(_, 3..))
             || matches!(self.address, Address::Inside)
     }
