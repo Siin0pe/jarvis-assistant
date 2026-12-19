@@ -244,6 +244,14 @@ describe("FunctionsSection", () => {
     expect(row(root, "Fichiers").textContent).toContain(texts.functions.failed);
   });
 
+  it("opens on the page of the function the screen names", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const { send } = core({ "plugin.list": LIST });
+    const root = render(FunctionsSection, { hud: store.state, send, opened: "jarvis.files" });
+    await settle();
+    expect(find(root, "h3").textContent).toBe("Fichiers");
+  });
+
   it("puts the switch back and says why when the core refuses", async () => {
     const { root } = mount({
       "plugin.list": LIST,

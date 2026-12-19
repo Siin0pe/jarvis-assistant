@@ -2,6 +2,7 @@
 // Pure: `Navigator` applies these moves, the windows carry them.
 
 import type { HudView } from "../protocol/HudView";
+import type { PluginId } from "../protocol/PluginId";
 
 /** The settings' sections, in the mockup's order. */
 export const SETTINGS_SECTIONS = [
@@ -22,8 +23,9 @@ export const DEFAULT_SECTION: SettingsSection = "model";
 /** A screen of the main window. */
 export type Screen =
   | { name: "fullscreen" }
-  /** `folders`: « Confidentialité » opens on the folders Jarvis may reach. */
-  | { name: "settings"; section: SettingsSection; folders?: boolean }
+  /** `plugin`: the function whose page « Fonctions » opens on; `folders`:
+   * « Confidentialité » opens on the folders Jarvis may reach. */
+  | { name: "settings"; section: SettingsSection; plugin?: PluginId; folders?: boolean }
   | { name: "history" }
   | { name: "onboarding" };
 
