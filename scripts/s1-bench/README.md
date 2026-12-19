@@ -7,7 +7,7 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 98 requests over the 39
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 104 requests over the 39
   tools. A request passes when the first tool called is right, or when none
   is called and none is needed. It prints the overall score, the per-tool
   scores, the failures and the first token's median and 90th percentile, and

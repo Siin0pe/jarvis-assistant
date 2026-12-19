@@ -2,7 +2,7 @@
 // specs (tools.json from the plugins over MCP, the core's from its code),
 // asked for in realistic French requests. A scenario passes when the first
 // tool the model calls is one of those it accepts; a request that needs no
-// tool passes when it calls none (and asks a question when `ask` is set).
+// tool passes when it calls none (and asks for the date or time when `ask` is set).
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -110,6 +110,10 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Dans une heure, rappelle-moi de sortir le gâteau du four."),
   S("reminders.create (ask)", [], "Rappelle-moi demain d'appeler le garage.", [], { ask: true }),
   S("reminders.create (ask)", [], "Rappelle-moi d'appeler le garage.", [], { ask: true }),
+  S("reminders.create (ask)", [], "Rappelle-moi dans trois jours d'appeler le garage.", [], { ask: true }),
+  S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
+  S("reminders.create", "reminders.create", "Rappelle-moi tous les jours à 8 heures de prendre mes médicaments."),
+  S("reminders.create", "reminders.create", "Rappelle-moi dimanche à 16 heures d'appeler le garage."),
   S("reminders.list", "reminders.list", "Quels sont mes rappels ?"),
   S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
@@ -238,7 +242,7 @@ for (const scenario of SCENARIOS) {
     const { name, text } = await firstCall(scenario);
     const pass =
       scenario.accept.length === 0
-        ? name === null && (!scenario.ask || text.includes("?"))
+        ? name === null && (!scenario.ask || /(heure|quand|quel jour|quelle date)[^.!?]*\?/i.test(text))
         : scenario.accept.includes(name);
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
