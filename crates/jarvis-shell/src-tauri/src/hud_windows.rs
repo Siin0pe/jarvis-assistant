@@ -21,7 +21,7 @@
 //! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
 //! screen without a Space, is `set_fullscreen` on Windows and Linux.
 //!
-//! Started by the computer, Jarvis opens no window (`hidden`).
+//! Started by the computer, Jarvis opens the orb alone (`hidden`).
 
 use std::sync::Arc;
 
@@ -44,7 +44,7 @@ mod system;
 #[path = "hud_windows/system/windows.rs"]
 mod system;
 
-pub(crate) use hidden::{at_start, open_hidden};
+pub(crate) use hidden::Opening;
 pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
 pub(crate) use reveal::Reveal;
 
@@ -166,10 +166,10 @@ pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
 
 /// Makes the main window fill the screen at start where the shell does it
 /// (macOS, `set_simple_fullscreen`); `tauri.conf.json` does elsewhere. A
-/// start with no window leaves it alone.
-pub(crate) fn fill_at_start<R: Runtime>(app: &AppHandle<R>, hidden: bool) {
+/// start with the computer leaves it alone.
+pub(crate) fn fill_at_start<R: Runtime>(app: &AppHandle<R>, opening: Opening) {
     if system::FILLS_AT_START
-        && !hidden
+        && opening == Opening::FullScreen
         && let Some(main) = app.get_webview_window(MAIN_WINDOW)
     {
         try_fill_screen(&main);

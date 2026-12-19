@@ -52,6 +52,10 @@ describe("AutostartRow", () => {
     expect(linux.textContent).not.toContain("flèche");
   });
 
+  it("says on each system that Jarvis opens as the orb", () => {
+    for (const help of Object.values(texts.autostart.help)) expect(help).toContain("s'ouvre en orbe");
+  });
+
   it("reads the system again after a failed change", async () => {
     const { send } = core({
       "autostart.get": [state(false), state(true)],

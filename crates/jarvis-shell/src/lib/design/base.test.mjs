@@ -25,6 +25,13 @@ test("the document never scrolls: each screen scrolls in its own frame", () => {
   assert.equal(declarations("html, body").overflow, "hidden");
 });
 
+test("a page draws no background before its root is mounted", () => {
+  // The orb's window is shown as it is created, when the computer starts Jarvis.
+  assert.equal(declarations("body:has(> #app:empty)").background, "transparent");
+  const html = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(html, /<body>\s*<div id="app"><\/div>\s*<\/body>/);
+});
+
 test("a visually hidden line is pinned to the top left, out of the flow's end", () => {
   const rules = declarations(".visually-hidden");
   assert.equal(rules.position, "absolute");
