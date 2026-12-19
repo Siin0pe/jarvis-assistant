@@ -130,8 +130,11 @@ impl Store {
             .iter()
             .position(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
-        let before = describe(&self.reminders[index])?;
         let mut reminder = self.reminders[index].clone();
+        // A reminder whose occurrence cannot be told (a snooze past the
+        // clock's range) is still changed: a new date is what repairs it.
+        let before =
+            describe(&reminder).unwrap_or_else(|error| format!("« {} » ({error})", reminder.text));
         if let Some(text) = change.text {
             text.trim().clone_into(&mut reminder.text);
         }

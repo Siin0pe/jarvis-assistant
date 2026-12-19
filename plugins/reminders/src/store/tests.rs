@@ -387,6 +387,40 @@ fn a_refused_update_leaves_the_reminder_as_it_was() {
 }
 
 #[test]
+fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
+    let mut store = Store::default();
+    let call = new("appeler Paul", "2026-12-10T09:00:00");
+    store.create(call, 0, "rem-1".into()).expect("created");
+    store.reminders[0].snoozed_until_ms = Some(u64::MAX);
+    store
+        .list()
+        .expect_err("the snooze is past the clock's range");
+    let change = Change {
+        at: Some(at("2026-12-10T10:30:00")),
+        ..Change::default()
+    };
+    assert_eq!(
+        store.update("rem-1", change).expect("repaired"),
+        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00)."
+    );
+    store.list().expect("listed again");
+}
+
+#[test]
+fn a_date_before_the_epoch_is_refused_and_not_kept() {
+    let mut store = Store::default();
+    let call = new("appeler Paul", "2026-12-10T09:00:00");
+    store.create(call, 0, "rem-1".into()).expect("created");
+    let before = store.clone();
+    let change = Change {
+        at: Some(at("1960-01-01T09:00:00")),
+        ..Change::default()
+    };
+    store.update("rem-1", change).expect_err("refused");
+    assert_eq!(store, before);
+}
+
+#[test]
 fn an_update_of_the_schedule_starts_the_reminder_anew() {
     let mut store = Store::default();
     let mut repeating = new("sortir le linge", "2026-12-10T09:00:00");
