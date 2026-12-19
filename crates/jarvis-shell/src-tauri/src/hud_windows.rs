@@ -21,7 +21,7 @@
 //! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
 //! screen without a Space, is `set_fullscreen` on Windows and Linux.
 //!
-//! Started by the computer, Jarvis opens the orb alone (`hidden`).
+//! Started by the computer, Jarvis opens the orb alone (`opening`).
 
 use std::sync::Arc;
 
@@ -30,8 +30,8 @@ use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
 
-mod hidden;
 mod names;
+mod opening;
 mod placement;
 mod reveal;
 #[cfg(target_os = "linux")]
@@ -44,8 +44,8 @@ mod system;
 #[path = "hud_windows/system/windows.rs"]
 mod system;
 
-pub(crate) use hidden::Opening;
 pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
+pub(crate) use opening::Opening;
 pub(crate) use reveal::Reveal;
 
 /// Moves the orb's window to its place ([`placement::place`]).
