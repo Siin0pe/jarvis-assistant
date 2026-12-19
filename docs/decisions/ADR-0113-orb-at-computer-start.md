@@ -25,6 +25,7 @@ A start by hand still opens the full screen.
 
 - The orb is an exception to the rule that a window is created hidden and shown once its page has loaded (`crates/jarvis-shell/AGENTS.md`).
 - The orb counts as seen from the start, so the telemetry and sound levels of § 6.7 run as they do in orb mode.
+- On Linux, not taking the focus is asked for, not guaranteed: tao 0.38 only withholds the window's accept-focus until its first draw (`src/platform_impl/linux/window.rs`), then the window manager or the Wayland compositor decides. Not checked on a desktop.
 - On Linux under Wayland the system places the orb ([ADR-0044](ADR-0044-hud-windows-per-system.md)), so the setting's text gives no place there.
 - The orb opens at its usual place, not where the user last moved it.
 
