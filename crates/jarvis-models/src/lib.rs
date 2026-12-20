@@ -72,4 +72,4 @@ pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFil
 pub use space::{FreeSpace, RESERVE, system_free_space};
 #[cfg(feature = "download")]
 pub use store::ModelsFolder;
-pub use voice::{Voice, VoiceEngine};
+pub use voice::{ManifestVoiceModels, Voice, VoiceEngine};

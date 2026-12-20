@@ -1,6 +1,6 @@
 # ADR-0074: What the refactor checked by hand, and which of it becomes a check
 
-- Status: Proposed (JAR-289; the one check marked « built » is in the same change and passes CI, the rest is proposed)
+- Status: Accepted (2026-12-20): the crate-graph check is built and all five pending `confirm: true` edges are settled below; the other proposals stay open.
 - Date: 2026-12-11
 
 ## Context
@@ -38,7 +38,11 @@ No existing tool limits an outside crate to some modules:
 
 ## Consequences
 
-- The 40 allowed edges are the workspace as found on 2026-12-11, not a chosen design: the four marked `confirm: true` are still to be kept, moved into the protocol or forbidden.
+- **All five `confirm: true` edges settled (2026-12-20)**:
+  - `jarvis-models` → `jarvis-storage`: removed (`jarvis-models` resolves `JARVIS_DATA_DIR` / `dirs::data_local_dir()` directly in its CLI binary, matching `jarvis-cli`).
+  - `jarvis-voice` → `jarvis-models`: decoupled through the `VoiceModels` port and `VoiceEngine` in `jarvis-protocol`, implemented by `jarvis-models::ManifestVoiceModels` and wired by `jarvis-shell` and `jarvis-bench` (`jarvis-models` stays a dev-dependency of `jarvis-voice` for tests only).
+  - `jarvis-model` → `jarvis-process`: confirmed as shared OS child-process supervision infrastructure (alongside `jarvis-plugins`).
+  - `jarvis-bench` → `jarvis-voice` and `jarvis-bench` → `jarvis-models`: confirmed because `jarvis-bench` is a development composition root that assembles the real adapters to measure them.
 - The crate graph can no longer drift: AGENTS.md's « Ports and adapters » now names the check and `docs/architecture.md` draws the same graph, so a dependency is changed in three places on purpose.
 - A new dependency between workspace crates needs an entry and a reason, as a new exception does elsewhere (ADR-0041).
 - The proposals add checks, none removes one.

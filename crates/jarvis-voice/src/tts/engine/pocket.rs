@@ -26,8 +26,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-use jarvis_models::VoiceEngine;
 use jarvis_protocol::Lang;
+use jarvis_protocol::VoiceEngine;
 use pocket_tts::model::CpuBackend;
 use pocket_tts::{Config, LoadOptions, TtsModel, VoiceState};
 use tokio_util::sync::CancellationToken;

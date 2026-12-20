@@ -29,7 +29,7 @@ ADR-0024 left two questions for the specification, answered the same day with th
 ## Consequences
 
 - The gate never refuses a protected folder by itself any more: a refusal comes from the data folder, a folder the user forbids, a rule, a path it could not check, or the user's answer.
-- `PermissionReason` has a fifth value, `ToolPolicy` a new optional field and `PermissionSettings` a new list: the TypeScript bindings change; a manifest without `alwaysAllowBy` keeps its behavior.
+- `PermissionReason` has a fifth value, `ToolPolicy` a new optional field and `PermissionSettings` a new list: the TypeScript bindings change; a manifest without `alwaysAllowBy` keeps its behaviour.
 - The HUD's card (JAR-17) hides « toujours » when one of its calls is in a protected folder, and the settings screen lets the user take a folder off the protected list or add one to the forbidden list.
 - AGENTS.md's rule on protected folders says « asked, every time; the data folder refused ».
 

@@ -196,6 +196,10 @@ jobs:
         if: steps.changes.outputs.frontend == 'true'
         run: npm run check
 
+      - name: Lint the HUD
+        if: steps.changes.outputs.frontend == 'true'
+        run: npm run lint -w jarvis-shell
+
       - name: Test the HUD
         if: steps.changes.outputs.frontend == 'true'
         # vitest (components), then the contrast of the design tokens.

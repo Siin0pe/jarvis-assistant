@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use jarvis_models::VoiceEngine;
+use jarvis_protocol::VoiceEngine;
 
 use super::fake::{FakeLoader, FakePriority, Shared};
 use super::*;

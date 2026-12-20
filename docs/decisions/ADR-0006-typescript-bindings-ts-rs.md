@@ -36,7 +36,7 @@ Pitfalls found in a test on 2026-12-03 (edition 2024, Rust 1.92, ts-rs 12, check
 
 - `serde_json::Value` (tool arguments) needs the `serde-json-impl` feature; it maps to a `JsonValue` type.
 - 64-bit and 128-bit integers map to `bigint` by default while serde_json sends a JSON `number`: `TS_RS_LARGE_INT = "number"` fixes it. Keep values below 2^53; use strings for random or hashed IDs.
-- On a tagged enum, `rename_all` renames variants only, not their fields (serde's own behavior): add `rename_all_fields = "camelCase"`.
+- On a tagged enum, `rename_all` renames variants only, not their fields (serde's own behaviour): add `rename_all_fields = "camelCase"`.
 - What worked: `import type` between generated files, tagged enums as discriminated unions, unit enums as string unions, `Option<T>` as `T | null`, JSON matching the generated types exactly.
 
 ## Sources

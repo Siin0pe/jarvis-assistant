@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use jarvis_models::{Manifest, ModelsError};
-use jarvis_protocol::{Lang, RecognitionModel, VoiceInfo};
+use jarvis_protocol::{Lang, RecognitionModel, VoiceInfo, VoiceModels, VoiceModelsError};
 
 use super::config::vad_settings;
 use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
@@ -19,10 +18,6 @@ use crate::silero::SileroVad;
 use crate::stt::{SecondPass, StreamingTransducer, SttEngine, TwoPass};
 use crate::tts::{AudioOutput, OutputError, SystemOutput, VoiceCatalog, VoiceSetupError, Voices};
 
-/// The speech detection model (ADR-0033) and its file.
-const VAD_MODEL: &str = "silero-vad-v6";
-const VAD_FILE: &str = "silero_vad.onnx";
-
 /// Opens the loudspeaker, once per start of the speech chain.
 pub type OpenOutput = Arc<dyn Fn() -> Result<Box<dyn AudioOutput>, OutputError> + Send + Sync>;
 
@@ -30,6 +25,7 @@ pub type OpenOutput = Arc<dyn Fn() -> Result<Box<dyn AudioOutput>, OutputError> 
 #[derive(Clone)]
 pub struct SystemVoice {
     models_dir: PathBuf,
+    models: Arc<dyn VoiceModels>,
     audio: Arc<dyn AudioBackend>,
     output: OpenOutput,
 }
@@ -43,13 +39,15 @@ impl std::fmt::Debug for SystemVoice {
 }
 
 impl SystemVoice {
-    /// The voice chain on the models of `models_dir` (`<data>/models/`),
-    /// the system's microphones and default loudspeaker.
+    /// The voice chain on the models of `models_dir` (`<data>/models/`)
+    /// resolved through `models`, the system's microphones and default
+    /// loudspeaker.
     #[must_use]
-    pub fn new(models_dir: impl Into<PathBuf>) -> Self {
+    pub fn new(models_dir: impl Into<PathBuf>, models: Arc<dyn VoiceModels>) -> Self {
         let output_clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
         Self {
             models_dir: models_dir.into(),
+            models,
             audio: Arc::new(SystemAudio),
             output: Arc::new(move || {
                 SystemOutput::open(Arc::clone(&output_clock))
@@ -69,13 +67,18 @@ impl SystemVoice {
     }
 }
 
-fn manifest() -> Result<Manifest, VoiceStartError> {
-    Manifest::bundled().map_err(|error| VoiceStartError::Manifest(error.to_string()))
+fn map_models_error(error: VoiceModelsError) -> VoiceStartError {
+    match error {
+        VoiceModelsError::Io { path, reason } => {
+            VoiceStartError::Voices(VoiceSetupError::ReadFolder { path, reason })
+        }
+        other => VoiceStartError::Manifest(other.to_string()),
+    }
 }
 
 impl VoiceParts for SystemVoice {
     fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
-        let catalog = VoiceCatalog::from_manifest(&manifest()?, &self.models_dir);
+        let catalog = VoiceCatalog::from_specs(self.models.voices().map_err(map_models_error)?);
         let started = Voices::start(catalog, voices)?;
         if started.switch.selected().is_empty() {
             let reasons: Vec<String> = started
@@ -97,13 +100,8 @@ impl VoiceParts for SystemVoice {
     }
 
     fn listening(&self, recognition: RecognitionModel) -> Result<ListeningParts, VoiceStartError> {
-        let manifest = manifest()?;
-        let model = manifest
-            .model(VAD_MODEL)
-            .map_err(|error| VoiceStartError::Manifest(error.to_string()))?
-            .dir_in(&self.models_dir)
-            .join(VAD_FILE);
-        let recognition = installed_recognition(&manifest, &self.models_dir, recognition);
+        let model = self.models.vad_file().map_err(map_models_error)?;
+        let recognition = installed_recognition(&*self.models, recognition);
         let second_dir = self.models_dir.join(recognition.model_id());
         let models_dir = self.models_dir.clone();
         Ok(ListeningParts {
@@ -131,24 +129,19 @@ impl VoiceParts for SystemVoice {
     }
 
     fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError> {
-        manifest()?
+        self.models
             .voices()
-            .map(|(model, voice)| {
-                let installed = jarvis_models::installed(&self.models_dir, model).map_err(
-                    |error| match error {
-                        ModelsError::Io { path, source } => {
-                            VoiceStartError::Voices(VoiceSetupError::ReadFolder {
-                                path,
-                                reason: source.to_string(),
-                            })
-                        }
-                        other => VoiceStartError::Manifest(other.to_string()),
-                    },
-                )?;
+            .map_err(map_models_error)?
+            .into_iter()
+            .map(|voice| {
+                let installed = self
+                    .models
+                    .voice_installed(&voice.id)
+                    .map_err(map_models_error)?;
                 Ok(VoiceInfo {
-                    id: model.id.clone(),
+                    id: voice.id,
                     lang: voice.lang,
-                    name: voice.name.clone(),
+                    name: voice.name,
                     installed,
                 })
             })
@@ -156,19 +149,11 @@ impl VoiceParts for SystemVoice {
     }
 }
 
-/// `chosen` when its model is installed in `models_dir`, otherwise the
-/// light model, which the listening models always hold: Jarvis keeps
-/// hearing while a heavier model downloads. A folder that cannot be read
-/// counts as not installed, and the light model's load says why.
-fn installed_recognition(
-    manifest: &Manifest,
-    models_dir: &std::path::Path,
-    chosen: RecognitionModel,
-) -> RecognitionModel {
-    let installed = manifest
-        .model(chosen.model_id())
-        .is_ok_and(|model| jarvis_models::installed(models_dir, model).unwrap_or(false));
-    if installed {
+/// `chosen` when its model is installed, otherwise the light model, which
+/// the listening models always hold: Jarvis keeps hearing while a heavier
+/// model downloads.
+fn installed_recognition(models: &dyn VoiceModels, chosen: RecognitionModel) -> RecognitionModel {
+    if models.recognition_installed(chosen) {
         chosen
     } else {
         RecognitionModel::Light
@@ -177,19 +162,28 @@ fn installed_recognition(
 
 #[cfg(test)]
 mod tests {
+    use jarvis_models::{Manifest, ManifestVoiceModels};
+
     use super::*;
+
+    fn bundled_voice(dir: &std::path::Path) -> SystemVoice {
+        SystemVoice::new(dir, Arc::new(ManifestVoiceModels::bundled(dir)))
+    }
 
     #[test]
     fn the_detector_model_is_in_the_manifest() {
-        let manifest = manifest().unwrap();
-        let model = manifest.model(VAD_MODEL).unwrap();
-        assert!(model.files.iter().any(|file| file.name == VAD_FILE));
+        let dir = tempfile::tempdir().unwrap();
+        let vad = ManifestVoiceModels::bundled(dir.path()).vad_file().unwrap();
+        assert_eq!(
+            vad.file_name().and_then(|n| n.to_str()),
+            Some("silero_vad.onnx")
+        );
     }
 
     #[test]
     fn models_not_installed_fail_the_start_and_say_so() {
         let empty = tempfile::tempdir().unwrap();
-        let voice = SystemVoice::new(empty.path());
+        let voice = bundled_voice(empty.path());
         let speech = voice.speech(&BTreeMap::new()).unwrap_err();
         assert!(matches!(speech, VoiceStartError::NoVoice(_)), "{speech}");
         let listening = voice.listening(RecognitionModel::Light).unwrap_err();
@@ -201,7 +195,7 @@ mod tests {
         // Nothing installed: the start fails for want of the default French
         // voice's files, as with no choice, never on the choice itself.
         let empty = tempfile::tempdir().unwrap();
-        let voice = SystemVoice::new(empty.path());
+        let voice = bundled_voice(empty.path());
         let choices = BTreeMap::from([(Lang::Fr, "an-unlisted-voice".to_owned())]);
         let speech = voice.speech(&choices).unwrap_err();
         assert!(
@@ -234,9 +228,10 @@ mod tests {
             "0".repeat(63),
         ))
         .unwrap();
+        let port = ManifestVoiceModels::with_manifest(models.path(), manifest.clone());
         for chosen in RecognitionModel::ALL {
             assert_eq!(
-                installed_recognition(&manifest, models.path(), chosen),
+                installed_recognition(&port, chosen),
                 RecognitionModel::Light,
                 "{chosen:?}"
             );
@@ -253,7 +248,7 @@ mod tests {
             .unwrap();
         }
         assert_eq!(
-            installed_recognition(&manifest, models.path(), RecognitionModel::Heavy),
+            installed_recognition(&port, RecognitionModel::Heavy),
             RecognitionModel::Heavy
         );
     }
@@ -264,7 +259,7 @@ mod tests {
         // once each of its files is there with its size and the record of
         // its checked SHA-256.
         let models = tempfile::tempdir().unwrap();
-        let voice = SystemVoice::new(models.path());
+        let voice = bundled_voice(models.path());
         let listed = |voice: &SystemVoice| -> Vec<(String, Lang, String, bool)> {
             voice
                 .voices()
@@ -290,7 +285,7 @@ mod tests {
             ]
         };
         assert_eq!(listed(&voice), expected(false));
-        let manifest = manifest().unwrap();
+        let manifest = Manifest::bundled().unwrap();
         let estelle = manifest.model("pocket-tts-fr-estelle").unwrap();
         let dir = estelle.dir_in(models.path());
         std::fs::create_dir_all(&dir).unwrap();
