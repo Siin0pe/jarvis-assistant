@@ -20,31 +20,32 @@ pub(super) struct PendingSwitch {
 /// What [`PendingSwitch::ask`] answered, and so what to tell the model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Asked {
-    /// A switch to the profile asked for will happen once the answer ends.
-    Switching,
+    /// A switch to the profile asked for will happen once the answer ends;
+    /// `start_waiting` when no task waits for it yet, so one must start.
+    Switching { start_waiting: bool },
     /// The profile in use was asked for: no change is pending any more.
     Staying,
 }
 
 impl PendingSwitch {
     /// Records the request of `profile`, made in `turn` while `active` is in
-    /// use; says what to answer and whether a task must start waiting.
+    /// use; says what to answer, and whether a task must start waiting.
     pub(super) fn ask(
         &mut self,
         turn: &TurnId,
         active: &ModelProfileId,
         profile: &ModelProfileId,
-    ) -> (Asked, bool) {
+    ) -> Asked {
         self.revision = self.revision.wrapping_add(1);
         self.asked_in = Some(turn.clone());
         if profile == active {
             self.target = None;
-            return (Asked::Staying, false);
+            return Asked::Staying;
         }
         self.target = Some(profile.clone());
-        let start = !self.waiting;
+        let start_waiting = !self.waiting;
         self.waiting = true;
-        (Asked::Switching, start)
+        Asked::Switching { start_waiting }
     }
 
     /// The target to apply now, with the revision it was read at.

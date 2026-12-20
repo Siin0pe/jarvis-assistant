@@ -6,7 +6,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::course::limit::take;
+use crate::course::limit::{Extracted, Taken, take};
 use crate::course::model::Page;
 use crate::error::StudyError;
 
@@ -19,7 +19,7 @@ pub(crate) fn read(
     path: &Path,
     cancel: &CancellationToken,
     max_text: usize,
-) -> Result<(Vec<Page>, usize, bool), StudyError> {
+) -> Result<Extracted, StudyError> {
     let bytes = read_bounded(path)?;
     let document = sillstone_pdf::Document::open(&bytes).map_err(|error| source(path, &error))?;
     let total = document.pages();
@@ -33,7 +33,7 @@ pub(crate) fn read(
         let text = document
             .page_text(index)
             .map_err(|error| source(path, &error))?;
-        let (text, cut) = take(&text, max_text.saturating_sub(used));
+        let Taken { text, cut } = take(&text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
             number: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),
@@ -47,7 +47,11 @@ pub(crate) fn read(
     if pages.len() < total {
         truncated = true;
     }
-    Ok((pages, total, truncated))
+    Ok(Extracted {
+        pages,
+        total,
+        truncated,
+    })
 }
 
 /// The file's bytes, refused past [`MAX_PDF_BYTES`].

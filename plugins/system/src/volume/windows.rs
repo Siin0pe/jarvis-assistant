@@ -13,6 +13,7 @@ use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 
+use super::level::Volume;
 use crate::error::SystemError;
 
 /// A `COM` apartment, released when the call ends, errors and panics included.
@@ -61,7 +62,7 @@ fn with_volume<T>(
     work(&volume)
 }
 
-fn state(volume: &IAudioEndpointVolume) -> Result<(u32, bool), SystemError> {
+fn state(volume: &IAudioEndpointVolume) -> Result<Volume, SystemError> {
     // SAFETY: `volume` is a live interface of this apartment.
     let (scalar, muted) = unsafe {
         let scalar = volume
@@ -72,7 +73,10 @@ fn state(volume: &IAudioEndpointVolume) -> Result<(u32, bool), SystemError> {
             .map_err(failed("the mute could not be read"))?;
         (scalar, muted.as_bool())
     };
-    Ok((percent(scalar), muted))
+    Ok(Volume {
+        level: percent(scalar),
+        muted,
+    })
 }
 
 /// A scalar from 0.0 to 1.0 as a whole percent.
@@ -85,11 +89,11 @@ fn percent(scalar: f32) -> u32 {
     (scalar.clamp(0.0, 1.0) * 100.0).round() as u32
 }
 
-pub(super) fn read() -> Result<(u32, bool), SystemError> {
+pub(super) fn read() -> Result<Volume, SystemError> {
     with_volume(state)
 }
 
-pub(super) fn set(level: u32) -> Result<(u32, bool), SystemError> {
+pub(super) fn set(level: u32) -> Result<Volume, SystemError> {
     with_volume(|volume| {
         #[expect(
             clippy::cast_precision_loss,

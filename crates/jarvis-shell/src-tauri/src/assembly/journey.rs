@@ -20,6 +20,22 @@ use jarvis_voice::VoiceServiceClient;
 
 use super::listening::VoiceListening;
 
+/// What the journey is wired from, taken from `assemble`.
+pub(super) struct JourneyParts<'a> {
+    pub(super) bus: &'a EventBus,
+    pub(super) store: &'a Arc<ConfigStore>,
+    /// The journey as `config.toml` left it.
+    pub(super) stored: Option<OnboardingProgress>,
+    pub(super) profiles: &'a Arc<ProfileManager>,
+    pub(super) models: Arc<dyn ModelStore>,
+    pub(super) program: &'a Path,
+    pub(super) models_dir: &'a Path,
+    pub(super) manifest: &'a jarvis_models::Manifest,
+    /// The recognition model chosen beside the light one.
+    pub(super) recognition: Arc<RecognitionChoice>,
+    pub(super) voice: &'a Arc<VoiceServiceClient>,
+}
+
 /// The journey, the installer and the host that links them.
 pub(super) struct Journey {
     pub(super) onboarding: Arc<Onboarding>,
@@ -33,22 +49,19 @@ impl Journey {
     /// to the profiles and the installer over `models`, which lists the
     /// recognition model `recognition` chooses beside the light one and
     /// tells `voice` when the listening models are installed.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the journey's parts, taken from `assemble`"
-    )]
-    pub(super) fn assemble(
-        bus: &EventBus,
-        store: &Arc<ConfigStore>,
-        stored: Option<OnboardingProgress>,
-        profiles: &Arc<ProfileManager>,
-        models: Arc<dyn ModelStore>,
-        program: &Path,
-        models_dir: &Path,
-        manifest: &jarvis_models::Manifest,
-        recognition: Arc<RecognitionChoice>,
-        voice: &Arc<VoiceServiceClient>,
-    ) -> Self {
+    pub(super) fn assemble(parts: JourneyParts<'_>) -> Self {
+        let JourneyParts {
+            bus,
+            store,
+            stored,
+            profiles,
+            models,
+            program,
+            models_dir,
+            manifest,
+            recognition,
+            voice,
+        } = parts;
         let catalogue = jarvis_models::catalogue::models(manifest);
         // A notice names a profile of the catalogue by its model (ADR-0087).
         profiles.catalogue_names(&catalogue);
