@@ -35,6 +35,27 @@ async fn down_reason(status: &str, line: Option<&str>) -> String {
 }
 
 #[tokio::test]
+async fn selected_device_reaches_the_server_on_each_start() {
+    for device in ["CUDA0", "Vulkan1", "none"] {
+        let s = setup(timings());
+        s.device.set(device.to_owned()).unwrap();
+        for _ in 0..2 {
+            s.manager.start(&s.profile).await.unwrap();
+            s.manager.stop().await.unwrap();
+        }
+        let state = s.fake.state();
+        assert_eq!(state.launches.len(), 2);
+        for spec in &state.launches {
+            assert!(
+                spec.args
+                    .windows(2)
+                    .any(|pair| pair[0] == "--device" && pair[1] == device)
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_missing_cuda_library_or_driver_is_said_in_words() {
     for (status, line) in [
         ("exit code: 0xc0000135", None),

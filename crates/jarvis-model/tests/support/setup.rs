@@ -37,6 +37,7 @@ pub(crate) fn timings() -> Timings {
 
 pub(crate) struct Setup {
     pub(crate) manager: LlamaServerManager,
+    pub(crate) device: Arc<OnceLock<String>>,
     pub(crate) fake: FakeLauncher,
     pub(crate) profile: ModelProfile,
     pub(crate) _models: tempfile::TempDir,
@@ -48,8 +49,10 @@ pub(crate) fn setup(timings: Timings) -> Setup {
     let fake = FakeLauncher::new();
     let mut config = LlamaServerConfig::new("llama-server.exe", models.path());
     config.timings = timings;
+    let device = Arc::clone(&config.device);
     let manager = LlamaServerManager::with_launcher(config, Arc::new(fake.clone())).unwrap();
     Setup {
+        device,
         manager,
         fake,
         profile: profile(free_port()),

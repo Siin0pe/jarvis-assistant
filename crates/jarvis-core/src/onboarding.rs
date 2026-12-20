@@ -108,8 +108,8 @@ impl Onboarding {
     /// Reads the card, the processor and the memory once, at start, logs
     /// what it read, and publishes the journey's state with what the
     /// machine step shows and the tier the catalogue proposes.
-    /// A machine without NVML, or with no NVIDIA card, answers no
-    /// card; a value the system did not give stays unknown.
+    /// A machine without an available accelerator answers no card.
+    /// A value the system did not give stays unknown.
     pub async fn detect_machine(&self, gpu: &dyn GpuProbe, cpu: &dyn CpuProbe) {
         let (card, hardware) = tokio::join!(gpu.card(), cpu.hardware());
         let machine = policy::machine(card, hardware, &self.tiers);

@@ -63,9 +63,12 @@ export const onboardingTexts = {
       cores: (count: number) => (count === 1 ? "cœur" : "cœurs"),
       threads: (count: number) => (count === 1 ? "fil" : "fils"),
     },
+    suggestion: (name: string) => `Modèle conseillé pour cette machine · ${name}`,
     driver: (version: string) => `Pilote ${version}`,
     advice: {
-      noCard: "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      vulkan: "Vulkan est sélectionné. Si le modèle ne tient pas en mémoire vidéo, choisis un modèle plus petit.",
+      cuda: "CUDA est sélectionné. Si le pilote NVIDIA ne prend pas en charge CUDA, Jarvis peut utiliser Vulkan.",
+      noCard: "Mode processeur. Pour accélérer les réponses, installe le pilote AMD avec Vulkan ou le pilote NVIDIA avec CUDA, puis relance Jarvis.",
       memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
       belowSmallest: "Ta carte est un peu juste : les réponses seront plus lentes.",
       driverTooOld: (minimum: number) =>

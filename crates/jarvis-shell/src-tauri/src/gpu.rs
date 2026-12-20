@@ -1,17 +1,18 @@
 //! The graphics card's reading for the HUD's telemetry
 //! ([`GpuProbe`](jarvis_protocol::GpuProbe)): NVIDIA's
-//! NVML on Windows and Linux, the kernel's
+//! NVML on Windows and Linux, DXGI and PDH for Windows Vulkan, the kernel's
 //! counters under `/sys/class/drm` on Linux for AMD, and no reading on
 //! macOS yet.
 //!
 //! Each system's adapter sits in its own submodule, compiled only there:
 //! `windows`, `linux` and `macos`; the core never names a system. The shell
-//! plugs [`system`]'s probe into the core's `Telemetry`.
+//! plugs [`configured`]'s probe into the core's `Telemetry`.
 //!
 //! Every call that may block, NVML's and the kernel counter files', runs on
 //! the blocking pool, and a value the system does not give stays `None`,
 //! never a made-up zero.
 
+#[cfg(all(test, target_os = "linux"))]
 use std::sync::Arc;
 
 #[cfg(target_os = "linux")]
@@ -25,18 +26,16 @@ mod sysfs;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(target_os = "linux")]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) use linux::Probe as SystemGpu;
-#[cfg(target_os = "macos")]
-pub(crate) use macos::Probe as SystemGpu;
-#[cfg(windows)]
-pub(crate) use windows::Probe as SystemGpu;
 
-/// The graphics card's probe of this system, wired into the core's
-/// telemetry by [`Jarvis::assemble`](crate::Jarvis::assemble).
-pub(crate) fn system() -> Arc<SystemGpu> {
-    Arc::new(SystemGpu::new())
-}
+#[cfg(windows)]
+pub(crate) use windows::configured;
+
+#[cfg(target_os = "linux")]
+pub(crate) use linux::configured;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::configured;
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
@@ -60,9 +59,8 @@ mod tests {
 
     #[test]
     fn the_shell_wires_the_systems_own_reader() {
-        // `Jarvis::assemble` hands `system()` to the core's telemetry: the
-        // real adapter, pointed at the kernel's own folder, not a stand-in.
-        assert_eq!(system().drm(), Path::new("/sys/class/drm"));
+        let config = jarvis_model::LlamaServerConfig::new("llama-server", "models");
+        assert_eq!(configured(&config).drm(), Path::new("/sys/class/drm"));
     }
 
     #[tokio::test]

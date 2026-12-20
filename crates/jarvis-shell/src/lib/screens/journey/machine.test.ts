@@ -104,12 +104,20 @@ describe("the machine the core found", () => {
     expect(none?.parts.map((part) => part.key)).toEqual(["card"]);
   });
 
-  it("sends the choice to the next step without an NVIDIA card", () => {
+  it("offers the selected GPU backend without applying CUDA driver advice to AMD", () => {
+    for (const [name, backend] of [["AMD Radeon RX 6800 XT", "Vulkan"], ["NVIDIA RTX", "CUDA"]]) {
+      const view = machineView(machine({card: { name: name + " · " + backend, vramTotalMib: 16368, vramFreeMib: 15000, driverVersion: null }}));
+      expect(view?.advice[0]).toContain(backend);
+      expect(view?.parts[0]?.figures[0]?.value).toBe("16");
+    }
+  });
+
+  it("offers CPU when no accelerated device is available", () => {
     const view = machineView(machine({ card: null, proposedProfile: "4gb" }));
 
     expect(view?.parts.map((part) => part.key)).toEqual(["processor", "memory"]);
     expect(view?.advice).toEqual([
-      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      "Mode processeur. Pour accélérer les réponses, installe le pilote AMD avec Vulkan ou le pilote NVIDIA avec CUDA, puis relance Jarvis.",
     ]);
   });
 

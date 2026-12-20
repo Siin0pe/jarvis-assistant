@@ -182,13 +182,10 @@ impl Jarvis {
             );
         }
         let models_dir = data.models_dir();
-        let server = Arc::new(
-            LlamaServerManager::with_launcher(
-                LlamaServerConfig::new(program, &models_dir),
-                launcher,
-            )
-            .context("model server")?,
-        );
+        let config = LlamaServerConfig::new(program, &models_dir);
+        let gpu: Arc<dyn GpuProbe> = gpu::configured(&config);
+        let server =
+            Arc::new(LlamaServerManager::with_launcher(config, launcher).context("model server")?);
         // `status` reads the recorded theme before any `theme.select`.
         let bus = EventBus::with_theme(theme);
         // One store for every record in `config.toml`: they are made one at
@@ -273,7 +270,6 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let gpu: Arc<dyn GpuProbe> = gpu::system();
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));

@@ -52,9 +52,8 @@ pub(crate) fn driver_hint(status: &str, last_error_line: Option<&str>) -> Option
         .is_some_and(|line| DRIVER_LINES.iter().any(|known| line.contains(known)));
     (loader || driver).then(|| {
         format!(
-            "the NVIDIA graphics driver is missing or too old for this build of llama-server \
-             (driver {MIN_DRIVER} or later is needed): update it from nvidia.com/drivers, or use \
-             a computer with an NVIDIA graphics card"
+            "check the graphics runtime: CUDA needs NVIDIA graphics driver {MIN_DRIVER} or later. \
+             For AMD install the Radeon driver with Vulkan support. Try JARVIS_GPU=cpu to run without GPU acceleration"
         )
     })
 }

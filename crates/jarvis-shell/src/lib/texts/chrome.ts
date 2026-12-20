@@ -38,6 +38,7 @@ export const chrome = {
     label: "Mesures",
     cpu: "CPU",
     gpu: "GPU",
+    memoryUsed: (used: string, total: string) => `Mémoire vidéo utilisée · ${used} / ${total} Go`,
     speed: "Débit",
     units: { gigabytes: "Go", tokensPerSecond: "jetons/s", percent: "%" },
   },

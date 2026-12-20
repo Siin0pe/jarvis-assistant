@@ -1,5 +1,22 @@
 # Setup
 
+## Windows graphics
+
+The Windows package includes CUDA and Vulkan backends from the same
+llama.cpp build. On startup Jarvis asks the bundled server for its available
+devices and chooses one. Dedicated video memory from DXGI limits the reported
+capacity so shared RAM on integrated graphics does not dominate the choice.
+With equal capacity CUDA takes priority over Vulkan. With no available device
+the server runs on the CPU. Settings → Model shows the chosen device and the
+suggested model. Hover over GPU in the footer for memory usage when available.
+
+For troubleshooting set `JARVIS_GPU` before starting Jarvis. Use `cpu` to
+disable offload, `cuda` or `vulkan` to prefer a backend, or an exact device
+from `llama-server.exe --list-devices` such as `Vulkan0`. A missing preference
+falls back to automatic selection. Restart Jarvis after changing drivers.
+The setting affects the language model. Voice recognition and synthesis keep
+their existing configuration.
+
 ## Requirements
 
 | Tool | Version | Why |
