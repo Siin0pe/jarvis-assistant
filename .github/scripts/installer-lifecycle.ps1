@@ -109,9 +109,36 @@ function Assert-Missing([string]$Path) {
     if (Test-Path $Path) { throw "$Path is still there" }
 }
 
+# Waits for any transient handle on $Path (for example Windows Defender
+# scanning a freshly written executable on the CI runner) to close before
+# NSIS's `CheckIfAppIsRunning` queries Restart Manager, which aborts with
+# exit code 2 on an elevated reader with no retry. Opens read-only with
+# FileShare.None so closing the probe does not trigger a new on-write scan.
+function Wait-FileUnlocked([string]$Path, [int]$TimeoutSeconds = 15) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ($true) {
+        try {
+            $stream = [System.IO.File]::Open(
+                $Path,
+                [System.IO.FileMode]::Open,
+                [System.IO.FileAccess]::Read,
+                [System.IO.FileShare]::None
+            )
+            $stream.Dispose()
+            return
+        } catch [System.IO.IOException] {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                throw "$Path stayed locked for $TimeoutSeconds s: $($_.Exception.Message)"
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+}
+
 # The uninstaller runs in place with `_?=` and is waited for; it cannot
 # delete its own program, the one file left.
 function Invoke-Uninstaller([string[]]$Arguments) {
+    Wait-FileUnlocked (Join-Path $dir 'jarvis-shell.exe')
     Invoke-Program (Join-Path $dir 'uninstall.exe') ($Arguments + "_?=$dir")
 }
 
@@ -122,6 +149,7 @@ Assert-Exists (Join-Path $dir 'jarvis-shell.exe')
 Write-Output 'Update over suspended plugins, one of them retired'
 $retired = Add-RetiredPlugin
 $ids = Start-SuspendedPlugins
+Wait-FileUnlocked (Join-Path $dir 'jarvis-shell.exe')
 Invoke-Program $Setup @('/S')
 Assert-Ended $ids 'the update'
 Assert-Missing $retired
