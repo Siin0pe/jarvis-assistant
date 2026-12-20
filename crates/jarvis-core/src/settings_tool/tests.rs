@@ -316,3 +316,14 @@ async fn run_applies_a_change_through_the_answerer() {
     assert_eq!(outcome, Ok("done".to_owned()));
     assert_eq!(control.applies.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn the_descriptions_name_the_voice_so_the_model_changes_it() {
+    let [get, set] = specs();
+    // Measured on the tools bench (docs/research/core-and-model.md): a
+    // setting the description does not name is one the model says it
+    // cannot change.
+    assert!(set.description.contains("voiceFr") && set.description.contains("voiceEn"));
+    assert!(set.description.contains("the voice you speak with"));
+    assert!(get.description.contains("installed voices"));
+}

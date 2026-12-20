@@ -191,8 +191,9 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: SETTINGS_GET.to_owned(),
-            description: "Read Jarvis's own settings and the values each one allows. Call it \
-                          before settings.set."
+            description: "Read Jarvis's own settings, the values each one allows and the \
+                          installed voices and microphones. Call it before settings.set, and \
+                          when the user asks what you can change, such as your voice."
                 .to_owned(),
             input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
         },
@@ -201,7 +202,9 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
             description: "Change one of Jarvis's own settings, as the user asked. Never the \
                           permissions or the plugins: only the user changes those. Call it \
                           when the user asks you to change how you work: your voice on or \
-                          off, the theme, the thinking mode, the wake word, the language."
+                          off, the voice you speak with (voiceFr, voiceEn: an installed voice \
+                          of settings.get), the theme, the thinking mode, the wake word, the \
+                          language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
