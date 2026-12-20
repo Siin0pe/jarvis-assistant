@@ -46,8 +46,8 @@ describe("connections", () => {
       status: "connected",
       tools: [{ name: "events.create", description: "Crée un événement.", confirm: "online_service" }],
     });
-    expect(tools.map((tool) => [tool.name, tool.readOnly, tool.untrustedOutput])).toEqual([
-      ["events.create", false, true],
+    expect(tools.map((tool) => [tool.name, tool.access, tool.untrustedOutput])).toEqual([
+      ["events.create", "changes", true],
     ]);
     const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
     expect(level(settings, tools[0])).toBe("ask");

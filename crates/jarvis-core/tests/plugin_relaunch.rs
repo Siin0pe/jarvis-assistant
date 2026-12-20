@@ -442,7 +442,7 @@ async fn asking_for_the_plugins_calls_the_listing_tool_which_changes_nothing() {
         serde_json::from_value(serde_json::json!({
             "tools": [{
                 "name": "mail.read",
-                "readOnly": true,
+                "access": "reads",
                 "label": { "en": "Read a mail", "fr": "Lire un mail" },
             }],
         }))

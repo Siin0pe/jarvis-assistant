@@ -175,8 +175,9 @@ pub trait PlanGate: Send + Sync {
     }
 
     /// Learns the permission metadata of a plugin's tools (its manifest's
-    /// `tools`), when the plugin is enabled.
-    fn register(&self, _plugin_id: &PluginId, _tools: &[ToolPolicy]) {}
+    /// `tools`), when the plugin is enabled. It takes them: the gate keeps
+    /// them parsed, moved rather than copied.
+    fn register(&self, _plugin_id: &PluginId, _tools: Vec<ToolPolicy>) {}
 
     /// Forgets them, when the plugin is disabled.
     fn unregister(&self, _plugin_id: &PluginId) {}

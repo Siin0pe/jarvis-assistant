@@ -1,7 +1,7 @@
 //! The manifest is what the permission gate reads: a mistake here opens a
 //! guarded folder (ADR-0028, ADR-0054).
 
-use jarvis_protocol::{PermissionReason, PluginManifest};
+use jarvis_protocol::{PermissionReason, PluginManifest, ToolAccess};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
@@ -15,7 +15,7 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
         .iter()
         .map(|tool| {
             let paths = tool.paths.iter().map(String::as_str).collect();
-            (tool.name.as_str(), tool.read_only, paths)
+            (tool.name.as_str(), tool.access.reads_only(), paths)
         })
         .collect();
     assert_eq!(
@@ -37,13 +37,18 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
     // Only the listing stays at one folder's level; the gate judges any other
     // read as one that may walk the tree (ADR-0054).
     for tool in &engine.tools {
-        assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
+        assert_eq!(
+            tool.access.shallow(),
+            tool.name == "files.list",
+            "{}",
+            tool.name
+        );
     }
     // Only the search, which the gate announces, says it changes nothing to
     // the page (ADR-0107).
     for tool in &engine.tools {
         assert_eq!(
-            tool.changes_nothing,
+            tool.access == ToolAccess::ChangesNothing,
             tool.name == "files.search",
             "{}",
             tool.name

@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
-use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolPolicy};
+use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolRules};
 
 use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
@@ -21,14 +21,14 @@ pub(super) struct State {
     /// The settings' folder lists, canonical and folded once.
     pub(super) folders: FolderKeys,
     /// The tools of the enabled plugins.
-    pub(super) policies: HashMap<(PluginId, String), ToolPolicy>,
+    pub(super) policies: HashMap<(PluginId, String), ToolRules>,
 }
 
 impl State {
     /// The policy of `call`'s tool: the core's own or the manifest's.
     /// `None` when no manifest describes it: such a call never runs
     /// (ADR-0053).
-    pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolPolicy>> {
+    pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolRules>> {
         if assess::is_core(call) {
             return assess::core_policy(&call.tool).map(Cow::Owned);
         }
@@ -57,7 +57,7 @@ impl State {
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         let policy = self.policy(call)?;
-        policy.slow.as_ref().map(|slow| slow.get(lang).to_owned())
+        policy.effect.slow().map(|slow| slow.get(lang).to_owned())
     }
 
     /// The tool `name` as the card names it in `lang`: its label, as the
@@ -65,9 +65,9 @@ impl State {
     /// labels.
     pub(super) fn named(&self, name: &str, lang: Lang) -> String {
         self.policies
-            .values()
-            .find(|policy| policy.name == name)
-            .and_then(|policy| policy.label.as_ref())
+            .iter()
+            .find(|((_, tool), _)| tool == name)
+            .and_then(|(_, rules)| rules.label.as_ref())
             .map_or_else(
                 || name.to_owned(),
                 |label| match lang {
@@ -117,7 +117,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, Localized, PluginId};
+    use jarvis_protocol::{CORE_PLUGIN, Localized, PluginId, ToolEffect};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -145,7 +145,7 @@ mod tests {
         // A plugin may not give `settings.set` a policy of its own.
         state.policies.insert(
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
-            ToolPolicy {
+            ToolRules {
                 untrusted_output: true,
                 ids: Vec::new(),
                 always_allow_by: None,
@@ -209,17 +209,17 @@ mod tests {
     #[test]
     fn a_slow_tool_says_its_wait_in_the_turns_language() {
         let mut state = state();
-        let look = ToolPolicy {
-            slow: Some(Localized {
-                en: "I'm looking at your screen.".to_owned(),
-                fr: "Je regarde ton écran.".to_owned(),
-            }),
+        let look = ToolRules {
+            effect: ToolEffect::Reads {
+                slow: Some(Localized {
+                    en: "I'm looking at your screen.".to_owned(),
+                    fr: "Je regarde ton écran.".to_owned(),
+                }),
+            },
             ..assess::core_policy("ui.show").expect("a core tool")
         };
-        let list = ToolPolicy {
-            slow: None,
-            ..look.clone()
-        };
+        // The same read, with no wait sentence.
+        let list = assess::core_policy("ui.show").expect("a core tool");
         let screen = PluginId::new("jarvis.screen");
         state
             .policies

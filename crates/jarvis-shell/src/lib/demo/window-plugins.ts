@@ -1,6 +1,6 @@
 // The functions whose window the `function_window` demos open, each played
 // on data kept in memory: what its tools answer, in the plugin's own words,
-// and which of them read (run unseen, as the core runs a `readOnly` tool).
+// and which of them read (run unseen, as the core runs a tool whose `access` only reads).
 // Dev only.
 
 import type { PluginId } from "../protocol/PluginId";
@@ -92,7 +92,7 @@ export function study(): WindowPlugin {
       const tool = (name: string, fr: string, readOnly: boolean) => ({
         ...model.manifest.engine!.tools[0],
         name,
-        readOnly,
+        access: readOnly ? ("reads" as const) : ("changes" as const),
         label: { en: name, fr },
       });
       return {

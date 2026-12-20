@@ -6,7 +6,7 @@ use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId,
+    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -135,15 +135,26 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().rules.refuses_tool(tool)
     }
 
-    fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
+    fn register(&self, plugin_id: &PluginId, tools: Vec<ToolPolicy>) {
         let Ok(()) = self.change(|state| {
             // Replaces the plugin's tools: one taken off its manifest keeps
             // no policy (ADR-0053).
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
-            for tool in tools {
-                state
-                    .policies
-                    .insert((plugin_id.clone(), tool.name.clone()), tool.clone());
+            for mut tool in tools {
+                // A tool its manifest's check would refuse is left out, so it
+                // never runs (ADR-0053): the gate never judges a combination
+                // it cannot read (ADR-0116). A manifest is checked before it
+                // gets here (`validate`), so this only guards a tool built
+                // elsewhere.
+                if let Err(err) = ToolRules::check(&tool) {
+                    tracing::error!(plugin = %plugin_id, error = %err, "a tool left out: its policy disagrees");
+                    continue;
+                }
+                // The name moves into the key, the rest into the rules.
+                let name = std::mem::take(&mut tool.name);
+                if let Ok(rules) = ToolRules::try_from(tool) {
+                    state.policies.insert((plugin_id.clone(), name), rules);
+                }
             }
             Ok::<_, Infallible>(())
         });

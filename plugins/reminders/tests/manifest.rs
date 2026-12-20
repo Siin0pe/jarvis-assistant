@@ -28,7 +28,7 @@ fn every_reminder_tool_is_declared_and_only_the_list_reads() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.read_only,
+                tool.access.reads_only(),
                 tool.untrusted_output,
                 tool.ids.iter().map(String::as_str).collect(),
                 tool.confirm,

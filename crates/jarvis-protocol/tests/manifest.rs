@@ -38,7 +38,7 @@ skills = "skills/"
 hooks = []
 tools = [
   { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = { en = "Save to {/path}", fr = "Enregistrer dans {/path}" } },
-  { name = "search.query", readOnly = true, summary = { en = 'Search "{/query}"', fr = "Chercher « {/query} »" } },
+  { name = "search.query", access = "reads", summary = { en = 'Search "{/query}"', fr = "Chercher « {/query} »" } },
 ]
 
 [front]
@@ -90,8 +90,8 @@ fn spec_example_parses() {
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
     assert_eq!(engine.hooks, []);
     assert_eq!(engine.tools[0].confirm, Some(PermissionReason::DeleteFile));
-    assert!(!engine.tools[0].read_only);
-    assert!(engine.tools[1].read_only);
+    assert!(!engine.tools[0].access.reads_only());
+    assert!(engine.tools[1].access.reads_only());
     let interface = manifest.interface.unwrap();
     assert_eq!(
         interface.radial[1].action,
@@ -454,7 +454,7 @@ fn confirm_when_needs_confirm_and_a_pointer() {
     ));
     assert!(matches!(
         with("confirm = \"delete_file\", confirmWhen", "confirmWhen"),
-        Err(ManifestError::BadPointer(_))
+        Err(ManifestError::ConfirmWhenWithoutConfirm(_))
     ));
 }
 

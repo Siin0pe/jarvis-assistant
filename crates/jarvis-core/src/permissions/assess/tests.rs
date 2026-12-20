@@ -1,7 +1,9 @@
 use std::io;
 use std::path::PathBuf;
 
-use jarvis_protocol::{Localized, PermissionRule, PluginId, ToolCallId, ToolLabel};
+use jarvis_protocol::{
+    Localized, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel, ToolPolicy, ToolRules,
+};
 use serde_json::json;
 
 use super::*;
@@ -72,7 +74,9 @@ fn assess_in_lang(
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
     };
-    assess(call, policy, lang, settings, &folders, resolver)
+    // The tests write what a manifest says; the gate judges it parsed.
+    let rules = ToolRules::try_from(policy.clone()).expect("a policy the manifest's check accepts");
+    assess(call, &rules, lang, settings, &folders, resolver)
 }
 
 /// A summary template, in English and in French.
@@ -101,9 +105,7 @@ fn delete_policy() -> ToolPolicy {
         name: "files.delete".to_owned(),
         confirm: Some(PermissionReason::DeleteFile),
         confirm_when: None,
-        read_only: false,
-        changes_nothing: false,
-        shallow: false,
+        access: ToolAccess::Changes,
         summary: Some(summary("Delete {/path}", "Supprimer {/path}")),
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
@@ -287,7 +289,7 @@ fn each_tool_asks_by_default_only_with_a_reason_to_confirm() {
     // Neither confirms: one only reads, one changes something.
     let read = plain("files.read");
     let write = ToolPolicy {
-        read_only: false,
+        access: ToolAccess::Changes,
         ..plain("files.write")
     };
     // Its default, then « Toujours », then « Demander ».
@@ -341,9 +343,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         name: "agenda.create".to_owned(),
         confirm: Some(PermissionReason::Invite),
         confirm_when: Some("/attendees".to_owned()),
-        read_only: false,
-        changes_nothing: false,
-        shallow: false,
+        access: ToolAccess::Changes,
         summary: Some(summary("Create {/title}", "Créer {/title}")),
         paths: Vec::new(),
         ids: Vec::new(),
@@ -375,8 +375,11 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
 fn reads_policy(shallow: bool) -> ToolPolicy {
     ToolPolicy {
         name: "files.list".to_owned(),
-        read_only: true,
-        shallow,
+        access: if shallow {
+            ToolAccess::ReadsShallow
+        } else {
+            ToolAccess::Reads
+        },
         summary: Some(summary("Read {/path}", "Lire {/path}")),
         confirm: None,
         ..delete_policy()
@@ -453,9 +456,7 @@ fn plain(name: &str) -> ToolPolicy {
         name: name.to_owned(),
         confirm: None,
         confirm_when: None,
-        read_only: true,
-        changes_nothing: false,
-        shallow: false,
+        access: ToolAccess::Reads,
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,

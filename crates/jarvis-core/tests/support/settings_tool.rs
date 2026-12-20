@@ -13,11 +13,11 @@ use jarvis_core::{
     AgentLoop, EventBus, Memory, MemoryLink, Orchestrator, OrchestratorPorts, OwnFolders,
     PermissionGate, Profiles, SessionManager, SettingsLink,
 };
-use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Engine as _, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
 };
+use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
 
 use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
@@ -91,9 +91,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
                 name: "web.fetch".to_owned(),
                 confirm: None,
                 confirm_when: None,
-                read_only: false,
-                changes_nothing: false,
-                shallow: false,
+                access: ToolAccess::Changes,
                 summary: None,
                 paths: Vec::new(),
                 ids: Vec::new(),

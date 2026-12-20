@@ -119,6 +119,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0113](ADR-0113-orb-at-computer-start.md) | Started with the computer, Jarvis opens as the orb, created shown without the focus; `--hidden` keeps its name; no window while the first-launch journey is open | Proposed |
 | [0114](ADR-0114-recognition-model-recommended-by-the-processor.md) | A first launch preselects the medium recognition model on a processor that runs AVX2, the light one otherwise; the journey's microphone step and « Écoute et mémoire » say which one is recommended | Proposed |
 | [0115](ADR-0115-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page *(renumbered from duplicate 0049)* | Proposed |
+| [0116](ADR-0116-tool-access-and-parsed-rules.md) | A tool's manifest says one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`) instead of three flags; the gate keeps each tool parsed as `ToolRules`, where a confirmation exists only for a change and a wait sentence only for a read | Accepted |
 
 ## Template
 

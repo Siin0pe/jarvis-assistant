@@ -116,7 +116,7 @@ fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
             &format!("name = \"x.send\", {fields}"),
         )
     };
-    let manifest = slow("readOnly = true, slow = { en = \"Looking.\", fr = \"Je regarde.\" }");
+    let manifest = slow("access = \"reads\", slow = { en = \"Looking.\", fr = \"Je regarde.\" }");
     let policy = &manifest
         .expect("a valid manifest")
         .engine
@@ -130,7 +130,7 @@ fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
         "en = \" \", fr = \"Je regarde.\"",
         "en = \"Looking.\", fr = \"\"",
     ] {
-        let result = slow(&format!("readOnly = true, slow = {{ {blank} }}"));
+        let result = slow(&format!("access = \"reads\", slow = {{ {blank} }}"));
         assert!(
             matches!(&result, Err(ManifestError::EmptyLabel(tool)) if tool == "x.send"),
             "{blank:?} gave {result:?}"
