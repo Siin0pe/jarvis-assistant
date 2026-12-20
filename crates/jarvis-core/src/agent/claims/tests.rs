@@ -105,3 +105,49 @@ fn past_tense_with_adverb_waits_for_its_verb_and_releases_neutral_answers() {
     assert!(could_begin("Je ne", Watch::Any));
     assert!(!could_begin("Je ne", Watch::ActionOnly));
 }
+
+#[test]
+fn claims_that_slipped_through_the_narrow_lists_are_caught() {
+    for text in [
+        "Je t'ai mis un rappel demain à 9 h.",
+        "Je vous ai créé la note.",
+        "Je te l'ai envoyé.",
+        "Je l'ai fait.",
+        "Je les ai faites ce matin.",
+        "J'ai mis la musique.",
+        "J'ai mis ton rappel à 16 h.",
+        "Voilà, c'est fait.",
+        "OK, it's done.",
+        "Parfait, c'est noté !",
+        "C'est envoyé.",
+        "Terminé.",
+        "Done.",
+        "J'annule ce rappel.",
+        "I've turned off the listening.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+}
+
+#[test]
+fn the_new_patterns_leave_ordinary_answers_alone() {
+    for text in [
+        "J'ai mis du temps à trouver la réponse : il est 19 h 30.",
+        "Je t'ai trouvé une recette de lasagnes.",
+        "Je vous ai compris.",
+        "Voilà la météo : 12 degrés.",
+        "OK, voici trois idées de dîner.",
+        "C'est bon pour la santé.",
+        "Tu veux que je t'ai mis un rappel ?",
+        "Si j'ai mis la musique trop fort, dis-le.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_new_claim_start_waits_to_be_judged() {
+    for start in ["Je t'ai", "Voilà, c'", "J'ai mis"] {
+        assert!(could_begin(start, Watch::Any), "{start}");
+    }
+}
