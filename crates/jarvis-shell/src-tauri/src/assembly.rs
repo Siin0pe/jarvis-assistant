@@ -44,7 +44,7 @@ use connections::connection_host;
 use database::open_database;
 use engine::agent_loop;
 use permissions::permission_gate;
-use plugins::plugin_host;
+use plugins::{HostPorts, plugin_host};
 use updates::update_manager;
 
 pub(crate) use sidecar::exe_dir;
@@ -252,16 +252,16 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
-        let (plugins, windows) = plugin_host(
-            plugins,
-            &plugin_choices,
+        let (plugins, windows) = plugin_host(HostPorts {
+            sources: plugins,
+            choices: &plugin_choices,
             engine,
             registry,
-            &bus,
-            Arc::clone(&store) as Arc<dyn PluginStore>,
-            &orchestrator,
-            settings.language,
-        );
+            bus: &bus,
+            store: Arc::clone(&store) as Arc<dyn PluginStore>,
+            orchestrator: &orchestrator,
+            language: settings.language,
+        });
         orchestrator.answer_plugins(&plugins, &links.plugins);
         let connections = connection_host(servers, &store, &bus, settings.language, recorded);
         connections.answer_tool(&links.connections);
@@ -276,18 +276,18 @@ impl Jarvis {
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
-        let journey = journey::Journey::assemble(
-            &bus,
-            &store,
-            onboarding_progress,
-            &profiles,
+        let journey = journey::Journey::assemble(journey::JourneyParts {
+            bus: &bus,
+            store: &store,
+            stored: onboarding_progress,
+            profiles: &profiles,
             models,
             program,
-            &models_dir,
-            &manifest,
-            Arc::clone(&recognition),
-            &voice,
-        );
+            models_dir: &models_dir,
+            manifest: &manifest,
+            recognition: Arc::clone(&recognition),
+            voice: &voice,
+        });
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
         if journey.onboarding.state().open {

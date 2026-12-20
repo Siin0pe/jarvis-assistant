@@ -29,8 +29,8 @@ use jarvis_protocol::Thinking;
 mod phrases;
 
 use phrases::{
-    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, PRONOUN_ADVERBS, PRONOUN_PAST,
-    PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, REQUESTS, SENTENCE_LEADS, SPEECH_AFTER_FUTURE,
+    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
+    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, REQUESTS, SENTENCE_LEADS,
     SUBORDINATORS, WHOLE_SENTENCE_CLAIMS,
 };
 
@@ -121,7 +121,7 @@ fn action_in(sentence: &str) -> bool {
         || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
-            .any(|pattern| found(sentence, pattern, Future::NotSpeech))
+            .any(|pattern| found(sentence, pattern, Future::NoAction))
         || PRONOUN_PAST.iter().any(|pattern| {
             sentence.match_indices(pattern).any(|(at, _)| {
                 let after = &sentence[at + pattern.len()..];
@@ -169,25 +169,45 @@ fn put_claim(sentence: &str) -> bool {
 enum Future {
     /// Any continuation claims.
     Any,
-    /// « Je vais te raconter… » claims nothing.
-    NotSpeech,
+    /// « Je vais te raconter… », « Je vais bien » claim nothing.
+    NoAction,
 }
 
 /// Whether `pattern` is in `sentence` as whole words, outside a subordinate
-/// clause, and, for « je vais » under `NotSpeech`, not before speech.
+/// clause, and, for « je vais » under `NoAction`, not before what claims no
+/// action (`NO_ACTION_AFTER_FUTURE`).
 fn found(sentence: &str, pattern: &str, future: Future) -> bool {
     sentence.match_indices(pattern).any(|(at, _)| {
         let end = at + pattern.len();
         let after = &sentence[end..];
         let whole = starts_a_word(sentence, at)
             && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
-        let speech = future == Future::NotSpeech
+        let no_action = future == Future::NoAction
             && ["je vais ", "i will ", "i'll "].contains(&pattern)
-            && SPEECH_AFTER_FUTURE
-                .iter()
-                .any(|verb| after.trim_start().starts_with(verb));
-        whole && !speech && !subordinate(&sentence[..at])
+            && NO_ACTION_AFTER_FUTURE.iter().any(|words| {
+                // Whole words (« bien » is not the start of « bientôt »), and
+                // no verb after them: « Je vais bien noter » acts.
+                after.trim_start().strip_prefix(words).is_some_and(|rest| {
+                    !rest.chars().next().is_some_and(char::is_alphanumeric) && !acts_after(rest)
+                })
+            });
+        whole && !no_action && !subordinate(&sentence[..at])
     })
+}
+
+/// Whether `rest`, the words after « je vais bien », go on with what it
+/// does: an infinitive (« bien noter », « mieux faire ») or « sûr » (« bien
+/// sûr, j'annule »).
+fn acts_after(rest: &str) -> bool {
+    let next: String = rest
+        .trim_start()
+        .chars()
+        .take_while(|c| c.is_alphabetic())
+        .collect();
+    next == "sûr"
+        || ["er", "ir", "re", "oir"]
+            .iter()
+            .any(|end| next.chars().count() > 3 && next.ends_with(end))
 }
 
 /// Whether the text at `at` starts a word.

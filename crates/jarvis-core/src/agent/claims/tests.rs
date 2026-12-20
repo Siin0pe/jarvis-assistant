@@ -170,3 +170,23 @@ fn an_offer_after_a_claim_is_still_asked_again() {
     let text = "Je m'arrête d'écouter. Dis-moi quand tu veux que je reprenne.";
     assert!(second_try(text, Thinking::Off, false).is_some(), "{text}");
 }
+
+#[test]
+fn how_jarvis_is_claims_no_action() {
+    for text in [
+        "Je vais bien, merci ! Et toi ?",
+        "Je vais très bien, et toi, comment ça va ?",
+        "Je vais mieux depuis la mise à jour.",
+        "I'll be fine, thanks.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+    for text in [
+        "Je vais bientôt annuler ce rappel.",
+        "Je vais bien noter ta préférence.",
+        "Je vais bien sûr annuler ce rappel.",
+        "Je vais mieux faire la prochaine fois : je crée le rappel.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+}

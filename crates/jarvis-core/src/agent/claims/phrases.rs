@@ -294,9 +294,22 @@ pub(super) const ACTION_PARTICIPLES: &[&str] = &[
     "partagé",
 ];
 
-/// What « je vais » or « I will » may introduce without acting: the answer
-/// itself (« Je vais te raconter une blague »).
-pub(super) const SPEECH_AFTER_FUTURE: &[&str] = &[
+/// What « je vais » or « I will » may introduce without acting, as whole
+/// words: the answer itself (« Je vais te raconter une blague »), or how
+/// Jarvis is (« Je vais bien, merci ! », the answer to « Comment tu vas ? »,
+/// which the tools bench caught being asked again then replaced by « Je ne
+/// l'ai pas encore fait. »).
+pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
+    "bien",
+    "très bien",
+    "plutôt bien",
+    "mieux",
+    "pas mal",
+    "super",
+    "bof",
+    "à merveille",
+    "be fine",
+    "be okay",
     "te raconter",
     "t'expliquer",
     "te dire",

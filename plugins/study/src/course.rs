@@ -11,7 +11,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use self::limit::take;
+use self::limit::{Extracted, Taken, take};
 use crate::error::StudyError;
 
 pub use self::model::{Course, Kind, Page};
@@ -33,7 +33,11 @@ pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 /// [`StudyError::Cancelled`] when the call is cancelled.
 pub(crate) fn read(path: &str, cancel: &CancellationToken) -> Result<Course, StudyError> {
     let (path, kind) = self::path::course_path(path)?;
-    let (pages, total, truncated) = match kind {
+    let Extracted {
+        pages,
+        total,
+        truncated,
+    } = match kind {
         Kind::Pdf => pdf::read(&path, cancel, MAX_TEXT_BYTES)?,
         Kind::Word => word(&path, cancel)?,
         Kind::PowerPoint => pptx::read(&path, cancel, MAX_TEXT_BYTES)?,
@@ -47,7 +51,7 @@ pub(crate) fn read(path: &str, cancel: &CancellationToken) -> Result<Course, Stu
 }
 
 /// A Word document's pages, through the shared OOXML crate.
-fn word(path: &Path, cancel: &CancellationToken) -> Result<(Vec<Page>, usize, bool), StudyError> {
+fn word(path: &Path, cancel: &CancellationToken) -> Result<Extracted, StudyError> {
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
@@ -66,7 +70,7 @@ fn word(path: &Path, cancel: &CancellationToken) -> Result<(Vec<Page>, usize, bo
     let mut used = 0;
     let mut truncated = false;
     for page in pages {
-        let (text, cut) = take(&page.text, MAX_TEXT_BYTES.saturating_sub(used));
+        let Taken { text, cut } = take(&page.text, MAX_TEXT_BYTES.saturating_sub(used));
         used = used.saturating_add(text.len());
         out.push(Page {
             number: page.number,
@@ -80,5 +84,9 @@ fn word(path: &Path, cancel: &CancellationToken) -> Result<(Vec<Page>, usize, bo
     if out.len() < total {
         truncated = true;
     }
-    Ok((out, total, truncated))
+    Ok(Extracted {
+        pages: out,
+        total,
+        truncated,
+    })
 }
