@@ -1,24 +1,42 @@
-use super::StepText;
+use super::{Ended, StepEnd, StepText};
+
+/// What a delta sends, `None` while it waits.
+fn sent(step: &mut StepText, delta: &str) -> Option<String> {
+    step.feed(delta)
+}
 
 /// Feeds `deltas` and returns what went out, the finish's part included.
 fn play(mut step: StepText, deltas: &[&str], calls: bool) -> String {
     let mut out = String::new();
     for delta in deltas {
-        if let Some(sent) = step.feed(delta) {
-            out.push_str(&sent);
-        }
+        out.extend(sent(&mut step, delta));
     }
-    let (text, rest) = step.finish(calls);
+    let end = if calls {
+        StepEnd::Calls
+    } else {
+        StepEnd::Answer
+    };
+    let Ended::Kept { text, rest } = step.finish(end) else {
+        panic!("cut at the end");
+    };
     out.extend(rest);
     assert_eq!(text, deltas.concat(), "the model keeps its whole text");
     out
 }
 
+/// A first step of a turn that may still ask an answer again.
+fn judged() -> StepText {
+    StepText::of_step(false, false, true)
+}
+
 #[test]
 fn a_step_before_any_tool_streams_as_it_comes() {
     let mut step = StepText::new(false);
-    assert_eq!(step.feed("Je cherche").as_deref(), Some("Je cherche"));
-    assert_eq!(step.feed(" sur le web.").as_deref(), Some(" sur le web."));
+    assert_eq!(sent(&mut step, "Je cherche").as_deref(), Some("Je cherche"));
+    assert_eq!(
+        sent(&mut step, " sur le web.").as_deref(),
+        Some(" sur le web.")
+    );
 }
 
 #[test]
@@ -40,18 +58,24 @@ fn a_step_after_a_tool_that_answers_says_it_whole() {
 #[test]
 fn an_answer_streams_once_its_first_sentence_closes() {
     let mut step = StepText::new(true);
-    assert_eq!(step.feed("Il fait 12 degrés."), None);
+    assert_eq!(sent(&mut step, "Il fait 12 degrés."), None);
     assert_eq!(
-        step.feed(" Prends").as_deref(),
+        sent(&mut step, " Prends").as_deref(),
         Some("Il fait 12 degrés. Prends")
     );
-    assert_eq!(step.feed(" une veste.").as_deref(), Some(" une veste."));
+    assert_eq!(
+        sent(&mut step, " une veste.").as_deref(),
+        Some(" une veste.")
+    );
 }
 
 #[test]
 fn an_open_step_streams_everything() {
     let mut step = StepText::open();
-    assert_eq!(step.feed("J'ai cherché").as_deref(), Some("J'ai cherché"));
+    assert_eq!(
+        sent(&mut step, "J'ai cherché").as_deref(),
+        Some("J'ai cherché")
+    );
 }
 
 #[test]
@@ -59,4 +83,70 @@ fn a_held_step_says_nothing_with_or_without_calls() {
     let deltas = ["Je m'arrête.", " Dis-moi si tu veux que je continue."];
     assert_eq!(play(StepText::held(), &deltas, false), "");
     assert_eq!(play(StepText::held(), &deltas, true), "");
+}
+
+#[test]
+fn a_claim_with_no_call_is_cut_before_a_word_goes_out() {
+    let mut step = judged();
+    assert_eq!(step.feed("Je n'ai pas"), None);
+    assert_eq!(step.feed(" accès à ton écran."), None);
+    // The sentence closed: it claims an action, and the step waits for its end.
+    assert_eq!(step.feed(" Désolé."), None);
+    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+}
+
+#[test]
+fn a_claim_followed_by_its_call_goes_out_whole_at_the_steps_end() {
+    let mut step = judged();
+    assert_eq!(step.feed("Je cherche sur le web."), None);
+    assert_eq!(step.feed(" Un instant."), None);
+    assert_eq!(
+        step.finish(StepEnd::Calls),
+        Ended::Kept {
+            text: "Je cherche sur le web. Un instant.".to_owned(),
+            rest: Some("Je cherche sur le web. Un instant.".to_owned()),
+        }
+    );
+}
+
+#[test]
+fn an_answer_that_cannot_begin_a_claim_streams_at_once() {
+    let mut step = judged();
+    assert_eq!(step.feed("Il fait").as_deref(), Some("Il fait"));
+    assert_eq!(step.feed(" 12 degrés.").as_deref(), Some(" 12 degrés."));
+}
+
+#[test]
+fn a_start_that_looks_like_a_claim_goes_out_once_it_proves_not_to_be() {
+    let mut step = judged();
+    assert_eq!(step.feed("Je"), None);
+    assert_eq!(step.feed(" suis là").as_deref(), Some("Je suis là"));
+}
+
+#[test]
+fn a_first_sentence_that_claims_nothing_goes_out_whole() {
+    let mut step = judged();
+    // « Je ne » may begin « je ne peux pas »: it waits for its sentence.
+    assert_eq!(step.feed("Je ne"), None);
+    assert_eq!(step.feed(". Oui").as_deref(), Some("Je ne. Oui"));
+}
+
+#[test]
+fn a_short_answer_that_claims_an_action_is_cut_at_its_end() {
+    let mut step = judged();
+    assert_eq!(step.feed("Je m'arrête"), None);
+    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+}
+
+#[test]
+fn a_claim_cut_by_the_length_limit_keeps_its_text() {
+    let mut step = judged();
+    assert_eq!(step.feed("Je supprime"), None);
+    assert_eq!(
+        step.finish(StepEnd::Length),
+        Ended::Kept {
+            text: "Je supprime".to_owned(),
+            rest: Some("Je supprime".to_owned()),
+        }
+    );
 }

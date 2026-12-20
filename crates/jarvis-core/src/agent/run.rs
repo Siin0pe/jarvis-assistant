@@ -2,51 +2,44 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
-    Thinking, TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
+    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, MemoryItem, Thinking,
+    TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, refused_result, result_text};
-use super::claims;
-use super::ports::{PlanFacts, Reviewed, Verdict};
+use super::ports::{PlanFacts, RegisteredTool, Reviewed, Verdict};
 use super::prompt;
 use super::seen;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
 mod action;
+mod answer;
 mod deferred;
 mod ending;
 mod execute;
 mod parts;
+mod retry;
 mod said;
+mod stop;
 mod tools;
 
 use deferred::Deferred;
 pub(crate) use execute::TOOL_TIMEOUT;
 use execute::execute;
 
+use answer::{Answer, answer};
 pub(crate) use parts::Parts;
+use retry::Retry;
 use said::StepText;
+use stop::{Stop, emit, race};
 use tools::{fit_tools, offered_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
-
-/// Why a turn stopped before its answer.
-enum Stop {
-    /// Cancelled: barge-in, « stop », a new request.
-    Interrupted,
-    /// Something failed; the message goes to `turn.ended`.
-    Failed(String),
-    /// The request does not fit the model's context, even bounded: the
-    /// user is told in the turn's language, and the reason goes to
-    /// `turn.ended`.
-    ContextFull(String),
-}
 
 /// Runs the turn and sends its events, always ending with
 /// [`EngineEvent::Done`] and nothing after.
@@ -107,25 +100,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
     }
 }
 
-/// Sends an event to the turn's stream, waiting while it is full
-/// (backpressure), unless the turn is cancelled first.
-///
-/// # Errors
-///
-/// [`Stop::Interrupted`] when the turn is cancelled, or the stream was
-/// dropped: nobody reads the turn any more, so it stops as on a cancel,
-/// without asking the model or running a tool for nobody.
-async fn emit(
-    events: &mpsc::Sender<EngineEvent>,
-    cancel: &CancellationToken,
-    event: EngineEvent,
-) -> Result<(), Stop> {
-    // `Sender::send` is cancel safe: a lost race sends nothing.
-    race(cancel, events.send(event))
-        .await?
-        .map_err(|_dropped| Stop::Interrupted)
-}
-
 /// The turn's failure when the model's tool calls are malformed again.
 fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
     let problems: Vec<&str> = read
@@ -146,15 +120,7 @@ async fn turn(
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
     let skills = parts.skills.read().list();
-    // Independent: the memory is recalled while the tools are listed.
-    let recall = async {
-        match &parts.memory {
-            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
-            None => Vec::new(),
-        }
-    };
-    let (registered, memories) =
-        race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
+    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
 
     let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
     // Each is named in the prompt, for `plugins.enable` to turn it on.
@@ -180,10 +146,9 @@ async fn turn(
     // The tools go with every step's request.
     let mut with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
-    // Whether a step's tools ran, and whether an answer that claimed an
-    // action was asked again (`claims::second_try`).
+    // Whether a step's tools ran, and an answer asked again.
     let mut acted = false;
-    let mut asked_again = false;
+    let mut retry = Retry::default();
     let thinking = request.thinking;
     let mut reader = CallReader::new(&owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
@@ -195,8 +160,14 @@ async fn turn(
         prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
             .map_err(Stop::ContextFull)?;
         // Only the second try thinks otherwise than the turn.
-        let step = StepText::of_step(acted, request.thinking != thinking);
-        let (text, finish, said) = answer(parts, &request, step, cancel, events).await?;
+        let step = retry.step(acted, request.thinking != thinking, thinking);
+        let Answer::Given { text, finish, said } =
+            answer(parts, &request, step, cancel, events).await?
+        else {
+            // It claimed an action and called no tool: asked again (JAR-413).
+            request.thinking = retry.after_cut();
+            continue;
+        };
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
@@ -206,11 +177,12 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            if let Some(second) = claims::second_try(&text, thinking, acted || asked_again) {
-                asked_again = true;
+            if let Some(second) = retry.after_answer(&text, thinking, acted, said) {
                 request.thinking = second;
                 // Ends the first answer's sentence before the next step's.
-                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
+                if said {
+                    emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
+                }
                 continue;
             }
             return Ok(());
@@ -268,6 +240,22 @@ async fn turn(
     Ok(())
 }
 
+/// The tools the plugins offer and the memories the request recalls,
+/// read together: they do not depend on each other.
+async fn listed_and_recalled(
+    parts: &Parts,
+    context: &TurnContext,
+    cancel: &CancellationToken,
+) -> Result<(Vec<RegisteredTool>, Vec<MemoryItem>), Stop> {
+    let recall = async {
+        match &parts.memory {
+            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
+            None => Vec::new(),
+        }
+    };
+    race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await
+}
+
 /// After twelve steps, the model says what it did and what is left,
 /// without tools; returns how its answer finished.
 async fn wrap_up(
@@ -286,8 +274,12 @@ async fn wrap_up(
         }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let (_, finish, _) = answer(parts, &request, StepText::open(), cancel, events).await?;
-    Ok(finish)
+    // An open step is never cut.
+    let answered = answer(parts, &request, StepText::open(), cancel, events).await?;
+    match answered {
+        Answer::Given { finish, .. } => Ok(finish),
+        Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),
+    }
 }
 
 /// The results of an answer with a malformed call: none of its calls runs,
@@ -303,65 +295,6 @@ fn not_run(
         };
         ChatMessage::Tool { call_id, text }
     })
-}
-
-/// Asks the model and streams the text of the step that `step` lets out;
-/// returns the model's whole text, the finish, and whether any of its text
-/// was said.
-async fn answer(
-    parts: &Parts,
-    request: &ChatRequest,
-    mut step: StepText,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(String, ChatFinish, bool), Stop> {
-    let mut said = false;
-    let mut stream = race(cancel, parts.model.chat(request))
-        .await?
-        .map_err(|err| model_failed(&err))?;
-    loop {
-        match race(cancel, stream.next()).await? {
-            Ok(Some(ChatEvent::Text(delta))) => {
-                if let Some(out) = step.feed(&delta) {
-                    said |= !out.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(out)).await?;
-                }
-            }
-            Ok(Some(ChatEvent::Speed(speed))) => {
-                emit(events, cancel, EngineEvent::Speed(speed)).await?;
-            }
-            // Thinking is not shown nor spoken.
-            Ok(Some(ChatEvent::Reasoning(_))) => {}
-            Ok(Some(ChatEvent::Finished(finish))) => {
-                // A cut answer runs none of its calls: its text stays.
-                let calls = finish.reason != FinishReason::Length && !finish.tool_calls.is_empty();
-                let (text, rest) = step.finish(calls);
-                if let Some(rest) = rest {
-                    said |= !rest.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
-                }
-                return Ok((text, finish, said));
-            }
-            Ok(None) => {
-                return Err(Stop::Failed(
-                    "the answer ended without finishing".to_owned(),
-                ));
-            }
-            Err(err) => return Err(model_failed(&err)),
-        }
-    }
-}
-
-/// How the turn stops on a model's error: a request past the context is told
-/// to the user.
-fn model_failed(err: &ChatError) -> Stop {
-    match err {
-        ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
-        ChatError::Connection(_)
-        | ChatError::Unauthorized
-        | ChatError::Status { .. }
-        | ChatError::Protocol(_) => Stop::Failed(err.to_string()),
-    }
 }
 
 /// The turn a plan runs in, and the tools it may load.
@@ -475,15 +408,6 @@ async fn run_plan(
         messages.push(ChatMessage::User(parts));
     }
     Ok(quiet)
-}
-
-/// Waits for `future` unless the turn is cancelled first.
-async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(Stop::Interrupted),
-        value = future => Ok(value),
-    }
 }
 
 #[cfg(test)]

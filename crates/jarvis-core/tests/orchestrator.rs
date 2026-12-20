@@ -244,7 +244,7 @@ async fn interrupts_the_real_loop_within_200_ms() {
 #[tokio::test]
 async fn a_new_request_ends_the_running_turn_first() {
     let mut s = setup(
-        vec![Answer::Hang(text(&["Je cherche"])), says(&["D'accord."])],
+        vec![Answer::Hang(text(&["Il cherche"])), says(&["D'accord."])],
         FakeTools::new(&[]),
         false,
     );
@@ -269,13 +269,13 @@ async fn a_new_request_ends_the_running_turn_first() {
     // The second request sees the first one's partial answer.
     let history = &s.model.requests()[1].messages;
     assert!(history.iter().any(|message| matches!(message,
-        ChatMessage::Assistant { text, .. } if text == "Je cherche")));
+        ChatMessage::Assistant { text, .. } if text == "Il cherche")));
 }
 
 #[tokio::test]
 async fn dropping_the_orchestrator_ends_the_running_turn() {
     let mut s = setup(
-        vec![Answer::Hang(text(&["Je"]))],
+        vec![Answer::Hang(text(&["Il"]))],
         FakeTools::new(&[]),
         false,
     );

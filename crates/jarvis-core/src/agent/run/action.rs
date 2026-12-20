@@ -7,7 +7,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::deferred::Deferred;
-use super::{Parts, Stop, Within, race, run_plan};
+use super::stop::{Stop, race};
+use super::{Parts, Within, run_plan};
 
 /// Runs `action` as the turn's only step. A tool that is not one of the
 /// plugin's own, or whose plugin does not run, fails the turn and runs

@@ -80,6 +80,19 @@ pub(super) fn claims_an_action(text: &str) -> bool {
     CLAIMS.iter().any(|claim| text.contains(claim))
 }
 
+/// Whether `text`, the start of an answer, may still begin a claim: it is a
+/// start of one, or begins with one. « Il fait » cannot; « Je n'ai pas »
+/// may.
+pub(super) fn could_begin_a_claim(text: &str) -> bool {
+    let text = text
+        .trim_start()
+        .to_lowercase()
+        .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
+    CLAIMS
+        .iter()
+        .any(|claim| claim.starts_with(&text) || text.starts_with(claim))
+}
+
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::Thinking;
