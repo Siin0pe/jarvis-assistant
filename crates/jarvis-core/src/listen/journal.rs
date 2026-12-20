@@ -9,7 +9,7 @@
 use jarvis_protocol::ListenState;
 use tokio::time::Instant;
 
-use super::Said;
+use super::follow_up::Said;
 use super::schedule::{Opener, Timers};
 
 /// Where an utterance and the last window stand, read when a decision is

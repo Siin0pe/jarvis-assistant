@@ -4,9 +4,10 @@
 use jarvis_protocol::{HistoryCursor, HistoryPage, HistoryQuery, SessionId, SessionSummary};
 use rusqlite::params;
 
+use super::Database;
 use super::preview;
+use super::sql::Db;
 use super::sql::{from_sql, to_sql};
-use super::{Database, Db};
 use crate::error::Result;
 
 impl Database {

@@ -2,6 +2,7 @@
 //! and a store in memory.
 
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{

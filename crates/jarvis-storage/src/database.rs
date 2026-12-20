@@ -23,7 +23,8 @@ use rusqlite::{Connection, Transaction};
 use rusqlite_migration::{HookResult, M, Migrations};
 
 pub use self::error::{MigrationError, SqliteError};
-use crate::error::{Result, StorageError};
+use crate::error::Result;
+use sql::Db;
 
 /// Schema migrations, oldest first.
 const MIGRATION_LIST: &[M<'static>] = &[
@@ -175,26 +176,6 @@ impl Database {
         conn.pragma_update(None, "foreign_keys", "ON").db()?;
         MIGRATIONS.to_latest(&mut conn).db()?;
         Ok(Self { conn })
-    }
-}
-
-/// `?` on an SQLite call or a migration: the outside error enters the crate's
-/// here, in the module that owns the database, so `error` names no outside
-/// crate (docs/rules/code.md, « Edges hold the outside »).
-pub(crate) trait Db<T> {
-    /// The result with the crate's error.
-    fn db(self) -> Result<T>;
-}
-
-impl<T> Db<T> for std::result::Result<T, rusqlite::Error> {
-    fn db(self) -> Result<T> {
-        self.map_err(|err| StorageError::from(SqliteError::from(err)))
-    }
-}
-
-impl<T> Db<T> for std::result::Result<T, rusqlite_migration::Error> {
-    fn db(self) -> Result<T> {
-        self.map_err(|err| StorageError::from(MigrationError::from(err)))
     }
 }
 

@@ -5,8 +5,9 @@
 use jarvis_protocol::{Connection, ConnectionId, ConnectionStore, ConnectionVault, StoreError};
 use toml_edit::{Item, Table};
 
-use super::{ConfigStore, table_in};
+use super::ConfigStore;
 use crate::config::Config;
+use crate::config::edit::table_in;
 use crate::secrets::Secrets;
 
 /// The table of `config.toml` that holds the connections.
