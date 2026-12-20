@@ -13,6 +13,9 @@
 //! - `echo.crash` writes « echo crashed on request » on its error output and
 //!   exits with code 3.
 //!
+//! With `JARVIS_ECHO_LINGER_MS` set, it waits that long after the client
+//! leaves before it exits, as a plugin that saves its state does.
+//!
 //! A library besides its binary, so that the application's tests build it
 //! as their own program.
 //!
@@ -57,6 +60,10 @@ enum EchoTool {
     #[serde(rename = "echo.crash")]
     Crash,
 }
+
+/// How long to wait, in milliseconds, after the client leaves and before
+/// exiting.
+pub const LINGER_ENV: &str = "JARVIS_ECHO_LINGER_MS";
 
 /// The exit code of `echo.crash`.
 const CRASH_CODE: i32 = 3;
@@ -215,7 +222,14 @@ pub async fn serve() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match running.waiting().await {
+    let ended = running.waiting().await;
+    if let Some(ms) = std::env::var(LINGER_ENV)
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+    }
+    match ended {
         Ok(_reason) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("echo ended badly: {err}");
