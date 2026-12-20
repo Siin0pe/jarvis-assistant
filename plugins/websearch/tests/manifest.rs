@@ -29,7 +29,7 @@ fn both_tools_read_and_their_output_comes_from_outside() {
     let policies: Vec<&str> = engine.tools.iter().map(|tool| tool.name.as_str()).collect();
     assert_eq!(policies, ["websearch.search", "websearch.read"]);
     for tool in &engine.tools {
-        assert!(tool.read_only, "{} changes nothing", tool.name);
+        assert!(tool.access.reads_only(), "{} changes nothing", tool.name);
         assert!(
             tool.untrusted_output,
             "{} returns text from outside (ADR-0030)",

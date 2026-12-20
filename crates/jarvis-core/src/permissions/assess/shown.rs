@@ -3,7 +3,7 @@
 //! allow » is offered, so the HUD offers it only when the gate would add a
 //! rule.
 
-use jarvis_protocol::{AlwaysOffer, PermissionReason, ToolCall, ToolPolicy};
+use jarvis_protocol::{AlwaysOffer, PermissionReason, ToolCall, ToolRules};
 
 use crate::permissions::always::always_allow;
 
@@ -22,7 +22,7 @@ pub(super) struct Shown {
 /// not (`needs_validation`), for the reason `reason`.
 pub(super) fn shown(
     call: &ToolCall,
-    policy: &ToolPolicy,
+    policy: &ToolRules,
     needs_validation: bool,
     reason: Option<PermissionReason>,
 ) -> Shown {
@@ -31,7 +31,10 @@ pub(super) fn shown(
         .always_allow_by
         .as_ref()
         .or(policy.paths.first())
-        .or(policy.confirm_when.as_ref());
+        .or(policy
+            .effect
+            .confirmation()
+            .and_then(|confirmation| confirmation.when.as_ref()));
     let text = |pointer: &str| {
         call.arguments
             .pointer(pointer)
@@ -64,6 +67,8 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::{Value, json};
 
+    use jarvis_protocol::{ToolAccess, ToolPolicy};
+
     use super::*;
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
@@ -78,15 +83,17 @@ mod tests {
         }
     }
 
-    fn policy(confirm: Option<PermissionReason>, paths: &[&str], by: Option<&str>) -> ToolPolicy {
+    fn policy(confirm: Option<PermissionReason>, paths: &[&str], by: Option<&str>) -> ToolRules {
+        ToolRules::try_from(raw(confirm, paths, by)).expect("a valid policy")
+    }
+
+    fn raw(confirm: Option<PermissionReason>, paths: &[&str], by: Option<&str>) -> ToolPolicy {
         ToolPolicy {
             ids: Vec::new(),
             name: "t".to_owned(),
             confirm,
             confirm_when: None,
-            read_only: false,
-            changes_nothing: false,
-            shallow: false,
+            access: ToolAccess::Changes,
             summary: None,
             paths: paths.iter().map(|&path| path.to_owned()).collect(),
             always_allow_by: by.map(str::to_owned),
@@ -182,10 +189,11 @@ mod tests {
     #[test]
     fn a_confirmed_tool_shows_the_value_that_makes_it_ask() {
         let invite = call("agenda.create", json!({ "with": "paul@example.org" }));
-        let policy = ToolPolicy {
+        let policy = ToolRules::try_from(ToolPolicy {
             confirm_when: Some("/with".to_owned()),
-            ..policy(Some(PermissionReason::Invite), &[], None)
-        };
+            ..raw(Some(PermissionReason::Invite), &[], None)
+        })
+        .expect("a valid policy");
         let shown = shown(&invite, &policy, true, Some(PermissionReason::Invite));
         assert_eq!(shown.value.as_deref(), Some("paul@example.org"));
         assert_eq!(shown.folder, None);

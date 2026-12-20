@@ -167,7 +167,10 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
     let (owner, _, policies) = &attached[0];
     assert_eq!(owner, &id.owner());
     assert!(policies[0].untrusted_output);
-    assert!(!policies[0].read_only, "a server's claims are not trusted");
+    assert!(
+        !policies[0].access.reads_only(),
+        "a server's claims are not trusted"
+    );
     assert_eq!(
         tools[0].confirm, policies[0].confirm,
         "the published tool asks as the gate does"

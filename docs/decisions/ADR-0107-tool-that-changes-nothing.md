@@ -1,6 +1,7 @@
 # ADR-0107: A tool says it changes nothing, apart from what the gate judges
 
 - Status: Proposed
+- Amended by: [ADR-0116](ADR-0116-tool-access-and-parsed-rules.md): the flags are one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`), and the gate judges the tool parsed (`ToolRules`)
 - Date: 2026-12-14
 - Ticket: JAR-437
 - Completes: [ADR-0063](ADR-0063-files-plugin.md), [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md)

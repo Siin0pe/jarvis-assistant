@@ -12,13 +12,14 @@ import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
 import type { ToolLevel, ToolRisk } from "../texts/plugins";
+import { readsOnly } from "../tool-access";
 
 /** The levels, in the order the page offers them. */
 export const LEVELS: readonly ToolLevel[] = ["always", "ask", "never"];
 
 /** What the tool does to the data: it only reads, deletes, or changes something. */
 export function risk(policy: ToolPolicy): ToolRisk {
-  if (policy.readOnly || policy.changesNothing) return "read";
+  if (readsOnly(policy.access) || policy.access === "changesNothing") return "read";
   return policy.confirm === "delete_file" || policy.confirm === "delete_data" ? "delete" : "change";
 }
 

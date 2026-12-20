@@ -10,9 +10,7 @@ const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] 
   name,
   confirm,
   confirmWhen: null,
-  readOnly,
-  shallow: false,
-  changesNothing: false,
+  access: readOnly ? "reads" : "changes",
   summary: null,
   paths: [],
   ids: [],
@@ -38,10 +36,10 @@ const READ = policy("files.read", true);
 const WRITE = policy("files.write", false);
 const DELETE = policy("files.delete", false, "delete_file");
 const SEND = policy("mail.send", false, "send_mail");
-const SEARCH: ToolPolicy = { ...policy("files.search", false), changesNothing: true };
+const SEARCH: ToolPolicy = { ...policy("files.search", false), access: "changesNothing" };
 
 describe("risk", () => {
-  it("reads readOnly, then a deletion, else a change", () => {
+  it("reads a read, then a deletion, else a change", () => {
     expect(risk(READ)).toBe("read");
     expect(risk(DELETE)).toBe("delete");
     expect(risk(WRITE)).toBe("change");

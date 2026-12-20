@@ -22,9 +22,11 @@ use futures::StreamExt;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, Engine, Event, Lang, PermissionReason,
-    PermissionRule, PermissionSettings, UserDecision,
+    PermissionRule, PermissionSettings, PluginEngineSpec, PluginId, UserDecision,
 };
-use support::{Paths, Saved, allowing, decide, next_card, ran, settings, setup, setup_with, whole};
+use support::{
+    Paths, Saved, allowing, decide, next_card, policies, ran, settings, setup, setup_with, whole,
+};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -219,6 +221,34 @@ async fn a_read_only_step_is_neither_announced_nor_asked() {
             "{envelope:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_tool_whose_policy_does_not_parse_never_runs() {
+    let s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["voilà"]),
+        ],
+        settings(),
+    )
+    .await;
+    // A read that asks for confirmation: the manifest's check refuses it, so
+    // the gate keeps no rules for it, and a tool it does not know never runs
+    // (ADR-0053, ADR-0116).
+    let mut tools = policies();
+    tools[1].confirm = Some(PermissionReason::DeleteFile);
+    s.engine
+        .register(PluginEngineSpec {
+            plugin_id: PluginId::new("jarvis.files"),
+            servers: Vec::new(),
+            skills: Vec::new(),
+            tools,
+        })
+        .await
+        .unwrap();
+    run(&s.engine, context("lis a.txt", vec![])).await;
+    assert!(ran(&s.tools).is_empty(), "{:?}", ran(&s.tools));
 }
 
 #[tokio::test]

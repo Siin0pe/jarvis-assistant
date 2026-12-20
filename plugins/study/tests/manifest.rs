@@ -26,7 +26,7 @@ fn every_path_is_declared_and_every_writer_asks() {
             let paths = tool.paths.iter().map(String::as_str).collect();
             (
                 tool.name.as_str(),
-                tool.read_only,
+                tool.access.reads_only(),
                 tool.confirm,
                 paths,
                 tool.untrusted_output,

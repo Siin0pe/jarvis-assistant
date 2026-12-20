@@ -1,7 +1,9 @@
-//! What a tool of `jarvis-plugin.toml` says it does to the data: `readOnly`,
-//! `changesNothing` and `confirm` agree (ADR-0107).
+//! What a tool of `jarvis-plugin.toml` says it does to the data: one
+//! `access`, and a `confirm` only for a tool that changes something
+//! (ADR-0107, ADR-0116).
+#![expect(clippy::expect_used, reason = "test support outside #[test] functions")]
 
-use jarvis_protocol::{ManifestError, PluginManifest};
+use jarvis_protocol::{ManifestError, PluginManifest, ToolAccess};
 
 const PLUGIN: &str = "[plugin]\nid = \"jarvis.files\"\nname = \"Fichiers\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n[engine]\nmcp = [{ name = \"files\", bin = \"jarvis-files\" }]\n";
 
@@ -11,28 +13,59 @@ fn tool(flags: &str) -> Result<PluginManifest, ManifestError> {
     ))
 }
 
+fn access(flags: &str) -> ToolAccess {
+    tool(flags)
+        .expect("a valid tool")
+        .engine
+        .expect("an engine surface")
+        .tools[0]
+        .access
+}
+
+#[test]
+fn each_access_reads_from_its_name_and_a_change_is_the_default() {
+    assert_eq!(access(", access = \"reads\""), ToolAccess::Reads);
+    assert_eq!(
+        access(", access = \"readsShallow\""),
+        ToolAccess::ReadsShallow
+    );
+    assert_eq!(
+        access(", access = \"changesNothing\""),
+        ToolAccess::ChangesNothing
+    );
+    assert_eq!(access(", access = \"changes\""), ToolAccess::Changes);
+    assert_eq!(access(""), ToolAccess::Changes);
+}
+
 #[test]
 fn a_read_only_tool_needs_no_confirmation() {
+    for read in ["reads", "readsShallow"] {
+        assert!(matches!(
+            tool(&format!(", confirm = \"delete_file\", access = \"{read}\"")),
+            Err(ManifestError::ReadOnlyConfirm(_))
+        ));
+    }
+}
+
+#[test]
+fn a_tool_that_changes_nothing_is_never_asked() {
     assert!(matches!(
-        tool(", confirm = \"delete_file\", readOnly = true"),
-        Err(ManifestError::ReadOnlyConfirm(_))
+        tool(", confirm = \"delete_file\", access = \"changesNothing\""),
+        Err(ManifestError::ChangesNothingBeside(_))
     ));
 }
 
 #[test]
-fn a_tool_that_changes_nothing_is_neither_read_only_nor_asked() {
-    for flags in [
-        ", readOnly = true, changesNothing = true",
-        ", confirm = \"delete_file\", changesNothing = true",
+fn the_old_flags_are_refused() {
+    for old in [
+        ", readOnly = true",
+        ", shallow = true",
+        ", changesNothing = true",
     ] {
-        assert!(
-            matches!(tool(flags), Err(ManifestError::ChangesNothingBeside(_))),
-            "{flags}"
-        );
+        assert!(tool(old).is_err(), "{old}");
     }
-    let manifest = tool(", changesNothing = true").expect("a read the gate announces");
-    let search = &manifest.engine.expect("an engine surface").tools[0];
-    assert!(search.changes_nothing && !search.read_only && search.confirm.is_none());
-    let plain = tool("").expect("a tool that may change the data");
-    assert!(!plain.engine.expect("an engine surface").tools[0].changes_nothing);
+    assert!(
+        tool(", access = \"writes\"").is_err(),
+        "an access the gate does not know"
+    );
 }

@@ -29,12 +29,12 @@ fn the_manifest_asks_for_a_replacement_and_keeps_the_selection_untrusted() {
             .expect("the tool is declared")
     };
     let read = tool("writing.get_selection");
-    assert!(read.read_only);
+    assert!(read.access.reads_only());
     assert!(read.untrusted_output);
     assert_eq!(read.confirm, None);
     assert!(read.paths.is_empty(), "{:?}", read.paths);
     let replace = tool("writing.replace_selection");
-    assert!(!replace.read_only);
+    assert!(!replace.access.reads_only());
     assert!(!replace.untrusted_output);
     assert_eq!(replace.confirm, Some(PermissionReason::EditDocument));
     assert!(replace.paths.is_empty(), "{:?}", replace.paths);

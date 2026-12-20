@@ -73,8 +73,10 @@ mod tests {
         ask_core_steps_after_untrusted(&mut calls, &[]);
         assert!(!calls[0].needs_validation);
         assert_eq!(calls[0].call.decision, Some(Decision::Allow));
-        let policy = core_policy("memory.remember").expect("a core tool");
-        assert_eq!(policy.name, "memory.remember", "the policy exists");
+        assert!(
+            core_policy("memory.remember").is_some(),
+            "the policy exists"
+        );
     }
 
     #[test]

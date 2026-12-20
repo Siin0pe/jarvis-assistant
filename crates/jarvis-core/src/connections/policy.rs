@@ -5,7 +5,7 @@
 //! (« Demander ») until the user sets it otherwise in « Fonctions » or the
 //! rules, and its result is text from outside (ADR-0030).
 
-use jarvis_protocol::{PermissionReason, ToolPolicy, ToolSpec};
+use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 /// Why a connection's tool asks: the default permission of each of them.
 pub(super) const REASON: PermissionReason = PermissionReason::OnlineService;
@@ -17,9 +17,7 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         name: spec.name.clone(),
         confirm: Some(REASON),
         confirm_when: None,
-        read_only: false,
-        changes_nothing: false,
-        shallow: false,
+        access: ToolAccess::Changes,
         summary: None,
         label: None,
         paths: Vec::new(),
@@ -42,7 +40,7 @@ mod tests {
         };
         let policy = for_tool(&spec);
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
-        assert!(!policy.read_only);
+        assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
     }
 }

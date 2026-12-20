@@ -1,5 +1,5 @@
 # Jarvis's system plugin: a closed list of typed commands, never a shell and
-# never a text run as a program. What only reads is `readOnly`; opening and
+# never a text run as a program. What only reads is `access = "reads"`; opening and
 # setting the volume change something and follow each tool's permission
 # (ADR-0084). The folder to open is in `paths`, so the gate judges it
 # (ADR-0028); an application is chosen among the Start menu's shortcuts.
@@ -15,11 +15,11 @@ permissions = ["system_commands"]
 [engine]
 mcp = [{ name = "system", bin = "jarvis-system" }]
 tools = [
-  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, readOnly = true, summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
-  { name = "system.disks", label = { en = "Read the disk space", fr = "Lire l'espace disque" }, readOnly = true, summary = { en = "Read the disk space", fr = "Lire l'espace disque" } },
-  { name = "system.machine", label = { en = "Read the computer's state", fr = "Lire l'état de l'ordinateur" }, readOnly = true, summary = { en = "Read the processor, memory and battery", fr = "Lire le processeur, la mémoire et la batterie" } },
-  { name = "system.programs", label = { en = "List the open programs", fr = "Lister les programmes ouverts" }, readOnly = true, untrustedOutput = true, summary = { en = "List the open programs", fr = "Lister les programmes ouverts" } },
-  { name = "system.volume", label = { en = "Read the volume", fr = "Lire le volume" }, readOnly = true, summary = { en = "Read the volume", fr = "Lire le volume" } },
+  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
+  { name = "system.disks", label = { en = "Read the disk space", fr = "Lire l'espace disque" }, access = "reads", summary = { en = "Read the disk space", fr = "Lire l'espace disque" } },
+  { name = "system.machine", label = { en = "Read the computer's state", fr = "Lire l'état de l'ordinateur" }, access = "reads", summary = { en = "Read the processor, memory and battery", fr = "Lire le processeur, la mémoire et la batterie" } },
+  { name = "system.programs", label = { en = "List the open programs", fr = "Lister les programmes ouverts" }, access = "reads", untrustedOutput = true, summary = { en = "List the open programs", fr = "Lister les programmes ouverts" } },
+  { name = "system.volume", label = { en = "Read the volume", fr = "Lire le volume" }, access = "reads", summary = { en = "Read the volume", fr = "Lire le volume" } },
   { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" } },
   { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" } },
   { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" } },

@@ -15,7 +15,7 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
         .iter()
         .map(|tool| {
             let paths = tool.paths.iter().map(String::as_str).collect();
-            (tool.name.as_str(), tool.read_only, paths)
+            (tool.name.as_str(), tool.access.reads_only(), paths)
         })
         .collect();
     assert_eq!(
@@ -32,7 +32,7 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
         ]
     );
     for tool in &engine.tools {
-        assert!(!tool.shallow, "{}", tool.name);
+        assert!(!tool.access.shallow(), "{}", tool.name);
         assert_eq!(
             tool.untrusted_output,
             tool.name == "system.programs",

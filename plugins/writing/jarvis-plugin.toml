@@ -23,7 +23,7 @@ permissions = ["clipboard"]
 [engine]
 mcp = [{ name = "writing", bin = "jarvis-writing" }]
 tools = [
-  { name = "writing.get_selection", label = { en = "Read the selected text", fr = "Lire le texte sélectionné" }, readOnly = true, untrustedOutput = true, summary = { en = "Read the selected text", fr = "Lire le texte sélectionné" } },
+  { name = "writing.get_selection", label = { en = "Read the selected text", fr = "Lire le texte sélectionné" }, access = "reads", untrustedOutput = true, summary = { en = "Read the selected text", fr = "Lire le texte sélectionné" } },
   # The summary shows both texts: the old one the model read and the new one
   # it wrote, which the user approves.
   { name = "writing.replace_selection", label = { en = "Replace the selected text", fr = "Remplacer le texte sélectionné" }, confirm = "edit_document", summary = { en = 'Replace "{/original}" with "{/text}"', fr = "Remplacer « {/original} » par « {/text} »" } },

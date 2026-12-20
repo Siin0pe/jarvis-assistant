@@ -21,6 +21,7 @@ import sairaRegular from "@fontsource/saira/files/saira-latin-400-normal.woff2?i
 import condensedMedium from "@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2?inline";
 import condensedSemibold from "@fontsource/saira-condensed/files/saira-condensed-latin-600-normal.woff2?inline";
 import KIT from "./kit.css?raw";
+import { readsOnly } from "../tool-access";
 
 /** The scheme the shell serves the pages under (`plugin_windows.rs`). */
 const SCHEME = "jarvis-plugin";
@@ -262,7 +263,7 @@ export class WindowHost {
     switch (event.type) {
       case "tool.call":
         if (event.call.pluginId === this.#id) {
-          const changes = !ownTools(this.plugin).some((tool) => tool.name === event.call.tool && tool.readOnly);
+          const changes = !ownTools(this.plugin).some((tool) => tool.name === event.call.tool && readsOnly(tool.access));
           this.#calls.set(event.call.id, { turn, changes });
         }
         break;

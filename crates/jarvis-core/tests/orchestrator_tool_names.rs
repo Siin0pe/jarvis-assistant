@@ -22,8 +22,8 @@ use fakes::{FakeTools, says};
 use jarvis_core::{EventBus, Orchestrator, PluginLink};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId,
-    ToolLabel, ToolPlan, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
+    EngineEvent, EngineSurface, Event, EventEnvelope, Lang, PlanId, PluginId, ToolAccess, ToolCall,
+    ToolCallId, ToolLabel, ToolPlan, ToolPolicy, TurnId, TurnStatus, VoiceEvent,
 };
 use mcp::{FakeLauncher, FakePluginStore};
 use support::{
@@ -89,9 +89,7 @@ fn reminders() -> plugin_host::Setup {
             name: "reminders.create".to_owned(),
             confirm: None,
             confirm_when: None,
-            read_only: false,
-            shallow: false,
-            changes_nothing: false,
+            access: ToolAccess::Changes,
             summary: None,
             label: Some(ToolLabel {
                 en: "Create a reminder".to_owned(),
