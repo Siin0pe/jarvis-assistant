@@ -255,7 +255,10 @@ impl ModelReady for ProfileManager {
             return;
         }
         let profile = self.inner.state.lock().active.clone();
-        let named = [profile.model_id.as_deref(), profile.mmproj_id.as_deref()];
+        let Some((language_id, mmproj_id)) = profile.origin.catalogue_ids() else {
+            return;
+        };
+        let named = [Some(language_id), mmproj_id];
         if !named.contains(&Some(model_id)) {
             return;
         }
@@ -317,7 +320,7 @@ impl Profiles for ProfileManager {
         // record adds nothing.
         // The canonical path the check resolved, never the one typed.
         let store = Arc::clone(&self.inner.store);
-        let written = profile.model_path.clone().unwrap_or_default();
+        let written = profile.origin.brought_path().unwrap_or_default().to_owned();
         let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
         if !matches!(recorded, Ok(Ok(()))) {
             tracing::error!("cannot record the model the user brought");
@@ -467,7 +470,7 @@ impl Inner {
         static NONE: std::sync::LazyLock<HashMap<ModelProfileId, String>> =
             std::sync::LazyLock::new(HashMap::new);
         let catalogue = self.catalogue_names.get().unwrap_or(&NONE);
-        texts::shown(self.language, profile, catalogue)
+        texts::shown(profile, catalogue)
     }
 
     /// Publishes a notice of Jarvis itself, said aloud: a switch may have

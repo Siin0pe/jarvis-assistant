@@ -200,7 +200,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   Tauri resizes a window that is not resizable by the user on each system (tao 0.38: `SetWindowPos`, `setContentSize`, `gtk_window_resize`), and on Wayland, which lets no application place a window (ADR-0044), it grows from its top left corner.
 - Accessibility: fully keyboard-driven, reduced-motion option, contrast ≥ 4.5:1.
 - Settings (built): the side menu moves with the arrows (Home and End to its ends; Enter opens), « Revenir à Jarvis » at its foot.
-  « Modèle et voix » lists `profile.list`'s profiles as radio cards (title and help by `ProfileKind`; a brought file by its name), `profile.select` on a choice;
+  « Modèle et voix » lists `profile.list`'s profiles as radio cards (by `ProfileOrigin`: catalogue profiles from the catalogue, a brought file by its name, a manual profile by its own name and model), `profile.select` on a choice;
   a click applies a card straight away, while the arrow keys only move the choice (they check each radio on the way, which would restart the model at every key) and Enter or « Utiliser ce modèle » applies it;
   « Actif » follows the core, the latest `profile.changed` over the list's answer, and the chosen card says « En cours » until it comes, or until the server is `ready` (or `down`) again after its restart, which is how a failed switch ends (the core starts the previous profile again, with a notice and no `profile.changed`);
   a refusal (a switch already running, an unknown profile) or a core out of reach puts the choice back where the core says it is and says why. While the server restarts or downloads (`model.health`) a line and a progress bar say so;

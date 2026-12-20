@@ -1,18 +1,15 @@
 //! The tests of the configuration store.
 
 use super::*;
-use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileKind, Shortcuts};
+use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileOrigin, Shortcuts};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }

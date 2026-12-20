@@ -99,7 +99,7 @@ pub use memory::{
 };
 pub use model::{
     CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileKind, SavedProfiles,
+    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -161,4 +161,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 49;
+pub const PROTOCOL_VERSION: u32 = 50;

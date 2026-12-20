@@ -12,7 +12,8 @@ use std::path::Path;
 
 use jarvis_protocol::{
     Connection, ConnectionId, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
-    ModelProfileId, OnboardingProgress, PluginId, SavedProfiles, SettingValue, Theme,
+    ModelProfileId, OnboardingProgress, PluginId, ProfileOrigin, SavedProfiles, SettingValue,
+    Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -35,8 +36,9 @@ pub struct Config {
     /// `UNUSED_SETTINGS` is dropped.
     #[serde(default, deserialize_with = "settings")]
     pub settings: CoreSettings,
-    /// Model profiles (EF-12).
-    #[serde(default)]
+    /// Model profiles (EF-12). Accepts both the current `origin` table and
+    /// the legacy beta keys (`kind`, `modelId`, `mmprojId`, `modelPath`).
+    #[serde(default, deserialize_with = "profiles")]
     pub profiles: Vec<ModelProfile>,
     /// The HUD's theme (`theme.select`); the Jarvis colors, dark,
     /// when missing, and a key the table lacks takes its default.
@@ -127,6 +129,59 @@ impl Config {
     /// [`StorageError::TomlWrite`] or [`StorageError::Io`].
     pub fn save(&self, path: &Path) -> Result<()> {
         write_toml(path, self)
+    }
+}
+
+/// Parses `[[profiles]]`, accepting both the current `origin` table and the
+/// legacy beta keys (`kind`, `modelId`, `mmprojId`, `modelPath`): `kind` is
+/// ignored, `modelPath` gives [`ProfileOrigin::Brought`], `modelId` gives
+/// [`ProfileOrigin::Catalogue`], and anything else gives
+/// [`ProfileOrigin::Manual`]. Unknown keys and contradictory combinations
+/// (`modelPath` alongside `modelId`/`mmprojId`, `mmprojId` without `modelId`,
+/// or `origin` alongside legacy keys) are refused.
+fn profiles<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<ModelProfile>, D::Error> {
+    let tables = Vec::<toml::Table>::deserialize(deserializer)?;
+    tables.into_iter().map(parse_profile).collect()
+}
+
+fn parse_profile<E: serde::de::Error>(
+    mut table: toml::Table,
+) -> std::result::Result<ModelProfile, E> {
+    if !table.contains_key("origin") {
+        let _ignored_kind = table.remove("kind");
+        let model_id = optional_string("modelId", table.remove("modelId"))?;
+        let mmproj_id = optional_string("mmprojId", table.remove("mmprojId"))?;
+        let model_path = optional_string("modelPath", table.remove("modelPath"))?;
+        let origin = match (model_id, mmproj_id, model_path) {
+            (Some(_), _, Some(_)) | (_, Some(_), Some(_)) => {
+                return Err(E::custom(
+                    "a profile cannot set both modelPath and modelId or mmprojId",
+                ));
+            }
+            (None, Some(_), None) => return Err(E::custom("mmprojId requires modelId")),
+            (None, None, Some(model_path)) => ProfileOrigin::Brought { model_path },
+            (Some(model_id), mmproj_id, None) => ProfileOrigin::Catalogue {
+                model_id,
+                mmproj_id,
+            },
+            (None, None, None) => ProfileOrigin::Manual,
+        };
+        let encoded = toml::Value::try_from(origin).map_err(E::custom)?;
+        table.insert("origin".to_owned(), encoded);
+    }
+    table.try_into().map_err(E::custom)
+}
+
+fn optional_string<E: serde::de::Error>(
+    key: &str,
+    value: Option<toml::Value>,
+) -> std::result::Result<Option<String>, E> {
+    match value {
+        None => Ok(None),
+        Some(toml::Value::String(text)) => Ok(Some(text)),
+        Some(_) => Err(E::custom(format!("{key} must be a string"))),
     }
 }
 

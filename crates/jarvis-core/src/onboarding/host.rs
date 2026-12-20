@@ -93,16 +93,16 @@ impl OnboardingHost for JourneyHost {
 /// models the journey wants: after the small models alone, its phase is
 /// `ready` while the language model is not even listed yet.
 fn profile_models_ready(install: &ModelInstall, profile: &ModelProfile) -> bool {
+    let Some((model_id, mmproj_id)) = profile.origin.catalogue_ids() else {
+        return install.phase == InstallPhase::Ready;
+    };
     install.phase == InstallPhase::Ready
-        && [profile.model_id.as_deref(), profile.mmproj_id.as_deref()]
-            .into_iter()
-            .flatten()
-            .all(|id| {
-                install
-                    .items
-                    .iter()
-                    .any(|item| item.model_id == id && item.status == ModelItemStatus::Ready)
-            })
+        && [Some(model_id), mmproj_id].into_iter().flatten().all(|id| {
+            install
+                .items
+                .iter()
+                .any(|item| item.model_id == id && item.status == ModelItemStatus::Ready)
+        })
 }
 
 /// The language models the active profile names, once the journey wants
@@ -133,7 +133,7 @@ impl LanguageSelection for JourneySelection {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{ModelItem, ModelPart, ModelProfileId, ProfileKind};
+    use jarvis_protocol::{ModelItem, ModelPart, ModelProfileId, ProfileOrigin};
 
     use super::*;
 
@@ -149,15 +149,19 @@ mod tests {
     }
 
     fn profile(model_id: Option<&str>, mmproj_id: Option<&str>) -> ModelProfile {
+        let origin = match model_id {
+            Some(model_id) => ProfileOrigin::Catalogue {
+                model_id: model_id.to_owned(),
+                mmproj_id: mmproj_id.map(str::to_owned),
+            },
+            None => ProfileOrigin::Manual,
+        };
         ModelProfile {
             name: ModelProfileId::new("8gb"),
-            kind: ProfileKind::Light,
+            origin,
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
             model: "model.gguf".into(),
             mmproj: None,
-            model_id: model_id.map(str::to_owned),
-            mmproj_id: mmproj_id.map(str::to_owned),
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }

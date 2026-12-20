@@ -12,9 +12,9 @@ import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
 import ModelSection from "./ModelSection.svelte";
 
-const profile = (name: string, kind: ModelProfile["kind"], model: string): ModelProfile => ({
+const profile = (name: string, model: string): ModelProfile => ({
   name,
-  kind,
+  origin: { kind: "manual" },
   baseUrl: "http://127.0.0.1:8080",
   model,
   mmproj: null,
@@ -24,7 +24,7 @@ const profile = (name: string, kind: ModelProfile["kind"], model: string): Model
 
 const LIST: CommandOutcome = {
   status: "profiles",
-  profiles: [profile("standard", "standard", "big.gguf"), profile("light", "light", "small.gguf")],
+  profiles: [profile("standard", "big.gguf"), profile("light", "small.gguf")],
   active: "standard",
 };
 
@@ -71,7 +71,7 @@ describe("ModelSection", () => {
     await settle();
     expect(radios(root)).toEqual({ standard: true, light: false });
     expect([badge(root, "standard"), badge(root, "light")]).toEqual(["Actif", ""]);
-    expect(find(root, "fieldset").textContent).toContain("Plus rapide, un peu moins précis");
+    expect(find(root, "fieldset").textContent).toContain("small");
   });
 
   it("selects a profile, shows the restart, then follows profile.changed", async () => {

@@ -191,11 +191,10 @@
   const broughtPath = "/home/user/Models/my-model.gguf";
   const customProfile: ModelProfile = {
     name: "custom",
-    kind: "standard",
+    origin: { kind: "brought", modelPath: broughtPath },
     baseUrl: "http://127.0.0.1:8080",
     model: "my-model.gguf",
     mmproj: null,
-    modelPath: broughtPath,
     ctxSize: 32_768,
     local: true,
   };
@@ -284,11 +283,10 @@
   function catalogueProfiles(): ModelProfile[] {
     return catalogue.map((model) => ({
       name: model.profile,
-      kind: model.cardGib >= 16 ? "standard" : "light",
+      origin: { kind: "catalogue", modelId: model.profile },
       baseUrl: "http://127.0.0.1:8080",
       model: `${model.name}.gguf`,
       mmproj: null,
-      modelId: model.profile,
       ctxSize: 32_768,
       local: true,
     }));

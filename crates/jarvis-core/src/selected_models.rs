@@ -26,10 +26,13 @@ pub trait LanguageSelection: Send + Sync {
 /// A profile selects the two ids it names, always: a fixed selection.
 impl LanguageSelection for ModelProfile {
     fn wanted(&self) -> HashSet<String> {
-        [self.model_id.as_ref(), self.mmproj_id.as_ref()]
+        let Some((model_id, mmproj_id)) = self.origin.catalogue_ids() else {
+            return HashSet::new();
+        };
+        [Some(model_id), mmproj_id]
             .into_iter()
             .flatten()
-            .cloned()
+            .map(str::to_owned)
             .collect()
     }
 }

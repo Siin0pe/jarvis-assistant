@@ -71,7 +71,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
 
 const catalogueProfile = (name: string): ModelProfile => ({
   name,
-  kind: "light",
+  origin: { kind: "catalogue", modelId: name },
   baseUrl: "http://127.0.0.1:8080",
   model: `${name}.gguf`,
   mmproj: null,
@@ -81,11 +81,10 @@ const catalogueProfile = (name: string): ModelProfile => ({
 
 const CUSTOM: ModelProfile = {
   name: "custom",
-  kind: "standard",
+  origin: { kind: "brought", modelPath: "/home/me/Modeles/mine.gguf" },
   baseUrl: "http://127.0.0.1:8080",
   model: "mine.gguf",
   mmproj: null,
-  modelPath: "/home/me/Modeles/mine.gguf",
   ctxSize: 32_768,
   local: true,
 };
@@ -238,7 +237,8 @@ describe("the model step", () => {
     };
     const { send, sent } = core(add);
     const onchoose = vi.fn();
-    const pick = vi.fn(async () => CUSTOM.modelPath ?? null);
+    const broughtPath = CUSTOM.origin.kind === "brought" ? CUSTOM.origin.modelPath : "";
+    const pick = vi.fn(async () => broughtPath);
     const root = render(ModelStep, { journey: journey(), choice: null, onchoose, send, pick });
     await settled();
 
@@ -249,7 +249,7 @@ describe("the model step", () => {
     await settled();
 
     expect(pick).toHaveBeenCalledOnce();
-    expect(sent).toContainEqual({ type: "profile.add", path: CUSTOM.modelPath });
+    expect(sent).toContainEqual({ type: "profile.add", path: broughtPath });
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(root.textContent).toContain("mine.gguf");
     expect(radios(root)["custom"]).toBeDefined();

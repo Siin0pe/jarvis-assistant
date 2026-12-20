@@ -91,7 +91,7 @@ export function catalogueRow(
 
 /** The row of a GGUF file the user brought (`profile.add`). */
 export function customRow(profile: ModelProfile): ModelRow {
-  const name = profile.modelPath === undefined ? profile.model : fileName(profile.modelPath);
+  const name = profile.origin.kind === "brought" ? fileName(profile.origin.modelPath) : profile.model;
   return {
     profile: profile.name,
     title: name,
@@ -106,7 +106,7 @@ export function customRow(profile: ModelProfile): ModelRow {
 
 /** The brought models `profiles` holds, in the manager's order. */
 export function customProfiles(profiles: readonly ModelProfile[]): ModelProfile[] {
-  return profiles.filter((profile) => profile.modelPath !== undefined);
+  return profiles.filter((profile) => profile.origin.kind === "brought");
 }
 
 /** The rows of the step: the catalogue, then the user's own file. */

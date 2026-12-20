@@ -5,8 +5,8 @@ import type { CatalogueModel } from "../protocol/CatalogueModel";
 import { modelStatus, profileCard, refusalText } from "./model";
 
 const profile = (over: Partial<ModelProfile>): ModelProfile => ({
-  name: "standard",
-  kind: "standard",
+  name: "bureau",
+  origin: { kind: "manual" },
   baseUrl: "http://127.0.0.1:8080",
   model: "Qwen3.8-27B-Q4_K_M.gguf",
   mmproj: null,
@@ -26,7 +26,12 @@ describe("profileCard", () => {
       strength: "fastLarge",
       fits: true,
     };
-    const card = profileCard(profile({ name: "16gb-qwen4" }), [qwen4]);
+    const catalogueProfile = profile({
+      name: "16gb-qwen4",
+      origin: { kind: "catalogue", modelId: "qwen4-35b-a3b-gsq-iq3-xxs" },
+      model: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+    });
+    const card = profileCard(catalogueProfile, [qwen4]);
     expect(card).toEqual({
       value: "16gb-qwen4",
       title: "Grand et rapide",
@@ -34,23 +39,31 @@ describe("profileCard", () => {
         "Le même modèle que « Le plus grand », compressé pour une carte de 16 Go ; une table lue sur le disque alourdit son téléchargement. Qwen4-35B-A3B · Téléchargement 37,9 Go",
     });
     expect(`${card.title} ${card.description}`).not.toContain("16gb");
-  });
 
-  it("titles a profile by its kind and says what it is for", () => {
-    expect(profileCard(profile({}))).toEqual({
-      value: "standard",
-      title: "Standard",
-      description: "Pour une carte graphique de 16 Go ou plus.",
+    // Without the catalogue list, falls back to the model file name, never the id.
+    const fallback = profileCard(catalogueProfile);
+    expect(fallback).toEqual({
+      value: "16gb-qwen4",
+      title: "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002",
+      description: "Modèle local",
     });
   });
 
-  it("names a profile whose name is not its kind's", () => {
-    expect(profileCard(profile({ name: "nuit", kind: "light", model: "small.gguf" })).title).toBe("Léger (nuit)");
+  it("shows a manual profile by the name the user gave it and its model file", () => {
+    expect(profileCard(profile({ name: "nuit", model: "small.gguf" }))).toEqual({
+      value: "nuit",
+      title: "nuit",
+      description: "small",
+    });
   });
 
   it("shows a GGUF file the user brought by its name", () => {
     const card = profileCard(
-      profile({ name: "custom", model: "mon-modele.gguf", modelPath: "/home/me/Modeles/mon-modele.gguf" }),
+      profile({
+        name: "custom",
+        origin: { kind: "brought", modelPath: "/home/me/Modeles/mon-modele.gguf" },
+        model: "mon-modele.gguf",
+      }),
     );
     expect(card).toEqual({
       value: "custom",

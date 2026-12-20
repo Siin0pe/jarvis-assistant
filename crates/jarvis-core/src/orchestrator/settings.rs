@@ -344,8 +344,8 @@ mod tests {
         MockEngine, MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink,
     };
     use jarvis_protocol::{
-        ListenState, ModelProfile, ModelProfileId, PermissionRequest, PlanId, ProfileKind, TurnId,
-        UserDecision,
+        ListenState, ModelProfile, ModelProfileId, PermissionRequest, PlanId, ProfileOrigin,
+        TurnId, UserDecision,
     };
 
     use super::*;
@@ -362,13 +362,10 @@ mod tests {
     fn profile() -> ModelProfile {
         ModelProfile {
             name: ModelProfileId::new("standard"),
-            kind: ProfileKind::Standard,
+            origin: ProfileOrigin::Manual,
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }

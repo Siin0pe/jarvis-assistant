@@ -2,7 +2,7 @@
 //! (CDC §6.7): the HUD reads the cursors and profiles as written here.
 
 use jarvis_protocol::{
-    CommandOutcome, HistoryCursor, ModelProfile, ModelProfileId, ProfileKind, SessionId,
+    CommandOutcome, HistoryCursor, ModelProfile, ModelProfileId, ProfileOrigin, SessionId,
     SessionSummary,
 };
 use serde_json::json;
@@ -40,13 +40,10 @@ fn the_paged_and_profile_answers_keep_the_huds_shape() {
     let profiles = CommandOutcome::Profiles {
         profiles: vec![ModelProfile {
             name: ModelProfileId::new("standard"),
-            kind: ProfileKind::Standard,
+            origin: ProfileOrigin::Manual,
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
             model: "model.gguf".into(),
             mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }],

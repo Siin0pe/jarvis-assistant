@@ -6,15 +6,71 @@ use ts_rs::TS;
 
 use crate::ids::ModelProfileId;
 
-/// Which kind of local model a profile runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
+/// Where a [`ModelProfile`]'s model files come from.
+///
+/// The three origins are mutually exclusive, so a catalogue profile cannot
+/// carry a brought path and a brought file cannot name a `models.lock` id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 #[ts(export)]
-pub enum ProfileKind {
-    /// Qwen3.8-27B, the default.
-    Standard,
-    /// A smaller model for GPUs under 16 GB.
-    Light,
+pub enum ProfileOrigin {
+    /// Installed from the catalogue (`models.lock`): its files are read from
+    /// `<data>/models/<id>/` (ADR-0071).
+    Catalogue {
+        /// The `models.lock` id of the language model.
+        model_id: String,
+        /// The `models.lock` id of the vision projector, when it has its own
+        /// entry; `None` reads it from `model_id`'s folder.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        mmproj_id: Option<String>,
+    },
+    /// A GGUF file the user brought (`profile.add`): read at its absolute path
+    /// on disk, never copied.
+    Brought {
+        /// Absolute path to the GGUF file on the user's disk.
+        model_path: String,
+    },
+    /// A profile written by hand in `config.toml`: its files are read from
+    /// `<data>/models/`.
+    Manual,
+}
+
+impl ProfileOrigin {
+    /// Whether this profile comes from the catalogue (`models.lock`).
+    #[must_use]
+    pub const fn is_catalogue(&self) -> bool {
+        matches!(self, Self::Catalogue { .. })
+    }
+
+    /// The `models.lock` ids this profile names: its language model and, when
+    /// it has its own entry, its vision projector. Empty for brought and
+    /// manual profiles.
+    #[must_use]
+    pub fn catalogue_ids(&self) -> Option<(&str, Option<&str>)> {
+        match self {
+            Self::Catalogue {
+                model_id,
+                mmproj_id,
+            } => Some((model_id.as_str(), mmproj_id.as_deref())),
+            Self::Brought { .. } | Self::Manual => None,
+        }
+    }
+
+    /// The absolute path of a GGUF file the user brought, if this profile is
+    /// [`ProfileOrigin::Brought`].
+    #[must_use]
+    pub fn brought_path(&self) -> Option<&str> {
+        match self {
+            Self::Brought { model_path } => Some(model_path.as_str()),
+            Self::Catalogue { .. } | Self::Manual => None,
+        }
+    }
 }
 
 /// One rung of the language model catalogue the onboarding proposes from
@@ -97,33 +153,15 @@ pub struct CatalogueModel {
 pub struct ModelProfile {
     /// Name, also its identifier.
     pub name: ModelProfileId,
-    /// Standard or light.
-    pub kind: ProfileKind,
+    /// Where its model files come from (catalogue, brought file or manual).
+    pub origin: ProfileOrigin,
     /// OpenAI-compatible base URL, on 127.0.0.1.
     pub base_url: String,
     /// Model served, for example a GGUF file name.
     pub model: String,
     /// Vision projector file, when the model has one (EF-09).
     pub mmproj: Option<String>,
-    /// The `models.lock` id the application installed `model` as: the file
-    /// is read from `<data>/models/<id>/`. `None` reads it from
-    /// `<data>/models/`, where a hand-placed file is (ADR-0071).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub model_id: Option<String>,
-    /// The `models.lock` id of the vision projector, read from
-    /// `<data>/models/<id>/`. `None` reads it from `model_id`'s folder, or
-    /// from `<data>/models/` when that is `None` too.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub mmproj_id: Option<String>,
-    /// The GGUF file the user brought, as an absolute path on
-    /// their disk: it is read where it is, never copied, and takes the place
-    /// of `model` and `model_id`. `None` reads `model` as before.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub model_path: Option<String>,
-    /// Context size, in tokens (32 768 for the standard profile).
+    /// Context size, in tokens (32 768 for the catalogue profiles).
     pub ctx_size: u32,
     /// Always `true` in lot 1: no online model.
     pub local: bool,
@@ -165,13 +203,12 @@ impl ModelProfile {
         );
         Self {
             name: ModelProfileId::new(CUSTOM_PROFILE),
-            kind: ProfileKind::Standard,
+            origin: ProfileOrigin::Brought {
+                model_path: path.to_owned(),
+            },
             base_url: LOCAL_MODEL_SERVER.to_owned(),
             model,
             mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: Some(path.to_owned()),
             ctx_size: CATALOGUE_CONTEXT,
             local: true,
         }
@@ -245,6 +282,52 @@ mod tests {
             let wire = serde_json::to_value(&health).unwrap();
             assert_eq!(wire["state"], health.kind());
         }
+    }
+
+    #[test]
+    fn a_profile_origin_round_trips_and_refuses_unknown_fields() {
+        let catalogue = ProfileOrigin::Catalogue {
+            model_id: "qwen3.5-9b-q4-k-m".into(),
+            mmproj_id: Some("qwen3.5-9b-mmproj".into()),
+        };
+        assert_eq!(
+            serde_json::to_value(&catalogue).unwrap(),
+            serde_json::json!({
+                "kind": "catalogue",
+                "modelId": "qwen3.5-9b-q4-k-m",
+                "mmprojId": "qwen3.5-9b-mmproj",
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<ProfileOrigin>(serde_json::json!({
+                "kind": "catalogue",
+                "modelId": "qwen3.5-9b-q4-k-m",
+            }))
+            .unwrap(),
+            ProfileOrigin::Catalogue {
+                model_id: "qwen3.5-9b-q4-k-m".into(),
+                mmproj_id: None,
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(ProfileOrigin::Brought {
+                model_path: "/models/a.gguf".into(),
+            })
+            .unwrap(),
+            serde_json::json!({ "kind": "brought", "modelPath": "/models/a.gguf" })
+        );
+        assert_eq!(
+            serde_json::to_value(ProfileOrigin::Manual).unwrap(),
+            serde_json::json!({ "kind": "manual" })
+        );
+        assert!(
+            serde_json::from_value::<ProfileOrigin>(serde_json::json!({
+                "kind": "brought",
+                "modelPath": "/models/a.gguf",
+                "modelId": "mixed",
+            }))
+            .is_err()
+        );
     }
 
     #[test]

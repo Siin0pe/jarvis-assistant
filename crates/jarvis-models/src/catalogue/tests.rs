@@ -13,12 +13,9 @@ fn every_size_links_to_a_language_entry_and_a_vision_entry_of_the_real_lock() {
 
     assert_eq!(profiles.len(), TIERS.len(), "a tier has no entry");
     for profile in &profiles {
-        let model = manifest
-            .model(profile.model_id.as_deref().unwrap())
-            .unwrap();
-        let mmproj = manifest
-            .model(profile.mmproj_id.as_deref().unwrap())
-            .unwrap();
+        let (model_id, mmproj_id) = profile.origin.catalogue_ids().unwrap();
+        let model = manifest.model(model_id).unwrap();
+        let mmproj = manifest.model(mmproj_id.unwrap()).unwrap();
         assert_eq!(model.app, Some(ModelPart::Language), "{}", profile.name);
         assert_eq!(mmproj.app, Some(ModelPart::Vision), "{}", profile.name);
         assert_eq!(model.files[0].name, profile.model);
@@ -239,10 +236,11 @@ fn a_brought_gguf_is_a_profile_read_where_it_is() {
     assert_eq!(profile.name.as_str(), CUSTOM_PROFILE);
     assert_eq!(profile.model, "mon-modele.gguf");
     assert_eq!(
-        profile.model_path.as_deref(),
-        Some("/home/me/models/mon-modele.gguf")
+        profile.origin,
+        ProfileOrigin::Brought {
+            model_path: "/home/me/models/mon-modele.gguf".into(),
+        }
     );
-    assert!(profile.model_id.is_none() && profile.mmproj_id.is_none());
     assert!(profile.local);
 }
 
@@ -259,7 +257,7 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
     assert_eq!(seeded.profiles.len(), TIERS.len() + 1);
     assert_eq!(seeded.active, Some(ModelProfileId::new(CUSTOM_PROFILE)));
     assert_eq!(
-        seeded.profiles.last().unwrap().model_path.as_deref(),
+        seeded.profiles.last().unwrap().origin.brought_path(),
         Some("/models/mine.gguf")
     );
     // A file of the user's own profiles keeps the catalogue out; the

@@ -367,7 +367,7 @@ mod tests {
 
     use jarvis_protocol::mock::MockSessionStore;
     use jarvis_protocol::{
-        CoreSettings, Lang, ModelProfile, ModelProfileId, ProfileKind, UserInput,
+        CoreSettings, Lang, ModelProfile, ModelProfileId, ProfileOrigin, UserInput,
     };
 
     use super::*;
@@ -384,13 +384,10 @@ mod tests {
     fn profile(name: &str) -> ModelProfile {
         ModelProfile {
             name: ModelProfileId::new(name),
-            kind: ProfileKind::Standard,
+            origin: ProfileOrigin::Manual,
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }

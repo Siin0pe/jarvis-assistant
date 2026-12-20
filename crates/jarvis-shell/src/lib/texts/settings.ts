@@ -5,7 +5,6 @@
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
 import type { FunctionBar } from "../protocol/FunctionBar";
-import type { ProfileKind } from "../protocol/ProfileKind";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ScreenReading } from "../protocol/ScreenReading";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
@@ -80,12 +79,10 @@ export const settings = {
   model: {
     title: "Modèle",
     legend: "Choix du modèle",
-    kinds: {
-      standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
-      light: { title: "Léger", help: "Plus rapide, un peu moins précis." },
-    } satisfies Record<ProfileKind, { title: string; help: string }>,
     /** A GGUF file the user brought (`profile.add`). */
     custom: "Ton modèle",
+    /** A catalogue profile shown before the catalogue list has arrived. */
+    local: "Modèle local",
     loading: "Lecture des modèles…",
     loadFailed: "Jarvis n'a pas pu lire les modèles.",
     retry: "Réessayer",

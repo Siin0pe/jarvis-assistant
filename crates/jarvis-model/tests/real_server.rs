@@ -22,7 +22,7 @@ use std::time::Instant;
 use jarvis_model::{LlamaClient, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     ChatEvent, ChatMessage, ChatRequest, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
-    ProfileKind, ToolContent,
+    ProfileOrigin, ToolContent,
 };
 use reqwest::StatusCode;
 
@@ -49,13 +49,10 @@ async fn starts_a_real_llama_server_behind_its_key() {
     let manager = LlamaServerManager::new(LlamaServerConfig::new(binary, models_dir)).unwrap();
     let profile = ModelProfile {
         name: ModelProfileId::new("test"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: format!("http://127.0.0.1:{}", free_port()),
         model: file,
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     };

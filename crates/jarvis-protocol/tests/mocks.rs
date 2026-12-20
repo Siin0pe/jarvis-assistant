@@ -14,7 +14,7 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
-    ModelServer, PluginEngineSpec, PluginId, ProfileKind, SessionId, Turn, TurnContext, TurnId,
+    ModelServer, PluginEngineSpec, PluginId, ProfileOrigin, SessionId, Turn, TurnContext, TurnId,
     TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio_util::sync::CancellationToken;
@@ -22,13 +22,10 @@ use tokio_util::sync::CancellationToken;
 fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("standard"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "Qwen3.8-27B-Q3_K_M.gguf".into(),
         mmproj: Some("mmproj-Qwen3.8-27B.gguf".into()),
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }

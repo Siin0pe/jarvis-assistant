@@ -1,17 +1,14 @@
-use jarvis_protocol::ProfileKind;
+use jarvis_protocol::ProfileOrigin;
 
 use super::*;
 
-fn profile(name: &str, kind: ProfileKind) -> ModelProfile {
+fn profile(name: &str, origin: ProfileOrigin) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind,
+        origin,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: format!("{name}.gguf"),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
@@ -23,42 +20,44 @@ fn each_notice_is_written_in_the_answers_language() {
     for (lang, stayed, neither, not_recorded, broken) in [
         (
             Lang::Fr,
-            "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard ».",
-            "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus.",
-            "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage.",
+            "Le modèle « rapide » n'a pas pu démarrer, je reste sur le modèle « bureau ».",
+            "Le modèle « rapide » n'a pas pu démarrer, et le modèle « bureau » non plus.",
+            "Je suis passé au modèle « rapide », mais je reprendrai l'ancien au prochain démarrage.",
             "Le changement de modèle a échoué.",
         ),
         (
             Lang::En,
-            "The model “Light” could not start, I am staying on “Standard”.",
-            "Neither the model “Light” nor “Standard” could start.",
-            "I switched to the model “Light”, but I will be back on the old one at the next start.",
+            "The model “rapide” could not start, I am staying on “bureau”.",
+            "Neither the model “rapide” nor “bureau” could start.",
+            "I switched to the model “rapide”, but I will be back on the old one at the next start.",
             "The model switch failed.",
         ),
     ] {
-        let light = texts::shown(lang, &profile("light", ProfileKind::Light), &none);
-        let standard = texts::shown(lang, &profile("standard", ProfileKind::Standard), &none);
-        assert_eq!(texts::stayed(lang, &light, &standard), stayed, "{lang:?}");
-        assert_eq!(texts::neither(lang, &light, &standard), neither, "{lang:?}");
-        assert_eq!(texts::not_recorded(lang, &light), not_recorded);
+        let fast = texts::shown(&profile("rapide", ProfileOrigin::Manual), &none);
+        let desk = texts::shown(&profile("bureau", ProfileOrigin::Manual), &none);
+        assert_eq!(texts::stayed(lang, &fast, &desk), stayed, "{lang:?}");
+        assert_eq!(texts::neither(lang, &fast, &desk), neither, "{lang:?}");
+        assert_eq!(texts::not_recorded(lang, &fast), not_recorded);
         assert_eq!(texts::broken(lang), broken, "{lang:?}");
     }
 }
 
 #[test]
-fn a_profile_is_named_as_the_settings_screen_names_it() {
+fn a_profile_is_named_by_its_origin_as_the_settings_screen_names_it() {
     let none = HashMap::new();
-    let fast = profile("rapide", ProfileKind::Light);
-    assert_eq!(
-        texts::shown(Lang::Fr, &fast, &none).to_string(),
-        "Léger (rapide)"
-    );
+    let manual = profile("rapide", ProfileOrigin::Manual);
+    assert_eq!(texts::shown(&manual, &none).to_string(), "rapide");
+
     let brought = ModelProfile {
         model: "Mistral-7B.Q4.gguf".to_owned(),
-        model_path: Some("/home/me/Mistral-7B.Q4.gguf".to_owned()),
-        ..profile("custom-1", ProfileKind::Standard)
+        ..profile(
+            "custom-1",
+            ProfileOrigin::Brought {
+                model_path: "/home/me/Mistral-7B.Q4.gguf".to_owned(),
+            },
+        )
     };
-    let shown = texts::shown(Lang::Fr, &brought, &none);
+    let shown = texts::shown(&brought, &none);
     assert_eq!(shown.to_string(), "Mistral-7B.Q4");
     assert_eq!(
         texts::restart_failed(Lang::Fr, &shown),
@@ -68,7 +67,6 @@ fn a_profile_is_named_as_the_settings_screen_names_it() {
 
 #[test]
 fn a_profile_of_the_catalogue_is_named_by_its_model_never_its_id() {
-    // Never the kind with the id, such as « Léger (8gb) » (ADR-0087).
     let catalogue = HashMap::from([
         (ModelProfileId::new("8gb"), "Qwen3.5-9B".to_owned()),
         (
@@ -76,12 +74,35 @@ fn a_profile_of_the_catalogue_is_named_by_its_model_never_its_id() {
             "Qwen4-35B-A3B".to_owned(),
         ),
     ]);
-    for (name, kind, model) in [
-        ("8gb", ProfileKind::Light, "Qwen3.5-9B"),
-        ("16gb-qwen4", ProfileKind::Standard, "Qwen4-35B-A3B"),
+    for (name, model_id, model_file, expected) in [
+        (
+            "8gb",
+            "qwen3.5-9b-q4-k-m",
+            "Qwen3.5-9B-Q4_K_M.gguf",
+            "Qwen3.5-9B",
+        ),
+        (
+            "16gb-qwen4",
+            "qwen4-35b-a3b-gsq-iq3-xxs",
+            "Qwen4-35B-A3B.gguf",
+            "Qwen4-35B-A3B",
+        ),
     ] {
-        let shown = texts::shown(Lang::Fr, &profile(name, kind), &catalogue).to_string();
-        assert_eq!(shown, model);
+        let entry = ModelProfile {
+            model: model_file.to_owned(),
+            ..profile(
+                name,
+                ProfileOrigin::Catalogue {
+                    model_id: model_id.to_owned(),
+                    mmproj_id: None,
+                },
+            )
+        };
+        let shown = texts::shown(&entry, &catalogue).to_string();
+        assert_eq!(shown, expected);
         assert!(!shown.contains("gb"), "{shown}");
+        // Even without the catalogue map, never leaks the profile id.
+        let fallback = texts::shown(&entry, &HashMap::new()).to_string();
+        assert!(!fallback.contains("gb"), "{fallback}");
     }
 }

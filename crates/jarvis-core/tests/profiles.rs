@@ -22,8 +22,8 @@ use jarvis_protocol::mock::{
 };
 use jarvis_protocol::{
     CommandError, CoreSettings, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, PlanId, ProfileKind,
-    ScreenReading, TurnId, UserDecision,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, PlanId,
+    ProfileOrigin, ScreenReading, TurnId, UserDecision,
 };
 use tokio::sync::broadcast;
 use tokio::sync::watch;
@@ -31,17 +31,10 @@ use tokio::sync::watch;
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind: if name == "light" {
-            ProfileKind::Light
-        } else {
-            ProfileKind::Standard
-        },
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: format!("{name}.gguf"),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
@@ -240,7 +233,7 @@ async fn a_failed_switch_goes_back_to_the_previous_model() {
     assert_eq!(notice.level, NoticeLevel::Error);
     assert_eq!(
         notice.text,
-        "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard »."
+        "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard »."
     );
     assert!(notice.spoken);
     assert_eq!(s.manager.active().name, id("standard"));
@@ -265,7 +258,7 @@ async fn says_so_when_neither_model_starts() {
     };
     assert_eq!(
         notice.text,
-        "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus."
+        "Le modèle « light » n'a pas pu démarrer, et le modèle « standard » non plus."
     );
 }
 
@@ -348,7 +341,7 @@ async fn a_failed_restart_of_the_active_profile_says_so() {
     };
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.spoken);
-    assert_eq!(notice.text, "Le modèle « Standard » n'a pas pu redémarrer.");
+    assert_eq!(notice.text, "Le modèle « standard » n'a pas pu redémarrer.");
     assert_eq!(s.server.starts(), [id("standard")]);
 }
 
@@ -364,7 +357,7 @@ async fn a_failed_record_keeps_the_switch_and_says_so() {
     assert_eq!(notice.level, NoticeLevel::Warning);
     assert_eq!(
         notice.text,
-        "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage."
+        "Je suis passé au modèle « light », mais je reprendrai l'ancien au prochain démarrage."
     );
     let changed = next_event(&mut s.events, changed_or_notice).await;
     assert_eq!(

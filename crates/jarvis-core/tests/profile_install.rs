@@ -15,7 +15,7 @@ use jarvis_core::{
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
     InstallOutcome, InstallProgress, Lang, ModelItemStatus, ModelPart, ModelProfile,
-    ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileKind,
+    ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -58,13 +58,13 @@ fn language(id: &str, installed: bool) -> NeededModel {
 fn profile(name: &str, model_id: &str) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind: ProfileKind::Light,
+        origin: ProfileOrigin::Catalogue {
+            model_id: model_id.to_owned(),
+            mmproj_id: None,
+        },
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: Some(model_id.to_owned()),
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
@@ -105,11 +105,13 @@ async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() 
     // As the shell wires it: a profile whose model is missing is adopted.
     let missing = Arc::clone(&models);
     profiles.awaiting_install(Arc::new(move |profile| {
-        missing
-            .0
-            .lock()
-            .iter()
-            .any(|model| Some(&model.model_id) == profile.model_id.as_ref() && !model.installed)
+        missing.0.lock().iter().any(|model| {
+            profile
+                .origin
+                .catalogue_ids()
+                .is_some_and(|(id, _)| id == model.model_id)
+                && !model.installed
+        })
     }));
     let gate: Arc<dyn LanguageGate> = Arc::new(Done);
     let installer = Arc::new(ModelInstaller::new(

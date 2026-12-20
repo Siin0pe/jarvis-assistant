@@ -19,7 +19,7 @@ pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
     Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ProfileKind, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult,
+    ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult,
     ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
@@ -294,13 +294,10 @@ impl PlanGate for FakeGate {
 pub(crate) fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("standard"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
