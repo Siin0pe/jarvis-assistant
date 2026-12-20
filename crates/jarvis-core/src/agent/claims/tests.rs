@@ -151,3 +151,23 @@ fn a_new_claim_start_waits_to_be_judged() {
         assert!(could_begin(start, Watch::Any), "{start}");
     }
 }
+
+#[test]
+fn how_jarvis_is_claims_no_action() {
+    for text in [
+        "Je vais bien, merci ! Et toi ?",
+        "Je vais très bien, et toi, comment ça va ?",
+        "Je vais mieux depuis la mise à jour.",
+        "I'll be fine, thanks.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+    for text in [
+        "Je vais bientôt annuler ce rappel.",
+        "Je vais bien noter ta préférence.",
+        "Je vais bien sûr annuler ce rappel.",
+        "Je vais mieux faire la prochaine fois : je crée le rappel.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+}

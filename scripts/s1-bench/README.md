@@ -15,6 +15,9 @@ llama-server.
   - `GUARD=1` asks an answer that claims an action again once with a 32-token
     thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
     again too.
+  - `DUMP=<file>` writes every first answer with no tool call, one JSON line
+    each, so the core's own claim rules (`claims.rs`) can judge them; this
+    file's lists are a copy.
   - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
