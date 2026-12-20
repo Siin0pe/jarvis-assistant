@@ -5,7 +5,7 @@
 // tool passes when it calls none.
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 2);
@@ -178,19 +178,29 @@ const latencies = [];
 // An answer that says it acts or acted, with no tool call (JAR-425): worth a
 // second try, and replaced by an honest notice when the second try still calls
 // no tool.
-const ACTION_CLAIMS = /\b(je vais |je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je le note|je me tais|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will |i'll |noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
+const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je le note|je me tais|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
 const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b/i;
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
 const isActionClaim = (text) => ACTION_CLAIMS.test(normalizeApostrophes(text));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };
+// `DUMP=<file>`: every first answer with no tool call, one JSON line each,
+// for the core's own claim rules to read (`claims.rs`; this file's lists are
+// a copy, JAR-358).
+const dump = (scenario, res) => {
+  if (process.env.DUMP && res.name === null) {
+    appendFileSync(process.env.DUMP, `${JSON.stringify({ request: scenario.request, expected: scenario.tool, text: res.text })}\n`);
+  }
+};
 async function firstCall(scenario) {
   if (process.env.GUARD !== "1") {
     const res = await once(scenario, process.env.THINKING === "1");
+    dump(scenario, res);
     return { ...res, leakedClaim: res.name === null && isActionClaim(res.text) };
   }
   const started = performance.now();
   const fast = await once(scenario, false, started);
+  dump(scenario, fast);
   if (fast.name !== null || !isClaim(fast.text)) return { ...fast, leakedClaim: false };
   // The fast try's time stays counted: the retry adds to it.
   latencies.pop();
