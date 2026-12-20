@@ -281,6 +281,21 @@ pub trait VoiceLink: Send + Sync {
     /// Queues one sentence of a turn's answer (`tts.speak`), with the voice
     /// of its language.
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError>;
+    /// Queues a sentence spoken only if `still_relevant` is not cancelled
+    /// before playback begins: if the step it announces finishes first, the
+    /// voice drops it without cutting speech already playing (ADR-0118).
+    async fn speak_while(
+        &self,
+        text: String,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: CancellationToken,
+    ) -> Result<(), VoiceError> {
+        if still_relevant.is_cancelled() {
+            return Ok(());
+        }
+        self.speak(text, turn_id, lang).await
+    }
     /// No more sentences for `turn_id`: the core calls it once after a
     /// turn's last [`speak`](Self::speak). The voice then speaks a sentence
     /// it held back and sends `tts.ended` after the turn's last sound.

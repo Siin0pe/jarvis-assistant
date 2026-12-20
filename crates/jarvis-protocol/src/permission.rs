@@ -108,6 +108,16 @@ pub struct ToolPlan {
     pub untrusted_sources: Vec<String>,
 }
 
+impl ToolPlan {
+    /// Whether at least one step of this plan waits for the user's answer on
+    /// a card (`needs_validation`). Plans without validation show on the HUD
+    /// without being read aloud (ADR-0118).
+    #[must_use]
+    pub fn asks_validation(&self) -> bool {
+        self.calls.iter().any(|call| call.needs_validation)
+    }
+}
+
 /// A validation card: the turn is suspended until the user answers.
 ///
 /// It carries the whole plan, so the HUD can rebuild it after a reload

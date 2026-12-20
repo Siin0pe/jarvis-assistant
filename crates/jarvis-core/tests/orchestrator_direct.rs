@@ -21,8 +21,9 @@ use fakes::{FakeTools, says, text_of};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
-    Notice, PlanId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput,
+    AlwaysOffer, ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang,
+    ListenState, Notice, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId, ToolPlan, TurnId,
+    TurnStatus, UserDecision, UserInput,
 };
 use support::{
     DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
@@ -251,7 +252,24 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
         Event::ToolPlan {
             plan: ToolPlan {
                 id: PlanId::new("p1"),
-                calls: Vec::new(),
+                calls: vec![PlannedCall {
+                    call: ToolCall {
+                        id: ToolCallId::new("c1"),
+                        plugin_id: PluginId::new("jarvis.writing"),
+                        tool: "writing.replace_selection".to_owned(),
+                        arguments: serde_json::json!({}),
+                        decision: None,
+                        summary: None,
+                        label: None,
+                    },
+                    summary: "remplacer « hello » par « Bonjour »".to_owned(),
+                    read_only: false,
+                    reason: None,
+                    needs_validation: true,
+                    value: None,
+                    folder: None,
+                    always: AlwaysOffer::Never,
+                }],
                 announcement: announcement.to_owned(),
                 untrusted_sources: vec!["writing.get_selection".to_owned()],
             },

@@ -45,6 +45,7 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
 
 use crate::aec::ReferenceReader;
 use crate::capture::GatedMicrophones;
@@ -287,14 +288,20 @@ impl State {
     }
 }
 
-#[async_trait]
-impl VoiceLink for VoiceServiceClient {
-    /// Refuses a language without a voice at once (ADR-0035): the core
-    /// then shows the rest of the turn, with one warning, instead of the
-    /// synthesis thread failing on every sentence. The voice and the echo
-    /// filter get the sentence with its numbers, dates, times, units and
-    /// Roman numerals in words (`reading`).
-    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+impl VoiceServiceClient {
+    fn speak_inner(
+        &self,
+        text: &str,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: Option<CancellationToken>,
+    ) -> Result<(), VoiceError> {
+        if still_relevant
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+        {
+            return Ok(());
+        }
         let speaker = {
             let state = self.state.lock();
             if state
@@ -308,11 +315,13 @@ impl VoiceLink for VoiceServiceClient {
         };
         // The voice reads numbers and Roman numerals in words; the HUD
         // keeps the sentence as written.
-        let text = spoken(&text, lang);
+        let text = spoken(text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
-        speaker
-            .speak(text.clone(), turn_id.clone(), lang)
-            .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        let queued = match still_relevant {
+            Some(token) => speaker.speak_while(text.clone(), turn_id.clone(), lang, token),
+            None => speaker.speak(text.clone(), turn_id.clone(), lang),
+        };
+        queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
         // Its echo may come back: the listening thread's filter knows the
         // words it hears.
         self.to_listening(Command::Said {
@@ -321,6 +330,28 @@ impl VoiceLink for VoiceServiceClient {
             lang,
         });
         Ok(())
+    }
+}
+
+#[async_trait]
+impl VoiceLink for VoiceServiceClient {
+    /// Refuses a language without a voice at once (ADR-0035): the core
+    /// then shows the rest of the turn, with one warning, instead of the
+    /// synthesis thread failing on every sentence. The voice and the echo
+    /// filter get the sentence with its numbers, dates, times, units and
+    /// Roman numerals in words (`reading`).
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        self.speak_inner(&text, turn_id, lang, None)
+    }
+
+    async fn speak_while(
+        &self,
+        text: String,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: CancellationToken,
+    ) -> Result<(), VoiceError> {
+        self.speak_inner(&text, turn_id, lang, Some(still_relevant))
     }
 
     async fn end_turn(&self, turn_id: TurnId) {

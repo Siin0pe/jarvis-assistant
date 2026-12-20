@@ -98,11 +98,11 @@ impl WaitAnnouncer {
     }
 }
 
-/// The spoken announcement, in the turn's language.
+/// The spoken announcement of a long task, in the turn's language (ADR-0118).
 pub(super) fn spoken_text(lang: Lang) -> &'static str {
     match lang {
-        Lang::Fr => "Ça prend un peu plus de temps.",
-        Lang::En => "This is taking a little longer.",
+        Lang::Fr => "Je m'en occupe.",
+        Lang::En => "I'm on it.",
     }
 }
 
