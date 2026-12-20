@@ -125,7 +125,7 @@ async fn turn_submit_is_refused_for_every_model_that_cannot_answer() {
 #[tokio::test]
 async fn turn_interrupt_accepts_a_known_turn_and_refuses_an_unknown_one() {
     let mut s = setup(
-        vec![Answer::Hang(text(&["Je"]))],
+        vec![Answer::Hang(text(&["Il"]))],
         FakeTools::new(&[]),
         false,
     );
@@ -322,7 +322,7 @@ async fn profile_list_names_the_active_profile() {
 #[tokio::test]
 async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile() {
     let mut s = setup(
-        vec![Answer::Hang(text(&["Je"])), says(&["b"])],
+        vec![Answer::Hang(text(&["Il"])), says(&["b"])],
         FakeTools::new(&[]),
         false,
     );
@@ -358,7 +358,7 @@ async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile()
 #[tokio::test]
 async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
     let mut s = setup(
-        vec![Answer::Hang(text(&["Je"]))],
+        vec![Answer::Hang(text(&["Il"]))],
         FakeTools::new(&[]),
         false,
     );

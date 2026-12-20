@@ -64,11 +64,9 @@ async fn a_claimed_action_with_no_call_is_asked_again_once_with_a_short_thinking
         [Thinking::Off, Thinking::Budget(32), Thinking::Off],
         "only the second try thinks"
     );
-    // The first answer's sentence ends before the second's.
-    assert!(
-        events.contains(&EngineEvent::TextDelta("\n".into())),
-        "{events:?}"
-    );
+    // The answer that claimed an action is never shown nor said: only the
+    // second try's (JAR-413).
+    assert_eq!(said(&events), "Voilà.");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
@@ -90,7 +88,7 @@ async fn a_claim_asked_again_that_still_calls_nothing_ends_the_turn() {
 }
 
 #[tokio::test]
-async fn an_answer_asked_again_is_said_once() {
+async fn an_answer_asked_again_is_said_once_by_its_second_try() {
     let answer = "Je m'arrête. Dis-moi si tu veux que je continue.";
     let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
     let tools = FakeTools::new(&[]);
@@ -101,12 +99,12 @@ async fn an_answer_asked_again_is_said_once() {
     .await;
 
     assert_eq!(model.requests().len(), 2);
-    assert_eq!(said(&events), format!("{answer}\n"));
+    assert_eq!(said(&events), answer);
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
 #[tokio::test]
-async fn the_second_try_says_nothing_before_its_call_and_the_answer_follows() {
+async fn a_wrong_first_answer_never_precedes_the_second_trys_call_and_answer() {
     let mut second = fakes::text(&["Je vais afficher l'historique. ", "Je l'affiche."]);
     second.push(fakes::finished(
         FinishReason::ToolCalls,
@@ -129,7 +127,12 @@ async fn the_second_try_says_nothing_before_its_call_and_the_answer_follows() {
     .await;
 
     assert_eq!(used(&events), ["ui.show"]);
-    assert_eq!(said(&events), "Je vais afficher l'historique.\nVoilà.");
+    // One answer: the second try's words before its call, then the answer;
+    // nothing of the first, which called no tool (JAR-413).
+    assert_eq!(
+        said(&events),
+        "Je vais afficher l'historique. Je l'affiche.Voilà."
+    );
 }
 
 #[tokio::test]
@@ -177,4 +180,24 @@ async fn with_the_thinking_mode_on_a_claim_is_not_asked_again() {
         [Thinking::Unlimited],
         "it already thought"
     );
+}
+
+#[tokio::test]
+async fn a_refusal_then_the_tool_shows_only_the_answer_after_the_tool() {
+    // « Je n'ai pas accès à ton écran. » then the right answer: the user
+    // used to get both, one after the other (JAR-413).
+    let model = fakes::model(vec![
+        says(&["Je n'ai pas accès à ton écran."]),
+        calls(&[("screen.look", "{}")]),
+        says(&["Je vois un mail ouvert."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.screen", "screen.look", returns("an image"))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Regarde mon écran.", vec![]),
+    )
+    .await;
+
+    assert_eq!(used(&events), ["screen.look"]);
+    assert_eq!(said(&events), "Je vois un mail ouvert.");
 }
