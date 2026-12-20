@@ -15,8 +15,14 @@ use crate::record;
 use super::Installer;
 use super::folders::replace_with_archive;
 use super::io::blocking;
-use super::read::matches;
+use super::read::{matches, reuse_from_sibling};
 use super::state::Outcome;
+
+enum LocalFile {
+    Present,
+    Reused,
+    Missing,
+}
 
 impl Installer {
     pub(super) async fn install_file(
@@ -27,21 +33,34 @@ impl Installer {
     ) -> Result<Outcome> {
         let dir = self.model_dir(model);
         let target = dir.join(&file.name);
-        let (folder, expected) = (dir.clone(), file.clone());
-        let present = blocking(&target, move || {
-            let present = matches(&folder.join(&expected.name), &expected)?;
-            if present {
+        // Owned copies moved into the blocking task: `self`, `dir` and `file`
+        // stay borrowed here for the download fallback below.
+        let (dest, folder, expected) = (self.dest.clone(), dir.clone(), file.clone());
+        let local = blocking(&target, move || {
+            if matches(&folder.join(&expected.name), &expected)? {
                 record::write(&folder, &expected)?;
-            } else {
-                record::remove(&folder, &expected)?;
+                return Ok(LocalFile::Present);
             }
-            Ok(present)
+            record::remove(&folder, &expected)?;
+            if reuse_from_sibling(&dest, &folder, &expected)? {
+                Ok(LocalFile::Reused)
+            } else {
+                Ok(LocalFile::Missing)
+            }
         })
         .await?;
-        if present {
-            debug!(model = %model.id, file = %file.name, "already present");
-            (watch.progress)(file.size);
-            return Ok(Outcome::AlreadyPresent);
+        match local {
+            LocalFile::Present => {
+                debug!(model = %model.id, file = %file.name, "already present");
+                (watch.progress)(file.size);
+                return Ok(Outcome::AlreadyPresent);
+            }
+            LocalFile::Reused => {
+                (watch.progress)(file.size);
+                info!(model = %model.id, file = %file.name, "reused from sibling model");
+                return Ok(Outcome::Installed);
+            }
+            LocalFile::Missing => {}
         }
         let Some(part) = self.fetch(model, file, watch).await? else {
             return Ok(Outcome::Stopped);

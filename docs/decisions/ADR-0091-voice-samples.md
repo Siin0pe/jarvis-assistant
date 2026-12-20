@@ -8,9 +8,9 @@
 
 « Écouter un essai », in the first launch's « Langue et voix » step, and « Tester la voix », in the settings, ask the core to say a sentence with the chosen voice (`voice.test`). On a new installation the voices' models download with the others, after the step: the core cannot speak a voice whose model is not there, and the button would do nothing.
 
-The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS with the predefined voices estelle and azelma ([ADR-0042](ADR-0042-pocket-tts-voices.md)). Their licenses allow sharing speech made with them, with attribution:
+The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS with multiple predefined voices per language ([ADR-0042](ADR-0042-pocket-tts-voices.md); French: estelle, anna, marius, charles; English: azelma, eve, charles, marius). Their licenses allow sharing speech made with them, with attribution:
 
-- Pocket TTS's weights: CC BY 4.0; estelle's voice state: CC0; azelma's: derived from VCTK speaker p303, CC BY 4.0.
+- Pocket TTS's weights: CC BY 4.0; estelle and marius voice states: CC0 (Kyutai's own recording and Unmute Voice Donation Project); azelma (VCTK p303), anna (VCTK p228), charles (VCTK p254) and eve (VCTK p361): CC BY 4.0.
 
 ## Decision
 
@@ -22,7 +22,7 @@ The voices are models of `models.lock` (`[models.voice]`): Kyutai's Pocket TTS w
 
 ## Consequences
 
-- The release downloads the voices' models (about 450 MB) and builds `jarvis-bench` and `jarvis-models` on a Linux runner, a few minutes before the systems' builds, which wait for it.
+- The release downloads the voices' models (about 490 MB with shared language weights reused by SHA-256 across sibling voices) and builds `jarvis-bench` and `jarvis-models` on a Linux runner, a few minutes before the systems' builds, which wait for it.
 - The sample is the release's synthesis, not the user's machine's: the int8 or f32 weights Pocket TTS picks per processor ([ADR-0042](ADR-0042-pocket-tts-voices.md)) can make the user's voice differ slightly from its sample.
 - `jarvis-bench` depends on `jarvis-models` (a tool on an adapter, marked to confirm in `check-crate-graph`).
 - On Linux, WebKitGTK plays audio through GStreamer, and the AppImage takes the system's (Tauri's `bundleMediaFramework` is off): a system without GStreamer's Ogg and Opus plugins (`gst-plugins-base`) plays no sample, and the button says the voice is not downloaded.
