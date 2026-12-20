@@ -111,7 +111,7 @@ mod tests {
             "pptx.read",
             "xlsx.read",
         ] {
-            assert!(tool(name).read_only, "{name}");
+            assert!(tool(name).access.reads_only(), "{name}");
         }
         for name in ["docx.read", "docx.read_file", "pptx.read", "xlsx.read"] {
             assert!(tool(name).untrusted_output, "{name}");
@@ -134,7 +134,7 @@ mod tests {
             assert!(tool(name).paths.is_empty(), "{name}");
         }
         for name in ["docx.edit", "docx.edit_file", "pptx.edit", "xlsx.write"] {
-            assert!(!tool(name).read_only, "{name}");
+            assert!(!tool(name).access.reads_only(), "{name}");
             assert_eq!(
                 tool(name).confirm,
                 Some(PermissionReason::EditDocument),

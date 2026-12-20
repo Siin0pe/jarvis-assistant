@@ -14,6 +14,7 @@ use super::interface::{
 };
 use super::manifest::{
     DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+    ToolAccess,
 };
 use super::settings::SettingKind;
 use crate::event::EVENT_TYPES;
@@ -345,15 +346,22 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
             if slow.en.trim().is_empty() || slow.fr.trim().is_empty() {
                 return Err(ManifestError::EmptyLabel(tool.name.clone()));
             }
-            if !tool.read_only {
+            if !tool.access.reads_only() {
                 return Err(ManifestError::SlowAnnounced(tool.name.clone()));
             }
         }
-        if tool.read_only && tool.confirm.is_some() {
-            return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
-        }
-        if tool.changes_nothing && (tool.read_only || tool.confirm.is_some()) {
-            return Err(ManifestError::ChangesNothingBeside(tool.name.clone()));
+        // A confirmation belongs to a change: a read asks nothing, and a
+        // tool shown as changing nothing is never a step to approve.
+        if tool.confirm.is_some() {
+            match tool.access {
+                ToolAccess::Reads | ToolAccess::ReadsShallow => {
+                    return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
+                }
+                ToolAccess::ChangesNothing => {
+                    return Err(ManifestError::ChangesNothingBeside(tool.name.clone()));
+                }
+                ToolAccess::Changes => {}
+            }
         }
         // Each language is a template of its own, and none is left blank.
         if let Some(summary) = &tool.summary

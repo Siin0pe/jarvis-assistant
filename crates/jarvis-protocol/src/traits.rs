@@ -242,7 +242,7 @@ pub trait Engine: Send + Sync {
     async fn unregister(&self, plugin_id: &PluginId);
 
     /// Runs `action` at once, outside any turn, when the permission gate
-    /// lets it run unseen: a running tool of that plugin, `readOnly`, that
+    /// lets it run unseen: a running tool of that plugin that only reads, that
     /// the tool's permission and the user's rules neither announce nor ask. Its
     /// result is `None` for any other call, which then runs in a turn of
     /// its own, where the gate shows, asks or refuses it. The call is

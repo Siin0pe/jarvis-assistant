@@ -64,6 +64,8 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::{Value, json};
 
+    use jarvis_protocol::ToolAccess;
+
     use super::*;
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
@@ -84,9 +86,7 @@ mod tests {
             name: "t".to_owned(),
             confirm,
             confirm_when: None,
-            read_only: false,
-            changes_nothing: false,
-            shallow: false,
+            access: ToolAccess::Changes,
             summary: None,
             paths: paths.iter().map(|&path| path.to_owned()).collect(),
             always_allow_by: by.map(str::to_owned),

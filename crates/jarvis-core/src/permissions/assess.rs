@@ -86,7 +86,7 @@ pub(super) fn assess(
     // A tool that reads is judged as a change on a parent folder unless it
     // says it stays at the folder's own level: one that walks the tree
     // could return what a guarded folder holds (ADR-0054).
-    let changes = !(policy.read_only && policy.shallow);
+    let changes = !policy.access.shallow();
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -185,7 +185,7 @@ pub(super) fn assess(
         PlannedCall {
             call,
             summary,
-            read_only: policy.read_only,
+            read_only: policy.access.reads_only(),
             reason,
             needs_validation,
             value: shown.value,

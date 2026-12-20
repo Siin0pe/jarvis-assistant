@@ -7,7 +7,7 @@ fn read_policy() -> ToolPolicy {
     ToolPolicy {
         name: "files.read".to_owned(),
         confirm: None,
-        read_only: true,
+        access: ToolAccess::Reads,
         summary: None,
         paths: Vec::new(),
         ..delete_policy()

@@ -1,6 +1,6 @@
 //! The policy of the core's own tools, which no manifest describes.
 
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolCall, ToolPolicy};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolAccess, ToolCall, ToolPolicy};
 
 use crate::core_label::core_label;
 
@@ -11,9 +11,7 @@ fn reads(tool: CoreToolName) -> ToolPolicy {
         name: tool.as_str().to_owned(),
         confirm: None,
         confirm_when: None,
-        read_only: true,
-        changes_nothing: false,
-        shallow: false,
+        access: ToolAccess::Reads,
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,
@@ -42,14 +40,14 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
     let name = CoreToolName::from_name(tool)?;
     Some(match name {
         CoreToolName::MemoryRemember => ToolPolicy {
-            read_only: false,
+            access: ToolAccess::Changes,
             summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
             ..reads(name)
         },
         CoreToolName::PluginsEnable => ToolPolicy {
-            read_only: false,
+            access: ToolAccess::Changes,
             summary: Some(summary(
                 "Turn on the plugin {/plugin}",
                 "Activer la fonction {/plugin}",
@@ -57,7 +55,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             ..reads(name)
         },
         CoreToolName::ConnectionsAdd => ToolPolicy {
-            read_only: false,
+            access: ToolAccess::Changes,
             // `connections_card` words the card.
             summary: Some(summary(
                 "Add the connection {/name}",
@@ -66,7 +64,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolPolicy {
-            read_only: false,
+            access: ToolAccess::Changes,
             // No template: `settings_card` words each change.
             ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
@@ -111,13 +109,16 @@ mod tests {
     #[test]
     fn a_core_tool_only_reads_except_changing_a_setting() {
         let show = core_policy("ui.show").expect("a core tool");
-        assert!(show.read_only);
+        assert!(show.access.reads_only());
         assert_eq!(show.confirm, None);
         assert_eq!(show.summary, None);
         assert!(!show.untrusted_output);
 
         let set = core_policy(SETTINGS_SET).expect("a core tool");
-        assert!(!set.read_only, "a change is a step like any other");
+        assert!(
+            !set.access.reads_only(),
+            "a change is a step like any other"
+        );
         assert_eq!(set.always_allow_by.as_deref(), Some("/key"));
         assert!(!set.untrusted_output);
     }
@@ -130,7 +131,7 @@ mod tests {
             CoreToolName::ToolsLoad,
         ] {
             let policy = core_policy(tool.as_str()).expect("a core tool");
-            assert!(policy.read_only, "{tool:?}");
+            assert!(policy.access.reads_only(), "{tool:?}");
             assert_eq!(policy.confirm, None, "{tool:?}");
             assert_eq!(policy.always_allow_by, None, "{tool:?}");
         }
@@ -139,7 +140,7 @@ mod tests {
     #[test]
     fn listing_the_plugins_is_a_read_with_nothing_to_confirm() {
         let list = core_policy(CoreToolName::PluginsList.as_str()).expect("a core tool");
-        assert!(list.read_only, "it changes nothing");
+        assert!(list.access.reads_only(), "it changes nothing");
         assert_eq!(list.confirm, None);
         assert_eq!(list.summary, None);
         assert_eq!(list.always_allow_by, None);
@@ -150,7 +151,10 @@ mod tests {
     fn pausing_and_stopping_ask_nothing_as_the_direct_commands_do() {
         for tool in [CoreToolName::ListenPause, CoreToolName::TurnStop] {
             let policy = core_policy(tool.as_str()).expect("a core tool");
-            assert!(policy.read_only, "{tool:?}: no announcement, no card");
+            assert!(
+                policy.access.reads_only(),
+                "{tool:?}: no announcement, no card"
+            );
             assert_eq!(policy.confirm, None, "{tool:?}");
             assert_eq!(policy.always_allow_by, None, "{tool:?}");
             assert!(!policy.untrusted_output, "{tool:?}");
@@ -160,7 +164,7 @@ mod tests {
     #[test]
     fn turning_a_plugin_on_is_a_step_with_its_own_summary() {
         let enable = core_policy(CoreToolName::PluginsEnable.as_str()).expect("a core tool");
-        assert!(!enable.read_only, "it starts a plugin");
+        assert!(!enable.access.reads_only(), "it starts a plugin");
         assert_eq!(enable.always_allow_by, None);
         let summary = enable.summary.expect("a summary");
         assert_eq!(summary.en, "Turn on the plugin {/plugin}");
@@ -170,7 +174,7 @@ mod tests {
     #[test]
     fn adding_a_connection_is_a_step_with_no_always() {
         let add = core_policy(CoreToolName::ConnectionsAdd.as_str()).expect("a core tool");
-        assert!(!add.read_only, "it adds a connection");
+        assert!(!add.access.reads_only(), "it adds a connection");
         assert_eq!(add.always_allow_by, None);
         assert!(!add.untrusted_output, "the core's own tool");
     }
@@ -191,7 +195,7 @@ mod tests {
     #[test]
     fn a_remembered_preference_is_a_step_with_no_always() {
         let remember = core_policy(MEMORY_REMEMBER).expect("a core tool");
-        assert!(!remember.read_only, "it writes the memory");
+        assert!(!remember.access.reads_only(), "it writes the memory");
         assert_eq!(remember.confirm, None);
         assert_eq!(remember.always_allow_by.as_deref(), Some("/text"));
         assert!(

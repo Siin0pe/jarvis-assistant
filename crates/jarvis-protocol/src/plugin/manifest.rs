@@ -4,7 +4,7 @@
 //! settings it holds, and `plugin/validate.rs` checks it.
 //!
 //! Field names are `camelCase` in TOML and JSON alike, like every serialized
-//! type of the protocol (`defaultEnabled`, `readOnly`, `confirmWhen`; the
+//! type of the protocol (`defaultEnabled`, `untrustedOutput`, `confirmWhen`; the
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
@@ -154,10 +154,6 @@ pub struct EngineSurface {
 /// What the core's `PermissionGate` knows about one tool (ADR-0007), to
 /// announce it, validate it and check its paths. A tool not listed here
 /// never runs (ADR-0053): list every tool of the plugin.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "flags a plugin writes in its manifest; `validate` refuses the combinations that disagree"
-)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -172,29 +168,12 @@ pub struct ToolPolicy {
     /// example `/attendees` for an event that invites people; needs
     /// `confirm`.
     pub confirm_when: Option<String>,
-    /// `true` when the tool only reads: no announcement. Unless it is also
-    /// `shallow`, a folder that holds a guarded one is judged as a change
-    /// would be (ADR-0054).
+    /// What the tool does to the user's data: one value, so a combination
+    /// the gate cannot judge (a shallow tool that writes, a read that changes
+    /// nothing besides) cannot be written. A tool that changes something is
+    /// the default.
     #[serde(default)]
-    pub read_only: bool,
-    /// `true` when a `read_only` tool reads only the path it is given and
-    /// what is directly in it, never what is below: a listing of one folder.
-    /// Only then is a parent of a guarded folder not judged. Without it, the
-    /// gate assumes the tool walks the tree below its paths and could return
-    /// what is inside the data folder, a folder the user forbids or a
-    /// protected folder, so it is refused or asked as a change would be
-    /// (ADR-0054). Ignored for a tool that is not `read_only`.
-    #[serde(default)]
-    pub shallow: bool,
-    /// `true` when a tool that is not `read_only` changes no data all the
-    /// same: a read the gate announces, such as a search that walks folders
-    /// (ADR-0063). Only the HUD reads it, to say what the tool does to the
-    /// data; the gate judges the tool by `read_only` and `confirm` alone
-    /// (ADR-0107). Refused beside `read_only`, which says it already, and
-    /// beside `confirm`: a tool that asks for confirmation is never shown
-    /// as a mere read.
-    #[serde(default)]
-    pub changes_nothing: bool,
+    pub access: ToolAccess,
     /// Template of the sentence shown on the plan and the card, in each
     /// language, with arguments as JSON pointers in braces, for example
     /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
@@ -208,10 +187,10 @@ pub struct ToolPolicy {
     pub label: Option<ToolLabel>,
     /// JSON pointers of the arguments that are paths, for example `/path`.
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
-    /// sends the canonical values to the tool. For a tool that is not
-    /// `read_only` and `shallow`, a path that holds a guarded folder is
-    /// judged too (ADR-0054): give the paths the tool changes or walks, not
-    /// their parent.
+    /// sends the canonical values to the tool. For a tool whose access is not
+    /// `readsShallow`, a path that holds a guarded folder is judged too
+    /// (ADR-0054): give the paths the tool changes or walks, not their
+    /// parent.
     #[serde(default)]
     pub paths: Vec<String>,
     /// JSON pointers of the arguments that name an object by an identifier
@@ -235,11 +214,50 @@ pub struct ToolPolicy {
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
     /// It takes the place of the spoken wait announcement, at the call
     /// rather than seconds later; the core says it, never the model
-    /// (ADR-0108). Only for a `read_only` tool: any other has its plan
-    /// announced already.
+    /// (ADR-0108). Only for a tool that only reads (`reads`,
+    /// `readsShallow`): any other has its plan announced already.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
+}
+
+/// What a tool does to the user's data, as its manifest declares it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ToolAccess {
+    /// It only reads: no announcement. A folder that holds a guarded one is
+    /// judged as a change would be, since the tool may walk the tree below
+    /// its paths and return what is inside the data folder, a folder the
+    /// user forbids or a protected folder (ADR-0054).
+    Reads,
+    /// It only reads the path it is given and what is directly in it, never
+    /// what is below: a listing of one folder. Only then is a parent of a
+    /// guarded folder not judged (ADR-0054).
+    ReadsShallow,
+    /// It changes no data, but the gate announces it like a change: a
+    /// search that walks folders (ADR-0063). Only the HUD reads the
+    /// difference, to say what the tool does to the data; the gate judges it
+    /// as `Changes` (ADR-0107).
+    ChangesNothing,
+    /// It changes something: announced, and asked when `confirm` says so.
+    #[default]
+    Changes,
+}
+
+impl ToolAccess {
+    /// Whether the tool only reads (`Reads`, `ReadsShallow`): neither
+    /// announced nor asked.
+    #[must_use]
+    pub const fn reads_only(self) -> bool {
+        matches!(self, Self::Reads | Self::ReadsShallow)
+    }
+
+    /// Whether the tool reads one level only (`ReadsShallow`).
+    #[must_use]
+    pub const fn shallow(self) -> bool {
+        matches!(self, Self::ReadsShallow)
+    }
 }
 
 /// One MCP server of a plugin.
@@ -366,12 +384,13 @@ pub enum ManifestError {
     /// A summary template whose braces do not hold a JSON pointer.
     #[error("summary {0:?}: write arguments as {{/pointer}}")]
     BadSummary(String),
-    /// A tool both read-only and needing confirmation.
-    #[error("tool {0} cannot be readOnly and need confirmation")]
+    /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
+    /// needs confirmation.
+    #[error("tool {0} only reads and cannot need confirmation")]
     ReadOnlyConfirm(String),
-    /// A tool that says it changes nothing while it is `readOnly` or needs
-    /// confirmation.
-    #[error("tool {0} cannot say changesNothing beside readOnly or confirm")]
+    /// A tool that changes nothing (`access = "changesNothing"`) and needs
+    /// confirmation: it would be shown as a mere read.
+    #[error("tool {0} changes nothing and cannot need confirmation")]
     ChangesNothingBeside(String),
     /// Two items of one kind of a manifest share a name.
     #[error("duplicate {kind} name {name}")]
@@ -463,8 +482,8 @@ mod tests {
         assert_eq!(policy.name, "files.delete");
         assert_eq!(policy.confirm, None);
         assert_eq!(policy.confirm_when, None);
-        assert!(!policy.read_only);
-        assert!(!policy.shallow);
+        assert!(!policy.access.reads_only());
+        assert!(!policy.access.shallow());
         assert_eq!(policy.summary, None);
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.always_allow_by, None);

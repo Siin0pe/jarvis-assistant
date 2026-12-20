@@ -24,7 +24,7 @@ fn the_readers_read_and_the_plugin_sends_nothing() {
         .map(|tool| {
             (
                 tool.name.as_str(),
-                tool.read_only,
+                tool.access.reads_only(),
                 tool.untrusted_output,
                 tool.confirm.is_some(),
             )

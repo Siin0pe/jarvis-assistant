@@ -78,8 +78,8 @@ mod tests {
 
     use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
     use jarvis_protocol::{
-        Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall, ToolCallId,
-        ToolPolicy, TurnId, UserDecision,
+        Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAccess, ToolCall,
+        ToolCallId, ToolPolicy, TurnId, UserDecision,
     };
 
     use super::*;
@@ -241,9 +241,7 @@ mod tests {
                 name: "files.write".to_owned(),
                 confirm: None,
                 confirm_when: None,
-                read_only: false,
-                changes_nothing: false,
-                shallow: false,
+                access: ToolAccess::Changes,
                 summary: None,
                 paths: vec!["/path".to_owned()],
                 ids: Vec::new(),

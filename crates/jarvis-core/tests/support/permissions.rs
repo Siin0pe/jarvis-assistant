@@ -20,7 +20,7 @@ use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Lang, Localized,
     PermissionReason, PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec,
-    PluginId, StoreError, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
+    PluginId, StoreError, ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -111,9 +111,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             name: "files.delete".to_owned(),
             confirm: Some(PermissionReason::DeleteFile),
             confirm_when: None,
-            read_only: false,
-            changes_nothing: false,
-            shallow: false,
+            access: ToolAccess::Changes,
             summary: Some(Localized {
                 en: "Delete {/path}".to_owned(),
                 fr: "Supprimer {/path}".to_owned(),
@@ -129,9 +127,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             name: "files.read".to_owned(),
             confirm: None,
             confirm_when: None,
-            read_only: true,
-            changes_nothing: false,
-            shallow: false,
+            access: ToolAccess::Reads,
             summary: Some(Localized {
                 en: "Read {/path}".to_owned(),
                 fr: "Lire {/path}".to_owned(),

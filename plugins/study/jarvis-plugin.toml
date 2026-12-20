@@ -34,14 +34,14 @@ mcp = [{ name = "study", bin = "jarvis-study" }]
 # How its tools chain with Bureautique's, read by the model on demand.
 skills = "skills"
 tools = [
-  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
+  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
   { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the revision sheet {/path}", fr = "Écrire la fiche {/path}" } },
   { name = "study.write_exercises", label = { en = "Write exercises", fr = "Écrire des exercices" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the exercises {/path} and their answers", fr = "Écrire les exercices {/path} et leur corrigé" } },
   { name = "study.quiz_start", label = { en = "Start a quiz", fr = "Démarrer un quiz" }, summary = { en = "Start a quiz", fr = "Démarrer un quiz" } },
   { name = "study.quiz_answer", label = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" }, summary = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" } },
-  { name = "study.quiz_score", label = { en = "Read the quiz score", fr = "Lire le score du quiz" }, readOnly = true, summary = { en = "Read the quiz score", fr = "Lire le score du quiz" } },
-  { name = "study.decks", label = { en = "List the revision decks", fr = "Lister les paquets de révision" }, readOnly = true, summary = { en = "List the revision decks", fr = "Lister les paquets de révision" } },
-  { name = "study.cards_due", label = { en = "List today's cards", fr = "Lister les fiches du jour" }, readOnly = true, summary = { en = "List today's cards", fr = "Lister les fiches du jour" } },
+  { name = "study.quiz_score", label = { en = "Read the quiz score", fr = "Lire le score du quiz" }, access = "reads", summary = { en = "Read the quiz score", fr = "Lire le score du quiz" } },
+  { name = "study.decks", label = { en = "List the revision decks", fr = "Lister les paquets de révision" }, access = "reads", summary = { en = "List the revision decks", fr = "Lister les paquets de révision" } },
+  { name = "study.cards_due", label = { en = "List today's cards", fr = "Lister les fiches du jour" }, access = "reads", summary = { en = "List today's cards", fr = "Lister les fiches du jour" } },
   { name = "study.add_card", label = { en = "Add a revision card", fr = "Ajouter une fiche" }, summary = { en = 'Add the card "{/front}" to "{/deck}"', fr = "Ajouter la fiche « {/front} » à « {/deck} »" } },
   { name = "study.review_card", label = { en = "Count a card's review", fr = "Noter une fiche révisée" }, summary = { en = "Count a card's review", fr = "Noter une fiche révisée" } },
 ]

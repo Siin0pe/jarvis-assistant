@@ -6,22 +6,20 @@ use crate::command::CommandOutcome;
 use crate::ids::PluginId;
 use crate::plugin::{
     EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo, PluginManifest,
-    PluginMeta, PluginPermission, PluginState, PluginWindow, ToolPolicy,
+    PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAccess, ToolPolicy,
 };
 use crate::tool::ToolLabel;
 use crate::verdict::PermissionReason;
 
-/// One tool of a plugin: its name, its French label, whether it only reads,
-/// and why it asks for confirmation, if it does.
-fn tool(name: &str, fr: &str, read_only: bool, confirm: Option<PermissionReason>) -> ToolPolicy {
+/// One tool of a plugin: its name, its French label, what it does to the
+/// data, and why it asks for confirmation, if it does.
+fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReason>) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
         confirm,
         confirm_when: None,
-        read_only,
-        changes_nothing: false,
-        shallow: false,
+        access,
         summary: None,
         label: Some(ToolLabel {
             en: name.to_owned(),
@@ -91,28 +89,35 @@ fn files() -> PluginInfo {
         vec![Files, Screen, SystemCommands],
         &[],
         vec![
-            ToolPolicy {
-                changes_nothing: true,
-                ..tool("files.search", "Chercher des fichiers", false, None)
-            },
-            tool("files.read", "Lire un fichier", true, None),
-            tool("files.write", "Écrire un fichier", false, None),
+            tool(
+                "files.search",
+                "Chercher des fichiers",
+                ToolAccess::ChangesNothing,
+                None,
+            ),
+            tool("files.read", "Lire un fichier", ToolAccess::Reads, None),
+            tool(
+                "files.write",
+                "Écrire un fichier",
+                ToolAccess::Changes,
+                None,
+            ),
             tool(
                 "files.delete",
                 "Supprimer un fichier",
-                false,
+                ToolAccess::Changes,
                 Some(DeleteFile),
             ),
             tool(
                 "system.run",
                 "Lancer une commande",
-                false,
+                ToolAccess::Changes,
                 Some(SystemCommand),
             ),
             tool(
                 "files.recent",
                 "Lister les derniers changements de fichiers",
-                true,
+                ToolAccess::Reads,
                 None,
             ),
         ],
@@ -144,25 +149,25 @@ fn mail_templates() -> PluginInfo {
             tool(
                 "mail_templates.list",
                 "Lister les modèles de mails",
-                true,
+                ToolAccess::Reads,
                 None,
             ),
             tool(
                 "mail_templates.add",
                 "Ajouter un modèle de mail",
-                false,
+                ToolAccess::Changes,
                 None,
             ),
             tool(
                 "mail_templates.update",
                 "Modifier un modèle de mail",
-                false,
+                ToolAccess::Changes,
                 None,
             ),
             tool(
                 "mail_templates.remove",
                 "Retirer un modèle de mail",
-                false,
+                ToolAccess::Changes,
                 None,
             ),
         ],
@@ -180,13 +185,28 @@ fn reminders() -> PluginInfo {
         vec![PluginPermission::Notify],
         &[],
         vec![
-            tool("reminders.list", "Lister les rappels", true, None),
-            tool("reminders.create", "Créer un rappel", false, None),
-            tool("reminders.update", "Modifier un rappel", false, None),
+            tool(
+                "reminders.list",
+                "Lister les rappels",
+                ToolAccess::Reads,
+                None,
+            ),
+            tool(
+                "reminders.create",
+                "Créer un rappel",
+                ToolAccess::Changes,
+                None,
+            ),
+            tool(
+                "reminders.update",
+                "Modifier un rappel",
+                ToolAccess::Changes,
+                None,
+            ),
             tool(
                 "reminders.done",
                 "Marquer un rappel comme fait",
-                false,
+                ToolAccess::Changes,
                 None,
             ),
         ],
@@ -209,8 +229,18 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 vec![Network],
                 &["api.search.brave.com"],
                 vec![
-                    tool("websearch.search", "Chercher sur le web", true, None),
-                    tool("websearch.read", "Lire une page web", true, None),
+                    tool(
+                        "websearch.search",
+                        "Chercher sur le web",
+                        ToolAccess::Reads,
+                        None,
+                    ),
+                    tool(
+                        "websearch.read",
+                        "Lire une page web",
+                        ToolAccess::Reads,
+                        None,
+                    ),
                 ],
             ),
             files(),
@@ -221,8 +251,13 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 vec![Office],
                 &[],
                 vec![
-                    tool("docx.read", "Lire un Word", true, None),
-                    tool("docx.edit", "Modifier un Word", false, Some(EditDocument)),
+                    tool("docx.read", "Lire un Word", ToolAccess::Reads, None),
+                    tool(
+                        "docx.edit",
+                        "Modifier un Word",
+                        ToolAccess::Changes,
+                        Some(EditDocument),
+                    ),
                 ],
             ),
             reminders(),

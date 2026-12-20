@@ -23,7 +23,7 @@ page = "window/index.html"
 mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
 tools = [
   { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = { en = 'Create the reminder "{/text}"', fr = "Créer le rappel « {/text} »" } },
-  { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, readOnly = true, summary = { en = "List the reminders", fr = "Lister les rappels" } },
+  { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, access = "reads", summary = { en = "List the reminders", fr = "Lister les rappels" } },
   { name = "reminders.update", ids = ["/id"], label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" } },
   { name = "reminders.done", ids = ["/id"], label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" } },
   { name = "reminders.snooze", ids = ["/id"], label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" } },

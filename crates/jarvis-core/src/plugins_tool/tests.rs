@@ -81,7 +81,7 @@ fn the_list_gives_each_plugin_its_state_and_its_tools_by_label() {
             "tools": [
                 {
                     "name": "mail.search",
-                    "readOnly": true,
+                    "access": "reads",
                     "label": { "en": "Search the mails", "fr": "Chercher des mails" },
                 },
                 { "name": "mail.sort" },

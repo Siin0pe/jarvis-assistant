@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
-    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
-    ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
+    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolAccess,
+    ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -29,15 +29,13 @@ fn text(path: &Path) -> String {
     path.to_str().unwrap().to_owned()
 }
 
-fn policy(name: &str, read_only: bool) -> ToolPolicy {
+fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: name.to_owned(),
         confirm: None,
         confirm_when: None,
-        read_only,
-        changes_nothing: false,
-        shallow: false,
+        access,
         summary: None,
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
@@ -81,13 +79,10 @@ fn machine() -> Machine {
     gate.register(
         &PluginId::new("jarvis.files"),
         &[
-            policy("files.delete", false),
-            ToolPolicy {
-                shallow: true,
-                ..policy("files.list", true)
-            },
+            policy("files.delete", ToolAccess::Changes),
+            policy("files.list", ToolAccess::ReadsShallow),
             // A read that may walk the tree below its folder.
-            policy("files.tree", true),
+            policy("files.tree", ToolAccess::Reads),
         ],
     );
     Machine {
