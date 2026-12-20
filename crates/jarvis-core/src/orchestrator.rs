@@ -31,6 +31,7 @@ mod commands;
 mod config;
 mod confirmation;
 mod direct;
+mod first_launch;
 mod ports;
 mod profile_switch;
 mod running;

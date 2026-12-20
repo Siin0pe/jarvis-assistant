@@ -82,6 +82,7 @@ function machine(): MachineState {
     proposedProfile: "16gb",
     belowSmallestTier: false,
     broughtModelMaxMib: 15_279,
+    recommendedRecognition: "medium",
   };
 }
 describe("MainWindow outside the demo", () => {

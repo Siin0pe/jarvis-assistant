@@ -24,6 +24,7 @@
     send,
     changed,
     stacked = false,
+    recommended = null,
   }: {
     /** The settings the core last published (`settings.changed`), if any. */
     settings: CoreSettings | null;
@@ -34,6 +35,8 @@
     changed?: () => void;
     /** The label above the list, as the journey's fields are, and no line of progress. */
     stacked?: boolean;
+    /** The model the journey recommends for the processor, said in the list (ADR-0114). */
+    recommended?: RecognitionModel | null;
   } = $props();
 
   let read: CoreSettings | null = $state(null);
@@ -48,7 +51,7 @@
     return asked !== null && core.revision <= asked.revision ? asked.model : core.recognitionModel;
   });
   let value = $derived(chosen ?? "light");
-  const options = $derived(recognitionOptions(chosen, models));
+  const options = $derived(recognitionOptions(chosen, models, recommended));
   const download = $derived(stacked ? null : recognitionDownload(models));
 
   async function load(): Promise<void> {

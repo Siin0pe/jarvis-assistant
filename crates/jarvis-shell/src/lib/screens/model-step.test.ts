@@ -61,6 +61,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       proposedProfile: "16gb",
       belowSmallestTier: false,
       broughtModelMaxMib: 15_279,
+      recommendedRecognition: "medium",
     },
     models: MODELS,
     profileChosen: false,

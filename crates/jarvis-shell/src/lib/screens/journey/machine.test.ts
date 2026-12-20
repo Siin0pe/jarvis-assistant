@@ -13,13 +13,14 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
     },
-    processor: { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32 },
+    processor: { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32, avx2: true },
     memoryTotalMib: 65_154,
     driverMinimum: 580,
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
     broughtModelMaxMib: 15_279,
+    recommendedRecognition: "medium",
     ...overrides,
   };
 }
@@ -68,7 +69,7 @@ describe("the machine the core found", () => {
   });
 
   it("says one core and one thread in the singular", () => {
-    const view = machineView(machine({ processor: { name: null, cores: 1, threads: 1 } }));
+    const view = machineView(machine({ processor: { name: null, cores: 1, threads: 1, avx2: true } }));
 
     expect(view?.parts.find((part) => part.key === "processor")?.figures).toEqual([
       { value: "1", unit: "cœur" },
@@ -88,7 +89,7 @@ describe("the machine the core found", () => {
   });
 
   it("shows only what the system gave of the processor and the memory", () => {
-    const partial = machineView(machine({ processor: { name: "Apple M2", cores: null, threads: null } }));
+    const partial = machineView(machine({ processor: { name: "Apple M2", cores: null, threads: null, avx2: true } }));
     expect(partial?.parts.find((part) => part.key === "processor")).toEqual({
       key: "processor",
       label: "Processeur",
@@ -98,7 +99,7 @@ describe("the machine the core found", () => {
     });
 
     const none = machineView(
-      machine({ processor: { name: null, cores: null, threads: null }, memoryTotalMib: null }),
+      machine({ processor: { name: null, cores: null, threads: null, avx2: true }, memoryTotalMib: null }),
     );
     expect(none?.parts.map((part) => part.key)).toEqual(["card"]);
   });

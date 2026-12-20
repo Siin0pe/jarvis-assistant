@@ -125,6 +125,9 @@ pub struct Processor {
     pub cores: Option<u32>,
     /// Threads the system runs at once: the logical processors.
     pub threads: Option<u32>,
+    /// Whether it runs AVX2 instructions; `None` when it was not read. The
+    /// recognition model the journey recommends follows it (ADR-0114).
+    pub avx2: Option<bool>,
 }
 
 /// What the core found of the machine, for the journey's « The machine »
@@ -155,6 +158,9 @@ pub struct MachineState {
     /// video memory less what the model server leaves free. `None` when the
     /// card's memory is unknown, and then no size is refused.
     pub brought_model_max_mib: Option<crate::Mib>,
+    /// The recognition model the journey recommends for the processor,
+    /// preselected on a first launch (ADR-0114).
+    pub recommended_recognition: crate::RecognitionModel,
 }
 
 /// Where the journey stands, as `onboarding.state` publishes it and

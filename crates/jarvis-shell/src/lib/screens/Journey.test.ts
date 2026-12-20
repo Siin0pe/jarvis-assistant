@@ -58,6 +58,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
       proposedProfile: "16gb",
       belowSmallestTier: false,
       broughtModelMaxMib: 15_279,
+      recommendedRecognition: "medium",
     },
     models: [
       {
@@ -163,13 +164,14 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
     },
-    processor: { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32 },
+    processor: { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32, avx2: true },
     memoryTotalMib: 65_154,
     driverMinimum: 580,
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
     broughtModelMaxMib: 15_279,
+    recommendedRecognition: "medium",
     ...overrides,
   };
 }

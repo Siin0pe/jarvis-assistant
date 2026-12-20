@@ -19,4 +19,9 @@ cores: number | null,
 /**
  * Threads the system runs at once: the logical processors.
  */
-threads: number | null, };
+threads: number | null, 
+/**
+ * Whether it runs AVX2 instructions; `None` when it was not read. The
+ * recognition model the journey recommends follows it (ADR-0114).
+ */
+avx2: boolean | null, };

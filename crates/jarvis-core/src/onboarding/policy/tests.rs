@@ -257,6 +257,7 @@ fn the_machine_carries_the_processor_and_the_memory_the_system_gave() {
         name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
         cores: Some(16),
         threads: Some(32),
+        avx2: Some(true),
     };
     let hardware = Hardware {
         processor: Some(processor.clone()),
@@ -267,8 +268,35 @@ fn the_machine_carries_the_processor_and_the_memory_the_system_gave() {
 
     assert_eq!(read.processor, Some(processor));
     assert_eq!(read.memory_total_mib, Some(Mib::new(65_536)));
+    assert_eq!(read.recommended_recognition, RecognitionModel::Medium);
     // Nothing given: nothing shown, never a zero.
     let unread = machine(None, Hardware::default(), &tiers());
     assert_eq!(unread.processor, None);
     assert_eq!(unread.memory_total_mib, None);
+    assert_eq!(unread.recommended_recognition, RecognitionModel::Light);
+}
+
+#[test]
+fn the_medium_recognition_model_is_recommended_on_a_processor_with_avx2() {
+    let with = |avx2| jarvis_protocol::Processor {
+        name: None,
+        cores: Some(4),
+        threads: Some(4),
+        avx2,
+    };
+    assert_eq!(
+        recommended_recognition(Some(&with(Some(true)))),
+        RecognitionModel::Medium
+    );
+    // The i5-3470 reference machine: no AVX2, the delay of a second pass
+    // not measured there.
+    assert_eq!(
+        recommended_recognition(Some(&with(Some(false)))),
+        RecognitionModel::Light
+    );
+    assert_eq!(
+        recommended_recognition(Some(&with(None))),
+        RecognitionModel::Light
+    );
+    assert_eq!(recommended_recognition(None), RecognitionModel::Light);
 }

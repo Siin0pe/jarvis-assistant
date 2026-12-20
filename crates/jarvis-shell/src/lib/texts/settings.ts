@@ -220,6 +220,8 @@ export const settings = {
     } satisfies Record<RecognitionModel, string | null>,
     /** A model not downloaded yet: « Lourd (490 Mo à télécharger) ». */
     toDownload: (name: string, size: string) => `${name} (${size} à télécharger)`,
+    /** The model recommended for the processor (ADR-0114): « Moyen (150 Mo à télécharger) · recommandé ». */
+    recommended: (label: string) => `${label} · recommandé`,
     /** The model chosen while it downloads: « Lourd (en cours) ». */
     inProgress: (name: string) => `${name} (en cours)`,
     downloading: (percent: number) => `Téléchargement du modèle : ${percent} %. Le modèle léger écoute en attendant.`,

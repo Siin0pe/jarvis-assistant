@@ -118,6 +118,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0111](ADR-0111-connection-tools-loaded-on-demand.md) | A request never passes the context: the tools take half the budget, owners whole and the smallest first, a request still too long is told to the user and never sent; past a tenth of the context the connections' tools are named in `tools.load`'s index and loaded on demand for the turn; a tool set to « Jamais » is never offered; « Fonctions » warns past 40 tools | Proposed |
 | [0112](ADR-0112-ids-come-from-a-tool.md) | An identifier the model passes comes from a tool result of the turn: a manifest's `ids` names those arguments, and the agent loop runs no call whose value no result held, telling the model to list first; a deletion of data that is not a file asks first (`delete_data`), for `reminders.cancel` and `mail_templates.remove` |
 | [0113](ADR-0113-orb-at-computer-start.md) | Started with the computer, Jarvis opens as the orb, created shown without the focus; `--hidden` keeps its name; no window while the first-launch journey is open | Proposed |
+| [0114](ADR-0114-recognition-model-recommended-by-the-processor.md) | A first launch preselects the medium recognition model on a processor that runs AVX2, the light one otherwise; the journey's microphone step and « Écoute et mémoire » say which one is recommended |
 
 ## Template
 
