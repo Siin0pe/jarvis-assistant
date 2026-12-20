@@ -11,8 +11,8 @@ use std::time::Duration;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeId, NoticeLevel, ToolCall, ToolCallId,
-    ToolResult, TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeLevel, ToolCall, ToolCallId, ToolResult,
+    TurnStatus, VoiceLink,
 };
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
@@ -21,6 +21,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::answer::{AnswerText, utf16_len};
+use super::pending_wait::PendingWait;
 use super::tool_names::{ShownNames, ToolNames};
 use super::turn_log::TurnLog;
 use super::turn_speech::TurnSpeech;
@@ -87,17 +88,6 @@ impl TurnText {
             | EngineEvent::ToolResult { .. } => String::new(),
         }
     }
-}
-
-/// A spoken wait announcement still active for the turn: its HUD notice and
-/// the token that drops it from the voice queue if the step or turn moves on
-/// before playback begins (ADR-0118).
-struct PendingWait {
-    notice: NoticeId,
-    still_relevant: CancellationToken,
-    /// When the announcement came from a slow tool (`ToolSlow`), that call's
-    /// id so its `ToolResult` dismisses the announcement at once.
-    for_call: Option<ToolCallId>,
 }
 
 impl Relay {
@@ -440,7 +430,7 @@ impl Relay {
             .await;
         Some(PendingWait {
             notice,
-            still_relevant,
+            _cancel_on_drop: still_relevant.drop_guard(),
             for_call,
         })
     }
@@ -449,7 +439,7 @@ impl Relay {
     /// closes its notice on screen.
     fn dismiss_wait(&self, wait_notice: &mut Option<PendingWait>) {
         if let Some(pending) = wait_notice.take() {
-            pending.still_relevant.cancel();
+            // Its guard, dropped with it, cancels the announcement.
             self.log.publish(Event::NoticeClosed { id: pending.notice });
         }
     }

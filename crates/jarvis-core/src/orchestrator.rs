@@ -32,6 +32,7 @@ mod config;
 mod confirmation;
 mod direct;
 mod first_launch;
+mod pending_wait;
 mod ports;
 mod profile_switch;
 mod running;
