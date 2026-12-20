@@ -2,17 +2,18 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MemoryItem, Thinking,
-    TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
+    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
+    ToolCall, ToolContent, ToolOutcome, Turn, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, refused_result, result_text};
-use super::ports::{PlanFacts, RegisteredTool, Reviewed, Verdict};
+use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
 use super::seen;
+use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
@@ -36,7 +37,7 @@ pub(crate) use parts::Parts;
 use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit, race};
-use tools::{fit_tools, offered_tools};
+use tools::{PreparedTurn, prepare, refresh_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -121,7 +122,7 @@ async fn turn(
 ) -> Result<(), Stop> {
     let PreparedTurn {
         owners,
-        deferred,
+        mut deferred,
         budget,
         mut with_tools,
         mut history_turns,
@@ -132,7 +133,7 @@ async fn turn(
     let mut acted = false;
     let mut retry = Retry::default();
     let thinking = request.thinking;
-    let mut reader = CallReader::new(&owners, &context.turn.id);
+    let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
@@ -196,12 +197,18 @@ async fn turn(
                 deferred: &deferred,
             };
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
-            let quiet = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
+            let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             request.messages.extend(held);
-            if deferred.add_asked(&mut request.tools) {
+            if outcome.plugins_enabled {
+                let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
+                reader.set_owners(refreshed.owners);
+                deferred = refreshed.deferred;
+                request.tools = refreshed.specs;
+                with_tools = refreshed.with_tools;
+            } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
             }
-            match quiet {
+            match outcome.quiet {
                 None => continue,
                 Some(quiet) => {
                     return ending::end_quietly(quiet, context, said, cancel, events).await;
@@ -222,53 +229,6 @@ async fn turn(
         ending::say_cut(context.turn.lang, cancel, events).await?;
     }
     Ok(())
-}
-
-/// The request, tool owners and context budget built once at the start of a
-/// turn.
-struct PreparedTurn {
-    owners: std::collections::HashMap<String, jarvis_protocol::PluginId>,
-    deferred: Deferred,
-    budget: prompt::PromptBudget,
-    with_tools: prompt::PromptBudget,
-    history_turns: Vec<usize>,
-    request: ChatRequest,
-}
-
-async fn prepare(
-    parts: &Parts,
-    context: &TurnContext,
-    cancel: &CancellationToken,
-) -> Result<PreparedTurn, Stop> {
-    let skills = parts.skills.read().list();
-    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
-    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
-    // Each is named in the prompt, for `plugins.enable` to turn it on.
-    let off = parts.plugins_tool.off();
-    let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
-    // The connections' tools past a tenth of the context wait for
-    // `tools.load`; the owners keep them, so a call to one is read.
-    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
-    let specs = fit_tools(&mut owners, specs, budget.tools_share());
-    let prompt::Conversation {
-        messages,
-        history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
-    let request = ChatRequest {
-        model: context.profile.name.as_str().to_owned(),
-        messages,
-        tools: specs,
-        thinking: Thinking::from_setting(context.thinking),
-    };
-    let with_tools = budget.less_tools(&request.tools);
-    Ok(PreparedTurn {
-        owners,
-        deferred,
-        budget,
-        with_tools,
-        history_turns,
-        request,
-    })
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`
@@ -295,22 +255,6 @@ async fn finish_no_calls(
         }
         Next::Finish => Ok(None),
     }
-}
-
-/// The tools the plugins offer and the memories the request recalls,
-/// read together: they do not depend on each other.
-async fn listed_and_recalled(
-    parts: &Parts,
-    context: &TurnContext,
-    cancel: &CancellationToken,
-) -> Result<(Vec<RegisteredTool>, Vec<MemoryItem>), Stop> {
-    let recall = async {
-        match &parts.memory {
-            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
-            None => Vec::new(),
-        }
-    };
-    race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await
 }
 
 /// After twelve steps, the model says what it did and what is left,
@@ -361,11 +305,17 @@ struct Within<'a> {
     deferred: &'a Deferred,
 }
 
+/// What running one plan changes for the rest of the turn.
+struct PlanOutcome {
+    quiet: Option<Quiet>,
+    plugins_enabled: bool,
+}
+
 /// Has the calls of one answer reviewed together, then runs the allowed
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
 /// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, a stop over a pause.
+/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
 async fn run_plan(
     parts: &Parts,
     Within { turn, deferred }: Within<'_>,
@@ -374,13 +324,17 @@ async fn run_plan(
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
     untrusted_sources: &mut Vec<String>,
-) -> Result<Option<Quiet>, Stop> {
+) -> Result<PlanOutcome, Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(None);
+        return Ok(PlanOutcome {
+            quiet: None,
+            plugins_enabled: false,
+        });
     }
     let turn_id = &turn.id;
     let mut quiet = None;
+    let mut plugins_enabled = false;
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan);
@@ -416,6 +370,9 @@ async fn run_plan(
                     (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
                     (None, None) => None,
                 };
+                if plugins_tool::is_enable(allowed) && result.outcome == ToolOutcome::Done {
+                    plugins_enabled = true;
+                }
                 // Read by the model from here on, whatever it says.
                 if parts.gate.untrusted_output(allowed)
                     && !untrusted_sources.contains(&allowed.tool)
@@ -464,7 +421,10 @@ async fn run_plan(
         parts.extend(images);
         messages.push(ChatMessage::User(parts));
     }
-    Ok(quiet)
+    Ok(PlanOutcome {
+        quiet,
+        plugins_enabled,
+    })
 }
 
 #[cfg(test)]

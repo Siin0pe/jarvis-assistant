@@ -211,6 +211,26 @@ impl Deferred {
         }
         tools.len() > before
     }
+
+    /// Re-adds deferred tools that were already sent or asked in `previous`
+    /// before the turn's tools were refreshed (e.g. after `plugins.enable`),
+    /// within `share`.
+    pub(super) fn restore_sent(&self, previous: &Self, tools: &mut Vec<ToolSpec>, share: usize) {
+        let to_restore: Vec<String> = {
+            let loads = previous.loads.lock();
+            loads.sent.iter().chain(&loads.asked).cloned().collect()
+        };
+        if to_restore.is_empty() || self.specs.is_empty() {
+            return;
+        }
+        self.set_room(share, tools);
+        for name in to_restore {
+            if self.ask(&name) == Asked::NoRoom {
+                break;
+            }
+        }
+        self.add_asked(tools);
+    }
 }
 
 /// What asking one tool to load gives.

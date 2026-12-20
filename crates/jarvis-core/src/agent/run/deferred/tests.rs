@@ -188,3 +188,20 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
     assert_eq!(run.len(), 1);
     assert_eq!(held.len(), 0);
 }
+
+#[test]
+fn restore_sent_keeps_already_loaded_and_newly_asked_tools_across_a_refresh() {
+    let (mut owners, specs) = offered(81, 500);
+    let (mut kept, previous) = Deferred::split(&mut owners, specs, 32_768);
+    previous.set_room(12_000, &kept);
+    previous.load(&load_call(&["linear_3"]));
+    assert!(previous.add_asked(&mut kept));
+    // Asked in the same step as `plugins.enable`, not added to `kept` yet.
+    previous.load(&load_call(&["linear_7"]));
+
+    let (mut owners, specs) = offered(81, 500);
+    let (mut refreshed, next) = Deferred::split(&mut owners, specs, 32_768);
+    next.restore_sent(&previous, &mut refreshed, 12_000);
+    assert!(names(&refreshed).contains(&"linear_3"));
+    assert!(names(&refreshed).contains(&"linear_7"));
+}
