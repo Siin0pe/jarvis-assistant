@@ -21,6 +21,14 @@
 
 use jarvis_protocol::Thinking;
 
+mod phrases;
+
+use phrases::{
+    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, PRONOUN_ADVERBS, PRONOUN_PAST,
+    PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, SPEECH_AFTER_FUTURE, SUBORDINATORS,
+    WHOLE_SENTENCE_CLAIMS,
+};
+
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
 /// 1.2 s against 1.3 s (`docs/rules/numbers.md`).
@@ -59,235 +67,6 @@ pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -
     (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
-
-/// Optional adverbs placed between the auxiliary and the past participle
-/// (« J'ai donc annulé », « J'ai bien noté », « I've already cancelled »).
-/// Stripping them keeps the verb table short while catching both forms.
-const AUXILIARY_ADVERBS: &[(&str, &str)] = &[
-    ("j'ai donc ", "j'ai "),
-    ("j'ai bien ", "j'ai "),
-    ("j'ai déjà ", "j'ai "),
-    ("j'ai deja ", "j'ai "),
-    ("j'ai aussi ", "j'ai "),
-    ("j'ai maintenant ", "j'ai "),
-    ("i've just ", "i've "),
-    ("i've already ", "i've "),
-    ("i've now ", "i've "),
-    ("i have just ", "i have "),
-    ("i have already ", "i have "),
-    ("i have now ", "i have "),
-];
-
-/// How an answer says it does, did or will do something, French then
-/// English, lowercase with a straight apostrophe. Taken from the S1 bench
-/// and beta 6 transcripts (JAR-425).
-const ACTION_CLAIMS: &[&str] = &[
-    // Present and future, French.
-    "je vais ",
-    "je m'arrête",
-    "je m'arrete",
-    "je me tais",
-    "je coupe",
-    "je retiens",
-    "je note",
-    "je le note",
-    "je mets ",
-    "je remplace",
-    "je déplace",
-    "je supprime",
-    "je crée",
-    "je regarde",
-    "je cherche",
-    // Past, French (JAR-425).
-    "j'ai noté",
-    "j'ai retenu",
-    "j'ai activé",
-    "j'ai désactivé",
-    "j'ai coupé",
-    "j'ai annulé",
-    "j'ai supprimé",
-    "j'ai créé",
-    "j'ai déplacé",
-    "j'ai modifié",
-    "j'ai mis en pause",
-    "j'ai mis à jour",
-    "j'ai remplacé",
-    "j'ai retiré",
-    "j'ai ajouté",
-    "j'ai effacé",
-    "j'ai enregistré",
-    "j'ai sauvegardé",
-    "j'ai mémorisé",
-    "j'ai programmé",
-    "j'ai planifié",
-    "j'ai envoyé",
-    "j'ai écrit",
-    "j'ai ouvert",
-    "j'ai fermé",
-    "j'ai lancé",
-    "j'ai changé",
-    "j'ai réglé",
-    // Present and future, English.
-    "i will ",
-    "i'll ",
-    // Past, English (JAR-425).
-    "i've done",
-    "i've cancelled",
-    "i've canceled",
-    "i've deleted",
-    "i've removed",
-    "i've created",
-    "i've moved",
-    "i've modified",
-    "i've updated",
-    "i've changed",
-    "i've saved",
-    "i've noted",
-    "i've remembered",
-    "i've scheduled",
-    "i've set ",
-    "i've added",
-    "i've opened",
-    "i've closed",
-    "i've sent",
-    "i've stopped",
-    "i've paused",
-    "i've enabled",
-    "i've disabled",
-    "i have done",
-    "i have cancelled",
-    "i have canceled",
-    "i have deleted",
-    "i have removed",
-    "i have created",
-    "i have moved",
-    "i have modified",
-    "i have updated",
-    "i have changed",
-    "i have saved",
-    "i have noted",
-    "i have remembered",
-    "i have scheduled",
-    "i have set ",
-    "i have added",
-    "i have opened",
-    "i have closed",
-    "i have sent",
-    "i have stopped",
-    "i have paused",
-    "i have enabled",
-    "i have disabled",
-    "i cancelled",
-    "i canceled",
-    "i deleted",
-    "i removed",
-    "i created",
-    "i moved",
-    "i modified",
-    "i updated",
-    "i changed",
-    "i saved",
-    "i noted",
-    "i remembered",
-    "i scheduled",
-    "i set ",
-    "i added",
-    "i opened",
-    "i closed",
-    "i sent",
-    "i stopped",
-    "i paused",
-    "i enabled",
-    "i disabled",
-];
-
-/// Claims that count only as a whole sentence: « C'est fait. » is one, « Ce
-/// bouton, c'est fait pour changer de thème » is not (JAR-456).
-const WHOLE_SENTENCE_CLAIMS: &[&str] = &[
-    "c'est noté",
-    "c'est fait",
-    "c'est annulé",
-    "c'est supprimé",
-    "c'est créé",
-    "c'est déplacé",
-    "c'est modifié",
-    "c'est enregistré",
-    "c'est réglé",
-    "c'est retenu",
-    "noted",
-    "it's done",
-    "that's done",
-    "all done",
-    "i did it",
-];
-
-/// « Je l'ai », « je les ai »: a claim only when the next word is the past
-/// participle of an action (« Je l'ai annulé »), never « Je l'ai trouvé
-/// drôle » (JAR-456).
-const PRONOUN_PAST: &[&str] = &["je l'ai ", "je les ai "];
-
-/// Adverbs between « je l'ai » and its participle.
-const PRONOUN_ADVERBS: &[&str] = &["donc ", "bien ", "déjà ", "deja ", "aussi ", "maintenant "];
-
-/// The participles, by their stem, that make « je l'ai » a claim; a stem
-/// matches its feminine and plural forms (« annulée », « supprimés »).
-const ACTION_PARTICIPLES: &[&str] = &[
-    "annulé",
-    "supprimé",
-    "créé",
-    "déplacé",
-    "modifié",
-    "noté",
-    "retenu",
-    "mis ",
-    "mise",
-    "enregistré",
-    "effacé",
-    "ajouté",
-    "retiré",
-    "programmé",
-    "planifié",
-    "envoyé",
-    "écrit",
-    "ouvert",
-    "fermé",
-    "lancé",
-    "changé",
-    "réglé",
-    "activé",
-    "désactivé",
-    "coupé",
-    "remplacé",
-    "sauvegardé",
-    "mémorisé",
-    "renommé",
-    "arrêté",
-    "reporté",
-];
-
-/// What « je vais » or « I will » may introduce without acting: the answer
-/// itself (« Je vais te raconter une blague »).
-const SPEECH_AFTER_FUTURE: &[&str] = &[
-    "te raconter",
-    "t'expliquer",
-    "te dire",
-    "te répondre",
-    "te donner",
-    "te résumer",
-    "tell you",
-    "explain",
-    "answer",
-    "give you",
-    "summarize",
-    "summarise",
-];
-
-/// Words right before a claim that make it a condition or a reported
-/// clause, not a claim (« Si je supprime… », « tu veux que je note »).
-const SUBORDINATORS: &[&str] = &["si", "que", "qu'", "if", "whether"];
-
-/// How an answer says it cannot, when a tool might do it.
-const REFUSAL_CLAIMS: &[&str] = &["je ne peux pas", "je n'ai pas accès", "i can't", "i cannot"];
 
 fn normalize(text: &str) -> String {
     let mut text = text
@@ -329,7 +108,8 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
 /// Whether `sentence`, normalized, claims an action.
 fn action_in(sentence: &str) -> bool {
     let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
-    WHOLE_SENTENCE_CLAIMS.contains(&bare)
+    whole_sentence(bare)
+        || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
             .any(|pattern| found(sentence, pattern, Future::NotSpeech))
@@ -348,6 +128,31 @@ fn action_in(sentence: &str) -> bool {
                         .any(|stem| after.starts_with(stem))
             })
         })
+}
+
+/// Whether `bare`, a sentence without its end, is a whole-sentence claim,
+/// alone or after a lead word (« Voilà, c'est fait »).
+fn whole_sentence(bare: &str) -> bool {
+    let after_lead = SENTENCE_LEADS.iter().find_map(|lead| {
+        bare.strip_prefix(lead)
+            .and_then(|rest| rest.strip_prefix(',').or(Some(rest)))
+            .filter(|rest| rest.starts_with(' '))
+            .map(str::trim_start)
+    });
+    [Some(bare), after_lead]
+        .into_iter()
+        .flatten()
+        .any(|claim| WHOLE_SENTENCE_CLAIMS.contains(&claim))
+}
+
+/// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).
+fn put_claim(sentence: &str) -> bool {
+    sentence.match_indices(PUT_PAST).any(|(at, _)| {
+        let after = &sentence[at + PUT_PAST.len()..];
+        starts_a_word(sentence, at)
+            && !subordinate(&sentence[..at])
+            && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+    })
 }
 
 /// Whether « je vais » may introduce speech rather than an action.
@@ -411,6 +216,8 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     if ACTION_CLAIMS.iter().any(starts_or_begins)
         || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
         || PRONOUN_PAST.iter().any(starts_or_begins)
+        || starts_or_begins(&PUT_PAST)
+        || SENTENCE_LEADS.iter().any(starts_or_begins)
         || AUXILIARY_ADVERBS
             .iter()
             .any(|(with_adverb, _)| with_adverb.starts_with(&text))
