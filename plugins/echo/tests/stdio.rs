@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use jarvis_plugins::StdioLauncher;
+use jarvis_plugins::{PLUGIN_EXIT_GRACE, StdioLauncher};
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     EngineError, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage, ToolCall,
@@ -34,14 +34,18 @@ fn server(command: &str) -> McpServerSpec {
 }
 
 async fn start() -> (Box<dyn McpSession>, Notices) {
+    start_with(Vec::new()).await
+}
+
+async fn start_with(env: Vec<(String, String)>) -> (Box<dyn McpSession>, Notices) {
     let (sender, notices) = mpsc::channel(8);
+    let spec = McpServerSpec {
+        env,
+        ..server(env!("CARGO_BIN_EXE_jarvis-echo"))
+    };
     let session = timeout(
         WAIT,
-        StdioLauncher.start(
-            &PluginId::new("jarvis.echo"),
-            &server(env!("CARGO_BIN_EXE_jarvis-echo")),
-            sender,
-        ),
+        StdioLauncher.start(&PluginId::new("jarvis.echo"), &spec, sender),
     )
     .await
     .expect("the start took too long")
@@ -229,4 +233,25 @@ async fn a_missing_program_is_an_error() {
         matches!(&err, EngineError::Mcp { plugin_id, name, reason } if plugin_id.as_str() == "jarvis.echo" && name == "echo" && reason.starts_with("cannot start")),
         "{err}"
     );
+}
+
+#[tokio::test]
+async fn a_stopped_server_finishes_on_its_own_before_it_would_be_killed() {
+    // It lingers after its input closes, as a plugin that saves its state,
+    // well within the grace a stop gives it.
+    let linger = PLUGIN_EXIT_GRACE / 4;
+    let (session, _notices) = start_with(vec![(
+        jarvis_echo::LINGER_ENV.to_owned(),
+        linger.as_millis().to_string(),
+    )])
+    .await;
+    timeout(WAIT, session.stop())
+        .await
+        .expect("stop took too long");
+    let exit = timeout(WAIT, session.stopped())
+        .await
+        .expect("no exit seen");
+    // Its own exit code, 0, never a kill (a signal on Unix, a job's code on
+    // Windows).
+    assert!(exit.status.ends_with(": 0"), "{}", exit.status);
 }

@@ -11,6 +11,13 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{convert, describe};
 
+/// How long a plugin has to exit on its own once its connection closed,
+/// before it is killed: the MCP specification asks a client to close the
+/// server's input, wait for it to exit, and only then end it, and the
+/// official Python SDK waits 2 s (`PROCESS_TERMINATION_TIMEOUT`). A plugin
+/// that exits at once waits nothing: it is a ceiling (`docs/rules/numbers.md`).
+pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// A plugin's MCP server, or a connection's, reached through `rmcp`.
 pub(crate) struct RmcpSession {
     plugin_id: PluginId,
@@ -90,8 +97,9 @@ async fn watch_server<H: ClientHandler>(
     exit.send_replace(Some(ended));
 }
 
-/// Waits until a plugin's process exits or its connection closes, and kills
-/// it in the second case.
+/// Waits until a plugin's process exits or its connection closes. In the
+/// second case the plugin gets [`PLUGIN_EXIT_GRACE`] to finish on its own
+/// (save what it holds, write its last line), and is killed only after.
 async fn watch_process<H: ClientHandler>(
     plugin_id: &PluginId,
     server: &str,
@@ -105,10 +113,17 @@ async fn watch_process<H: ClientHandler>(
             if !stop.is_cancelled() {
                 tracing::warn!(plugin_id = %plugin_id, server = %server, reason = ?quit, "plugin server closed the connection");
             }
-            if let Err(err) = child.kill().await {
-                tracing::warn!(plugin_id = %plugin_id, server = %server, error = %err, "could not kill the plugin server");
-            }
-            (child.wait().await, true)
+            // `Child::wait` is cancel safe: the timeout may drop it.
+            let ended = match tokio::time::timeout(PLUGIN_EXIT_GRACE, child.wait()).await {
+                Ok(ended) => ended,
+                Err(_still_running) => {
+                    if let Err(err) = child.kill().await {
+                        tracing::warn!(plugin_id = %plugin_id, server = %server, error = %err, "could not kill the plugin server");
+                    }
+                    child.wait().await
+                }
+            };
+            (ended, true)
         }
     };
     let status = if closed_first {

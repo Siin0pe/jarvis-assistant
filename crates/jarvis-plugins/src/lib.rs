@@ -56,6 +56,7 @@ pub use connection::{
     AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, SystemBrowser,
 };
 use notices::Notices;
+pub use session::PLUGIN_EXIT_GRACE;
 use session::RmcpSession;
 
 /// Starts each MCP server as a child process and speaks MCP over its
