@@ -10,6 +10,7 @@ Jarvis is a local, voice-driven desktop assistant, multi-OS by design: Windows (
 1. Read the Linear ticket (team JAR) and the project specification sections it cites (§x, EF-xx, ENF-xx). The spec is not in this repository: ask for it if a requirement is unclear, never guess a number.
 2. Read [docs/decisions/](docs/decisions/) (the ADRs) and the part of [docs/architecture.md](docs/architecture.md) you touch (an index: one file per part). ADRs are binding.
 3. Open leads in [docs/research/](docs/research/) are **not** decisions: prototype before relying on them.
+4. **Read [docs/rules/agent-work.md](docs/rules/agent-work.md)**, mandatory for every agent: the ticket and the open pull requests checked first, a change of approach explained first, every proposal with its costs, no personal data outside, and your own diff reviewed before you show it ([review-before-showing](.claude/skills/review-before-showing/SKILL.md), with the [Rust Book checklist](.claude/skills/rust-book-review/SKILL.md)).
 
 ## Checks are never bypassed
 
@@ -74,6 +75,7 @@ Every rule is written once, in the file of its zone or theme. Open the file for 
 | You touch… | Read |
 |---|---|
 | Any code | [Code rules and module layout](docs/rules/code.md) |
+| Any task: a ticket, a pull request, a proposal, a review of your own diff | [How an agent works](docs/rules/agent-work.md) |
 | A lock, a queue, a task, a timeout, a cancellation | [Concurrency and cancellation](docs/rules/concurrency.md) |
 | A test, a fake, a measure | [Tests](docs/rules/tests.md) |
 | Input from the model, the webview, a file or a plugin; a permission; a path | [Security and untrusted input](docs/rules/security.md) |
