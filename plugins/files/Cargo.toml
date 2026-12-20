@@ -13,6 +13,7 @@ name = "jarvis-files"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
 dirs.workspace = true
 renamore = "0.3"
 rmcp = { workspace = true, features = ["server", "transport-io"] }

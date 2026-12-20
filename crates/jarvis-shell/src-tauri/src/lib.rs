@@ -103,6 +103,8 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
         )
         // The system's file picker: the HUD asks it for the GGUF
         // file the user brings, then sends that path to the core.
+        // The native picker grants paths for metadata and saving pasted images.
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)

@@ -136,7 +136,11 @@
   // A fresh store reads the recorded settings in its first snapshot:
   // before it comes, nothing is shown from a setting we do not know.
   const lang = $derived(hud?.settings?.language ?? "fr");
-  const plugins = $derived(listed ?? []);
+  const plugins = $derived<PluginInfo[]>(listed ?? []);
+  function available(id: string): boolean {
+    const listedState = plugins.find((p) => p.manifest.plugin.id === id)?.state;
+    return (states[id] ?? listedState)?.status === "running";
+  }
   const states = $derived(hud?.plugins ?? {});
   const entries = $derived(functionEntries(plugins, states));
   const side = $derived(hud?.settings?.functionBar ?? "left");
@@ -296,7 +300,9 @@
     {/if}
     {#if store !== null}
       <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
+      <Composer {turn} speaking={hud?.speaking.value ?? false} listening={hud?.listen?.value === "active"}
+        {available}
+        send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
     {:else}
       <span></span>
     {/if}
