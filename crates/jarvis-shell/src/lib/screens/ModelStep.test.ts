@@ -149,7 +149,7 @@ describe("the model step", () => {
     const recommended = find(root, "[data-model-recommended]");
     expect(recommended.querySelector<HTMLInputElement>("input")?.value).toBe("16gb");
     expect(recommended.textContent).toContain(texts.journey.modelStep.proposed);
-    expect(recommended.textContent).toContain(texts.journey.modelStep.titles.balanced);
+    expect(recommended.textContent).toContain("Qwen3.8-27B");
     expect(recommended.textContent).toContain(texts.journey.modelStep.strengths.balanced);
     expect(recommended.textContent).toContain("Dès 16 Go VRAM");
     expect(recommended.textContent).toContain("Téléchargement 14,1 Go");

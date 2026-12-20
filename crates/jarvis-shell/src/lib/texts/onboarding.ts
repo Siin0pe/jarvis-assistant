@@ -9,6 +9,17 @@ import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { UNREACHABLE } from "./shared";
 
+/** Optional variant label when two catalogue tiers share the same model name. */
+const MODEL_VARIANTS = {
+  toolUse: null,
+  balanced: null,
+  precision: "Haute précision",
+  largeDense: null,
+  mostCapable: null,
+  fastLarge: "16 Go",
+  denseCapable: null,
+} satisfies Record<ModelStrength, string | null>;
+
 export const onboardingTexts = {
   /** The rail's accessible name. */
   rail: "Étapes de l'accueil",
@@ -108,16 +119,11 @@ export const onboardingTexts = {
       has === null
         ? `Demande une carte de ${gib} Go.`
         : `Demande une carte de ${gib} Go, la tienne en a ${has}.`,
-    /** Each model's displayed name (real model name, with variant when shared). */
-    titles: {
-      toolUse: "Qwen3.5-4B",
-      balanced: "Qwen3.5-9B",
-      precision: "Qwen3.5-9B · Haute précision",
-      largeDense: "Qwen3.8-27B",
-      mostCapable: "Qwen4-35B-A3B",
-      fastLarge: "Qwen4-35B-A3B · 16 Go",
-      denseCapable: "Muse-Glimmer-1.5-30B",
-    } satisfies Record<ModelStrength, string>,
+    /** Each model's displayed title: its name from the catalogue, plus its variant when shared. */
+    title: (name: string, strength: ModelStrength) => {
+      const variant = MODEL_VARIANTS[strength];
+      return variant === null ? name : `${name} · ${variant}`;
+    },
     /** What each model brings, in one line. */
     strengths: {
       toolUse: "Rapide, même sur une petite carte.",

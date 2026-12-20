@@ -83,7 +83,7 @@ describe("the model step's list", () => {
   it("writes a model's size in the HUD's units", () => {
     expect(catalogueRow(MODELS[1] as CatalogueModel, "16gb")).toEqual({
       profile: "8gb",
-      title: texts.journey.modelStep.titles.balanced,
+      title: "Qwen3.5-9B",
       name: "Qwen3.5-9B",
       memory: "Dès 8 Go VRAM",
       download: "1 Go",

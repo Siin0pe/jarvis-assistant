@@ -81,7 +81,7 @@ export function catalogueRow(
 ): ModelRow {
   return {
     profile: model.profile,
-    title: texts.journey.modelStep.titles[model.strength],
+    title: texts.journey.modelStep.title(model.name, model.strength),
     name: model.name,
     memory: texts.journey.modelStep.memory(model.cardGib),
     download: volumeText(model.downloadBytes),
