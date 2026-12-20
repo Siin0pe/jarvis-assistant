@@ -213,6 +213,17 @@ const DIGIT_TIME_UNITS: &[&str] = &[
     "h", "hr", "hrs", "min", "mins", "mn", "sec", "secs", "s", "am", "pm",
 ];
 
+/// Words that announce a clock hour, in French and English: « à 9 », « vers
+/// huit », "at nine", "half past nine".
+const HOUR_LEADS: &[&str] = &["à", "vers", "at", "around", "past"];
+
+/// Numbers said as words that may follow one of [`HOUR_LEADS`].
+const HOUR_WORDS: &[&str] = &[
+    "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
+    "douze", "one", "two", "three", "four", "five", "seven", "eight", "nine", "ten", "eleven",
+    "twelve", "half", "quarter",
+];
+
 /// Whether `words` contains at least one day, weekday, month or multi-day word.
 fn names_a_day(words: &[&str]) -> bool {
     words.iter().any(|word| DAY_WORDS.contains(word))
@@ -234,9 +245,11 @@ fn has_time_mark(text: &str, words: &[&str]) -> bool {
     if words.iter().any(|word| is_attached_digit_time(word)) {
         return true;
     }
-    words
-        .windows(2)
-        .any(|pair| is_digits(pair[0]) && DIGIT_TIME_UNITS.contains(&pair[1]))
+    words.windows(2).any(|pair| {
+        (is_digits(pair[0]) && DIGIT_TIME_UNITS.contains(&pair[1]))
+            || (HOUR_LEADS.contains(&pair[0])
+                && (is_digits(pair[1]) || HOUR_WORDS.contains(&pair[1])))
+    })
 }
 
 /// Whether `text` holds a `HH:MM` clock mark (`9:00`, `14:30`).

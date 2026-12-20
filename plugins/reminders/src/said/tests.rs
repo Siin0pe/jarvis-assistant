@@ -171,6 +171,14 @@ fn accepted_time_phrases_pass_in_french_and_english() {
         "Monday at 8 o'clock",
         "at noon",
         "at midnight",
+        // A bare hour after a preposition.
+        "demain à 9",
+        "lundi vers huit",
+        "demain à neuf",
+        "tomorrow at 9",
+        "tomorrow at nine",
+        "monday around 8",
+        "friday at half past nine",
         // When in doubt (no day word), accept.
         "à huit",
         "vers 20",

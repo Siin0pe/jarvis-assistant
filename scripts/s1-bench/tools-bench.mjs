@@ -106,6 +106,12 @@ const TIME_WORDS = new Set([
   "hour", "hours", "second", "seconds", "noon", "midnight", "am", "pm",
 ]);
 const DIGIT_TIME_UNITS = new Set(["h", "hr", "hrs", "min", "mins", "mn", "sec", "secs", "s", "am", "pm"]);
+const HOUR_LEADS = new Set(["à", "vers", "at", "around", "past"]);
+const HOUR_WORDS = new Set([
+  "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
+  "douze", "one", "two", "three", "four", "five", "seven", "eight", "nine", "ten", "eleven",
+  "twelve", "half", "quarter",
+]);
 function isMissingTimeSaid(raw) {
   const trimmed = raw.trim();
   if (trimmed === "") return true;
@@ -118,6 +124,7 @@ function isMissingTimeSaid(raw) {
   if (words.some((w, i) => w === "o" && words[i + 1] === "clock")) return false;
   if (words.some((w) => /^\d+(?:h\d*|hr|hrs|min|mins|mn|sec|secs|s|am|pm)$/.test(w))) return false;
   if (words.some((w, i) => /^\d+$/.test(w) && DIGIT_TIME_UNITS.has(words[i + 1]))) return false;
+  if (words.some((w, i) => HOUR_LEADS.has(w) && (/^\d+$/.test(words[i + 1]) || HOUR_WORDS.has(words[i + 1])))) return false;
   return true;
 }
 function reminderRefused(args) {
