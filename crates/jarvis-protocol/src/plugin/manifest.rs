@@ -350,6 +350,10 @@ pub enum ManifestError {
     /// needs confirmation.
     #[error("tool {0} only reads and cannot need confirmation")]
     ReadOnlyConfirm(String),
+    /// A tool that names the argument to confirm by (`confirmWhen`) but no
+    /// reason to confirm (`confirm`).
+    #[error("tool {0} says confirmWhen without confirm")]
+    ConfirmWhenWithoutConfirm(String),
     /// A tool that changes nothing (`access = "changesNothing"`) and needs
     /// confirmation: it would be shown as a mere read.
     #[error("tool {0} changes nothing and cannot need confirmation")]

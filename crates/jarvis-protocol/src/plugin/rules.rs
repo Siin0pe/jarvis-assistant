@@ -11,11 +11,10 @@ use super::manifest::{ManifestError, ToolPolicy};
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
-/// A tool as the gate judges it.
+/// A tool as the gate judges it. Its name is the key the gate keeps it
+/// under, written there alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolRules {
-    /// Tool name, as listed by the MCP server.
-    pub name: String,
     /// What the tool does to the data, with what only that kind of tool has.
     pub effect: ToolEffect,
     /// The plan's sentence, in each language (`ToolPolicy::summary`).
@@ -107,12 +106,13 @@ impl ToolRules {
     /// What disagrees: a reason to confirm on a tool that changes nothing
     /// ([`ManifestError::ReadOnlyConfirm`],
     /// [`ManifestError::ChangesNothingBeside`]), an argument to confirm by
-    /// without a reason ([`ManifestError::BadPointer`]), a wait sentence on
+    /// without a reason ([`ManifestError::ConfirmWhenWithoutConfirm`]), a
+    /// wait sentence on
     /// a tool announced already ([`ManifestError::SlowAnnounced`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
         let name = || policy.name.clone();
-        if let (None, Some(when)) = (policy.confirm, &policy.confirm_when) {
-            return Err(ManifestError::BadPointer(when.clone()));
+        if policy.confirm.is_none() && policy.confirm_when.is_some() {
+            return Err(ManifestError::ConfirmWhenWithoutConfirm(name()));
         }
         let (confirm, slow) = (policy.confirm.is_some(), policy.slow.is_some());
         match policy.access {
@@ -143,8 +143,9 @@ impl TryFrom<ToolPolicy> for ToolRules {
     /// As [`ToolRules::check`].
     fn try_from(policy: ToolPolicy) -> Result<Self, Self::Error> {
         Self::check(&policy)?;
+        // The name is the gate's key, kept there alone.
         let ToolPolicy {
-            name,
+            name: _,
             confirm,
             confirm_when,
             access,
@@ -168,7 +169,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             },
         };
         Ok(Self {
-            name,
             effect,
             summary,
             label,

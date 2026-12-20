@@ -65,9 +65,9 @@ impl State {
     /// labels.
     pub(super) fn named(&self, name: &str, lang: Lang) -> String {
         self.policies
-            .values()
-            .find(|policy| policy.name == name)
-            .and_then(|policy| policy.label.as_ref())
+            .iter()
+            .find(|((_, tool), _)| tool == name)
+            .and_then(|(_, rules)| rules.label.as_ref())
             .map_or_else(
                 || name.to_owned(),
                 |label| match lang {

@@ -140,21 +140,20 @@ impl PlanGate for PermissionGate {
             // Replaces the plugin's tools: one taken off its manifest keeps
             // no policy (ADR-0053).
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
-            for tool in tools {
+            for mut tool in tools {
                 // A tool its manifest's check would refuse is left out, so it
                 // never runs (ADR-0053): the gate never judges a combination
-                // it cannot read (ADR-0116).
-                // A manifest is checked before it gets here (`validate`), so
-                // this only guards a tool built elsewhere.
-                match ToolRules::try_from(tool) {
-                    Ok(rules) => {
-                        // The key holds its own copy of the name.
-                        let key = (plugin_id.clone(), rules.name.clone());
-                        state.policies.insert(key, rules);
-                    }
-                    Err(err) => {
-                        tracing::error!(plugin = %plugin_id, error = %err, "a tool left out: its policy disagrees");
-                    }
+                // it cannot read (ADR-0116). A manifest is checked before it
+                // gets here (`validate`), so this only guards a tool built
+                // elsewhere.
+                if let Err(err) = ToolRules::check(&tool) {
+                    tracing::error!(plugin = %plugin_id, error = %err, "a tool left out: its policy disagrees");
+                    continue;
+                }
+                // The name moves into the key, the rest into the rules.
+                let name = std::mem::take(&mut tool.name);
+                if let Ok(rules) = ToolRules::try_from(tool) {
+                    state.policies.insert((plugin_id.clone(), name), rules);
                 }
             }
             Ok::<_, Infallible>(())

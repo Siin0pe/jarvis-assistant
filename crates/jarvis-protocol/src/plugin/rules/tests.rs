@@ -67,7 +67,7 @@ fn an_argument_to_confirm_by_needs_a_reason() {
     };
     assert!(matches!(
         ToolRules::try_from(when_alone),
-        Err(ManifestError::BadPointer(_))
+        Err(ManifestError::ConfirmWhenWithoutConfirm(_))
     ));
 }
 

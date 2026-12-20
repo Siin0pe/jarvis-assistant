@@ -8,7 +8,6 @@ use crate::core_label::core_label;
 fn reads(tool: CoreToolName) -> ToolRules {
     ToolRules {
         ids: Vec::new(),
-        name: tool.as_str().to_owned(),
         effect: ToolEffect::Reads { slow: None },
         summary: None,
         paths: Vec::new(),
