@@ -18,11 +18,6 @@
 //! whereas an action claim (« Je l'ai annulé », « C'est fait », « Je vais me
 //! souvenir ») is replaced by an honest notice so Jarvis never tells the
 //! user an action was carried out when no tool ran (JAR-425).
-//!
-//! An answer that asks the user something is never asked again: it waits for
-//! the reply, and a silent second try could act on what the question asks for
-//! (« Je vais te le rappeler. À quelle heure ? » would create the reminder at
-//! an invented time).
 
 use jarvis_protocol::Thinking;
 
@@ -30,8 +25,8 @@ mod phrases;
 
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
-    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, REQUESTS, SENTENCE_LEADS,
-    SUBORDINATORS, WHOLE_SENTENCE_CLAIMS,
+    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, SUBORDINATORS,
+    WHOLE_SENTENCE_CLAIMS,
 };
 
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
@@ -64,9 +59,9 @@ pub(super) enum Watch {
 }
 
 /// The thinking to ask an answer again with, when it claimed an action or a
-/// refusal, asked nothing, called no tool, and nothing ran or was asked again
-/// this turn; `None` otherwise. After a tool ran, « c'est noté » reports it,
-/// and a second try could run it twice; with thinking on, the model already
+/// refusal, called no tool, and nothing ran or was asked again this turn;
+/// `None` otherwise. After a tool ran, « c'est noté » reports it, and a
+/// second try could run it twice; with thinking on, the model already
 /// thought.
 pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
     (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
@@ -85,25 +80,21 @@ fn normalize(text: &str) -> String {
     text
 }
 
-/// Whether `text`, normalized, puts a question to the user or asks them
-/// for something.
-fn asks_the_user(text: &str) -> bool {
-    text.contains('?') || REQUESTS.iter().any(|request| text.contains(request))
-}
-
-/// What `text` claims, if anything, judged sentence by sentence: an answer
-/// that asks the user something claims nothing, and an action claim wins
-/// over a refusal.
+/// What `text` claims, if anything, judged sentence by sentence: a question
+/// claims nothing, and an action claim wins over a refusal.
 pub(super) fn claim(text: &str) -> Option<Claim> {
     let text = normalize(text);
-    if asks_the_user(&text) {
-        return None;
-    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
     sentences.extend(splitter.flush());
     let mut refusal = false;
     for sentence in sentences.iter().map(|sentence| sentence.trim()) {
+        if sentence
+            .trim_end_matches(['»', '"', ')', ' '])
+            .ends_with('?')
+        {
+            continue;
+        }
         if action_in(sentence) {
             return Some(Claim::Action);
         }

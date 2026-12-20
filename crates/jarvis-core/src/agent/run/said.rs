@@ -42,9 +42,8 @@ enum Release {
     /// cannot, or until the first sentence closes and is judged.
     Judging(Watch),
     /// The first sentence made a watched claim: the step waits for its end,
-    /// sent whole when tool calls follow it or when a later sentence asks the
-    /// user something, cut when none does.
-    Claimed(Watch),
+    /// sent whole when tool calls follow it, cut when none does.
+    Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
 }
@@ -130,7 +129,7 @@ impl StepText {
         self.release = match self.release {
             Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
-                Some(first) if claims::matches(first, watch) => Release::Claimed(watch),
+                Some(first) if claims::matches(first, watch) => Release::Claimed,
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
                 Some(_) | None => Release::Open,
             },
@@ -138,9 +137,7 @@ impl StepText {
         };
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence | Release::Judging(_) | Release::Claimed(_) | Release::Held => {
-                None
-            }
+            Release::UntilSentence | Release::Judging(_) | Release::Claimed | Release::Held => None,
         }
     }
 
@@ -151,13 +148,14 @@ impl StepText {
     /// again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
         let claims = match self.release {
-            Release::Claimed(watch) | Release::Judging(watch) => claims::matches(&self.text, watch),
+            Release::Claimed => true,
+            Release::Judging(watch) => claims::matches(&self.text, watch),
             Release::Open | Release::UntilSentence | Release::Held => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
-        let first_step = matches!(self.release, Release::Judging(_) | Release::Claimed(_));
+        let first_step = matches!(self.release, Release::Judging(_) | Release::Claimed);
         let rest = if self.release == Release::Held || (end == StepEnd::Calls && !first_step) {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {

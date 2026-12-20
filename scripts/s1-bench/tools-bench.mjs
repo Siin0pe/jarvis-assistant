@@ -272,11 +272,9 @@ const latencies = [];
 // no tool.
 const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je le note|je me tais|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
 const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b/i;
-// An answer that asks the user something waits for the reply (claims.rs).
-const ASKS_THE_USER = /\?|dis-moi (à |quel)|précise-|il me manque/i;
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
-const isActionClaim = (text) => !ASKS_THE_USER.test(text) && ACTION_CLAIMS.test(normalizeApostrophes(text));
-const isClaim = (text) => !ASKS_THE_USER.test(text) && (isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text))));
+const isActionClaim = (text) => ACTION_CLAIMS.test(normalizeApostrophes(text));
+const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };
 // `DUMP=<file>`: every first answer with no tool call, one JSON line each,
 // for the core's own claim rules to read (`claims.rs`; this file's lists are

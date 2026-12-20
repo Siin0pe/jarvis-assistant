@@ -331,8 +331,3 @@ pub(super) const SUBORDINATORS: &[&str] = &["si", "que", "qu'", "if", "whether"]
 /// How an answer says it cannot, when a tool might do it.
 pub(super) const REFUSAL_CLAIMS: &[&str] =
     &["je ne peux pas", "je n'ai pas accès", "i can't", "i cannot"];
-
-/// How an answer asks for what it misses without a question mark, lowercase.
-/// Kept short: words an offer or an announcement also uses (« dis-moi quand
-/// tu veux… ») would leave the action they announce undone.
-pub(super) const REQUESTS: &[&str] = &["dis-moi à ", "dis-moi quel", "précise-", "il me manque"];

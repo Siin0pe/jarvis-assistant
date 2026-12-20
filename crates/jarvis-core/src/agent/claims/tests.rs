@@ -153,25 +153,6 @@ fn a_new_claim_start_waits_to_be_judged() {
 }
 
 #[test]
-fn a_claim_that_asks_the_user_is_not_asked_again() {
-    for text in [
-        "Je vais te le rappeler. À quelle heure ?",
-        "Je vais te le rappeler, dis-moi à quelle heure.",
-        "Je ne peux pas créer le rappel sans l'heure. Précise-la.",
-        "Je note. Il me manque l'heure.",
-        "Je le note, dis-moi quel jour.",
-    ] {
-        assert_eq!(second_try(text, Thinking::Off, false), None, "{text}");
-    }
-}
-
-#[test]
-fn an_offer_after_a_claim_is_still_asked_again() {
-    let text = "Je m'arrête d'écouter. Dis-moi quand tu veux que je reprenne.";
-    assert!(second_try(text, Thinking::Off, false).is_some(), "{text}");
-}
-
-#[test]
 fn how_jarvis_is_claims_no_action() {
     for text in [
         "Je vais bien, merci ! Et toi ?",

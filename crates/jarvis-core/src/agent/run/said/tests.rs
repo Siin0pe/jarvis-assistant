@@ -182,17 +182,3 @@ fn a_second_try_cuts_an_action_claim_and_streams_a_true_refusal() {
         }
     );
 }
-
-#[test]
-fn a_claim_followed_by_a_question_is_kept_whole() {
-    let mut step = judged();
-    assert_eq!(step.feed("Je vais te le rappeler."), None);
-    assert_eq!(step.feed(" À quelle heure ?"), None);
-    assert_eq!(
-        step.finish(StepEnd::Answer),
-        Ended::Kept {
-            text: "Je vais te le rappeler. À quelle heure ?".to_owned(),
-            rest: Some("Je vais te le rappeler. À quelle heure ?".to_owned()),
-        }
-    );
-}
