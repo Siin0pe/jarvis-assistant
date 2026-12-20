@@ -169,6 +169,23 @@ pub(super) struct PreparedTurn {
     pub(super) request: ChatRequest,
 }
 
+/// Builds the turn's offered tool definitions, owner map and deferred
+/// connection index within `budget`.
+fn build_tools(
+    parts: &Parts,
+    registered: Vec<RegisteredTool>,
+    has_skills: bool,
+    ctx_size: u32,
+    budget: PromptBudget,
+) -> (HashMap<String, PluginId>, Deferred, Vec<ToolSpec>) {
+    let (mut owners, specs) = offered_tools(parts, registered, has_skills);
+    // The connections' tools past a tenth of the context wait for
+    // `tools.load`; the owners keep them, so a call to one is read.
+    let (specs, deferred) = Deferred::split(&mut owners, specs, ctx_size);
+    let specs = fit_tools(&mut owners, specs, budget.tools_share());
+    (owners, deferred, specs)
+}
+
 /// Builds the turn's initial request, tools and budget.
 pub(super) async fn prepare(
     parts: &Parts,
@@ -177,14 +194,16 @@ pub(super) async fn prepare(
 ) -> Result<PreparedTurn, Stop> {
     let skills = parts.skills.read().list();
     let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
-    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
     // Each is named in the prompt, for `plugins.enable` to turn it on.
     let off = parts.plugins_tool.off();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
-    // The connections' tools past a tenth of the context wait for
-    // `tools.load`; the owners keep them, so a call to one is read.
-    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
-    let specs = fit_tools(&mut owners, specs, budget.tools_share());
+    let (owners, deferred, specs) = build_tools(
+        parts,
+        registered,
+        !skills.is_empty(),
+        context.profile.ctx_size,
+        budget,
+    );
     let prompt::Conversation {
         messages,
         history_turns,
@@ -226,9 +245,13 @@ pub(super) async fn refresh_tools(
 ) -> Result<RefreshedTools, Stop> {
     let has_skills = !parts.skills.read().list().is_empty();
     let registered = race(cancel, parts.tools.tools()).await?;
-    let (mut owners, specs) = offered_tools(parts, registered, has_skills);
-    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
-    let mut specs = fit_tools(&mut owners, specs, budget.tools_share());
+    let (owners, deferred, mut specs) = build_tools(
+        parts,
+        registered,
+        has_skills,
+        context.profile.ctx_size,
+        budget,
+    );
     deferred.restore_sent(previous, &mut specs, budget.tools_share());
     let with_tools = budget.less_tools(&specs);
     Ok(RefreshedTools {

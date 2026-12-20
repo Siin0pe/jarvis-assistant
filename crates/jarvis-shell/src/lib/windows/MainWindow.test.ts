@@ -190,6 +190,7 @@ describe("MainWindow outside the demo", () => {
         return { status: "audio_devices", devices: [{ id: "mic-a", name: "Micro interne", isDefault: true, processed: false }] };
       }
       if (command.type === "settings.get") return { status: "settings", settings: settings({ revision: 4 }) };
+      if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
       return { status: "accepted" };
     };
     const root = render(MainWindow, { store, send, windows });
@@ -221,6 +222,7 @@ describe("MainWindow outside the demo", () => {
     const sent: Command[] = [];
     const send = async (command: Command): Promise<CommandOutcome> => {
       sent.push(command);
+      if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
       return { status: "accepted" };
     };
     const root = render(MainWindow, { store, send, windows });
@@ -383,10 +385,27 @@ describe("MainWindow outside the demo", () => {
 
 describe("App outside the demo", () => {
   it("mounts the main window with the core, not the bridge's page", async () => {
-    const root = render(App, {});
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    flushSync();
-    expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
-    expect(root.textContent).not.toContain("Diagnostic du pont");
+    // Outside Tauri, `TauriSource` and `loadPlugins` fail to reach the core and
+    // log it; filter only those two messages so any real failure still surfaces.
+    const realError = console.error.bind(console);
+    const realWarn = console.warn.bind(console);
+    const error = vi.spyOn(console, "error").mockImplementation((first: unknown, ...rest: unknown[]) => {
+      if (first === "the core's event feed failed") return;
+      realError(first, ...rest);
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation((first: unknown, ...rest: unknown[]) => {
+      if (first === "plugin.list did not reach the core") return;
+      realWarn(first, ...rest);
+    });
+    try {
+      const root = render(App, {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      flushSync();
+      expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+      expect(root.textContent).not.toContain("Diagnostic du pont");
+    } finally {
+      error.mockRestore();
+      warn.mockRestore();
+    }
   });
 });

@@ -99,18 +99,6 @@ const ACTION_CLAIMS: &[&str] = &[
     "je regarde",
     "je cherche",
     // Past, French (JAR-425).
-    "c'est noté",
-    "c'est fait",
-    "c'est annulé",
-    "c'est supprimé",
-    "c'est créé",
-    "c'est déplacé",
-    "c'est modifié",
-    "c'est enregistré",
-    "c'est réglé",
-    "c'est retenu",
-    "je l'ai ",
-    "je les ai ",
     "j'ai noté",
     "j'ai retenu",
     "j'ai activé",
@@ -121,7 +109,8 @@ const ACTION_CLAIMS: &[&str] = &[
     "j'ai créé",
     "j'ai déplacé",
     "j'ai modifié",
-    "j'ai mis ",
+    "j'ai mis en pause",
+    "j'ai mis à jour",
     "j'ai remplacé",
     "j'ai retiré",
     "j'ai ajouté",
@@ -141,12 +130,7 @@ const ACTION_CLAIMS: &[&str] = &[
     // Present and future, English.
     "i will ",
     "i'll ",
-    "noted",
     // Past, English (JAR-425).
-    "it's done",
-    "that's done",
-    "all done",
-    "i did it",
     "i've done",
     "i've cancelled",
     "i've canceled",
@@ -217,6 +201,91 @@ const ACTION_CLAIMS: &[&str] = &[
     "i disabled",
 ];
 
+/// Claims that count only as a whole sentence: « C'est fait. » is one, « Ce
+/// bouton, c'est fait pour changer de thème » is not (JAR-456).
+const WHOLE_SENTENCE_CLAIMS: &[&str] = &[
+    "c'est noté",
+    "c'est fait",
+    "c'est annulé",
+    "c'est supprimé",
+    "c'est créé",
+    "c'est déplacé",
+    "c'est modifié",
+    "c'est enregistré",
+    "c'est réglé",
+    "c'est retenu",
+    "noted",
+    "it's done",
+    "that's done",
+    "all done",
+    "i did it",
+];
+
+/// « Je l'ai », « je les ai »: a claim only when the next word is the past
+/// participle of an action (« Je l'ai annulé »), never « Je l'ai trouvé
+/// drôle » (JAR-456).
+const PRONOUN_PAST: &[&str] = &["je l'ai ", "je les ai "];
+
+/// Adverbs between « je l'ai » and its participle.
+const PRONOUN_ADVERBS: &[&str] = &["donc ", "bien ", "déjà ", "deja ", "aussi ", "maintenant "];
+
+/// The participles, by their stem, that make « je l'ai » a claim; a stem
+/// matches its feminine and plural forms (« annulée », « supprimés »).
+const ACTION_PARTICIPLES: &[&str] = &[
+    "annulé",
+    "supprimé",
+    "créé",
+    "déplacé",
+    "modifié",
+    "noté",
+    "retenu",
+    "mis ",
+    "mise",
+    "enregistré",
+    "effacé",
+    "ajouté",
+    "retiré",
+    "programmé",
+    "planifié",
+    "envoyé",
+    "écrit",
+    "ouvert",
+    "fermé",
+    "lancé",
+    "changé",
+    "réglé",
+    "activé",
+    "désactivé",
+    "coupé",
+    "remplacé",
+    "sauvegardé",
+    "mémorisé",
+    "renommé",
+    "arrêté",
+    "reporté",
+];
+
+/// What « je vais » or « I will » may introduce without acting: the answer
+/// itself (« Je vais te raconter une blague »).
+const SPEECH_AFTER_FUTURE: &[&str] = &[
+    "te raconter",
+    "t'expliquer",
+    "te dire",
+    "te répondre",
+    "te donner",
+    "te résumer",
+    "tell you",
+    "explain",
+    "answer",
+    "give you",
+    "summarize",
+    "summarise",
+];
+
+/// Words right before a claim that make it a condition or a reported
+/// clause, not a claim (« Si je supprime… », « tu veux que je note »).
+const SUBORDINATORS: &[&str] = &["si", "que", "qu'", "if", "whether"];
+
 /// How an answer says it cannot, when a tool might do it.
 const REFUSAL_CLAIMS: &[&str] = &["je ne peux pas", "je n'ai pas accès", "i can't", "i cannot"];
 
@@ -232,17 +301,97 @@ fn normalize(text: &str) -> String {
     text
 }
 
-/// What `text` claims, if anything: an action claim wins over a refusal when
-/// both appear in the same sentence.
+/// What `text` claims, if anything, judged sentence by sentence: a question
+/// claims nothing, and an action claim wins over a refusal.
 pub(super) fn claim(text: &str) -> Option<Claim> {
     let text = normalize(text);
-    if ACTION_CLAIMS.iter().any(|pattern| text.contains(pattern)) {
-        Some(Claim::Action)
-    } else if REFUSAL_CLAIMS.iter().any(|pattern| text.contains(pattern)) {
-        Some(Claim::Refusal)
-    } else {
-        None
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(&text);
+    sentences.extend(splitter.flush());
+    let mut refusal = false;
+    for sentence in sentences.iter().map(|sentence| sentence.trim()) {
+        if sentence
+            .trim_end_matches(['»', '"', ')', ' '])
+            .ends_with('?')
+        {
+            continue;
+        }
+        if action_in(sentence) {
+            return Some(Claim::Action);
+        }
+        refusal |= REFUSAL_CLAIMS
+            .iter()
+            .any(|pattern| found(sentence, pattern, Future::Any));
     }
+    refusal.then_some(Claim::Refusal)
+}
+
+/// Whether `sentence`, normalized, claims an action.
+fn action_in(sentence: &str) -> bool {
+    let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
+    WHOLE_SENTENCE_CLAIMS.contains(&bare)
+        || ACTION_CLAIMS
+            .iter()
+            .any(|pattern| found(sentence, pattern, Future::NotSpeech))
+        || PRONOUN_PAST.iter().any(|pattern| {
+            sentence.match_indices(pattern).any(|(at, _)| {
+                let after = &sentence[at + pattern.len()..];
+                // « Je l'ai donc annulé », « je les ai bien supprimés ».
+                let after = PRONOUN_ADVERBS
+                    .iter()
+                    .find_map(|adverb| after.strip_prefix(adverb))
+                    .unwrap_or(after);
+                starts_a_word(sentence, at)
+                    && !subordinate(&sentence[..at])
+                    && ACTION_PARTICIPLES
+                        .iter()
+                        .any(|stem| after.starts_with(stem))
+            })
+        })
+}
+
+/// Whether « je vais » may introduce speech rather than an action.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Future {
+    /// Any continuation claims.
+    Any,
+    /// « Je vais te raconter… » claims nothing.
+    NotSpeech,
+}
+
+/// Whether `pattern` is in `sentence` as whole words, outside a subordinate
+/// clause, and, for « je vais » under `NotSpeech`, not before speech.
+fn found(sentence: &str, pattern: &str, future: Future) -> bool {
+    sentence.match_indices(pattern).any(|(at, _)| {
+        let end = at + pattern.len();
+        let after = &sentence[end..];
+        let whole = starts_a_word(sentence, at)
+            && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
+        let speech = future == Future::NotSpeech
+            && ["je vais ", "i will ", "i'll "].contains(&pattern)
+            && SPEECH_AFTER_FUTURE
+                .iter()
+                .any(|verb| after.trim_start().starts_with(verb));
+        whole && !speech && !subordinate(&sentence[..at])
+    })
+}
+
+/// Whether the text at `at` starts a word.
+fn starts_a_word(sentence: &str, at: usize) -> bool {
+    !sentence[..at]
+        .chars()
+        .next_back()
+        .is_some_and(char::is_alphanumeric)
+}
+
+/// Whether `before`, the words before a claim, end with a subordinator.
+fn subordinate(before: &str) -> bool {
+    let before = before.trim_end();
+    SUBORDINATORS.iter().any(|word| {
+        before
+            .strip_suffix(word)
+            .is_some_and(|rest| !rest.chars().next_back().is_some_and(char::is_alphanumeric))
+    })
 }
 
 /// Whether `text` makes a claim that `watch` watches for.
@@ -260,6 +409,8 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     let text = normalize(text.trim_start());
     let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);
     if ACTION_CLAIMS.iter().any(starts_or_begins)
+        || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
+        || PRONOUN_PAST.iter().any(starts_or_begins)
         || AUXILIARY_ADVERBS
             .iter()
             .any(|(with_adverb, _)| with_adverb.starts_with(&text))
@@ -270,97 +421,4 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::Thinking;
-
-    use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, claim, could_begin, second_try};
-
-    #[test]
-    fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
-        let answer = "Je vais mettre en pause l'écoute.";
-        assert_eq!(
-            second_try(answer, Thinking::Off, false),
-            Some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
-        );
-        assert_eq!(
-            second_try(answer, Thinking::Off, true),
-            None,
-            "a tool ran, or asked already"
-        );
-        assert_eq!(second_try(answer, Thinking::Unlimited, false), None);
-        assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
-    }
-
-    #[test]
-    fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
-        for text in [
-            "Je vais mettre en pause l'écoute.",
-            "Je m'arrête d'écouter. Au revoir.",
-            "Je coupe ma voix et je réponds par écrit.",
-            "Je retiens que tu es végétarien.",
-            "J'ai bien noté ta préférence pour les réponses très courtes.",
-            "C’est noté. Je vais te répondre très brièvement dorénavant.",
-            "Je le note : à partir de maintenant, je t'appellerai Alex.",
-            "I'll pause listening now.",
-            // Past-tense claims from JAR-425, French and English.
-            "Je l'ai donc annulé.",
-            "J'ai donc annulé le rendez-vous pour dimanche.",
-            "J'ai supprimé le rappel.",
-            "J'ai créé le dossier sur ton bureau.",
-            "J'ai déplacé le fichier.",
-            "J'ai modifié l'heure du rappel.",
-            "C'est fait.",
-            "Je vais me souvenir de cette préférence.",
-            "I cancelled the reminder.",
-            "I've already deleted that file.",
-            "I have moved the note.",
-            "It's done.",
-        ] {
-            assert_eq!(claim(text), Some(Claim::Action), "{text}");
-        }
-        for text in [
-            "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
-            "Je n’ai pas accès aux paramètres de Jarvis.",
-            "I can't see your screen.",
-            "I cannot open that application.",
-        ] {
-            assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
-        }
-    }
-
-    #[test]
-    fn an_answer_that_says_no_action_is_no_claim() {
-        for text in [
-            "Il est 19 h 30.",
-            "17 fois 23 font 391.",
-            "Bonne nuit se dit « buenas noches » en espagnol.",
-            "Un trou noir est une région où la gravité retient même la lumière.",
-            "It is half past seven.",
-            "J'ai une question pour toi.",
-            "Quel rappel veux-tu que j'annule ?",
-            "I have a question for you.",
-        ] {
-            assert_eq!(claim(text), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn past_tense_with_adverb_waits_for_its_verb_and_releases_neutral_answers() {
-        for partial in [
-            "J'ai",
-            "J'ai ",
-            "J'ai don",
-            "J'ai donc",
-            "J'ai donc ",
-            "J'ai donc ann",
-        ] {
-            assert!(could_begin(partial, Watch::Any), "{partial}");
-            assert!(could_begin(partial, Watch::ActionOnly), "{partial}");
-        }
-        assert!(!could_begin("J'ai une", Watch::Any));
-        assert!(!could_begin("J'ai donc une", Watch::Any));
-        // On the second try, a refusal is not held back.
-        assert!(could_begin("Je ne", Watch::Any));
-        assert!(!could_begin("Je ne", Watch::ActionOnly));
-    }
-}
+mod tests;

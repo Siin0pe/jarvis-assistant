@@ -1,8 +1,10 @@
-// Fails when a Rust file passes 500 lines (docs/rules/code.md, « Module layout »:
-// split it as soon as it gets there), and when an exception of `ALLOWED`
-// no longer applies (the file is shorter, or gone): an exception that no
-// longer applies is removed, as `#[expect]` reports a lint that no longer
-// fires. Files are the ones git tracks, so `target/` is never read.
+// Fails when a Rust source file or a HUD source file (`.ts` / `.svelte`,
+// excluding generated protocol bindings and test files) passes 500 lines
+// (docs/rules/code.md, « Module layout »: split it as soon as it gets there),
+// and when an exception of `ALLOWED` no longer applies (the file is shorter,
+// or gone): an exception that no longer applies is removed, as `#[expect]`
+// reports a lint that no longer fires. Files are the ones git tracks, so
+// `target/` and `node_modules/` are never read.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -20,13 +22,17 @@ export const ALLOWED = [];
 
 /**
  * Folders whose files are not checked: vendored code stays as upstream wrote
- * it, so its diff with upstream stays readable (ADR-0042).
+ * it (ADR-0042), and generated protocol bindings come from ts-rs.
  */
-export const EXCLUDED = ["vendor/"];
+export const EXCLUDED = ["vendor/", "crates/jarvis-shell/src/lib/protocol/"];
 
-/** The paths of `paths` this check reads: those outside `EXCLUDED`. */
+/** The paths of `paths` this check reads: those outside `EXCLUDED` and not HUD tests. */
 export function checked(paths, excluded = EXCLUDED) {
-  return paths.filter((path) => !excluded.some((folder) => path.startsWith(folder)));
+  return paths.filter(
+    (path) =>
+      !excluded.some((folder) => path.startsWith(folder)) &&
+      !/\.test\.(?:ts|svelte)$/.test(path),
+  );
 }
 
 /** The number of lines of `text`, a last line without `\n` included. */
@@ -56,20 +62,33 @@ export function problems(files, allowed = ALLOWED, max = MAX_LINES) {
   return found;
 }
 
-function trackedRustFiles() {
-  return execFileSync("git", ["ls-files", "-z", "--", "*.rs"], { encoding: "utf8" })
+function trackedSourceFiles() {
+  return execFileSync(
+    "git",
+    [
+      "ls-files",
+      "-z",
+      "--",
+      "*.rs",
+      "crates/jarvis-shell/src/*.ts",
+      "crates/jarvis-shell/src/*.svelte",
+      "crates/jarvis-shell/src/**/*.ts",
+      "crates/jarvis-shell/src/**/*.svelte",
+    ],
+    { encoding: "utf8" },
+  )
     .split("\0")
     .filter((path) => path.length > 0);
 }
 
 function main() {
-  const files = checked(trackedRustFiles()).map((path) => ({ path, lines: lineCount(readFileSync(path, "utf8")) }));
+  const files = checked(trackedSourceFiles()).map((path) => ({ path, lines: lineCount(readFileSync(path, "utf8")) }));
   const found = problems(files);
   if (found.length > 0) {
     for (const problem of found) console.error(problem);
     process.exit(1);
   }
-  console.log(`${files.length} Rust files, none past ${MAX_LINES} lines`);
+  console.log(`${files.length} source files (Rust and HUD), none past ${MAX_LINES} lines`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

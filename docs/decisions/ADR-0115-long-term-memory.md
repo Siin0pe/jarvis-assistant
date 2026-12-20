@@ -1,6 +1,6 @@
-# ADR-0049: Long-term memory: requests kept at the close, recalled by words, behind a port
+# ADR-0115: Long-term memory: requests kept at the close, recalled by words, behind a port
 
-- Status: Proposed
+- Status: Proposed *(renumbered from duplicate ADR-0049 on 2026-12-20)*
 - Date: 2026-12-07
 - Ticket: JAR-10 (blocks JAR-153)
 

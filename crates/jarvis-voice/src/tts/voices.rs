@@ -8,10 +8,9 @@
 //! another language's voice.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use jarvis_models::{Manifest, VoiceEngine};
-use jarvis_protocol::Lang;
+use jarvis_protocol::{Lang, VoiceEngine, VoiceModelSpec};
 
 /// One voice of the catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,18 +107,18 @@ pub enum VoiceSetupError {
 }
 
 impl VoiceCatalog {
-    /// The voices of `manifest`, each in its folder under `models_dir`.
+    /// The voices resolved by a [`VoiceModels`](jarvis_protocol::VoiceModels) port.
     #[must_use]
-    pub fn from_manifest(manifest: &Manifest, models_dir: &Path) -> Self {
+    pub fn from_specs(specs: Vec<VoiceModelSpec>) -> Self {
         Self {
-            voices: manifest
-                .voices()
-                .map(|(model, voice)| CatalogVoice {
-                    id: model.id.clone(),
-                    lang: voice.lang,
-                    engine: voice.engine,
-                    speaker: voice.speaker,
-                    dir: model.dir_in(models_dir),
+            voices: specs
+                .into_iter()
+                .map(|spec| CatalogVoice {
+                    id: spec.id,
+                    lang: spec.lang,
+                    engine: spec.engine,
+                    speaker: spec.speaker,
+                    dir: spec.dir,
                 })
                 .collect(),
         }
@@ -205,9 +204,14 @@ mod tests {
 
     #[test]
     fn the_bundled_catalog_speaks_pocket_in_each_language() {
+        use std::path::Path;
+
+        use jarvis_models::ManifestVoiceModels;
+        use jarvis_protocol::VoiceModels as _;
+
         // ADR-0042: Pocket TTS is each language's default voice.
-        let manifest = Manifest::bundled().unwrap();
-        let catalog = VoiceCatalog::from_manifest(&manifest, Path::new("/models"));
+        let specs = ManifestVoiceModels::bundled("/models").voices().unwrap();
+        let catalog = VoiceCatalog::from_specs(specs);
         let chosen = catalog.choose(&BTreeMap::new()).unwrap();
         assert_eq!(
             ids(&chosen),

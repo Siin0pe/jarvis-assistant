@@ -60,7 +60,12 @@ pub(crate) async fn start(answer: Answer) -> Chain {
     let setup = setup();
     let room = Room::new();
     let loudspeaker = Arc::clone(&room);
-    let voice = SystemVoice::new(path_from("JARVIS_TEST_MODELS")).with_devices(
+    let models = path_from("JARVIS_TEST_MODELS");
+    let voice = SystemVoice::new(
+        &models,
+        Arc::new(jarvis_models::ManifestVoiceModels::bundled(&models)),
+    )
+    .with_devices(
         room.microphone(),
         Arc::new(move || Ok(loudspeaker.loudspeaker())),
     );

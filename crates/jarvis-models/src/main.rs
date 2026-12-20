@@ -20,8 +20,20 @@ use std::process::ExitCode;
 use anyhow::{Context as _, bail};
 use jarvis_models::{Installer, Manifest, Model, Outcome};
 use jarvis_protocol::ModelPart;
-use jarvis_storage::DataDir;
 use lexopt::prelude::*;
+
+/// Same data-folder lookup as `jarvis-storage::DataDir::resolve` (`JARVIS_DATA_DIR`,
+/// else `Jarvis` in the local application data folder), avoiding a crate edge
+/// from `jarvis-models` to `jarvis-storage`.
+fn default_models_dir() -> anyhow::Result<PathBuf> {
+    let root = match std::env::var_os("JARVIS_DATA_DIR") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => dirs::data_local_dir()
+            .context("no data folder: pass --dest")?
+            .join("Jarvis"),
+    };
+    Ok(root.join("models"))
+}
 
 const USAGE: &str = "usage:
   jarvis-models list  [--manifest <file>]
@@ -122,9 +134,7 @@ async fn fetch(
     };
     let dest = match dest {
         Some(dest) => dest,
-        None => DataDir::resolve()
-            .context("no data folder: pass --dest")?
-            .models_dir(),
+        None => default_models_dir()?,
     };
     let installer = Installer::open(&dest)?;
 

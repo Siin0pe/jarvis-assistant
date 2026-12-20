@@ -3,7 +3,7 @@
 // HUD's look, which it gets with the frame's colour scheme, and the HUD
 // opens a place a page asks for only after a click in the page.
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import { find, render } from "../ui/test/mount";
 import PluginFrame from "./PluginFrame.svelte";
@@ -17,6 +17,28 @@ const REMINDERS = {
   state: { status: "running" },
 } as unknown as PluginInfo;
 
+type HappyDomWindow = Window & {
+  happyDOM?: { settings: { disableIframePageLoading: boolean; enableIframePageLoading: boolean } };
+};
+
+// happy-dom logs a NotSupportedError for every iframe with a `src` unless
+// iframe loading is enabled; allowing `about:blank` keeps the test silent
+// without making network requests (`host.test.ts` checks the real URL).
+let prevIframeLoading: { disable: boolean; enable: boolean } | null = null;
+beforeAll(() => {
+  const settings = (window as HappyDomWindow).happyDOM?.settings;
+  if (!settings) return;
+  prevIframeLoading = { disable: settings.disableIframePageLoading, enable: settings.enableIframePageLoading };
+  settings.disableIframePageLoading = false;
+  settings.enableIframePageLoading = true;
+});
+afterAll(() => {
+  const settings = (window as HappyDomWindow).happyDOM?.settings;
+  if (!settings || !prevIframeLoading) return;
+  settings.disableIframePageLoading = prevIframeLoading.disable;
+  settings.enableIframePageLoading = prevIframeLoading.enable;
+});
+
 function frame(onopen: (place: string) => void = () => {}): HTMLIFrameElement {
   const root = render(PluginFrame, {
     onopen,
@@ -25,7 +47,7 @@ function frame(onopen: (place: string) => void = () => {}): HTMLIFrameElement {
     listen: () => () => {},
     lang: "fr",
     appearance: "light",
-    page: () => "http://jarvis-plugin.localhost/jarvis.reminders/index.html",
+    page: () => "about:blank",
   });
   return find<HTMLIFrameElement>(root, "iframe");
 }

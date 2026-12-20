@@ -6,7 +6,7 @@
 
 ## Context
 
-The memory kept only requests ([ADR-0049](ADR-0049-long-term-memory.md)). Preferences need the model: either a second call when a conversation closes, or a tool the model calls during the turn. A memory is read again in later conversations, so text from outside that reaches it lasts beyond the turn that read it. [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) only warns on a card that is asked anyway.
+The memory kept only requests ([ADR-0115](ADR-0115-long-term-memory.md)). Preferences need the model: either a second call when a conversation closes, or a tool the model calls during the turn. A memory is read again in later conversations, so text from outside that reaches it lasts beyond the turn that read it. [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) only warns on a card that is asked anyway.
 
 ## Decision
 
@@ -22,4 +22,4 @@ The memory kept only requests ([ADR-0049](ADR-0049-long-term-memory.md)). Prefer
 
 ## Sources
 
-- [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md), [ADR-0049](ADR-0049-long-term-memory.md).
+- [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md), [ADR-0115](ADR-0115-long-term-memory.md).

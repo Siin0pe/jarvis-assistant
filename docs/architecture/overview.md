@@ -78,8 +78,7 @@ It does not exist, by choice ([ADR-0066](../decisions/ADR-0066-update-manager.md
 ### Dependencies between crates
 
 Read from `cargo metadata` and checked by `node .github/scripts/check-crate-graph.mjs`: a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone.
-Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. Edges marked to confirm are open decisions ([ADR-0074](../decisions/ADR-0074-checks-the-refactor-did-by-hand.md)):
-five edges are marked in the script as adapter to adapter (`jarvis-model` → `jarvis-process`, `jarvis-models` → `jarvis-storage`, `jarvis-voice` → `jarvis-models`) or tool to adapter (`jarvis-bench` → `jarvis-voice`, `jarvis-bench` → `jarvis-models`).
+Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. All five edges originally marked to confirm in [ADR-0074](../decisions/ADR-0074-checks-the-refactor-did-by-hand.md) are settled (2026-12-20): `jarvis-models` no longer depends on `jarvis-storage`, `jarvis-voice` reads voice models through the `VoiceModels` port in `jarvis-protocol` (with `jarvis-models` as a dev-dependency for tests only), `jarvis-model` shares `jarvis-process` as OS child-process infrastructure, and `jarvis-bench` is a development composition root.
 
 | Crate | Depends on (workspace crates) |
 |---|---|
@@ -90,8 +89,8 @@ five edges are marked in the script as adapter to adapter (`jarvis-model` → `j
 | `jarvis-process` | `jarvis-protocol` |
 | `jarvis-model` | `jarvis-protocol`, `jarvis-process` |
 | `jarvis-plugins` | `jarvis-protocol`, `jarvis-process` |
-| `jarvis-models` | `jarvis-protocol`, `jarvis-storage` |
-| `jarvis-voice` | `jarvis-protocol`, `jarvis-models` |
+| `jarvis-models` | `jarvis-protocol` |
+| `jarvis-voice` | `jarvis-protocol` |
 | `jarvis-cli` | `jarvis-protocol` |
 | `jarvis-bench` | `jarvis-models`, `jarvis-protocol`, `jarvis-voice` |
 | `jarvis-ooxml` | none |
@@ -109,7 +108,7 @@ Each need of the core is a trait of `jarvis-protocol`; an adapter crate implemen
 | `ChatModel`, `AnswerStream`, `ModelServer` | `jarvis-model` |
 | `McpLauncher`, `McpSession`, `McpConnector` | `jarvis-plugins` |
 | `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore`, `ConnectionStore`, `ConnectionVault` | `jarvis-storage` |
-| `ModelStore` | `jarvis-models` |
+| `ModelStore`, `VoiceModels` | `jarvis-models` |
 | `VoiceLink` | `jarvis-voice` |
 | `CpuProbe`, `GpuProbe`, `Updater`, `UpdateNotes` | `jarvis-shell` (the shell implements them itself, at the edge) |
 | `Engine`, `ServerHost` | `jarvis-core`: `AgentLoop` is the engine the orchestrator drives, and takes the connections' servers in |
