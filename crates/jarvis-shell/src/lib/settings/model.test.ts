@@ -34,9 +34,9 @@ describe("profileCard", () => {
     const card = profileCard(catalogueProfile, [qwen4]);
     expect(card).toEqual({
       value: "16gb-qwen4",
-      title: "Grand et rapide",
+      title: "Qwen4-35B-A3B · 16 Go",
       description:
-        "Le même modèle que « Le plus grand », compressé pour une carte de 16 Go ; une table lue sur le disque alourdit son téléchargement. Qwen4-35B-A3B · Téléchargement 37,9 Go",
+        "MoE rapide (3 B actifs), compressé pour 16 Go ; téléchargement plus lourd. Dès 16 Go VRAM · Téléchargement 37,9 Go",
     });
     expect(`${card.title} ${card.description}`).not.toContain("16gb");
 

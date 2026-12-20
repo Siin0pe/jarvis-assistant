@@ -56,10 +56,10 @@ impl LaunchSpec {
     /// - the vision projector runs on the graphics card (`--mmproj-offload`):
     ///   all vision encoding and compute stay on the GPU rather than the CPU,
     ///   and `--fit` reserves its memory before placing language weights;
-    /// - MoE models get `--moe-cache-fit` (with llama-server's default
-    ///   `--moe-cache-cpu-share 0`): when a MoE exceeds free GPU memory, its
-    ///   dense weights, KV cache, compute and dynamic expert cache stay on the
-    ///   GPU while excess experts sit in RAM; on dense models the flag is a
+    /// - mixture-of-experts models get `--moe-cache-fit` (with llama-server's
+    ///   default `--moe-cache-cpu-share 0`): when one exceeds free GPU memory,
+    ///   its dense weights, KV cache, compute and dynamic expert cache stay on
+    ///   the GPU while excess experts sit in RAM; on dense models the flag is a
     ///   no-op and `--fit on` handles automatic layer offloading;
     /// - each image is read in `reading`'s visual tokens at most
     ///   (`--image-max-tokens`, [`ScreenReading::image_max_tokens`]): the

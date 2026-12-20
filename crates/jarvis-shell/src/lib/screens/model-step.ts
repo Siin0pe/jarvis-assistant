@@ -15,11 +15,13 @@ import { mebibytesText, volumeText } from "./volume";
 export interface ModelRow {
   /** The value `profile.select` takes. */
   profile: ModelProfileId;
-  /** What the user reads first: « Équilibré », or the file's name for a
+  /** What the user reads first: the model's name, or the file's name for a
    * brought model. */
   title: string;
   /** « Qwen3.5-9B », or the file's name for a brought model. */
   name: string;
+  /** Minimum VRAM / RAM line (« Dès 8 Go VRAM »), `null` for a brought file. */
+  memory: string | null;
   /** « 11,6 Go », `null` for a file already on the disk. */
   download: string | null;
   /** What the model brings, in one line; `null` for a brought model. */
@@ -81,6 +83,7 @@ export function catalogueRow(
     profile: model.profile,
     title: texts.journey.modelStep.titles[model.strength],
     name: model.name,
+    memory: texts.journey.modelStep.memory(model.cardGib),
     download: volumeText(model.downloadBytes),
     strength: texts.journey.modelStep.strengths[model.strength],
     reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib, memory),
@@ -96,6 +99,7 @@ export function customRow(profile: ModelProfile): ModelRow {
     profile: profile.name,
     title: name,
     name,
+    memory: null,
     download: null,
     strength: null,
     reason: null,

@@ -145,7 +145,11 @@
         <span class="strength">{row.strength}</span>
       {/if}
       {#if row.download !== null}
-        <span class="facts">{texts.journey.modelStep.detail(row.name, row.download)}</span>
+        <span class="facts">
+          {row.memory !== null
+            ? texts.journey.modelStep.detail(row.memory, row.download)
+            : texts.journey.modelStep.download(row.download)}
+        </span>
       {/if}
       {#if row.reason !== null}
         <span class="reason">{row.reason}</span>
@@ -191,7 +195,11 @@
             <span class="gain">{recommended.strength}</span>
           {/if}
           {#if recommended.download !== null}
-            <span class="facts">{texts.journey.modelStep.download(recommended.download)}</span>
+            <span class="facts">
+              {recommended.memory !== null
+                ? texts.journey.modelStep.detail(recommended.memory, recommended.download)
+                : texts.journey.modelStep.download(recommended.download)}
+            </span>
           {/if}
         </span>
       </label>

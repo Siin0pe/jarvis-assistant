@@ -43,7 +43,7 @@ export function profileCard(profile: ModelProfile, catalogue: readonly Catalogue
         return {
           value: profile.name,
           title: step.titles[model.strength],
-          description: `${step.strengths[model.strength]} ${step.detail(model.name, volumeText(model.downloadBytes))}`,
+          description: `${step.strengths[model.strength]} ${step.detail(step.memory(model.cardGib), volumeText(model.downloadBytes))}`,
         };
       }
       return {

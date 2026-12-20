@@ -151,8 +151,8 @@ describe("the model step", () => {
     expect(recommended.textContent).toContain(texts.journey.modelStep.proposed);
     expect(recommended.textContent).toContain(texts.journey.modelStep.titles.balanced);
     expect(recommended.textContent).toContain(texts.journey.modelStep.strengths.balanced);
+    expect(recommended.textContent).toContain("Dès 16 Go VRAM");
     expect(recommended.textContent).toContain("Téléchargement 14,1 Go");
-    expect(recommended.textContent).not.toContain("Qwen");
     const fold = find<HTMLDetailsElement>(root, "details");
     expect(fold.open).toBe(false);
     expect(fold.querySelector("summary")?.textContent).toBe(texts.journey.modelStep.others);
