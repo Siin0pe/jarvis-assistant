@@ -4,14 +4,28 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_protocol::{PluginId, PluginInfo, PluginState};
+use parking_lot::Mutex;
+use tokio::sync::Notify;
 
 use super::PluginHost;
-use super::restarts::PLUGIN_START_LIMIT;
 use super::state::{Entry, Inner};
 use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_named};
+
+/// How long `plugins.enable` waits for the newly started plugin (and any
+/// plugins it requires) to register their tools within the same turn
+/// (`docs/rules/numbers.md`, JAR-415). Strictly shorter than
+/// [`crate::agent::TOOL_TIMEOUT`] (30 s) so a slow plugin falls back to the
+/// « still starting » reply instead of tripping the outer tool timeout first.
+pub(crate) const PLUGIN_ENABLE_WAIT: Duration = Duration::from_secs(20);
+
+const _: () = assert!(
+    PLUGIN_ENABLE_WAIT.as_secs() < crate::agent::TOOL_TIMEOUT.as_secs(),
+    "PLUGIN_ENABLE_WAIT must be shorter than TOOL_TIMEOUT"
+);
 
 impl PluginHost {
     /// Answers the `plugins.enable` and the « relance-le » of those who hold
@@ -112,6 +126,7 @@ impl PluginControl for Inner {
 }
 
 /// Readiness of a plugin that `plugins.enable` just started.
+#[derive(Debug, PartialEq, Eq)]
 enum Ready {
     Running,
     Failed(String),
@@ -123,43 +138,78 @@ fn check_ready(plugins: &BTreeMap<PluginId, Entry>, id: &PluginId, required: &[P
     let Some(entry) = plugins.get(id) else {
         return Ready::Stopped;
     };
-    match &entry.state {
+    let mut waiting = match &entry.state {
         PluginState::Failed { reason } => return Ready::Failed(reason.clone()),
         PluginState::Disabled => return Ready::Stopped,
-        PluginState::Starting | PluginState::Restarting { .. } => return Ready::Waiting,
-        PluginState::Running => {}
-    }
+        PluginState::Starting | PluginState::Restarting { .. } => true,
+        PluginState::Running => false,
+    };
     for dep in required {
-        if let Some(dep_entry) = plugins.get(dep)
-            && matches!(
-                dep_entry.state,
-                PluginState::Starting | PluginState::Restarting { .. }
-            )
-        {
-            return Ready::Waiting;
+        if dep == id {
+            continue;
+        }
+        let Some(dep_entry) = plugins.get(dep) else {
+            return Ready::Failed(format!("required plugin {} is missing", dep.as_str()));
+        };
+        match &dep_entry.state {
+            PluginState::Running => {}
+            PluginState::Starting | PluginState::Restarting { .. } => waiting = true,
+            PluginState::Failed { reason } => {
+                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                return Ready::Failed(format!(
+                    "required plugin {dep_name} could not start: {reason}"
+                ));
+            }
+            PluginState::Disabled => {
+                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                return Ready::Failed(format!(
+                    "required plugin {dep_name} was turned off before starting"
+                ));
+            }
         }
     }
-    Ready::Running
+    if waiting {
+        Ready::Waiting
+    } else {
+        Ready::Running
+    }
 }
 
 /// Waits for `id` (and any plugins it requires) to finish starting within
-/// [`PLUGIN_START_LIMIT`], so its tools are registered in the registry
+/// [`PLUGIN_ENABLE_WAIT`], so its tools are registered in the registry
 /// before the agent loop refreshes the turn's tools (JAR-415).
 async fn wait_enabled(inner: &Inner, id: &PluginId, name: &str) -> Result<String, String> {
-    let required = inner
-        .requirements
-        .to_enable(id)
-        .unwrap_or_else(|_| vec![id.clone()]);
-    let deadline = tokio::time::Instant::now() + PLUGIN_START_LIMIT;
+    let required = match inner.requirements.to_enable(id) {
+        Ok(required) => required,
+        Err(err) => {
+            tracing::warn!(
+                plugin_id = %id,
+                error = %err,
+                "could not read required plugins while waiting for enable; waiting for the plugin alone"
+            );
+            vec![id.clone()]
+        }
+    };
+    wait_for_ready(&inner.plugins, &inner.state_changed, id, name, &required).await
+}
+
+async fn wait_for_ready(
+    plugins: &Mutex<BTreeMap<PluginId, Entry>>,
+    state_changed: &Notify,
+    id: &PluginId,
+    name: &str,
+    required: &[PluginId],
+) -> Result<String, String> {
+    let deadline = tokio::time::Instant::now() + PLUGIN_ENABLE_WAIT;
     loop {
         // Register the waiter before locking `plugins`, so a transition
         // right after the lock drops cannot be missed.
-        let notified = inner.state_changed.notified();
+        let notified = state_changed.notified();
         tokio::pin!(notified);
         notified.as_mut().enable();
         let outcome = {
-            let plugins = inner.plugins.lock();
-            check_ready(&plugins, id, &required)
+            let guard = plugins.lock();
+            check_ready(&guard, id, required)
         };
         match outcome {
             Ready::Running => {
@@ -182,3 +232,6 @@ async fn wait_enabled(inner: &Inner, id: &PluginId, name: &str) -> Result<String
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
