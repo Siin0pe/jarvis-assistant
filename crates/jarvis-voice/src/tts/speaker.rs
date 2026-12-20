@@ -40,8 +40,10 @@ use super::ports::{AudioOutput, Speech, TtsEngine};
 use crate::clock::Clock;
 use crate::priority::{SystemPriority, raise_voice_thread};
 
+mod playback;
 mod sentences;
 
+use playback::{ToPlayback, is_stale, play};
 use sentences::{Sentence, ShortSentences};
 
 /// Settings of the [`Speaker`].
@@ -185,6 +187,33 @@ impl Speaker {
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), SpeakerError> {
+        self.enqueue(text, turn_id, lang, None)
+    }
+
+    /// Queues one sentence spoken only while `still_relevant` is not cancelled
+    /// before playback starts (ADR-0118). Once the first sample plays, the
+    /// sentence finishes unless [`stop`](Self::stop) cancels the turn.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakerError::Stopped`] when the queue's threads have ended.
+    pub fn speak_while(
+        &self,
+        text: String,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: CancellationToken,
+    ) -> Result<(), SpeakerError> {
+        self.enqueue(text, turn_id, lang, Some(still_relevant))
+    }
+
+    fn enqueue(
+        &self,
+        text: String,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: Option<CancellationToken>,
+    ) -> Result<(), SpeakerError> {
         let mut queue = self.queue.lock();
         let generation = queue.generation.clone();
         let turn = queue.turns.entry(turn_id.clone()).or_insert_with(|| Turn {
@@ -199,6 +228,7 @@ impl Speaker {
             turn_id,
             lang,
             stop,
+            still_relevant,
             index,
         }))
     }
@@ -292,43 +322,38 @@ enum ToSynthesis {
     EndTurn(TurnId),
 }
 
-enum ToPlayback {
-    Speech {
-        turn_id: TurnId,
-        /// The sentence's index in its turn.
-        sentence: u32,
-        speech: Speech,
-        stop: CancellationToken,
-    },
-    /// The sentence whose parts came before is whole, or was cut: the
-    /// output plays what it still holds of it, or drops it once stopped.
-    SentenceEnd(CancellationToken),
-    EndTurn(TurnId),
-    /// A stop: the turn speaking may have been cut.
-    Wake,
-}
-
 fn synthesize(
     mut engine: Box<dyn TtsEngine>,
     commands: &Receiver<ToSynthesis>,
     playback: &SyncSender<ToPlayback>,
     mut short: ShortSentences,
 ) {
-    let mut speak = |sentence: Sentence| {
-        // Stopped: what is still queued is never heard, so not synthesized.
-        if sentence.stop.is_cancelled() {
+    let mut speak = |mut sentence: Sentence| {
+        // Stopped or stale before synthesis starts: never synthesized.
+        if sentence.stop.is_cancelled() || is_stale(sentence.still_relevant.as_ref()) {
             return true;
         }
         // Each part plays as soon as it is computed; a voice that
         // cannot stream gives the whole sentence as one part.
         let mut open = true;
+        let mut sent_any = false;
         let mut send = |speech: Speech| {
+            if speech.samples.is_empty() {
+                return true;
+            }
+            // If a wait announcement became stale before its first audio part
+            // even reached playback, drop it without starting it.
+            if !sent_any && is_stale(sentence.still_relevant.as_ref()) {
+                return false;
+            }
+            sent_any = true;
             open = playback
                 .send(ToPlayback::Speech {
                     turn_id: sentence.turn_id.clone(),
                     sentence: sentence.index,
                     speech,
                     stop: sentence.stop.clone(),
+                    still_relevant: sentence.still_relevant.take(),
                 })
                 .is_ok();
             open
@@ -339,6 +364,9 @@ fn synthesize(
             // The turn goes on: its text is on the HUD, and the next
             // sentence may work.
             tracing::warn!(turn_id = %sentence.turn_id, %error, "cannot synthesize a sentence");
+        }
+        if !sent_any {
+            return open;
         }
         open && playback
             .send(ToPlayback::SentenceEnd(sentence.stop))
@@ -359,135 +387,5 @@ fn synthesize(
     }
 }
 
-/// The turn whose `tts.started` was sent and not yet its `tts.ended`, with
-/// its token.
-type Speaking = Option<(TurnId, CancellationToken)>;
-
-fn is_speaking(speaking: &Speaking, turn_id: &TurnId) -> bool {
-    speaking
-        .as_ref()
-        .is_some_and(|(speaking, _)| speaking == turn_id)
-}
-
-fn play(
-    mut output: Box<dyn AudioOutput>,
-    from_synthesis: &Receiver<ToPlayback>,
-    mut events: impl FnMut(VoiceEvent),
-) {
-    let mut speaking: Speaking = None;
-    // The sentence of the turn speaking whose `tts.sentence` was sent.
-    let mut sounding = None;
-    for message in from_synthesis {
-        // A stop ends the turn now, not once the synthesis thread, maybe
-        // busy with the next sentence, sends something.
-        if speaking
-            .as_ref()
-            .is_some_and(|(_, stop)| stop.is_cancelled())
-        {
-            end(&mut speaking, &mut events);
-        }
-        match message {
-            ToPlayback::Wake => {}
-            // Late audio of a stopped turn, or nothing to hear
-            // (punctuation only): no `tts.started` for it.
-            ToPlayback::Speech { speech, stop, .. }
-                if stop.is_cancelled() || speech.samples.is_empty() => {}
-            ToPlayback::Speech {
-                turn_id,
-                sentence,
-                speech,
-                stop,
-            } => {
-                if !is_speaking(&speaking, &turn_id) {
-                    end(&mut speaking, &mut events);
-                    events(VoiceEvent::TtsStarted {
-                        turn_id: turn_id.clone(),
-                    });
-                    sounding = None;
-                }
-                // A sentence's first part: the others follow it.
-                if sounding != Some(sentence) {
-                    sounding = Some(sentence);
-                    events(VoiceEvent::TtsSentence {
-                        turn_id: turn_id.clone(),
-                        index: sentence,
-                    });
-                }
-                if let Err(error) = output.play_part(&speech, &stop) {
-                    tracing::warn!(turn_id = %turn_id, %error, "cannot play a sentence");
-                }
-                speaking = Some((turn_id, stop));
-            }
-            // Also for a sentence stopped or never heard: the output drops
-            // what it holds of it.
-            ToPlayback::SentenceEnd(stop) => {
-                if let Err(error) = output.end_sentence(&stop) {
-                    tracing::warn!(%error, "cannot end a sentence");
-                }
-            }
-            ToPlayback::EndTurn(turn_id) => {
-                if is_speaking(&speaking, &turn_id) {
-                    end(&mut speaking, &mut events);
-                }
-            }
-        }
-    }
-    end(&mut speaking, &mut events);
-}
-
-/// Sends `tts.ended` for the turn speaking, if any.
-fn end(speaking: &mut Speaking, events: &mut impl FnMut(VoiceEvent)) {
-    if let Some((turn_id, _)) = speaking.take() {
-        events(VoiceEvent::TtsEnded { turn_id });
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{OutputError, TtsError};
-
-    struct Silent;
-
-    impl TtsEngine for Silent {
-        fn synthesize(&mut self, _text: &str, _lang: Lang) -> Result<Speech, TtsError> {
-            Ok(Speech {
-                samples: Vec::new(),
-                sample_rate: 16_000,
-            })
-        }
-    }
-
-    impl AudioOutput for Silent {
-        fn play(&mut self, _speech: &Speech, _stop: &CancellationToken) -> Result<(), OutputError> {
-            Ok(())
-        }
-    }
-
-    /// A turn's token is forgotten at its end, stopped or not: a session of
-    /// many turns keeps none.
-    #[test]
-    fn a_turn_is_forgotten_at_its_end() {
-        let settings = SpeakerSettings {
-            min_sentence_chars: 0,
-        };
-        let speaker = Speaker::start(
-            Box::new(Silent),
-            Box::new(Silent),
-            &settings,
-            Arc::new(crate::clock::SystemClock::start()),
-            |_| {},
-        )
-        .unwrap();
-        for turn in ["a", "b"] {
-            speaker
-                .speak("Une phrase.".to_owned(), TurnId::new(turn), Lang::Fr)
-                .unwrap();
-        }
-        speaker.stop();
-        assert_eq!(speaker.queue.lock().turns.len(), 2);
-        speaker.end_turn(TurnId::new("a")).unwrap();
-        speaker.end_turn(TurnId::new("b")).unwrap();
-        assert!(speaker.queue.lock().turns.is_empty());
-    }
-}
+mod tests;

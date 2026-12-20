@@ -11,8 +11,8 @@ use std::time::Duration;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeId, NoticeLevel, ToolCall, ToolResult,
-    TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeId, NoticeLevel, ToolCall, ToolCallId,
+    ToolResult, TurnStatus, VoiceLink,
 };
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
@@ -21,9 +21,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::answer::{AnswerText, utf16_len};
-use super::speech::SpeechFilter;
 use super::tool_names::{ShownNames, ToolNames};
 use super::turn_log::TurnLog;
+use super::turn_speech::TurnSpeech;
 use super::wait::{self, Due, WaitAnnouncer};
 use crate::events::Delivery;
 use crate::plugins_tool::SpokenTool;
@@ -89,18 +89,15 @@ impl TurnText {
     }
 }
 
-/// What a turn has said aloud so far.
-#[derive(Debug, Default)]
-struct TurnSpeech {
-    filter: SpeechFilter,
-    /// The voice refused a sentence: the rest of the turn goes on in text,
-    /// with one warning rather than one per sentence.
-    voice_failed: bool,
-    /// The voice took a sentence of this turn: it is told when the turn
-    /// ends (`end_turn`), so it sends `tts.ended` after the last sound.
-    spoke: bool,
-    /// Where the last sentence handed to the voice ends in the answer.
-    reached: u32,
+/// A spoken wait announcement still active for the turn: its HUD notice and
+/// the token that drops it from the voice queue if the step or turn moves on
+/// before playback begins (ADR-0118).
+struct PendingWait {
+    notice: NoticeId,
+    still_relevant: CancellationToken,
+    /// When the announcement came from a slow tool (`ToolSlow`), that call's
+    /// id so its `ToolResult` dismisses the announcement at once.
+    for_call: Option<ToolCallId>,
 }
 
 impl Relay {
@@ -146,10 +143,7 @@ impl Relay {
     /// `turn.ended`.
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>, mut seen: Seen) {
         let names = Arc::new(ToolNames::new(&self.tools, self.lang));
-        let mut speech = TurnSpeech {
-            filter: SpeechFilter::new(Arc::clone(&names)),
-            ..TurnSpeech::default()
-        };
+        let mut speech = TurnSpeech::new(Arc::clone(&self.voice), self.lang, Arc::clone(&names));
         let mut text = TurnText {
             names: ShownNames::new(names),
             answer: AnswerText::default(),
@@ -157,12 +151,14 @@ impl Relay {
             first_token_ms: None,
         };
         let mut wait = WaitAnnouncer::new(self.started);
-        // The spoken announcement on screen, closed when the answer comes.
-        let mut notice = None;
+        // The spoken wait announcement on screen and in the voice queue,
+        // dismissed once its slow step ends, the answer starts, a card opens,
+        // or the turn ends (ADR-0118).
+        let mut wait_notice: Option<PendingWait> = None;
+        let mut last_call: Option<ToolCallId> = None;
         // One timer for the turn, moved to each new deadline.
         let timer = tokio::time::sleep(wait::SILENT_AFTER);
         tokio::pin!(timer);
-        let log = &self.log;
         loop {
             let event = match self
                 .wake(&mut stream, &wait, timer.as_mut(), &mut seen)
@@ -171,84 +167,149 @@ impl Relay {
                 Wake::Engine(Some(event)) => event,
                 Wake::Engine(None) => break,
                 Wake::Due => {
-                    match wait.next() {
-                        Some((_, Due::Silent)) => self.show_working(&mut wait),
-                        Some((_, Due::Spoken)) => {
-                            notice = self.announce(&mut wait, wait::spoken_text(self.lang));
-                        }
-                        None => {}
-                    }
+                    self.on_due(&mut wait, &mut speech, &mut wait_notice).await;
                     continue;
                 }
                 Wake::Seen(envelope) => {
-                    self.on_seen(&mut text, &mut wait, &mut speech, &mut notice, envelope)
-                        .await;
+                    self.on_seen(
+                        &mut text,
+                        &mut wait,
+                        &mut speech,
+                        &mut wait_notice,
+                        envelope,
+                    )
+                    .await;
                     continue;
                 }
             };
             let piece = text.lets_out(&event);
-            self.write(&mut text, piece, &mut speech, &mut wait, &mut notice)
+            self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
                 .await;
-            match event {
-                EngineEvent::TextDelta(_) => {}
-                EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
-                EngineEvent::ToolSlow(text) => notice = notice.or(self.announce(&mut wait, &text)),
-                EngineEvent::ToolUse(call) => {
-                    text.answer.acted();
-                    self.on_tool_use(&mut wait, call).await;
-                }
-                EngineEvent::ToolRefused(call) => {
-                    text.answer.acted();
-                    // Kept in the turn so the history and a snapshot show it
-                    // refused; it never started, so no `tool.call`.
-                    log.shared.lock().record_call(&log.turn_id, call);
-                }
-                EngineEvent::ToolProgress {
-                    call_id,
-                    message,
-                    progress,
-                    total,
-                } => log.publish(Event::ToolProgress {
-                    call_id,
-                    message,
-                    progress,
-                    total,
-                }),
-                EngineEvent::ToolResult { result, duration } => {
-                    self.on_tool_result(result, duration);
-                }
-                EngineEvent::Done {
-                    status,
-                    error,
-                    usage,
-                } => {
-                    // An interrupted answer stops where it is: its last words
-                    // are not spoken.
-                    if status != TurnStatus::Interrupted
-                        && let Some(rest) = text.sentences.flush()
-                    {
-                        self.speak(&mut speech, &rest, text.answer.length()).await;
-                    }
-                    self.end_speech(&speech).await;
-                    self.close(&mut notice);
-                    log.end(status, text.first_token_ms, error, usage).await;
-                    return;
-                }
+            if self
+                .on_engine(
+                    event,
+                    &mut text,
+                    &mut wait,
+                    &mut speech,
+                    &mut wait_notice,
+                    &mut last_call,
+                )
+                .await
+            {
+                return;
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
         let piece = text.names.flush();
-        self.write(&mut text, piece, &mut speech, &mut wait, &mut notice)
+        self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
             .await;
-        self.end_speech(&speech).await;
-        self.close(&mut notice);
-        log.end(
-            TurnStatus::Failed,
-            text.first_token_ms,
-            Some("the engine stopped without ending the turn".to_owned()),
-            None,
-        )
-        .await;
+        self.dismiss_wait(&mut wait_notice);
+        speech.end(&self.log).await;
+        self.log
+            .end(
+                TurnStatus::Failed,
+                text.first_token_ms,
+                Some("the engine stopped without ending the turn".to_owned()),
+                None,
+            )
+            .await;
+    }
+
+    async fn on_due(
+        &self,
+        wait: &mut WaitAnnouncer,
+        speech: &mut TurnSpeech,
+        wait_notice: &mut Option<PendingWait>,
+    ) {
+        match wait.next() {
+            Some((_, Due::Silent)) => self.show_working(wait),
+            Some((_, Due::Spoken)) => {
+                if let Some(pending) = self
+                    .announce(wait, speech, wait::spoken_text(self.lang), None)
+                    .await
+                {
+                    *wait_notice = Some(pending);
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// Handles one engine event after its text has been written; returns
+    /// whether the turn ended.
+    async fn on_engine(
+        &self,
+        event: EngineEvent,
+        text: &mut TurnText,
+        wait: &mut WaitAnnouncer,
+        speech: &mut TurnSpeech,
+        wait_notice: &mut Option<PendingWait>,
+        last_call: &mut Option<ToolCallId>,
+    ) -> bool {
+        let log = &self.log;
+        match event {
+            EngineEvent::TextDelta(_) => {}
+            EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
+            EngineEvent::ToolSlow(slow_text) => {
+                if wait_notice.is_none() {
+                    *wait_notice = self
+                        .announce(wait, speech, &slow_text, last_call.take())
+                        .await;
+                }
+            }
+            EngineEvent::ToolUse(call) => {
+                // Kept to dismiss a ToolSlow notice on ToolResult; `call` moves into `on_tool_use`.
+                *last_call = Some(call.id.clone());
+                text.answer.acted();
+                self.on_tool_use(wait, call).await;
+            }
+            EngineEvent::ToolRefused(call) => {
+                text.answer.acted();
+                // Kept in the turn so the history and a snapshot show it
+                // refused; it never started, so no `tool.call`.
+                log.shared.lock().record_call(&log.turn_id, call);
+            }
+            EngineEvent::ToolProgress {
+                call_id,
+                message,
+                progress,
+                total,
+            } => log.publish(Event::ToolProgress {
+                call_id,
+                message,
+                progress,
+                total,
+            }),
+            EngineEvent::ToolResult { result, duration } => {
+                if wait_notice
+                    .as_ref()
+                    .is_some_and(|pending| pending.for_call.as_ref() == Some(&result.call_id))
+                {
+                    self.dismiss_wait(wait_notice);
+                }
+                self.on_tool_result(result, duration);
+            }
+            EngineEvent::Done {
+                status,
+                error,
+                usage,
+            } => {
+                self.dismiss_wait(wait_notice);
+                // An interrupted answer stops where it is: its last words
+                // are not spoken.
+                if status != TurnStatus::Interrupted
+                    && let Some(rest) = text.sentences.flush()
+                {
+                    speech
+                        .speak(&self.log, &self.cancel, &rest, text.answer.length())
+                        .await;
+                }
+                speech.end(&self.log).await;
+                log.end(status, text.first_token_ms, error, usage).await;
+                return true;
+            }
+        }
+        false
     }
 
     /// Writes `piece` in the answer, shown and recorded, and speaks the
@@ -260,14 +321,14 @@ impl Relay {
         piece: String,
         speech: &mut TurnSpeech,
         wait: &mut WaitAnnouncer,
-        notice: &mut Option<NoticeId>,
+        wait_notice: &mut Option<PendingWait>,
     ) {
         if piece.is_empty() {
             return;
         }
         let piece = text.answer.text(piece);
         wait.text(tokio::time::Instant::now());
-        self.close(notice);
+        self.dismiss_wait(wait_notice);
         let ready = text.sentences.feed(&piece);
         // The sentences ready end before what the splitter holds.
         let end = text
@@ -276,7 +337,7 @@ impl Relay {
             .saturating_sub(utf16_len(text.sentences.pending()));
         self.log.delta(piece, &mut text.first_token_ms);
         for sentence in ready {
-            self.speak(speech, &sentence, end).await;
+            speech.speak(&self.log, &self.cancel, &sentence, end).await;
         }
     }
 
@@ -351,40 +412,58 @@ impl Relay {
 
     /// Says the wait in `text`, once per turn and never over an answer
     /// (`WaitAnnouncer`), unless the turn was cancelled or its speech
-    /// stopped; only shown while the answers are not spoken (EF-14).
-    /// Returns the notice, to close once the answer comes.
-    fn announce(&self, wait: &mut WaitAnnouncer, text: &str) -> Option<NoticeId> {
+    /// stopped; only shown while the answers are not spoken (EF-14). The
+    /// returned handle cancels the queued voice sentence and closes the
+    /// notice as soon as the step or turn moves on (ADR-0118).
+    async fn announce(
+        &self,
+        wait: &mut WaitAnnouncer,
+        speech: &mut TurnSpeech,
+        text: &str,
+        for_call: Option<ToolCallId>,
+    ) -> Option<PendingWait> {
         if !wait.speak_now() || self.cancel.is_cancelled() || self.hush.is_cancelled() {
             return None;
         }
         let delivery = Delivery::as_answers(self.log.shared.lock().config.settings.voice_output);
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
-        Some(self.log.bus.notify_turn(
+        let notice = self.log.bus.notify_turn(
             Some(self.log.turn_id.clone()),
             NoticeLevel::Info,
             text.to_owned(),
             delivery,
-        ))
+        );
+        let still_relevant = CancellationToken::new();
+        // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.
+        speech
+            .speak_own(&self.log, &self.cancel, text, Some(still_relevant.clone()))
+            .await;
+        Some(PendingWait {
+            notice,
+            still_relevant,
+            for_call,
+        })
     }
 
-    /// Closes the spoken announcement still on screen: the answer came, or
-    /// the turn ended.
-    fn close(&self, notice: &mut Option<NoticeId>) {
-        if let Some(id) = notice.take() {
-            self.log.publish(Event::NoticeClosed { id });
+    /// Cancels a wait announcement that has not started playing yet and
+    /// closes its notice on screen.
+    fn dismiss_wait(&self, wait_notice: &mut Option<PendingWait>) {
+        if let Some(pending) = wait_notice.take() {
+            pending.still_relevant.cancel();
+            self.log.publish(Event::NoticeClosed { id: pending.notice });
         }
     }
 
-    /// Follows the bus for a plan of this turn: its announcement is said under
-    /// the turn's id, so a « stop » cuts it, and kept as heard once the voice
-    /// takes it (ADR-0106); the turn is working and its wait is not said aloud,
-    /// nor when the relay is behind the bus or the bus closed (fails closed).
+    /// Follows the bus for a plan of this turn: only a plan asking for the
+    /// user's confirmation on a card is spoken aloud (under the turn's id,
+    /// kept as heard for ADR-0106) and silences the wait announcement; plans
+    /// that run without a card show on the HUD silently (ADR-0118).
     async fn on_seen(
         &self,
         text: &mut TurnText,
         wait: &mut WaitAnnouncer,
         speech: &mut TurnSpeech,
-        notice: &mut Option<NoticeId>,
+        wait_notice: &mut Option<PendingWait>,
         seen: Result<EventEnvelope, RecvError>,
     ) {
         match seen {
@@ -392,94 +471,23 @@ impl Relay {
                 if let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
-                    // The calls run, and stream, only after the card: the
-                    // text ahead of them shows whole while it is open.
                     let piece = text.names.flush();
-                    self.write(text, piece, speech, wait, notice).await;
-                    wait.hush();
+                    self.write(text, piece, speech, wait, wait_notice).await;
                     self.show_working(wait);
-                    if self.speak_own(speech, &plan.announcement).await {
-                        let turn_id = &self.log.turn_id;
-                        self.log.shared.lock().announced(turn_id, &plan.id);
+                    if plan.asks_validation() {
+                        wait.hush();
+                        self.dismiss_wait(wait_notice);
+                        if speech
+                            .speak_own(&self.log, &self.cancel, &plan.announcement, None)
+                            .await
+                        {
+                            let turn_id = &self.log.turn_id;
+                            self.log.shared.lock().announced(turn_id, &plan.id);
+                        }
                     }
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),
-        }
-    }
-
-    /// Speaks a sentence of the model's answer, which ends at `end` in it,
-    /// without its Markdown, when the voice is on and the turn goes on.
-    async fn speak(&self, speech: &mut TurnSpeech, sentence: &str, end: u32) {
-        if !self.can_speak(speech) {
-            return;
-        }
-        let Some(text) = speech.filter.speakable(sentence) else {
-            return;
-        };
-        self.say(speech, text, end).await;
-    }
-
-    /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
-    /// filter of its own: the values it quotes are still read without their
-    /// marks and addresses, and a code block the answer opened and never
-    /// closed cannot mute it. Whether the voice took it.
-    async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) -> bool {
-        if !self.can_speak(speech) {
-            return false;
-        }
-        let Some(text) = SpeechFilter::default().speakable(sentence) else {
-            return false;
-        };
-        // Not in the answer: it shows no more of it.
-        let end = speech.reached;
-        self.say(speech, text, end).await;
-        !speech.voice_failed
-    }
-
-    /// Whether a sentence of this turn may be spoken: the turn goes on, the
-    /// voice is on, and it has not refused a sentence already. Once
-    /// cancelled, the sentences still in hand (several can come from one
-    /// delta) are dropped: speech stays stopped.
-    fn can_speak(&self, speech: &TurnSpeech) -> bool {
-        !self.cancel.is_cancelled()
-            && !speech.voice_failed
-            && self.log.shared.lock().config.settings.voice_output
-    }
-
-    /// Hands one sentence to the voice, recorded first with where it ends in
-    /// the answer, so its `tts.sentence` finds it. A voice failure is logged
-    /// once: the rest of the turn goes on in text, the HUD showing it as it comes.
-    async fn say(&self, speech: &mut TurnSpeech, text: String, end: u32) {
-        let turn_id = &self.log.turn_id;
-        speech.reached = speech.reached.max(end);
-        self.log.shared.lock().said(turn_id, speech.reached);
-        match self.voice.speak(text, turn_id.clone(), self.lang).await {
-            Ok(()) => speech.spoke = true,
-            Err(err) => {
-                speech.voice_failed = true;
-                tracing::warn!(
-                    turn_id = %turn_id.as_str(),
-                    error = %err,
-                    "cannot speak: the rest of the answer is only shown"
-                );
-                self.log.publish(Event::SpeechSentence { end: None });
-            }
-        }
-    }
-
-    /// Tells the voice that the turn has no more sentences, once, when it
-    /// took one: its `tts.ended` then follows the turn's last sound. When
-    /// the voice is on and took none (the answer had nothing to read), the
-    /// HUD is told it reads none of it, so the answer shows whole.
-    async fn end_speech(&self, speech: &TurnSpeech) {
-        if speech.spoke {
-            self.voice.end_turn(self.log.turn_id.clone()).await;
-            return;
-        }
-        let voice_on = self.log.shared.lock().config.settings.voice_output;
-        if voice_on && !speech.voice_failed {
-            self.log.publish(Event::SpeechSentence { end: None });
         }
     }
 }

@@ -57,16 +57,31 @@ fn a_step_after_a_tool_that_answers_says_it_whole() {
 }
 
 #[test]
-fn an_answer_streams_once_its_first_sentence_closes() {
+fn a_step_after_a_tool_drops_even_a_full_sentence_before_another_call() {
+    let mut step = StepText::new(true);
+    assert_eq!(sent(&mut step, "J'ai trouvé le fichier. "), None);
+    assert_eq!(sent(&mut step, "Je regarde la suite."), None);
+    assert_eq!(
+        step.finish(StepEnd::Calls),
+        Ended::Kept {
+            text: "J'ai trouvé le fichier. Je regarde la suite.".to_owned(),
+            rest: None,
+        }
+    );
+}
+
+#[test]
+fn a_step_after_a_tool_releases_the_answer_at_its_end() {
     let mut step = StepText::new(true);
     assert_eq!(sent(&mut step, "Il fait 12 degrés."), None);
+    assert_eq!(sent(&mut step, " Prends"), None);
+    assert_eq!(sent(&mut step, " une veste."), None);
     assert_eq!(
-        sent(&mut step, " Prends").as_deref(),
-        Some("Il fait 12 degrés. Prends")
-    );
-    assert_eq!(
-        sent(&mut step, " une veste.").as_deref(),
-        Some(" une veste.")
+        step.finish(StepEnd::Answer),
+        Ended::Kept {
+            text: "Il fait 12 degrés. Prends une veste.".to_owned(),
+            rest: Some("Il fait 12 degrés. Prends une veste.".to_owned()),
+        }
     );
 }
 
@@ -97,7 +112,7 @@ fn a_claim_with_no_call_is_cut_before_a_word_goes_out() {
 }
 
 #[test]
-fn a_claim_followed_by_its_call_goes_out_whole_at_the_steps_end() {
+fn a_claim_followed_by_its_call_is_dropped_so_nothing_speaks_before_the_tool() {
     let mut step = judged();
     assert_eq!(step.feed("Je cherche sur le web."), None);
     assert_eq!(step.feed(" Un instant."), None);
@@ -105,7 +120,7 @@ fn a_claim_followed_by_its_call_goes_out_whole_at_the_steps_end() {
         step.finish(StepEnd::Calls),
         Ended::Kept {
             text: "Je cherche sur le web. Un instant.".to_owned(),
-            rest: Some("Je cherche sur le web. Un instant.".to_owned()),
+            rest: None,
         }
     );
 }

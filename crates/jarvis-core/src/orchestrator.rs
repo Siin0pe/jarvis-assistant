@@ -43,6 +43,7 @@ mod theme;
 mod tool_names;
 mod turn;
 mod turn_log;
+mod turn_speech;
 mod voice;
 mod voice_replies;
 mod voices;

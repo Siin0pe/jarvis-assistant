@@ -13,6 +13,10 @@ pub(super) struct Sentence {
     /// Its turn's token: cancelled by a stop, it drops the sentence wherever
     /// it is, and cuts it while it plays.
     pub(super) stop: CancellationToken,
+    /// Optional relevance token for a wait announcement (ADR-0118): when
+    /// cancelled before playback begins, the sentence is dropped without
+    /// cutting speech that has already started.
+    pub(super) still_relevant: Option<CancellationToken>,
     /// Its index in its turn, in the order the speaker took them. Joined to
     /// the next one, a short sentence takes the next one's.
     pub(super) index: u32,
@@ -40,6 +44,15 @@ impl ShortSentences {
             return Vec::new();
         }
         let mut ready = Vec::new();
+        // A cancellable wait announcement is never joined with another
+        // sentence: cancelling it must drop only itself.
+        if sentence.still_relevant.is_some() {
+            if let Some(held) = self.held.take() {
+                ready.push(held);
+            }
+            ready.push(sentence);
+            return ready;
+        }
         let sentence = match self.held.take() {
             // Joined with a space: the core cut the text after a sentence's
             // end and trimmed it.
@@ -82,6 +95,7 @@ mod tests {
             turn_id: TurnId::new(turn),
             lang,
             stop: CancellationToken::new(),
+            still_relevant: None,
             index: 0,
         }
     }

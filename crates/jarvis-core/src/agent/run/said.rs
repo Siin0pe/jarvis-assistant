@@ -1,24 +1,20 @@
-//! What of a step's text is shown and spoken: nothing between two tools,
-//! then the answer.
+//! What of a step's text is shown and spoken: nothing before or between tools,
+//! then the answer (ADR-0118).
 //!
 //! The loop knows whether a step ends with tool calls only at its finish,
 //! while the text streams first. Once a tool has run in the turn, a step's
-//! text waits until it proves to be an answer (its first sentence closes)
-//! or the step ends without a call; a step that ends with calls drops what
-//! waited. The voice loses no time to the wait: the speaker's splitter
-//! releases a sentence when the character after it arrives, the same
-//! character that releases the text here (`SentenceSplitter`).
+//! text waits until the step proves to be an answer (`StepEnd::Answer` or
+//! `StepEnd::Length`); a step that ends with calls drops what waited, so
+//! Jarvis never speaks between two tools.
 //!
-//! The turn's first steps, before any tool ran, stream as they come: a
-//! wait there would hold the first word of every answer that calls no tool
-//! (ENF-01). While the turn may still ask an answer again
-//! (`claims::second_try`), only an answer whose first words may begin a
-//! claim (« Je n'ai pas… ») waits, until its first sentence closes and is
-//! judged. One that claims an action waits for the step's end: with tool
-//! calls it goes out (« Je cherche sur le web. »), without any the step is
-//! cut, unseen and unheard, and the loop asks again, so the user never gets
-//! a wrong first answer and then the right one (JAR-413). « Il fait » goes
-//! out at once.
+//! The turn's first step, before any tool ran, streams as it comes unless its
+//! first words may begin a watched claim (`claims::second_try`): a wait there
+//! would hold the first word of every direct answer that calls no tool
+//! (ENF-01). When a first step begins a claim (« Je cherche sur le web. »,
+//! « Je n'ai pas… »), it waits for its end: if tool calls follow, the claim is
+//! dropped (the core handles long-task announcements, ADR-0118); if none
+//! follows, the step is cut, unseen and unheard, and the loop asks again
+//! (JAR-413). « Il fait » goes out at once.
 //!
 //! The second try of an answer already said, whose claim came after its
 //! first sentence, says nothing: the second only counts for the tool it
@@ -35,14 +31,14 @@ use crate::SentenceSplitter;
 enum Release {
     /// Everything goes out as it comes.
     Open,
-    /// Nothing until the first sentence closes: a word between two tools
-    /// says nothing, an answer goes out from its first sentence.
-    UntilSentence,
+    /// Nothing until the step ends as an answer: a step after a tool that
+    /// calls another tool drops all its text (ADR-0118).
+    UntilAnswer,
     /// The first words may begin a watched claim: they wait until they
     /// cannot, or until the first sentence closes and is judged.
     Judging(Watch),
     /// The first sentence made a watched claim: the step waits for its end,
-    /// sent whole when tool calls follow it, cut when none does.
+    /// dropped when tool calls follow it, cut when none does.
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
@@ -93,7 +89,7 @@ impl StepText {
     /// be an answer; before any tool, a step streams.
     pub(super) fn new(acted: bool) -> Self {
         Self::with(if acted {
-            Release::UntilSentence
+            Release::UntilAnswer
         } else {
             Release::Open
         })
@@ -127,7 +123,6 @@ impl StepText {
         self.text.push_str(delta);
         let closed = self.splitter.feed(delta);
         self.release = match self.release {
-            Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
                 Some(first) if claims::matches(first, watch) => Release::Claimed,
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
@@ -137,26 +132,30 @@ impl StepText {
         };
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence | Release::Judging(_) | Release::Claimed | Release::Held => None,
+            Release::UntilAnswer | Release::Judging(_) | Release::Claimed | Release::Held => None,
         }
     }
 
     /// Ends the step (`end`): its text and what is left to send. A step
-    /// that makes a watched claim and calls no tool is cut. A watched step's
-    /// text before its calls goes out; a later step's, or a held one's, does
-    /// not. An answer cut by the length limit keeps its text, never asked
-    /// again.
+    /// that makes a watched claim and calls no tool is cut. Any text still
+    /// held when tool calls follow is dropped so Jarvis speaks neither before
+    /// nor between tools (ADR-0118). An answer cut by the length limit keeps
+    /// its text, never asked again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
         let claims = match self.release {
             Release::Claimed => true,
             Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open | Release::UntilSentence | Release::Held => false,
+            Release::Open | Release::UntilAnswer | Release::Held => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
-        let first_step = matches!(self.release, Release::Judging(_) | Release::Claimed);
-        let rest = if self.release == Release::Held || (end == StepEnd::Calls && !first_step) {
+        let drop_on_calls = match self.release {
+            Release::Held | Release::Claimed | Release::UntilAnswer => true,
+            Release::Judging(_) => claims,
+            Release::Open => false,
+        };
+        let rest = if self.release == Release::Held || (end == StepEnd::Calls && drop_on_calls) {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {
                 // Its size only: the text is the user's conversation.

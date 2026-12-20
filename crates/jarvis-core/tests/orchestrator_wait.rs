@@ -22,8 +22,8 @@ use std::time::Duration;
 use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    Command, EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId,
-    ToolPlan, TurnId, TurnStatus, VoiceEvent,
+    AlwaysOffer, Command, EngineEvent, Event, EventEnvelope, Lang, PlanId, PlannedCall, PluginId,
+    ToolCall, ToolCallId, ToolPlan, TurnId, TurnStatus, VoiceEvent,
 };
 use serde_json::json;
 use support::{DrivenEngine, ask, done, setup_engine_on};
@@ -140,19 +140,28 @@ fn tool_call() -> ToolCall {
 /// The spoken announcement of a French turn, as seen.
 fn spoken_notice(spoken: bool) -> Seen {
     Seen::Notice {
-        text: "Ça prend un peu plus de temps.".into(),
+        text: "Je m'en occupe.".into(),
         spoken,
         of_turn: true,
     }
 }
 
 /// A plan announced by the permission gate.
-fn plan(id: &str, announcement: &str) -> Event {
+fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
     Event::ToolPlan {
         plan: ToolPlan {
             id: PlanId::new(id),
             announcement: announcement.into(),
-            calls: Vec::new(),
+            calls: vec![PlannedCall {
+                call: tool_call(),
+                summary: announcement.into(),
+                read_only: false,
+                reason: None,
+                needs_validation,
+                value: None,
+                folder: None,
+                always: AlwaysOffer::Never,
+            }],
             untrusted_sources: Vec::new(),
         },
     }
@@ -170,6 +179,8 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
         s.seen().await,
         [(1_500, Seen::Working), (6_000, spoken_notice(true))]
     );
+    assert_eq!(s.voice.spoken().len(), 1);
+    assert_eq!(s.voice.spoken()[0].1, "Je m'en occupe.");
     // Said once: a minute more of waiting says nothing.
     s.at(66_000).await;
     assert_eq!(s.seen().await, []);
@@ -325,9 +336,11 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
     let s = setup(true);
     let turn_id = s.orchestrator.submit(ask("supprime a.txt")).await;
     s.at(500).await;
-    // « Je vais supprimer a.txt. », then the card waits for the user.
-    s.bus
-        .publish(Some(turn_id), plan("p1", "Je vais supprimer a.txt."));
+    // « Je vais supprimer a.txt, d'accord ? », then the card waits for the user.
+    s.bus.publish(
+        Some(turn_id),
+        plan("p1", "Je vais supprimer a.txt, d'accord ?", true),
+    );
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -347,9 +360,10 @@ async fn only_a_plan_of_this_turn_counts() {
     // Plans of another turn, and of no turn, are not this turn's.
     s.bus.publish(
         Some(TurnId::new("other")),
-        plan("p2", "Je vais écrire b.txt."),
+        plan("p2", "Je vais écrire b.txt, d'accord ?", true),
     );
-    s.bus.publish(None, plan("p3", "Je vais lire c.txt."));
+    s.bus
+        .publish(None, plan("p3", "Je vais lire c.txt, d'accord ?", true));
     s.at(1_499).await;
     assert_eq!(s.seen().await, []);
     s.at(6_000).await;
@@ -357,6 +371,8 @@ async fn only_a_plan_of_this_turn_counts() {
         s.seen().await,
         [(1_500, Seen::Working), (6_000, spoken_notice(true))]
     );
+    assert_eq!(s.voice.spoken().len(), 1);
+    assert_eq!(s.voice.spoken()[0].1, "Je m'en occupe.");
 }
 
 #[tokio::test(start_paused = true)]
@@ -456,6 +472,7 @@ async fn with_the_voice_off_the_wait_is_only_shown() {
             (6_001, Seen::Ended(TurnStatus::Done))
         ]
     );
+    assert_eq!(s.voice.spoken(), Vec::new());
 }
 
 #[tokio::test(start_paused = true)]
