@@ -3,9 +3,15 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::said::MissingWhen;
+
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum RemindersError {
+    /// The model called `reminders.create` without a day or time the user
+    /// actually gave (`daySaid`, `timeSaid`).
+    #[error(transparent)]
+    Missing(#[from] MissingWhen),
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),

@@ -52,6 +52,18 @@ pub(crate) fn list() -> Vec<Tool> {
             "description": "The weekdays of a weekly repeat; the start's own when left out."
         })
     };
+    let day_said = || {
+        json!({
+            "type": "string",
+            "description": "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day."
+        })
+    };
+    let time_said = || {
+        json!({
+            "type": "string",
+            "description": "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
+        })
+    };
     let minutes = || {
         json!({
             "type": "integer",
@@ -66,13 +78,15 @@ pub(crate) fn list() -> Vec<Tool> {
             rmcp::object!({
                 "type": "object",
                 "properties": {
+                    "daySaid": day_said(),
+                    "timeSaid": time_said(),
                     "text": text(),
                     "at": at(),
                     "timeZone": time_zone(),
                     "repeat": repeat(),
                     "days": days()
                 },
-                "required": ["text", "at"],
+                "required": ["daySaid", "timeSaid", "text", "at"],
                 "additionalProperties": false
             }),
         ),
@@ -136,14 +150,50 @@ pub(crate) fn list() -> Vec<Tool> {
 }
 
 #[cfg(test)]
-mod order_tests {
+mod tests {
     use super::list;
-    use crate::names::RemindersTool;
+    use crate::names::{CREATE, RemindersTool};
 
     #[test]
     fn the_tools_served_are_every_name_in_order() {
         let served: Vec<String> = list().into_iter().map(|tool| tool.name.into()).collect();
         let named: Vec<&str> = RemindersTool::ALL.iter().map(RemindersTool::name).collect();
         assert_eq!(served, named);
+    }
+
+    #[test]
+    fn create_requires_day_said_and_time_said_first_with_measured_descriptions() {
+        let create = list()
+            .into_iter()
+            .find(|tool| tool.name.as_ref() == CREATE)
+            .expect("reminders.create");
+        assert_eq!(
+            create.description.as_deref(),
+            Some(
+                "Create a reminder, one time or repeating. The user's request gives the date: compute it from the current date and time zone in the system prompt."
+            )
+        );
+        let properties = create.input_schema["properties"]
+            .as_object()
+            .expect("properties object");
+        assert_eq!(
+            properties["daySaid"]["description"].as_str(),
+            Some(
+                "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day."
+            )
+        );
+        assert_eq!(
+            properties["timeSaid"]["description"].as_str(),
+            Some(
+                "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
+            )
+        );
+        let required: Vec<&str> = create.input_schema["required"]
+            .as_array()
+            .expect("required array")
+            .iter()
+            .map(|value| value.as_str().expect("string"))
+            .collect();
+        assert_eq!(required, ["daySaid", "timeSaid", "text", "at"]);
     }
 }

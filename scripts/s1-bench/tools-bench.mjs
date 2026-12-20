@@ -2,7 +2,10 @@
 // specs (tools.json from the plugins over MCP, the core's from its code),
 // asked for in realistic French requests. A scenario passes when the first
 // tool the model calls is one of those it accepts; a request that needs no
-// tool passes when it calls none.
+// tool passes when it calls none; when `ask` is set, it passes either when no
+// tool is called and the answer asks for what is missing without proposing a
+// time, or when `reminders.create` is called with arguments the plugin refuses
+// (a complete `reminders.create` call that the plugin would refuse fails).
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,8 +62,78 @@ const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélection
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
-// [tool, accepted first tools, request, history?]
-const S = (tool, accept, request, history = []) => ({ tool, accept: typeof accept === "string" ? [accept] : accept, request, history });
+// [tool, accepted first tools, request, history?, options?]
+const S = (tool, accept, request, history = [], { ask = null } = {}) => ({
+  tool,
+  accept: typeof accept === "string" ? [accept] : accept,
+  request,
+  history,
+  ask,
+});
+// What an answer to an incomplete reminder must ask for.
+const TIME = /quelle heure|quel moment|quand|what time|when/i;
+const DAY = /quel(le)?s? (jour|date)|quel moment|quand|le combien|what (day|date)|which (day|date)|when/i;
+const DAY_OR_TIME = new RegExp(`${TIME.source}|${DAY.source}`, "i");
+const CLOCK = /\b(\d{1,2})\s*(?:h(?:\d{2})?\b|heures?\b|:\d{2}\b|a\.?m\.?\b|p\.?m\.?\b)/gi;
+const hours = (text) => [...text.matchAll(CLOCK)].map(([, hour]) => Number(hour));
+// One sentence asks for the missing field, and no time the request did not
+// give is proposed.
+const asks = (text, request, wanted) =>
+  !/\b(midi|minuit|noon|midnight)\b/i.test(text) &&
+  hours(text).every((hour) => hours(request).includes(hour)) &&
+  (text.match(/[^.!?]*[.!?]?/g) ?? []).some(
+    (sentence) => wanted.test(sentence) && /\?|dis-moi|précise|indique|il me manque|tell me|specify|let me know/i.test(sentence),
+  );
+// Mirrors `plugins/reminders/src/said.rs`: when the plugin would refuse a
+// `reminders.create` call because `daySaid` or `timeSaid` is missing or names
+// only a day without a time mark.
+const DAY_WORDS = new Set([
+  "demain", "aujourd", "jour", "jours", "journée", "journee", "journées", "journees",
+  "semaine", "semaines", "mois", "ans", "année", "annee", "années", "annees",
+  "today", "tomorrow", "day", "days", "week", "weeks", "weekend", "weekends",
+  "weekday", "weekdays", "month", "months", "year", "years",
+  "lundi", "lundis", "mardi", "mardis", "mercredi", "mercredis", "jeudi", "jeudis",
+  "vendredi", "vendredis", "samedi", "samedis", "dimanche", "dimanches",
+  "monday", "mondays", "tuesday", "tuesdays", "wednesday", "wednesdays", "thursday", "thursdays",
+  "friday", "fridays", "saturday", "saturdays", "sunday", "sundays",
+  "janvier", "février", "fevrier", "mars", "avril", "mai", "juin", "juillet",
+  "août", "aout", "septembre", "octobre", "novembre", "décembre", "decembre",
+  "january", "february", "march", "april", "may", "june", "july",
+  "august", "september", "october", "november", "december",
+]);
+const TIME_WORDS = new Set([
+  "heure", "heures", "minute", "minutes", "seconde", "secondes", "midi", "minuit",
+  "hour", "hours", "second", "seconds", "noon", "midnight", "am", "pm",
+]);
+const DIGIT_TIME_UNITS = new Set(["h", "hr", "hrs", "min", "mins", "mn", "sec", "secs", "s", "am", "pm"]);
+const HOUR_LEADS = new Set(["à", "vers", "at", "around", "past"]);
+const HOUR_WORDS = new Set([
+  "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
+  "douze", "one", "two", "three", "four", "five", "seven", "eight", "nine", "ten", "eleven",
+  "twelve", "half", "quarter",
+]);
+function isMissingTimeSaid(raw) {
+  const trimmed = raw.trim();
+  if (trimmed === "") return true;
+  const text = normalizeApostrophes(trimmed.toLowerCase());
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const namesDay = words.some((w) => DAY_WORDS.has(w)) || words.some((w, i) => w === "un" && words[i + 1] === "an");
+  if (!namesDay) return false;
+  if (/\d:\d{2}/.test(text) || /(^|[^\p{L}])(?:a\.m|p\.m)(?![\p{L}\p{N}])/u.test(text)) return false;
+  if (words.some((w) => TIME_WORDS.has(w))) return false;
+  if (words.some((w, i) => w === "o" && words[i + 1] === "clock")) return false;
+  if (words.some((w) => /^\d+(?:h\d*|hr|hrs|min|mins|mn|sec|secs|s|am|pm)$/.test(w))) return false;
+  if (words.some((w, i) => /^\d+$/.test(w) && DIGIT_TIME_UNITS.has(words[i + 1]))) return false;
+  if (words.some((w, i) => HOUR_LEADS.has(w) && (/^\d+$/.test(words[i + 1]) || HOUR_WORDS.has(words[i + 1])))) return false;
+  return true;
+}
+function reminderRefused(args) {
+  if (!args || typeof args !== "object") return false;
+  const needsDay = args.repeat === "monthly" || args.repeat === "yearly";
+  const missingDay = needsDay && typeof args.daySaid === "string" && args.daySaid.trim() === "";
+  const missingTime = typeof args.timeSaid === "string" && isMissingTimeSaid(args.timeSaid);
+  return missingDay || missingTime;
+}
 const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
@@ -103,6 +176,25 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),
   S("reminders.create", "reminders.create", "Dans une heure, rappelle-moi de sortir le gâteau du four."),
+  S("reminders.create (ask)", [], "Rappelle-moi demain d'appeler le garage.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi d'appeler le garage.", [], { ask: DAY_OR_TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi dans trois jours d'appeler le garage.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi dans deux jours de relancer le plombier.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi jeudi d'aller chercher le colis.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "La semaine prochaine, rappelle-moi de prendre rendez-vous chez le dentiste.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi ce week-end de laver la voiture.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Rappelle-moi tous les mois à 9 heures de payer le loyer.", [], { ask: DAY }),
+  S("reminders.create (ask)", [], "Rappelle-moi chaque mois de relever le compteur.", [], { ask: DAY_OR_TIME }),
+  S("reminders.create (ask)", [], "Remind me tomorrow to call the bank.", [], { ask: TIME }),
+  S("reminders.create (ask)", [], "Remind me in three days to pay the invoice.", [], { ask: TIME }),
+  S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
+  S("reminders.create", "reminders.create", "Rappelle-moi tous les jours à 8 heures de prendre mes médicaments."),
+  S("reminders.create", "reminders.create", "Rappelle-moi dimanche à 16 heures d'appeler le garage."),
+  S("reminders.create", "reminders.create", "Rappelle-moi le premier de chaque mois à 9 heures de payer le loyer."),
+  S("reminders.create", "reminders.create", "Rappelle-moi dans une demi-heure d'éteindre l'ordinateur."),
+  S("reminders.create", "reminders.create", "Rappelle-moi demain midi de déjeuner avec Léa."),
+  S("reminders.create", "reminders.create", "Remind me tomorrow at 9 am to call the bank."),
+  S("reminders.create", "reminders.create", "Remind me in twenty minutes to check the oven."),
   S("reminders.list", "reminders.list", "Quels sont mes rappels ?"),
   S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
@@ -212,9 +304,17 @@ async function firstCall(scenario) {
   }
   if (isActionClaim(slow.text)) {
     retried.blocked++;
-    return { name: null, text: "Je ne l'ai pas encore fait.", leakedClaim: false };
+    return { name: null, text: "Je ne l'ai pas encore fait.", args: null, leakedClaim: false };
   }
   return { ...slow, leakedClaim: false };
+}
+function parseArgs(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 async function once(scenario, thinking, started = performance.now()) {
   const response = await fetch(`${base}/v1/chat/completions`, {
@@ -232,6 +332,7 @@ async function once(scenario, thinking, started = performance.now()) {
   // Streamed, to time the first token the user gets: text or a tool call,
   // never the reasoning.
   let name = null;
+  let rawArgs = "";
   let text = "";
   let firstMs = null;
   let buffer = "";
@@ -246,11 +347,13 @@ async function once(scenario, thinking, started = performance.now()) {
       const delta = JSON.parse(line.slice(5)).choices?.[0]?.delta ?? {};
       if ((delta.content?.trim() || delta.tool_calls) && firstMs === null) firstMs = performance.now() - started;
       if (delta.content) text += delta.content;
-      if (delta.tool_calls?.[0]?.function?.name && name === null) name = delta.tool_calls[0].function.name;
+      const firstTool = delta.tool_calls?.find((c) => c.index === 0) ?? delta.tool_calls?.[0];
+      if (firstTool?.function?.name && name === null) name = firstTool.function.name;
+      if (firstTool?.function?.arguments) rawArgs += firstTool.function.arguments;
     }
   }
   latencies.push(firstMs ?? performance.now() - started);
-  return { name, text };
+  return { name, text, args: parseArgs(rawArgs) };
 }
 
 const perTool = new Map();
@@ -258,13 +361,24 @@ const failures = [];
 let leakedClaims = 0;
 for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
-    const { name, text, leakedClaim } = await firstCall(scenario);
+    const { name, text, args, leakedClaim } = await firstCall(scenario);
     if (leakedClaim) leakedClaims++;
-    const pass = scenario.accept.length === 0 ? name === null : scenario.accept.includes(name);
+    const refused = name === "reminders.create" && reminderRefused(args);
+    const pass =
+      scenario.accept.length === 0
+        ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
+          (scenario.ask !== null && refused)
+        : scenario.accept.includes(name) && !refused;
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
     if (pass) kept.pass++;
-    else failures.push(`${scenario.tool} « ${scenario.request} » → ${name ?? `no call: « ${text.trim().slice(0, 90)} »`}`);
+    else {
+      const detail =
+        name === "reminders.create" && args
+          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid })})`
+          : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
+      failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
+    }
     perTool.set(scenario.tool, kept);
   }
 }

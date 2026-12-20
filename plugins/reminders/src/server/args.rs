@@ -4,11 +4,20 @@
 use serde::Deserialize;
 
 use crate::model::{DayName, Repeat};
+use crate::said::{SaidDay, SaidTime, SaidWhen};
 
 /// What `reminders.create` takes.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CreateArgs {
+    /// The user's own words that give the day; absent when the reminders
+    /// window creates a reminder directly.
+    #[serde(default)]
+    pub(crate) day_said: Option<SaidDay>,
+    /// The user's own words that give the time or delay; absent when the
+    /// reminders window creates a reminder directly.
+    #[serde(default)]
+    pub(crate) time_said: Option<SaidTime>,
     /// What the user asked to be reminded of.
     pub(crate) text: String,
     /// The first occurrence, as local date and time.
@@ -22,6 +31,14 @@ pub(crate) struct CreateArgs {
     /// The weekdays of a weekly repeat.
     #[serde(default)]
     pub(crate) days: Vec<DayName>,
+}
+
+impl CreateArgs {
+    /// The day and time words the caller supplied, for validation before
+    /// anything is created.
+    pub(crate) fn said(&self) -> SaidWhen<'_> {
+        SaidWhen::new(self.day_said.as_ref(), self.time_said.as_ref())
+    }
 }
 
 /// What `reminders.update` takes: at least one field besides `id`.

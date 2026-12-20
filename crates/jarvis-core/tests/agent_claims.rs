@@ -277,6 +277,21 @@ async fn a_repeated_past_tense_claim_without_tool_is_replaced_by_an_honest_notic
 }
 
 #[tokio::test]
+async fn a_claimed_action_followed_by_a_question_is_still_caught() {
+    let answer = "Je l'ai annulé. Autre chose ?";
+    let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule ce rappel.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2, "asked again");
+    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+}
+
+#[tokio::test]
 async fn a_second_try_that_answers_honestly_without_claiming_is_kept() {
     let model = fakes::model(vec![
         says(&["Je l'ai donc annulé."]),
