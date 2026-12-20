@@ -1,3 +1,4 @@
+use super::super::super::claims::Watch;
 use super::{Ended, StepEnd, StepText};
 
 /// What a delta sends, `None` while it waits.
@@ -26,7 +27,7 @@ fn play(mut step: StepText, deltas: &[&str], calls: bool) -> String {
 
 /// A first step of a turn that may still ask an answer again.
 fn judged() -> StepText {
-    StepText::of_step(false, false, true)
+    StepText::of_step(false, false, Some(Watch::Any))
 }
 
 #[test]
@@ -147,6 +148,37 @@ fn a_claim_cut_by_the_length_limit_keeps_its_text() {
         Ended::Kept {
             text: "Je supprime".to_owned(),
             rest: Some("Je supprime".to_owned()),
+        }
+    );
+}
+
+#[test]
+fn a_past_tense_claim_with_adverb_is_cut_before_a_word_goes_out() {
+    let mut step = judged();
+    assert_eq!(step.feed("J'ai"), None);
+    assert_eq!(step.feed(" donc"), None);
+    assert_eq!(step.feed(" annulé le rendez-vous."), None);
+    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+}
+
+#[test]
+fn a_second_try_cuts_an_action_claim_and_streams_a_true_refusal() {
+    let mut action = StepText::of_step(false, false, Some(Watch::ActionOnly));
+    assert_eq!(action.feed("Je l'ai"), None);
+    assert_eq!(action.feed(" donc annulé."), None);
+    assert_eq!(action.finish(StepEnd::Answer), Ended::Cut);
+
+    let mut refusal = StepText::of_step(false, false, Some(Watch::ActionOnly));
+    assert_eq!(refusal.feed("Je"), None);
+    assert_eq!(
+        refusal.feed(" ne peux pas.").as_deref(),
+        Some("Je ne peux pas.")
+    );
+    assert_eq!(
+        refusal.finish(StepEnd::Answer),
+        Ended::Kept {
+            text: "Je ne peux pas.".to_owned(),
+            rest: None,
         }
     );
 }

@@ -27,7 +27,7 @@
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
-use super::super::claims::{claims_an_action, could_begin_a_claim};
+use super::super::claims::{self, Watch};
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -38,11 +38,11 @@ enum Release {
     /// Nothing until the first sentence closes: a word between two tools
     /// says nothing, an answer goes out from its first sentence.
     UntilSentence,
-    /// The first words may begin a claim: they wait until they cannot, or
-    /// until the first sentence closes and is judged.
-    Judging,
-    /// The first sentence claims an action: the step waits for its end, sent
-    /// whole when tool calls follow it, cut when none does.
+    /// The first words may begin a watched claim: they wait until they
+    /// cannot, or until the first sentence closes and is judged.
+    Judging(Watch),
+    /// The first sentence made a watched claim: the step waits for its end,
+    /// sent whole when tool calls follow it, cut when none does.
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
@@ -111,12 +111,12 @@ impl StepText {
 
     /// The text of a step of a turn where a tool ran (`acted`): held when
     /// it is the second try of an answer already said (`held`), its start
-    /// judged while an answer may still be asked again (`may_ask_again`).
-    pub(super) fn of_step(acted: bool, held: bool, may_ask_again: bool) -> Self {
+    /// judged against `watch` while a claim may still be cut.
+    pub(super) fn of_step(acted: bool, held: bool, watch: Option<Watch>) -> Self {
         if held {
             Self::held()
-        } else if may_ask_again {
-            Self::with(Release::Judging)
+        } else if let Some(watch) = watch {
+            Self::with(Release::Judging(watch))
         } else {
             Self::new(acted)
         }
@@ -128,33 +128,34 @@ impl StepText {
         let closed = self.splitter.feed(delta);
         self.release = match self.release {
             Release::UntilSentence if !closed.is_empty() => Release::Open,
-            Release::Judging => match closed.first() {
-                Some(first) if claims_an_action(first) => Release::Claimed,
-                None if could_begin_a_claim(&self.text) => Release::Judging,
+            Release::Judging(watch) => match closed.first() {
+                Some(first) if claims::matches(first, watch) => Release::Claimed,
+                None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
                 Some(_) | None => Release::Open,
             },
             unchanged => unchanged,
         };
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence | Release::Judging | Release::Claimed | Release::Held => None,
+            Release::UntilSentence | Release::Judging(_) | Release::Claimed | Release::Held => None,
         }
     }
 
     /// Ends the step (`end`): its text and what is left to send. A step
-    /// that claims an action and calls no tool is cut. A first step's text
-    /// before its calls goes out; a later step's, or a held one's, does not.
-    /// An answer cut by the length limit keeps its text, never asked again.
+    /// that makes a watched claim and calls no tool is cut. A watched step's
+    /// text before its calls goes out; a later step's, or a held one's, does
+    /// not. An answer cut by the length limit keeps its text, never asked
+    /// again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
         let claims = match self.release {
             Release::Claimed => true,
-            Release::Judging => claims_an_action(&self.text),
+            Release::Judging(watch) => claims::matches(&self.text, watch),
             Release::Open | Release::UntilSentence | Release::Held => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
-        let first_step = matches!(self.release, Release::Judging | Release::Claimed);
+        let first_step = matches!(self.release, Release::Judging(_) | Release::Claimed);
         let rest = if self.release == Release::Held || (end == StepEnd::Calls && !first_step) {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {

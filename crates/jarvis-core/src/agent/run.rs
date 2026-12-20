@@ -2,7 +2,7 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, MemoryItem, Thinking,
+    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MemoryItem, Thinking,
     TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
@@ -33,7 +33,7 @@ use execute::execute;
 
 use answer::{Answer, answer};
 pub(crate) use parts::Parts;
-use retry::Retry;
+use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit, race};
 use tools::{fit_tools, offered_tools};
@@ -119,32 +119,14 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let skills = parts.skills.read().list();
-    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
-
-    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
-    // Each is named in the prompt, for `plugins.enable` to turn it on.
-    let off = parts.plugins_tool.off();
-
-    // One request for the whole turn: each step adds to its conversation,
-    // nothing is copied (the model reads it by reference).
-    let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
-    // The connections' tools past a tenth of the context wait for
-    // `tools.load`; the owners keep them, so a call to one is read.
-    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
-    let specs = fit_tools(&mut owners, specs, budget.tools_share());
-    let prompt::Conversation {
-        messages,
+    let PreparedTurn {
+        owners,
+        deferred,
+        budget,
+        mut with_tools,
         mut history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
-    let mut request = ChatRequest {
-        model: context.profile.name.as_str().to_owned(),
-        messages,
-        tools: specs,
-        thinking: Thinking::from_setting(context.thinking),
-    };
-    // The tools go with every step's request.
-    let mut with_tools = budget.less_tools(&request.tools);
+        mut request,
+    } = prepare(parts, context, cancel).await?;
     let mut retried = false;
     // Whether a step's tools ran, and an answer asked again.
     let mut acted = false;
@@ -164,8 +146,12 @@ async fn turn(
         let Answer::Given { text, finish, said } =
             answer(parts, &request, step, cancel, events).await?
         else {
-            // It claimed an action and called no tool: asked again (JAR-413).
-            request.thinking = retry.after_cut();
+            let Some(second) =
+                finish_no_calls(retry.after_cut(), context.turn.lang, cancel, events).await?
+            else {
+                return Ok(());
+            };
+            request.thinking = second;
             continue;
         };
         *usage = finish.usage.or(*usage);
@@ -177,15 +163,13 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            if let Some(second) = retry.after_answer(&text, thinking, acted, said) {
-                request.thinking = second;
-                // Ends the first answer's sentence before the next step's.
-                if said {
-                    emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
-                }
-                continue;
-            }
-            return Ok(());
+            let next = retry.after_answer(&text, thinking, acted, said);
+            let Some(second) = finish_no_calls(next, context.turn.lang, cancel, events).await?
+            else {
+                return Ok(());
+            };
+            request.thinking = second;
+            continue;
         }
         // An id the model passes must come from a tool result (ADR-0112).
         let read: Vec<Result<ToolCall, String>> = requested
@@ -238,6 +222,79 @@ async fn turn(
         ending::say_cut(context.turn.lang, cancel, events).await?;
     }
     Ok(())
+}
+
+/// The request, tool owners and context budget built once at the start of a
+/// turn.
+struct PreparedTurn {
+    owners: std::collections::HashMap<String, jarvis_protocol::PluginId>,
+    deferred: Deferred,
+    budget: prompt::PromptBudget,
+    with_tools: prompt::PromptBudget,
+    history_turns: Vec<usize>,
+    request: ChatRequest,
+}
+
+async fn prepare(
+    parts: &Parts,
+    context: &TurnContext,
+    cancel: &CancellationToken,
+) -> Result<PreparedTurn, Stop> {
+    let skills = parts.skills.read().list();
+    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
+    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
+    // Each is named in the prompt, for `plugins.enable` to turn it on.
+    let off = parts.plugins_tool.off();
+    let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
+    // The connections' tools past a tenth of the context wait for
+    // `tools.load`; the owners keep them, so a call to one is read.
+    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
+    let specs = fit_tools(&mut owners, specs, budget.tools_share());
+    let prompt::Conversation {
+        messages,
+        history_turns,
+    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
+    let request = ChatRequest {
+        model: context.profile.name.as_str().to_owned(),
+        messages,
+        tools: specs,
+        thinking: Thinking::from_setting(context.thinking),
+    };
+    let with_tools = budget.less_tools(&request.tools);
+    Ok(PreparedTurn {
+        owners,
+        deferred,
+        budget,
+        with_tools,
+        history_turns,
+        request,
+    })
+}
+
+/// Applies `next` after a step with no tool call: returns `Some(thinking)`
+/// when the loop asks the model again, or `None` when the turn ends.
+async fn finish_no_calls(
+    next: Next,
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<Option<Thinking>, Stop> {
+    match next {
+        Next::AskAgain {
+            thinking,
+            add_newline,
+        } => {
+            if add_newline {
+                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
+            }
+            Ok(Some(thinking))
+        }
+        Next::SayNotDone { after_text } => {
+            ending::say_not_done(lang, after_text, cancel, events).await?;
+            Ok(None)
+        }
+        Next::Finish => Ok(None),
+    }
 }
 
 /// The tools the plugins offer and the memories the request recalls,
