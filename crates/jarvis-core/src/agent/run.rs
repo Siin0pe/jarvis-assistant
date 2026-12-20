@@ -24,6 +24,7 @@ mod execute;
 mod parts;
 mod retry;
 mod said;
+mod stop;
 mod tools;
 
 use deferred::Deferred;
@@ -34,22 +35,11 @@ use answer::{Answer, answer};
 pub(crate) use parts::Parts;
 use retry::Retry;
 use said::StepText;
+use stop::{Stop, emit, race};
 use tools::{fit_tools, offered_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
-
-/// Why a turn stopped before its answer.
-enum Stop {
-    /// Cancelled: barge-in, « stop », a new request.
-    Interrupted,
-    /// Something failed; the message goes to `turn.ended`.
-    Failed(String),
-    /// The request does not fit the model's context, even bounded: the
-    /// user is told in the turn's language, and the reason goes to
-    /// `turn.ended`.
-    ContextFull(String),
-}
 
 /// Runs the turn and sends its events, always ending with
 /// [`EngineEvent::Done`] and nothing after.
@@ -108,25 +98,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
         error: Some(error),
         usage,
     }
-}
-
-/// Sends an event to the turn's stream, waiting while it is full
-/// (backpressure), unless the turn is cancelled first.
-///
-/// # Errors
-///
-/// [`Stop::Interrupted`] when the turn is cancelled, or the stream was
-/// dropped: nobody reads the turn any more, so it stops as on a cancel,
-/// without asking the model or running a tool for nobody.
-async fn emit(
-    events: &mpsc::Sender<EngineEvent>,
-    cancel: &CancellationToken,
-    event: EngineEvent,
-) -> Result<(), Stop> {
-    // `Sender::send` is cancel safe: a lost race sends nothing.
-    race(cancel, events.send(event))
-        .await?
-        .map_err(|_dropped| Stop::Interrupted)
 }
 
 /// The turn's failure when the model's tool calls are malformed again.
@@ -437,15 +408,6 @@ async fn run_plan(
         messages.push(ChatMessage::User(parts));
     }
     Ok(quiet)
-}
-
-/// Waits for `future` unless the turn is cancelled first.
-async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(Stop::Interrupted),
-        value = future => Ok(value),
-    }
 }
 
 #[cfg(test)]

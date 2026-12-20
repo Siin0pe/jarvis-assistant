@@ -8,7 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::parts::Parts;
 use super::said::{Ended, StepEnd, StepText};
-use super::{Stop, emit, race};
+use super::stop::{Stop, emit, race};
 
 /// What the model answered in one step.
 pub(super) enum Answer {

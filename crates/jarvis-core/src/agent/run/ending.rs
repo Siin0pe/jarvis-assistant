@@ -6,7 +6,7 @@ use jarvis_protocol::{EngineEvent, Lang, TurnContext};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::{Stop, emit};
+use super::stop::{Stop, emit};
 use crate::quiet_tool::{self, Quiet};
 
 /// Says the model's answer was cut by its length limit, in the
