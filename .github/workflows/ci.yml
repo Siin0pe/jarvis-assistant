@@ -614,6 +614,15 @@ jobs:
     name: Coverage
     runs-on: ubuntu-latest
     continue-on-error: true
+    env:
+      # A test that ends a child process (a plugin, a server) while it writes
+      # its profile leaves a truncated .profraw, and llvm-profdata's default
+      # failure mode (`any`) then refuses the whole merge although every test
+      # passed. `all` drops a corrupt profile and fails only when none can be
+      # merged. cargo-llvm-cov passes this to every llvm-profdata call
+      # (`LLVM_PROFDATA_FLAGS`, a space-separated list), the `report` steps
+      # included. https://llvm.org/docs/CommandGuide/llvm-profdata.html
+      LLVM_PROFDATA_FLAGS: -failure-mode=all
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
