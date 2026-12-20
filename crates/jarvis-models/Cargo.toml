@@ -42,9 +42,9 @@ download = [
     "dep:anyhow",
     "dep:async-trait",
     "dep:bzip2",
+    "dep:dirs",
     "dep:futures",
     "dep:http-content-range",
-    "dep:jarvis-storage",
     "dep:lexopt",
     "dep:reqwest",
     "dep:fs4",
@@ -63,7 +63,7 @@ jarvis-protocol.workspace = true
 # The model file the user brings, resolved through links and `..` to its
 # canonical form, case as the disk has it (JAR-265, JAR-312).
 soft-canonicalize = { workspace = true, features = ["dunce"] }
-jarvis-storage = { workspace = true, optional = true }
+dirs = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 # `ModelStore`, the core's port to the models folder (JAR-37).
 async-trait = { workspace = true, optional = true }

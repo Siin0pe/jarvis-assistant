@@ -92,12 +92,33 @@ fn is_private_v4(address: Ipv4Addr) -> bool {
 }
 
 fn is_private_v6(address: Ipv6Addr) -> bool {
+    let segs = address.segments();
+    let octets = address.octets();
+    // IPv4-compatible `::/96` (deprecated), NAT64 (`64:ff9b::/96` and
+    // `64:ff9b:1::/48`), 6to4 (`2002::/16`), and deprecated site-local
+    // (`fec0::/10`), matching the HUD's `sources.ts`.
+    let ipv4_compat = segs[..6] == [0; 6];
+    let nat64_well_known = segs[0] == 0x0064
+        && segs[1] == 0xff9b
+        && segs[2..6] == [0; 4]
+        && is_private_v4(Ipv4Addr::new(
+            octets[12], octets[13], octets[14], octets[15],
+        ));
+    let nat64_local = segs[0] == 0x0064 && segs[1] == 0xff9b && segs[2] == 0x0001;
+    let six_to_four = segs[0] == 0x2002
+        && is_private_v4(Ipv4Addr::new(octets[2], octets[3], octets[4], octets[5]));
+    let site_local = (segs[0] & 0xffc0) == 0xfec0;
     address.is_loopback()
         || address.is_unspecified()
         || address.is_unique_local()
         || address.is_unicast_link_local()
         || address.is_multicast()
         || address.to_ipv4_mapped().is_some_and(is_private_v4)
+        || ipv4_compat
+        || nat64_well_known
+        || nat64_local
+        || six_to_four
+        || site_local
 }
 
 #[cfg(test)]
@@ -142,8 +163,18 @@ mod tests {
             "http://[fc00::1]/",
             "http://[::]/",
             "http://[::ffff:10.0.0.1]/",
+            "http://[::127.0.0.1]/",
+            "http://[64:ff9b::127.0.0.1]/",
+            "http://[64:ff9b::10.0.0.1]/",
+            "http://[64:ff9b:1::1]/",
+            "http://[2002:7f00:1::]/",
+            "http://[2002:0a00:0001::]/",
+            "http://[fec0::1]/",
         ] {
             assert!(is_private(&Url::parse(address).unwrap()), "{address}");
+        }
+        for address in ["http://[64:ff9b::1.1.1.1]/", "http://[2002:0101:0101::]/"] {
+            assert!(!is_private(&Url::parse(address).unwrap()), "{address}");
         }
     }
 

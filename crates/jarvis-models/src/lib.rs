@@ -58,6 +58,7 @@ pub mod store;
 #[cfg(feature = "download")]
 mod unpack;
 pub mod voice;
+mod voice_models;
 
 pub use brought::DiskModelFiles;
 pub use digest::{BadDigest, Sha256Digest};
@@ -73,3 +74,4 @@ pub use space::{FreeSpace, RESERVE, system_free_space};
 #[cfg(feature = "download")]
 pub use store::ModelsFolder;
 pub use voice::{Voice, VoiceEngine};
+pub use voice_models::ManifestVoiceModels;

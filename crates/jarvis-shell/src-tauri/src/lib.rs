@@ -124,7 +124,11 @@ fn resources_dir(package: &tauri::PackageInfo) -> Option<PathBuf> {
 
 /// The voice over the system's devices and the data folder's models.
 fn system_voice(data: &DataDir) -> SystemVoice {
-    SystemVoice::new(data.models_dir())
+    let models = data.models_dir();
+    SystemVoice::new(
+        &models,
+        Arc::new(jarvis_models::ManifestVoiceModels::bundled(&models)),
+    )
 }
 
 /// The build's plugins: their folders in the resources, their servers'

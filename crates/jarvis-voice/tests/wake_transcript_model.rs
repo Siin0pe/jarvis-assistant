@@ -183,6 +183,22 @@ fn read_clips(dir: &Path) -> Vec<Clip> {
         .collect()
 }
 
+fn test_system_voice(mic: Arc<FileMic>) -> SystemVoice {
+    let models = path_from("JARVIS_TEST_MODELS");
+    SystemVoice::new(
+        &models,
+        Arc::new(jarvis_models::ManifestVoiceModels::bundled(&models)),
+    )
+    .with_devices(
+        mic as Arc<dyn AudioBackend>,
+        Arc::new(|| {
+            Err(jarvis_voice::OutputError::Device(
+                "none in this test".to_owned(),
+            ))
+        }),
+    )
+}
+
 #[tokio::test]
 #[ignore = "needs Silero VAD v6, Nemotron and the synthetic clips: see the module's doc"]
 async fn the_name_in_the_transcript_wakes_jarvis_and_nothing_else_does() {
@@ -192,14 +208,7 @@ async fn the_name_in_the_transcript_wakes_jarvis_and_nothing_else_does() {
 
     let mic = Arc::new(FileMic::default());
     let sink = Arc::clone(&mic.sink);
-    let system = SystemVoice::new(path_from("JARVIS_TEST_MODELS")).with_devices(
-        Arc::clone(&mic) as Arc<dyn AudioBackend>,
-        Arc::new(|| {
-            Err(jarvis_voice::OutputError::Device(
-                "none in this test".to_owned(),
-            ))
-        }),
-    );
+    let system = test_system_voice(Arc::clone(&mic));
     let voice = VoiceServiceClient::new(Arc::new(ListenOnly(system)));
     let mut events = voice.take_events().unwrap();
     let loading = Instant::now();

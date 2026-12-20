@@ -28,6 +28,7 @@ pub mod report;
 pub mod score;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
@@ -126,9 +127,12 @@ fn run_model(
     sessions: &[Vec<Clip>],
     voice_over: Option<&std::path::Path>,
 ) -> anyhow::Result<ModelRun> {
-    let parts = SystemVoice::new(models)
-        .listening(recognition)
-        .context("listening models")?;
+    let parts = SystemVoice::new(
+        models,
+        Arc::new(jarvis_models::ManifestVoiceModels::bundled(models)),
+    )
+    .listening(recognition)
+    .context("listening models")?;
     anyhow::ensure!(
         parts.recognition == recognition,
         "the {recognition:?} recognition model is not installed in the models folder"
