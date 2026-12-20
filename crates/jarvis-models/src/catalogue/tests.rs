@@ -87,7 +87,18 @@ fn an_active_size_of_the_catalogue_is_kept_and_an_unknown_one_is_not_invented() 
 #[test]
 fn the_catalogue_has_one_profile_per_size_and_unique_names() {
     let names: Vec<_> = TIERS.iter().map(|tier| tier.name).collect();
-    assert_eq!(names, ["4gb", "8gb", "12gb", "16gb-qwen4", "16gb", "32gb"]);
+    assert_eq!(
+        names,
+        [
+            "4gb",
+            "8gb",
+            "12gb",
+            "16gb-qwen4",
+            "16gb",
+            "32gb",
+            "32gb-glimmer",
+        ]
+    );
 }
 
 #[test]
@@ -115,6 +126,7 @@ fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
             ("16gb-qwen4".to_owned(), 16),
             ("16gb".to_owned(), 16),
             ("32gb".to_owned(), 32),
+            ("32gb-glimmer".to_owned(), 32),
         ]
     );
     // The name starts with the card size; a second model for one size
@@ -208,10 +220,18 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
                 32,
                 ModelStrength::MostCapable
             ),
+            (
+                "32gb-glimmer".to_owned(),
+                "Muse-Glimmer-1.5-30B".to_owned(),
+                19_246_235_712 + 2_055_298_080,
+                22_016,
+                32,
+                ModelStrength::DenseCapable
+            ),
         ]
     );
     // The GiB the research note gives, in tenths, is what the MiB holds.
-    for (model, tenths) in models.iter().zip([42, 67, 98, 150, 145, 212]) {
+    for (model, tenths) in models.iter().zip([42, 67, 98, 150, 145, 212, 215]) {
         assert_eq!(
             (u64::from(model.vram_mib.get()) * 10 + 512) / 1024,
             tenths,

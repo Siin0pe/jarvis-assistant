@@ -49,7 +49,7 @@ struct Tier {
     strength: ModelStrength,
 }
 
-const TIERS: [Tier; 6] = [
+const TIERS: [Tier; 7] = [
     Tier {
         name: "4gb",
         model_id: "qwen3.5-4b-q4-k-m",
@@ -118,6 +118,21 @@ const TIERS: [Tier; 6] = [
         model_name: "Qwen4-35B-A3B",
         vram_mib: 21_709,
         strength: ModelStrength::MostCapable,
+    },
+    // Second model at 32 GB (ADR-0117): Muse-Glimmer-1.5-30B Q4_K_M beside
+    // Qwen4-35B-A3B, both also selectable on smaller GPUs with enough RAM
+    // through automatic weight offloading.
+    Tier {
+        name: "32gb-glimmer",
+        model_id: "muse-glimmer-1.5-30b-q4-k-m",
+        mmproj_id: "muse-glimmer-1.5-30b-mmproj",
+        // Estimate (not measured on a 32 GB card, ADR-0117): 17.92 GiB weights
+        // (18,355 MiB) + 1.91 GiB Q8_0 vision projector on GPU (1,960 MiB) +
+        // ~1.66 GiB KV cache and compute buffers = 22,016 MiB (21.5 GiB).
+        size_gib: 32,
+        model_name: "Muse-Glimmer-1.5-30B",
+        vram_mib: 22_016,
+        strength: ModelStrength::DenseCapable,
     },
 ];
 

@@ -20,15 +20,17 @@ pub(crate) const LOG_FORMAT_ARGS: [&str; 4] =
 
 /// The sources whose lines are logged, as llama.cpp names them at the start
 /// of a message.
-const REPORTED: [&str; 10] = [
+const REPORTED: [&str; 12] = [
     // The CUDA devices found, with their memory.
     "ggml_cuda_init:",
-    // What `--fit` measured and decided, per device.
+    // What `--fit` and `--moe-cache-fit` measured and decided, per device.
     "common_params_fit_impl:",
     "common_fit_params:",
+    "common_moe_cache_fit:",
     "common_memory_breakdown_print:",
-    // The layers put on the GPU and the size of each buffer.
+    // The layers and MoE cache put on the GPU and the size of each buffer.
     "load_tensors:",
+    "llama_moe_cache:",
     "llama_kv_cache:",
     "llama_memory_recurrent:",
     "sched_reserve:",

@@ -120,6 +120,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0114](ADR-0114-recognition-model-recommended-by-the-processor.md) | A first launch preselects the medium recognition model on a processor that runs AVX2, the light one otherwise; the journey's microphone step and « Écoute et mémoire » say which one is recommended | Proposed |
 | [0115](ADR-0115-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page *(renumbered from duplicate 0049)* | Proposed |
 | [0116](ADR-0116-tool-access-and-parsed-rules.md) | A tool's manifest says one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`) instead of three flags; the gate keeps each tool parsed as `ToolRules`, where a confirmation exists only for a change and a wait sentence only for a read | Accepted |
+| [0117](ADR-0117-muse-glimmer-and-gpu-vision-with-ram-offload.md) | Muse Glimmer 1.5 (30B) beside Qwen4-35B-A3B (`32gb-glimmer`), llama.cpp b13551, vision (`--mmproj-offload`) and compute on the GPU, automatic RAM weight offloading (`--moe-cache-fit`, `--fit on`) and hybrid GPU + RAM selection in onboarding | Proposed |
 
 ## Template
 

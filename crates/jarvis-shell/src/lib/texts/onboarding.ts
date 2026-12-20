@@ -113,6 +113,7 @@ export const onboardingTexts = {
       largeDense: "Grand et éprouvé",
       mostCapable: "Le plus grand",
       fastLarge: "Grand et rapide",
+      denseCapable: "Grand modèle dense",
     } satisfies Record<ModelStrength, string>,
     /** What each model brings, in one line. */
     strengths: {
@@ -123,6 +124,8 @@ export const onboardingTexts = {
       mostCapable: "Les réponses les plus fines : le même modèle que « Grand et rapide », moins compressé.",
       fastLarge:
         "Le même modèle que « Le plus grand », compressé pour une carte de 16 Go ; une table lue sur le disque alourdit son téléchargement.",
+      denseCapable:
+        "Autre grand modèle (30 B dense, Muse Glimmer 1.5), téléchargement plus léger ; décharge en RAM si ta carte est plus petite.",
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",

@@ -16,8 +16,9 @@ pub enum ProjectorPlace {
 }
 
 /// Where every launch of llama-server puts the vision projector: on the
-/// processor, so the language model stays whole on the GPU (ADR-0088).
-pub const PROJECTOR_PLACE: ProjectorPlace = ProjectorPlace::Processor;
+/// graphics card, beside compute, while excess weights offload to RAM
+/// automatically (ADR-0117, superseding ADR-0088 decision 1).
+pub const PROJECTOR_PLACE: ProjectorPlace = ProjectorPlace::Gpu;
 
 /// How finely the model reads a screen capture (« Lecture de l'écran »):
 /// fast, or precise enough for small figures. Times measured on the 8 GB
@@ -71,16 +72,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_projector_on_the_processor_reads_fast_by_default() {
-        assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Processor);
-        assert_eq!(ScreenReading::default(), ScreenReading::Fast);
+    fn the_projector_on_the_graphics_card_reads_precisely_by_default() {
+        assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Gpu);
+        assert_eq!(ScreenReading::default(), ScreenReading::Precise);
     }
 
     #[test]
-    fn the_projector_on_the_graphics_card_reads_precisely() {
+    fn the_projector_on_the_processor_reads_fast() {
         assert_eq!(
-            ScreenReading::for_projector(ProjectorPlace::Gpu),
-            ScreenReading::Precise
+            ScreenReading::for_projector(ProjectorPlace::Processor),
+            ScreenReading::Fast
         );
     }
 

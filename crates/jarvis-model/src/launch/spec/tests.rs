@@ -76,12 +76,14 @@ fn leaves_gpu_layers_to_llama_server() {
 }
 
 #[test]
-fn runs_the_vision_projector_on_the_processor() {
+fn runs_the_vision_projector_and_moe_cache_fit_on_the_gpu() {
     let dir = models();
     let args = args(&spec(&profile(), dir.path()).unwrap());
-    // The default screen reading follows this place.
-    assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Processor);
-    assert!(args.contains(&"--no-mmproj-offload".to_owned()));
+    // The default screen reading follows this place (ADR-0117).
+    assert_eq!(PROJECTOR_PLACE, ProjectorPlace::Gpu);
+    assert!(args.contains(&"--mmproj-offload".to_owned()));
+    assert!(!args.contains(&"--no-mmproj-offload".to_owned()));
+    assert!(args.contains(&"--moe-cache-fit".to_owned()));
     assert!(!args.contains(&"--fit-target".to_owned()));
 }
 
@@ -229,6 +231,7 @@ fn mmproj_is_optional() {
     profile.mmproj = None;
     let args = args(&spec(&profile, dir.path()).unwrap());
     assert!(!args.contains(&"--mmproj".to_owned()));
+    assert!(!args.contains(&"--mmproj-offload".to_owned()));
     assert!(!args.contains(&"--no-mmproj-offload".to_owned()));
     assert!(!args.contains(&"--image-max-tokens".to_owned()));
 }

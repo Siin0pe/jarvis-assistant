@@ -246,6 +246,48 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
 }
 
 #[test]
+fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
+    let at = |vram_mib: u32, ram_mib: u32| {
+        machine(
+            Some(NvidiaCard {
+                name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+                vram_total_mib: Some(Mib::new(vram_mib)),
+                vram_free_mib: None,
+                driver_version: Some("580.65.06".to_owned()),
+            }),
+            Hardware {
+                processor: None,
+                memory_total_mib: Some(Mib::new(ram_mib)),
+            },
+            &tiers(),
+        )
+    };
+    let mut glimmer = model("32gb-glimmer", 32);
+    glimmer.vram_mib = Mib::new(22_016);
+    let mut qwen4 = model("32gb", 32);
+    qwen4.vram_mib = Mib::new(21_709);
+
+    // 16 GiB GPU + 32 GiB RAM: 16 + (32 - 8) = 40 GiB >= 21.5 GiB.
+    let mid = at(16_303, 32_768);
+    assert!(fits(&glimmer, Some(&mid)));
+    assert!(fits(&qwen4, Some(&mid)));
+    assert_eq!(
+        mid.proposed_profile,
+        Some(ModelProfileId::new("16gb-qwen4")),
+        "the recommendation still prefers a model whole on the GPU"
+    );
+
+    // 8 GiB GPU + 16 GiB RAM: 8 + (16 - 8) = 16 GiB < 21.5 GiB.
+    let tight = at(8_192, 16_384);
+    assert!(!fits(&glimmer, Some(&tight)));
+    assert!(!fits(&qwen4, Some(&tight)));
+
+    // 4 GiB GPU + 64 GiB RAM: GPU below MIN_HYBRID_GPU_GIB (8 GiB).
+    let small_gpu = at(4_096, 65_536);
+    assert!(!fits(&glimmer, Some(&small_gpu)));
+}
+
+#[test]
 fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
     // A 16 GB card (16,303 MiB, as a driver reports it) gets Qwen4, listed
     // first, never the 27B beside it (ADR-0087).

@@ -112,6 +112,10 @@ pub enum ModelStrength {
     /// bits, ISTA-DASLab's GSQ-RCO `IQ3_XXS`, about 3 B parameters active a
     /// token where the 27B is dense (ADR-0087).
     FastLarge,
+    /// A 30B dense multimodal alternative beside Qwen4-35B-A3B:
+    /// Muse-Glimmer-1.5-30B `Q4_K_M` with its `Q8_0` vision projector
+    /// (ADR-0117).
+    DenseCapable,
 }
 
 /// One language model the journey offers: its profile, its name,
