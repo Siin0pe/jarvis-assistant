@@ -641,6 +641,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bytesize"
+version = "2.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "91f31660ea130ce1816a0025f078cc9805aa40e6d4bf9e6f464effaea7c4c6fc"
+
+[[package]]
 name = "bzip2"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2979,6 +2985,7 @@ dependencies = [
 name = "jarvis-files"
 version = "0.1.0-beta.8"
 dependencies = [
+ "bytesize",
  "dirs 7.0.0",
  "jarvis-plugins",
  "jarvis-protocol",
@@ -2990,6 +2997,7 @@ dependencies = [
  "serde_json",
  "similar",
  "strsim",
+ "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -3294,6 +3302,7 @@ dependencies = [
 name = "jarvis-system"
 version = "0.1.0-beta.8"
 dependencies = [
+ "bytesize",
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "jiff 1.1.0",

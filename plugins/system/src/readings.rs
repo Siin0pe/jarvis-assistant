@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use bytesize::ByteSize;
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::battery;
@@ -11,13 +12,9 @@ use crate::battery;
 /// what is open, short enough for a small model's context.
 pub const PROGRAMS_MAX: usize = 30;
 
-/// One gibibyte, the unit every size is given in.
-const GIB: u64 = 1024 * 1024 * 1024;
-
-/// `bytes` in GB, to one decimal, rounded down.
+/// `bytes` in binary units, one decimal (« 1.5 GiB »).
 fn gib(bytes: u64) -> String {
-    let tenths = bytes.saturating_mul(10) / GIB;
-    format!("{}.{} GB", tenths / 10, tenths % 10)
+    ByteSize::b(bytes).display().iec().to_string()
 }
 
 /// The local date and time, the weekday and the time zone.
@@ -128,9 +125,10 @@ mod tests {
 
     #[test]
     fn a_size_is_given_in_gigabytes_to_one_decimal() {
-        assert_eq!(gib(0), "0.0 GB");
-        assert_eq!(gib(GIB * 3 / 2), "1.5 GB");
-        assert_eq!(gib(GIB * 512), "512.0 GB");
+        const GIB: u64 = 1024 * 1024 * 1024;
+        assert_eq!(gib(0), "0 B");
+        assert_eq!(gib(GIB * 3 / 2), "1.5 GiB");
+        assert_eq!(gib(GIB * 512), "512.0 GiB");
     }
 
     #[test]
@@ -138,7 +136,8 @@ mod tests {
         assert!(machine().contains("Memory: "), "{}", machine());
         let listed = programs();
         assert!(listed.lines().count() <= PROGRAMS_MAX + 1, "{listed}");
-        assert!(listed.contains(" GB"), "{listed}");
+        // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
+        assert!(listed.contains("iB"), "{listed}");
     }
 
     #[test]

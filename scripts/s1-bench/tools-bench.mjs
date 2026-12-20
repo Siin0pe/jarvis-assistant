@@ -148,6 +148,9 @@ const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
   S("files.list", "files.list", "Liste le contenu de C:\\Users\\me\\Documents."),
+  S("files.drives", ["files.drives", "files.list"], "Qu'est-ce qu'il y a sur ma clé USB ?"),
+  S("files.drives", "files.drives", "Quels disques sont branchés sur mon ordinateur ?"),
+  S("files.drives", ["files.drives", "files.search"], "Cherche mes fiches d'histoire sur le disque externe."),
   S("files.list", "files.list", "Montre-moi les fichiers de mon bureau."),
   S("files.search", "files.search", "Trouve-moi les fichiers qui ont « facture » dans le nom dans mes Documents."),
   S("files.search", "files.search", "Où est mon CV ? Cherche dans C:\\Users\\me."),
