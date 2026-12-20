@@ -84,7 +84,7 @@ impl Onboarding {
         tiers: Vec<CatalogueTier>,
         models: Vec<CatalogueModel>,
     ) -> Self {
-        let (step, open) = policy::initial(stored);
+        let policy::JourneyStart { step, open } = policy::initial(stored);
         let onboarding = Self {
             bus,
             store,

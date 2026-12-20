@@ -11,12 +11,13 @@ const NOTHING: Facts = Facts {
 
 #[test]
 fn a_missing_key_opens_the_journey_at_its_start_and_done_keeps_it_closed() {
-    assert_eq!(initial(None), (OnboardingStep::Welcome, true));
+    let start = |step, open| JourneyStart { step, open };
+    assert_eq!(initial(None), start(OnboardingStep::Welcome, true));
     assert_eq!(
         initial(Some(OnboardingProgress::Step(OnboardingStep::Voice))),
-        (OnboardingStep::Voice, true)
+        start(OnboardingStep::Voice, true)
     );
-    assert!(!initial(Some(OnboardingProgress::Done)).1);
+    assert!(!initial(Some(OnboardingProgress::Done)).open);
 }
 
 #[test]

@@ -10,24 +10,34 @@ use jarvis_protocol::{Engine, Lang, NoticeLevel, PluginId, PluginStore};
 use crate::builtin_plugins::{self, PluginSources};
 use crate::plugin_windows::PluginWindows;
 
+/// What the plugin host is built from, taken from `assemble`.
+pub(super) struct HostPorts<'a> {
+    pub(super) sources: &'a PluginSources,
+    /// Each plugin on or off, as `config.toml` records.
+    pub(super) choices: &'a BTreeMap<PluginId, bool>,
+    pub(super) engine: Arc<dyn Engine>,
+    pub(super) registry: Arc<ToolRegistry>,
+    pub(super) bus: &'a EventBus,
+    pub(super) store: Arc<dyn PluginStore>,
+    pub(super) orchestrator: &'a Arc<Orchestrator>,
+    pub(super) language: Lang,
+}
+
 /// The host of the plugins read from `sources`, each on or off as `choices`
 /// records, and the folders of their window pages. A plugin that cannot be
 /// read never stops Jarvis: it is left out and a notice says which (spec
 /// §6.4).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the host's ports, taken from `assemble`"
-)]
-pub(super) fn plugin_host(
-    sources: &PluginSources,
-    choices: &BTreeMap<PluginId, bool>,
-    engine: Arc<dyn Engine>,
-    registry: Arc<ToolRegistry>,
-    bus: &EventBus,
-    store: Arc<dyn PluginStore>,
-    orchestrator: &Arc<Orchestrator>,
-    language: Lang,
-) -> (PluginHost, PluginWindows) {
+pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
+    let HostPorts {
+        sources,
+        choices,
+        engine,
+        registry,
+        bus,
+        store,
+        orchestrator,
+        language,
+    } = ports;
     let notice = |text| bus.notify(NoticeLevel::Error, text, Delivery::Shown);
     let loaded = builtin_plugins::load(sources, choices).unwrap_or_else(|err| {
         tracing::error!(error = %err, "no plugin: their folder cannot be read");

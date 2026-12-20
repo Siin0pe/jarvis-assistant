@@ -18,18 +18,28 @@ pub struct Facts {
     pub models_ready: bool,
 }
 
+/// Where the journey stands when Jarvis starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JourneyStart {
+    /// The step it opens on.
+    pub step: OnboardingStep,
+    /// Whether it opens at all.
+    pub open: bool,
+}
+
 /// **No migration.** What `config.toml`
 /// says when Jarvis starts: the step the journey opens on, and whether it
 /// opens. A missing key is a journey never started, whatever else the file
 /// holds (an install of an earlier version included): it opens once. A step
 /// reopens on that step; `"done"` stays closed.
 #[must_use]
-pub fn initial(stored: Option<OnboardingProgress>) -> (OnboardingStep, bool) {
-    match stored {
+pub fn initial(stored: Option<OnboardingProgress>) -> JourneyStart {
+    let (step, open) = match stored {
         None => (OnboardingStep::Welcome, true),
         Some(OnboardingProgress::Step(step)) => (step, true),
         Some(OnboardingProgress::Done) => (OnboardingStep::Ready, false),
-    }
+    };
+    JourneyStart { step, open }
 }
 
 /// **The microphone step may be passed** (« Passer »). The wake on the name

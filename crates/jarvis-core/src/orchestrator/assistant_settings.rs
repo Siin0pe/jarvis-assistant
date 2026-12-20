@@ -278,12 +278,16 @@ impl SettingsControl for Orchestrator {
                     return Err(format!("there is no model profile {}", profile.as_str()));
                 }
                 let active = self.profiles.active().name;
-                let (asked, start) = self.pending_profile.lock().ask(&turn_id, &active, &profile);
-                if start {
+                let asked = self.pending_profile.lock().ask(&turn_id, &active, &profile);
+                if asked
+                    == (Asked::Switching {
+                        start_waiting: true,
+                    })
+                {
                     Arc::clone(&self).switch_after(turn_id, setting);
                 }
                 return Ok(match asked {
-                    Asked::Switching => {
+                    Asked::Switching { .. } => {
                         format!("the model switches to {after} once this answer ends")
                     }
                     Asked::Staying => format!("{} is already {after}", setting.key),
