@@ -125,7 +125,8 @@ pub use plugin::{
     HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo,
     PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
     RadialEntry, RequirementError, Requirements, SettingDecl, SettingKind, SettingValue, Shortcut,
-    THEME_TOKENS, ToolAccess, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    THEME_TOKENS, ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS,
+    Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,

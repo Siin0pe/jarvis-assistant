@@ -237,7 +237,7 @@ mod tests {
         let plugin = PluginId::new("jarvis.files");
         gate.register(
             &plugin,
-            &[ToolPolicy {
+            vec![ToolPolicy {
                 name: "files.write".to_owned(),
                 confirm: None,
                 confirm_when: None,

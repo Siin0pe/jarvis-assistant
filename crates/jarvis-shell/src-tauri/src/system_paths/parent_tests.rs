@@ -78,7 +78,7 @@ fn machine() -> Machine {
     .unwrap();
     gate.register(
         &PluginId::new("jarvis.files"),
-        &[
+        vec![
             policy("files.delete", ToolAccess::Changes),
             policy("files.list", ToolAccess::ReadsShallow),
             // A read that may walk the tree below its folder.

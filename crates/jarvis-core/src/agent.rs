@@ -157,7 +157,9 @@ impl Engine for AgentLoop {
             }
         })?;
         self.parts.tools.register(&plugin).await?;
-        self.parts.gate.register(&plugin.plugin_id, &plugin.tools);
+        // The executor read the tools; the gate takes them.
+        let tools = std::mem::take(&mut plugin.tools);
+        self.parts.gate.register(&plugin.plugin_id, tools);
         self.parts.skills.write().set(&plugin.plugin_id, found);
         Ok(())
     }
@@ -186,7 +188,7 @@ impl ServerHost for AgentLoop {
             .tools
             .attach(&server.owner, server.session)
             .await?;
-        self.parts.gate.register(&server.owner, &server.tools);
+        self.parts.gate.register(&server.owner, server.tools);
         Ok(())
     }
 

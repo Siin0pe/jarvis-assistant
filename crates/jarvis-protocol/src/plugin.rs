@@ -9,13 +9,16 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod access;
 mod core;
 mod interface;
 mod manifest;
 mod requirements;
+mod rules;
 mod settings;
 mod validate;
 
+pub use access::ToolAccess;
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{
     EventScope, FrontSurface, InterfaceSurface, PluginWindow, RadialAction, RadialEntry, Shortcut,
@@ -23,9 +26,10 @@ pub use interface::{
 };
 pub use manifest::{
     DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon,
-    PluginManifest, PluginMeta, PluginPermission, ToolAccess, ToolPolicy,
+    PluginManifest, PluginMeta, PluginPermission, ToolPolicy,
 };
 pub use requirements::{RequirementError, Requirements};
+pub use rules::{ToolConfirmation, ToolEffect, ToolRules};
 pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Lifecycle of a plugin, published with `plugin.state`.

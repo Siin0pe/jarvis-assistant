@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolPolicy,
+    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolRules,
 };
 use serde_json::Value;
 
@@ -69,7 +69,7 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
 /// summary in `lang`. Blocking: it resolves paths on the file system.
 pub(super) fn assess(
     mut call: ToolCall,
-    policy: &ToolPolicy,
+    policy: &ToolRules,
     lang: Lang,
     rules: &Rules,
     folders: &Folders<'_>,
@@ -86,7 +86,7 @@ pub(super) fn assess(
     // A tool that reads is judged as a change on a parent folder unless it
     // says it stays at the folder's own level: one that walks the tree
     // could return what a guarded folder holds (ADR-0054).
-    let changes = !policy.access.shallow();
+    let changes = !policy.effect.shallow();
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -185,7 +185,7 @@ pub(super) fn assess(
         PlannedCall {
             call,
             summary,
-            read_only: policy.access.reads_only(),
+            read_only: policy.effect.reads_only(),
             reason,
             needs_validation,
             value: shown.value,
@@ -197,12 +197,7 @@ pub(super) fn assess(
 }
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.
-fn sentences(
-    lang: Lang,
-    call: &ToolCall,
-    policy: &ToolPolicy,
-    held: &[String],
-) -> (String, String) {
+fn sentences(lang: Lang, call: &ToolCall, policy: &ToolRules, held: &[String]) -> (String, String) {
     let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),
@@ -216,7 +211,7 @@ fn sentences(
 /// The step as Jarvis says it in `lang`: its template filled with each
 /// path's name, else the tool's label, else words; then the protected
 /// folders it takes along, each by its name.
-fn said(lang: Lang, policy: &ToolPolicy, arguments: &Value, held: &[String]) -> String {
+fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> String {
     let said = policy.summary.as_ref().map_or_else(
         || {
             policy.label.as_ref().map_or_else(
@@ -283,9 +278,10 @@ fn refused(mut call: ToolCall, reason: String) -> Assessed {
 
 /// The tool's reason to confirm, when its `confirmWhen` argument, if it has
 /// one, is present and not empty (an event with attendees invites people).
-fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReason> {
-    let reason = policy.confirm?;
-    let Some(pointer) = &policy.confirm_when else {
+fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReason> {
+    let confirmation = policy.effect.confirmation()?;
+    let reason = confirmation.reason;
+    let Some(pointer) = &confirmation.when else {
         return Some(reason);
     };
     let present = match call.arguments.pointer(pointer) {

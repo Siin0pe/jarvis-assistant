@@ -1,7 +1,9 @@
 use std::io;
 use std::path::PathBuf;
 
-use jarvis_protocol::{Localized, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel};
+use jarvis_protocol::{
+    Localized, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel, ToolPolicy, ToolRules,
+};
 use serde_json::json;
 
 use super::*;
@@ -72,7 +74,9 @@ fn assess_in_lang(
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
     };
-    assess(call, policy, lang, settings, &folders, resolver)
+    // The tests write what a manifest says; the gate judges it parsed.
+    let rules = ToolRules::try_from(policy.clone()).expect("a policy the manifest's check accepts");
+    assess(call, &rules, lang, settings, &folders, resolver)
 }
 
 /// A summary template, in English and in French.

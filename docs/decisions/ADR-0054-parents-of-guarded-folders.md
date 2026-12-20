@@ -1,6 +1,7 @@
 # ADR-0054: A change to a folder that holds a guarded one is judged like the guarded one
 
 - Status: Proposed
+- Amended by: [ADR-0116](ADR-0116-tool-access-and-parsed-rules.md): the flags are one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`), and the gate judges the tool parsed (`ToolRules`)
 - Date: 2026-12-08
 - Tickets: JAR-198, JAR-213
 - Completes: [ADR-0028](ADR-0028-protected-folders-asked.md)

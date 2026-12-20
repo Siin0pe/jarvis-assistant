@@ -14,8 +14,8 @@ use super::interface::{
 };
 use super::manifest::{
     DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
-    ToolAccess,
 };
+use super::rules::ToolRules;
 use super::settings::SettingKind;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
@@ -326,7 +326,7 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
             return Err(ManifestError::BadPointer(bad.clone()));
         }
         if let Some(pointer) = &tool.confirm_when
-            && (tool.confirm.is_none() || !pointer.starts_with('/'))
+            && !pointer.starts_with('/')
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
@@ -341,28 +341,15 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
-        // A blank sentence would make the wait silent; a plan says it already.
-        if let Some(slow) = &tool.slow {
-            if slow.en.trim().is_empty() || slow.fr.trim().is_empty() {
-                return Err(ManifestError::EmptyLabel(tool.name.clone()));
-            }
-            if !tool.access.reads_only() {
-                return Err(ManifestError::SlowAnnounced(tool.name.clone()));
-            }
+        // A blank sentence would make the wait silent.
+        if let Some(slow) = &tool.slow
+            && (slow.en.trim().is_empty() || slow.fr.trim().is_empty())
+        {
+            return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
-        // A confirmation belongs to a change: a read asks nothing, and a
-        // tool shown as changing nothing is never a step to approve.
-        if tool.confirm.is_some() {
-            match tool.access {
-                ToolAccess::Reads | ToolAccess::ReadsShallow => {
-                    return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
-                }
-                ToolAccess::ChangesNothing => {
-                    return Err(ManifestError::ChangesNothingBeside(tool.name.clone()));
-                }
-                ToolAccess::Changes => {}
-            }
-        }
+        // What belongs to one kind of tool only (a confirmation, a wait
+        // sentence) is checked by parsing the tool as the gate keeps it.
+        ToolRules::check(tool)?;
         // Each language is a template of its own, and none is left blank.
         if let Some(summary) = &tool.summary
             && let Some(bad) = summary

@@ -1,0 +1,112 @@
+use super::*;
+use crate::PermissionReason::DeleteFile;
+
+fn policy(access: ToolAccess) -> ToolPolicy {
+    ToolPolicy {
+        name: "files.list".to_owned(),
+        confirm: None,
+        confirm_when: None,
+        access,
+        summary: None,
+        label: None,
+        paths: Vec::new(),
+        ids: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: false,
+        slow: None,
+    }
+}
+
+fn said() -> Localized {
+    Localized {
+        en: "Looking.".to_owned(),
+        fr: "Je regarde.".to_owned(),
+    }
+}
+
+#[test]
+fn a_confirmation_belongs_to_a_tool_that_changes_something() {
+    let asked = ToolPolicy {
+        confirm: Some(DeleteFile),
+        confirm_when: Some("/path".to_owned()),
+        ..policy(ToolAccess::Changes)
+    };
+    let rules = ToolRules::try_from(asked).unwrap();
+    assert_eq!(
+        rules.effect.confirmation(),
+        Some(&ToolConfirmation {
+            reason: DeleteFile,
+            when: Some("/path".to_owned()),
+        })
+    );
+    for access in [ToolAccess::Reads, ToolAccess::ReadsShallow] {
+        let read = ToolPolicy {
+            confirm: Some(DeleteFile),
+            ..policy(access)
+        };
+        assert!(matches!(
+            ToolRules::try_from(read),
+            Err(ManifestError::ReadOnlyConfirm(_))
+        ));
+    }
+    let search = ToolPolicy {
+        confirm: Some(DeleteFile),
+        ..policy(ToolAccess::ChangesNothing)
+    };
+    assert!(matches!(
+        ToolRules::try_from(search),
+        Err(ManifestError::ChangesNothingBeside(_))
+    ));
+}
+
+#[test]
+fn an_argument_to_confirm_by_needs_a_reason() {
+    let when_alone = ToolPolicy {
+        confirm_when: Some("/attendees".to_owned()),
+        ..policy(ToolAccess::Changes)
+    };
+    assert!(matches!(
+        ToolRules::try_from(when_alone),
+        Err(ManifestError::BadPointer(_))
+    ));
+}
+
+#[test]
+fn a_wait_sentence_belongs_to_a_read() {
+    let look = ToolPolicy {
+        slow: Some(said()),
+        ..policy(ToolAccess::Reads)
+    };
+    let rules = ToolRules::try_from(look).unwrap();
+    assert_eq!(rules.effect.slow(), Some(&said()));
+    assert!(rules.effect.reads_only() && !rules.effect.shallow());
+    for access in [ToolAccess::ChangesNothing, ToolAccess::Changes] {
+        let announced = ToolPolicy {
+            slow: Some(said()),
+            ..policy(access)
+        };
+        assert!(matches!(
+            ToolRules::try_from(announced),
+            Err(ManifestError::SlowAnnounced(_))
+        ));
+    }
+}
+
+#[test]
+fn each_access_becomes_its_effect() {
+    let effect = |access| ToolRules::try_from(policy(access)).unwrap().effect;
+    assert_eq!(effect(ToolAccess::Reads), ToolEffect::Reads { slow: None });
+    assert_eq!(
+        effect(ToolAccess::ReadsShallow),
+        ToolEffect::ReadsShallow { slow: None }
+    );
+    assert_eq!(
+        effect(ToolAccess::ChangesNothing),
+        ToolEffect::ChangesNothing
+    );
+    assert_eq!(
+        effect(ToolAccess::Changes),
+        ToolEffect::Changes { confirm: None }
+    );
+    assert!(effect(ToolAccess::ReadsShallow).shallow());
+}
