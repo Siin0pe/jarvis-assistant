@@ -11,7 +11,7 @@
 mod fakes;
 
 use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, status};
-use jarvis_protocol::{EngineEvent, FinishReason, RequestedToolCall, Thinking, TurnStatus};
+use jarvis_protocol::{EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking, TurnStatus};
 
 /// The thinking of each request the model got.
 fn thinking_of(model: &fakes::MockChatModel) -> Vec<Thinking> {
@@ -71,7 +71,7 @@ async fn a_claimed_action_with_no_call_is_asked_again_once_with_a_short_thinking
 }
 
 #[tokio::test]
-async fn a_claim_asked_again_that_still_calls_nothing_ends_the_turn() {
+async fn a_claim_asked_again_that_still_calls_nothing_says_it_was_not_done() {
     let model = fakes::model(vec![
         says(&["Je vais regarder ça."]),
         says(&["Je vais regarder ça."]),
@@ -84,17 +84,18 @@ async fn a_claim_asked_again_that_still_calls_nothing_ends_the_turn() {
     .await;
 
     assert_eq!(model.requests().len(), 2, "asked again once, not more");
+    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
 #[tokio::test]
-async fn an_answer_asked_again_is_said_once_by_its_second_try() {
-    let answer = "Je m'arrête. Dis-moi si tu veux que je continue.";
+async fn a_true_refusal_asked_again_is_said_once_by_its_second_try() {
+    let answer = "Je ne peux pas faire ça sans ton accord.";
     let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
     let tools = FakeTools::new(&[]);
     let events = run(
         &agent(&model, &tools, &FakeGate::allowing()),
-        context("Stop toi, en fait.", vec![]),
+        context("Fais quelque chose d'impossible.", vec![]),
     )
     .await;
 
@@ -200,4 +201,116 @@ async fn a_refusal_then_the_tool_shows_only_the_answer_after_the_tool() {
 
     assert_eq!(used(&events), ["screen.look"]);
     assert_eq!(said(&events), "Je vois un mail ouvert.");
+}
+
+#[tokio::test]
+async fn a_past_tense_claim_without_a_tool_is_retried_and_runs_the_tool() {
+    let model = fakes::model(vec![
+        says(&["Je l'ai donc annulé."]),
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&["C'est annulé."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.cancel", returns("cancelled"))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule ce rappel.", vec![]),
+    )
+    .await;
+
+    assert_eq!(used(&events), ["reminders.cancel"]);
+    assert_eq!(
+        thinking_of(&model),
+        [Thinking::Off, Thinking::Budget(32), Thinking::Off]
+    );
+    assert_eq!(said(&events), "C'est annulé.");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn a_past_tense_report_after_reminders_cancel_is_not_retried() {
+    let model = fakes::model(vec![
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&["Je l'ai annulé."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.cancel", returns("cancelled"))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule ce rappel.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(used(&events), ["reminders.cancel"]);
+    assert_eq!(said(&events), "Je l'ai annulé.");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn a_repeated_past_tense_claim_without_tool_is_replaced_by_an_honest_notice() {
+    let model = fakes::model(vec![
+        says(&["Je l'ai donc annulé."]),
+        says(&["J'ai donc annulé le rendez-vous pour dimanche."]),
+    ]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule ce rappel.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(used(&events), Vec::<String>::new());
+    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+
+    let english = fakes::model(vec![
+        says(&["I've cancelled the reminder."]),
+        says(&["It's done."]),
+    ]);
+    let mut turn = context("Cancel that reminder.", vec![]);
+    turn.turn.lang = Lang::En;
+    let events = run(&agent(&english, &tools, &FakeGate::allowing()), turn).await;
+
+    assert_eq!(english.requests().len(), 2);
+    assert_eq!(said(&events), "I haven't done it yet.");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn a_second_try_that_answers_honestly_without_claiming_is_kept() {
+    let model = fakes::model(vec![
+        says(&["Je l'ai donc annulé."]),
+        says(&["Quel rappel veux-tu que j'annule ?"]),
+    ]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule-le.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), "Quel rappel veux-tu que j'annule ?");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn a_late_action_claim_whose_retry_still_calls_nothing_appends_an_honest_notice() {
+    let model = fakes::model(vec![
+        says(&["Parfait. ", "C'est fait."]),
+        says(&["C'est fait."]),
+    ]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Retiens ça.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(
+        said(&events),
+        "Parfait. C'est fait.\nJe ne l'ai pas encore fait."
+    );
+    assert_eq!(status(&events).0, TurnStatus::Done);
 }
