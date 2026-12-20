@@ -57,31 +57,33 @@ fn a_step_after_a_tool_that_answers_says_it_whole() {
 }
 
 #[test]
-fn a_step_after_a_tool_drops_even_a_full_sentence_before_another_call() {
+fn a_step_after_a_tool_drops_what_waited_before_another_call() {
     let mut step = StepText::new(true);
-    assert_eq!(sent(&mut step, "J'ai trouvé le fichier. "), None);
-    assert_eq!(sent(&mut step, "Je regarde la suite."), None);
+    // No sentence closed yet: nothing went out, and the call drops it.
+    assert_eq!(sent(&mut step, "Je regarde"), None);
     assert_eq!(
         step.finish(StepEnd::Calls),
         Ended::Kept {
-            text: "J'ai trouvé le fichier. Je regarde la suite.".to_owned(),
+            text: "Je regarde".to_owned(),
             rest: None,
         }
     );
 }
 
 #[test]
-fn a_step_after_a_tool_releases_the_answer_at_its_end() {
+fn a_step_after_a_tool_goes_out_from_its_first_sentence() {
     let mut step = StepText::new(true);
     assert_eq!(sent(&mut step, "Il fait 12 degrés."), None);
-    assert_eq!(sent(&mut step, " Prends"), None);
-    assert_eq!(sent(&mut step, " une veste."), None);
+    // The character after the sentence closes it: the answer streams from
+    // there, so the first word after a tool waits one sentence, never the
+    // whole answer (ENF-01).
     assert_eq!(
-        step.finish(StepEnd::Answer),
-        Ended::Kept {
-            text: "Il fait 12 degrés. Prends une veste.".to_owned(),
-            rest: Some("Il fait 12 degrés. Prends une veste.".to_owned()),
-        }
+        sent(&mut step, " Prends").as_deref(),
+        Some("Il fait 12 degrés. Prends")
+    );
+    assert_eq!(
+        sent(&mut step, " une veste.").as_deref(),
+        Some(" une veste.")
     );
 }
 

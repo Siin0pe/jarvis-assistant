@@ -3,9 +3,11 @@
 //!
 //! The loop knows whether a step ends with tool calls only at its finish,
 //! while the text streams first. Once a tool has run in the turn, a step's
-//! text waits until the step proves to be an answer (`StepEnd::Answer` or
-//! `StepEnd::Length`); a step that ends with calls drops what waited, so
-//! Jarvis never speaks between two tools.
+//! text waits until its first sentence closes, then goes out as it comes: the
+//! first word after a tool waits one sentence, never the whole answer
+//! (ENF-01). A step that ends with calls drops what still waited; a full
+//! sentence written between two tools has gone out by then, which the prompt
+//! asks the model never to write.
 //!
 //! The turn's first step, before any tool ran, streams as it comes unless its
 //! first words may begin a watched claim (`claims::second_try`): a wait there
@@ -33,7 +35,7 @@ enum Release {
     Open,
     /// Nothing until the step ends as an answer: a step after a tool that
     /// calls another tool drops all its text (ADR-0118).
-    UntilAnswer,
+    UntilSentence,
     /// The first words may begin a watched claim: they wait until they
     /// cannot, or until the first sentence closes and is judged.
     Judging(Watch),
@@ -89,7 +91,7 @@ impl StepText {
     /// be an answer; before any tool, a step streams.
     pub(super) fn new(acted: bool) -> Self {
         Self::with(if acted {
-            Release::UntilAnswer
+            Release::UntilSentence
         } else {
             Release::Open
         })
@@ -123,6 +125,10 @@ impl StepText {
         self.text.push_str(delta);
         let closed = self.splitter.feed(delta);
         self.release = match self.release {
+            // An answer after a tool goes out from its first sentence: held
+            // until the step's end, the first word after a tool would wait
+            // for the whole answer (ENF-01).
+            Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
                 Some(first) if claims::matches(first, watch) => Release::Claimed,
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
@@ -132,7 +138,7 @@ impl StepText {
         };
         match self.release {
             Release::Open => self.take(),
-            Release::UntilAnswer | Release::Judging(_) | Release::Claimed | Release::Held => None,
+            Release::UntilSentence | Release::Judging(_) | Release::Claimed | Release::Held => None,
         }
     }
 
@@ -145,13 +151,13 @@ impl StepText {
         let claims = match self.release {
             Release::Claimed => true,
             Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open | Release::UntilAnswer | Release::Held => false,
+            Release::Open | Release::UntilSentence | Release::Held => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
         let drop_on_calls = match self.release {
-            Release::Held | Release::Claimed | Release::UntilAnswer => true,
+            Release::Held | Release::Claimed | Release::UntilSentence => true,
             Release::Judging(_) => claims,
             Release::Open => false,
         };

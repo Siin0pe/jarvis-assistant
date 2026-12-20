@@ -159,9 +159,13 @@ async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
         ("jarvis.test", "notes.tag", returns("tagged")),
     ]);
     let answers = vec![
-        // Pre-tool claim before call 1, then a full sentence between call 1 and call 2.
+        // A claim before call 1, then words between call 1 and call 2 that
+        // close no sentence: both wait, and the next call drops them. A full
+        // sentence between two tools would go out, as an answer after a tool
+        // streams from its first sentence (ENF-01); the prompt asks the model
+        // to write nothing between two tool calls.
         text_then_call(&["Je crée ta note."], "notes.create", "{}"),
-        text_then_call(&["C'est créé. ", "J'ajoute le tag."], "notes.tag", "{}"),
+        text_then_call(&["J'ajoute le tag"], "notes.tag", "{}"),
         says(&["Ta note est créée et taguée."]),
     ];
     let policies = vec![
