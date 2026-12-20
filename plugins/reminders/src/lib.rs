@@ -24,9 +24,11 @@ mod error;
 mod model;
 mod names;
 mod ring;
+mod said;
 mod server;
 mod store;
 
 pub use error::RemindersError;
 pub use model::MAX_TEXT_CHARS;
+pub use said::MissingWhen;
 pub use server::RemindersServer;

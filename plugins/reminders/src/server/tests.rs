@@ -53,3 +53,142 @@ fn the_tools_are_the_six_of_the_ticket() {
         ]
     );
 }
+
+fn response_text(response: &CallToolResponse) -> (bool, String) {
+    let CallToolResponse::Complete(result) = response else {
+        panic!("expected a completed tool result, got {response:?}");
+    };
+    let text = result
+        .content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Text(text) => Some(text.text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    (result.is_error.unwrap_or(false), text)
+}
+
+#[tokio::test]
+async fn create_refuses_missing_day_or_time_and_creates_nothing() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = RemindersServer::open(dir.path()).expect("server opens");
+    let cancel = CancellationToken::new();
+
+    for (payload, expected) in [
+        (
+            json!({
+                "daySaid": "demain",
+                "timeSaid": "",
+                "text": "appeler le garage",
+                "at": "2026-12-13T09:00",
+                "timeZone": "Europe/Paris"
+            }),
+            "Not created: the user gave no time. Ask the user for it, and propose none.",
+        ),
+        (
+            json!({
+                "daySaid": "",
+                "timeSaid": "dans trois jours",
+                "text": "appeler le garage",
+                "at": "2026-12-15T19:30",
+                "timeZone": "Europe/Paris"
+            }),
+            "Not created: the user gave no time. Ask the user for it, and propose none.",
+        ),
+        (
+            json!({
+                "daySaid": "",
+                "timeSaid": "in three days",
+                "text": "pay the invoice",
+                "at": "2026-12-15T19:30",
+                "timeZone": "Europe/Paris"
+            }),
+            "Not created: the user gave no time. Ask the user for it, and propose none.",
+        ),
+        (
+            json!({
+                "daySaid": "",
+                "timeSaid": "à 9 heures",
+                "text": "payer le loyer",
+                "at": "2026-12-13T09:00",
+                "timeZone": "Europe/Paris",
+                "repeat": "monthly"
+            }),
+            "Not created: the user gave no day. Ask the user for it, and propose none.",
+        ),
+        (
+            json!({
+                "daySaid": "",
+                "timeSaid": "",
+                "text": "relever le compteur",
+                "at": "2026-12-13T09:00",
+                "timeZone": "Europe/Paris",
+                "repeat": "yearly"
+            }),
+            "Not created: the user gave no day and no time. Ask the user for it, and propose none.",
+        ),
+    ] {
+        let response = server
+            .create(arguments(&payload), &cancel)
+            .await
+            .expect("returns a tool error result, not an RPC error");
+        let (is_error, text) = response_text(&response);
+        assert!(is_error, "expected an error result for {payload}");
+        assert_eq!(text, expected, "for {payload}");
+    }
+
+    let listed = server
+        .list(arguments(&json!({})), &cancel)
+        .await
+        .expect("list");
+    let (is_error, text) = response_text(&listed);
+    assert!(!is_error);
+    assert_eq!(text, "No reminder.");
+    assert!(
+        !dir.path().join("reminders.json").exists(),
+        "no file is written when every call was refused"
+    );
+}
+
+#[tokio::test]
+async fn create_accepts_a_call_without_said_fields_and_one_with_valid_said_fields() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = RemindersServer::open(dir.path()).expect("server opens");
+    let cancel = CancellationToken::new();
+
+    // Window call: `{ text, at }` alone, no `daySaid` or `timeSaid`.
+    let from_window = server
+        .create(
+            arguments(&json!({
+                "text": "appeler Paul",
+                "at": "2026-12-13T09:00",
+                "timeZone": "Europe/Paris"
+            })),
+            &cancel,
+        )
+        .await
+        .expect("window call succeeds");
+    let (is_error, text) = response_text(&from_window);
+    assert!(!is_error, "{text}");
+    assert!(text.contains("appeler Paul"), "{text}");
+
+    // Model call with valid `daySaid` and `timeSaid`.
+    let from_model = server
+        .create(
+            arguments(&json!({
+                "daySaid": "demain",
+                "timeSaid": "à neuf heures",
+                "text": "appeler le garage",
+                "at": "2026-12-13T09:00",
+                "timeZone": "Europe/Paris"
+            })),
+            &cancel,
+        )
+        .await
+        .expect("model call succeeds");
+    let (is_error, text) = response_text(&from_model);
+    assert!(!is_error, "{text}");
+    assert!(text.contains("appeler le garage"), "{text}");
+}

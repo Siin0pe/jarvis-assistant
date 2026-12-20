@@ -39,6 +39,14 @@ pub(crate) enum Repeat {
     Yearly,
 }
 
+impl Repeat {
+    /// Whether a reminder with this repeat needs the user to name a day
+    /// (a day of the month or a date of the year).
+    pub(crate) const fn needs_day(self) -> bool {
+        matches!(self, Self::Monthly | Self::Yearly)
+    }
+}
+
 /// A weekday, as the model and the file write it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

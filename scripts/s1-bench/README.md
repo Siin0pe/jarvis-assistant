@@ -7,12 +7,27 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 108 requests over the 39
-  tools (including follow-up requests for JAR-425). A request passes when the first tool called is right, or when none
-  is called and none is needed; a reminder missing its date or time also needs
-  an answer that asks for it and proposes no time. It prints the overall score, the per-tool
-  scores, the failures, leaked action claims without a tool, and the first token's median and 90th percentile, and
-  writes them to `tools-bench-<time>.md`.
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 120 requests over the 39
+  tools (including follow-up requests for JAR-425 and incomplete/complete
+  reminder requests for JAR-426). A request passes when the first tool called
+  is right, or when none is called and none is needed; a reminder missing its
+  day or time (`reminders.create (ask)`) passes either with no call and an
+  answer that asks for it without proposing a time, or with a
+  `reminders.create` call that the plugin refuses (`daySaid` / `timeSaid`
+  missing or naming only a day), while a complete `reminders.create` call that
+  the plugin would refuse fails. It prints the overall score, the per-tool
+  scores, the failures, leaked action claims without a tool, and the first
+  token's median and 90th percentile, and writes them to
+  `tools-bench-<time>.md`.
+  - Measured on Qwen3.5-9B Q4 with the real tools (JAR-426, 2026-12-20): a
+    description-only instruction on `reminders.create` asked 0/12 incomplete
+    requests (against 2/12 without it); requiring `daySaid` and `timeSaid` and
+    refusing empty values stopped 51/60 incomplete requests and created 63/66
+    complete ones, with the 7 remaining invented times all having an empty
+    `daySaid` and a day word in `timeSaid` (« demain », « dans trois jours »,
+    « dans deux jours »). The second rule (refusing a day-only `timeSaid` with
+    no time mark) is added to cover those and remains to be measured on the
+    real model.
   - `GUARD=1` asks an answer that claims an action again once with a 32-token
     thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
     again too.

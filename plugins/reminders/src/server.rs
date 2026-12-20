@@ -81,6 +81,9 @@ impl RemindersServer {
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
+        if let Err(missing) = arguments.said().check(arguments.repeat.needs_day()) {
+            return Ok(failure(&missing.into()));
+        }
         let zone = match arguments.time_zone {
             Some(zone) => zone,
             None => system_zone().map_err(|error| invalid(&error))?,
