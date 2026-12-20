@@ -45,6 +45,7 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
 
 use crate::aec::ReferenceReader;
 use crate::capture::GatedMicrophones;
@@ -293,11 +294,11 @@ impl VoiceServiceClient {
         text: &str,
         turn_id: TurnId,
         lang: Lang,
-        still_relevant: Option<tokio_util::sync::CancellationToken>,
+        still_relevant: Option<CancellationToken>,
     ) -> Result<(), VoiceError> {
         if still_relevant
             .as_ref()
-            .is_some_and(tokio_util::sync::CancellationToken::is_cancelled)
+            .is_some_and(CancellationToken::is_cancelled)
         {
             return Ok(());
         }
@@ -348,7 +349,7 @@ impl VoiceLink for VoiceServiceClient {
         text: String,
         turn_id: TurnId,
         lang: Lang,
-        still_relevant: tokio_util::sync::CancellationToken,
+        still_relevant: CancellationToken,
     ) -> Result<(), VoiceError> {
         self.speak_inner(&text, turn_id, lang, Some(still_relevant))
     }
