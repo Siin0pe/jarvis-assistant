@@ -454,7 +454,7 @@ fn confirm_when_needs_confirm_and_a_pointer() {
     ));
     assert!(matches!(
         with("confirm = \"delete_file\", confirmWhen", "confirmWhen"),
-        Err(ManifestError::BadPointer(_))
+        Err(ManifestError::ConfirmWhenWithoutConfirm(_))
     ));
 }
 
