@@ -13,19 +13,25 @@ use serde_json::Value;
 /// Reads the model's tool calls during one turn, giving each a unique id.
 #[derive(Debug)]
 pub(crate) struct CallReader<'a> {
-    owners: &'a HashMap<String, PluginId>,
+    owners: HashMap<String, PluginId>,
     turn_id: &'a TurnId,
     made: usize,
 }
 
 impl<'a> CallReader<'a> {
     /// A reader for the tools in `owners` (tool name → plugin).
-    pub(crate) fn new(owners: &'a HashMap<String, PluginId>, turn_id: &'a TurnId) -> Self {
+    pub(crate) fn new(owners: HashMap<String, PluginId>, turn_id: &'a TurnId) -> Self {
         Self {
             owners,
             turn_id,
             made: 0,
         }
+    }
+
+    /// Replaces the known tool owners mid-turn (e.g. after `plugins.enable`
+    /// registers a new plugin's tools) while keeping call numbering monotonic.
+    pub(crate) fn set_owners(&mut self, owners: HashMap<String, PluginId>) {
+        self.owners = owners;
     }
 
     /// Turns one of the model's calls into a protocol call, or says what is

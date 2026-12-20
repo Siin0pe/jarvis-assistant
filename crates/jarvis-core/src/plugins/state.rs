@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{Engine, Lang, PluginId, PluginState, PluginStore, Requirements};
 use parking_lot::Mutex;
+use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -65,4 +66,8 @@ pub(super) struct Inner {
     /// Held by `plugin.enable` and `plugin.disable` from check to end, so
     /// two of them on one plugin never overlap.
     pub(super) changes: tokio::sync::Mutex<()>,
+    /// Notified whenever a plugin's state changes, so `plugins.enable` can
+    /// wait for a newly enabled plugin's tools to be registered without
+    /// polling (JAR-415).
+    pub(super) state_changed: Notify,
 }

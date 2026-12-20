@@ -102,6 +102,7 @@ impl PluginHost {
                 requirements,
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
+                state_changed: tokio::sync::Notify::new(),
             }),
         }
     }
