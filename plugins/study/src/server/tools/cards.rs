@@ -5,7 +5,7 @@ use rmcp::model::Tool;
 
 use crate::cards::{DECK_MAX_CHARS, SIDE_MAX_CHARS};
 
-use super::StudyTool;
+use super::names::StudyTool;
 
 /// The schema of `study.decks`.
 pub(super) fn decks() -> Tool {

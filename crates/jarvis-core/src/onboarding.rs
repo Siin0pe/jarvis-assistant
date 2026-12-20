@@ -12,11 +12,13 @@ use std::sync::{Arc, OnceLock};
 use jarvis_protocol::{
     CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
     GpuProbe, MachineState, ModelProfileId, OnboardingProgress, OnboardingState, OnboardingStep,
-    SettingsStore,
+    RecognitionModel, SettingsStore,
 };
 use parking_lot::Mutex;
 
 use crate::events::EventBus;
+use crate::orchestrator::Orchestrator;
+use crate::profiles::ProfileManager;
 
 mod host;
 pub mod policy;
@@ -131,6 +133,38 @@ impl Onboarding {
         );
         self.journey.lock().machine = Some(machine);
         self.publish();
+    }
+
+    /// The recognition model a first launch preselects (ADR-0114): the one
+    /// recommended for the processor, once the machine is read, when
+    /// `config.toml` holds no step of the journey. `None` once the journey
+    /// began or ended: the model in the settings is then the user's own.
+    #[must_use]
+    pub fn first_launch_recognition(&self) -> Option<RecognitionModel> {
+        let journey = self.journey.lock();
+        if journey.stored.is_some() {
+            return None;
+        }
+        journey
+            .machine
+            .as_ref()
+            .map(|machine| machine.recommended_recognition)
+    }
+
+    /// Applies what the machine read decides beyond the journey's state:
+    /// the largest model file the user may bring (`profiles`), and on a
+    /// first launch the recognition model recommended for the processor,
+    /// put in the settings through `orchestrator` so it downloads with the
+    /// journey's other models (ADR-0114).
+    pub async fn apply_machine(&self, profiles: &ProfileManager, orchestrator: &Orchestrator) {
+        let machine = self.journey.lock().machine.clone();
+        profiles.limit_brought_model(machine.and_then(|machine| machine.brought_model_max_mib));
+        if let Some(model) = self.first_launch_recognition()
+            && let CommandOutcome::Rejected { error } =
+                orchestrator.preselect_recognition(model).await
+        {
+            tracing::warn!(?error, "the recognition model was not preselected");
+        }
     }
 
     /// Gives the journey the machine it judges steps by: set once, at

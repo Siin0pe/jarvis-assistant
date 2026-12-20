@@ -6,7 +6,7 @@
 
 use jarvis_protocol::{
     CatalogueModel, CatalogueTier, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, Mib,
-    ModelProfileId, NvidiaCard, OnboardingProgress, OnboardingStep,
+    ModelProfileId, NvidiaCard, OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
 };
 
 /// What the core knows of the machine when it judges a step.
@@ -164,6 +164,20 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
         .is_some_and(|total| model.card_gib <= total.whole_gib())
 }
 
+/// The recognition model recommended for `processor` (ADR-0114): the
+/// medium one, whose second pass reads each request again, on a processor
+/// that runs AVX2; the light one otherwise, and when the processor was not
+/// read. The i5-3470 reference machine has no AVX2, and the medium model's
+/// delay on it is not measured.
+#[must_use]
+pub fn recommended_recognition(processor: Option<&Processor>) -> RecognitionModel {
+    if processor.and_then(|processor| processor.avx2) == Some(true) {
+        RecognitionModel::Medium
+    } else {
+        RecognitionModel::Light
+    }
+}
+
 /// What the core found of the machine: the card, whether its
 /// driver is old enough to run the CUDA build, the catalogue's proposal,
 /// and the processor and memory as the system gave them.
@@ -175,7 +189,6 @@ pub fn machine(
 ) -> MachineState {
     let vram_mib = card.as_ref().and_then(|card| card.vram_total_mib);
     MachineState {
-        processor: hardware.processor,
         memory_total_mib: hardware.memory_total_mib,
         driver_minimum: MINIMUM_DRIVER_MAJOR,
         driver_too_old: card
@@ -185,6 +198,8 @@ pub fn machine(
         proposed_profile: propose_profile(vram_mib, tiers),
         below_smallest_tier: below_smallest_tier(vram_mib, tiers),
         brought_model_max_mib: brought_model_max_mib(vram_mib),
+        recommended_recognition: recommended_recognition(hardware.processor.as_ref()),
+        processor: hardware.processor,
         card,
     }
 }

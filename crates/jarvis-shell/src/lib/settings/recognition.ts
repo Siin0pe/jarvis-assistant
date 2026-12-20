@@ -15,21 +15,34 @@ export const RECOGNITION_MODELS: readonly RecognitionModel[] = ["light", "medium
  * The choices of the row, each named as the user reads it. The model chosen
  * says it downloads while a listening model is not installed, and drops its
  * size once they all are; another model keeps the size it would download.
+ * The model the journey recommends for the processor says so (ADR-0114).
  */
 export function recognitionOptions(
   chosen: RecognitionModel | null,
   models: ModelInstall | null,
+  recommended: RecognitionModel | null = null,
 ): SelectOption<RecognitionModel>[] {
   const listening = models?.items.filter((item) => item.part === "listening") ?? [];
   const installed = listening.length > 0 && listening.every((item) => item.status.state === "ready");
   const downloading = listening.some((item) => item.status.state !== "ready" && item.status.state !== "failed");
   return RECOGNITION_MODELS.map((model) => {
-    const name = texts.recognition.models[model];
-    const size = texts.recognition.sizes[model];
-    if (model === chosen && downloading) return { value: model, label: texts.recognition.inProgress(name) };
-    if (size === null || (model === chosen && installed)) return { value: model, label: name };
-    return { value: model, label: texts.recognition.toDownload(name, size) };
+    const label = recognitionLabel(model, chosen, installed, downloading);
+    return { value: model, label: model === recommended ? texts.recognition.recommended(label) : label };
   });
+}
+
+/** One model's name, its size to download or « en cours ». */
+function recognitionLabel(
+  model: RecognitionModel,
+  chosen: RecognitionModel | null,
+  installed: boolean,
+  downloading: boolean,
+): string {
+  const name = texts.recognition.models[model];
+  const size = texts.recognition.sizes[model];
+  if (model === chosen && downloading) return texts.recognition.inProgress(name);
+  if (size === null || (model === chosen && installed)) return name;
+  return texts.recognition.toDownload(name, size);
 }
 
 /** Whether `value`, read from a `<select>`, is a recognition model. */

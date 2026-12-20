@@ -3,12 +3,17 @@
 
 use std::collections::HashMap;
 
-use jarvis_protocol::{CORE_PLUGIN, CORE_TOOLS, PluginId, ToolSpec};
+use jarvis_protocol::{
+    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec, TurnContext,
+};
+use tokio_util::sync::CancellationToken;
 
 use super::super::ports::RegisteredTool;
-use super::super::prompt::tool_tokens;
+use super::super::prompt::{self, PromptBudget, tool_tokens};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
+use super::deferred::Deferred;
 use super::parts::Parts;
+use super::stop::{Stop, race};
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -151,4 +156,124 @@ pub(super) fn fit_tools(
         .collect();
     owners.retain(|_, owner| !left_out.contains(owner));
     kept
+}
+
+/// The request, tool owners and context budget built once at the start of a
+/// turn.
+pub(super) struct PreparedTurn {
+    pub(super) owners: HashMap<String, PluginId>,
+    pub(super) deferred: Deferred,
+    pub(super) budget: PromptBudget,
+    pub(super) with_tools: PromptBudget,
+    pub(super) history_turns: Vec<usize>,
+    pub(super) request: ChatRequest,
+}
+
+/// Builds the turn's offered tool definitions, owner map and deferred
+/// connection index within `budget`.
+fn build_tools(
+    parts: &Parts,
+    registered: Vec<RegisteredTool>,
+    has_skills: bool,
+    ctx_size: u32,
+    budget: PromptBudget,
+) -> (HashMap<String, PluginId>, Deferred, Vec<ToolSpec>) {
+    let (mut owners, specs) = offered_tools(parts, registered, has_skills);
+    // The connections' tools past a tenth of the context wait for
+    // `tools.load`; the owners keep them, so a call to one is read.
+    let (specs, deferred) = Deferred::split(&mut owners, specs, ctx_size);
+    let specs = fit_tools(&mut owners, specs, budget.tools_share());
+    (owners, deferred, specs)
+}
+
+/// Builds the turn's initial request, tools and budget.
+pub(super) async fn prepare(
+    parts: &Parts,
+    context: &TurnContext,
+    cancel: &CancellationToken,
+) -> Result<PreparedTurn, Stop> {
+    let skills = parts.skills.read().list();
+    let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
+    // Each is named in the prompt, for `plugins.enable` to turn it on.
+    let off = parts.plugins_tool.off();
+    let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
+    let (owners, deferred, specs) = build_tools(
+        parts,
+        registered,
+        !skills.is_empty(),
+        context.profile.ctx_size,
+        budget,
+    );
+    let prompt::Conversation {
+        messages,
+        history_turns,
+    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
+    let request = ChatRequest {
+        model: context.profile.name.as_str().to_owned(),
+        messages,
+        tools: specs,
+        thinking: Thinking::from_setting(context.thinking),
+    };
+    let with_tools = budget.less_tools(&request.tools);
+    Ok(PreparedTurn {
+        owners,
+        deferred,
+        budget,
+        with_tools,
+        history_turns,
+        request,
+    })
+}
+
+/// The refreshed tools, owners and budget after `plugins.enable` registers a
+/// newly enabled plugin mid-turn (JAR-415).
+pub(super) struct RefreshedTools {
+    pub(super) owners: HashMap<String, PluginId>,
+    pub(super) deferred: Deferred,
+    pub(super) specs: Vec<ToolSpec>,
+    pub(super) with_tools: PromptBudget,
+}
+
+/// Re-reads the registered tools mid-turn and keeps any deferred connection
+/// tools already loaded earlier in the turn.
+pub(super) async fn refresh_tools(
+    parts: &Parts,
+    context: &TurnContext,
+    budget: PromptBudget,
+    previous: &Deferred,
+    cancel: &CancellationToken,
+) -> Result<RefreshedTools, Stop> {
+    let has_skills = !parts.skills.read().list().is_empty();
+    let registered = race(cancel, parts.tools.tools()).await?;
+    let (owners, deferred, mut specs) = build_tools(
+        parts,
+        registered,
+        has_skills,
+        context.profile.ctx_size,
+        budget,
+    );
+    deferred.restore_sent(previous, &mut specs, budget.tools_share());
+    let with_tools = budget.less_tools(&specs);
+    Ok(RefreshedTools {
+        owners,
+        deferred,
+        specs,
+        with_tools,
+    })
+}
+
+/// The tools the plugins offer and the memories the request recalls,
+/// read together: they do not depend on each other.
+async fn listed_and_recalled(
+    parts: &Parts,
+    context: &TurnContext,
+    cancel: &CancellationToken,
+) -> Result<(Vec<RegisteredTool>, Vec<MemoryItem>), Stop> {
+    let recall = async {
+        match &parts.memory {
+            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
+            None => Vec::new(),
+        }
+    };
+    race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await
 }

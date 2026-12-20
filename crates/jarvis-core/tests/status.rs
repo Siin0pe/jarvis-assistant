@@ -27,7 +27,7 @@ use support::{FakeCards, ask, next, setup, until_ended};
 
 #[tokio::test]
 async fn status_reads_the_orchestrator_and_the_cards() {
-    let mut s = setup(vec![Answer::Hang(text(&["Je"]))], FakeTools::new(&[]), true);
+    let mut s = setup(vec![Answer::Hang(text(&["Il"]))], FakeTools::new(&[]), true);
     let cards = Arc::new(FakeCards::default());
     let board = StatusBoard::new(
         EventBus::new(),

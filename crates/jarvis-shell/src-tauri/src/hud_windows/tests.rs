@@ -103,6 +103,19 @@ fn closing_the_main_window_shows_the_orb_then_hides_the_main_window() {
 }
 
 #[test]
+fn a_start_with_the_computer_counts_the_orb_seen_at_once() {
+    let (main, orb) = (FakeWindow::default(), FakeWindow::shown());
+    let presence = HudPresence::new();
+    look_both(&main, &orb, &presence);
+    presence.set(ORB_WINDOW, true);
+    assert!(presence.is_visible());
+    assert_eq!(orb.page.get(), None, "its page already draws");
+    assert_eq!(main.page.get(), Some(false));
+    // Nothing shows or focuses a window.
+    assert!(main.log.borrow().is_empty() && orb.log.borrow().is_empty());
+}
+
+#[test]
 fn the_main_window_stays_while_the_orb_cannot_show() {
     let (main, _orb, presence) = hud();
     reduce(&main, None, Some(&presence));

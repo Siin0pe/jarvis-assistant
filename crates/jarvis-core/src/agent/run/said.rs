@@ -11,16 +11,64 @@
 //!
 //! The turn's first steps, before any tool ran, stream as they come: a
 //! wait there would hold the first word of every answer that calls no tool
-//! (ENF-01). The prompt keeps what they say before a tool to one sentence.
+//! (ENF-01). While the turn may still ask an answer again
+//! (`claims::second_try`), only an answer whose first words may begin a
+//! claim (« Je n'ai pas… ») waits, until its first sentence closes and is
+//! judged. One that claims an action waits for the step's end: with tool
+//! calls it goes out (« Je cherche sur le web. »), without any the step is
+//! cut, unseen and unheard, and the loop asks again, so the user never gets
+//! a wrong first answer and then the right one (JAR-413). « Il fait » goes
+//! out at once.
 //!
-//! The second try of an answer that claimed an action (`claims`) says
-//! nothing: the first answer was already said, and the second only counts
-//! for the tool it calls. Without a call it would say the same answer twice.
+//! The second try of an answer already said, whose claim came after its
+//! first sentence, says nothing: the second only counts for the tool it
+//! calls. Without a call it would say the same answer twice.
 //!
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
+use super::super::claims::{self, Watch};
 use crate::SentenceSplitter;
+
+/// What a step lets out of its text, one state at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Release {
+    /// Everything goes out as it comes.
+    Open,
+    /// Nothing until the first sentence closes: a word between two tools
+    /// says nothing, an answer goes out from its first sentence.
+    UntilSentence,
+    /// The first words may begin a watched claim: they wait until they
+    /// cannot, or until the first sentence closes and is judged.
+    Judging(Watch),
+    /// The first sentence made a watched claim: the step waits for its end,
+    /// sent whole when tool calls follow it or when a later sentence asks the
+    /// user something, cut when none does.
+    Claimed(Watch),
+    /// Nothing goes out: the second try of an answer already said.
+    Held,
+}
+
+/// How the model ended a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum StepEnd {
+    /// It answered, with no tool call.
+    Answer,
+    /// It called tools.
+    Calls,
+    /// It reached the length limit: its calls, if any, never run.
+    Length,
+}
+
+/// How a step ends.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Ended {
+    /// The step's whole text, for the model, and what is left to send.
+    Kept { text: String, rest: Option<String> },
+    /// The step claimed an action and called no tool: nothing of it went
+    /// out, and the loop asks again.
+    Cut,
+}
 
 /// The text of one step, and how much of it went out.
 pub(super) struct StepText {
@@ -28,67 +76,89 @@ pub(super) struct StepText {
     text: String,
     /// Bytes of `text` already sent.
     sent: usize,
-    /// The step streams: no tool ran yet, or the step proved to be an
-    /// answer.
-    open: bool,
-    /// The step says nothing, whatever it writes: a second try.
-    held: bool,
+    release: Release,
     splitter: SentenceSplitter,
 }
 
 impl StepText {
-    /// A step of a turn where a tool ran (`acted`) waits until it proves to
-    /// be an answer; before any tool, a step streams.
-    pub(super) fn new(acted: bool) -> Self {
+    fn with(release: Release) -> Self {
         Self {
             text: String::new(),
             sent: 0,
-            open: !acted,
-            held: false,
+            release,
             splitter: SentenceSplitter::new(),
         }
     }
 
+    /// A step of a turn where a tool ran (`acted`) waits until it proves to
+    /// be an answer; before any tool, a step streams.
+    pub(super) fn new(acted: bool) -> Self {
+        Self::with(if acted {
+            Release::UntilSentence
+        } else {
+            Release::Open
+        })
+    }
+
     /// A step that cannot call a tool: everything streams.
     pub(super) fn open() -> Self {
-        Self::new(false)
+        Self::with(Release::Open)
     }
 
-    /// The text of a step of a turn where a tool ran (`acted`), held when
-    /// it is the second try of an answer (`second_try`).
-    pub(super) fn of_step(acted: bool, second_try: bool) -> Self {
-        if second_try {
+    /// The second try of an answer already said: nothing of it goes out.
+    pub(super) fn held() -> Self {
+        Self::with(Release::Held)
+    }
+
+    /// The text of a step of a turn where a tool ran (`acted`): held when
+    /// it is the second try of an answer already said (`held`), its start
+    /// judged against `watch` while a claim may still be cut.
+    pub(super) fn of_step(acted: bool, held: bool, watch: Option<Watch>) -> Self {
+        if held {
             Self::held()
+        } else if let Some(watch) = watch {
+            Self::with(Release::Judging(watch))
         } else {
             Self::new(acted)
-        }
-    }
-
-    /// The second try of an answer: nothing of it goes out.
-    pub(super) fn held() -> Self {
-        Self {
-            held: true,
-            ..Self::new(true)
         }
     }
 
     /// Adds a delta; returns the text to send now, if any.
     pub(super) fn feed(&mut self, delta: &str) -> Option<String> {
         self.text.push_str(delta);
-        // A sentence closed: an answer, not a word between two tools.
-        self.open = self.open || !self.splitter.feed(delta).is_empty();
-        if self.open && !self.held {
-            self.take()
-        } else {
-            None
+        let closed = self.splitter.feed(delta);
+        self.release = match self.release {
+            Release::UntilSentence if !closed.is_empty() => Release::Open,
+            Release::Judging(watch) => match closed.first() {
+                Some(first) if claims::matches(first, watch) => Release::Claimed(watch),
+                None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
+                Some(_) | None => Release::Open,
+            },
+            unchanged => unchanged,
+        };
+        match self.release {
+            Release::Open => self.take(),
+            Release::UntilSentence | Release::Judging(_) | Release::Claimed(_) | Release::Held => {
+                None
+            }
         }
     }
 
-    /// Ends the step; returns its text and what is left to send: the
-    /// waiting text when no tool call follows it (`calls`) and the step is
-    /// not held, else nothing.
-    pub(super) fn finish(mut self, calls: bool) -> (String, Option<String>) {
-        let rest = if calls || self.held {
+    /// Ends the step (`end`): its text and what is left to send. A step
+    /// that makes a watched claim and calls no tool is cut. A watched step's
+    /// text before its calls goes out; a later step's, or a held one's, does
+    /// not. An answer cut by the length limit keeps its text, never asked
+    /// again.
+    pub(super) fn finish(mut self, end: StepEnd) -> Ended {
+        let claims = match self.release {
+            Release::Claimed(watch) | Release::Judging(watch) => claims::matches(&self.text, watch),
+            Release::Open | Release::UntilSentence | Release::Held => false,
+        };
+        if claims && end == StepEnd::Answer {
+            return Ended::Cut;
+        }
+        let first_step = matches!(self.release, Release::Judging(_) | Release::Claimed(_));
+        let rest = if self.release == Release::Held || (end == StepEnd::Calls && !first_step) {
             let dropped = self.text.len() - self.sent;
             if dropped > 0 {
                 // Its size only: the text is the user's conversation.
@@ -98,7 +168,10 @@ impl StepText {
         } else {
             self.take()
         };
-        (self.text, rest)
+        Ended::Kept {
+            text: self.text,
+            rest,
+        }
     }
 
     fn take(&mut self) -> Option<String> {

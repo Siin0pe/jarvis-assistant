@@ -11,7 +11,10 @@ use jiff::civil::Date;
 
 use crate::error::StudyError;
 
+mod card;
 mod file;
+
+pub(crate) use card::Card;
 
 /// The most cards kept: 2,000, proposed (a round bound, not measured).
 pub const MAX_CARDS: usize = 2_000;
@@ -36,23 +39,6 @@ pub const INTERVAL_DAYS: [i64; 5] = [1, 2, 4, 7, 14];
 
 /// The highest box.
 const LAST_BOX: u8 = 5;
-
-/// One card of a deck.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Card {
-    /// Its number, the one the model and the window name it by.
-    pub(crate) id: u32,
-    /// The deck it belongs to.
-    pub(crate) deck: String,
-    /// The question.
-    pub(crate) front: String,
-    /// The answer.
-    pub(crate) back: String,
-    /// Its Leitner box, from 1 to 5.
-    pub(crate) level: u8,
-    /// The local date it is next due.
-    pub(crate) due: Date,
-}
 
 /// A deck as `study.decks` lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]

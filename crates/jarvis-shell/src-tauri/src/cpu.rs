@@ -79,6 +79,8 @@ fn hardware() -> Hardware {
         name,
         cores,
         threads,
+        // The rule the voice already reads for its int8 kernels.
+        avx2: Some(jarvis_voice::CpuFeatures::detect().avx2),
     });
     let memory_total_mib = u32::try_from(system.total_memory() / MIB)
         .ok()

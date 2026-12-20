@@ -25,7 +25,7 @@ use jarvis_protocol::{
     VoiceHealth,
 };
 use jarvis_shell_lib::Jarvis;
-use shell::{Setup, assemble_with, setup, until, until_health};
+use shell::{Setup, assemble_with, setup, setup_at, until, until_health};
 
 /// What the fake model answers, in two stream chunks.
 fn answer(_request: &str) -> Vec<String> {
@@ -70,6 +70,15 @@ async fn a_first_start_records_the_profile_the_catalogue_seeded() {
         written.contains("activeProfile = \"8gb\""),
         "the choice did not reach config.toml: {written}"
     );
+}
+
+#[tokio::test]
+async fn the_status_tells_an_open_journey_before_the_start() {
+    // What a start with the computer opens is decided on it (ADR-0113).
+    for (setup, open) in [(setup_at("welcome"), true), (setup(), false)] {
+        let journey = assemble(&setup).unwrap().status().onboarding.unwrap();
+        assert_eq!(journey.open, open);
+    }
 }
 
 #[tokio::test]

@@ -31,9 +31,16 @@ test("an exception that no longer applies is reported", () => {
   ]);
 });
 
-test("vendored files are not checked", () => {
-  assert.deepEqual(checked(["crates/a/src/lib.rs", "vendor/ptts/src/synth.rs", "vendored.rs"]), [
-    "crates/a/src/lib.rs",
-    "vendored.rs",
-  ]);
+test("vendored, generated protocol and HUD test files are not checked", () => {
+  assert.deepEqual(
+    checked([
+      "crates/a/src/lib.rs",
+      "vendor/ptts/src/synth.rs",
+      "vendored.rs",
+      "crates/jarvis-shell/src/lib/protocol/Command.ts",
+      "crates/jarvis-shell/src/lib/screens/Journey.svelte",
+      "crates/jarvis-shell/src/lib/screens/Journey.test.ts",
+    ]),
+    ["crates/a/src/lib.rs", "vendored.rs", "crates/jarvis-shell/src/lib/screens/Journey.svelte"],
+  );
 });

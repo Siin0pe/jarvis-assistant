@@ -2,51 +2,40 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason,
-    Thinking, TokenUsage, ToolCall, ToolContent, Turn, TurnContext, TurnStatus,
+    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
+    ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::{CallReader, refused_result, result_text};
-use super::claims;
-use super::ports::{PlanFacts, Reviewed, Verdict};
+use super::calls::CallReader;
 use super::prompt;
 use super::seen;
-use crate::quiet_tool::{self, Quiet};
-use crate::settings_tool;
 
 mod action;
+mod answer;
 mod deferred;
 mod ending;
 mod execute;
 mod parts;
+mod plan;
+mod retry;
 mod said;
+mod stop;
 mod tools;
 
-use deferred::Deferred;
 pub(crate) use execute::TOOL_TIMEOUT;
-use execute::execute;
 
+use answer::{Answer, answer};
 pub(crate) use parts::Parts;
+use plan::{Within, run_plan};
+use retry::{Next, Retry};
 use said::StepText;
-use tools::{fit_tools, offered_tools};
+use stop::{Stop, emit};
+use tools::{PreparedTurn, prepare, refresh_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
-
-/// Why a turn stopped before its answer.
-enum Stop {
-    /// Cancelled: barge-in, « stop », a new request.
-    Interrupted,
-    /// Something failed; the message goes to `turn.ended`.
-    Failed(String),
-    /// The request does not fit the model's context, even bounded: the
-    /// user is told in the turn's language, and the reason goes to
-    /// `turn.ended`.
-    ContextFull(String),
-}
 
 /// Runs the turn and sends its events, always ending with
 /// [`EngineEvent::Done`] and nothing after.
@@ -107,25 +96,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
     }
 }
 
-/// Sends an event to the turn's stream, waiting while it is full
-/// (backpressure), unless the turn is cancelled first.
-///
-/// # Errors
-///
-/// [`Stop::Interrupted`] when the turn is cancelled, or the stream was
-/// dropped: nobody reads the turn any more, so it stops as on a cancel,
-/// without asking the model or running a tool for nobody.
-async fn emit(
-    events: &mpsc::Sender<EngineEvent>,
-    cancel: &CancellationToken,
-    event: EngineEvent,
-) -> Result<(), Stop> {
-    // `Sender::send` is cancel safe: a lost race sends nothing.
-    race(cancel, events.send(event))
-        .await?
-        .map_err(|_dropped| Stop::Interrupted)
-}
-
 /// The turn's failure when the model's tool calls are malformed again.
 fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
     let problems: Vec<&str> = read
@@ -145,47 +115,20 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let skills = parts.skills.read().list();
-    // Independent: the memory is recalled while the tools are listed.
-    let recall = async {
-        match &parts.memory {
-            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
-            None => Vec::new(),
-        }
-    };
-    let (registered, memories) =
-        race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
-
-    let (mut owners, specs) = offered_tools(parts, registered, !skills.is_empty());
-    // Each is named in the prompt, for `plugins.enable` to turn it on.
-    let off = parts.plugins_tool.off();
-
-    // One request for the whole turn: each step adds to its conversation,
-    // nothing is copied (the model reads it by reference).
-    let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
-    // The connections' tools past a tenth of the context wait for
-    // `tools.load`; the owners keep them, so a call to one is read.
-    let (specs, deferred) = Deferred::split(&mut owners, specs, context.profile.ctx_size);
-    let specs = fit_tools(&mut owners, specs, budget.tools_share());
-    let prompt::Conversation {
-        messages,
+    let PreparedTurn {
+        owners,
+        mut deferred,
+        budget,
+        mut with_tools,
         mut history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
-    let mut request = ChatRequest {
-        model: context.profile.name.as_str().to_owned(),
-        messages,
-        tools: specs,
-        thinking: Thinking::from_setting(context.thinking),
-    };
-    // The tools go with every step's request.
-    let mut with_tools = budget.less_tools(&request.tools);
+        mut request,
+    } = prepare(parts, context, cancel).await?;
     let mut retried = false;
-    // Whether a step's tools ran, and whether an answer that claimed an
-    // action was asked again (`claims::second_try`).
+    // Whether a step's tools ran, and an answer asked again.
     let mut acted = false;
-    let mut asked_again = false;
+    let mut retry = Retry::default();
     let thinking = request.thinking;
-    let mut reader = CallReader::new(&owners, &context.turn.id);
+    let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
@@ -195,8 +138,18 @@ async fn turn(
         prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
             .map_err(Stop::ContextFull)?;
         // Only the second try thinks otherwise than the turn.
-        let step = StepText::of_step(acted, request.thinking != thinking);
-        let (text, finish, said) = answer(parts, &request, step, cancel, events).await?;
+        let step = retry.step(acted, request.thinking != thinking, thinking);
+        let Answer::Given { text, finish, said } =
+            answer(parts, &request, step, cancel, events).await?
+        else {
+            let Some(second) =
+                finish_no_calls(retry.after_cut(), context.turn.lang, cancel, events).await?
+            else {
+                return Ok(());
+            };
+            request.thinking = second;
+            continue;
+        };
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
@@ -206,14 +159,13 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            if let Some(second) = claims::second_try(&text, thinking, acted || asked_again) {
-                asked_again = true;
-                request.thinking = second;
-                // Ends the first answer's sentence before the next step's.
-                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
-                continue;
-            }
-            return Ok(());
+            let next = retry.after_answer(&text, thinking, acted, said);
+            let Some(second) = finish_no_calls(next, context.turn.lang, cancel, events).await?
+            else {
+                return Ok(());
+            };
+            request.thinking = second;
+            continue;
         }
         // An id the model passes must come from a tool result (ADR-0112).
         let read: Vec<Result<ToolCall, String>> = requested
@@ -240,12 +192,18 @@ async fn turn(
                 deferred: &deferred,
             };
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
-            let quiet = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
+            let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             request.messages.extend(held);
-            if deferred.add_asked(&mut request.tools) {
+            if outcome.plugins_enabled {
+                let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
+                reader.set_owners(refreshed.owners);
+                deferred = refreshed.deferred;
+                request.tools = refreshed.specs;
+                with_tools = refreshed.with_tools;
+            } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
             }
-            match quiet {
+            match outcome.quiet {
                 None => continue,
                 Some(quiet) => {
                     return ending::end_quietly(quiet, context, said, cancel, events).await;
@@ -268,6 +226,32 @@ async fn turn(
     Ok(())
 }
 
+/// Applies `next` after a step with no tool call: returns `Some(thinking)`
+/// when the loop asks the model again, or `None` when the turn ends.
+async fn finish_no_calls(
+    next: Next,
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<Option<Thinking>, Stop> {
+    match next {
+        Next::AskAgain {
+            thinking,
+            add_newline,
+        } => {
+            if add_newline {
+                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
+            }
+            Ok(Some(thinking))
+        }
+        Next::SayNotDone { after_text } => {
+            ending::say_not_done(lang, after_text, cancel, events).await?;
+            Ok(None)
+        }
+        Next::Finish => Ok(None),
+    }
+}
+
 /// After twelve steps, the model says what it did and what is left,
 /// without tools; returns how its answer finished.
 async fn wrap_up(
@@ -286,8 +270,12 @@ async fn wrap_up(
         }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let (_, finish, _) = answer(parts, &request, StepText::open(), cancel, events).await?;
-    Ok(finish)
+    // An open step is never cut.
+    let answered = answer(parts, &request, StepText::open(), cancel, events).await?;
+    match answered {
+        Answer::Given { finish, .. } => Ok(finish),
+        Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),
+    }
 }
 
 /// The results of an answer with a malformed call: none of its calls runs,
@@ -303,187 +291,6 @@ fn not_run(
         };
         ChatMessage::Tool { call_id, text }
     })
-}
-
-/// Asks the model and streams the text of the step that `step` lets out;
-/// returns the model's whole text, the finish, and whether any of its text
-/// was said.
-async fn answer(
-    parts: &Parts,
-    request: &ChatRequest,
-    mut step: StepText,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(String, ChatFinish, bool), Stop> {
-    let mut said = false;
-    let mut stream = race(cancel, parts.model.chat(request))
-        .await?
-        .map_err(|err| model_failed(&err))?;
-    loop {
-        match race(cancel, stream.next()).await? {
-            Ok(Some(ChatEvent::Text(delta))) => {
-                if let Some(out) = step.feed(&delta) {
-                    said |= !out.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(out)).await?;
-                }
-            }
-            Ok(Some(ChatEvent::Speed(speed))) => {
-                emit(events, cancel, EngineEvent::Speed(speed)).await?;
-            }
-            // Thinking is not shown nor spoken.
-            Ok(Some(ChatEvent::Reasoning(_))) => {}
-            Ok(Some(ChatEvent::Finished(finish))) => {
-                // A cut answer runs none of its calls: its text stays.
-                let calls = finish.reason != FinishReason::Length && !finish.tool_calls.is_empty();
-                let (text, rest) = step.finish(calls);
-                if let Some(rest) = rest {
-                    said |= !rest.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
-                }
-                return Ok((text, finish, said));
-            }
-            Ok(None) => {
-                return Err(Stop::Failed(
-                    "the answer ended without finishing".to_owned(),
-                ));
-            }
-            Err(err) => return Err(model_failed(&err)),
-        }
-    }
-}
-
-/// How the turn stops on a model's error: a request past the context is told
-/// to the user.
-fn model_failed(err: &ChatError) -> Stop {
-    match err {
-        ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
-        ChatError::Connection(_)
-        | ChatError::Unauthorized
-        | ChatError::Status { .. }
-        | ChatError::Protocol(_) => Stop::Failed(err.to_string()),
-    }
-}
-
-/// The turn a plan runs in, and the tools it may load.
-#[derive(Clone, Copy)]
-struct Within<'a> {
-    turn: &'a Turn,
-    deferred: &'a Deferred,
-}
-
-/// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model. A
-/// call whose result is text from outside joins `untrusted_sources`, which
-/// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, a stop over a pause.
-async fn run_plan(
-    parts: &Parts,
-    Within { turn, deferred }: Within<'_>,
-    calls: Vec<(String, ToolCall)>,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-    messages: &mut Vec<ChatMessage>,
-    untrusted_sources: &mut Vec<String>,
-) -> Result<Option<Quiet>, Stop> {
-    // Every call of the answer waits for its tool to load: no plan to review.
-    if calls.is_empty() {
-        return Ok(None);
-    }
-    let turn_id = &turn.id;
-    let mut quiet = None;
-    let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
-    let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan);
-    let facts = PlanFacts {
-        lang: turn.lang,
-        untrusted_sources,
-        settings_now: &settings_now,
-        plugins_off: &plugins_off,
-    };
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
-
-    let mut images = Vec::new();
-    for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
-            Some(Reviewed {
-                call: allowed,
-                verdict: Verdict::Allow,
-            }) => {
-                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
-                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
-                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
-                }
-                // Timed here, where the tool runs: the events reach the bus
-                // when the orchestrator reads them, a call and its result
-                // possibly together.
-                let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
-                    .await
-                    .ok_or(Stop::Interrupted)?;
-                let duration = started.elapsed();
-                quiet = match (quiet, quiet_tool::quiet(allowed)) {
-                    (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
-                    (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
-                    (None, None) => None,
-                };
-                // Read by the model from here on, whatever it says.
-                if parts.gate.untrusted_output(allowed)
-                    && !untrusted_sources.contains(&allowed.tool)
-                {
-                    untrusted_sources.push(allowed.tool.clone());
-                }
-                (result, Some(duration))
-            }
-            Some(Reviewed {
-                call: refused,
-                verdict: Verdict::Refuse { reason },
-            }) => {
-                // Kept in the turn, so the history and a snapshot show it
-                // refused; it never started, so no `tool_use` goes out. The
-                // reviewed call carries the summary the gate filled.
-                emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
-                (refused_result(&call.id, reason), None)
-            }
-            // Never run a call the gate did not see, and let the turn show
-            // why.
-            None => {
-                emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
-                (refused_result(&call.id, "the call was not reviewed"), None)
-            }
-        };
-        let text = result_text(&result);
-        images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
-        // The result moves into its event: only its images were copied.
-        emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
-        messages.push(ChatMessage::Tool {
-            call_id: model_id,
-            text,
-        });
-    }
-    // Chat tool messages carry text only: images follow as a user message.
-    if !images.is_empty() {
-        let mut parts = vec![ToolContent::Text {
-            text: "Images returned by the tools above:".to_owned(),
-        }];
-        parts.extend(images);
-        messages.push(ChatMessage::User(parts));
-    }
-    Ok(quiet)
-}
-
-/// Waits for `future` unless the turn is cancelled first.
-async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
-    tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(Stop::Interrupted),
-        value = future => Ok(value),
-    }
 }
 
 #[cfg(test)]

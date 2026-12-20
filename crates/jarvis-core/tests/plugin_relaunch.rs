@@ -287,18 +287,105 @@ async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_user
         "{system}"
     );
     assert_eq!(*gate.plugins_off.lock(), ["files"], "the card names it");
+    assert_eq!(plugins.host.list()[0].state, PluginState::Running);
+    assert_eq!(
+        tool_result(&model),
+        "The files plugin is now on and its tools are available. Continue the user's request now."
+    );
+}
+
+#[tokio::test]
+async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request() {
+    let mut files_plugin = plugin("jarvis.files", "files", false, Vec::new());
+    "Écrit des fichiers.".clone_into(&mut files_plugin.manifest.plugin.description);
+    let launcher = FakeLauncher::with(&[("files", &["files.write"])]);
+    let registry = Arc::new(jarvis_core::ToolRegistry::new(launcher));
+    let link = PluginLink::default();
+    let gate = Arc::new(FakeGate {
+        confirm: true,
+        ..FakeGate::default()
+    });
+    let scripted = model(vec![
+        calls(&[("plugins.enable", r#"{"plugin":"files"}"#)]),
+        calls(&[(
+            "files.write",
+            r#"{"path":"documents/courses.txt","content":"lait, pain"}"#,
+        )]),
+        says(&["C'est écrit dans tes documents."]),
+    ]);
+    let engine = Arc::new(
+        AgentLoop::new(scripted.clone(), registry.clone(), gate.clone())
+            .with_plugins_tool(link.clone()),
+    );
+    let host = jarvis_core::PluginHost::new(
+        engine.clone(),
+        registry,
+        jarvis_core::EventBus::new(),
+        Arc::new(FakePluginStore::default()),
+        jarvis_protocol::Lang::Fr,
+        Arc::new(|| true),
+        vec![files_plugin],
+    );
+    host.start();
+    let (orchestrator, mut events) = setup_engine(engine);
+    orchestrator.answer_plugins(&host, &link);
+
+    let turn = orchestrator
+        .submit(ask("Écris ma liste de courses dans un fichier."))
+        .await;
+    until_ended(&mut events, &turn).await;
+
+    let requests = scripted.requests();
+    assert_eq!(requests.len(), 3);
     assert!(
-        matches!(
-            plugins.host.list()[0].state,
-            PluginState::Starting | PluginState::Running
-        ),
+        !tool_names(&requests[0]).contains(&"files.write"),
+        "off before plugins.enable"
+    );
+    assert!(
+        tool_names(&requests[1]).contains(&"files.write"),
+        "available in the same turn right after plugins.enable: {:?}",
+        tool_names(&requests[1])
+    );
+    let results: Vec<&str> = requests[2]
+        .messages
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(results.len(), 2, "plugins.enable then files.write ran");
+    assert_eq!(results[1], "ran files.write", "files.write actually ran");
+    assert_eq!(*gate.plugins_off.lock(), ["files"]);
+    assert_eq!(host.list()[0].state, PluginState::Running);
+}
+
+#[tokio::test]
+async fn a_plugin_enable_that_fails_to_start_reports_the_error_and_adds_no_tools() {
+    let mut files_plugin = plugin("jarvis.files", "files", false, Vec::new());
+    "Écrit des fichiers.".clone_into(&mut files_plugin.manifest.plugin.description);
+    let launcher = FakeLauncher::with(&[("files", &["files.write"])]);
+    launcher.refuse.lock().insert("files".to_owned(), 4);
+    let plugins = plugin_host::setup(launcher, vec![files_plugin], FakePluginStore::default());
+    plugins.host.start();
+    let gate = Arc::new(FakeGate {
+        confirm: true,
+        ..FakeGate::default()
+    });
+
+    let model = ask_for_a_file(&plugins, turns_files_on(), FakeTools::new(&[]), gate).await;
+
+    assert!(
+        matches!(plugins.host.list()[0].state, PluginState::Failed { .. }),
         "{:?}",
         plugins.host.list()
     );
-    assert_eq!(
-        tool_result(&model),
-        "The files plugin is turning on: its tools come with the user's next request."
+    assert!(
+        tool_result(&model).contains("the files plugin could not start"),
+        "{}",
+        tool_result(&model)
     );
+    assert!(!tool_names(&model.requests()[1]).contains(&"files.write"));
 }
 
 #[tokio::test]

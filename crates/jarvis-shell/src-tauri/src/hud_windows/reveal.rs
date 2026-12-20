@@ -13,10 +13,10 @@ use parking_lot::Mutex;
 /// What the start decided for the main window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AtStart {
-    /// Show it: an ordinary start, or a start with no window but no icon
-    /// in the notification area to bring it back (`at_start`).
+    /// Show it: a start by hand, or a start with no window and no icon in
+    /// the notification area to bring it back (`Opening::main_window`).
     Show,
-    /// Keep it hidden: Jarvis waits in the notification area.
+    /// Keep it hidden: the orb or the notification area brings it back.
     StayHidden,
 }
 

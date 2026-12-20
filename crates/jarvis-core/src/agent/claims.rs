@@ -1,24 +1,23 @@
-//! An answer that says it acts, or that it cannot, and calls no tool.
+//! An answer that says it acts, acted, or cannot, and calls no tool.
 //!
 //! Qwen3.5-9B without thinking knows which tool a request needs (its
 //! reasoning says « Je dois appeler listen.pause ») but sometimes writes the
-//! intention as text and stops: « Je vais mettre en pause l'écoute. ».
-//! Nothing then happens. Such an answer is asked again once, with a short
-//! thinking, which calls the tool: S1 measured 98 % of the tools bench
-//! right this way, against 92 % without the second try, and the first
-//! word stays at a median of 245 ms, as only 3.5 % of the requests are
-//! asked again.
+//! intention or a past-tense claim as text and stops: « Je vais mettre en
+//! pause l'écoute. », « Je l'ai donc annulé. ». Nothing then happens. Such
+//! an answer is asked again once, with a short thinking, which calls the
+//! tool: S1 measured 98 % of the tools bench right this way, against 92 %
+//! without the second try, and the first word stays at a median of 245 ms,
+//! as only 3.5 % of the requests are asked again.
 //!
 //! It also says it cannot when a tool does it (« Je ne peux pas déplacer un
 //! fichier PDF », « je n'ai pas accès aux paramètres »): on the default
 //! profile, Qwen3.5-9B `Q4_K_M`, asking those again too took the tools bench
 //! from 94 % to 96 %, the first token still at 169 ms median.
 //!
-//! A sentence that only looks like a claim (« Je vais te raconter une
-//! blague ») or a true refusal costs a second try and nothing else. The
-//! second try says nothing (`StepText::held`): the first answer was said
-//! already, and only the tool the second one calls counts. « Je m'arrête »
-//! asked again is never heard twice.
+//! When the second try still calls no tool, a true refusal passes through,
+//! whereas an action claim (« Je l'ai annulé », « C'est fait », « Je vais me
+//! souvenir ») is replaced by an honest notice so Jarvis never tells the
+//! user an action was carried out when no tool ran (JAR-425).
 //!
 //! An answer that asks the user something is never asked again: it waits for
 //! the reply, and a silent second try could act on what the question asks for
@@ -27,145 +26,215 @@
 
 use jarvis_protocol::Thinking;
 
+mod phrases;
+
+use phrases::{
+    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, PRONOUN_ADVERBS, PRONOUN_PAST,
+    PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, REQUESTS, SENTENCE_LEADS, SPEECH_AFTER_FUTURE,
+    SUBORDINATORS, WHOLE_SENTENCE_CLAIMS,
+};
+
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
 /// 1.2 s against 1.3 s (`docs/rules/numbers.md`).
 pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
-/// The thinking to ask an answer again with, when it claimed an action,
-/// asked nothing, called no tool, and nothing ran or was asked again this
-/// turn; `None` otherwise. After a tool ran, « c'est noté » reports it, and a second
-/// try could run it twice; with thinking on, the model already thought.
+/// What an answer with no tool call claimed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Claim {
+    /// It said it did, noted or will do something (« J'ai annulé… »,
+    /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
+    /// replaced by an honest notice when the second try still calls no tool
+    /// (JAR-425).
+    Action,
+    /// It said it cannot (« Je ne peux pas… », « Je n'ai pas accès… »):
+    /// asked again once in case a tool can, and kept on the second try when
+    /// it really cannot.
+    Refusal,
+}
+
+/// Which claims a step watches for and cuts when no tool call follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Watch {
+    /// First try: any claim (action or refusal) is cut and asked again.
+    Any,
+    /// Second try after a cut first try: only an action claim is cut and
+    /// replaced by an honest notice; a true refusal passes through.
+    ActionOnly,
+}
+
+/// The thinking to ask an answer again with, when it claimed an action or a
+/// refusal, asked nothing, called no tool, and nothing ran or was asked again
+/// this turn; `None` otherwise. After a tool ran, « c'est noté » reports it,
+/// and a second try could run it twice; with thinking on, the model already
+/// thought.
 pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claims_an_action(text) && !asks_the_user(text))
+    (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
-/// How an answer starts or goes on when it says it does something, French
-/// then English, lowercase with a straight apostrophe. Taken from the
-/// answers of the S1 bench that called no tool.
-const CLAIMS: &[&str] = &[
-    "je vais ",
-    "je m'arrête",
-    "je m'arrete",
-    "je me tais",
-    "je coupe",
-    "je retiens",
-    "je note",
-    "je le note",
-    "c'est noté",
-    "j'ai noté",
-    "j'ai bien noté",
-    "j'ai retenu",
-    "j'ai activé",
-    "j'ai coupé",
-    "je mets ",
-    "je remplace",
-    "je déplace",
-    "je supprime",
-    "je crée",
-    "je regarde",
-    "je cherche",
-    "i will ",
-    "i'll ",
-    "noted",
-    // It says it cannot, when a tool would.
-    "je ne peux pas",
-    "je n'ai pas accès",
-    "i can't",
-    "i cannot",
-];
+fn normalize(text: &str) -> String {
+    let mut text = text
+        .to_lowercase()
+        .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
+    for &(with_adverb, bare) in AUXILIARY_ADVERBS {
+        if text.contains(with_adverb) {
+            text = text.replace(with_adverb, bare);
+        }
+    }
+    text
+}
 
-/// How an answer asks for what it misses without a question mark, lowercase.
-/// Kept short: words an offer or an announcement also uses (« dis-moi quand
-/// tu veux… ») would leave the action they announce undone.
-const REQUESTS: &[&str] = &["dis-moi à ", "dis-moi quel", "précise-", "il me manque"];
-
-/// Whether `text` puts a question to the user or asks them for something.
+/// Whether `text`, normalized, puts a question to the user or asks them
+/// for something.
 fn asks_the_user(text: &str) -> bool {
-    let text = text.to_lowercase();
     text.contains('?') || REQUESTS.iter().any(|request| text.contains(request))
 }
 
-/// Whether `text` says that something is or will be done, or that it
-/// cannot be.
-pub(super) fn claims_an_action(text: &str) -> bool {
-    let text = text
-        .to_lowercase()
-        .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
-    CLAIMS.iter().any(|claim| text.contains(claim))
+/// What `text` claims, if anything, judged sentence by sentence: an answer
+/// that asks the user something claims nothing, and an action claim wins
+/// over a refusal.
+pub(super) fn claim(text: &str) -> Option<Claim> {
+    let text = normalize(text);
+    if asks_the_user(&text) {
+        return None;
+    }
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(&text);
+    sentences.extend(splitter.flush());
+    let mut refusal = false;
+    for sentence in sentences.iter().map(|sentence| sentence.trim()) {
+        if action_in(sentence) {
+            return Some(Claim::Action);
+        }
+        refusal |= REFUSAL_CLAIMS
+            .iter()
+            .any(|pattern| found(sentence, pattern, Future::Any));
+    }
+    refusal.then_some(Claim::Refusal)
+}
+
+/// Whether `sentence`, normalized, claims an action.
+fn action_in(sentence: &str) -> bool {
+    let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
+    whole_sentence(bare)
+        || put_claim(sentence)
+        || ACTION_CLAIMS
+            .iter()
+            .any(|pattern| found(sentence, pattern, Future::NotSpeech))
+        || PRONOUN_PAST.iter().any(|pattern| {
+            sentence.match_indices(pattern).any(|(at, _)| {
+                let after = &sentence[at + pattern.len()..];
+                // « Je l'ai donc annulé », « je les ai bien supprimés ».
+                let after = PRONOUN_ADVERBS
+                    .iter()
+                    .find_map(|adverb| after.strip_prefix(adverb))
+                    .unwrap_or(after);
+                starts_a_word(sentence, at)
+                    && !subordinate(&sentence[..at])
+                    && ACTION_PARTICIPLES
+                        .iter()
+                        .any(|stem| after.starts_with(stem))
+            })
+        })
+}
+
+/// Whether `bare`, a sentence without its end, is a whole-sentence claim,
+/// alone or after a lead word (« Voilà, c'est fait »).
+fn whole_sentence(bare: &str) -> bool {
+    let after_lead = SENTENCE_LEADS.iter().find_map(|lead| {
+        bare.strip_prefix(lead)
+            .and_then(|rest| rest.strip_prefix(',').or(Some(rest)))
+            .filter(|rest| rest.starts_with(' '))
+            .map(str::trim_start)
+    });
+    [Some(bare), after_lead]
+        .into_iter()
+        .flatten()
+        .any(|claim| WHOLE_SENTENCE_CLAIMS.contains(&claim))
+}
+
+/// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).
+fn put_claim(sentence: &str) -> bool {
+    sentence.match_indices(PUT_PAST).any(|(at, _)| {
+        let after = &sentence[at + PUT_PAST.len()..];
+        starts_a_word(sentence, at)
+            && !subordinate(&sentence[..at])
+            && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+    })
+}
+
+/// Whether « je vais » may introduce speech rather than an action.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Future {
+    /// Any continuation claims.
+    Any,
+    /// « Je vais te raconter… » claims nothing.
+    NotSpeech,
+}
+
+/// Whether `pattern` is in `sentence` as whole words, outside a subordinate
+/// clause, and, for « je vais » under `NotSpeech`, not before speech.
+fn found(sentence: &str, pattern: &str, future: Future) -> bool {
+    sentence.match_indices(pattern).any(|(at, _)| {
+        let end = at + pattern.len();
+        let after = &sentence[end..];
+        let whole = starts_a_word(sentence, at)
+            && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
+        let speech = future == Future::NotSpeech
+            && ["je vais ", "i will ", "i'll "].contains(&pattern)
+            && SPEECH_AFTER_FUTURE
+                .iter()
+                .any(|verb| after.trim_start().starts_with(verb));
+        whole && !speech && !subordinate(&sentence[..at])
+    })
+}
+
+/// Whether the text at `at` starts a word.
+fn starts_a_word(sentence: &str, at: usize) -> bool {
+    !sentence[..at]
+        .chars()
+        .next_back()
+        .is_some_and(char::is_alphanumeric)
+}
+
+/// Whether `before`, the words before a claim, end with a subordinator.
+fn subordinate(before: &str) -> bool {
+    let before = before.trim_end();
+    SUBORDINATORS.iter().any(|word| {
+        before
+            .strip_suffix(word)
+            .is_some_and(|rest| !rest.chars().next_back().is_some_and(char::is_alphanumeric))
+    })
+}
+
+/// Whether `text` makes a claim that `watch` watches for.
+pub(super) fn matches(text: &str, watch: Watch) -> bool {
+    match watch {
+        Watch::Any => claim(text).is_some(),
+        Watch::ActionOnly => claim(text) == Some(Claim::Action),
+    }
+}
+
+/// Whether `text`, the start of an answer, may still begin a claim that
+/// `watch` watches for: it is a start of one, or begins with one. « Il fait »
+/// cannot; « Je l'ai », « J'ai donc » and « Je n'ai pas » may.
+pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
+    let text = normalize(text.trim_start());
+    let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);
+    if ACTION_CLAIMS.iter().any(starts_or_begins)
+        || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
+        || PRONOUN_PAST.iter().any(starts_or_begins)
+        || starts_or_begins(&PUT_PAST)
+        || SENTENCE_LEADS.iter().any(starts_or_begins)
+        || AUXILIARY_ADVERBS
+            .iter()
+            .any(|(with_adverb, _)| with_adverb.starts_with(&text))
+    {
+        return true;
+    }
+    watch == Watch::Any && REFUSAL_CLAIMS.iter().any(starts_or_begins)
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::Thinking;
-
-    use super::{SECOND_TRY_THINKING_TOKENS, claims_an_action, second_try};
-
-    #[test]
-    fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
-        let claim = "Je vais mettre en pause l'écoute.";
-        assert_eq!(
-            second_try(claim, Thinking::Off, false),
-            Some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
-        );
-        assert_eq!(
-            second_try(claim, Thinking::Off, true),
-            None,
-            "a tool ran, or asked already"
-        );
-        assert_eq!(second_try(claim, Thinking::Unlimited, false), None);
-        assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
-    }
-
-    #[test]
-    fn a_claim_that_asks_the_user_is_not_asked_again() {
-        for text in [
-            "Je vais te le rappeler. À quelle heure ?",
-            "Je vais te le rappeler, dis-moi à quelle heure.",
-            "Je ne peux pas créer le rappel sans l'heure. Précise-la.",
-            "Je note. Il me manque l'heure.",
-            "Je le note, dis-moi quel jour.",
-        ] {
-            assert_eq!(second_try(text, Thinking::Off, false), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn an_offer_after_a_claim_is_still_asked_again() {
-        let text = "Je m'arrête d'écouter. Dis-moi quand tu veux que je reprenne.";
-        assert!(second_try(text, Thinking::Off, false).is_some(), "{text}");
-    }
-
-    #[test]
-    fn the_answers_that_called_no_tool_in_s1_are_claims() {
-        for text in [
-            "Je vais mettre en pause l'écoute.",
-            "Je m'arrête d'écouter. Au revoir.",
-            "Je coupe ma voix et je réponds par écrit.",
-            "Je retiens que tu es végétarien.",
-            "J'ai bien noté ta préférence pour les réponses très courtes.",
-            "C’est noté. Je vais te répondre très brièvement dorénavant.",
-            "Je le note : à partir de maintenant, je t'appellerai Alex.",
-            "I'll pause listening now.",
-            "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
-            "Je n’ai pas accès aux paramètres de Jarvis.",
-            "I can't see your screen.",
-        ] {
-            assert!(claims_an_action(text), "{text}");
-        }
-    }
-
-    #[test]
-    fn an_answer_that_says_no_action_is_no_claim() {
-        for text in [
-            "Il est 19 h 30.",
-            "17 fois 23 font 391.",
-            "Bonne nuit se dit « buenas noches » en espagnol.",
-            "Un trou noir est une région où la gravité retient même la lumière.",
-            "It is half past seven.",
-        ] {
-            assert!(!claims_an_action(text), "{text}");
-        }
-    }
-}
+mod tests;

@@ -12,12 +12,11 @@ use super::builtin::BuiltinPlugin;
 use super::restarts::{AfterCrash, CALM, PLUGIN_START_LIMIT, Restarts};
 use super::settings;
 use super::state::{Entry, Inner};
-use crate::events::EventBus;
 
 /// Starts `entry`'s task, which starts the plugin and watches it.
 pub(super) fn launch(inner: &Arc<Inner>, plugin_id: &PluginId, entry: &mut Entry) {
     let cancel = CancellationToken::new();
-    publish_state(&inner.bus, plugin_id, entry, PluginState::Starting);
+    publish_state(inner, plugin_id, entry, PluginState::Starting);
     let task = tokio::spawn(supervise(
         Arc::clone(inner),
         Arc::clone(&entry.plugin),
@@ -70,20 +69,22 @@ pub(super) async fn stop(inner: &Inner, plugin_id: &PluginId, run: Option<JoinHa
 /// so clients get the states in order.
 pub(super) fn set_state(inner: &Inner, plugin_id: &PluginId, state: PluginState) {
     if let Some(entry) = inner.plugins.lock().get_mut(plugin_id) {
-        publish_state(&inner.bus, plugin_id, entry, state);
+        publish_state(inner, plugin_id, entry, state);
     }
 }
 
-/// Sets `entry`'s state and publishes it; the caller holds the host's lock.
-fn publish_state(bus: &EventBus, plugin_id: &PluginId, entry: &mut Entry, state: PluginState) {
+/// Sets `entry`'s state, publishes it on the bus and wakes waiters; the
+/// caller holds the host's lock.
+fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: PluginState) {
     entry.state = state.clone();
-    bus.publish(
+    inner.bus.publish(
         None,
         Event::PluginState {
             plugin_id: plugin_id.clone(),
             state,
         },
     );
+    inner.state_changed.notify_waiters();
 }
 
 /// Starts `plugin` and watches it until `cancel` fires: a crash, or a
@@ -219,7 +220,7 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
         .relaunched
         .take()
         .is_some_and(|at| at.elapsed() < CALM);
-    publish_state(&inner.bus, plugin_id, entry, PluginState::Failed { reason });
+    publish_state(inner, plugin_id, entry, PluginState::Failed { reason });
     // Still under the lock: an `enable` that follows finds the question.
     let asked = (plugin_id, entry.plugin.manifest.plugin.name.as_str());
     inner

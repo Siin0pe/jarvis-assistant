@@ -22,36 +22,43 @@ function modelName(file: string): string {
 }
 
 /**
- * The card of `profile`. A profile of the catalogue shows as the journey's
- * model step shows it: its title, what it is for, the model's name and its
- * download, so no internal id reaches the user (ADR-0087). A profile
- * written by hand in `config.toml` shows its kind's title, with its own name
- * beside it when that is not the kind's, then the kind's help.
+ * The card of `profile`, by its `origin`. A profile of the catalogue shows as
+ * the journey's model step shows it: its title, what it is for, the model's
+ * name and its download, so no internal id reaches the user (ADR-0087). A
+ * brought GGUF file shows its own file name. A profile written by hand in
+ * `config.toml` shows the name the user gave it and its model file name.
  */
 export function profileCard(profile: ModelProfile, catalogue: readonly CatalogueModel[] = []): ProfileCard {
-  // A GGUF file the user brought: its own name, not a kind.
-  if (profile.modelPath !== undefined) {
-    return {
-      value: profile.name,
-      title: modelName(profile.model),
-      description: texts.model.custom,
-    };
+  switch (profile.origin.kind) {
+    case "brought":
+      return {
+        value: profile.name,
+        title: modelName(profile.model),
+        description: texts.model.custom,
+      };
+    case "catalogue": {
+      const model = catalogue.find((known) => known.profile === profile.name);
+      if (model !== undefined) {
+        const step = texts.journey.modelStep;
+        return {
+          value: profile.name,
+          title: step.titles[model.strength],
+          description: `${step.strengths[model.strength]} ${step.detail(model.name, volumeText(model.downloadBytes))}`,
+        };
+      }
+      return {
+        value: profile.name,
+        title: modelName(profile.model),
+        description: texts.model.local,
+      };
+    }
+    case "manual":
+      return {
+        value: profile.name,
+        title: profile.name,
+        description: modelName(profile.model),
+      };
   }
-  const model = catalogue.find((known) => known.profile === profile.name);
-  if (model !== undefined) {
-    const step = texts.journey.modelStep;
-    return {
-      value: profile.name,
-      title: step.titles[model.strength],
-      description: `${step.strengths[model.strength]} ${step.detail(model.name, volumeText(model.downloadBytes))}`,
-    };
-  }
-  const kind = texts.model.kinds[profile.kind];
-  return {
-    value: profile.name,
-    title: profile.name === profile.kind ? kind.title : `${kind.title} (${profile.name})`,
-    description: kind.help,
-  };
 }
 
 /** The model server's state while it is not simply running. */

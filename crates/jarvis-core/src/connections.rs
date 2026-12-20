@@ -12,7 +12,6 @@
 //! its records kept through the [`ConnectionStore`] port: the core opens
 //! no socket and reads no file.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jarvis_protocol::{
@@ -21,8 +20,6 @@ use jarvis_protocol::{
     ServerHost,
 };
 use parking_lot::Mutex;
-use tokio::task::JoinHandle;
-use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::events::EventBus;
@@ -31,60 +28,13 @@ mod catalogue;
 mod policy;
 mod proposed;
 mod run;
+mod state;
 
 #[cfg(test)]
 mod tests;
 
 pub use run::CONNECT_TIMEOUT;
-
-/// One connection and what runs for it.
-struct Entry {
-    connection: Connection,
-    state: ConnectionState,
-    run: Option<Run>,
-}
-
-/// The task that connects a connection and watches its server.
-struct Run {
-    cancel: CancellationToken,
-    task: JoinHandle<()>,
-}
-
-/// What the host and its tasks share.
-pub(crate) struct Inner {
-    connector: Arc<dyn McpConnector>,
-    servers: Arc<dyn ServerHost>,
-    store: Arc<dyn ConnectionStore>,
-    bus: EventBus,
-    language: Lang,
-    entries: Mutex<BTreeMap<ConnectionId, Entry>>,
-    /// One change at a time: a connect racing a remove of the same
-    /// connection would leave a server without its record.
-    changes: tokio::sync::Mutex<()>,
-}
-
-impl Inner {
-    /// Sets `id`'s state and publishes it, unless the connection is gone.
-    pub(crate) fn set_state(&self, id: &ConnectionId, state: ConnectionState) {
-        {
-            let mut entries = self.entries.lock();
-            let Some(entry) = entries.get_mut(id) else {
-                return;
-            };
-            if entry.state == state {
-                return;
-            }
-            entry.state = state.clone();
-        }
-        self.bus.publish(
-            None,
-            Event::ConnectionState {
-                connection_id: id.clone(),
-                state,
-            },
-        );
-    }
-}
+use state::{Entry, Inner};
 
 /// Hosts the connections.
 #[derive(Clone)]

@@ -91,6 +91,11 @@ jobs:
         # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
+      - name: Check that no child module imports its parent's items
+        if: steps.changes.outputs.rust == 'true'
+        # docs/rules/code.md, « Split by dependency too »: the cycles the module graph cannot see.
+        run: node .github/scripts/check-parent-imports.mjs
+
       - name: Check that each outside crate stays in the module that owns it
         if: steps.changes.outputs.rust == 'true'
         # docs/rules/code.md, « Edges hold the outside »: the map and its pending
@@ -195,6 +200,10 @@ jobs:
       - name: Type-check the HUD
         if: steps.changes.outputs.frontend == 'true'
         run: npm run check
+
+      - name: Lint the HUD
+        if: steps.changes.outputs.frontend == 'true'
+        run: npm run lint -w jarvis-shell
 
       - name: Test the HUD
         if: steps.changes.outputs.frontend == 'true'

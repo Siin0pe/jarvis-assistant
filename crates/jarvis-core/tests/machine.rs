@@ -63,6 +63,7 @@ impl FakeSystem {
                 name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
                 cores: Some(16),
                 threads: Some(32),
+                avx2: Some(true),
             }),
             memory_total_mib: Some(jarvis_protocol::Mib::new(65_536)),
         })
@@ -156,6 +157,10 @@ async fn the_command_reports_the_card_and_the_tier_it_proposes() {
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
     assert!(!machine.below_smallest_tier);
+    assert_eq!(
+        machine.recommended_recognition,
+        jarvis_protocol::RecognitionModel::Medium
+    );
 }
 
 #[tokio::test]

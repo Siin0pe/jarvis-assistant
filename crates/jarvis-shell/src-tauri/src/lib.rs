@@ -3,7 +3,7 @@
 //! Tauri command, `command`; the core's events reach it through
 //! the feed it opens with `subscribe` ([`Feeds`]). It has two
 //! windows, the main one and the reduced orb. Started with the
-//! computer, it opens neither. A second launch brings the first
+//! computer, it opens the orb alone. A second launch brings the first
 //! one's window back and exits.
 
 mod assembly;
@@ -124,7 +124,11 @@ fn resources_dir(package: &tauri::PackageInfo) -> Option<PathBuf> {
 
 /// The voice over the system's devices and the data folder's models.
 fn system_voice(data: &DataDir) -> SystemVoice {
-    SystemVoice::new(data.models_dir())
+    let models = data.models_dir();
+    SystemVoice::new(
+        &models,
+        Arc::new(jarvis_models::ManifestVoiceModels::bundled(&models)),
+    )
 }
 
 /// The build's plugins: their folders in the resources, their servers'
@@ -160,8 +164,8 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// it, and returns its exit code once Jarvis is quit (its icon's menu, or the
 /// main window closed with no icon: closing it otherwise hides it), the model
 /// server stopped and the last log lines written. The model starts in the
-/// background: the window opens at once, unless the program was given
-/// `--hidden`, as the system's start entry does.
+/// background: the window opens at once, the orb alone when the program was
+/// given `--hidden`, as the system's start entry does.
 ///
 /// Before anything else, this process hands over to the `x86-64-v3` build
 /// when it sits beside this one and the processor runs its Pocket TTS int8
@@ -217,13 +221,13 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let hidden = hide_windows_if_asked(&mut context);
+    let opening = prepare_windows(&mut context, jarvis.status().onboarding.as_ref());
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             bind_updater(&updater, app.handle());
             hud_windows::place_orb(app.handle());
-            hud_windows::fill_at_start(app.handle(), hidden);
+            hud_windows::fill_at_start(app.handle(), opening);
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
                 || shortcuts::PluginKeys::open(app.handle()),
@@ -247,7 +251,7 @@ pub fn run() -> anyhow::Result<i32> {
             };
             if app
                 .state::<hud_windows::Reveal>()
-                .decided(hud_windows::at_start(hidden, way_back))
+                .decided(opening.main_window(way_back))
             {
                 show_main(app.handle());
             }
@@ -263,8 +267,7 @@ pub fn run() -> anyhow::Result<i32> {
             // The window events read it too (`hud_windows`).
             app.manage(Arc::clone(&presence));
             // A window made hidden is not seen, whatever its page says, and
-            // a hidden window's page stops drawing (the orb starts
-            // hidden).
+            // a hidden window's page stops drawing.
             hud_windows::refresh(app.handle());
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
@@ -301,15 +304,18 @@ pub fn run() -> anyhow::Result<i32> {
     Ok(code)
 }
 
-/// Whether Jarvis was started with no window (`--hidden`), the windows of
-/// `context` made hidden then.
-fn hide_windows_if_asked(context: &mut tauri::Context) -> bool {
+/// What this start opens, the windows of `context` prepared for it:
+/// `--hidden` opens the orb alone, or no window while the first-launch
+/// journey is open.
+fn prepare_windows(
+    context: &mut tauri::Context,
+    journey: Option<&jarvis_protocol::OnboardingState>,
+) -> hud_windows::Opening {
     let hidden = started_hidden(std::env::args_os().skip(1));
-    if hidden {
-        tracing::info!("started with no window");
-        hud_windows::open_hidden(context.config_mut());
-    }
-    hidden
+    let opening = hud_windows::Opening::of(hidden, journey);
+    tracing::info!(?opening, "windows at start");
+    opening.prepare(context.config_mut());
+    opening
 }
 
 /// Gives the updater the application, which exists only once Tauri is built.

@@ -6,7 +6,7 @@ use jarvis_protocol::{EngineEvent, Lang, TurnContext};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::{Stop, emit};
+use super::stop::{Stop, emit};
 use crate::quiet_tool::{self, Quiet};
 
 /// Says the model's answer was cut by its length limit, in the
@@ -38,6 +38,26 @@ pub(super) async fn say_too_long(
         Lang::En => "\nThat is too long for me. Make your request shorter.",
     };
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
+/// Says no action was carried out, in the turn's language: the model
+/// claimed an action twice without calling a tool (JAR-425).
+pub(super) async fn say_not_done(
+    lang: Lang,
+    after_text: bool,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let text = match lang {
+        Lang::Fr => "Je ne l'ai pas encore fait.",
+        Lang::En => "I haven't done it yet.",
+    };
+    let delta = if after_text {
+        format!("\n{text}")
+    } else {
+        text.to_owned()
+    };
+    emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the

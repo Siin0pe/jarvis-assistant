@@ -61,6 +61,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       proposedProfile: "16gb",
       belowSmallestTier: false,
       broughtModelMaxMib: 15_279,
+      recommendedRecognition: "medium",
     },
     models: MODELS,
     profileChosen: false,
@@ -70,11 +71,10 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
 
 const custom = (path = "/home/me/Modeles/mine.gguf"): ModelProfile => ({
   name: "custom",
-  kind: "standard",
+  origin: { kind: "brought", modelPath: path },
   baseUrl: "http://127.0.0.1:8080",
   model: "mine.gguf",
   mmproj: null,
-  modelPath: path,
   ctxSize: 32_768,
   local: true,
 });
@@ -169,13 +169,14 @@ describe("the model step's list", () => {
       custom: true,
     });
     const windows = custom("/home/me/Modeles/mine.gguf");
-    expect(fileName(windows.modelPath ?? "")).toBe("mine.gguf");
+    const broughtPath = windows.origin.kind === "brought" ? windows.origin.modelPath : "";
+    expect(fileName(broughtPath)).toBe("mine.gguf");
   });
 
   it("lists only the profiles that are a brought file", () => {
     const catalogue: ModelProfile = {
       name: "8gb",
-      kind: "light",
+      origin: { kind: "catalogue", modelId: "qwen3.5-9b-q4-k-m" },
       baseUrl: "http://127.0.0.1:8080",
       model: "8gb.gguf",
       mmproj: null,

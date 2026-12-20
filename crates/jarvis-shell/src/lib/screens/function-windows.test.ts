@@ -35,16 +35,31 @@ function memory(): Storage {
   };
 }
 
+type HappyDomWindow = Window & {
+  happyDOM?: { settings: { disableIframePageLoading: boolean; enableIframePageLoading: boolean } };
+};
+
 // happy-dom lays nothing out: the full screen takes the reference
-// machine's 1440 × 900.
+// machine's 1440 × 900. Allowing `about:blank` iframes avoids happy-dom's
+// `NotSupportedError` stderr noise without making network requests.
 const sizes = { clientWidth: 1440, clientHeight: 900 };
+let prevIframeLoading: { disable: boolean; enable: boolean } | null = null;
 beforeAll(() => {
   for (const [name, value] of Object.entries(sizes)) {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
   }
+  const settings = (window as HappyDomWindow).happyDOM?.settings;
+  if (!settings) return;
+  prevIframeLoading = { disable: settings.disableIframePageLoading, enable: settings.enableIframePageLoading };
+  settings.disableIframePageLoading = false;
+  settings.enableIframePageLoading = true;
 });
 afterAll(() => {
   for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+  const settings = (window as HappyDomWindow).happyDOM?.settings;
+  if (!settings || !prevIframeLoading) return;
+  settings.disableIframePageLoading = prevIframeLoading.disable;
+  settings.enableIframePageLoading = prevIframeLoading.enable;
 });
 
 async function settle(): Promise<void> {
@@ -125,7 +140,7 @@ describe("the bar of functions", () => {
 
 describe("a function's window", () => {
   it("opens « Confidentialité » on its folders when its page asks after a click in it", async () => {
-    const { root, nav } = await mount("left", memory(), () => "http://jarvis-plugin.localhost/jarvis.reminders/index.html");
+    const { root, nav } = await mount("left", memory(), () => "about:blank");
     icon(root).click();
     flushSync();
     const frame = find<HTMLIFrameElement>(windowOf(root)!, "iframe");

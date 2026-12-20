@@ -1,8 +1,8 @@
 //! What the voice says of a sentence: its text without the Markdown. The
-//! HUD shows the answer as written; the voice never reads « astérisque »,
+//! HUD shows the answer with its marks hidden; the voice never reads « astérisque »,
 //! a link's address or a code block (EF-04), nor a tool's name or a call
-//! the model wrote as text instead of making it. A plugin's tool is said
-//! by its label, as the card shows it.
+//! the model wrote as text instead of making it. A tool is said by its
+//! label (`ToolNames`), as the answer and the card show it.
 //!
 //! Each sentence is parsed with `pulldown-cmark`, the CommonMark parser
 //! rustdoc uses. Only what spans several sentences is tracked here: a code
@@ -11,10 +11,9 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{CORE_TOOLS, Lang};
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
 
-use crate::plugins_tool::SpokenTool;
+use super::tool_names::ToolNames;
 
 /// Opens and closes a call written as text, in the chat template's syntax.
 const CALL_OPEN: &str = "<tool_call>";
@@ -31,36 +30,33 @@ pub(super) struct SpeechFilter {
     in_code: bool,
     /// Inside a call written as text: nothing is spoken until it closes.
     in_call: bool,
-    /// The plugins' tools; the core's are always known.
-    tools: Arc<[SpokenTool]>,
-    /// The language a tool's label is said in.
-    lang: Lang,
+    /// The tools' names, and what is said in their place.
+    names: Arc<ToolNames>,
 }
 
-/// A filter that knows the core's tools alone: having no label, they are
-/// never said, so no language is needed.
+/// A filter that knows the core's tools alone, with no label: a sentence
+/// that names one is not said.
 impl Default for SpeechFilter {
     fn default() -> Self {
-        Self::new(Arc::from([]), Lang::Fr)
+        Self::new(Arc::new(ToolNames::core_unlabelled()))
     }
 }
 
 impl SpeechFilter {
-    /// A filter that also knows the plugins' `tools`, said in `lang`.
-    pub(super) fn new(tools: Arc<[SpokenTool]>, lang: Lang) -> Self {
+    /// A filter that says the tools of `names` by their labels.
+    pub(super) fn new(names: Arc<ToolNames>) -> Self {
         Self {
             in_code: false,
             in_call: false,
-            tools,
-            lang,
+            names,
         }
     }
 
     /// The text to speak for `sentence`, or `None` when nothing is left to
     /// say (a code line, a fence, a rule like `---`), when it writes a call,
     /// or when it names a tool with no label: a sentence cut of its tool's
-    /// name would mean nothing. A plugin's tool with a label is said by its
-    /// label, never by its name.
+    /// name would mean nothing. A tool with a label is said by its label,
+    /// never by its name.
     pub(super) fn speakable(&mut self, sentence: &str) -> Option<String> {
         let line = sentence.trim();
         if line.starts_with("```") || line.starts_with("~~~") {
@@ -81,8 +77,10 @@ impl SpeechFilter {
         if CALL_MARKS.iter().any(|mark| line.contains(mark)) {
             return None;
         }
-        let line = self.tools_said(line)?;
-        let mut text = plain_text(&line);
+        if self.names.names_unlabelled(line) {
+            return None;
+        }
+        let mut text = plain_text(&self.names.labelled(line));
         // Marks of emphasis that spans sentences stay unparsed in each one.
         text.retain(|c| !matches!(c, '*' | '`'));
         // Decoration only: nothing to say.
@@ -92,62 +90,6 @@ impl SpeechFilter {
         // One space between words, where a removed part left two.
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
-}
-
-impl SpeechFilter {
-    /// `line` with each plugin's tool it names said by its label, in
-    /// quotes; `None` when it names a tool with no label, a core tool among
-    /// them. A name is a tool's only when it holds a `.` or a `_`, as every
-    /// tool's does: a plain word is speech.
-    fn tools_said(&self, line: &str) -> Option<String> {
-        let is_name = |name: &&str| name.contains(['.', '_']);
-        if CORE_TOOLS
-            .into_iter()
-            .filter(is_name)
-            .any(|name| mentions(line, name).next().is_some())
-        {
-            return None;
-        }
-        let mut said = line.to_owned();
-        for tool in self
-            .tools
-            .iter()
-            .filter(|tool| is_name(&tool.name.as_str()))
-        {
-            if mentions(&said, &tool.name).next().is_none() {
-                continue;
-            }
-            let label = tool.label.as_ref()?;
-            let quoted = match self.lang {
-                Lang::Fr => format!("« {} »", label.fr),
-                Lang::En => format!("\"{}\"", label.en),
-            };
-            let mut out = String::with_capacity(said.len() + quoted.len());
-            let mut done = 0;
-            for start in mentions(&said, &tool.name) {
-                out.push_str(&said[done..start]);
-                out.push_str(&quoted);
-                done = start + tool.name.len();
-            }
-            out.push_str(&said[done..]);
-            said = out;
-        }
-        Some(said)
-    }
-}
-
-/// Where `line` holds `name` as a word of its own: `ui.show.` at the end of
-/// a sentence, but not `menu.show` nor `ui.shows`.
-fn mentions<'a>(line: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
-    let joined = |c: char| c.is_alphanumeric() || c == '_';
-    line.match_indices(name).filter_map(move |(at, _)| {
-        let before = line[..at].chars().next_back();
-        let mut after = line[at + name.len()..].chars();
-        let next = after.next();
-        (!before.is_some_and(|c| joined(c) || c == '.')
-            && !next.is_some_and(|c| joined(c) || (c == '.' && after.next().is_some_and(joined))))
-        .then_some(at)
-    })
 }
 
 /// The text of a line of Markdown: what a reader hears, without marks,
@@ -189,11 +131,17 @@ fn is_unspoken(tag: &Tag<'_>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::ToolLabel;
+    use jarvis_protocol::{Lang, ToolLabel};
     use proptest::prelude::*;
     use proptest::sample::select;
 
     use super::*;
+    use crate::plugins_tool::SpokenTool;
+
+    /// A filter that knows `tools` beside the core's, said in `lang`.
+    fn knowing(tools: &[SpokenTool], lang: Lang) -> SpeechFilter {
+        SpeechFilter::new(Arc::new(ToolNames::new(tools, lang)))
+    }
 
     fn spoken(sentences: &[&str]) -> Vec<String> {
         let mut filter = SpeechFilter::default();
@@ -252,7 +200,17 @@ mod tests {
     }
 
     #[test]
-    fn a_sentence_that_names_a_core_tool_is_not_said() {
+    fn a_core_tool_is_said_by_its_label() {
+        assert_eq!(
+            knowing(&[], Lang::Fr)
+                .speakable("Je passe par `ui.show`.")
+                .as_deref(),
+            Some("Je passe par « Afficher une vue ».")
+        );
+    }
+
+    #[test]
+    fn a_sentence_that_names_a_tool_without_a_label_is_not_said() {
         assert_eq!(
             spoken(&[
                 "Vérifier les paramètres du modèle via ui.show avec la vue réglages.",
@@ -277,7 +235,7 @@ mod tests {
 
     #[test]
     fn a_sentence_that_names_a_plugins_tool_without_a_label_is_not_said() {
-        let mut filter = SpeechFilter::new(Arc::from([tool("mail.sort", false)]), Lang::Fr);
+        let mut filter = knowing(&[tool("mail.sort", false)], Lang::Fr);
         assert_eq!(filter.speakable("Je lance mail.sort sur ta boîte."), None);
         assert_eq!(
             filter.speakable("Ta boîte est triée."),
@@ -292,8 +250,8 @@ mod tests {
 
     #[test]
     fn a_plugins_tool_is_said_by_its_label_never_by_its_name() {
-        let tools: Arc<[SpokenTool]> = Arc::from([tool("writing.replace_selection", true)]);
-        let mut french = SpeechFilter::new(Arc::clone(&tools), Lang::Fr);
+        let tools = [tool("writing.replace_selection", true)];
+        let mut french = knowing(&tools, Lang::Fr);
         assert_eq!(
             french
                 .speakable(
@@ -306,12 +264,12 @@ mod tests {
                  sans le texte exact."
             )
         );
-        let mut english = SpeechFilter::new(tools, Lang::En);
+        let mut english = knowing(&tools, Lang::En);
         assert_eq!(
             english
                 .speakable("writing.replace_selection needs your answer.")
                 .as_deref(),
-            Some("\"Replace the selected text\" needs your answer.")
+            Some("“Replace the selected text” needs your answer.")
         );
     }
 
@@ -471,7 +429,7 @@ mod tests {
             lang in select(vec![Lang::Fr, Lang::En]),
         ) {
             let name = "writing.replace_selection";
-            let mut filter = SpeechFilter::new(Arc::from([tool(name, labelled)]), lang);
+            let mut filter = knowing(&[tool(name, labelled)], lang);
             let line = format!("{before} {name} {after}");
             if let Some(said) = filter.speakable(&line) {
                 prop_assert!(!said.contains("replace_selection"), "{:?}", said);

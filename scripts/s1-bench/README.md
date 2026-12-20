@@ -7,11 +7,11 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 105 requests over the 39
-  tools. A request passes when the first tool called is right, or when none
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 108 requests over the 39
+  tools (including follow-up requests for JAR-425). A request passes when the first tool called is right, or when none
   is called and none is needed; a reminder missing its date or time also needs
   an answer that asks for it and proposes no time. It prints the overall score, the per-tool
-  scores, the failures and the first token's median and 90th percentile, and
+  scores, the failures, leaked action claims without a tool, and the first token's median and 90th percentile, and
   writes them to `tools-bench-<time>.md`.
   - `GUARD=1` asks an answer that claims an action again once with a 32-token
     thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »

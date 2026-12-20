@@ -3,19 +3,16 @@
 
 use super::*;
 use jarvis_protocol::{
-    ModelProfileId, PROJECTOR_PLACE, ProfileKind, ProjectorPlace, ScreenReading,
+    ModelProfileId, PROJECTOR_PLACE, ProfileOrigin, ProjectorPlace, ScreenReading,
 };
 
 fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("local"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: Some("mmproj.gguf".into()),
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
@@ -145,7 +142,10 @@ fn reads_the_files_of_a_profile_from_its_models_lock_folder() {
     let dir = tempfile::tempdir().unwrap();
     installed(dir.path(), "qwen-4b", &["model.gguf", "mmproj.gguf"]);
     let mut profile = profile();
-    profile.model_id = Some("qwen-4b".into());
+    profile.origin = ProfileOrigin::Catalogue {
+        model_id: "qwen-4b".into(),
+        mmproj_id: None,
+    };
     let args = args(&spec(&profile, dir.path()).unwrap());
     let folder = dir.path().join("qwen-4b");
     assert!(has_pair(
@@ -167,8 +167,10 @@ fn reads_the_projector_from_its_own_folder() {
     installed(dir.path(), "qwen-4b", &["model.gguf"]);
     installed(dir.path(), "qwen-4b-vision", &["mmproj.gguf"]);
     let mut profile = profile();
-    profile.model_id = Some("qwen-4b".into());
-    profile.mmproj_id = Some("qwen-4b-vision".into());
+    profile.origin = ProfileOrigin::Catalogue {
+        model_id: "qwen-4b".into(),
+        mmproj_id: Some("qwen-4b-vision".into()),
+    };
     let args = args(&spec(&profile, dir.path()).unwrap());
     let projector = dir.path().join("qwen-4b-vision").join("mmproj.gguf");
     assert!(has_pair(&args, "--mmproj", &projector.to_string_lossy()));
@@ -181,7 +183,10 @@ fn a_profile_with_an_id_does_not_read_the_models_folder_itself() {
     // launch says so.
     let dir = models();
     let mut profile = profile();
-    profile.model_id = Some("qwen-4b".into());
+    profile.origin = ProfileOrigin::Catalogue {
+        model_id: "qwen-4b".into(),
+        mmproj_id: None,
+    };
     assert_eq!(
         spec(&profile, dir.path()),
         Err(ProfileError::MissingFile(
@@ -195,14 +200,20 @@ fn refuses_an_id_that_leaves_the_models_folder() {
     let dir = models();
     for id in ["", ".", "..", "../x", "a/b", "a\\b", "c:", "/etc"] {
         let mut profile = profile();
-        profile.model_id = Some(id.into());
+        profile.origin = ProfileOrigin::Catalogue {
+            model_id: id.into(),
+            mmproj_id: None,
+        };
         assert_eq!(
             spec(&profile, dir.path()),
             Err(ProfileError::BadModelId(id.into())),
             "{id:?}"
         );
         let mut profile = self::profile();
-        profile.mmproj_id = Some(id.into());
+        profile.origin = ProfileOrigin::Catalogue {
+            model_id: "qwen-4b".into(),
+            mmproj_id: Some(id.into()),
+        };
         assert_eq!(
             spec(&profile, dir.path()),
             Err(ProfileError::BadModelId(id.into())),
@@ -386,7 +397,9 @@ fn a_brought_gguf_is_read_where_it_is_never_copied() {
     std::fs::write(&file, b"GGUF").unwrap();
     let mut profile = profile();
     profile.model = "mon-modele.gguf".into();
-    profile.model_path = Some(file.to_string_lossy().into_owned());
+    profile.origin = ProfileOrigin::Brought {
+        model_path: file.to_string_lossy().into_owned(),
+    };
 
     let spec = spec(&profile, dir.path()).unwrap();
 
@@ -398,7 +411,9 @@ fn a_brought_gguf_is_read_where_it_is_never_copied() {
 fn a_brought_gguf_that_is_not_absolute_is_refused() {
     let dir = models();
     let mut profile = profile();
-    profile.model_path = Some("models/mine.gguf".into());
+    profile.origin = ProfileOrigin::Brought {
+        model_path: "models/mine.gguf".into(),
+    };
 
     assert_eq!(
         spec(&profile, dir.path()),
@@ -411,7 +426,9 @@ fn a_brought_gguf_that_is_gone_is_missing() {
     let dir = models();
     let gone = dir.path().join("gone.gguf");
     let mut profile = profile();
-    profile.model_path = Some(gone.to_string_lossy().into_owned());
+    profile.origin = ProfileOrigin::Brought {
+        model_path: gone.to_string_lossy().into_owned(),
+    };
 
     assert_eq!(
         spec(&profile, dir.path()),

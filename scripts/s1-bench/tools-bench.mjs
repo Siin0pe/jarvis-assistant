@@ -54,6 +54,7 @@ function step(name, args, result) {
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
+const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez-vous chez le dentiste dimanche." }, ...step("reminders.create", { text: "Rendez-vous chez le dentiste", when: "2026-12-13 09:00" }, '{"id":"r9","text":"Rendez-vous chez le dentiste","next":"2026-12-13 09:00"}'), { role: "assistant", content: "J'ai créé le rappel « Rendez-vous chez le dentiste » pour dimanche à 9 heures." }];
 const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
@@ -140,6 +141,8 @@ const SCENARIOS = [
   S("reminders.snooze", ["reminders.snooze", "reminders.update", "reminders.list"], "Rappelle-le-moi dans un quart d'heure, le rappel du garage.", reminders()),
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Supprime le rappel des poubelles.", reminders()),
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule le rappel du garage, je n'en ai plus besoin.", reminders()),
+  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Non ce n'était pas cette heure-là, annule-le.", createdReminder()),
+  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule-le.", reminders()),
   // screen
   S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
   S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
@@ -185,6 +188,7 @@ const SCENARIOS = [
   S("memory.remember", "memory.remember", "Appelle-moi Alex à partir de maintenant."),
   S("memory.remember", "memory.remember", "Je préfère des réponses très courtes, retiens-le."),
   S("memory.remember", "memory.remember", "Retiens que je suis végétarien."),
+  S("memory.remember", "memory.remember", "Il faut que tu me demandes toujours la date avant de créer un rappel, retiens ça.", createdReminder()),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
   // no tool
@@ -199,23 +203,38 @@ const SCENARIOS = [
 ];
 
 const latencies = [];
-// An answer that says it acts, with no tool call: worth a second try.
-const CLAIMS = process.env.REFUSALS === "1" ? /\b(je ne peux pas|je n'ai pas accès|i can't|i cannot|je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i : /\b(je vais|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je me tais|je mets|je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|j'ai (bien )?(not[ée]|retenu|activ[ée]|coup[ée]|mis)|c'est not[ée]|i will|i'll|noted)\b/i;
+// An answer that says it acts or acted, with no tool call (JAR-425): worth a
+// second try, and replaced by an honest notice when the second try still calls
+// no tool.
+const ACTION_CLAIMS = /\b(je vais |je m'arr[êe]te|je m'occupe|je coupe|je retiens|je note|je le note|je me tais|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will |i'll |noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
+const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b/i;
 // An answer that asks the user something waits for the reply (claims.rs).
 const ASKS_THE_USER = /\?|dis-moi (à |quel)|précise-|il me manque/i;
-const retried = { count: 0, fixed: 0 };
+const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
+const isActionClaim = (text) => !ASKS_THE_USER.test(text) && ACTION_CLAIMS.test(normalizeApostrophes(text));
+const isClaim = (text) => !ASKS_THE_USER.test(text) && (isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text))));
+const retried = { count: 0, fixed: 0, blocked: 0 };
 async function firstCall(scenario) {
-  if (process.env.GUARD !== "1") return once(scenario, process.env.THINKING === "1");
+  if (process.env.GUARD !== "1") {
+    const res = await once(scenario, process.env.THINKING === "1");
+    return { ...res, leakedClaim: res.name === null && isActionClaim(res.text) };
+  }
   const started = performance.now();
   const fast = await once(scenario, false, started);
-  if (fast.name !== null || ASKS_THE_USER.test(fast.text) || !CLAIMS.test(fast.text)) return fast;
+  if (fast.name !== null || !isClaim(fast.text)) return { ...fast, leakedClaim: false };
   // The fast try's time stays counted: the retry adds to it.
   latencies.pop();
   retried.count++;
   const slow = await once(scenario, true, started);
-  if (slow.name !== null) retried.fixed++;
-  // The second try says nothing: the user heard the first answer.
-  return { name: slow.name, text: fast.text };
+  if (slow.name !== null) {
+    retried.fixed++;
+    return { ...slow, leakedClaim: false };
+  }
+  if (isActionClaim(slow.text)) {
+    retried.blocked++;
+    return { name: null, text: "Je ne l'ai pas encore fait.", leakedClaim: false };
+  }
+  return { ...slow, leakedClaim: false };
 }
 async function once(scenario, thinking, started = performance.now()) {
   const response = await fetch(`${base}/v1/chat/completions`, {
@@ -256,9 +275,11 @@ async function once(scenario, thinking, started = performance.now()) {
 
 const perTool = new Map();
 const failures = [];
+let leakedClaims = 0;
 for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
-    const { name, text } = await firstCall(scenario);
+    const { name, text, leakedClaim } = await firstCall(scenario);
+    if (leakedClaim) leakedClaims++;
     const pass =
       scenario.accept.length === 0
         ? name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))
@@ -280,6 +301,6 @@ for (const [tool, { pass: p, total: t }] of perTool) {
 }
 latencies.sort((a, b) => a - b);
 const pct = (q) => Math.round(latencies[Math.min(latencies.length - 1, Math.floor(q * latencies.length))]);
-const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`})\n# Tools bench: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
+const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool, ${retried.blocked} replaced with honest notice` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`}; leaked action claims without tool: ${leakedClaims})\n# Tools bench: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
 console.log(report);
 writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);

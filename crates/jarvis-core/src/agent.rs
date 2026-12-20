@@ -30,6 +30,7 @@ mod seen;
 mod unseen;
 
 pub(crate) use calls::error_result;
+pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};

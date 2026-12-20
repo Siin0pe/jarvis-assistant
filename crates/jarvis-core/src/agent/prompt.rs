@@ -59,8 +59,8 @@ pub(crate) fn system_prompt(
     // lists… » as « answer in text », and called the right tool 3 times in
     // 21; with « You speak: keep answers brief. » it called it 30 times in
     // 35 (S1). The voice drops the Markdown marks and any sentence that
-    // names a tool or writes a call (`SpeechFilter`), the HUD hides the
-    // marks (`answer.ts`).
+    // writes a call or names a tool with no label (`SpeechFilter`), the HUD
+    // hides the marks (`answer.ts`).
     let mut prompt = format!(
         "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
          Answer in {language}.\n\

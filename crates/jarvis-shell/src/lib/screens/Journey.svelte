@@ -259,7 +259,16 @@
       {:else if journey.step === "voice"}
         <VoiceStep {settings} {install} {send} />
       {:else if journey.step === "microphone"}
-        <MicrophoneStep {send} {level} {woke} {install} {reducedMotion} {waitMs} bind:heard />
+        <MicrophoneStep
+          {send}
+          {level}
+          {woke}
+          {install}
+          {reducedMotion}
+          {waitMs}
+          recommended={journey.machine?.recommendedRecognition ?? null}
+          bind:heard
+        />
       {:else if journey.step === "download"}
         <DownloadStep {install} {send} {reducedMotion} />
       {:else if journey.step === "ready"}

@@ -116,19 +116,25 @@ impl Store {
         Ok(text)
     }
 
-    /// Changes a reminder; a changed schedule starts it anew.
+    /// Changes a reminder; a changed schedule starts it anew, and the result
+    /// gives the reminder before and after the change.
     ///
     /// # Errors
     ///
     /// [`RemindersError::Unknown`] when no reminder has the id, and the
-    /// errors of [`create`](Self::create).
+    /// errors of [`create`](Self::create), leaving the reminder as it was.
     pub(crate) fn update(&mut self, id: &str, change: Change) -> Result<String, RemindersError> {
         let reschedules = change.reschedules();
-        let reminder = self
+        let index = self
             .reminders
-            .iter_mut()
-            .find(|reminder| reminder.id == id)
+            .iter()
+            .position(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
+        let mut reminder = self.reminders[index].clone();
+        // A reminder whose occurrence cannot be told (a snooze past the
+        // clock's range) is still changed: a new date is what repairs it.
+        let before =
+            describe(&reminder).unwrap_or_else(|error| format!("« {} » ({error})", reminder.text));
         if let Some(text) = change.text {
             text.trim().clone_into(&mut reminder.text);
         }
@@ -152,8 +158,9 @@ impl Store {
             reminder.last_rung_ms = None;
             reminder.snoozed_until_ms = None;
         }
-        let said = describe(reminder)?;
-        Ok(format!("Reminder updated: {said}."))
+        let after = describe(&reminder)?;
+        self.reminders[index] = reminder;
+        Ok(format!("Reminder updated: was {before}; now {after}."))
     }
 
     /// Marks a reminder as done: a one-time one goes, a repeating one keeps

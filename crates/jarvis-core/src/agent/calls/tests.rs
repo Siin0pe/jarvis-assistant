@@ -27,7 +27,7 @@ fn requested(name: &str, arguments: &str) -> RequestedToolCall {
 fn reads_known_tools_with_object_arguments_and_numbers_them() {
     let owners = HashMap::from([("files.search".to_owned(), PluginId::new("jarvis.files"))]);
     let turn = TurnId::new("t1");
-    let mut reader = CallReader::new(&owners, &turn);
+    let mut reader = CallReader::new(owners, &turn);
 
     let first = reader
         .read(&requested("files.search", r#"{"query":"x"}"#))
@@ -43,13 +43,26 @@ fn reads_known_tools_with_object_arguments_and_numbers_them() {
             .as_str(),
         "t1.2"
     );
+    // Refreshing owners mid-turn keeps call numbering monotonic.
+    reader.set_owners(HashMap::from([(
+        "files.write".to_owned(),
+        PluginId::new("jarvis.files"),
+    )]));
+    assert_eq!(
+        reader
+            .read(&requested("files.write", "{}"))
+            .unwrap()
+            .id
+            .as_str(),
+        "t1.3"
+    );
 }
 
 #[test]
 fn says_what_is_wrong() {
     let owners = HashMap::from([("files.search".to_owned(), PluginId::new("jarvis.files"))]);
     let turn = TurnId::new("t1");
-    let mut reader = CallReader::new(&owners, &turn);
+    let mut reader = CallReader::new(owners, &turn);
     for (name, arguments, problem) in [
         ("files.nope", "{}", "unknown tool"),
         ("files.search", "[1]", "not a JSON object"),
@@ -114,7 +127,7 @@ proptest! {
     ) {
         let owners = owners();
         let turn = TurnId::new("t1");
-        let mut reader = CallReader::new(&owners, &turn);
+        let mut reader = CallReader::new(owners, &turn);
         let mut made = 0;
         for value in values {
             let text = format!("{padding}{value}{padding}");
@@ -141,7 +154,7 @@ proptest! {
         prop_assume!(!prefix.trim().is_empty());
         let owners = owners();
         let turn = TurnId::new("t1");
-        let error = CallReader::new(&owners, &turn)
+        let error = CallReader::new(owners, &turn)
             .read(&requested("files.search", prefix))
             .unwrap_err();
         prop_assert!(error.contains("not valid JSON"), "{}", error);
@@ -154,7 +167,7 @@ proptest! {
     ) {
         let owners = owners();
         let turn = TurnId::new("t1");
-        match CallReader::new(&owners, &turn).read(&requested(&name, &arguments)) {
+        match CallReader::new(owners, &turn).read(&requested(&name, &arguments)) {
             Ok(call) => {
                 prop_assert_eq!(call.tool.as_str(), "files.search");
                 prop_assert!(call.arguments.is_object());

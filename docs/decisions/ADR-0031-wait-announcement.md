@@ -28,7 +28,7 @@ The orchestrator's relay already reads every event of a turn's engine stream (AD
 
 ## Sources
 
-- JAR-115 and JAR-80 (Linear): the behavior and the delays decided on 2026-12-05.
+- JAR-115 and JAR-80 (Linear): the behaviour and the delays decided on 2026-12-05.
 - Project specification, ENF-01 (first word heard), §6.2 (interruption within 200 ms), EF-14 (spoken answers).
 - [tokio `time::pause`](https://docs.rs/tokio/latest/tokio/time/fn.pause.html) and [`Sleep::reset`](https://docs.rs/tokio/latest/tokio/time/struct.Sleep.html#method.reset).
 - [ADR-0016](ADR-0016-orchestrator-and-event-bus.md), [ADR-0027](ADR-0027-bounded-event-bus.md), [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md).

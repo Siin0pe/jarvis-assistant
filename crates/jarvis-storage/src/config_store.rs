@@ -19,9 +19,10 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 use serde::Serialize;
-use toml_edit::{DocumentMut, InlineTable, Item, Table};
+use toml_edit::{DocumentMut, Item};
 
 use crate::StorageError;
+use crate::config::edit::table_in;
 use crate::config::{Config, edit};
 use crate::secrets::Secrets;
 use crate::toml_file;
@@ -130,7 +131,7 @@ impl PluginStore for ConfigStore {
         decls: &[SettingDecl],
         secrets: SecretValues,
     ) -> Result<RecordedSettings, StoreError> {
-        plugin_settings::read(self, plugin_id, decls, secrets)
+        self.read_plugin_settings(plugin_id, decls, secrets)
     }
 
     fn save_settings(
@@ -139,7 +140,7 @@ impl PluginStore for ConfigStore {
         decls: &[SettingDecl],
         values: &BTreeMap<String, Option<SettingValue>>,
     ) -> Result<(), StoreError> {
-        plugin_settings::save(self, plugin_id, decls, values)
+        self.save_plugin_settings(plugin_id, decls, values)
     }
 }
 
@@ -225,21 +226,6 @@ impl SettingsStore for ConfigStore {
 /// `value` as a TOML table, as `config.toml` holds it.
 fn toml_table<T: Serialize>(value: &T) -> Result<toml::Table, StoreError> {
     toml::Table::try_from(value).map_err(|err| StoreError::Write(err.to_string()))
-}
-
-/// The table `key` of `parent`, created when missing: inline in an inline
-/// table, else a standard one, implicit so that it gets a header only once
-/// it holds a value. `None` when `parent` is no table, which `Config::load`,
-/// run first, refuses.
-fn table_in<'a>(parent: &'a mut Item, key: &str) -> Option<&'a mut Item> {
-    let new = if parent.is_inline_table() {
-        Item::Value(InlineTable::new().into())
-    } else {
-        let mut table = Table::new();
-        table.set_implicit(true);
-        Item::Table(table)
-    };
-    Some(parent.as_table_like_mut()?.entry(key).or_insert(new))
 }
 
 #[cfg(test)]

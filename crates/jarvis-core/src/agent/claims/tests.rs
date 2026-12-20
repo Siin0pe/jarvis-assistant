@@ -1,0 +1,172 @@
+use jarvis_protocol::Thinking;
+
+use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, claim, could_begin, second_try};
+
+#[test]
+fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
+    let answer = "Je vais mettre en pause l'écoute.";
+    assert_eq!(
+        second_try(answer, Thinking::Off, false),
+        Some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
+    );
+    assert_eq!(
+        second_try(answer, Thinking::Off, true),
+        None,
+        "a tool ran, or asked already"
+    );
+    assert_eq!(second_try(answer, Thinking::Unlimited, false), None);
+    assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
+}
+
+#[test]
+fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
+    for text in [
+        "Je vais mettre en pause l'écoute.",
+        "Je m'arrête d'écouter. Au revoir.",
+        "Je coupe ma voix et je réponds par écrit.",
+        "Je retiens que tu es végétarien.",
+        "J'ai bien noté ta préférence pour les réponses très courtes.",
+        "C’est noté. Je vais te répondre très brièvement dorénavant.",
+        "Je le note : à partir de maintenant, je t'appellerai Alex.",
+        "I'll pause listening now.",
+        // Past-tense claims from JAR-425, French and English.
+        "Je l'ai donc annulé.",
+        "J'ai donc annulé le rendez-vous pour dimanche.",
+        "J'ai supprimé le rappel.",
+        "J'ai créé le dossier sur ton bureau.",
+        "J'ai déplacé le fichier.",
+        "J'ai modifié l'heure du rappel.",
+        "C'est fait.",
+        "Je vais me souvenir de cette préférence.",
+        "I cancelled the reminder.",
+        "I've already deleted that file.",
+        "I have moved the note.",
+        "It's done.",
+        "Je les ai supprimés.",
+        "Je l'ai mise en pause.",
+        "C'est noté !",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+    for text in [
+        "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
+        "Je n’ai pas accès aux paramètres de Jarvis.",
+        "I can't see your screen.",
+        "I cannot open that application.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
+    }
+}
+
+#[test]
+fn an_answer_that_says_no_action_is_no_claim() {
+    for text in [
+        "Il est 19 h 30.",
+        "17 fois 23 font 391.",
+        "Bonne nuit se dit « buenas noches » en espagnol.",
+        "Un trou noir est une région où la gravité retient même la lumière.",
+        "It is half past seven.",
+        "J'ai une question pour toi.",
+        "Quel rappel veux-tu que j'annule ?",
+        "I have a question for you.",
+        // Ordinary sentences the first past-tense list took for claims
+        // (JAR-456).
+        "Ce bouton, c'est fait pour changer de thème.",
+        "Je l'ai trouvé très drôle.",
+        "Tout ça, c'est fait main.",
+        "Je vais te raconter une blague.",
+        "I did it my way, says the song.",
+        "Je les ai comprises.",
+        "J'ai mis du temps à comprendre ta question.",
+        "Veux-tu que je supprime ce fichier ?",
+        "Si je supprime ce fichier, il part à la corbeille.",
+        "Il fait 21.5 degrés, je vais te dire la suite demain.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}
+
+#[test]
+fn past_tense_with_adverb_waits_for_its_verb_and_releases_neutral_answers() {
+    for partial in [
+        "J'ai",
+        "J'ai ",
+        "J'ai don",
+        "J'ai donc",
+        "J'ai donc ",
+        "J'ai donc ann",
+    ] {
+        assert!(could_begin(partial, Watch::Any), "{partial}");
+        assert!(could_begin(partial, Watch::ActionOnly), "{partial}");
+    }
+    assert!(!could_begin("J'ai une", Watch::Any));
+    assert!(!could_begin("J'ai donc une", Watch::Any));
+    // On the second try, a refusal is not held back.
+    assert!(could_begin("Je ne", Watch::Any));
+    assert!(!could_begin("Je ne", Watch::ActionOnly));
+}
+
+#[test]
+fn claims_that_slipped_through_the_narrow_lists_are_caught() {
+    for text in [
+        "Je t'ai mis un rappel demain à 9 h.",
+        "Je vous ai créé la note.",
+        "Je te l'ai envoyé.",
+        "Je l'ai fait.",
+        "Je les ai faites ce matin.",
+        "J'ai mis la musique.",
+        "J'ai mis ton rappel à 16 h.",
+        "Voilà, c'est fait.",
+        "OK, it's done.",
+        "Parfait, c'est noté !",
+        "C'est envoyé.",
+        "Terminé.",
+        "Done.",
+        "J'annule ce rappel.",
+        "I've turned off the listening.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+}
+
+#[test]
+fn the_new_patterns_leave_ordinary_answers_alone() {
+    for text in [
+        "J'ai mis du temps à trouver la réponse : il est 19 h 30.",
+        "Je t'ai trouvé une recette de lasagnes.",
+        "Je vous ai compris.",
+        "Voilà la météo : 12 degrés.",
+        "OK, voici trois idées de dîner.",
+        "C'est bon pour la santé.",
+        "Tu veux que je t'ai mis un rappel ?",
+        "Si j'ai mis la musique trop fort, dis-le.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_new_claim_start_waits_to_be_judged() {
+    for start in ["Je t'ai", "Voilà, c'", "J'ai mis"] {
+        assert!(could_begin(start, Watch::Any), "{start}");
+    }
+}
+
+#[test]
+fn a_claim_that_asks_the_user_is_not_asked_again() {
+    for text in [
+        "Je vais te le rappeler. À quelle heure ?",
+        "Je vais te le rappeler, dis-moi à quelle heure.",
+        "Je ne peux pas créer le rappel sans l'heure. Précise-la.",
+        "Je note. Il me manque l'heure.",
+        "Je le note, dis-moi quel jour.",
+    ] {
+        assert_eq!(second_try(text, Thinking::Off, false), None, "{text}");
+    }
+}
+
+#[test]
+fn an_offer_after_a_claim_is_still_asked_again() {
+    let text = "Je m'arrête d'écouter. Dis-moi quand tu veux que je reprenne.";
+    assert!(second_try(text, Thinking::Off, false).is_some(), "{text}");
+}

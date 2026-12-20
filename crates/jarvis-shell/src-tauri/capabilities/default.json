@@ -30,14 +30,32 @@
         { "url": "https://0.*" },
         { "url": "http://10.*" },
         { "url": "https://10.*" },
+        { "url": "http://100.6[4-9].*" },
+        { "url": "https://100.6[4-9].*" },
+        { "url": "http://100.[7-9][0-9].*" },
+        { "url": "https://100.[7-9][0-9].*" },
+        { "url": "http://100.1[0-1][0-9].*" },
+        { "url": "https://100.1[0-1][0-9].*" },
+        { "url": "http://100.12[0-7].*" },
+        { "url": "https://100.12[0-7].*" },
         { "url": "http://169.254.*" },
         { "url": "https://169.254.*" },
+        { "url": "http://172.1[6-9].*" },
+        { "url": "https://172.1[6-9].*" },
+        { "url": "http://172.2[0-9].*" },
+        { "url": "https://172.2[0-9].*" },
+        { "url": "http://172.3[0-1].*" },
+        { "url": "https://172.3[0-1].*" },
         { "url": "http://192.168.*" },
         { "url": "https://192.168.*" },
         { "url": "http://[[]::*" },
         { "url": "https://[[]::*" },
+        { "url": "http://*.localhost*" },
+        { "url": "https://*.localhost*" },
         { "url": "http://tauri.localhost*" },
-        { "url": "https://tauri.localhost*" }
+        { "url": "https://tauri.localhost*" },
+        { "url": "http://jarvis-plugin.localhost*" },
+        { "url": "https://jarvis-plugin.localhost*" }
       ]
     }
   ]

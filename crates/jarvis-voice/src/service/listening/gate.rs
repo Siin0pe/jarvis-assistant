@@ -6,7 +6,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{VoiceEvent, VoiceMode};
 
-use super::{Thread, epoch_ms};
+use super::Thread;
+use crate::clock::epoch_ms;
 use crate::service::events;
 
 impl Thread {

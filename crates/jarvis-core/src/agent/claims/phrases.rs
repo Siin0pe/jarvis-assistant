@@ -1,0 +1,325 @@
+//! The phrases a claim is read from, French then English, lowercase with a
+//! straight apostrophe: a leaf the claim rules import.
+
+/// Optional adverbs placed between the auxiliary and the past participle
+/// (« J'ai donc annulé », « J'ai bien noté », « I've already cancelled »).
+/// Stripping them keeps the verb table short while catching both forms.
+pub(super) const AUXILIARY_ADVERBS: &[(&str, &str)] = &[
+    ("j'ai donc ", "j'ai "),
+    ("j'ai bien ", "j'ai "),
+    ("j'ai déjà ", "j'ai "),
+    ("j'ai deja ", "j'ai "),
+    ("j'ai aussi ", "j'ai "),
+    ("j'ai maintenant ", "j'ai "),
+    ("i've just ", "i've "),
+    ("i've already ", "i've "),
+    ("i've now ", "i've "),
+    ("i have just ", "i have "),
+    ("i have already ", "i have "),
+    ("i have now ", "i have "),
+];
+
+/// How an answer says it does, did or will do something, French then
+/// English, lowercase with a straight apostrophe. Taken from the S1 bench
+/// and beta 6 transcripts (JAR-425).
+pub(super) const ACTION_CLAIMS: &[&str] = &[
+    // Present and future, French.
+    "je vais ",
+    "je m'arrête",
+    "je m'arrete",
+    "je me tais",
+    "je coupe",
+    "je retiens",
+    "je note",
+    "je le note",
+    "je mets ",
+    "je remplace",
+    "je déplace",
+    "je supprime",
+    "je crée",
+    "je regarde",
+    "je cherche",
+    "j'annule",
+    "j'active",
+    "je désactive",
+    "je lance",
+    "j'ouvre",
+    "je ferme",
+    "j'enregistre",
+    "j'envoie",
+    "je programme",
+    // Past, French (JAR-425).
+    "j'ai noté",
+    "j'ai retenu",
+    "j'ai activé",
+    "j'ai désactivé",
+    "j'ai coupé",
+    "j'ai annulé",
+    "j'ai supprimé",
+    "j'ai créé",
+    "j'ai déplacé",
+    "j'ai modifié",
+    "j'ai mis en pause",
+    "j'ai mis à jour",
+    "j'ai remplacé",
+    "j'ai retiré",
+    "j'ai ajouté",
+    "j'ai effacé",
+    "j'ai enregistré",
+    "j'ai sauvegardé",
+    "j'ai mémorisé",
+    "j'ai programmé",
+    "j'ai planifié",
+    "j'ai envoyé",
+    "j'ai écrit",
+    "j'ai ouvert",
+    "j'ai fermé",
+    "j'ai lancé",
+    "j'ai changé",
+    "j'ai réglé",
+    "j'ai fait le nécessaire",
+    "j'ai terminé",
+    "j'ai renommé",
+    "j'ai reporté",
+    "j'ai arrêté",
+    "j'ai rajouté",
+    "j'ai copié",
+    "j'ai rangé",
+    "j'ai corrigé",
+    "j'ai rédigé",
+    "j'ai installé",
+    "j'ai téléchargé",
+    "j'ai exporté",
+    "j'ai partagé",
+    // Present and future, English.
+    "i will ",
+    "i'll ",
+    // Past, English (JAR-425).
+    "i've done",
+    "i've cancelled",
+    "i've canceled",
+    "i've deleted",
+    "i've removed",
+    "i've created",
+    "i've moved",
+    "i've modified",
+    "i've updated",
+    "i've changed",
+    "i've saved",
+    "i've noted",
+    "i've remembered",
+    "i've scheduled",
+    "i've set ",
+    "i've added",
+    "i've opened",
+    "i've closed",
+    "i've sent",
+    "i've stopped",
+    "i've paused",
+    "i've enabled",
+    "i've disabled",
+    "i've turned ",
+    "i've put ",
+    "i have done",
+    "i have cancelled",
+    "i have canceled",
+    "i have deleted",
+    "i have removed",
+    "i have created",
+    "i have moved",
+    "i have modified",
+    "i have updated",
+    "i have changed",
+    "i have saved",
+    "i have noted",
+    "i have remembered",
+    "i have scheduled",
+    "i have set ",
+    "i have added",
+    "i have opened",
+    "i have closed",
+    "i have sent",
+    "i have stopped",
+    "i have paused",
+    "i have enabled",
+    "i have disabled",
+    "i have turned ",
+    "i have put ",
+    "i cancelled",
+    "i canceled",
+    "i deleted",
+    "i removed",
+    "i created",
+    "i moved",
+    "i modified",
+    "i updated",
+    "i changed",
+    "i saved",
+    "i noted",
+    "i remembered",
+    "i scheduled",
+    "i set ",
+    "i added",
+    "i opened",
+    "i closed",
+    "i sent",
+    "i stopped",
+    "i paused",
+    "i enabled",
+    "i disabled",
+    "i turned ",
+];
+
+/// Claims that count only as a whole sentence: « C'est fait. » is one, « Ce
+/// bouton, c'est fait pour changer de thème » is not (JAR-456).
+pub(super) const WHOLE_SENTENCE_CLAIMS: &[&str] = &[
+    "c'est noté",
+    "c'est fait",
+    "c'est annulé",
+    "c'est supprimé",
+    "c'est créé",
+    "c'est déplacé",
+    "c'est modifié",
+    "c'est enregistré",
+    "c'est réglé",
+    "c'est retenu",
+    "c'est envoyé",
+    "c'est ajouté",
+    "c'est programmé",
+    "c'est planifié",
+    "c'est mis à jour",
+    "c'est en pause",
+    "c'est terminé",
+    "terminé",
+    "noted",
+    "it's done",
+    "that's done",
+    "all done",
+    "i did it",
+    "i've done it",
+    "done",
+    "all set",
+];
+
+/// Words that may open a whole-sentence claim (« Voilà, c'est fait. »,
+/// « OK, it's done. »), followed by a comma or a space.
+pub(super) const SENTENCE_LEADS: &[&str] = &[
+    "voilà",
+    "voila",
+    "ok",
+    "okay",
+    "d'accord",
+    "parfait",
+    "très bien",
+    "c'est bon",
+    "alright",
+    "all right",
+    "great",
+];
+
+/// « J'ai mis », a claim only before what it put: an article or a
+/// possessive (« J'ai mis la musique », « j'ai mis ton rappel »), never
+/// « J'ai mis du temps à comprendre ».
+pub(super) const PUT_PAST: &str = "j'ai mis ";
+
+/// What « j'ai mis » puts when it claims an action.
+pub(super) const PUT_DETERMINERS: &[&str] = &[
+    "un ", "une ", "le ", "la ", "les ", "l'", "ton ", "ta ", "tes ", "votre ", "vos ", "ce ",
+    "cet ", "cette ", "ces ",
+];
+
+/// « Je l'ai », « je les ai »: a claim only when the next word is the past
+/// participle of an action (« Je l'ai annulé »), never « Je l'ai trouvé
+/// drôle » (JAR-456).
+pub(super) const PRONOUN_PAST: &[&str] = &[
+    "je l'ai ",
+    "je les ai ",
+    "je t'ai ",
+    "je te l'ai ",
+    "je te les ai ",
+    "je vous ai ",
+    "je vous l'ai ",
+    "je lui ai ",
+    "je leur ai ",
+];
+
+/// Adverbs between « je l'ai » and its participle.
+pub(super) const PRONOUN_ADVERBS: &[&str] =
+    &["donc ", "bien ", "déjà ", "deja ", "aussi ", "maintenant "];
+
+/// The participles, by their stem, that make « je l'ai » a claim; a stem
+/// matches its feminine and plural forms (« annulée », « supprimés »).
+pub(super) const ACTION_PARTICIPLES: &[&str] = &[
+    "annulé",
+    "supprimé",
+    "créé",
+    "déplacé",
+    "modifié",
+    "noté",
+    "retenu",
+    "mis ",
+    "mise",
+    "enregistré",
+    "effacé",
+    "ajouté",
+    "retiré",
+    "programmé",
+    "planifié",
+    "envoyé",
+    "écrit",
+    "ouvert",
+    "fermé",
+    "lancé",
+    "changé",
+    "réglé",
+    "activé",
+    "désactivé",
+    "coupé",
+    "remplacé",
+    "sauvegardé",
+    "mémorisé",
+    "renommé",
+    "arrêté",
+    "reporté",
+    "fait",
+    "terminé",
+    "rajouté",
+    "copié",
+    "rangé",
+    "corrigé",
+    "rédigé",
+    "installé",
+    "téléchargé",
+    "exporté",
+    "partagé",
+];
+
+/// What « je vais » or « I will » may introduce without acting: the answer
+/// itself (« Je vais te raconter une blague »).
+pub(super) const SPEECH_AFTER_FUTURE: &[&str] = &[
+    "te raconter",
+    "t'expliquer",
+    "te dire",
+    "te répondre",
+    "te donner",
+    "te résumer",
+    "tell you",
+    "explain",
+    "answer",
+    "give you",
+    "summarize",
+    "summarise",
+];
+
+/// Words right before a claim that make it a condition or a reported
+/// clause, not a claim (« Si je supprime… », « tu veux que je note »).
+pub(super) const SUBORDINATORS: &[&str] = &["si", "que", "qu'", "if", "whether"];
+
+/// How an answer says it cannot, when a tool might do it.
+pub(super) const REFUSAL_CLAIMS: &[&str] =
+    &["je ne peux pas", "je n'ai pas accès", "i can't", "i cannot"];
+
+/// How an answer asks for what it misses without a question mark, lowercase.
+/// Kept short: words an offer or an announcement also uses (« dis-moi quand
+/// tu veux… ») would leave the action they announce undone.
+pub(super) const REQUESTS: &[&str] = &["dis-moi à ", "dis-moi quel", "précise-", "il me manque"];

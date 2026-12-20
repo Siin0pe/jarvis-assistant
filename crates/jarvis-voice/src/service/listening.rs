@@ -22,7 +22,7 @@ mod gate;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
@@ -34,7 +34,7 @@ use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError, GatedMicrophones};
-use crate::clock::Clock;
+use crate::clock::{Clock, epoch_ms};
 use crate::levels::{InputMeter, Levels};
 use crate::speech::SpeechDetector;
 use crate::vad::Vad;
@@ -474,14 +474,4 @@ impl Thread {
     fn send(&self, event: VoiceEvent) {
         events::send(&self.events, event);
     }
-}
-
-/// Now, in milliseconds since the Unix epoch: when a block was read, which
-/// `voice.final`'s end of speech counts back from.
-fn epoch_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
-        })
 }

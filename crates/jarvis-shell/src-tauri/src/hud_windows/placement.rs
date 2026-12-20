@@ -1,7 +1,10 @@
 //! Where the orb's window sits: at the bottom right of the primary
 //! screen, away from its task bar or dock.
 
-use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow};
+use tauri::utils::config::WindowConfig;
+use tauri::{
+    LogicalSize, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow,
+};
 
 /// Space between the orb's window and the edges of the work area, in
 /// logical pixels: the mockup's 40 px to the orb, less the window's own
@@ -27,6 +30,14 @@ fn bottom_right(
     )
 }
 
+/// The size of `window` as configured, on a screen of `scale`. The orb has no
+/// frame, so it is its outer size too. Never asked of the window: tao 0.38
+/// on Linux answers a position until GTK's first `configure` event, which
+/// comes after the setup.
+fn configured_size(window: &WindowConfig, scale: f64) -> PhysicalSize<u32> {
+    LogicalSize::new(window.width, window.height).to_physical(scale)
+}
+
 /// Moves `orb` to the bottom right of the primary screen. A failure is
 /// logged: the orb then opens where the system puts it. Wayland lets no
 /// application place its windows (ADR-0044).
@@ -35,7 +46,18 @@ pub(super) fn place<R: Runtime>(orb: &WebviewWindow<R>) {
         let Some(monitor) = orb.primary_monitor()? else {
             return Ok(false);
         };
-        let margin = ORB_MARGIN * monitor.scale_factor();
+        let config = orb.config();
+        let Some(window) = config
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == orb.label())
+        else {
+            return Err(tauri::Error::WindowNotFound);
+        };
+        let scale = monitor.scale_factor();
+        let size = configured_size(window, scale);
+        let margin = ORB_MARGIN * scale;
         // Rounded and non-negative: a margin of a few dozen pixels.
         #[expect(
             clippy::cast_possible_truncation,
@@ -43,7 +65,6 @@ pub(super) fn place<R: Runtime>(orb: &WebviewWindow<R>) {
             reason = "a margin of a few dozen pixels, rounded and positive"
         )]
         let margin = margin.round().max(0.0) as u32;
-        let size = orb.outer_size()?;
         orb.set_position(bottom_right(*monitor.work_area(), size, margin))?;
         Ok(true)
     })();
@@ -57,6 +78,7 @@ pub(super) fn place<R: Runtime>(orb: &WebviewWindow<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hud_windows::names::ORB_WINDOW;
 
     fn area(x: i32, y: i32, width: u32, height: u32) -> PhysicalRect<i32, u32> {
         PhysicalRect {
@@ -70,6 +92,20 @@ mod tests {
         // A 1920 × 1080 screen with a 40 px task bar at the bottom.
         let at = bottom_right(area(0, 0, 1920, 1040), PhysicalSize::new(96, 96), 32);
         assert_eq!(at, PhysicalPosition::new(1920 - 96 - 32, 1040 - 96 - 32));
+    }
+
+    #[test]
+    fn the_orb_is_placed_by_its_configured_size() {
+        let config: tauri::Config =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let orb = config
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == ORB_WINDOW)
+            .unwrap();
+        assert_eq!(configured_size(orb, 1.0), PhysicalSize::new(96, 96));
+        assert_eq!(configured_size(orb, 1.5), PhysicalSize::new(144, 144));
     }
 
     #[test]

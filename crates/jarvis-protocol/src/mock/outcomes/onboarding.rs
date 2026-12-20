@@ -45,6 +45,7 @@ pub fn onboarding() -> CommandOutcome {
                     name: Some("AMD Ryzen 9 9950X 16-Core Processor".to_owned()),
                     cores: Some(16),
                     threads: Some(32),
+                    avx2: Some(true),
                 }),
                 memory_total_mib: Some(crate::Mib::new(65_536)),
                 driver_minimum: MINIMUM_DRIVER_MAJOR,
@@ -52,6 +53,7 @@ pub fn onboarding() -> CommandOutcome {
                 proposed_profile: Some(ModelProfileId::new("16gb")),
                 below_smallest_tier: false,
                 brought_model_max_mib: Some(crate::Mib::new(15_279)),
+                recommended_recognition: crate::RecognitionModel::Medium,
             }),
             models: vec![
                 demo_model(

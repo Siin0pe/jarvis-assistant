@@ -2,14 +2,30 @@
 //! `plugins.enable` and to « oui, relance-le »; and the plugins it lists to
 //! `plugins.list`.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_protocol::{PluginId, PluginInfo, PluginState};
+use parking_lot::Mutex;
+use tokio::sync::Notify;
 
 use super::PluginHost;
-use super::state::Inner;
+use super::state::{Entry, Inner};
 use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_named};
+
+/// How long `plugins.enable` waits for the newly started plugin (and any
+/// plugins it requires) to register their tools within the same turn
+/// (`docs/rules/numbers.md`, JAR-415). Strictly shorter than
+/// [`crate::agent::TOOL_TIMEOUT`] (30 s) so a slow plugin falls back to the
+/// « still starting » reply instead of tripping the outer tool timeout first.
+pub(crate) const PLUGIN_ENABLE_WAIT: Duration = Duration::from_secs(20);
+
+const _: () = assert!(
+    PLUGIN_ENABLE_WAIT.as_secs() < crate::agent::TOOL_TIMEOUT.as_secs(),
+    "PLUGIN_ENABLE_WAIT must be shorter than TOOL_TIMEOUT"
+);
 
 impl PluginHost {
     /// Answers the `plugins.enable` and the « relance-le » of those who hold
@@ -76,18 +92,21 @@ impl PluginControl for Inner {
         match state {
             Some(PluginState::Failed { .. }) => {
                 host.enable(&id).await.map_err(|err| err.to_string())?;
-                Ok(format!("The {name} plugin is starting."))
+                wait_enabled(&host.inner, &id, &name).await
             }
             Some(PluginState::Disabled) if confirmed => {
                 host.enable(&id).await.map_err(|err| err.to_string())?;
-                Ok(format!(
-                    "The {name} plugin is turning on: its tools come with the user's next request."
-                ))
+                wait_enabled(&host.inner, &id, &name).await
             }
             Some(PluginState::Disabled) | None => Err(format!(
                 "the {name} plugin is off and the user did not turn it on"
             )),
-            Some(_) => Ok(format!("The {name} plugin is already on.")),
+            Some(PluginState::Starting | PluginState::Restarting { .. }) => {
+                wait_enabled(&host.inner, &id, &name).await
+            }
+            Some(PluginState::Running) => Ok(format!(
+                "The {name} plugin is already on and its tools are available. Continue the user's request now."
+            )),
         }
     }
 
@@ -105,3 +124,114 @@ impl PluginControl for Inner {
         }
     }
 }
+
+/// Readiness of a plugin that `plugins.enable` just started.
+#[derive(Debug, PartialEq, Eq)]
+enum Ready {
+    Running,
+    Failed(String),
+    Stopped,
+    Waiting,
+}
+
+fn check_ready(plugins: &BTreeMap<PluginId, Entry>, id: &PluginId, required: &[PluginId]) -> Ready {
+    let Some(entry) = plugins.get(id) else {
+        return Ready::Stopped;
+    };
+    let mut waiting = match &entry.state {
+        PluginState::Failed { reason } => return Ready::Failed(reason.clone()),
+        PluginState::Disabled => return Ready::Stopped,
+        PluginState::Starting | PluginState::Restarting { .. } => true,
+        PluginState::Running => false,
+    };
+    for dep in required {
+        if dep == id {
+            continue;
+        }
+        let Some(dep_entry) = plugins.get(dep) else {
+            return Ready::Failed(format!("required plugin {} is missing", dep.as_str()));
+        };
+        match &dep_entry.state {
+            PluginState::Running => {}
+            PluginState::Starting | PluginState::Restarting { .. } => waiting = true,
+            PluginState::Failed { reason } => {
+                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                return Ready::Failed(format!(
+                    "required plugin {dep_name} could not start: {reason}"
+                ));
+            }
+            PluginState::Disabled => {
+                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                return Ready::Failed(format!(
+                    "required plugin {dep_name} was turned off before starting"
+                ));
+            }
+        }
+    }
+    if waiting {
+        Ready::Waiting
+    } else {
+        Ready::Running
+    }
+}
+
+/// Waits for `id` (and any plugins it requires) to finish starting within
+/// [`PLUGIN_ENABLE_WAIT`], so its tools are registered in the registry
+/// before the agent loop refreshes the turn's tools (JAR-415).
+async fn wait_enabled(inner: &Inner, id: &PluginId, name: &str) -> Result<String, String> {
+    let required = match inner.requirements.to_enable(id) {
+        Ok(required) => required,
+        Err(err) => {
+            tracing::warn!(
+                plugin_id = %id,
+                error = %err,
+                "could not read required plugins while waiting for enable; waiting for the plugin alone"
+            );
+            vec![id.clone()]
+        }
+    };
+    wait_for_ready(&inner.plugins, &inner.state_changed, id, name, &required).await
+}
+
+async fn wait_for_ready(
+    plugins: &Mutex<BTreeMap<PluginId, Entry>>,
+    state_changed: &Notify,
+    id: &PluginId,
+    name: &str,
+    required: &[PluginId],
+) -> Result<String, String> {
+    let deadline = tokio::time::Instant::now() + PLUGIN_ENABLE_WAIT;
+    loop {
+        // Register the waiter before locking `plugins`, so a transition
+        // right after the lock drops cannot be missed.
+        let notified = state_changed.notified();
+        tokio::pin!(notified);
+        notified.as_mut().enable();
+        let outcome = {
+            let guard = plugins.lock();
+            check_ready(&guard, id, required)
+        };
+        match outcome {
+            Ready::Running => {
+                return Ok(format!(
+                    "The {name} plugin is now on and its tools are available. Continue the user's request now."
+                ));
+            }
+            Ready::Failed(reason) => {
+                return Err(format!("the {name} plugin could not start: {reason}"));
+            }
+            Ready::Stopped => {
+                return Err(format!("the {name} plugin was turned off before starting"));
+            }
+            Ready::Waiting => {}
+        }
+        if tokio::time::timeout_at(deadline, notified).await.is_err() {
+            return Ok(format!(
+                "The {name} plugin is still starting: its tools come with the user's next request."
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

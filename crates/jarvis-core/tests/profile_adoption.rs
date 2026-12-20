@@ -15,18 +15,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use jarvis_core::{EventBus, ModelReady, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
-use jarvis_protocol::{Lang, ModelHealth, ModelPart, ModelProfile, ModelProfileId, ProfileKind};
+use jarvis_protocol::{Lang, ModelHealth, ModelPart, ModelProfile, ModelProfileId, ProfileOrigin};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind: ProfileKind::Light,
+        origin: ProfileOrigin::Catalogue {
+            model_id: format!("fake-{name}"),
+            mmproj_id: None,
+        },
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: format!("{name}.gguf"),
         mmproj: None,
-        model_id: Some(format!("fake-{name}")),
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }

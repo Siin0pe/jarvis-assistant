@@ -63,6 +63,7 @@ pub mod units;
 pub mod update;
 pub mod verdict;
 pub mod voice;
+pub mod voice_models;
 
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
@@ -99,7 +100,7 @@ pub use memory::{
 };
 pub use model::{
     CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileKind, SavedProfiles,
+    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -157,8 +158,9 @@ pub use voice::{
     Lang, ListenState, RecognitionModel, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels,
     VoiceMode, WakeSource, voice_sample,
 };
+pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsError};
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 49;
+pub const PROTOCOL_VERSION: u32 = 50;

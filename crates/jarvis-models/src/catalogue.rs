@@ -7,7 +7,7 @@
 //! checks them.
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, ModelProfile, ModelProfileId, ModelStrength, ProfileKind,
+    CatalogueModel, CatalogueTier, ModelProfile, ModelProfileId, ModelStrength, ProfileOrigin,
     SavedProfiles,
 };
 
@@ -28,7 +28,7 @@ const CTX_SIZE: u32 = jarvis_protocol::CATALOGUE_CONTEXT;
 /// the user choose: the middle of the catalogue.
 pub const DEFAULT_PROFILE: &str = "8gb";
 
-/// A rung of the catalogue: its profile's name and kind, the `models.lock`
+/// A rung of the catalogue: its profile's name, the `models.lock`
 /// ids of its language model and its vision projector, and the size of the
 /// card it is for. The research measured each model's use at a 32k context
 /// with vision (ADR-0071, « Est. VRAM at 32k (text / + vision) »); the card's
@@ -36,7 +36,6 @@ pub const DEFAULT_PROFILE: &str = "8gb";
 /// desktop.
 struct Tier {
     name: &'static str,
-    kind: ProfileKind,
     model_id: &'static str,
     mmproj_id: &'static str,
     size_gib: u32,
@@ -53,7 +52,6 @@ struct Tier {
 const TIERS: [Tier; 6] = [
     Tier {
         name: "4gb",
-        kind: ProfileKind::Light,
         model_id: "qwen3.5-4b-q4-k-m",
         mmproj_id: "qwen3.5-4b-mmproj",
         // The model uses 4.2 GiB with vision at 32k.
@@ -64,7 +62,6 @@ const TIERS: [Tier; 6] = [
     },
     Tier {
         name: "8gb",
-        kind: ProfileKind::Light,
         model_id: "qwen3.5-9b-q4-k-m",
         mmproj_id: "qwen3.5-9b-mmproj",
         // The model uses 6.7 GiB with vision at 32k.
@@ -75,7 +72,6 @@ const TIERS: [Tier; 6] = [
     },
     Tier {
         name: "12gb",
-        kind: ProfileKind::Light,
         model_id: "qwen3.5-9b-q8-0",
         mmproj_id: "qwen3.5-9b-mmproj",
         // The model uses 9.8 GiB with vision at 32k.
@@ -90,7 +86,6 @@ const TIERS: [Tier; 6] = [
     // recorded in `config.toml` keeps its model.
     Tier {
         name: "16gb-qwen4",
-        kind: ProfileKind::Standard,
         model_id: "qwen4-35b-a3b-gsq-iq3-xxs",
         mmproj_id: "qwen4-35b-a3b-mmproj",
         // An estimate, not measured, rounded up for margin (ADR-0087): the
@@ -106,7 +101,6 @@ const TIERS: [Tier; 6] = [
     },
     Tier {
         name: "16gb",
-        kind: ProfileKind::Standard,
         model_id: "qwen3.8-27b-ud-q3-k-xl",
         mmproj_id: "qwen3.8-27b-mmproj",
         // The model uses 14.5 GiB with vision at 32k.
@@ -117,7 +111,6 @@ const TIERS: [Tier; 6] = [
     },
     Tier {
         name: "32gb",
-        kind: ProfileKind::Standard,
         model_id: "qwen4-35b-a3b-q4-k-m",
         mmproj_id: "qwen4-35b-a3b-mmproj",
         // The model uses 21.2 GiB with vision at 32k.
@@ -148,13 +141,13 @@ pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
         .filter_map(|tier| {
             Some(ModelProfile {
                 name: ModelProfileId::new(tier.name),
-                kind: tier.kind,
+                origin: ProfileOrigin::Catalogue {
+                    model_id: tier.model_id.to_owned(),
+                    mmproj_id: Some(tier.mmproj_id.to_owned()),
+                },
                 base_url: BASE_URL.to_owned(),
                 model: first_file(manifest, tier.model_id)?,
                 mmproj: Some(first_file(manifest, tier.mmproj_id)?),
-                model_id: Some(tier.model_id.to_owned()),
-                mmproj_id: Some(tier.mmproj_id.to_owned()),
-                model_path: None,
                 ctx_size: CTX_SIZE,
                 local: true,
             })

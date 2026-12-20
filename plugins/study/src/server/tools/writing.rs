@@ -8,7 +8,7 @@ use crate::document::Format;
 use crate::exercises::MAX_EXERCISES;
 use crate::sheet::{MAX_LIST_ITEMS, MAX_SECTIONS};
 
-use super::{WRITE_EXERCISES, WRITE_SHEET};
+use super::names::{WRITE_EXERCISES, WRITE_SHEET};
 
 /// What the sheet's description says.
 const SHEET: &str = concat!(

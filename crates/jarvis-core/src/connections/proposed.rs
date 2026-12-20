@@ -8,7 +8,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::CommandError;
 
-use super::{ConnectionHost, Inner};
+use super::ConnectionHost;
+use super::state::Inner;
 use crate::connections_tool::{ConnectionControl, ConnectionLink, Proposed};
 
 impl ConnectionHost {

@@ -81,6 +81,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Until a window's root is mounted, nothing is drawn: the orb's window is
+   transparent and may be on screen before its page is ready (ADR-0113). */
+body:has(> #app:empty) {
+  background: transparent;
+}
+
 a {
   color: var(--color-accent);
 }

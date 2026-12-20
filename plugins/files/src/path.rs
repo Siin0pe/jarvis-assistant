@@ -138,16 +138,40 @@ pub(crate) fn name(text: &str) -> Result<&str, FilesError> {
     Ok(text)
 }
 
+/// Verifies that the opened `handle` still refers to the same regular,
+/// non-symlink file at `path` by comparing its OS file identity via
+/// `same-file` (volume serial + file index on Windows, device + inode on Unix).
+fn verify_same_regular_file(handle: &same_file::Handle, path: &Path) -> Result<(), FilesError> {
+    let opened = handle.as_file().metadata().map_err(FilesError::io(path))?;
+    if !opened.is_file() {
+        return Err(FilesError::NotAFile(path.to_owned()));
+    }
+    let after = found(path)?;
+    if !after.is_file() {
+        return Err(FilesError::NotAFile(path.to_owned()));
+    }
+    let current = same_file::Handle::from_path(path).map_err(FilesError::io(path))?;
+    if handle != &current {
+        return Err(FilesError::Link(path.to_owned()));
+    }
+    Ok(())
+}
+
 /// The text of the regular file at `path`, of at most [`READ_MAX_BYTES`].
 pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
     // Checked before opening: opening a pipe would wait for its writer.
-    if !found(path)?.is_file() {
+    let before = found(path)?;
+    if !before.is_file() {
         return Err(FilesError::NotAFile(path.to_owned()));
     }
     let file = fs::File::open(path).map_err(FilesError::io(path))?;
+    let handle = same_file::Handle::from_file(file).map_err(FilesError::io(path))?;
+    verify_same_regular_file(&handle, path)?;
     let mut bytes = Vec::new();
     // The bound is on what is read, not on a length that may change.
-    file.take(READ_MAX_BYTES + 1)
+    handle
+        .as_file()
+        .take(READ_MAX_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(FilesError::io(path))?;
     if bytes.len() as u64 > READ_MAX_BYTES {
@@ -218,6 +242,24 @@ mod tests {
             .expect_err("missing")
             .to_string();
         assert!(message.contains("budget.txt"), "{message}");
+    }
+
+    #[test]
+    fn a_swapped_file_is_refused_after_open() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = dir.path().join("first.txt");
+        let second = dir.path().join("second.txt");
+        fs::write(&first, "same!").expect("written");
+        fs::write(&second, "other").expect("written");
+
+        let opened =
+            same_file::Handle::from_file(fs::File::open(&first).expect("open")).expect("handle");
+        assert!(verify_same_regular_file(&opened, &first).is_ok());
+        // Different OS file identity despite identical size and file attributes.
+        assert!(matches!(
+            verify_same_regular_file(&opened, &second),
+            Err(FilesError::Link(_))
+        ));
     }
 
     #[cfg(unix)]

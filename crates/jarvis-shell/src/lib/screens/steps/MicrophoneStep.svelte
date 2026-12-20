@@ -21,6 +21,7 @@
   import type { AudioDevice } from "../../protocol/AudioDevice";
   import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { ModelInstall } from "../../protocol/ModelInstall";
+  import type { RecognitionModel } from "../../protocol/RecognitionModel";
   import type { WakeSource } from "../../protocol/WakeSource";
   import ProcessedMicrophone from "../../settings/ProcessedMicrophone.svelte";
   import RecognitionRow from "../../settings/RecognitionRow.svelte";
@@ -40,6 +41,7 @@
     heard = $bindable(false),
     waitMs = WAKE_WAIT_MS,
     reducedMotion = false,
+    recommended = null,
   }: {
     /** Sends the step's commands to the core. */
     send: Send;
@@ -58,6 +60,8 @@
     waitMs?: number;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
+    /** The recognition model recommended for the processor (`MachineState`, ADR-0114). */
+    recommended?: RecognitionModel | null;
   } = $props();
 
   type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
@@ -247,7 +251,7 @@
     {/if}
 
     <div class="field">
-      <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} stacked />
+      <RecognitionRow {settings} models={install} {send} changed={() => void loadSettings()} stacked {recommended} />
     </div>
 
     {#if canWake}

@@ -84,29 +84,31 @@
       vramFreeMib: vramTotalMib - 1_024,
       driverVersion,
     });
-    const ryzen: Processor = { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32 };
+    const ryzen: Processor = { name: "AMD Ryzen 9 9950X 16-Core Processor", cores: 16, threads: 32, avx2: true };
     switch (asked) {
       case "none":
         return {
           card: null,
-          processor: { name: "Intel(R) Core(TM) Ultra 7 155U", cores: null, threads: 14 },
+          processor: { name: "Intel(R) Core(TM) Ultra 7 155U", cores: null, threads: 14, avx2: true },
           memoryTotalMib: 16_067,
           driverMinimum: 580,
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: false,
           broughtModelMaxMib: null,
+          recommendedRecognition: "medium",
         };
       case "small":
         return {
           card: card("NVIDIA GeForce GTX 1650", 3_583, "580.65.06"),
-          processor: { name: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", cores: 6, threads: 6 },
+          processor: { name: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", cores: 6, threads: 6, avx2: true },
           memoryTotalMib: 16_310,
           driverMinimum: 580,
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: true,
           broughtModelMaxMib: 2_559,
+          recommendedRecognition: "medium",
         };
       case "old":
         return {
@@ -118,6 +120,7 @@
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
           broughtModelMaxMib: 15_279,
+          recommendedRecognition: "medium",
         };
       default:
         return {
@@ -129,6 +132,7 @@
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
           broughtModelMaxMib: 15_279,
+          recommendedRecognition: "medium",
         };
     }
   }
@@ -187,11 +191,10 @@
   const broughtPath = "/home/user/Models/my-model.gguf";
   const customProfile: ModelProfile = {
     name: "custom",
-    kind: "standard",
+    origin: { kind: "brought", modelPath: broughtPath },
     baseUrl: "http://127.0.0.1:8080",
     model: "my-model.gguf",
     mmproj: null,
-    modelPath: broughtPath,
     ctxSize: 32_768,
     local: true,
   };
@@ -280,11 +283,10 @@
   function catalogueProfiles(): ModelProfile[] {
     return catalogue.map((model) => ({
       name: model.profile,
-      kind: model.cardGib >= 16 ? "standard" : "light",
+      origin: { kind: "catalogue", modelId: model.profile },
       baseUrl: "http://127.0.0.1:8080",
       model: `${model.name}.gguf`,
       mmproj: null,
-      modelId: model.profile,
       ctxSize: 32_768,
       local: true,
     }));

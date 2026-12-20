@@ -151,7 +151,12 @@
         {/if}
       {/snippet}
     </SettingRow>
-    <RecognitionRow settings={hud.settings} models={hud.models} {send} />
+    <RecognitionRow
+      settings={hud.settings}
+      models={hud.models}
+      {send}
+      recommended={hud.onboarding?.machine?.recommendedRecognition ?? null}
+    />
   </div>
   <div class="live" role="status">
     {#if pauseRefusal !== null}

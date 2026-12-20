@@ -1,16 +1,17 @@
 //! The notices' text, in the answers' language. A profile is named as the
-//! settings screen names it: a profile of the catalogue by its model's name
-//! (« Qwen3.5-9B »), never its id (ADR-0087), a profile written by hand by
-//! its kind (« Léger », « Standard »).
+//! settings screen names it, by its [`ProfileOrigin`]: a profile of the
+//! catalogue by its model's name (« Qwen3.5-9B »), never its id (ADR-0087);
+//! a model the user brought by its file name; a manual profile by the name
+//! the user gave it in `config.toml`.
 
 use std::collections::HashMap;
 use std::fmt;
 
-use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileKind};
+use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileOrigin};
 
 /// The name of a profile as the user knows it, the only name a notice says
-/// (ADR-0087). Only [`shown`] makes one, so an id (« 8gb ») cannot reach a
-/// notice.
+/// (ADR-0087). Only [`shown`] makes one, so a catalogue id (« 8gb ») cannot
+/// reach a notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ShownName(String);
 
@@ -20,45 +21,36 @@ impl fmt::Display for ShownName {
     }
 }
 
-/// The name of `profile` the user knows: a profile of the catalogue by its
-/// model's name, as `catalogue` gives it; a model the user brought by its file
-/// name, without `.gguf`; any other by its kind's, with the profile's own name
-/// beside it when that is not the kind's (`settings/model.ts` in the HUD).
+/// The name of `profile` the user knows, matching its [`ProfileOrigin`]
+/// (`settings/model.ts` in the HUD): a profile of the catalogue by its
+/// model's name (falling back to the model file stem, never its id); a model
+/// the user brought by its file name without `.gguf`; a manual profile by
+/// the name the user gave it.
 pub(super) fn shown(
-    lang: Lang,
     profile: &ModelProfile,
     catalogue: &HashMap<ModelProfileId, String>,
 ) -> ShownName {
-    ShownName(name_of(lang, profile, catalogue))
+    ShownName(name_of(profile, catalogue))
+}
+
+/// The file name of `model` without its `.gguf` extension.
+fn model_stem(model: &str) -> String {
+    [".gguf", ".GGUF"]
+        .iter()
+        .find_map(|extension| model.strip_suffix(extension))
+        .unwrap_or(model)
+        .to_owned()
 }
 
 /// The text of [`shown`].
-fn name_of(
-    lang: Lang,
-    profile: &ModelProfile,
-    catalogue: &HashMap<ModelProfileId, String>,
-) -> String {
-    if let Some(name) = catalogue.get(&profile.name) {
-        return name.clone();
-    }
-    if profile.model_path.is_some() {
-        let model = profile.model.as_str();
-        let stem = [".gguf", ".GGUF"]
-            .iter()
-            .find_map(|extension| model.strip_suffix(extension))
-            .unwrap_or(model);
-        return stem.to_owned();
-    }
-    let (id, title) = match (profile.kind, lang) {
-        (ProfileKind::Standard, _) => ("standard", "Standard"),
-        (ProfileKind::Light, Lang::Fr) => ("light", "Léger"),
-        (ProfileKind::Light, Lang::En) => ("light", "Light"),
-    };
-    let name = profile.name.as_str();
-    if name == id {
-        title.to_owned()
-    } else {
-        format!("{title} ({name})")
+fn name_of(profile: &ModelProfile, catalogue: &HashMap<ModelProfileId, String>) -> String {
+    match &profile.origin {
+        ProfileOrigin::Catalogue { .. } => catalogue
+            .get(&profile.name)
+            .cloned()
+            .unwrap_or_else(|| model_stem(&profile.model)),
+        ProfileOrigin::Brought { .. } => model_stem(&profile.model),
+        ProfileOrigin::Manual => profile.name.as_str().to_owned(),
     }
 }
 
