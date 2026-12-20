@@ -26,8 +26,12 @@ llama-server.
     complete ones, with the 7 remaining invented times all having an empty
     `daySaid` and a day word in `timeSaid` (« demain », « dans trois jours »,
     « dans deux jours »). The second rule (refusing a day-only `timeSaid` with
-    no time mark) is added to cover those and remains to be measured on the
-    real model.
+    no time mark) was added to cover those.
+  - Final version, same model (JAR-426, 2026-12-20, 120 requests × 3, fields
+    sent in alphabetical order), before → after: incomplete requests stopped
+    0/33 → 32/33, complete requests created 33/33 → 31/33 (the 2 refused had
+    an empty `timeSaid`: Jarvis asks the time again), total 313/360 (87 %) →
+    346/360 (96 %), median first word or call 317 ms → 310 ms.
   - `GUARD=1` asks an answer that claims an action again once with a 32-token
     thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
     again too.
