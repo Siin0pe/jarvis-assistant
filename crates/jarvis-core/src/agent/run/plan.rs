@@ -1,0 +1,147 @@
+//! One answer's plan: its calls reviewed together by the gate, then the
+//! allowed ones run in order, their results given to the model. The loop
+//! and a plugin surface's action (`action.rs`) both run a plan through here.
+
+use jarvis_protocol::{ChatMessage, EngineEvent, ToolCall, ToolContent, ToolOutcome, Turn};
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use super::super::calls::{refused_result, result_text};
+use super::super::ports::{PlanFacts, Reviewed, Verdict};
+use super::deferred::Deferred;
+use super::execute::execute;
+use super::parts::Parts;
+use super::stop::{Stop, emit, race};
+use crate::plugins_tool;
+use crate::quiet_tool::{self, Quiet};
+use crate::settings_tool;
+
+/// The turn a plan runs in, and the tools it may load.
+#[derive(Clone, Copy)]
+pub(super) struct Within<'a> {
+    pub(super) turn: &'a Turn,
+    pub(super) deferred: &'a Deferred,
+}
+
+/// What running one plan changes for the rest of the turn.
+pub(super) struct PlanOutcome {
+    pub(super) quiet: Option<Quiet>,
+    pub(super) plugins_enabled: bool,
+}
+
+/// Has the calls of one answer reviewed together, then runs the allowed
+/// ones in order, one at a time, and gives every result to the model. A
+/// call whose result is text from outside joins `untrusted_sources`, which
+/// the next steps' plans carry. Returns how an allowed `listen.pause` or
+/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+pub(super) async fn run_plan(
+    parts: &Parts,
+    Within { turn, deferred }: Within<'_>,
+    calls: Vec<(String, ToolCall)>,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+    messages: &mut Vec<ChatMessage>,
+    untrusted_sources: &mut Vec<String>,
+) -> Result<PlanOutcome, Stop> {
+    // Every call of the answer waits for its tool to load: no plan to review.
+    if calls.is_empty() {
+        return Ok(PlanOutcome {
+            quiet: None,
+            plugins_enabled: false,
+        });
+    }
+    let turn_id = &turn.id;
+    let mut quiet = None;
+    let mut plugins_enabled = false;
+    let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
+    let settings_now = settings_tool::current_values(&parts.settings, &plan);
+    let plugins_off = parts.plugins_tool.left_off(&plan);
+    let facts = PlanFacts {
+        lang: turn.lang,
+        untrusted_sources,
+        settings_now: &settings_now,
+        plugins_off: &plugins_off,
+    };
+    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
+
+    let mut images = Vec::new();
+    for (model_id, call) in calls {
+        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
+            Some(Reviewed {
+                call: allowed,
+                verdict: Verdict::Allow,
+            }) => {
+                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
+                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
+                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
+                }
+                // Timed here, where the tool runs: the events reach the bus
+                // when the orchestrator reads them, a call and its result
+                // possibly together.
+                let started = Instant::now();
+                let result = execute(parts, deferred, turn_id, allowed, cancel)
+                    .await
+                    .ok_or(Stop::Interrupted)?;
+                let duration = started.elapsed();
+                quiet = match (quiet, quiet_tool::quiet(allowed)) {
+                    (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
+                    (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
+                    (None, None) => None,
+                };
+                if plugins_tool::is_enable(allowed) && result.outcome == ToolOutcome::Done {
+                    plugins_enabled = true;
+                }
+                // Read by the model from here on, whatever it says.
+                if parts.gate.untrusted_output(allowed)
+                    && !untrusted_sources.contains(&allowed.tool)
+                {
+                    untrusted_sources.push(allowed.tool.clone());
+                }
+                (result, Some(duration))
+            }
+            Some(Reviewed {
+                call: refused,
+                verdict: Verdict::Refuse { reason },
+            }) => {
+                // Kept in the turn, so the history and a snapshot show it
+                // refused; it never started, so no `tool_use` goes out. The
+                // reviewed call carries the summary the gate filled.
+                emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
+                (refused_result(&call.id, reason), None)
+            }
+            // Never run a call the gate did not see, and let the turn show
+            // why.
+            None => {
+                emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
+                (refused_result(&call.id, "the call was not reviewed"), None)
+            }
+        };
+        let text = result_text(&result);
+        images.extend(
+            result
+                .content
+                .iter()
+                .filter(|part| matches!(part, ToolContent::Image { .. }))
+                .cloned(),
+        );
+        // The result moves into its event: only its images were copied.
+        emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
+        messages.push(ChatMessage::Tool {
+            call_id: model_id,
+            text,
+        });
+    }
+    // Chat tool messages carry text only: images follow as a user message.
+    if !images.is_empty() {
+        let mut parts = vec![ToolContent::Text {
+            text: "Images returned by the tools above:".to_owned(),
+        }];
+        parts.extend(images);
+        messages.push(ChatMessage::User(parts));
+    }
+    Ok(PlanOutcome {
+        quiet,
+        plugins_enabled,
+    })
+}

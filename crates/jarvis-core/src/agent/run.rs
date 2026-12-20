@@ -3,19 +3,14 @@
 
 use jarvis_protocol::{
     ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
-    ToolCall, ToolContent, ToolOutcome, Turn, TurnContext, TurnStatus,
+    ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
-use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::{CallReader, refused_result, result_text};
-use super::ports::{PlanFacts, Reviewed, Verdict};
+use super::calls::CallReader;
 use super::prompt;
 use super::seen;
-use crate::plugins_tool;
-use crate::quiet_tool::{self, Quiet};
-use crate::settings_tool;
 
 mod action;
 mod answer;
@@ -23,20 +18,20 @@ mod deferred;
 mod ending;
 mod execute;
 mod parts;
+mod plan;
 mod retry;
 mod said;
 mod stop;
 mod tools;
 
-use deferred::Deferred;
 pub(crate) use execute::TOOL_TIMEOUT;
-use execute::execute;
 
 use answer::{Answer, answer};
 pub(crate) use parts::Parts;
+use plan::{Within, run_plan};
 use retry::{Next, Retry};
 use said::StepText;
-use stop::{Stop, emit, race};
+use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
@@ -295,135 +290,6 @@ fn not_run(
             Ok(_) => "Not run: another call of the same answer was malformed.".to_owned(),
         };
         ChatMessage::Tool { call_id, text }
-    })
-}
-
-/// The turn a plan runs in, and the tools it may load.
-#[derive(Clone, Copy)]
-struct Within<'a> {
-    turn: &'a Turn,
-    deferred: &'a Deferred,
-}
-
-/// What running one plan changes for the rest of the turn.
-struct PlanOutcome {
-    quiet: Option<Quiet>,
-    plugins_enabled: bool,
-}
-
-/// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model. A
-/// call whose result is text from outside joins `untrusted_sources`, which
-/// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
-async fn run_plan(
-    parts: &Parts,
-    Within { turn, deferred }: Within<'_>,
-    calls: Vec<(String, ToolCall)>,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-    messages: &mut Vec<ChatMessage>,
-    untrusted_sources: &mut Vec<String>,
-) -> Result<PlanOutcome, Stop> {
-    // Every call of the answer waits for its tool to load: no plan to review.
-    if calls.is_empty() {
-        return Ok(PlanOutcome {
-            quiet: None,
-            plugins_enabled: false,
-        });
-    }
-    let turn_id = &turn.id;
-    let mut quiet = None;
-    let mut plugins_enabled = false;
-    let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
-    let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan);
-    let facts = PlanFacts {
-        lang: turn.lang,
-        untrusted_sources,
-        settings_now: &settings_now,
-        plugins_off: &plugins_off,
-    };
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
-
-    let mut images = Vec::new();
-    for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
-            Some(Reviewed {
-                call: allowed,
-                verdict: Verdict::Allow,
-            }) => {
-                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
-                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
-                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
-                }
-                // Timed here, where the tool runs: the events reach the bus
-                // when the orchestrator reads them, a call and its result
-                // possibly together.
-                let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
-                    .await
-                    .ok_or(Stop::Interrupted)?;
-                let duration = started.elapsed();
-                quiet = match (quiet, quiet_tool::quiet(allowed)) {
-                    (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
-                    (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
-                    (None, None) => None,
-                };
-                if plugins_tool::is_enable(allowed) && result.outcome == ToolOutcome::Done {
-                    plugins_enabled = true;
-                }
-                // Read by the model from here on, whatever it says.
-                if parts.gate.untrusted_output(allowed)
-                    && !untrusted_sources.contains(&allowed.tool)
-                {
-                    untrusted_sources.push(allowed.tool.clone());
-                }
-                (result, Some(duration))
-            }
-            Some(Reviewed {
-                call: refused,
-                verdict: Verdict::Refuse { reason },
-            }) => {
-                // Kept in the turn, so the history and a snapshot show it
-                // refused; it never started, so no `tool_use` goes out. The
-                // reviewed call carries the summary the gate filled.
-                emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
-                (refused_result(&call.id, reason), None)
-            }
-            // Never run a call the gate did not see, and let the turn show
-            // why.
-            None => {
-                emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
-                (refused_result(&call.id, "the call was not reviewed"), None)
-            }
-        };
-        let text = result_text(&result);
-        images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
-        // The result moves into its event: only its images were copied.
-        emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
-        messages.push(ChatMessage::Tool {
-            call_id: model_id,
-            text,
-        });
-    }
-    // Chat tool messages carry text only: images follow as a user message.
-    if !images.is_empty() {
-        let mut parts = vec![ToolContent::Text {
-            text: "Images returned by the tools above:".to_owned(),
-        }];
-        parts.extend(images);
-        messages.push(ChatMessage::User(parts));
-    }
-    Ok(PlanOutcome {
-        quiet,
-        plugins_enabled,
     })
 }
 
