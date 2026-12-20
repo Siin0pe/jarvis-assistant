@@ -25,6 +25,7 @@ mod agent;
 mod clock;
 mod connections;
 mod connections_tool;
+mod core_label;
 mod direct_command;
 mod events;
 mod listen;

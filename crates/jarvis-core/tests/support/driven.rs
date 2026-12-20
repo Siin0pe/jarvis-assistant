@@ -25,6 +25,11 @@ impl DrivenEngine {
         let turn = self.turn.lock();
         turn.as_ref().expect("no turn").send(event).unwrap();
     }
+
+    /// Ends the running turn's stream with no `Done`.
+    pub(crate) fn hang_up(&self) {
+        *self.turn.lock() = None;
+    }
 }
 
 #[async_trait]
