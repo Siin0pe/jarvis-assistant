@@ -376,3 +376,91 @@ async fn a_pause_between_two_files_starts_no_work_on_the_next_one() {
         "the file after the pause reported progress"
     );
 }
+
+#[tokio::test]
+async fn a_file_already_installed_for_another_model_is_reused_without_downloading() {
+    let server = FileServer::start().await;
+    let shared = content(12_000);
+    let voice_a = content(1_000);
+    let voice_b = content(1_200);
+    let shared_url = server.put("model.safetensors", shared.clone());
+    let model_a = model(
+        "voice-a",
+        vec![
+            file("model.safetensors", shared_url.clone(), &shared),
+            file(
+                "a.safetensors",
+                server.put("a.safetensors", voice_a.clone()),
+                &voice_a,
+            ),
+        ],
+    );
+    let model_b = model(
+        "voice-b",
+        vec![
+            file("model.safetensors", shared_url.clone(), &shared),
+            file(
+                "b.safetensors",
+                server.put("b.safetensors", voice_b.clone()),
+                &voice_b,
+            ),
+        ],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+
+    assert_eq!(
+        installer.install(&model_a).await.unwrap(),
+        Outcome::Installed
+    );
+    assert_eq!(server.ranges().len(), 2, "model_a fetched its two files");
+
+    let reports = Mutex::new(Vec::new());
+    let outcome = installer
+        .install_watched(
+            &model_b,
+            &|now: InstallProgress| reports.lock().push(now),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(outcome, Outcome::Installed);
+    assert_eq!(
+        server.ranges().len(),
+        3,
+        "shared model.safetensors was reused without downloading again"
+    );
+    assert!(installed(dest.path(), &model_b).unwrap());
+    let last = reports.lock().last().copied().unwrap();
+    assert_eq!(last.on_disk.get(), (shared.len() + voice_b.len()) as u64);
+    assert_eq!(
+        last.received.get(),
+        voice_b.len() as u64,
+        "only voice_b came over the network"
+    );
+
+    // Removing the first model leaves the reused file intact for the second.
+    fs::remove_dir_all(dest.path().join("voice-a")).unwrap();
+    assert_eq!(
+        fs::read(dest.path().join("voice-b/model.safetensors")).unwrap(),
+        shared
+    );
+
+    // A corrupted sibling is never reused: model_c downloads a clean copy.
+    let mut damaged = shared.clone();
+    damaged[0] ^= 0xff;
+    fs::write(dest.path().join("voice-b/model.safetensors"), &damaged).unwrap();
+    let model_c = model(
+        "voice-c",
+        vec![file("model.safetensors", shared_url, &shared)],
+    );
+    assert_eq!(
+        installer.install(&model_c).await.unwrap(),
+        Outcome::Installed
+    );
+    assert_eq!(server.ranges().len(), 4, "corrupted sibling was skipped");
+    assert_eq!(
+        fs::read(dest.path().join("voice-c/model.safetensors")).unwrap(),
+        shared
+    );
+}

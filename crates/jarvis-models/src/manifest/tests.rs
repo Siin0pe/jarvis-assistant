@@ -172,8 +172,8 @@ fn a_voice_is_always_one_the_application_installs() {
 
 #[test]
 fn the_bundled_manifest_speaks_pocket_in_each_language() {
-    // ADR-0042: Pocket TTS speaks French (estelle) and English
-    // (azelma), each language's default.
+    // ADR-0042, JAR-466: Pocket TTS speaks French (default estelle) and
+    // English (default azelma), with multiple predefined voices per language.
     let manifest = Manifest::bundled().unwrap();
     let voices: Vec<_> = manifest
         .voices()
@@ -183,7 +183,13 @@ fn the_bundled_manifest_speaks_pocket_in_each_language() {
         voices,
         [
             ("pocket-tts-fr-estelle", Lang::Fr, VoiceEngine::Pocket),
+            ("pocket-tts-fr-anna", Lang::Fr, VoiceEngine::Pocket),
+            ("pocket-tts-fr-marius", Lang::Fr, VoiceEngine::Pocket),
+            ("pocket-tts-fr-charles", Lang::Fr, VoiceEngine::Pocket),
             ("pocket-tts-en-azelma", Lang::En, VoiceEngine::Pocket),
+            ("pocket-tts-en-eve", Lang::En, VoiceEngine::Pocket),
+            ("pocket-tts-en-charles", Lang::En, VoiceEngine::Pocket),
+            ("pocket-tts-en-marius", Lang::En, VoiceEngine::Pocket),
         ]
     );
 }

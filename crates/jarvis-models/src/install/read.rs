@@ -10,6 +10,7 @@ use tracing::warn;
 use crate::digest::{Sha256Digest, hash_prefix};
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::{Model, ModelFile};
+use crate::record;
 
 /// The bytes `model` still has to write: its files that are not in place,
 /// less what a download already kept in the partial folder. A file already
@@ -60,4 +61,67 @@ pub(super) fn matches(path: &Path, file: &ModelFile) -> Result<bool> {
         warn!(file = %file.name, "the installed file is corrupted, replacing it");
     }
     Ok(actual == file.sha256)
+}
+
+/// Installs `file` into `target_dir` from a sibling model folder under `dest`
+/// that already holds the exact same file (matching record, size and SHA-256),
+/// avoiding a duplicate download and duplicate disk storage via a hard link
+/// (falling back to a crash-safe copy when hard links are unsupported).
+///
+/// Returns `Ok(true)` when a verified sibling was linked or copied and
+/// recorded, or `Ok(false)` when no sibling holds `file`.
+pub(super) fn reuse_from_sibling(dest: &Path, target_dir: &Path, file: &ModelFile) -> Result<bool> {
+    let entries = fs::read_dir(dest).map_err(io_error(dest))?;
+    for entry in entries {
+        let entry = entry.map_err(io_error(dest))?;
+        let path = entry.path();
+        if path == target_dir
+            || entry.file_name().as_encoded_bytes().starts_with(b".")
+            || !entry.file_type().map_err(io_error(&path))?.is_dir()
+        {
+            continue;
+        }
+        if !record::holds(&path, file)? {
+            continue;
+        }
+        let source = path.join(&file.name);
+        if !matches(&source, file)? {
+            continue;
+        }
+        place_from_sibling(&source, target_dir, file)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn place_from_sibling(source: &Path, target_dir: &Path, file: &ModelFile) -> Result<()> {
+    fs::create_dir_all(target_dir).map_err(io_error(target_dir))?;
+    let target = target_dir.join(&file.name);
+    match fs::remove_file(&target) {
+        Ok(()) => {}
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(io_error(&target)(err)),
+    }
+    if fs::hard_link(source, &target).is_err() {
+        copy_atomic(source, target_dir, &target)?;
+    }
+    record::write(target_dir, file)
+}
+
+fn copy_atomic(source: &Path, target_dir: &Path, target: &Path) -> Result<()> {
+    let mut reader = fs::File::open(source).map_err(io_error(source))?;
+    let mut tmp = tempfile::NamedTempFile::new_in(target_dir).map_err(io_error(target_dir))?;
+    io::copy(&mut reader, &mut tmp).map_err(io_error(target))?;
+    tmp.as_file().sync_all().map_err(io_error(target))?;
+    let kept = tmp
+        .into_temp_path()
+        .keep()
+        .map_err(|err| io_error(target)(err.error))?;
+    if let Err(err) = fs::rename(&kept, target) {
+        if let Err(cleanup) = fs::remove_file(&kept) {
+            warn!(error = %cleanup, path = %kept.display(), "temporary copy could not be removed");
+        }
+        return Err(io_error(target)(err));
+    }
+    Ok(())
 }

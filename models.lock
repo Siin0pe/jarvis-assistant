@@ -246,15 +246,17 @@ unpack = "tar_bz2"
 
 # The voices of Jarvis: Kyutai's Pocket TTS (ADR-0042, replacing ADR-0032's
 # choice), run by jarvis-voice through Kyutai's vendored code (JAR-128). One
-# model per language and one predefined voice state each, from the
-# repository without voice cloning (not gated). A model Jarvis speaks with
-# has a `[models.voice]` table: the name the settings show (JAR-171), its
-# language, its engine and its speaker id; the first voice of a language is
-# its default one (JAR-99).
+# model per language and several predefined voice states each, from the
+# repository without voice cloning (not gated), each under CC0 or CC BY 4.0
+# (no non-commercial dataset). A model Jarvis speaks with has a
+# `[models.voice]` table: the name the settings show (JAR-171), its language,
+# its engine and its speaker id; the first voice of a language is its default
+# one (JAR-99). Sibling voices of a language share `model.safetensors` and
+# `tokenizer.json`, which the installer reuses locally by SHA-256.
 
 [[models]]
 id = "pocket-tts-fr-estelle"
-description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle, int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's own recording developpeuse-3.wav, CC0 (kyutai/tts-voices README)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -284,8 +286,101 @@ engine = "pocket"
 speaker = 0
 
 [[models]]
+id = "pocket-tts-fr-anna"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice anna (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p228, CC BY 4.0 (CSTR, University of Edinburgh)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/model.safetensors"
+size = 219029196
+sha256 = "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/tokenizer.json"
+size = 246403
+sha256 = "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f"
+
+[[models.files]]
+name = "anna.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/embeddings/anna.safetensors"
+size = 7620408
+sha256 = "7a7fae31e4b0e16102cb2514f96189cdb57c8403f5f7aba2b37aa942e2d03488"
+
+[models.voice]
+name = "Anna"
+lang = "fr"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-fr-marius"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's Unmute Voice Donation Project (Selfie.wav), CC0 (kyutai/tts-voices README)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/model.safetensors"
+size = 219029196
+sha256 = "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/tokenizer.json"
+size = 246403
+sha256 = "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f"
+
+[[models.files]]
+name = "marius.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/embeddings/marius.safetensors"
+size = 6244152
+sha256 = "f2b741148f2bc01f617e0aedfc5767f477b150b36f98490fa49f8ed0a39556fd"
+
+[models.voice]
+name = "Marius"
+lang = "fr"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-fr-charles"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p254, CC BY 4.0 (CSTR, University of Edinburgh)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/model.safetensors"
+size = 219029196
+sha256 = "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/tokenizer.json"
+size = 246403
+sha256 = "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f"
+
+[[models.files]]
+name = "charles.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/embeddings/charles.safetensors"
+size = 6195000
+sha256 = "956942f32745023f512ca99a45514648c8bbf4a4edc5bb5fdcb7c1a5dd5fbf97"
+
+[models.voice]
+name = "Charles"
+lang = "fr"
+engine = "pocket"
+speaker = 0
+
+[[models]]
 id = "pocket-tts-en-azelma"
-description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma, int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p303, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
 app = "voice"
@@ -310,6 +405,99 @@ sha256 = "3073cbb90cd659fbfe15aa38449ddd4588c6d6c1a1de64fa36422bbb95f96b4e"
 
 [models.voice]
 name = "Azelma"
+lang = "en"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-en-eve"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice eve (female), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p361, CC BY 4.0 (CSTR, University of Edinburgh)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/model.safetensors"
+size = 219029196
+sha256 = "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/tokenizer.json"
+size = 245020
+sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687"
+
+[[models.files]]
+name = "eve.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/embeddings/eve.safetensors"
+size = 6145848
+sha256 = "4444e6c2671a068ce385bba95fa6dd079e6432e51979ad1bfccd48d618363412"
+
+[models.voice]
+name = "Eve"
+lang = "en"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-en-charles"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice charles (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p254, CC BY 4.0 (CSTR, University of Edinburgh)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/model.safetensors"
+size = 219029196
+sha256 = "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/tokenizer.json"
+size = 245020
+sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687"
+
+[[models.files]]
+name = "charles.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/embeddings/charles.safetensors"
+size = 6195000
+sha256 = "007c66f069aa3a564139974e5d4e1e1902ae95d91e76963bee64f4309a75cf8f"
+
+[models.voice]
+name = "Charles"
+lang = "en"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-en-marius"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice marius (male), int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's Unmute Voice Donation Project (Selfie.wav), CC0 (kyutai/tts-voices README)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/model.safetensors"
+size = 219029196
+sha256 = "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/tokenizer.json"
+size = 245020
+sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687"
+
+[[models.files]]
+name = "marius.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/embeddings/marius.safetensors"
+size = 6244152
+sha256 = "05621a1fa88bfe110063dd6fd206d0262891e374a36a04edc309317e961f14c9"
+
+[models.voice]
+name = "Marius"
 lang = "en"
 engine = "pocket"
 speaker = 0

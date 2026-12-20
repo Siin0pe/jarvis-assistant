@@ -277,9 +277,45 @@ mod tests {
                     estelle,
                 ),
                 (
+                    "pocket-tts-fr-anna".to_owned(),
+                    Lang::Fr,
+                    "Anna".to_owned(),
+                    false,
+                ),
+                (
+                    "pocket-tts-fr-marius".to_owned(),
+                    Lang::Fr,
+                    "Marius".to_owned(),
+                    false,
+                ),
+                (
+                    "pocket-tts-fr-charles".to_owned(),
+                    Lang::Fr,
+                    "Charles".to_owned(),
+                    false,
+                ),
+                (
                     "pocket-tts-en-azelma".to_owned(),
                     Lang::En,
                     "Azelma".to_owned(),
+                    false,
+                ),
+                (
+                    "pocket-tts-en-eve".to_owned(),
+                    Lang::En,
+                    "Eve".to_owned(),
+                    false,
+                ),
+                (
+                    "pocket-tts-en-charles".to_owned(),
+                    Lang::En,
+                    "Charles".to_owned(),
+                    false,
+                ),
+                (
+                    "pocket-tts-en-marius".to_owned(),
+                    Lang::En,
+                    "Marius".to_owned(),
                     false,
                 ),
             ]
