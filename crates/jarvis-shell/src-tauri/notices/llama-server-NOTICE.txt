@@ -3,7 +3,7 @@ They are third-party software, used only by Jarvis's own model server, never
 offered apart from it.
 
 ------------------------------------------------------------------------
-llama.cpp (llama-server, libllama, ggml, mtmd), build b13098
+llama.cpp (llama-server, libllama, ggml, mtmd), build b13551
 https://github.com/ggml-org/llama.cpp
 ------------------------------------------------------------------------
 

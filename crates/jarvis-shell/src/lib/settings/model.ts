@@ -42,8 +42,8 @@ export function profileCard(profile: ModelProfile, catalogue: readonly Catalogue
         const step = texts.journey.modelStep;
         return {
           value: profile.name,
-          title: step.titles[model.strength],
-          description: `${step.strengths[model.strength]} ${step.detail(model.name, volumeText(model.downloadBytes))}`,
+          title: step.title(model.name, model.strength),
+          description: `${step.strengths[model.strength]} ${step.detail(step.memory(model.cardGib), volumeText(model.downloadBytes))}`,
         };
       }
       return {

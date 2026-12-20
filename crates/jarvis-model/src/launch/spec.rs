@@ -48,15 +48,19 @@ impl LaunchSpec {
     ///
     /// Settings from spec §6.3: `--jinja`, the profile's context size, KV cache
     /// `q8_0`, flash attention on. GPU layers are left to llama-server, whose
-    /// defaults (`-ngl auto`, `--fit on`) put every layer on the GPU when it
-    /// fits, with 1,024 MiB left free, and offload the rest (ADR-0088):
+    /// defaults (`-ngl auto`, `--fit on`, `--op-offload`) put every layer on
+    /// the GPU when it fits, with 1,024 MiB left free, and automatically
+    /// offload excess weights to system RAM when the model is larger than the
+    /// card (ADR-0117):
     ///
-    /// - the vision projector runs on the processor (`--no-mmproj-offload`):
-    ///   on the GPU, llama-server adds its worst case (1,124 MiB for
-    ///   Qwen3.5-9B's) to the memory `--fit` leaves free, which sends layers
-    ///   of the language model to the processor on every card of the
-    ///   catalogue and slows every answer, for a projector that reads only
-    ///   screen captures;
+    /// - the vision projector runs on the graphics card (`--mmproj-offload`):
+    ///   all vision encoding and compute stay on the GPU rather than the CPU,
+    ///   and `--fit` reserves its memory before placing language weights;
+    /// - mixture-of-experts models get `--moe-cache-fit` (with llama-server's
+    ///   default `--moe-cache-cpu-share 0`): when one exceeds free GPU memory,
+    ///   its dense weights, KV cache, compute and dynamic expert cache stay on
+    ///   the GPU while excess experts sit in RAM; on dense models the flag is a
+    ///   no-op and `--fit on` handles automatic layer offloading;
     /// - each image is read in `reading`'s visual tokens at most
     ///   (`--image-max-tokens`, [`ScreenReading::image_max_tokens`]): the
     ///   user's « Lecture de l'écran », fast or precise;
@@ -139,7 +143,7 @@ impl LaunchSpec {
             args.extend([
                 "--mmproj".into(),
                 mmproj.into(),
-                "--no-mmproj-offload".into(),
+                "--mmproj-offload".into(),
                 "--image-max-tokens".into(),
                 reading.image_max_tokens().to_string().into(),
             ]);
@@ -155,6 +159,7 @@ impl LaunchSpec {
                 "q8_0",
                 "--flash-attn",
                 "on",
+                "--moe-cache-fit",
                 "--parallel",
                 "1",
                 "--no-webui",

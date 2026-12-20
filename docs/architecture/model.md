@@ -18,11 +18,11 @@ a start that fails says so with a notice. The HUD's model settings do not send t
 |---|---|
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
 | Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped: the CUDA build, [ADR-0070](../decisions/ADR-0070-llama-server-cuda-sidecar.md)), or `JARVIS_LLAMA_SERVER` in a development build |
-| Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
-| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR), run on the processor (`--no-mmproj-offload`), each image read in the visual tokens of « Lecture de l'écran » (`--image-max-tokens`: 512 « Rapide », the default with the projector on the processor; 1,280 « Précise »); a change starts the server again ([ADR-0088](../decisions/ADR-0088-language-model-whole-on-the-gpu.md)) |
+| Model | Catalogue profiles (`Qwen3.5-4B` to `Qwen4-35B-A3B` and `Muse-Glimmer-1.5-30B`); files named in the profile, inside `<data>/models/` ([ADR-0087](../decisions/ADR-0087-s1-language-models-measured.md), [ADR-0117](../decisions/ADR-0117-muse-glimmer-and-gpu-vision-with-ram-offload.md)) |
+| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR), kept on the GPU (`--mmproj-offload`), each image read in the visual tokens of « Lecture de l'écran » (`--image-max-tokens`: 1,280 « Précise » by default on GPU, 512 « Rapide »); a change starts the server again ([ADR-0117](../decisions/ADR-0117-muse-glimmer-and-gpu-vision-with-ram-offload.md)) |
 | Context | 32,768 tokens |
 | KV cache | `q8_0`, flash attention on |
-| GPU layers | llama-server defaults (`-ngl auto`, `--fit on`, 1,024 MiB left free): all on the GPU when they fit, partial offload otherwise. The projector on the processor and one slot (`--parallel 1`) keep the 8 GB profile whole on the GPU while the rest of the machine takes up to 1,482 MiB of the card (ADR-0088) |
+| GPU layers | llama-server defaults (`-ngl auto`, `--fit on`, `--op-offload`, 1,024 MiB left free) plus `--moe-cache-fit` (`--moe-cache-cpu-share 0`): every layer sits on the GPU when it fits; when a model exceeds free VRAM, dense layers or MoE experts automatically offload to system RAM while vision, KV cache, compute and the dynamic MoE cache stay on the GPU ([ADR-0117](../decisions/ADR-0117-muse-glimmer-and-gpu-vision-with-ram-offload.md)) |
 | Access | A random API key per launch, through `LLAMA_API_KEY`, never on the command line, on disk or in logs |
 | Start | Ready when `/health` answers 200, within 120 s (spec target: cold start under 60 s) |
 | Supervision | `/health` every 10 s; 3 failed checks in a row or a process exit: restart; 3 restarts, then `down`; the count starts again after 10 min without trouble |

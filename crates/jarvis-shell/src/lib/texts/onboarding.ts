@@ -9,6 +9,17 @@ import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { UNREACHABLE } from "./shared";
 
+/** Optional variant label when two catalogue tiers share the same model name. */
+const MODEL_VARIANTS = {
+  toolUse: null,
+  balanced: null,
+  precision: "Haute précision",
+  largeDense: null,
+  mostCapable: null,
+  fastLarge: "16 Go",
+  denseCapable: null,
+} satisfies Record<ModelStrength, string | null>;
+
 export const onboardingTexts = {
   /** The rail's accessible name. */
   rail: "Étapes de l'accueil",
@@ -91,8 +102,11 @@ export const onboardingTexts = {
     list: "Modèles de langage",
     /** The download size, on a row. */
     download: (size: string) => `Téléchargement ${size}`,
-    /** A folded row's facts: the model's name and its download. */
-    detail: (name: string, size: string) => `${name} · Téléchargement ${size}`,
+    /** The minimum video memory (and RAM offload note for 32 GB tiers). */
+    memory: (gib: number) =>
+      gib >= 32 ? `${gib} Go VRAM (ou dès 8 Go + RAM)` : `Dès ${gib} Go VRAM`,
+    /** A row's facts: the minimum memory and its download. */
+    detail: (memory: string, size: string) => `${memory} · Téléchargement ${size}`,
     /** The recommended model's mark. */
     proposed: "Recommandé pour ta carte",
     /** The fold that holds every model but the recommended one. */
@@ -105,24 +119,20 @@ export const onboardingTexts = {
       has === null
         ? `Demande une carte de ${gib} Go.`
         : `Demande une carte de ${gib} Go, la tienne en a ${has}.`,
-    /** Each model's name in the first view, in plain words. */
-    titles: {
-      toolUse: "Léger",
-      balanced: "Équilibré",
-      precision: "Précis",
-      largeDense: "Grand et éprouvé",
-      mostCapable: "Le plus grand",
-      fastLarge: "Grand et rapide",
-    } satisfies Record<ModelStrength, string>,
+    /** Each model's displayed title: its name from the catalogue, plus its variant when shared. */
+    title: (name: string, strength: ModelStrength) => {
+      const variant = MODEL_VARIANTS[strength];
+      return variant === null ? name : `${name} · ${variant}`;
+    },
     /** What each model brings, in one line. */
     strengths: {
-      toolUse: "Répond vite, même sur une petite carte.",
-      balanced: "Rapide et juste pour l'usage courant.",
-      precision: "Plus juste, un peu plus lent.",
-      largeDense: "Réponses plus fines, téléchargement plus léger.",
-      mostCapable: "Les réponses les plus fines : le même modèle que « Grand et rapide », moins compressé.",
-      fastLarge:
-        "Le même modèle que « Le plus grand », compressé pour une carte de 16 Go ; une table lue sur le disque alourdit son téléchargement.",
+      toolUse: "Rapide, même sur une petite carte.",
+      balanced: "Bon équilibre vitesse et qualité au quotidien.",
+      precision: "Même modèle en Q8, réponses plus fines.",
+      largeDense: "Modèle dense 27 B, téléchargement plus léger.",
+      mostCapable: "MoE complet (3 B actifs), fluide même avec déchargement en RAM.",
+      fastLarge: "MoE rapide (3 B actifs), compressé pour 16 Go ; téléchargement plus lourd.",
+      denseCapable: "Modèle dense 30 B, téléchargement plus léger que Qwen4.",
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",

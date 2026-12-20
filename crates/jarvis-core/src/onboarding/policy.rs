@@ -5,7 +5,7 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, Mib,
+    CatalogueModel, CatalogueTier, Gib, Hardware, MINIMUM_DRIVER_MAJOR, MachineState, Mib,
     ModelProfileId, NvidiaCard, OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
 };
 
@@ -153,12 +153,24 @@ pub fn brought_model_max_mib(vram_mib: Option<Mib>) -> Option<Mib> {
     vram_mib.map(|total| total.saturating_sub(FIT_FREE_MIB))
 }
 
-/// The model fits the card the core found: the catalogue's tier
-/// for it is no larger than the card's memory, or it is the profile the
-/// core proposes. The proposed one always fits: on a card below the
-/// smallest tier, or on no card at all, it runs partly on the processor
-/// (the machine step says so). `true` before the card was read, so a step
-/// shown before detection accuses no model.
+/// Minimum graphics card memory, in GiB, for a model larger than the card to
+/// offload excess weights to system RAM while keeping GPU compute and the
+/// vision projector on the card (ADR-0117, proposed).
+pub const MIN_HYBRID_GPU_GIB: Gib = Gib::new(8);
+
+/// System RAM kept free for the OS, voice chain and desktop when judging
+/// whether excess model weights fit in RAM, in MiB (8 GiB; ADR-0117, proposed).
+pub const RAM_OS_RESERVE_MIB: Mib = Mib::new(8 * 1_024);
+
+/// The model fits the machine the core found: the catalogue's tier
+/// for it is no larger than the card's memory, it is the profile the
+/// core proposes, or the card holds the GPU floor ([`MIN_HYBRID_GPU_GIB`])
+/// and card memory plus system RAM beyond [`RAM_OS_RESERVE_MIB`] reach the
+/// model's estimated footprint so llama-server can offload excess weights to
+/// RAM automatically (ADR-0117). The proposed one always fits: on a card
+/// below the smallest tier, or on no card at all, it runs partly on the
+/// processor (the machine step says so). `true` before the card was read, so
+/// a step shown before detection accuses no model.
 #[must_use]
 pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
     let Some(machine) = machine else {
@@ -167,11 +179,21 @@ pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
     if machine.proposed_profile.as_ref() == Some(&model.profile) {
         return true;
     }
-    machine
-        .card
-        .as_ref()
-        .and_then(|card| card.vram_total_mib)
-        .is_some_and(|total| model.card_gib <= total.whole_gib())
+    let Some(vram) = machine.card.as_ref().and_then(|card| card.vram_total_mib) else {
+        return false;
+    };
+    if model.card_gib <= vram.whole_gib() {
+        return true;
+    }
+    let Some(ram) = machine.memory_total_mib else {
+        return false;
+    };
+    vram.whole_gib() >= MIN_HYBRID_GPU_GIB
+        && model.vram_mib.get() > 0
+        && vram
+            .get()
+            .saturating_add(ram.saturating_sub(RAM_OS_RESERVE_MIB).get())
+            >= model.vram_mib.get()
 }
 
 /// The recognition model recommended for `processor` (ADR-0114): the

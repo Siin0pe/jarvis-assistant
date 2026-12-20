@@ -671,3 +671,29 @@ name = "mmproj-Qwen4-35B-A3B-Q8_0.gguf"
 url = "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
 size = 614194208
 sha256 = "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"
+
+[[models]]
+id = "muse-glimmer-1.5-30b-q4-k-m"
+description = "Muse-Glimmer-1.5-30B, Q4_K_M (embeddings, output and attention at Q8_0), the 30B dense multimodal alternative beside Qwen4-35B-A3B (JAR-467, ADR-0117)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF"
+app = "language"
+
+[[models.files]]
+name = "Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+url = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+size = 19246235712
+sha256 = "46f1b94507d91fe7ffe943504e99e6c82dd763ba7cb380de85d9f6cbca16719a"
+
+[[models]]
+id = "muse-glimmer-1.5-30b-mmproj"
+description = "Muse-Glimmer-1.5-30B vision projector, Q8_0 (JAR-467, ADR-0117)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF"
+app = "vision"
+
+[[models.files]]
+name = "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
+url = "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
+size = 2055298080
+sha256 = "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48"

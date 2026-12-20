@@ -7,6 +7,8 @@ use super::is_reported;
 fn the_placement_of_the_model_is_reported() {
     for line in [
         "I load_tensors: offloaded 33/33 layers to GPU",
+        "I common_moe_cache_fit:   --moe-cache-mib        : 8192",
+        "I llama_moe_cache: CUDA0 cache = 8192.00 MiB",
         "I common_params_fit_impl: projected to use 5681 MiB of device memory vs. 7107 MiB of free device memory",
         "I common_params_fit_impl:   - CUDA0 (NVIDIA GeForce RTX 4060): 26 layers,   4897 MiB used,   2209 MiB free",
         "I llama_kv_cache: size =  544.00 MiB ( 32768 cells,   8 layers,  1/1 seqs), K (q8_0):  272.00 MiB, V (q8_0):  272.00 MiB",

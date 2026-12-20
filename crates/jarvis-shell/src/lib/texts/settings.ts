@@ -100,12 +100,12 @@ export const settings = {
       unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
     },
   },
-  /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0088): times measured on the 8 GB profile. */
+  /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0117): projector on the GPU. */
   screenReading: {
     title: "Lecture de l'écran",
     choices: {
-      fast: { title: "Rapide", help: "Environ 8 s par écran. Un petit chiffre peut être mal lu." },
-      precise: { title: "Précise", help: "Environ 27 s par écran. Lit les petits chiffres." },
+      fast: { title: "Rapide", help: "Moins de jetons visuels. Un petit chiffre peut être mal lu." },
+      precise: { title: "Précise", help: "Environ 2 s par écran sur la carte graphique. Lit les petits chiffres." },
     } satisfies Record<ScreenReading, { title: string; help: string }>,
     /** Applies the choice moved with the arrow keys. */
     apply: "Utiliser cette lecture",
