@@ -1,6 +1,6 @@
 # ADR-0050: Jarvis starts with the computer on the user's yes, hidden in the notification area
 
-- Status: Proposed
+- Status: Proposed; point 5 superseded by [ADR-0113](ADR-0113-orb-at-computer-start.md): the entry still passes `--hidden`, which opens the orb
 - Date: 2026-12-08
 - Tickets: JAR-189 (after JAR-186's icon and JAR-187's closing)
 

@@ -8,11 +8,11 @@ import { UNREACHABLE } from "./shared";
 export const firstLaunch = {
   autostart: {
     title: "Lancer au démarrage",
-    /** Where Jarvis waits, by system: Windows puts a new icon under the clock's arrow. */
+    /** What opens, by system: Windows puts a new icon under the clock's arrow, and Wayland places the orb itself. */
     help: {
-      windows: "Sans fenêtre : son icône est près de l'horloge, parfois sous la flèche ^.",
-      macos: "Sans fenêtre, dans la barre des menus.",
-      linux: "Sans fenêtre, dans la zone de notification.",
+      windows: "Jarvis s'ouvre en orbe, en bas à droite de l'écran. Son icône est près de l'horloge, parfois sous la flèche ^.",
+      macos: "Jarvis s'ouvre en orbe, en bas à droite de l'écran. Son icône est dans la barre des menus.",
+      linux: "Jarvis s'ouvre en orbe. Son icône est dans la zone de notification.",
     },
     /** The first launch's question. */
     question: "Lancer Jarvis au démarrage ?",

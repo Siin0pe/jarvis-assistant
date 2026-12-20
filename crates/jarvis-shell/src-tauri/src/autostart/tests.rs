@@ -67,7 +67,7 @@ fn state(enabled: bool, ask: bool) -> CommandOutcome {
 }
 
 #[test]
-fn only_the_hidden_argument_starts_with_no_window() {
+fn only_the_hidden_argument_starts_hidden() {
     let args = |args: &[&str]| started_hidden(args.iter().map(OsString::from));
     assert!(args(&["--hidden"]));
     assert!(args(&["--verbose", "--hidden"]));

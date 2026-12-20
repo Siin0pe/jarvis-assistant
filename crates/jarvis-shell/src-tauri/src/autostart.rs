@@ -1,7 +1,7 @@
 //! Whether Jarvis starts with the computer (ADR-0050):
 //! `autostart.get` and `autostart.set`, over the system's start entry
 //! ([`LoginItem`]). The entry starts Jarvis with [`HIDDEN_ARG`], so it opens
-//! no window.
+//! reduced to the orb.
 //!
 //! Whether Jarvis starts with the computer is read from the system at each
 //! answer: the user may remove the entry or turn it off elsewhere (Task
@@ -32,8 +32,8 @@ mod system;
 pub(crate) use ports::{HIDDEN_ARG, LoginItem};
 pub(crate) use system::SystemLoginItem;
 
-/// Whether `args`, the program's name left out, ask for a start with no
-/// window.
+/// Whether `args`, the program's name left out, ask for a start that
+/// leaves the main window hidden.
 pub(crate) fn started_hidden(args: impl IntoIterator<Item = OsString>) -> bool {
     args.into_iter().any(|arg| arg == HIDDEN_ARG)
 }
