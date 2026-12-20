@@ -250,6 +250,7 @@ impl Jarvis {
                 os: std::env::consts::OS.to_owned(),
             },
         ));
+        orchestrator.require_wake_per_request();
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
         let (plugins, windows) = plugin_host(HostPorts {

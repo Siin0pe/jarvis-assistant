@@ -29,6 +29,11 @@ use crate::DirectCommand;
 use crate::listen::{Cue, Exchange, FollowUp, Said};
 
 impl Orchestrator {
+    /// Select one request per wake before starting the desktop voice loop.
+    pub fn require_wake_per_request(&self) {
+        self.listen.require_wake();
+    }
+
     /// Starts listening to the voice's events, and to the end of a
     /// conversation without an exchange, which closes its session as
     /// `listen.stop` does. `None` when the events were taken already: one
@@ -87,6 +92,8 @@ impl Orchestrator {
                 self.listen.settle().await;
             }
             VoiceEvent::BargeIn => {
+                // Silence playback before waiting for listening transitions or turn cleanup.
+                self.voice.stop().await;
                 self.listen.on_barge_in().await;
                 self.interrupt_current().await;
             }

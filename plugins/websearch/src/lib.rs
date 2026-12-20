@@ -40,6 +40,7 @@ mod page;
 mod report;
 mod search;
 mod tools;
+mod weather;
 mod wikipedia;
 
 pub use client::WebSearch;

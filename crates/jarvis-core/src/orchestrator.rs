@@ -328,7 +328,7 @@ impl Orchestrator {
         &self,
         input: UserInput,
         speech_end_ms: Option<jarvis_protocol::Timestamp>,
-        instruction: Option<&'static str>,
+        instruction: Option<direct::Guidance>,
         action: Option<RequestedAction>,
     ) -> TurnId {
         // Held while one turn replaces another: the wait inside is the end
@@ -345,9 +345,14 @@ impl Orchestrator {
             .history
             .iter()
             .any(|turn| !turn.output.trim().is_empty());
-        context
-            .extra_context
-            .extend(instruction.filter(|_| answered).map(str::to_owned));
+        if let Some(guide) = instruction {
+            if guide == direct::Guidance::Spelling {
+                context.thinking = false;
+            }
+            context
+                .extra_context
+                .extend(guide.prompt(answered).map(str::to_owned));
+        }
         context.action = action;
         let turn_id = context.turn.id.clone();
         let started_at_ms = context.turn.started_at_ms;

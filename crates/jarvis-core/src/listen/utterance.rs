@@ -9,6 +9,11 @@ use super::journal::{self, Marks};
 use super::schedule::Timers;
 
 impl ListenController {
+    /// Require a fresh wake for every request, including after speech ends.
+    pub(crate) fn require_wake(&self) {
+        self.timers.lock().single_request = true;
+    }
+
     /// A wake opened a window: the utterance under way, if any, is heard in
     /// it. A shortcut pressed while the user speaks counts the sentence
     /// already started, whenever its transcript comes; an utterance

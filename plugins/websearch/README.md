@@ -15,6 +15,8 @@ Both tools take only their one argument: an unknown field, an empty query or add
 
 ### `websearch.search`
 
+For current conditions, `weather: Paris` sends only the place to [wttr.in](https://github.com/chubin/wttr.in) over HTTPS. This uses the same network permission and untrusted output handling as other searches. The result gives conditions and temperature in Celsius. Ask for a city when only a country is given. A failed lookup returns an unavailable message.
+
 The query is posted to `DuckDuckGo`'s HTML page, `https://html.duckduckgo.com/html/`, as the form `ddgs` sends (`q`, and an empty `b`), with the headers of a browser posting that page's own form: a browser `User-Agent`, `Accept-Language` (French first), and the page as `Origin` and `Referer`. That page needs no key and answers a client it does not take for a browser with its anomaly challenge.
 Two requests to `DuckDuckGo` leave at least 2 s apart, whichever searches they belong to: the endpoint answers a few searches in a burst, then takes the connection for automated traffic and refuses it for minutes (see [When the engine blocks a search](#when-the-engine-blocks-a-search)).
 The plugin reads each `div.result` block of the answer, skips the advertisements (`result--ad`), decodes the address behind `DuckDuckGo`'s `/l/?uddg=` redirect, keeps each address once and stops at 10 results, the first page the endpoint returns.
