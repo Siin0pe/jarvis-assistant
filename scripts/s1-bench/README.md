@@ -28,6 +28,12 @@ llama-server.
   Linear's tools. A connection request passes when the model calls its tool,
   at once or after loading it; it prints the score, the first token, the time
   to the right call and the prompt's tokens as the server counts them.
+- `after-tools-bench.mjs <base-url> [runs] [prompt-file]`: the turn's last
+  answer once its tools succeeded (JAR-429). It fails when the answer offers
+  to do again what was just done, says it cannot, or calls the same tool
+  again; a follow-up on a template just made must change it, not add one.
+  `NOTE=<text>` appends a line to each result of a tool that changes
+  something, to compare wordings.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the
