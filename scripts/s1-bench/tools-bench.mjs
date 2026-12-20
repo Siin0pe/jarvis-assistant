@@ -28,11 +28,21 @@ It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 const empty = { type: "object", properties: {}, additionalProperties: false };
 const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "wakeWord", "wakeThreshold", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
 // The core's tools, in the order `tool_specs` offers them after the plugins'.
+// The core's description of settings.set (settings_tool.rs, `specs`), kept in
+// step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
+const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
+  ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
+  : "Change one of Jarvis's own settings, as the user asked. Never the permissions or the plugins: only the user changes those. Call it when the user asks you to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: an installed voice of settings.get), the theme, the thinking mode, the wake word, the language.";
+// The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
+// replaces it to compare wordings.
+const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET
+  ? readFileSync(process.env.SETTINGS_GET, "utf8").trim()
+  : "Read Jarvis's own settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when the user asks what you can change, such as your voice.";
 const CORE = [
   { name: "ui.show", description: "Open a view of the HUD: the orb, full screen, the settings or the history.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "fullscreen", "settings", "history"] }, page: { type: "string", description: "Settings page: functions, model, listening, permissions, updates or privacy." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
-  { name: "settings.get", description: "Read Jarvis's own settings and the values each one allows. Call it before settings.set.", parameters: empty },
-  { name: "settings.set", description: "Change one of Jarvis's own settings, as the user asked. Never the permissions or the plugins: only the user changes those.", parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
+  { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
+  { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
   { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
 ];
@@ -157,6 +167,9 @@ const SCENARIOS = [
   S("settings.set", ["settings.set", "settings.get"], "Passe en thème clair."),
   S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
   S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),
+  S("settings.set", ["settings.set", "settings.get"], "Change ta voix, prends celle d'Estelle."),
+  S("settings.set", ["settings.set", "settings.get"], "Je voudrais que tu parles avec une autre voix."),
+  S("settings.set", ["settings.set", "settings.get"], "Est-ce que tu peux changer ta voix ?"),
   S("memory.remember", "memory.remember", "Appelle-moi Alex à partir de maintenant."),
   S("memory.remember", "memory.remember", "Je préfère des réponses très courtes, retiens-le."),
   S("memory.remember", "memory.remember", "Retiens que je suis végétarien."),
