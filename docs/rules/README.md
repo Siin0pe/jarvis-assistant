@@ -5,6 +5,7 @@ The rules every contributor and agent follows are split by where they apply, so 
 | File | Holds |
 |---|---|
 | [AGENTS.md](../../AGENTS.md) | the root: checks that are never bypassed, commands, checklist, git workflow, and the index of the files below. Under 200 lines. |
+| [agent-work.md](agent-work.md) | how an agent works: the ticket and the open pull requests first, a change explained first, every proposal with its costs, its own diff reviewed before it is shown, no personal data outside |
 | [code.md](code.md) | code rules, module layout and design rules |
 | [concurrency.md](concurrency.md) | locks, queues, tasks, spans, cancellation |
 | [tests.md](tests.md) | how a test proves something |
