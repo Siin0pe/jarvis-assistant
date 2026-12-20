@@ -101,6 +101,44 @@ pub(crate) fn spelled(text: &str, known: impl FnOnce() -> KnownFolders) -> PathB
     path
 }
 
+/// The path `text` means when its first part names a USB key (« clé USB »,
+/// « ma clé », `usb`), on the one removable drive `drives` gives; `None`
+/// when it names none. No key, or several, is the reason the path cannot be
+/// read, for the model to tell the user or to name the drive.
+pub(crate) fn usb_key(
+    text: &str,
+    drives: impl FnOnce() -> Vec<PathBuf>,
+) -> Option<Result<PathBuf, String>> {
+    let text = text.trim().trim_matches(is_quote).trim();
+    let (head, rest) = text.split_once(['/', '\\']).unwrap_or((text, ""));
+    let lowered = fold(head);
+    let bare = ["ma ", "mon ", "la ", "le ", "my ", "the "]
+        .iter()
+        .find_map(|article| lowered.strip_prefix(*article))
+        .unwrap_or(lowered.as_str());
+    if !matches!(
+        bare,
+        "cle usb" | "cle" | "usb" | "cles usb" | "usb key" | "usb drive" | "usb stick"
+    ) {
+        return None;
+    }
+    let drives = drives();
+    let [drive] = drives.as_slice() else {
+        return Some(Err(if drives.is_empty() {
+            "no USB key is plugged in".to_owned()
+        } else {
+            let listed: Vec<String> = drives.iter().map(|d| d.display().to_string()).collect();
+            format!(
+                "several USB keys are plugged in ({}): ask the user which one, then use its path",
+                listed.join(", ")
+            )
+        }));
+    };
+    let mut path = drive.clone();
+    path.extend(rest.split(['/', '\\']).filter(|part| !part.is_empty()));
+    Some(Ok(path))
+}
+
 /// `path` with each name that does not exist replaced by the one name of
 /// its folder that differs only by case, where there is exactly one: a
 /// case-sensitive system finds `~/documents/Notes.txt` as `~/Documents/notes.txt`.
@@ -241,6 +279,30 @@ mod tests {
         assert_eq!(
             matched_case(dir.join("missing").join("x")),
             dir.join("missing").join("x")
+        );
+    }
+
+    #[test]
+    fn a_usb_key_is_the_one_removable_drive_or_a_reason() {
+        let key = PathBuf::from("E:").join("");
+        let one = || vec![key.clone()];
+        assert_eq!(usb_key("ma clé USB", one), Some(Ok(key.clone())));
+        assert_eq!(
+            usb_key("clé usb/cours/fiche.docx", one),
+            Some(Ok(key.join("cours").join("fiche.docx")))
+        );
+        assert_eq!(usb_key("« USB »", one), Some(Ok(key.clone())));
+        let none = usb_key("clé USB", Vec::new);
+        assert_eq!(none, Some(Err("no USB key is plugged in".to_owned())));
+        let several = usb_key("clé USB", || vec![key.clone(), PathBuf::from("F:")]);
+        assert!(
+            matches!(&several, Some(Err(reason)) if reason.contains("several") && reason.contains("F:")),
+            "{several:?}"
+        );
+        // Any other name reads no drive.
+        assert_eq!(
+            usb_key("documents/clé usb.txt", || panic!("no drive is read")),
+            None
         );
     }
 }
