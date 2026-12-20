@@ -3,7 +3,7 @@
 //! wrote around it (ADR-0026). A leaf: it knows `toml` and
 //! `toml_edit`, nothing of Jarvis.
 
-use toml_edit::{Array, InlineTable, Item, TableLike, Value};
+use toml_edit::{Array, InlineTable, Item, Table, TableLike, Value};
 
 /// Writes each of `keys` into `table` as `next` holds it: inserted or
 /// replaced when `next` has it, removed when it does not (an `Option` set
@@ -90,6 +90,21 @@ fn edit_value(value: &toml::Value) -> Value {
                 .collect::<InlineTable>(),
         ),
     }
+}
+
+/// The table `key` of `parent`, created when missing: inline in an inline
+/// table, else a standard one, implicit so that it gets a header only once
+/// it holds a value. `None` when `parent` is no table, which `Config::load`,
+/// run first, refuses.
+pub(crate) fn table_in<'a>(parent: &'a mut Item, key: &str) -> Option<&'a mut Item> {
+    let new = if parent.is_inline_table() {
+        Item::Value(InlineTable::new().into())
+    } else {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    };
+    Some(parent.as_table_like_mut()?.entry(key).or_insert(new))
 }
 
 #[cfg(test)]

@@ -12,7 +12,8 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
-use super::{Inner, Run, policy};
+use super::policy;
+use super::state::{Inner, Run};
 
 /// How long reaching a connection's server and listing its tools may take:
 /// 30 s, a plugin server's start (spec §6.4). The sign-in in the browser is

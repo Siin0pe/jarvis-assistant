@@ -5,7 +5,7 @@ use rmcp::model::Tool;
 
 use crate::quiz;
 
-use super::{QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START};
+use super::names::{QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START};
 
 /// The schema of `study.quiz_start`.
 pub(super) fn quiz_start() -> Tool {

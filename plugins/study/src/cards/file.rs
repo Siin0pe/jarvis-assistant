@@ -9,7 +9,8 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
-use super::{Card, Cards};
+use super::Cards;
+use super::card::Card;
 use crate::error::StudyError;
 
 /// Name of the file in the plugin's folder.

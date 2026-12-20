@@ -6,8 +6,9 @@ use jarvis_protocol::{
 };
 use rusqlite::params;
 
+use super::Database;
+use super::sql::Db;
 use super::sql::{from_sql, to_sql};
-use super::{Database, Db};
 use crate::error::Result;
 
 /// The columns of an item, in the order [`read_item`] reads them.

@@ -6,7 +6,7 @@ use jarvis_protocol::{Lang, RequestedAction, ToolCall, ToolCallId, ToolResult, T
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::error_result;
+use super::calls::error_result;
 use super::run::{Parts, TOOL_TIMEOUT};
 
 /// Runs `action` when it is a running tool of its plugin that the gate
