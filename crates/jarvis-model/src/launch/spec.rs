@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{ModelProfile, ScreenReading};
+use jarvis_protocol::{ModelProfile, ProfileOrigin, ScreenReading};
 
 use super::base_url::{HOST, local_port};
 use super::error::ProfileError;
@@ -86,29 +86,45 @@ impl LaunchSpec {
         let port = local_port(&profile.base_url)?;
         // A GGUF file the user brought is read where it is, by its absolute
         // path; a profile of the catalogue reads its files in
-        // `<models>/<id>/` (ADR-0047), or `<models>/` for a hand-placed one.
-        let (model, mmproj) = if let Some(path) = profile.model_path.as_deref() {
-            let file = Path::new(path);
-            if !file.is_absolute() {
-                return Err(ProfileError::BadModelPath(path.to_owned()));
+        // `<models>/<id>/` (ADR-0047), and a manual profile in `<models>/`.
+        let (model, mmproj) = match &profile.origin {
+            ProfileOrigin::Brought { model_path } => {
+                let file = Path::new(model_path);
+                if !file.is_absolute() {
+                    return Err(ProfileError::BadModelPath(model_path.clone()));
+                }
+                if !file.is_file() {
+                    return Err(ProfileError::MissingFile(file.to_owned()));
+                }
+                (file.to_owned(), None)
             }
-            if !file.is_file() {
-                return Err(ProfileError::MissingFile(file.to_owned()));
+            ProfileOrigin::Catalogue {
+                model_id,
+                mmproj_id,
+            } => {
+                let language_folder = folder(models_dir, Some(model_id.as_str()))?;
+                let vision_folder = match mmproj_id.as_deref() {
+                    Some(id) => folder(models_dir, Some(id))?,
+                    None => language_folder.clone(),
+                };
+                let model = model_file(&language_folder, &profile.model)?;
+                let mmproj = profile
+                    .mmproj
+                    .as_deref()
+                    .map(|name| model_file(&vision_folder, name))
+                    .transpose()?;
+                (model, mmproj)
             }
-            (file.to_owned(), None)
-        } else {
-            let language_folder = folder(models_dir, profile.model_id.as_deref())?;
-            let vision_folder = match profile.mmproj_id.as_deref() {
-                Some(id) => folder(models_dir, Some(id))?,
-                None => language_folder.clone(),
-            };
-            let model = model_file(&language_folder, &profile.model)?;
-            let mmproj = profile
-                .mmproj
-                .as_deref()
-                .map(|name| model_file(&vision_folder, name))
-                .transpose()?;
-            (model, mmproj)
+            ProfileOrigin::Manual => {
+                let language_folder = folder(models_dir, None)?;
+                let model = model_file(&language_folder, &profile.model)?;
+                let mmproj = profile
+                    .mmproj
+                    .as_deref()
+                    .map(|name| model_file(&language_folder, name))
+                    .transpose()?;
+                (model, mmproj)
+            }
         };
 
         let mut args: Vec<OsString> = vec![

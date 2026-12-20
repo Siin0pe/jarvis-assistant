@@ -17,7 +17,7 @@ use jarvis_core::{EventBus, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
     CUSTOM_PROFILE, CommandError, Lang, ModelFileError, ModelFileHead, ModelFiles, ModelProfile,
-    ModelProfileId, ProfileKind,
+    ModelProfileId, ProfileOrigin,
 };
 
 /// Reads a model file from the disk, as the models' adapter does: the core
@@ -66,13 +66,13 @@ fn without_reader() -> Setup {
     let store = Arc::new(MockProfileStore::new(
         vec![ModelProfile {
             name: ModelProfileId::new("8gb"),
-            kind: ProfileKind::Light,
+            origin: ProfileOrigin::Catalogue {
+                model_id: "fake-8gb".into(),
+                mmproj_id: None,
+            },
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
             model: "8gb.gguf".into(),
             mmproj: None,
-            model_id: Some("fake-8gb".into()),
-            mmproj_id: None,
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         }],
@@ -120,10 +120,11 @@ async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
     assert_eq!(profile.name.as_str(), CUSTOM_PROFILE);
     assert_eq!(profile.model, "mon-modele.gguf");
     assert_eq!(
-        profile.model_path.as_deref(),
-        Some(canonical(&path).as_str())
+        profile.origin,
+        ProfileOrigin::Brought {
+            model_path: canonical(&path),
+        }
     );
-    assert!(profile.model_id.is_none());
     // The file is where the user left it, not copied.
     assert!(path.is_file());
     // It sits beside the catalogue, in the manager and in the file.
@@ -258,7 +259,7 @@ async fn the_recorded_path_is_canonical_through_dots_and_links() {
     let profile = s.manager.add(&text(&dotted)).await.unwrap();
 
     assert_eq!(
-        profile.model_path.as_deref(),
+        profile.origin.brought_path(),
         Some(canonical(&real).as_str())
     );
     assert_eq!(profile.model, "real.gguf");
@@ -274,7 +275,7 @@ async fn the_recorded_path_is_canonical_through_dots_and_links() {
         let profile = s.manager.add(&text(&link)).await.unwrap();
         // The link's target is what the server will read, never the link.
         assert_eq!(
-            profile.model_path.as_deref(),
+            profile.origin.brought_path(),
             Some(canonical(&real).as_str())
         );
         assert_eq!(profile.model, "real.gguf");

@@ -1,5 +1,5 @@
 use super::budget::estimated_tokens;
-use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileKind, SessionId, TurnId, TurnStatus};
+use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileOrigin, SessionId, TurnId, TurnStatus};
 
 use super::*;
 
@@ -30,13 +30,10 @@ fn context() -> TurnContext {
         turn,
         profile: ModelProfile {
             name: ModelProfileId::new("standard"),
-            kind: ProfileKind::Standard,
+            origin: ProfileOrigin::Manual,
             base_url: jarvis_protocol::LOCAL_MODEL_SERVER.to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
-            model_id: None,
-            mmproj_id: None,
-            model_path: None,
             ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
             local: true,
         },

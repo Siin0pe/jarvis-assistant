@@ -63,8 +63,7 @@ impl Journey {
         // the installer starts its server when the model is ready.
         let (program, models_dir) = (program.to_path_buf(), models_dir.to_path_buf());
         profiles.awaiting_install(Arc::new(move |profile| {
-            let named = profile.model_id.is_some() || profile.mmproj_id.is_some();
-            named
+            profile.origin.is_catalogue()
                 && matches!(
                     LaunchSpec::new(
                         profile,
@@ -122,9 +121,7 @@ pub(super) fn check_active_profile(
         String::new(),
     ) {
         Ok(_) => Ok(()),
-        Err(ProfileError::MissingFile(file))
-            if active.model_id.is_some() || active.mmproj_id.is_some() =>
-        {
+        Err(ProfileError::MissingFile(file)) if active.origin.is_catalogue() => {
             tracing::info!(file = %file.display(), "the model is not installed yet");
             Ok(())
         }

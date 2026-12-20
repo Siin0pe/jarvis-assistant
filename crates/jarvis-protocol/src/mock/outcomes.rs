@@ -8,7 +8,7 @@ use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::history::PageSize;
 use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
 use crate::mock::models::models_installed;
-use crate::model::{ModelHealth, ModelProfile, ProfileKind};
+use crate::model::{ModelHealth, ModelProfile, ProfileOrigin};
 use crate::onboarding::OnboardingStep;
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings};
@@ -82,22 +82,19 @@ fn demo_shortcuts() -> Vec<ShortcutStatus> {
 /// active, and a light one beside it (the settings' two cards).
 #[must_use]
 pub fn profile_list() -> CommandOutcome {
-    let profile = |name: &str, kind, model: &str| ModelProfile {
+    let profile = |name: &str, model: &str| ModelProfile {
         name: ModelProfileId::new(name),
-        kind,
+        origin: ProfileOrigin::Manual,
         base_url: crate::LOCAL_MODEL_SERVER.to_owned(),
         model: model.to_owned(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: crate::CATALOGUE_CONTEXT,
         local: true,
     };
     CommandOutcome::Profiles {
         profiles: vec![
-            profile("standard", ProfileKind::Standard, "Qwen3.8-27B-Q4_K_M.gguf"),
-            profile("light", ProfileKind::Light, "Qwen3.8-8B-Q4_K_M.gguf"),
+            profile("standard", "Qwen3.8-27B-Q4_K_M.gguf"),
+            profile("light", "Qwen3.8-8B-Q4_K_M.gguf"),
         ],
         active: ModelProfileId::new("standard"),
     }

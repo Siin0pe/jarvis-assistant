@@ -5,18 +5,15 @@ use std::fs;
 use std::io;
 
 use super::*;
-use jarvis_protocol::{Appearance, Lang, ProfileKind, Shortcuts};
+use jarvis_protocol::{Appearance, Lang, ProfileOrigin, Shortcuts};
 
 fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("local"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
@@ -275,4 +272,124 @@ fn unknown_key_is_refused() {
         Config::load(&path),
         Err(StorageError::TomlRead { .. })
     ));
+}
+
+#[test]
+fn legacy_beta_configs_with_kind_derive_their_origin() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    // Beta 2 / beta 3 shape: `kind` alongside flat `modelId`, `mmprojId`,
+    // `modelPath`, or none of them for a hand-written profile.
+    let legacy = r#"
+activeProfile = "8gb"
+
+[settings]
+language = "fr"
+
+[[profiles]]
+name = "8gb"
+kind = "light"
+baseUrl = "http://127.0.0.1:8080"
+model = "Qwen3.5-9B-Q4_K_M.gguf"
+mmproj = "mmproj-F16.gguf"
+modelId = "qwen3.5-9b-q4-k-m"
+mmprojId = "qwen3.5-9b-mmproj"
+ctxSize = 32768
+local = true
+
+[[profiles]]
+name = "custom"
+kind = "standard"
+baseUrl = "http://127.0.0.1:8080"
+model = "local-model.gguf"
+modelPath = "/models/local-model.gguf"
+ctxSize = 32768
+local = true
+
+[[profiles]]
+name = "work"
+kind = "light"
+baseUrl = "http://127.0.0.1:8080"
+model = "hand-placed.gguf"
+ctxSize = 16384
+local = true
+"#;
+    fs::write(&path, legacy).unwrap();
+    let config = Config::load(&path).unwrap();
+    assert_eq!(config.active_profile, Some(ModelProfileId::new("8gb")));
+    assert_eq!(config.profiles.len(), 3);
+    assert_eq!(
+        config.profiles[0].origin,
+        ProfileOrigin::Catalogue {
+            model_id: "qwen3.5-9b-q4-k-m".into(),
+            mmproj_id: Some("qwen3.5-9b-mmproj".into()),
+        }
+    );
+    assert_eq!(
+        config.profiles[1].origin,
+        ProfileOrigin::Brought {
+            model_path: "/models/local-model.gguf".into(),
+        }
+    );
+    assert_eq!(config.profiles[2].origin, ProfileOrigin::Manual);
+}
+
+#[test]
+fn contradictory_or_unknown_profile_keys_are_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let bad_cases = [
+        // Both modelId and modelPath.
+        r#"
+[[profiles]]
+name = "bad"
+kind = "light"
+baseUrl = "http://127.0.0.1:8080"
+model = "a.gguf"
+modelId = "qwen"
+modelPath = "/models/a.gguf"
+ctxSize = 32768
+local = true
+"#,
+        // mmprojId without modelId.
+        r#"
+[[profiles]]
+name = "bad"
+baseUrl = "http://127.0.0.1:8080"
+model = "a.gguf"
+mmprojId = "qwen-mmproj"
+ctxSize = 32768
+local = true
+"#,
+        // New origin alongside legacy kind.
+        r#"
+[[profiles]]
+name = "bad"
+kind = "light"
+baseUrl = "http://127.0.0.1:8080"
+model = "a.gguf"
+ctxSize = 32768
+local = true
+[profiles.origin]
+kind = "manual"
+"#,
+        // Unknown key in a legacy profile.
+        r#"
+[[profiles]]
+name = "bad"
+kind = "light"
+baseUrl = "http://127.0.0.1:8080"
+model = "a.gguf"
+ctxSize = 32768
+local = true
+extra = 1
+"#,
+    ];
+    for text in bad_cases {
+        fs::write(&path, text).unwrap();
+        assert!(
+            matches!(Config::load(&path), Err(StorageError::TomlRead { .. })),
+            "expected refusal for:\n{text}"
+        );
+    }
 }

@@ -18,7 +18,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use jarvis_model::{LlamaServerConfig, LlamaServerManager, Timings};
-use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ProfileKind};
+use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ProfileOrigin};
 use parking_lot::Mutex;
 use tokio::sync::watch;
 
@@ -60,13 +60,10 @@ pub(crate) fn setup(timings: Timings) -> Setup {
 pub(crate) fn profile(port: u16) -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("local"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: format!("http://127.0.0.1:{port}"),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }

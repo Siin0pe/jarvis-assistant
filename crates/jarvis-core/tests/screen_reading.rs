@@ -13,19 +13,16 @@ use std::time::Duration;
 use jarvis_core::{EventBus, ProfileManager};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CoreSettings, Event, Lang, ModelProfile, ModelProfileId, ProfileKind, ScreenReading,
+    CoreSettings, Event, Lang, ModelProfile, ModelProfileId, ProfileOrigin, ScreenReading,
 };
 
 fn profile() -> ModelProfile {
     ModelProfile {
         name: ModelProfileId::new("standard"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "standard.gguf".into(),
         mmproj: Some("mmproj.gguf".into()),
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }

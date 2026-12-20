@@ -8,7 +8,7 @@ use jarvis_protocol::{
     EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
     ModelInstall, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
     PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
-    PopupId, PopupSurface, PrivacyNote, ProfileKind, ScreenLookPopup, ToolCall, ToolCallId,
+    PopupId, PopupSurface, PrivacyNote, ProfileOrigin, ScreenLookPopup, ToolCall, ToolCallId,
     ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
     check_version,
 };
@@ -425,21 +425,23 @@ fn pipe_frames_are_tagged_by_kind() {
 fn model_profile_is_camel_case() {
     let profile = ModelProfile {
         name: ModelProfileId::new("standard"),
-        kind: ProfileKind::Standard,
+        origin: ProfileOrigin::Manual,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: None,
-        model_id: None,
-        mmproj_id: None,
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     };
     assert_eq!(
         serde_json::to_value(&profile).unwrap(),
         json!({
-            "name": "standard", "kind": "standard", "baseUrl": "http://127.0.0.1:8080",
-            "model": "model.gguf", "mmproj": null, "ctxSize": 32768, "local": true
+            "name": "standard",
+            "origin": { "kind": "manual" },
+            "baseUrl": "http://127.0.0.1:8080",
+            "model": "model.gguf",
+            "mmproj": null,
+            "ctxSize": 32768,
+            "local": true
         })
     );
 }

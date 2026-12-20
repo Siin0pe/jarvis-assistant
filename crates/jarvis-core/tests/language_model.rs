@@ -19,7 +19,7 @@ use jarvis_core::{EventBus, ModelInstaller, ModelReady, ProfileManager, Selected
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
     InstallOutcome, InstallPhase, InstallProgress, Lang, ModelPart, ModelProfile, ModelProfileId,
-    ModelStore, ModelStoreError, NeededModel, ProfileKind,
+    ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -55,15 +55,19 @@ fn needed(id: &str, part: ModelPart, installed: bool) -> NeededModel {
 /// A profile whose model and projector are the installer's `model_id` and
 /// `mmproj_id`.
 fn profile(name: &str, model_id: Option<&str>, mmproj_id: Option<&str>) -> ModelProfile {
+    let origin = match model_id {
+        Some(model_id) => ProfileOrigin::Catalogue {
+            model_id: model_id.to_owned(),
+            mmproj_id: mmproj_id.map(str::to_owned),
+        },
+        None => ProfileOrigin::Manual,
+    };
     ModelProfile {
         name: ModelProfileId::new(name),
-        kind: ProfileKind::Standard,
+        origin,
         base_url: jarvis_protocol::LOCAL_MODEL_SERVER.into(),
         model: "model.gguf".into(),
         mmproj: mmproj_id.map(|_| "mmproj.gguf".to_owned()),
-        model_id: model_id.map(str::to_owned),
-        mmproj_id: mmproj_id.map(str::to_owned),
-        model_path: None,
         ctx_size: jarvis_protocol::CATALOGUE_CONTEXT,
         local: true,
     }
