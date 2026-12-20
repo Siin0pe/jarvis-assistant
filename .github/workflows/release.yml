@@ -1,16 +1,18 @@
 name: Release
 
-# A tag on a commit of `main` builds the installers and signs the update
-# artifacts, on one of two channels (ADR-0066). `vX.Y.Z` is the live
-# channel: it prepares a draft Release that stays a draft until a maintainer
-# reads its notes, and `releases/latest/download/latest.json`, which the
-# updater reads, only sees published Releases that are not pre-release.
-# `vX.Y.Z-beta.N` is the beta channel: its Release publishes at once as a
-# prerelease, and `latest-beta.json` is copied to a fixed `beta` Release. A
-# beta build reads that file first, then the live one. Nothing else starts
-# this workflow, and the CI of a pull request never sees the signing key: the
-# key lives only in the `release` environment, whose required reviewer
-# approves each run (docs/setup.md, « Cutting a release »).
+# A tag on a commit of `main` builds the Windows and Linux installers in
+# parallel, verifies them (shipped plugins and embedded voice samples), and
+# then enters the `release` environment once to sign both and publish them
+# together on one of two channels (ADR-0066). `vX.Y.Z` is the live channel: it
+# prepares a draft Release that stays a draft until a maintainer reads its
+# notes, and `releases/latest/download/latest.json`, which the updater reads,
+# only sees published Releases that are not pre-release. `vX.Y.Z-beta.N` is the
+# beta channel: its Release publishes at once as a prerelease, and
+# `latest-beta.json` is uploaded to the fixed `beta` Release. A beta build
+# reads that file first, then the live one. Nothing else starts this workflow,
+# and only the single `publish` job sees the signing key, after one approval by
+# the `release` environment's required reviewer (docs/setup.md, « Cutting a
+# release »).
 on:
   push:
     tags: ["v*"]
@@ -32,6 +34,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      version: ${{ steps.channel.outputs.version }}
       channel: ${{ steps.channel.outputs.channel }}
       prerelease: ${{ steps.channel.outputs.prerelease }}
       notes: ${{ steps.notes.outputs.notes }}
@@ -90,43 +93,29 @@ jobs:
       contents: read
     uses: ./.github/workflows/voice-samples.yml
 
-  release:
-    name: Release (${{ matrix.name }})
+  # Build and verify both installers in parallel without touching the signing
+  # key or GitHub Releases. Signing and publishing happen once in `publish`
+  # after both pass every check.
+  build:
+    name: Build (${{ matrix.name }})
     needs: [check, voice-samples]
-    # The environment makes a maintainer approve the run and holds the secrets.
-    environment: release
     runs-on: ${{ matrix.os }}
     permissions:
-      contents: write
+      contents: read
     strategy:
       fail-fast: false
-      # One system at a time: the second finds the Release the first created
-      # (a draft on the live channel, published as a prerelease on the beta
-      # one) and adds its files and its part of `latest.json`, instead of both
-      # creating one.
-      max-parallel: 1
       matrix:
         include:
           - name: Windows
             os: windows-latest
             bundle: nsis
+            artifact: installer-windows
           - name: Linux
             # The oldest runner, so that the AppImage runs on older systems.
             os: ubuntu-22.04
             bundle: appimage
+            artifact: installer-linux
     steps:
-      - name: Check the signing key
-        env:
-          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          for name in KEY PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (docs/setup.md, « Cutting a release »); ${name} is empty."
-              exit 1
-            fi
-          done
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -167,10 +156,10 @@ jobs:
           name: voice-samples
           path: crates/jarvis-shell/public/voice-samples
 
-      # The updater is turned on at build time only, so a build from a branch
-      # never asks for the key: `tauri.conf.json` has neither `pubkey` nor
-      # `createUpdaterArtifacts`. A file, not inline JSON, because
-      # the key's lines and quotes would have to survive two shells.
+      # The updater public key is turned on at build time only, so a build
+      # from a branch never embeds it: `tauri.conf.json` has neither `pubkey`
+      # nor `createUpdaterArtifacts`. Signing happens later in `publish`,
+      # where the private key lives.
       - name: Write the updater configuration
         env:
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
@@ -180,7 +169,7 @@ jobs:
             const { writeFileSync } = require("node:fs");
             const path = `${process.env.RUNNER_TEMP}/updater.conf.json`.replaceAll("\\", "/");
             writeFileSync(path, JSON.stringify({
-              bundle: { targets: [process.env.BUNDLE], createUpdaterArtifacts: true },
+              bundle: { targets: [process.env.BUNDLE] },
               plugins: { updater: { pubkey: process.env.PUBKEY } },
             }));
             writeFileSync(process.env.GITHUB_ENV, `UPDATER_CONFIG=${path}\n`, { flag: "a" });
@@ -210,50 +199,32 @@ jobs:
       - name: Stage the shipped plugins
         run: node .github/scripts/plugins-bundle.mjs stage crates/jarvis-shell/src-tauri target/release "$(rustc --print host-tuple)" "$UPDATER_CONFIG"
 
-      - name: Build and publish the Release
-        id: tauri
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - name: Build the installer
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Compiled into the build (`jarvis-protocol`), and the default of the
           # `updateChannel` setting (ADR-0066).
           JARVIS_UPDATE_CHANNEL: ${{ needs.check.outputs.channel }}
-        with:
-          tauriScript: npm run tauri
-          args: --config ${{ env.UPDATER_CONFIG }}
-          tagName: ${{ github.ref_name }}
-          releaseName: Jarvis ${{ github.ref_name }}
-          releaseBody: ${{ needs.check.outputs.notes }}
-          # A live release stays a draft until a maintainer reads it; a beta
-          # release publishes at once as a prerelease, which `releases/latest`
-          # ignores, so the fixed `beta` Release can point at downloadable
-          # assets.
-          releaseDraft: ${{ needs.check.outputs.channel != 'beta' }}
-          prerelease: ${{ needs.check.outputs.prerelease }}
-          uploadUpdaterJson: true
-          updaterJsonPreferNsis: true
+        run: npm run tauri build -- --bundles "${{ matrix.bundle }}" --config "$UPDATER_CONFIG"
 
-      # What was built, not the configuration: the installer is listed, and a
-      # shipped plugin's program or manifest missing from it fails the run.
-      # The beta job waits for this one, so the update channel never points at
-      # an installer without its plugins.
+      # What was built, not the configuration: the installer is listed before
+      # it can reach `publish`, so a missing plugin stops the workflow before
+      # any Release exists (ADR-0077).
       - name: Check that the installer holds the shipped plugins
         env:
-          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
           BUNDLE: ${{ matrix.bundle }}
         run: |
-          installer="$(node -e '
-            const suffix = process.env.BUNDLE === "nsis" ? "-setup.exe" : ".AppImage";
-            const found = JSON.parse(process.env.ARTIFACTS).filter((path) => path.endsWith(suffix));
-            if (found.length !== 1) {
-              console.error(`expected one ${suffix} among ${process.env.ARTIFACTS}`);
-              process.exit(1);
-            }
-            console.log(found[0]);
-          ')"
-          node .github/scripts/plugins-bundle.mjs check "$BUNDLE" "$installer"
+          shopt -s nullglob
+          if [ "$BUNDLE" = "nsis" ]; then
+            installers=(target/release/bundle/nsis/*-setup.exe)
+          else
+            installers=(target/release/bundle/appimage/*.AppImage)
+          fi
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "::error::expected one ${BUNDLE} installer, found ${installers[*]}"
+            exit 1
+          fi
+          node .github/scripts/plugins-bundle.mjs check "$BUNDLE" "${installers[0]}"
+          echo "BUILT_INSTALLER=${installers[0]}" >> "$GITHUB_ENV"
 
       # The frontend the installer embeds holds every voice's sample: a
       # missing one (none staged included) fails the run.
@@ -263,28 +234,145 @@ jobs:
             cmp "$sample" "crates/jarvis-shell/dist/voice-samples/$(basename "$sample")"
           done
 
-  beta:
-    name: Point the beta channel at this prerelease
-    needs: [check, release]
-    if: needs.check.outputs.channel == 'beta'
+      - name: Upload the verified installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ env.BUILT_INSTALLER }}
+          retention-days: 1
+          if-no-files-found: error
+
+  # One environment approval signs both verified installers, creates the
+  # Release once, writes `latest.json` with both platforms atomically, and
+  # points the beta channel at it on beta tags.
+  publish:
+    name: Sign and publish the Release
+    needs: [check, build]
+    environment: release
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      # `tauri-action` always names the updater file `latest.json`; the beta
-      # endpoint reads `latest-beta.json` from a fixed `beta` Release, because
-      # `releases/latest` only sees Releases that are not pre-releases. This
-      # runs once both systems have added their part, so the file it copies
-      # lists every platform.
-      - name: Publish latest-beta.json on the beta release
+      - name: Check the signing key
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for name in KEY PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (docs/setup.md, « Cutting a release »); ${name} is empty."
+              exit 1
+            fi
+          done
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Download the verified Windows installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: installer-windows
+          path: ${{ runner.temp }}/installers/windows
+
+      - name: Download the verified Linux installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: installer-linux
+          path: ${{ runner.temp }}/installers/linux
+
+      - name: Sign both installers and build latest.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.check.outputs.version }}
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
+        run: |
+          shopt -s nullglob
+          win_files=("$RUNNER_TEMP/installers/windows/"*-setup.exe)
+          linux_files=("$RUNNER_TEMP/installers/linux/"*.AppImage)
+          if [ "${#win_files[@]}" -ne 1 ]; then
+            echo "::error::expected one Windows installer, found ${win_files[*]}"
+            exit 1
+          fi
+          if [ "${#linux_files[@]}" -ne 1 ]; then
+            echo "::error::expected one Linux installer, found ${linux_files[*]}"
+            exit 1
+          fi
+          win="${win_files[0]}"
+          linux="${linux_files[0]}"
+
+          # `--app-version` binds each signature to the version in its trusted
+          # comment, matching `tauri build`.
+          ./node_modules/.bin/tauri signer sign --app-version "$VERSION" "$win"
+          ./node_modules/.bin/tauri signer sign --app-version "$VERSION" "$linux"
+
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
+          printf '%s\n' "$RELEASE_NOTES" > "$out/notes.md"
+          node .github/scripts/release-updater-json.mjs \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$GITHUB_REF_NAME" \
+            --notes-file "$out/notes.md" \
+            --windows "$win" \
+            --linux "$linux" \
+            --out "$out/latest.json"
+
+          {
+            echo "WIN_INSTALLER=$win"
+            echo "LINUX_INSTALLER=$linux"
+            echo "NOTES_FILE=$out/notes.md"
+            echo "LATEST_JSON=$out/latest.json"
+          } >> "$GITHUB_ENV"
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          CHANNEL: ${{ needs.check.outputs.channel }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            flags=()
+            if [ "$CHANNEL" = "beta" ]; then
+              flags+=(--prerelease)
+            else
+              flags+=(--draft)
+            fi
+            gh release create "$GITHUB_REF_NAME" \
+              --target "$GITHUB_SHA" \
+              --title "Jarvis $GITHUB_REF_NAME" \
+              --notes-file "$NOTES_FILE" \
+              "${flags[@]}"
+          fi
+          gh release upload "$GITHUB_REF_NAME" \
+            "$WIN_INSTALLER" \
+            "${WIN_INSTALLER}.sig" \
+            "$LINUX_INSTALLER" \
+            "${LINUX_INSTALLER}.sig" \
+            "$LATEST_JSON" \
+            --clobber
+
+      # The beta endpoint reads `latest-beta.json` from a fixed `beta` Release,
+      # because `releases/latest` only sees Releases that are not pre-releases.
+      - name: Point the beta channel at this prerelease
+        if: needs.check.outputs.channel == 'beta'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          folder="$RUNNER_TEMP/beta"
-          mkdir -p "$folder"
-          gh release download "$GITHUB_REF_NAME" --pattern latest.json --dir "$folder"
-          mv "$folder/latest.json" "$folder/latest-beta.json"
+          beta_json="$RUNNER_TEMP/release/latest-beta.json"
+          cp "$LATEST_JSON" "$beta_json"
           if ! gh release view beta > /dev/null 2>&1; then
             gh release create beta \
               --target "$GITHUB_SHA" \
@@ -292,4 +380,4 @@ jobs:
               --title "Jarvis beta channel" \
               --notes "The update file of the beta channel. Jarvis reads it; it is not a version to install by hand."
           fi
-          gh release upload beta "$folder/latest-beta.json" --clobber
+          gh release upload beta "$beta_json" --clobber
