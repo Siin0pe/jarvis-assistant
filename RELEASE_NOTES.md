@@ -2,6 +2,22 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.9
+
+- Models: Muse Glimmer 1.5 (30B) joins the catalogue beside Qwen4-35B-A3B. Screen reading runs on the graphics card, and larger models automatically offload part of their weights to system memory when the graphics card alone is too small.
+- Model picker: each choice now shows the model's name and the memory it needs instead of generic size labels.
+- Voices: four voices per language in French and English (two women and two men) instead of one, with pre-recorded samples to listen to before downloading. Extra voices reuse the shared model files instead of downloading them again, and asking Jarvis to change its voice now switches between installed voices.
+- Files: asking for "ma clé USB" finds the removable drive plugged into your computer without naming its drive letter.
+- Reminders: when you give no time, or no day for a monthly or yearly one, Jarvis asks for it instead of making one up.
+- Reminders: after a change, Jarvis knows what the reminder was and what it is now, so it can tell you both. Deleting one asks first, and Jarvis only changes a reminder it has just looked up.
+- Jarvis no longer says it did something when it did nothing: it tries again before answering, and says so if it is still not done.
+- Turn on a function from the card Jarvis shows, and it goes on with your request without you repeating it.
+- Answers on screen name tools in plain words, as the voice already did.
+- When Jarvis starts with your computer, it opens as the small orb at the bottom right.
+- The function bar only shows the functions that have a window.
+- First launch: Jarvis recommends the speech recognition model that suits your processor.
+- Updating or uninstalling on Windows waits for Jarvis to finish closing before replacing its files.
+
 ## 0.1.0-beta.8
 
 - Listening: your answer right after Jarvis speaks is heard instead of being dropped as a voice from elsewhere, a sentence started as the window closes is no longer lost, and cutting Jarvis off while you keep talking no longer leaves it deaf.
