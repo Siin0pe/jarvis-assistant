@@ -7,6 +7,7 @@ use jarvis_core::PathResolver;
 
 use self::spelling::KnownFolders;
 
+mod drives;
 mod spelling;
 
 /// Resolves paths on the real file system with `soft-canonicalize`: links
@@ -21,7 +22,14 @@ pub(crate) struct SystemPaths;
 
 impl PathResolver for SystemPaths {
     fn canonicalize(&self, path: &str) -> io::Result<String> {
-        let path = spelling::matched_case(spelling::spelled(path, KnownFolders::of_this_user));
+        // A USB key is read from the drives plugged in now, the rest from
+        // the user's usual folders.
+        let spelled = match spelling::usb_key(path, drives::removable) {
+            Some(Ok(on_key)) => on_key,
+            Some(Err(reason)) => return Err(io::Error::new(io::ErrorKind::NotFound, reason)),
+            None => spelling::spelled(path, KnownFolders::of_this_user),
+        };
+        let path = spelling::matched_case(spelled);
         // A relative path would depend on Jarvis's working folder.
         if !path.is_absolute() {
             return Err(io::Error::new(

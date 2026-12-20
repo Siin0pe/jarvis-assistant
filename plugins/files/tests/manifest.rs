@@ -32,6 +32,8 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ("files.delete", false, vec!["/path"]),
             // Its own journal: no path, so read without a question.
             ("files.recent", true, vec![]),
+            // The drives' names and space, no file: read without a question.
+            ("files.drives", true, vec![]),
         ]
     );
     // Only the listing stays at one folder's level; the gate judges any other

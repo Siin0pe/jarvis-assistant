@@ -320,6 +320,18 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-shell",
+    crate: "sysinfo",
+    module: "jarvis_shell_lib::system_paths::drives",
+    reason: "the removable drives a path names as a USB key (« ma clé USB »), read when it names one",
+  },
+  {
+    pkg: "jarvis-files",
+    crate: "sysinfo",
+    module: "jarvis_files::drives",
+    reason: "the drives `files.drives` lists, as « Ce PC » shows them",
+  },
+  {
+    pkg: "jarvis-shell",
     crate: "nvml_wrapper",
     module: "jarvis_shell_lib::gpu::nvml",
     platforms: ["windows", "linux"],

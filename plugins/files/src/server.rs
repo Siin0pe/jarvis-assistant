@@ -142,6 +142,8 @@ enum FilesTool {
     Delete,
     #[serde(rename = "files.recent")]
     Recent,
+    #[serde(rename = "files.drives")]
+    Drives,
 }
 
 /// One tool, every argument of which is required.
@@ -231,6 +233,14 @@ fn tools() -> Vec<Tool> {
                      Example: \"qu'as-tu changé dans mes fichiers ?\" → {}.",
                     json!({}),
                 ),
+                FilesTool::Drives => (
+                    "List every drive of the computer, as « Ce PC » shows them: its path, its \
+                     name, whether it is removable (a USB key, a card) and its space. Call it \
+                     when the user names a USB key, an external disk, another disk or « ce PC », \
+                     then use the path of the drive it gives. \
+                     Example: \"qu'y a-t-il sur ma clé USB ?\" → {}.",
+                    json!({}),
+                ),
             };
             tool(each.name(), description, &properties)
         })
@@ -317,6 +327,10 @@ fn run(
         FilesTool::Recent => {
             parse_json_object::<NoArgs>(arguments)?;
             (Ok(String::new()), Vec::new())
+        }
+        FilesTool::Drives => {
+            parse_json_object::<NoArgs>(arguments)?;
+            (Ok(crate::drives::listed()), Vec::new())
         }
     })
 }

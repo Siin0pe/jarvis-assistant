@@ -22,6 +22,7 @@ rmcp = { workspace = true, features = ["server", "transport-io"] }
 jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+bytesize.workspace = true
 sysinfo = { workspace = true, features = ["disk", "system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

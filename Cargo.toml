@@ -163,6 +163,8 @@ libc = "0.2"
 # Windows, the CPU and memory of a bench (JAR-83). 0.38: the last version
 # that builds with Rust 1.94, the MSRV (0.39 needs 1.95).
 sysinfo = { version = "0.38", default-features = false }
+# A size as a person reads it (« 12.3 GiB »): the drives and disks the model reads.
+bytesize = "2.9"
 # The graphics card's memory and load on Windows and Linux (JAR-166):
 # NVIDIA's NVML, loaded from the driver at run time, so a machine without
 # an NVIDIA card only gets `None`.

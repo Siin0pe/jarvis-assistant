@@ -22,6 +22,9 @@ same-file = "1"
 serde.workspace = true
 serde_json.workspace = true
 similar = "3"
+bytesize.workspace = true
+# The drives `files.drives` lists, a USB key among them.
+sysinfo = { workspace = true, features = ["disk"] }
 # The closest names of a folder when a path does not exist.
 strsim = "0.11"
 tempfile.workspace = true

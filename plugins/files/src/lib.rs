@@ -10,6 +10,7 @@
 
 #![forbid(unsafe_code)]
 mod change;
+mod drives;
 mod error;
 mod journal;
 mod look;
