@@ -298,4 +298,21 @@ mod order_tests {
         let named: Vec<&str> = WebSearchTool::ALL.iter().map(WebSearchTool::name).collect();
         assert_eq!(served, named);
     }
+
+    /// A search whose snippets hold no answer is followed by a page read:
+    /// the model calls `websearch.read` only when the descriptions say so
+    /// (JAR-469, measured in `docs/research/core-and-model.md`).
+    #[test]
+    fn the_descriptions_send_the_model_to_read_the_page() {
+        let described: Vec<String> = tools()
+            .into_iter()
+            .map(|tool| tool.description.unwrap_or_default().into_owned())
+            .collect();
+        let [search, read] = described.as_slice() else {
+            panic!("two tools, search then read");
+        };
+        assert!(search.contains("call websearch.read on the most relevant result"));
+        assert!(search.contains("never send the user to a site you can read"));
+        assert!(read.contains("after websearch.search when the snippets do not answer"));
+    }
 }
