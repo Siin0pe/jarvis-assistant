@@ -3,7 +3,6 @@
 
 import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
-import type { InstallPhase } from "../protocol/InstallPhase";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelProfile } from "../protocol/ModelProfile";
@@ -95,14 +94,7 @@ export function profileFiles(profile: ModelProfile, install: ModelInstall | null
       return {
         kind: "install",
         badge: "error",
-        install: {
-          phase: "failed",
-          items: [],
-          doneBytes: 0,
-          totalBytes: 0,
-          remainingMs: null,
-          error: install.error,
-        },
+        install: { ...install, items: [], doneBytes: 0, totalBytes: 0, remainingMs: null },
       };
     }
     return { kind: "checking" };
@@ -118,10 +110,11 @@ export function profileFiles(profile: ModelProfile, install: ModelInstall | null
     (item) =>
       !ids.includes(item.modelId) && (item.status.state === "downloading" || item.status.state === "waiting"),
   );
-  const phase: InstallPhase =
-    install.phase === "paused" ? "paused" : install.phase === "running" ? "running" : "failed";
+  const phase = install.phase === "ready" ? "failed" : install.phase;
   const remainingMs = phase === "running" && hasDownloading && !otherPending ? install.remainingMs : null;
-  const badge = phase === "running" ? "working" : phase === "paused" ? "waiting" : "error";
+  // The run's phase covers every model: the badge says where these files stand.
+  const failed = phase === "failed" || (!hasDownloading && items.some((item) => item.status.state === "failed"));
+  const badge = failed ? "error" : phase === "running" && hasDownloading ? "working" : "waiting";
 
   return {
     kind: "install",
@@ -164,17 +157,8 @@ export function cardState(profile: ModelProfile, context: CardContext): CardStat
   const switching = pending !== null && pending !== active;
 
   if (switching && profile.name === pending) {
-    if (health?.state === "starting") {
-      return { kind: "loading", text: texts.model.restarting };
-    }
-    if (health?.state === "downloading") {
-      return {
-        kind: "loading",
-        text: texts.model.downloading,
-        share: health.totalBytes ? health.doneBytes / health.totalBytes : undefined,
-      };
-    }
-    return { kind: "pending" };
+    const server = serverState(health);
+    return server?.kind === "loading" ? server : { kind: "pending" };
   }
 
   if (profile.name !== active) return { kind: "idle" };
@@ -198,24 +182,14 @@ export function cardState(profile: ModelProfile, context: CardContext): CardStat
   }
 
   if (health === null) return { kind: "checking" };
-  switch (health.state) {
-    case "ready":
-      return { kind: "active" };
-    case "starting":
-      return { kind: "loading", text: texts.model.restarting };
-    case "downloading":
-      return {
-        kind: "loading",
-        text: texts.model.downloading,
-        share: health.totalBytes ? health.doneBytes / health.totalBytes : undefined,
-      };
-    case "stopped":
-      return { kind: "problem", text: texts.model.stopped };
-    case "degraded":
-      return { kind: "problem", text: texts.model.degraded };
-    case "down":
-      return { kind: "problem", text: texts.model.down };
-  }
+  return serverState(health) ?? { kind: "active" };
+}
+
+/** What a card says of a server that is not simply running. */
+function serverState(health: ModelHealth | null): Extract<CardState, { kind: "loading" | "problem" }> | null {
+  const status = modelStatus(health);
+  if (status === null) return null;
+  return status.kind === "progress" ? { ...status, kind: "loading" } : status;
 }
 
 /** The model server's state while it is not simply running. */

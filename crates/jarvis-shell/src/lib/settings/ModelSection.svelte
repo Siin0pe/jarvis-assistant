@@ -44,22 +44,40 @@
   const catalogue = $derived(hud.onboarding?.models ?? []);
   const reducedMotion = $derived(hud.settings?.reducedMotion ?? false);
   const still = $derived(stillMotion(reducedMotion));
-  const cardViews = $derived(
+  // Built apart from the views: a progress report does not rebuild the cards' text.
+  const cards = $derived(
     listed.kind === "ready"
-      ? listed.profiles.map((profile) => ({
-          card: profileCard(profile, catalogue),
-          state: cardState(profile, {
-            active,
-            pending,
-            health: hud.model,
-            install: hud.models,
-            awaitingRestart: downloadedFor !== null && downloadedFor === active,
-          }),
-        }))
+      ? listed.profiles.map((profile) => ({ profile, card: profileCard(profile, catalogue) }))
       : [],
   );
-  const hasTrackedCard = $derived(cardViews.some(({ state }) => state.kind !== "idle"));
-  const status = $derived(hasTrackedCard ? null : modelStatus(hud.model));
+  const cardViews = $derived(
+    cards.map(({ profile, card }) => ({
+      card,
+      view: cardState(profile, {
+        active,
+        pending,
+        health: hud.model,
+        install: hud.models,
+        awaitingRestart: downloadedFor !== null && downloadedFor === active,
+      }),
+    })),
+  );
+  const tracked = $derived(cardViews.map(({ view }) => view).find((view) => view.kind !== "idle" && view.kind !== "active"));
+  const hasActive = $derived(cardViews.some(({ view }) => view.kind === "active"));
+  /** The line under the cards, when no card says it; a download keeps the old server's failure here. */
+  const status = $derived.by(() => {
+    if (hasActive || tracked?.kind === "loading" || tracked?.kind === "problem") return null;
+    const server = modelStatus(hud.model);
+    return tracked !== undefined && server?.kind !== "problem" ? null : server;
+  });
+  /** Read aloud from a region already mounted: one inserted with its text is often missed. */
+  const announcement = $derived(
+    tracked?.kind === "checking"
+      ? texts.model.checking
+      : tracked?.kind === "loading" || tracked?.kind === "problem"
+        ? tracked.text
+        : "",
+  );
   /**
    * The checked card: the core's choice, written over by a click until the
    * core answers, and set back to the core's choice on a refusal.
@@ -98,7 +116,8 @@
     }
     const files = profileFiles(profile, hud.models);
     if (files.kind === "install") {
-      downloadedFor = active;
+      // An error with no file listed says nothing of this profile's files.
+      if (files.install.items.length > 0) downloadedFor = active;
     } else if (files.kind === "ready") {
       if (downloadedFor !== active) downloadedFor = null;
       else if (hud.model !== null && hud.model.state !== "ready") downloadedFor = null;
@@ -174,7 +193,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <fieldset {onkeydown}>
       <legend class="visually-hidden">{texts.model.legend}</legend>
-      {#each cardViews as { card, state } (card.value)}
+      {#each cardViews as { card, view } (card.value)}
         <div class="choice">
           <RadioCard
             name="model-profile"
@@ -185,39 +204,38 @@
             onchange={() => onchange(card.value)}
           >
             {#snippet aside()}
-              {#if state.kind === "active"}
+              {#if view.kind === "active"}
                 <StatusBadge badge="active" />
-              {:else if state.kind === "pending" || state.kind === "checking" || state.kind === "loading"}
+              {:else if view.kind === "pending" || view.kind === "checking" || view.kind === "loading"}
                 <StatusBadge badge="working" {still} />
-              {:else if state.kind === "downloading"}
-                <StatusBadge badge={state.badge} still={still || state.badge !== "working"} />
-              {:else if state.kind === "problem"}
+              {:else if view.kind === "downloading"}
+                <StatusBadge badge={view.badge} still={still || view.badge !== "working"} />
+              {:else if view.kind === "problem"}
                 <StatusBadge badge="error" />
               {/if}
             {/snippet}
           </RadioCard>
-          {#if state.kind === "checking"}
-            <div class="detail" role="status">
+          {#if view.kind === "checking"}
+            <div class="detail">
               <p class="note">{texts.model.checking}</p>
             </div>
-          {:else if state.kind === "downloading"}
+          {:else if view.kind === "downloading"}
             <div class="detail">
               <ModelProgress
-                install={state.install}
+                install={view.install}
                 {send}
                 {reducedMotion}
-                showPercent={true}
                 compact={true}
               />
             </div>
-          {:else if state.kind === "loading"}
-            <div class="detail" role="status">
-              <p class="note">{state.text}</p>
-              <ProgressBar label={state.text} value={state.share} {still} />
+          {:else if view.kind === "loading"}
+            <div class="detail">
+              <p class="note">{view.text}</p>
+              <ProgressBar label={view.text} value={view.share} {still} />
             </div>
-          {:else if state.kind === "problem"}
-            <div class="detail" role="status">
-              <p class="note problem">{state.text}</p>
+          {:else if view.kind === "problem"}
+            <div class="detail">
+              <p class="note problem">{view.text}</p>
             </div>
           {/if}
         </div>
@@ -233,6 +251,7 @@
   <ScreenReadingRow settings={hud.settings} {send} />
 
   <div class="live" role="status">
+    <p class="visually-hidden">{announcement}</p>
     {#if refusal !== null}
       <p class="note problem">{refusal}</p>
     {/if}

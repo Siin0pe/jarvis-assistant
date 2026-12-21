@@ -19,7 +19,6 @@
     install = null,
     send,
     reducedMotion = false,
-    showPercent = false,
     compact = false,
   }: {
     /** The installation last published (`models.state`), `null` before the core reports. */
@@ -28,9 +27,7 @@
     send: Send;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
-    /** Shows the share done beside the bytes (used under a settings card). */
-    showPercent?: boolean;
-    /** Tighter vertical spacing when embedded under a settings card. */
+    /** Under a settings card: tighter spacing, and the share done beside the bytes. */
     compact?: boolean;
   } = $props();
 
@@ -38,16 +35,21 @@
   const share = $derived(progressValue(install));
   const size = $derived(progressText(install));
   const percent = $derived(
-    showPercent && share !== undefined
+    compact && share !== undefined
       ? texts.journey.download.percent(Math.floor(Math.min(1, Math.max(0, share)) * 100))
       : null,
   );
   const left = $derived(remainingText(install));
   /**
-   * The bar sweeps only while the download runs (no glow on a paused or failed
-   * one); the core's `reducedMotion` and the system's stop it altogether.
+   * The bar sweeps only while one of the models shown downloads (no glow on a
+   * paused, failed or queued one); the core's `reducedMotion` and the system's
+   * stop it altogether.
    */
-  const still = $derived(stillMotion(reducedMotion) || install?.phase !== "running");
+  const still = $derived(
+    stillMotion(reducedMotion) ||
+      install?.phase !== "running" ||
+      !install.items.some((item) => item.status.state === "downloading"),
+  );
   /** The models could not be listed: nothing is being read any more. */
   const unread = $derived(install?.phase === "failed" && size === null);
   const running = $derived(install?.phase === "running");

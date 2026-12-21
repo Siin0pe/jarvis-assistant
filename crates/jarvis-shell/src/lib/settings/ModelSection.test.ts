@@ -380,6 +380,69 @@ describe("ModelSection", () => {
     expect(choice(root, "12gb").textContent).toContain("Le modèle ne répond plus");
   });
 
+  it("does not wait for a restart after a folder error whose files were installed all along", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    publish({ type: "model.health", health: { state: "ready" } });
+    publish({ type: "models.state", install: install("failed", [], null, "folder") });
+    expect(badge(root, "8gb")).toBe("Erreur");
+
+    publish({
+      type: "models.state",
+      install: install("ready", [item("qwen-9b-q4", "language", { state: "ready" }, 100, 100)]),
+    });
+    expect(badge(root, "8gb")).toBe("Actif");
+  });
+
+  it("keeps the bar still and says « En attente » while only another model downloads", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    publish({ type: "profile.changed", profile: "12gb" });
+    publish({
+      type: "models.state",
+      install: install("running", [
+        item("qwen-9b-q8", "language", { state: "waiting" }),
+        item("qwen-9b-vision", "vision", { state: "waiting" }),
+        item("voice-fr", "voice", { state: "downloading" }, 0, 100, "fr"),
+      ]),
+    });
+    expect(badge(root, "12gb")).toBe("En attente");
+    expect(find(choice(root, "12gb"), ".track").classList.contains("still")).toBe(true);
+  });
+
+  it("keeps the old server's failure on screen while the new model downloads", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    publish({ type: "profile.changed", profile: "12gb" });
+    publish({
+      type: "models.state",
+      install: install("running", [
+        item("qwen-9b-q8", "language", { state: "downloading" }),
+        item("qwen-9b-vision", "vision", { state: "waiting" }),
+      ]),
+    });
+    publish({ type: "model.health", health: { state: "down", reason: "oom" } });
+    expect(find(root, "[role=status].live").textContent).toContain("Le modèle ne répond plus");
+  });
+
+  it("announces a card's state from the region mounted with the section", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    publish({ type: "model.health", health: { state: "ready" } });
+    const root = render(ModelSection, { hud: store.state, send: core().send });
+    await settle();
+    const live = find(root, "[role=status].live");
+
+    publish({ type: "model.health", health: { state: "stopped" } });
+    expect(live.textContent).toContain("Le modèle est arrêté.");
+  });
+
   it("marks a brought profile active on server ready without waiting on models.state", async () => {
     const brought: ModelProfile = {
       name: "custom",

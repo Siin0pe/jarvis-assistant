@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 /// The models of two profiles; the 8 GB one is installed. Installing marks
 /// a model installed, as the real store does.
-struct Store(Mutex<Vec<NeededModel>>);
+struct Store(Mutex<Vec<NeededModel>>, Option<&'static str>);
 
 #[async_trait]
 impl ModelStore for Store {
@@ -39,8 +39,13 @@ impl ModelStore for Store {
         &self,
         model_id: &str,
         _progress: &(dyn Fn(InstallProgress) + Send + Sync),
-        _cancel: CancellationToken,
+        cancel: CancellationToken,
     ) -> Result<InstallOutcome, ModelStoreError> {
+        // A download that lasts until it is stopped.
+        if self.1 == Some(model_id) {
+            cancel.cancelled().await;
+            return Ok(InstallOutcome::Stopped);
+        }
         for model in self.0.lock().iter_mut() {
             if model.model_id == model_id {
                 model.installed = true;
@@ -93,6 +98,10 @@ struct Setup {
 }
 
 fn setup() -> Setup {
+    setup_holding(None)
+}
+
+fn setup_holding(held: Option<&'static str>) -> Setup {
     let bus = EventBus::new();
     let server = Arc::new(MockModelServer::default());
     let store = Arc::new(MockProfileStore::new(
@@ -109,10 +118,13 @@ fn setup() -> Setup {
         )
         .unwrap(),
     );
-    let models = Arc::new(Store(Mutex::new(vec![
-        language("qwen-9b-q4", true),
-        language("qwen-9b-q8", false),
-    ])));
+    let models = Arc::new(Store(
+        Mutex::new(vec![
+            language("qwen-9b-q4", true),
+            language("qwen-9b-q8", false),
+        ]),
+        held,
+    ));
     // As the shell wires it: a profile whose model is missing is adopted.
     let missing = Arc::clone(&models);
     profiles.awaiting_install(Arc::new(move |profile| {
@@ -257,4 +269,41 @@ async fn choosing_a_missing_profile_publishes_the_recheck_and_download_events_in
         "downloading came before checking"
     );
     assert!(downloading_at < ready_at, "ready came before downloading");
+}
+
+#[tokio::test]
+async fn going_back_to_an_installed_profile_during_a_download_lists_it_at_once() {
+    let s = setup_holding(Some("qwen-9b-q8"));
+    s.installer.start().await;
+
+    Profiles::select(s.profiles.as_ref(), &ModelProfileId::new("12gb"))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !s.installer.state().items.iter().any(|item| {
+            item.model_id == "qwen-9b-q8" && item.status == ModelItemStatus::Downloading
+        }) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the 12 GB download did not start");
+
+    Profiles::select(s.profiles.as_ref(), &ModelProfileId::new("8gb"))
+        .await
+        .unwrap();
+
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let state = s.installer.state();
+            if state.phase == InstallPhase::Ready
+                && state.items.iter().any(|item| item.model_id == "qwen-9b-q4")
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the 8 GB model was not listed while the 12 GB one downloaded");
 }

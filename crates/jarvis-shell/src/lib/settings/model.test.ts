@@ -192,6 +192,16 @@ describe("profileFiles", () => {
     }
   });
 
+  it("judges the badge by the profile's own files while the run goes on for others", () => {
+    const voice = item("voice-fr", "voice", { state: "downloading" }, 0, 50, "fr");
+    const failed = item("qwen-9b-q8", "language", { state: "failed", failure: "server" }, 4_000, 10_000);
+    const queued = item("qwen-9b-q8", "language", { state: "waiting" }, 0, 10_000);
+    const vision = item("qwen-9b-vision", "vision", { state: "waiting" }, 0, 1_000);
+
+    expect(profileFiles(cat, install("running", [failed, vision, voice]))).toMatchObject({ badge: "error" });
+    expect(profileFiles(cat, install("running", [queued, vision, voice]))).toMatchObject({ badge: "waiting" });
+  });
+
   it("maps paused and failed downloads to their badge and phase", () => {
     const paused = install("paused", [
       item("qwen-9b-q8", "language", { state: "waiting" }, 4_000, 10_000),
