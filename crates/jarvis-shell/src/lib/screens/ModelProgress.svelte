@@ -19,6 +19,8 @@
     install = null,
     send,
     reducedMotion = false,
+    showPercent = false,
+    compact = false,
   }: {
     /** The installation last published (`models.state`), `null` before the core reports. */
     install?: ModelInstall | null;
@@ -26,11 +28,20 @@
     send: Send;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
+    /** Shows the share done beside the bytes (used under a settings card). */
+    showPercent?: boolean;
+    /** Tighter vertical spacing when embedded under a settings card. */
+    compact?: boolean;
   } = $props();
 
   const rows = $derived(installRows(install));
   const share = $derived(progressValue(install));
   const size = $derived(progressText(install));
+  const percent = $derived(
+    showPercent && share !== undefined
+      ? texts.journey.download.percent(Math.floor(Math.min(1, Math.max(0, share)) * 100))
+      : null,
+  );
   const left = $derived(remainingText(install));
   /**
    * The bar sweeps only while the download runs (no glow on a paused or failed
@@ -78,10 +89,13 @@
   }
 </script>
 
-<div class="progress" bind:this={block} tabindex="-1">
+<div class="progress" class:compact bind:this={block} tabindex="-1">
   {#if !unread}
     <div class="figures">
-      <span class="num">{size ?? texts.onboarding.checking}</span>
+      <span class="summary">
+        <span class="num">{size ?? texts.onboarding.checking}</span>
+        {#if percent !== null}<span class="percent num">{percent}</span>{/if}
+      </span>
       {#if left !== null}<span class="left num">{left}</span>{/if}
     </div>
     <div class="bar">
@@ -168,6 +182,40 @@
     gap: var(--space-16);
     margin: 0;
     font-size: var(--text-body);
+  }
+
+  .summary {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-10);
+  }
+
+  .percent {
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .compact {
+    margin-top: 0;
+  }
+
+  .compact .figures {
+    font-size: var(--text-small);
+  }
+
+  .compact .items {
+    margin-top: var(--space-12);
+  }
+
+  .compact .items li {
+    padding: var(--space-10) 0;
+  }
+
+  .compact .state-line,
+  .compact .problem {
+    margin-top: var(--space-12);
+    font-size: var(--text-small);
   }
 
   .left {

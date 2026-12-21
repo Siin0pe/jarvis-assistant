@@ -4,6 +4,11 @@
 //! its model, and the server starts on it (ADR-0071). The only path from the
 //! settings button to the download that no test covered.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "test support code outside #[test] functions"
+)]
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,8 +19,8 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    InstallOutcome, InstallProgress, Lang, ModelItemStatus, ModelPart, ModelProfile,
-    ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
+    Event, InstallOutcome, InstallPhase, InstallProgress, Lang, ModelItemStatus, ModelPart,
+    ModelProfile, ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -80,8 +85,14 @@ impl LanguageGate for Done {
     }
 }
 
-#[tokio::test]
-async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() {
+struct Setup {
+    bus: EventBus,
+    server: Arc<MockModelServer>,
+    profiles: Arc<ProfileManager>,
+    installer: Arc<ModelInstaller>,
+}
+
+fn setup() -> Setup {
     let bus = EventBus::new();
     let server = Arc::new(MockModelServer::default());
     let store = Arc::new(MockProfileStore::new(
@@ -117,7 +128,7 @@ async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() 
     let installer = Arc::new(ModelInstaller::new(
         bus.clone(),
         Arc::new(SelectedModels::new(
-            models.clone(),
+            models,
             Arc::new(JourneySelection::new(
                 Arc::clone(&profiles),
                 Arc::clone(&gate),
@@ -126,21 +137,32 @@ async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() 
     ));
     installer.on_ready(Arc::clone(&profiles) as Arc<dyn ModelReady>);
     JourneyHost::new(Arc::clone(&profiles), Arc::clone(&installer)).follow_profile(&bus, gate);
-    installer.start().await;
+    Setup {
+        bus,
+        server,
+        profiles,
+        installer,
+    }
+}
+
+#[tokio::test]
+async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() {
+    let s = setup();
+    s.installer.start().await;
 
     // « Appliquer » on the 12 GB card.
-    Profiles::select(profiles.as_ref(), &ModelProfileId::new("12gb"))
+    Profiles::select(s.profiles.as_ref(), &ModelProfileId::new("12gb"))
         .await
         .unwrap();
 
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
-            let state = installer.state();
+            let state = s.installer.state();
             let downloaded = state
                 .items
                 .iter()
                 .any(|item| item.model_id == "qwen-9b-q8" && item.status == ModelItemStatus::Ready);
-            if downloaded && server.starts().iter().any(|name| name.as_str() == "12gb") {
+            if downloaded && s.server.starts().iter().any(|name| name.as_str() == "12gb") {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -148,5 +170,91 @@ async fn choosing_a_profile_whose_model_is_missing_downloads_it_and_starts_it() 
     })
     .await
     .expect("the 12 GB model was not downloaded and started");
-    assert_eq!(profiles.active().name.as_str(), "12gb");
+    assert_eq!(s.profiles.active().name.as_str(), "12gb");
+}
+
+#[tokio::test]
+async fn choosing_a_missing_profile_publishes_the_recheck_and_download_events_in_order() {
+    let s = setup();
+    s.installer.start().await;
+
+    // Wait for the initial check (`8gb` installed) to settle before switching.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while s.installer.state().phase != InstallPhase::Ready {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the initial install check did not finish");
+
+    let mut events = s.bus.subscribe();
+    Profiles::select(s.profiles.as_ref(), &ModelProfileId::new("12gb"))
+        .await
+        .unwrap();
+
+    // The HUD relies on this exact sequence: `profile.changed` first (so the
+    // old list is still in `models.state`), then `checking` with the list
+    // cleared, then `running` listing the new model, then `ready`.
+    let mut seen = Vec::new();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let envelope = events.recv().await.expect("the event bus closed");
+            let done = matches!(
+                &envelope.event,
+                Event::ModelsState { install }
+                    if install.phase == InstallPhase::Ready
+                        && install.items.iter().any(|item| {
+                            item.model_id == "qwen-9b-q8" && item.status == ModelItemStatus::Ready
+                        })
+            );
+            seen.push(envelope.event);
+            if done {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("the recheck and download events did not arrive");
+
+    let changed_at = seen
+        .iter()
+        .position(|event| {
+            matches!(event, Event::ProfileChanged { profile } if profile.as_str() == "12gb")
+        })
+        .expect("profile.changed was not published");
+    let checking_at = seen
+        .iter()
+        .position(|event| {
+            matches!(
+                event,
+                Event::ModelsState { install }
+                    if install.phase == InstallPhase::Checking && install.items.is_empty()
+            )
+        })
+        .expect("models.state checking with cleared list was not published");
+    let downloading_at = seen
+        .iter()
+        .position(|event| {
+            matches!(
+                event,
+                Event::ModelsState { install }
+                    if install.phase == InstallPhase::Running
+                        && install.items.iter().any(|item| {
+                            item.model_id == "qwen-9b-q8"
+                                && item.status == ModelItemStatus::Downloading
+                        })
+            )
+        })
+        .expect("models.state downloading the new model was not published");
+    let ready_at = seen.len() - 1;
+
+    assert!(
+        changed_at < checking_at,
+        "checking came before profile.changed"
+    );
+    assert!(
+        checking_at < downloading_at,
+        "downloading came before checking"
+    );
+    assert!(downloading_at < ready_at, "ready came before downloading");
 }

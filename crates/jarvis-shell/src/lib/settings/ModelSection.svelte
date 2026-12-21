@@ -1,22 +1,24 @@
 <script lang="ts">
-  // The model section (mockup `Reglages`): one radio card per
-  // profile of `profile.list`, `profile.select` on a choice, and the screen
-  // follows the core: `profile.changed` moves « Actif », `model.health`
-  // says the server restarts, `telemetry.tick` gives the graphics memory.
-  // Below the profiles, « Lecture de l'écran » restarts the server too.
-  // The HUD decides nothing: a refusal puts the choice back where the core
-  // says it is.
+  // The model section (mockup `Reglages`): one radio card per profile of
+  // `profile.list`, `profile.select` on a choice, and each card follows the
+  // core: `models.state` for a catalogue profile's download, `model.health`
+  // for loading or server failures, and « Actif » only once both the files
+  // and the server are ready. Below the profiles, « Lecture de l'écran »
+  // restarts the server too. The HUD decides nothing: a refusal puts the
+  // choice back where the core says it is.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ModelProfile } from "../protocol/ModelProfile";
   import type { ModelProfileId } from "../protocol/ModelProfileId";
+  import ModelProgress from "../screens/ModelProgress.svelte";
+  import { stillMotion } from "../still";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
-  import { modelStatus, profileCard, refusalText } from "./model";
+  import { cardState, modelStatus, profileCard, profileFiles, refusalText } from "./model";
   import ScreenReadingRow from "./ScreenReadingRow.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
@@ -27,6 +29,12 @@
   /** The profile asked for and accepted, until the core says it runs. */
   let pending: ModelProfileId | null = $state(null);
   let refusal: string | null = $state(null);
+  /**
+   * The active profile whose files we saw downloading, paused or failed: once
+   * they turn ready while the old server still reports `ready`, we hold
+   * « Chargement du modèle… » until the server actually starts restarting.
+   */
+  let downloadedFor: ModelProfileId | null = $state(null);
 
   // The last `profile.changed` is newer than the list's answer: events only
   // reach the store once the core publishes them.
@@ -34,10 +42,24 @@
   // The catalogue the core sends with the journey's state, kept after it:
   // a profile of it shows as the model step shows it (ADR-0087).
   const catalogue = $derived(hud.onboarding?.models ?? []);
-  const cards = $derived(
-    listed.kind === "ready" ? listed.profiles.map((profile) => profileCard(profile, catalogue)) : [],
+  const reducedMotion = $derived(hud.settings?.reducedMotion ?? false);
+  const still = $derived(stillMotion(reducedMotion));
+  const cardViews = $derived(
+    listed.kind === "ready"
+      ? listed.profiles.map((profile) => ({
+          card: profileCard(profile, catalogue),
+          state: cardState(profile, {
+            active,
+            pending,
+            health: hud.model,
+            install: hud.models,
+            awaitingRestart: downloadedFor !== null && downloadedFor === active,
+          }),
+        }))
+      : [],
   );
-  const status = $derived(modelStatus(hud.model));
+  const hasTrackedCard = $derived(cardViews.some(({ state }) => state.kind !== "idle"));
+  const status = $derived(hasTrackedCard ? null : modelStatus(hud.model));
   /**
    * The checked card: the core's choice, written over by a click until the
    * core answers, and set back to the core's choice on a refusal.
@@ -59,6 +81,30 @@
     if (pending === active) pending = null;
     else if (state === "starting" || state === "downloading" || state === "stopped") restarting = true;
     else if (restarting && (state === "ready" || state === "down")) pending = null;
+  });
+
+  // Tracks when the active catalogue profile was actually seen installing so
+  // the brief gap between `models.state` turning ready and `model.health`
+  // leaving `ready` never flashes « Actif ».
+  $effect(() => {
+    if (active === null || listed.kind !== "ready") {
+      downloadedFor = null;
+      return;
+    }
+    const profile = listed.profiles.find((p) => p.name === active);
+    if (profile === undefined) {
+      downloadedFor = null;
+      return;
+    }
+    const files = profileFiles(profile, hud.models);
+    if (files.kind === "install") {
+      downloadedFor = active;
+    } else if (files.kind === "ready") {
+      if (downloadedFor !== active) downloadedFor = null;
+      else if (hud.model !== null && hud.model.state !== "ready") downloadedFor = null;
+    } else if (downloadedFor !== active) {
+      downloadedFor = null;
+    }
   });
 
   async function load(): Promise<void> {
@@ -88,9 +134,11 @@
    * Arrow keys move between radios and check each one on the way: reading
    * the cards must not restart the model at every key. They only move the
    * choice; Enter or « Utiliser ce modèle » applies it, a click applies it
-   * at once.
+   * at once. Only radio inputs are handled, so Enter on buttons inside
+   * `ModelProgress` still operates those buttons.
    */
   function onkeydown(event: KeyboardEvent): void {
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== "radio") return;
     if (event.key.startsWith("Arrow")) arrowed = true;
     else if (event.key === "Enter" && chosen !== undefined && chosen !== (pending ?? active)) {
       event.preventDefault();
@@ -125,8 +173,9 @@
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <fieldset {onkeydown}>
-        <legend class="visually-hidden">{texts.model.legend}</legend>
-        {#each cards as card (card.value)}
+      <legend class="visually-hidden">{texts.model.legend}</legend>
+      {#each cardViews as { card, state } (card.value)}
+        <div class="choice">
           <RadioCard
             name="model-profile"
             value={card.value}
@@ -136,14 +185,43 @@
             onchange={() => onchange(card.value)}
           >
             {#snippet aside()}
-              {#if card.value === active}
+              {#if state.kind === "active"}
                 <StatusBadge badge="active" />
-              {:else if card.value === pending}
-                <StatusBadge badge="working" />
+              {:else if state.kind === "pending" || state.kind === "checking" || state.kind === "loading"}
+                <StatusBadge badge="working" {still} />
+              {:else if state.kind === "downloading"}
+                <StatusBadge badge={state.badge} still={still || state.badge !== "working"} />
+              {:else if state.kind === "problem"}
+                <StatusBadge badge="error" />
               {/if}
             {/snippet}
           </RadioCard>
-        {/each}
+          {#if state.kind === "checking"}
+            <div class="detail" role="status">
+              <p class="note">{texts.model.checking}</p>
+            </div>
+          {:else if state.kind === "downloading"}
+            <div class="detail">
+              <ModelProgress
+                install={state.install}
+                {send}
+                {reducedMotion}
+                showPercent={true}
+                compact={true}
+              />
+            </div>
+          {:else if state.kind === "loading"}
+            <div class="detail" role="status">
+              <p class="note">{state.text}</p>
+              <ProgressBar label={state.text} value={state.share} {still} />
+            </div>
+          {:else if state.kind === "problem"}
+            <div class="detail" role="status">
+              <p class="note problem">{state.text}</p>
+            </div>
+          {/if}
+        </div>
+      {/each}
     </fieldset>
     {#if chosen !== undefined && chosen !== (pending ?? active)}
       <div class="apply">
@@ -160,7 +238,7 @@
     {/if}
     {#if status?.kind === "progress"}
       <p class="note">{status.text}</p>
-      <ProgressBar label={status.text} value={status.share} />
+      <ProgressBar label={status.text} value={status.share} {still} />
     {:else if status?.kind === "problem"}
       <p class="note problem">{status.text}</p>
     {/if}
@@ -172,7 +250,6 @@
     margin: 0;
   }
 
-
   fieldset {
     display: flex;
     flex-direction: column;
@@ -180,6 +257,26 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .detail {
+    padding: var(--space-12) var(--space-16);
+    border-left: var(--stroke-hairline) solid var(--color-line);
+    margin-left: var(--space-10);
+  }
+
+  .detail .note {
+    margin: 0;
+  }
+
+  .detail :global([role="progressbar"]) {
+    margin-top: var(--space-8);
   }
 
   .note {
