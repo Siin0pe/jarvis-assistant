@@ -6,11 +6,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::CommandError;
+use jarvis_protocol::{CommandError, ConnectionState};
 
 use super::ConnectionHost;
 use super::state::Inner;
-use crate::connections_tool::{ConnectionControl, ConnectionLink, Proposed};
+use crate::connections_tool::{ConnectionControl, ConnectionLink, KnownConnection, Proposed};
 
 impl ConnectionHost {
     /// Answers the `connections.add` of those who hold `link`.
@@ -22,6 +22,17 @@ impl ConnectionHost {
 
 #[async_trait]
 impl ConnectionControl for Inner {
+    fn known(&self) -> Vec<KnownConnection> {
+        self.entries
+            .lock()
+            .values()
+            .map(|entry| KnownConnection {
+                name: entry.connection.name.clone(),
+                connected: matches!(entry.state, ConnectionState::Connected { .. }),
+            })
+            .collect()
+    }
+
     async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
         let host = ConnectionHost { inner: self };
         let Proposed { name, url } = proposed;

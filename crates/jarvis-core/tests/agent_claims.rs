@@ -128,12 +128,9 @@ async fn a_wrong_first_answer_never_precedes_the_second_trys_call_and_answer() {
     .await;
 
     assert_eq!(used(&events), ["ui.show"]);
-    // One answer: the second try's words before its call, then the answer;
-    // nothing of the first, which called no tool (JAR-413).
-    assert_eq!(
-        said(&events),
-        "Je vais afficher l'historique. Je l'affiche.Voilà."
-    );
+    // Nothing of the first answer, which called no tool (JAR-413), and no
+    // pre-tool claim from the second try either (ADR-0118): only the answer.
+    assert_eq!(said(&events), "Voilà.");
 }
 
 #[tokio::test]

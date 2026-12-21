@@ -1,5 +1,5 @@
-//! What a turn that chains tools says: its first step as written, nothing
-//! between two tools, then the answer.
+//! What a turn that chains tools says (ADR-0118): no pre-tool claim before
+//! the first call, nothing between two tools, then the answer.
 
 #![expect(
     clippy::expect_used,
@@ -46,7 +46,7 @@ fn story(events: &[EngineEvent]) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_turn_of_three_tools_says_one_sentence_then_the_answer() {
+async fn a_turn_of_three_tools_says_only_the_answer() {
     let model = fakes::model(vec![
         writes_then_calls(&["Je cherche", " sur le web."], "web.search"),
         writes_then_calls(&["Rien de clair, ", "je regarde la page."], "web.fetch"),
@@ -67,7 +67,6 @@ async fn a_turn_of_three_tools_says_one_sentence_then_the_answer() {
     assert_eq!(
         story(&events),
         [
-            "text:Je cherche sur le web.",
             "use",
             "result",
             "use",

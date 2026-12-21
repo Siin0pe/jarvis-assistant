@@ -4,6 +4,7 @@
 use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnContext, UserInput};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
+use crate::connections_tool::KnownConnection;
 use crate::plugins_tool::OffPlugin;
 
 mod budget;
@@ -32,6 +33,16 @@ pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
 never say you cannot; call plugins.enable with its name, and the user turns it on from a card.\n";
 
+/// Introduces the user's online accounts: the model claims none that is not
+/// listed, and describes no screen it was not told of (JAR-447: it said « you
+/// already have a Gmail connection » with none, then invented a card).
+pub(crate) const CONNECTIONS: &str = "Connections to online accounts (mail, agenda): ";
+
+/// Follows the list of [`CONNECTIONS`].
+pub(crate) const CONNECTIONS_RULE: &str = "Never say the user has a connection that is not \
+listed. Never describe a screen, a card or a button that neither this prompt nor a tool result \
+names.\n";
+
 /// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
 /// that are off (`off`) with one line each; the memory's recalled requests
@@ -46,6 +57,7 @@ pub(crate) fn system_prompt(
     skills: &[SkillEntry],
     off: &[OffPlugin],
     memories: &[MemoryItem],
+    connections: &[KnownConnection],
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
@@ -111,6 +123,21 @@ pub(crate) fn system_prompt(
             prompt.extend(["- ", plugin.name.as_str(), separator, description, "\n"]);
         }
     }
+    prompt.push_str(CONNECTIONS);
+    if connections.is_empty() {
+        prompt.push_str("none.\n");
+    } else {
+        prompt.push('\n');
+        prompt.extend(connections.iter().flat_map(|known| {
+            let state = if known.connected {
+                " (connected)\n"
+            } else {
+                " (not connected)\n"
+            };
+            ["- ", known.name.as_str(), state]
+        }));
+    }
+    prompt.push_str(CONNECTIONS_RULE);
     if !memories.is_empty() {
         prompt.push_str(RECALLED);
         prompt.extend(
@@ -142,8 +169,9 @@ pub(crate) fn conversation(
     skills: &[SkillEntry],
     off: &[OffPlugin],
     memories: &[MemoryItem],
+    connections: &[KnownConnection],
 ) -> Result<Conversation, String> {
-    let system = system_prompt(context, skills, off, memories)?;
+    let system = system_prompt(context, skills, off, memories, connections)?;
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     for past in &context.history {

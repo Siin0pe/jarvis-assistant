@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
 
 use super::outcomes;
 use crate::ids::TurnId;
@@ -15,6 +16,11 @@ use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceM
 #[derive(Debug)]
 pub struct MockVoiceLink {
     spoken: Mutex<Vec<(TurnId, String, Lang)>>,
+    /// When true, `speak_while` holds cancellable sentences in `pending`
+    /// instead of playing them at once, so tests can simulate a busy voice
+    /// queue and verify stale announcements are dropped (ADR-0118).
+    defer_cancellable: Mutex<bool>,
+    pending: Mutex<Vec<(TurnId, String, Lang, CancellationToken)>>,
     refused: Mutex<Option<u32>>,
     stops: Mutex<u32>,
     ended: Mutex<Vec<TurnId>>,
@@ -37,6 +43,8 @@ impl Default for MockVoiceLink {
         let (sender, receiver) = mpsc::unbounded_channel();
         Self {
             spoken: Mutex::default(),
+            defer_cancellable: Mutex::default(),
+            pending: Mutex::default(),
             refused: Mutex::default(),
             stops: Mutex::default(),
             ended: Mutex::default(),
@@ -64,6 +72,24 @@ impl MockVoiceLink {
     #[must_use]
     pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
         self.spoken.lock().clone()
+    }
+
+    /// Holds `speak_while` sentences until [`flush_cancellable`](Self::flush_cancellable)
+    /// runs, simulating a voice queue that has not reached them yet.
+    pub fn defer_cancellable(&self) {
+        *self.defer_cancellable.lock() = true;
+    }
+
+    /// Releases deferred `speak_while` sentences that are still relevant,
+    /// dropping any whose token was cancelled in the meantime.
+    pub fn flush_cancellable(&self) {
+        let pending = std::mem::take(&mut *self.pending.lock());
+        let mut spoken = self.spoken.lock();
+        for (turn_id, text, lang, still_relevant) in pending {
+            if !still_relevant.is_cancelled() {
+                spoken.push((turn_id, text, lang));
+            }
+        }
     }
 
     /// Makes every `speak` fail, as a voice chain without a device would,
@@ -132,6 +158,30 @@ impl VoiceLink for MockVoiceLink {
         if let Some(refused) = self.refused.lock().as_mut() {
             *refused += 1;
             return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
+        }
+        self.spoken.lock().push((turn_id, text, lang));
+        Ok(())
+    }
+
+    async fn speak_while(
+        &self,
+        text: String,
+        turn_id: TurnId,
+        lang: Lang,
+        still_relevant: CancellationToken,
+    ) -> Result<(), VoiceError> {
+        if let Some(refused) = self.refused.lock().as_mut() {
+            *refused += 1;
+            return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
+        }
+        if still_relevant.is_cancelled() {
+            return Ok(());
+        }
+        if *self.defer_cancellable.lock() {
+            self.pending
+                .lock()
+                .push((turn_id, text, lang, still_relevant));
+            return Ok(());
         }
         self.spoken.lock().push((turn_id, text, lang));
         Ok(())

@@ -57,9 +57,26 @@ fn a_step_after_a_tool_that_answers_says_it_whole() {
 }
 
 #[test]
-fn an_answer_streams_once_its_first_sentence_closes() {
+fn a_step_after_a_tool_drops_what_waited_before_another_call() {
+    let mut step = StepText::new(true);
+    // No sentence closed yet: nothing went out, and the call drops it.
+    assert_eq!(sent(&mut step, "Je regarde"), None);
+    assert_eq!(
+        step.finish(StepEnd::Calls),
+        Ended::Kept {
+            text: "Je regarde".to_owned(),
+            rest: None,
+        }
+    );
+}
+
+#[test]
+fn a_step_after_a_tool_goes_out_from_its_first_sentence() {
     let mut step = StepText::new(true);
     assert_eq!(sent(&mut step, "Il fait 12 degrés."), None);
+    // The character after the sentence closes it: the answer streams from
+    // there, so the first word after a tool waits one sentence, never the
+    // whole answer (ENF-01).
     assert_eq!(
         sent(&mut step, " Prends").as_deref(),
         Some("Il fait 12 degrés. Prends")
@@ -97,7 +114,7 @@ fn a_claim_with_no_call_is_cut_before_a_word_goes_out() {
 }
 
 #[test]
-fn a_claim_followed_by_its_call_goes_out_whole_at_the_steps_end() {
+fn a_claim_followed_by_its_call_is_dropped_so_nothing_speaks_before_the_tool() {
     let mut step = judged();
     assert_eq!(step.feed("Je cherche sur le web."), None);
     assert_eq!(step.feed(" Un instant."), None);
@@ -105,7 +122,7 @@ fn a_claim_followed_by_its_call_goes_out_whole_at_the_steps_end() {
         step.finish(StepEnd::Calls),
         Ended::Kept {
             text: "Je cherche sur le web. Un instant.".to_owned(),
-            rest: Some("Je cherche sur le web. Un instant.".to_owned()),
+            rest: None,
         }
     );
 }

@@ -1,22 +1,5 @@
 # Setup
 
-## Windows graphics
-
-The Windows package includes CUDA and Vulkan backends from the same
-llama.cpp build. On startup Jarvis asks the bundled server for its available
-devices and chooses one. Dedicated video memory from DXGI limits the reported
-capacity so shared RAM on integrated graphics does not dominate the choice.
-With equal capacity CUDA takes priority over Vulkan. With no available device
-the server runs on the CPU. Settings → Model shows the chosen device and the
-suggested model. Hover over GPU in the footer for memory usage when available.
-
-For troubleshooting set `JARVIS_GPU` before starting Jarvis. Use `cpu` to
-disable offload, `cuda` or `vulkan` to prefer a backend, or an exact device
-from `llama-server.exe --list-devices` such as `Vulkan0`. A missing preference
-falls back to automatic selection. Restart Jarvis after changing drivers.
-The setting affects the language model. Voice recognition and synthesis keep
-their existing configuration.
-
 ## Requirements
 
 | Tool | Version | Why |
@@ -25,7 +8,7 @@ their existing configuration.
 | Linux | x86_64, glibc distributions | Development builds only. Needs `webkit2gtk-4.1` and its libraries ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), plus `pkg-config` and `libdbus-1-dev` for the Secret Service store, `libasound2-dev` (ALSA) for the microphone, and `libssl-dev` for the model downloads of `jarvis-models` (HTTPS through the system's OpenSSL) |
 | macOS | aarch64 (Apple silicon) | Not checked by CI and not released ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)): the code is kept but may not compile; a build needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
-| Microsoft C++ Build Tools (Windows) | Visual Studio 2026, MSVC 14.50 or newer, "Desktop development with C++" workload and Windows SDK | Tested with the prebuilt sherpa-onnx 2.0.3 libraries. Older toolsets can fail with unresolved `__std_*` symbols. See [Microsoft linker compatibility](https://learn.microsoft.com/en-us/cpp/porting/binary-compat-2015-2017?view=msvc-170) and [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). |
+| Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload, **MSVC 14.50 or newer** (Visual Studio 2026 Build Tools, v145) | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)). The prebuilt sherpa-onnx libraries the build downloads are built with MSVC 14.50, and the linker must be at least as recent as the newest tools that built its inputs ([Microsoft: C++ binary compatibility](https://learn.microsoft.com/cpp/porting/binary-compat-2015-2017#restrictions-on-binary-compatibility)): an older MSVC (14.4x, Visual Studio 2022) fails the link with unresolved symbols. Update it with the Visual Studio Installer, then `cargo clean` before building again. |
 | Rust | Stable via rustup, **1.94 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | MSRV set by `tauri-plugin-dialog` 2.9 (Tauri 2.13 needs 1.92). `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
@@ -282,11 +265,11 @@ Once, by the repository owner: generate the update key with `npx tauri signer ge
 For each release:
 
 1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none): `0.1.0` for the live channel, `0.1.0-beta.1` for a beta. Add its section to [`RELEASE_NOTES.md`](../RELEASE_NOTES.md), headed by the version (`## 0.1.0-beta.1`): what changes for the people who use Jarvis, in English, without ticket or pull request numbers. The section is the Release's body and the notes the app shows after the update; a tag without one stops the release before the build. Merge it, and wait for the CI.
-2. Tag that commit and push the tag: `git tag v0.1.0` (live) or `git tag v0.1.0-beta.1` (beta), then `git push origin <tag>`. The tag must be the version exactly; `node .github/scripts/check-release-version.mjs <tag>` checks it locally.
-3. Approve the run in the `release` environment. It speaks the voices' samples once ([ADR-0091](decisions/ADR-0091-voice-samples.md), `.github/workflows/voice-samples.yml`), then builds Windows, then Linux.
-4. Live: open the draft Release, read the notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. Beta: the Release is already published as a prerelease and the beta channel already points at it A mistake cannot be rolled back: publish a following version that fixes it.
+2. Tag that commit and push the tag: `git tag v0.1.0` (live) or `git tag v0.1.0-beta.1` (beta), then `git push origin <tag>`. The tag must be the version exactly; `node .github/scripts/check-release-version.mjs <tag>` checks it locally. The workflow speaks the voices' samples once ([ADR-0091](decisions/ADR-0091-voice-samples.md), `.github/workflows/voice-samples.yml`), then builds and verifies Windows and Linux in parallel before waiting for approval.
+3. Approve the single `publish` job in the `release` environment. It signs both verified installers (`tauri signer sign --app-version`), publishes the Release with both platforms in `latest.json` (`.github/scripts/release-updater-json.mjs`), and updates `latest-beta.json` on the `beta` Release for beta tags.
+4. Live: open the draft Release, read the notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. Beta: the Release is already published as a prerelease and the beta channel already points at it. A mistake cannot be rolled back: publish a following version that fixes it.
 
-The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version, channel and notes checks: `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs` and `node --test .github/scripts/release-notes.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
+The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version, channel, notes and updater manifest checks: `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs`, `node --test .github/scripts/release-notes.test.mjs` and `node --test .github/scripts/release-updater-json.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
 
 ## Code conventions
 

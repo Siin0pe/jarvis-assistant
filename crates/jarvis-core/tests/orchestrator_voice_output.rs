@@ -104,9 +104,9 @@ fn call(id: &str, tool: &str) -> ToolCall {
     }
 }
 
-/// A plan announced by the permission gate: a read-only call has no
-/// announcement and says nothing.
-fn plan(announcement: &str, read_only: bool) -> Event {
+/// A plan announced by the permission gate: only plans with a step needing
+/// confirmation (`needs_validation`) are read aloud (ADR-0118).
+fn plan(announcement: &str, read_only: bool, needs_validation: bool) -> Event {
     let tool = if read_only {
         "files.read"
     } else {
@@ -120,7 +120,7 @@ fn plan(announcement: &str, read_only: bool) -> Event {
                 summary: "supprimer a.txt".into(),
                 read_only,
                 reason: None,
-                needs_validation: false,
+                needs_validation,
                 value: None,
                 folder: None,
                 always: AlwaysOffer::Never,
@@ -183,20 +183,33 @@ impl PlanTurn {
 }
 
 #[tokio::test]
-async fn a_plan_that_changes_something_is_said_with_the_turns_id() {
+async fn a_plan_asking_confirmation_is_said_with_the_turns_id() {
     let mut turn = PlanTurn::start(true).await;
     let turn_id = turn.turn_id.clone();
-    turn.announce(plan("Je vais supprimer a.txt.", false)).await;
+    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+        .await;
     let spoken = turn.end().await;
     // Under the turn's id, so a « stop » cuts it like the rest.
     assert_eq!(
         spoken,
-        [(turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr)]
+        [(
+            turn_id,
+            "Je vais supprimer a.txt, d'accord ?".to_owned(),
+            Lang::Fr
+        )]
     );
 }
 
 #[tokio::test]
-async fn a_plan_is_said_after_an_answer_left_a_code_block_open() {
+async fn an_allowed_plan_without_confirmation_is_not_spoken() {
+    let mut turn = PlanTurn::start(true).await;
+    turn.announce(plan("Je vais écrire a.txt.", false, false))
+        .await;
+    assert_eq!(turn.end().await, Vec::new());
+}
+
+#[tokio::test]
+async fn a_confirmation_plan_is_said_after_an_answer_left_a_code_block_open() {
     let mut turn = PlanTurn::start(true).await;
     let turn_id = turn.turn_id.clone();
     // The answer opens a code block and never closes it (a lost tail): the
@@ -208,17 +221,21 @@ async fn a_plan_is_said_after_an_answer_left_a_code_block_open() {
         "Voici le code :\n```rust\nlet x = 1; ",
     )
     .await;
-    // The next step of the loop announces itself: « Je vais … » is Jarvis's
-    // own sentence, so the answer's open block must not mute it.
+    // The next step asks confirmation: « Je vais … » is Jarvis's own
+    // sentence, so the answer's open block must not mute it.
     // The marks a quoted value carries are still not read.
-    turn.announce(plan("Je vais supprimer **a.txt**.", false))
+    turn.announce(plan("Je vais supprimer **a.txt**, d'accord ?", false, true))
         .await;
     // What came before the block was said too; the code never is.
     assert_eq!(
         turn.end().await,
         [
             (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
-            (turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr),
+            (
+                turn_id,
+                "Je vais supprimer a.txt, d'accord ?".to_owned(),
+                Lang::Fr
+            ),
         ]
     );
 }
@@ -228,34 +245,38 @@ async fn with_the_voice_off_a_plan_says_nothing() {
     let mut turn = PlanTurn::start(false).await;
     // The relay handled the plan (`announce` waits for `turn.working`): a
     // voice that was on would have said it.
-    turn.announce(plan("Je vais supprimer a.txt.", false)).await;
+    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+        .await;
     assert_eq!(turn.end().await, Vec::new());
 }
 
 #[tokio::test]
 async fn a_read_only_plan_with_no_announcement_says_nothing() {
     let mut turn = PlanTurn::start(true).await;
-    turn.announce(plan("", true)).await;
+    turn.announce(plan("", true, false)).await;
     assert_eq!(turn.end().await, Vec::new());
 }
 
 #[tokio::test]
-async fn each_plan_of_the_turn_is_said_once() {
+async fn each_confirmation_plan_of_the_turn_is_said_once() {
     let mut turn = PlanTurn::start(true).await;
     let turn_id = turn.turn_id.clone();
-    turn.announce(plan("Je vais supprimer a.txt.", false)).await;
+    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+        .await;
     support::eventually(|| turn.voice.spoken().len() == 1).await;
 
-    // A second step, long after the wait's window: the relay still follows
-    // the bus for the turn's plans.
+    // A second step asking confirmation, long after the wait's window: the
+    // relay still follows the bus for the turn's plans.
     turn.engine
         .send(EngineEvent::ToolUse(call("c2", "files.delete")));
     support::until(&mut turn.events, |envelope| {
         matches!(&envelope.event, Event::ToolCall { .. })
     })
     .await;
-    turn.bus
-        .publish(Some(turn_id.clone()), plan("Je vais écrire b.txt.", false));
+    turn.bus.publish(
+        Some(turn_id.clone()),
+        plan("Je vais écrire b.txt, d'accord ?", false, true),
+    );
     support::eventually(|| turn.voice.spoken().len() == 2).await;
 
     let texts: Vec<String> = turn
@@ -264,5 +285,11 @@ async fn each_plan_of_the_turn_is_said_once() {
         .into_iter()
         .map(|(_, text, _)| text)
         .collect();
-    assert_eq!(texts, ["Je vais supprimer a.txt.", "Je vais écrire b.txt."]);
+    assert_eq!(
+        texts,
+        [
+            "Je vais supprimer a.txt, d'accord ?",
+            "Je vais écrire b.txt, d'accord ?"
+        ]
+    );
 }

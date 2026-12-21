@@ -373,10 +373,10 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-writing",
-    crate: "windows_result",
+    crate: "clipboard_win",
     module: "jarvis_writing::selection::windows::clipboard",
     platforms: ["windows"],
-    reason: "the clipboard's Windows error type, through `windows`' re-export",
+    reason: "the Windows clipboard, read, written and put back without unsafe code of the plugin's own",
   },
   {
     pkg: "jarvis-system",

@@ -1,6 +1,7 @@
 # ADR-0079: The plan's announcement is written to be heard, apart from the card
 
 - Status: Accepted
+- Amended by: [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md): only plans asking confirmation (`needs_validation`) are read aloud; allowed plans stay on the HUD
 - Date: 2026-12-12
 - Ticket: JAR-335
 - Amends: [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md) point 1 (the announcement was built from the card's summaries) and [ADR-0059](ADR-0059-stop-keys-and-readable-setting-card.md) point 2 (the announcement gave the value before)

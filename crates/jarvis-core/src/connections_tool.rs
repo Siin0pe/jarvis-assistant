@@ -119,6 +119,19 @@ pub(crate) trait ConnectionControl: Send + Sync {
     /// Records `proposed` and connects it; says what the model may tell,
     /// or why not.
     async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String>;
+
+    /// The connections the user added, as the prompt names them.
+    fn known(&self) -> Vec<KnownConnection>;
+}
+
+/// A connection as the system prompt names it, so the model never claims
+/// one the user does not have (JAR-447).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KnownConnection {
+    /// Its name, as the user knows it (« Gmail »).
+    pub(crate) name: ConnectionText,
+    /// Whether its tools are the model's now.
+    pub(crate) connected: bool,
 }
 
 /// Gives the agent loop the connection host, made after it. Weak, so
@@ -149,6 +162,12 @@ impl ConnectionLink {
     /// Whether the model is offered the tool: something answers it.
     pub(crate) fn offers_tool(&self) -> bool {
         self.control().is_some()
+    }
+
+    /// The connections the user added; none while nothing answers the link.
+    pub(crate) fn known(&self) -> Vec<KnownConnection> {
+        self.control()
+            .map_or_else(Vec::new, |control| control.known())
     }
 }
 

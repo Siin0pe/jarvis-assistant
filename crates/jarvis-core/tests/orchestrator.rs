@@ -151,7 +151,7 @@ async fn tool_calls_are_relayed_and_kept_in_the_turn() {
 
 #[tokio::test]
 async fn the_text_after_a_tool_call_starts_on_a_new_line() {
-    let mut before = text(&["Je cherche."]);
+    let mut before = text(&["Voyons voir."]);
     before.push(fakes::finished(
         jarvis_protocol::FinishReason::ToolCalls,
         vec![jarvis_protocol::RequestedToolCall {
@@ -174,9 +174,9 @@ async fn the_text_after_a_tool_call_starts_on_a_new_line() {
             _ => None,
         })
         .collect();
-    assert_eq!(deltas, "Je cherche.\nTrouvé.");
+    assert_eq!(deltas, "Voyons voir.\nTrouvé.");
     let turn = s.orchestrator.session().turns.pop().unwrap();
-    assert_eq!(turn.output, "Je cherche.\nTrouvé.");
+    assert_eq!(turn.output, "Voyons voir.\nTrouvé.");
 }
 
 #[tokio::test]
