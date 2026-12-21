@@ -28,6 +28,7 @@
   import {
     inputDevice,
     microphoneOptions,
+    processedMicrophone,
     refusalText,
     SYSTEM_MICROPHONE,
     testRefusalText,
@@ -80,6 +81,8 @@
         ? texts.voice.noMicrophone
         : undefined,
   );
+  /** A processed microphone in use, under the microphone's row. */
+  const processed = $derived(processedMicrophone(listedDevices, shown?.inputDevice ?? null) !== null);
   const listed = $derived(Array.isArray(voices) ? voices : null);
   // Until the list comes, the voice the settings name, as is.
   const voice = $derived(
@@ -251,13 +254,17 @@
                 <Button size="compact" onclick={() => void loadDevices()}>{texts.voice.retry}</Button>
               {/if}
             </div>
+          {/snippet}
+        </SettingRow>
+        {#if processed}
+          <div class="warning">
             <ProcessedMicrophone
               devices={listedDevices}
               chosen={shown.inputDevice}
               choose={(id) => void change({ inputDevice: id })}
             />
-          {/snippet}
-        </SettingRow>
+          </div>
+        {/if}
       </div>
     {/key}
     <div class="test">
@@ -288,6 +295,19 @@
     display: flex;
     align-items: center;
     gap: var(--space-10);
+  }
+
+  .warning {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .warning :global(.processed) {
+    max-width: 100%;
+    align-items: center;
   }
 
   .note {
