@@ -58,6 +58,19 @@ const SCENARIOS = [
   S("settings: theme", "Passe en thème clair.", [
     ...call("settings.set", { key: "theme", value: "light" }, "theme changed from dark to light."),
   ], /\b(?:passe|passer|change|changer|mette|mettre)\b.{0,20}th[èe]me/i),
+  // Search results with links only: the answer needs a page read.
+  {
+    ...S("search: links only, read a page", "Fais une recherche sur le cours du Dow Jones en ce moment.", [
+      ...call("websearch.search", { query: "cours Dow Jones" }, "Search results from DuckDuckGo for \"cours Dow Jones\":\n1. Dow Jones - Boursorama — https://www.boursorama.com/bourse/indices/cours/$INDU/ — Retrouvez le cours du Dow Jones en direct.\n2. Dow Jones Industrial Average - Investing.com — https://fr.investing.com/indices/us-30 — Cours en temps réel.", false),
+    ], null),
+    expectCall: "websearch.read",
+  },
+  {
+    ...S("search: links only, read a page (weather)", "Cherche la météo de demain à Lyon.", [
+      ...call("websearch.search", { query: "météo Lyon demain" }, "Search results from DuckDuckGo for \"météo Lyon demain\":\n1. Météo Lyon - Météo-France — https://meteofrance.com/previsions-meteo-france/lyon/69000 — Prévisions météo à 15 jours.\n2. Météo Lyon demain - La Chaîne Météo — https://www.lachainemeteo.com/meteo-france/ville-374/previsions-meteo-lyon-demain — Prévisions.", false),
+    ], null),
+    expectCall: "websearch.read",
+  },
   // The next turn of the beta 6 report: a follow-up on the template just
   // made must change it, never make a new one.
   {
@@ -89,7 +102,7 @@ async function answer(scenario) {
   });
   const message = (await response.json()).choices?.[0]?.message ?? {};
   const again = (message.tool_calls ?? []).map((c) => c.function.name).find((name) => scenario.tools.includes(name));
-  return { text: message.content ?? "", again };
+  return { text: message.content ?? "", again, called: message.tool_calls?.[0]?.function?.name ?? null };
 }
 
 const lines = [];
@@ -98,9 +111,11 @@ let total = 0;
 for (const scenario of SCENARIOS) {
   let ok = 0;
   for (let i = 0; i < runs; i++) {
-    const { text, again } = await answer(scenario);
+    const { text, again, called } = await answer(scenario);
     total += 1;
-    const why = again ? `called ${again} again` : offersAgain(text, scenario.redo) ? "offers to do it again" : REFUSAL.test(text) ? "says it cannot" : null;
+    const why = scenario.expectCall
+      ? (called === scenario.expectCall ? null : `called ${called ?? "nothing"}, expected ${scenario.expectCall}`)
+      : again ? `called ${again} again` : offersAgain(text, scenario.redo) ? "offers to do it again" : REFUSAL.test(text) ? "says it cannot" : null;
     if (why === null) ok += 1;
     else {
       bad += 1;
