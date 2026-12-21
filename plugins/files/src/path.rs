@@ -4,6 +4,9 @@ use std::fs::{self, Metadata};
 use std::io::Read as _;
 use std::path::{Component, Path};
 
+use unicode_normalization::UnicodeNormalization as _;
+use unicode_normalization::char::is_combining_mark;
+
 use crate::error::FilesError;
 
 // One module per system (ADR-0014): whether a `:` is refused in a bare name.
@@ -101,23 +104,18 @@ fn near(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `name` as it is heard: lower case, no French accent, and one space for
-/// any run of spaces, hyphens and underscores, which speech does not tell
-/// apart (`Jarvis assistant` for `jarvis-assistant`).
+/// `name` as it is heard: lower case, no accent however it is written
+/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
+/// and one space for any run of spaces, hyphens and underscores, which
+/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
 fn spoken(name: &str) -> String {
-    let bare: String = name
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|letter| match letter {
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'à' | 'â' | 'ä' => 'a',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            other => other,
-        })
-        .collect();
+    let bare = name
+        .nfd()
+        .filter(|letter| !is_combining_mark(*letter))
+        .collect::<String>()
+        .to_lowercase()
+        .replace('œ', "oe")
+        .replace('æ', "ae");
     bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
@@ -270,7 +268,13 @@ mod tests {
     #[test]
     fn a_dictated_name_is_offered_the_real_one_first_and_never_taken() {
         let dir = tempfile::tempdir().expect("a folder");
-        for folder in ["jarvis", "jarvis-assistant", "Été_2026"] {
+        for folder in [
+            "jarvis",
+            "jarvis-assistant",
+            "Été_2026",
+            "E\u{301}tude-1",
+            "Œuvres-complètes",
+        ] {
             fs::create_dir(dir.path().join(folder)).expect("created");
         }
         fs::write(dir.path().join("compte-rendu.txt"), "").expect("written");
@@ -278,6 +282,8 @@ mod tests {
             ("Jarvis assistant", "jarvis-assistant"),
             ("jarvis_assistant", "jarvis-assistant"),
             ("ete 2026", "Été_2026"),
+            ("étude 1", "E\u{301}tude-1"),
+            ("oeuvres completes", "Œuvres-complètes"),
             ("Compte rendu.txt", "compte-rendu.txt"),
         ] {
             let Err(FilesError::Missing { near, .. }) = found(&dir.path().join(dictated)) else {

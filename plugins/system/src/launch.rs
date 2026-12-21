@@ -7,6 +7,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use unicode_normalization::UnicodeNormalization as _;
+use unicode_normalization::char::is_combining_mark;
+
 use crate::apps::App;
 use crate::error::SystemError;
 
@@ -79,34 +82,31 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     }
     let shortest = |matches: &dyn Fn(&str) -> bool| {
         apps.iter()
-            .filter(|app| matches(&spoken(&app.name)))
+            .filter(|app| matches(&app.name.to_lowercase()))
             .min_by_key(|app| (app.name.len(), app.name.clone()))
     };
-    let found = shortest(&|candidate| candidate.starts_with(&wanted))
-        .or_else(|| shortest(&|candidate| candidate.contains(&wanted)));
+    // A part of a name is matched as written: heard the same and partial at
+    // once would open an application nobody named.
+    let found = shortest(&|candidate| candidate.starts_with(&exact))
+        .or_else(|| shortest(&|candidate| candidate.contains(&exact)));
     found.ok_or_else(|| SystemError::NoApp {
         name: name.to_owned(),
         near: near(apps, &wanted),
     })
 }
 
-/// `name` as it is heard: lower case, no French accent, and one space for
-/// any run of spaces, hyphens and underscores, which speech does not tell
-/// apart (`Jarvis assistant` for `jarvis-assistant`).
+/// `name` as it is heard: lower case, no accent however it is written
+/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
+/// and one space for any run of spaces, hyphens and underscores, which
+/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
 fn spoken(name: &str) -> String {
-    let bare: String = name
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|letter| match letter {
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'à' | 'â' | 'ä' => 'a',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            other => other,
-        })
-        .collect();
+    let bare = name
+        .nfd()
+        .filter(|letter| !is_combining_mark(*letter))
+        .collect::<String>()
+        .to_lowercase()
+        .replace('œ', "oe")
+        .replace('æ', "ae");
     bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
@@ -256,6 +256,12 @@ mod tests {
             panic!("one of the two was chosen");
         };
         assert_eq!(near, ["A-B", "A_B"]);
+        // Only a part of a name heard the same: offered, never chosen.
+        let listed = apps(&["Bloc-notes Pro", "Bloc_notes Entreprise"]);
+        let Err(SystemError::NoApp { near, .. }) = choose(&listed, "bloc notes") else {
+            panic!("an application nobody named was chosen");
+        };
+        assert_eq!(near, ["Bloc-notes Pro", "Bloc_notes Entreprise"]);
     }
 
     #[test]
