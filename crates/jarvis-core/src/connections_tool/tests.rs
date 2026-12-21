@@ -25,6 +25,10 @@ struct Recorder(Mutex<Vec<Proposed>>);
 
 #[async_trait]
 impl ConnectionControl for Recorder {
+    fn known(&self) -> Vec<KnownConnection> {
+        Vec::new()
+    }
+
     async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
         let name = proposed.name.to_string();
         self.0.lock().push(proposed);

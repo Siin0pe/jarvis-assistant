@@ -196,6 +196,8 @@ pub(super) async fn prepare(
     let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
     // Each is named in the prompt, for `plugins.enable` to turn it on.
     let off = parts.plugins_tool.off();
+    // Named in the prompt, so the model never claims one the user lacks.
+    let connections = parts.connections_tool.known();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
     let (owners, deferred, specs) = build_tools(
         parts,
@@ -207,7 +209,8 @@ pub(super) async fn prepare(
     let prompt::Conversation {
         messages,
         history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories).map_err(Stop::Failed)?;
+    } = prompt::conversation(context, &skills, &off, &memories, &connections)
+        .map_err(Stop::Failed)?;
     let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
