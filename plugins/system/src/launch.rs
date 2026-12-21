@@ -53,11 +53,12 @@ pub fn open_app(name: &str) -> Result<String, SystemError> {
 fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     let exact = name.trim().to_lowercase();
     let wanted = spoken(name);
+    let no_app = |near| SystemError::NoApp {
+        name: name.to_owned(),
+        near,
+    };
     if wanted.is_empty() {
-        return Err(SystemError::NoApp {
-            name: name.to_owned(),
-            near: Vec::new(),
-        });
+        return Err(no_app(Vec::new()));
     }
     if let Some(app) = apps.iter().find(|app| app.name.to_lowercase() == exact) {
         return Ok(app);
@@ -70,14 +71,8 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
         [] => {}
         [app] => return Ok(*app),
         several => {
-            return Err(SystemError::NoApp {
-                name: name.to_owned(),
-                near: several
-                    .iter()
-                    .take(NEAR_MAX)
-                    .map(|app| app.name.clone())
-                    .collect(),
-            });
+            let names = several.iter().take(NEAR_MAX);
+            return Err(no_app(names.map(|app| app.name.clone()).collect()));
         }
     }
     let shortest = |matches: &dyn Fn(&str) -> bool| {
@@ -89,16 +84,14 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     // once would open an application nobody named.
     let found = shortest(&|candidate| candidate.starts_with(&exact))
         .or_else(|| shortest(&|candidate| candidate.contains(&exact)));
-    found.ok_or_else(|| SystemError::NoApp {
-        name: name.to_owned(),
-        near: near(apps, &wanted),
-    })
+    found.ok_or_else(|| no_app(near(apps, &wanted)))
 }
 
 /// `name` as it is heard: lower case, no accent however it is written
 /// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
 /// and one space for any run of spaces, hyphens and underscores, which
 /// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
+/// The files plugin's `path.rs` holds the same rule: change both.
 fn spoken(name: &str) -> String {
     let bare = name
         .nfd()
@@ -191,12 +184,12 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
         return Err(SystemError::NotAbsolute(path.to_owned()));
     }
     // A file would be run by its handler: only a folder is opened.
-    let near = match fs::symlink_metadata(folder) {
-        Ok(found) if found.is_dir() => None,
-        Err(err) if err.kind() == ErrorKind::NotFound => Some(heard_the_same(folder)),
-        Ok(_) | Err(_) => Some(Vec::new()),
-    };
-    if let Some(near) = near {
+    let found = fs::symlink_metadata(folder);
+    if !found.as_ref().is_ok_and(|found| found.is_dir()) {
+        let near = match found {
+            Err(err) if err.kind() == ErrorKind::NotFound => heard_the_same(folder),
+            Ok(_) | Err(_) => Vec::new(),
+        };
         return Err(SystemError::NotAFolder {
             path: folder.to_owned(),
             near,

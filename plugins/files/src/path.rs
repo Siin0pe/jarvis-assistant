@@ -108,6 +108,7 @@ fn near(path: &Path) -> Vec<String> {
 /// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
 /// and one space for any run of spaces, hyphens and underscores, which
 /// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
+/// The system plugin's `launch.rs` holds the same rule: change both.
 fn spoken(name: &str) -> String {
     let bare = name
         .nfd()
