@@ -418,6 +418,31 @@ describe("VoiceSection", () => {
     expect(root.textContent).not.toContain("Jarvis l'entend mal");
   });
 
+  it("places the processed microphone warning under the Micro row, outside it", async () => {
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+      if (command.type === "audio.devices") {
+        return {
+          status: "audio_devices",
+          devices: [
+            { id: "mic-nb", name: "Microphone (NVIDIA Broadcast)", isDefault: true, processed: true },
+            { id: "mic-a", name: "Micro interne", isDefault: false, processed: false },
+          ],
+        };
+      }
+      return { status: "accepted" };
+    };
+    const { root } = await mounted(send);
+    const row = control(root, MICROPHONE).closest(".row");
+    const line = [...root.querySelectorAll("p")].find((p) => p.textContent === "Ce micro filtre ta voix et Jarvis l'entend mal.");
+    const direct = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Utiliser Micro interne");
+    if (!row || !line || !direct) throw new Error("processed microphone warning missing");
+    expect(row.contains(line)).toBe(false);
+    expect(row.contains(direct)).toBe(false);
+    expect(row.nextElementSibling?.contains(line)).toBe(true);
+    expect(row.nextElementSibling?.contains(direct)).toBe(true);
+  });
+
   it("says nothing of a direct microphone", async () => {
     const { root } = await mounted(core().send);
     expect(root.textContent).not.toContain("Jarvis l'entend mal");

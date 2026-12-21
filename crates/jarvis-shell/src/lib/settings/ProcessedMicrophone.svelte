@@ -50,4 +50,11 @@
     line-height: var(--leading-list);
     color: var(--color-warning);
   }
+
+  .processed :global(button) {
+    max-width: 100%;
+    padding-block: var(--space-6);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 </style>
