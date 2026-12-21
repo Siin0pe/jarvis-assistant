@@ -298,6 +298,12 @@
     min-width: 0;
   }
 
+  /* A long microphone name is cut in the list rather than widening the page. */
+  .devices :global(select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .warning {
     display: flex;
     flex-direction: column;

@@ -3,7 +3,6 @@
 // name shrinks inside its row instead of overflowing the settings panel
 // horizontally, and the warning sits centred under the row.
 import { describe, expect, it } from "vitest";
-import select from "../ui/Select.svelte?raw";
 import processedMicrophone from "./ProcessedMicrophone.svelte?raw";
 import voiceSection from "./VoiceSection.svelte?raw";
 
@@ -27,7 +26,7 @@ describe("the voice section's microphone layout", () => {
     const devices = declarations(voiceSection, ".devices");
     expect(devices["min-width"]).toBe("0");
 
-    const control = declarations(select, ".select");
+    const control = declarations(voiceSection, ".devices :global(select)");
     expect(control["min-width"]).toBe("0");
     expect(control["max-width"]).toBe("100%");
   });

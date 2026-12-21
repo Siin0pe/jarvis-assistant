@@ -39,8 +39,6 @@
 
 <style>
   .select {
-    min-width: 0;
-    max-width: 100%;
     min-height: var(--field-min);
     padding: 0 var(--space-12);
     border: var(--stroke-hairline) solid var(--color-line);
