@@ -26,6 +26,11 @@ allow = [
 # libraries over HTTPS (`ureq`, `rustls`) and unpacks them (`zip`, `bzip2`).
 # Their licenses are permissive; each is allowed for its crate only.
 exceptions = [
+    # The writing plugin's clipboard (`clipboard-win`, the Windows clipboard
+    # `arboard` itself uses) and its error type: the Boost Software License,
+    # permissive and OSI-approved, kept to these two crates.
+    { crate = "clipboard-win", allow = ["BSL-1.0"] },
+    { crate = "error-code", allow = ["BSL-1.0"] },
     { crate = "ring", allow = ["ISC"] },
     { crate = "rustls-webpki", allow = ["ISC"] },
     { crate = "untrusted", allow = ["ISC"] },
