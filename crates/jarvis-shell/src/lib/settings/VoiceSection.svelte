@@ -295,6 +295,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-10);
+    min-width: 0;
   }
 
   .warning {
