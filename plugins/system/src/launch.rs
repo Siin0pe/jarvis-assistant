@@ -185,7 +185,7 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
     }
     // A file would be run by its handler: only a folder is opened.
     let found = fs::symlink_metadata(folder);
-    if !found.as_ref().is_ok_and(|found| found.is_dir()) {
+    if !found.as_ref().is_ok_and(fs::Metadata::is_dir) {
         let near = match found {
             Err(err) if err.kind() == ErrorKind::NotFound => heard_the_same(folder),
             Ok(_) | Err(_) => Vec::new(),
