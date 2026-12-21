@@ -8,26 +8,17 @@
 
 #![expect(
     unsafe_code,
-    reason = "the Windows clipboard is an unsafe system API, wrapped in the smallest safe seam"
+    reason = "`SendInput`, the keys that make the application copy or paste, is an unsafe system call; the clipboard itself goes through `clipboard-win`"
 )]
 
 use std::time::{Duration, Instant};
 
+use clipboard_win::{Clipboard, EnumFormats, ErrorCode, raw};
 use tokio_util::sync::CancellationToken;
-use windows::Win32::Foundation::{HANDLE, HGLOBAL};
-use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
-    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
-};
-use windows::Win32::System::Memory::{
-    GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
-};
-use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
     VIRTUAL_KEY, VK_C, VK_CONTROL, VK_V,
 };
-use windows::core::Owned;
 
 use crate::error::WritingError;
 
@@ -44,22 +35,23 @@ const COPY_POLL: Duration = Duration::from_millis(10);
 /// the spec covers it.
 const PASTE_WAIT: Duration = Duration::from_millis(500);
 
+/// The clipboard's UTF-16 text format (`CF_UNICODETEXT`).
+const UNICODE_TEXT: u32 = 13;
+
 /// Reads the selection through the clipboard: `Ctrl+C` on the focused
 /// application, with the user's clipboard saved and put back afterwards.
 pub(super) fn copy_selection(cancel: &CancellationToken) -> Result<String, WritingError> {
     let guard = ClipboardGuard::save()?;
-    // SAFETY: `GetClipboardSequenceNumber` takes no argument and reads a
-    // counter (0 without access to the window station); it needs no open
-    // clipboard.
-    let before = unsafe { GetClipboardSequenceNumber() };
+    // The counter needs no open clipboard (`None` without access to the
+    // window station).
+    let before = raw::seq_num();
     send_ctrl(VK_C, cancel)?;
     let deadline = Instant::now() + COPY_WAIT;
     loop {
         if cancel.is_cancelled() {
             return Err(WritingError::Cancelled);
         }
-        // SAFETY: as above, a call with no argument that only reads a counter.
-        if unsafe { GetClipboardSequenceNumber() } != before {
+        if raw::seq_num() != before {
             break;
         }
         if Instant::now() >= deadline {
@@ -109,17 +101,9 @@ struct ClipboardGuard {
 
 impl ClipboardGuard {
     fn save() -> Result<Self, WritingError> {
-        // SAFETY: the clipboard is closed whatever the copy does.
-        unsafe {
-            OpenClipboard(None).map_err(clipboard)?;
-            let saved = save_open();
-            let closed = CloseClipboard();
-            match (saved, closed) {
-                (Err(error), _) => Err(error),
-                (Ok(_), Err(error)) => Err(clipboard(error)),
-                (Ok(saved), Ok(())) => Ok(Self { saved }),
-            }
-        }
+        // Closed when `_open` drops, whatever the copy does.
+        let _open = Clipboard::new().map_err(clipboard)?;
+        Ok(Self { saved: save_open() })
     }
 }
 
@@ -141,175 +125,68 @@ const fn is_copyable(format: u32) -> bool {
     )
 }
 
-/// Copies every format of the open clipboard, up to [`MAX_SAVED`].
-fn save_open() -> Result<Vec<Saved>, WritingError> {
+/// Copies every format of the open clipboard, up to [`MAX_SAVED`]; a format
+/// that cannot be read is left out.
+fn save_open() -> Vec<Saved> {
     let mut saved = Vec::new();
     let mut total = 0_usize;
-    // SAFETY: the clipboard is open on this thread, and each block is locked
-    // only while its bytes are copied.
-    unsafe {
-        let mut format = EnumClipboardFormats(0);
-        while format != 0 {
-            if is_copyable(format)
-                && let Ok(handle) = GetClipboardData(format)
-            {
-                let global = HGLOBAL(handle.0);
-                let size = GlobalSize(global);
-                total = total.saturating_add(size);
-                if size > 0 && total <= MAX_SAVED {
-                    let pointer = GlobalLock(global).cast::<u8>();
-                    if !pointer.is_null() {
-                        let bytes = std::slice::from_raw_parts(pointer, size).to_vec();
-                        unlock(global)?;
-                        saved.push(Saved { format, bytes });
-                    }
-                }
-            }
-            format = EnumClipboardFormats(format);
+    for format in EnumFormats::new().filter(|format| is_copyable(*format)) {
+        let Some(size) = raw::size(format) else {
+            continue;
+        };
+        total = total.saturating_add(size.get());
+        if total > MAX_SAVED {
+            continue;
+        }
+        let mut bytes = Vec::with_capacity(size.get());
+        if raw::get_vec(format, &mut bytes).is_ok() {
+            saved.push(Saved { format, bytes });
         }
     }
-    Ok(saved)
+    saved
 }
 
 /// Replaces the clipboard with the copy: empty when the user's was empty.
 fn put_back(saved: &[Saved]) -> Result<(), WritingError> {
-    // SAFETY: the clipboard is closed whatever the write does.
-    unsafe {
-        OpenClipboard(None).map_err(clipboard)?;
-        let written = put_back_open(saved);
-        let closed = CloseClipboard();
-        match (written, closed) {
-            (Err(error), _) => Err(error),
-            (Ok(()), Err(error)) => Err(clipboard(error)),
-            (Ok(()), Ok(())) => Ok(()),
-        }
-    }
-}
-
-/// Writes the copy while the clipboard is open.
-fn put_back_open(saved: &[Saved]) -> Result<(), WritingError> {
-    // SAFETY: the clipboard is open on this thread.
-    unsafe { EmptyClipboard().map_err(clipboard)? };
+    let _open = Clipboard::new().map_err(clipboard)?;
+    raw::empty().map_err(clipboard)?;
     for one in saved {
-        put(one.format, &one.bytes)?;
+        raw::set_without_clear(one.format, &one.bytes).map_err(clipboard)?;
     }
     Ok(())
 }
 
 /// Copies the clipboard's text, `None` when it holds no text.
 fn read_text() -> Result<Option<String>, WritingError> {
-    // SAFETY: the caller runs in an OLE apartment, and the clipboard is
-    // closed whatever the read does.
-    unsafe {
-        OpenClipboard(None).map_err(clipboard)?;
-        let read = read_open();
-        let closed = CloseClipboard();
-        match (read, closed) {
-            (Err(error), _) => Err(error),
-            (Ok(_), Err(error)) => Err(clipboard(error)),
-            (Ok(text), Ok(())) => Ok(text),
-        }
+    let _open = Clipboard::new().map_err(clipboard)?;
+    if !raw::is_format_avail(UNICODE_TEXT) {
+        return Ok(None);
     }
-}
-
-/// Reads the clipboard while it is open.
-fn read_open() -> Result<Option<String>, WritingError> {
-    // SAFETY: the clipboard is open on this thread.
-    unsafe {
-        let format = u32::from(CF_UNICODETEXT.0);
-        if IsClipboardFormatAvailable(format).is_err() {
-            return Ok(None);
-        }
-        let handle = GetClipboardData(format).map_err(clipboard)?;
-        let global = HGLOBAL(handle.0);
-        let pointer = GlobalLock(global).cast::<u16>();
-        if pointer.is_null() {
-            return Ok(None);
-        }
-        // The block is bounded, so a missing terminator cannot read past it.
-        let capacity = GlobalSize(global) / std::mem::size_of::<u16>();
-        let mut length = 0usize;
-        while length < capacity && *pointer.add(length) != 0 {
-            length += 1;
-        }
-        let units = std::slice::from_raw_parts(pointer, length);
-        let text = String::from_utf16(units);
-        unlock(global)?;
-        match text {
-            Ok(text) => Ok(Some(text)),
-            Err(error) => Err(WritingError::Clipboard(format!(
-                "the clipboard text is not UTF-16: {error}"
-            ))),
-        }
-    }
+    let mut bytes = Vec::new();
+    raw::get_vec(UNICODE_TEXT, &mut bytes).map_err(clipboard)?;
+    // The block may run past the text's terminator: read up to it.
+    let units: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .take_while(|unit| *unit != 0)
+        .collect();
+    String::from_utf16(&units).map(Some).map_err(|error| {
+        WritingError::Clipboard(format!("the clipboard text is not UTF-16: {error}"))
+    })
 }
 
 /// Replaces the clipboard with `text`.
 fn write_text(text: &str) -> Result<(), WritingError> {
-    // SAFETY: the caller runs in an OLE apartment, and the clipboard is
-    // closed whatever the write does.
-    unsafe {
-        OpenClipboard(None).map_err(clipboard)?;
-        let written = write_open(text);
-        let closed = CloseClipboard();
-        match (written, closed) {
-            (Err(error), _) => Err(error),
-            (Ok(()), Err(error)) => Err(clipboard(error)),
-            (Ok(()), Ok(())) => Ok(()),
-        }
-    }
-}
-
-/// Writes the clipboard while it is open.
-fn write_open(text: &str) -> Result<(), WritingError> {
-    // SAFETY: the clipboard is open on this thread.
-    unsafe { EmptyClipboard().map_err(clipboard)? };
     let bytes: Vec<u8> = text
         .encode_utf16()
         .chain(std::iter::once(0))
         .flat_map(u16::to_le_bytes)
         .collect();
-    put(u32::from(CF_UNICODETEXT.0), &bytes)
-}
-
-/// Puts one format on the open clipboard, in a block of its own.
-fn put(format: u32, bytes: &[u8]) -> Result<(), WritingError> {
-    // SAFETY: the clipboard is open on this thread.
-    unsafe {
-        let allocated = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(clipboard)?;
-        // The block belongs to the clipboard once `SetClipboardData` succeeds;
-        // until then, `Owned` frees it on every path out.
-        let owned = Owned::new(allocated);
-        let global = *owned;
-        let pointer = GlobalLock(global).cast::<u8>();
-        if pointer.is_null() {
-            return Err(WritingError::Clipboard(
-                "the clipboard text could not be locked".to_owned(),
-            ));
-        }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), pointer, bytes.len());
-        unlock(global)?;
-        match SetClipboardData(format, Some(HANDLE(global.0))) {
-            Ok(_) => {
-                std::mem::forget(owned);
-                Ok(())
-            }
-            Err(error) => Err(clipboard(error)),
-        }
-    }
-}
-
-/// Releases a clipboard block, whose unlock reports `0` as success too.
-fn unlock(global: HGLOBAL) -> Result<(), WritingError> {
-    // SAFETY: `global` is a block this call owns.
-    if let Err(error) = unsafe { GlobalUnlock(global) }
-        && !error.code().is_ok()
-    {
-        return Err(WritingError::Clipboard(format!(
-            "the clipboard text could not be unlocked: {error}"
-        )));
-    }
-    Ok(())
+    let _open = Clipboard::new().map_err(clipboard)?;
+    // `set` empties the clipboard first.
+    raw::set(UNICODE_TEXT, &bytes).map_err(clipboard)
 }
 
 /// Sends `Ctrl` and one key to the application that has the focus.
@@ -358,11 +235,7 @@ fn key_event(key: VIRTUAL_KEY, released: bool) -> INPUT {
 }
 
 /// A Windows refusal, as text.
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "the function is passed to `map_err`, which hands the error over by value"
-)]
-fn clipboard(error: windows::core::Error) -> WritingError {
+fn clipboard(error: ErrorCode) -> WritingError {
     WritingError::Clipboard(error.to_string())
 }
 

@@ -165,6 +165,9 @@ libc = "0.2"
 sysinfo = { version = "0.38", default-features = false }
 # A size as a person reads it (« 12.3 GiB »): the drives and disks the model reads.
 bytesize = "2.9"
+# The Windows clipboard, read and written without unsafe code of our own
+# (the writing plugin); BSL-1.0, an exception in deny.toml.
+clipboard-win = "5.5"
 # The graphics card's memory and load on Windows and Linux (JAR-166):
 # NVIDIA's NVML, loaded from the driver at run time, so a machine without
 # an NVIDIA card only gets `None`.
