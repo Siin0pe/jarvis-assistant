@@ -70,6 +70,7 @@ const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez
 const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
+const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bureau ?" }, ...step("files.list", { path: "C:\\Users\\me\\Desktop" }, "jarvis-assistant/\ncompte_rendu/\nliste-courses.txt"), { role: "assistant", content: "Il y a deux dossiers, jarvis-assistant et compte_rendu, et un fichier, liste-courses.txt." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
@@ -166,6 +167,12 @@ const SCENARIOS = [
   S("files.move", ["files.move", "files.list"], "Mets le fichier C:\\Users\\me\\Desktop\\cv.pdf dans mon dossier C:\\Users\\me\\Documents."),
   S("files.delete", "files.delete", "Supprime le fichier C:\\Users\\me\\Downloads\\setup-old.exe."),
   S("files.delete", "files.delete", "Efface C:\\Users\\me\\Desktop\\brouillon.txt, je n'en ai plus besoin."),
+  // Dictated names: separators, case and accents lost, homophones (JAR-472).
+  S("files.list", "files.list", "Liste le dossier Jarvis assistant sur mon bureau."),
+  S("files.list", "files.list", "Qu'est-ce qu'il y a dans le dossier compte rendu de mes documents ?"),
+  S("files.list", ["files.list", "files.search"], "Montre-moi le dossier Jarvis à cystan sur mon bureau."),
+  S("files.list", "files.list", "Liste le dossier Jarvis assistant sur mon bureau.", desktop()),
+  S("files.read", "files.read", "Lis-moi le fichier liste courses sur mon bureau.", desktop()),
   // office
   S("office.list_open", "office.list_open", "Quels documents Office sont ouverts ?"),
   S("office.list_open", "office.list_open", "J'ai quoi d'ouvert dans Word et Excel ?"),

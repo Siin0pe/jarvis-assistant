@@ -24,9 +24,15 @@ pub enum SystemError {
     /// Not an absolute path.
     #[error("{0:?} is not an absolute path")]
     NotAbsolute(String),
-    /// Not a folder: a file, a link or nothing.
-    #[error("{0:?} is not a folder")]
-    NotAFolder(PathBuf),
+    /// Not a folder: a file, a link or nothing; `near` holds the folders
+    /// whose name is heard the same, for the model to try again.
+    #[error("{path:?} is not a folder{}", near_list(near))]
+    NotAFolder {
+        /// The path asked for.
+        path: PathBuf,
+        /// The folders heard the same, sorted.
+        near: Vec<String>,
+    },
     /// The system refused.
     #[error("{what}: {source}")]
     Io {
