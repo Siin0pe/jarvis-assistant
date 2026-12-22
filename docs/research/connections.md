@@ -54,7 +54,7 @@ Jarvis's maintainers do this once for the official builds ([ADR-0121](../decisio
 
 To offer Gmail to other people from one project, the project's owner asks for verification in Google Auth Platform (Verification Center) after publishing the app as External. This needs a public home page and privacy policy on a domain they own, verified in Search Console, a demo video of the sign-in, a reason for each restricted scope, then the CASA assessment by an approved assessor, renewed every year.
 
-The home page and the privacy policy Google asks of a published external application are `docs/site/` (French and English), which `.github/workflows/site.yml` publishes to GitHub Pages; the repository's Pages source is « GitHub Actions ». A change in what Jarvis reads, keeps or sends changes `docs/site/privacy.html` in the same pull request. For the verification, Google wants both pages on a domain whose ownership can be proven ([home page](https://support.google.com/cloud/answer/13807376), [privacy policy](https://support.google.com/cloud/answer/13806988)); it does not say whether a `github.io` address is enough.
+The home page and the privacy policy Google asks of a published external application are `docs/site/`, which `.github/workflows/site.yml` publishes to GitHub Pages; the repository's Pages source is « GitHub Actions ». A change in what Jarvis reads, keeps or sends changes `docs/site/privacy.html` in the same pull request. For the verification, Google wants both pages on a domain whose ownership can be proven ([home page](https://support.google.com/cloud/answer/13807376), [privacy policy](https://support.google.com/cloud/answer/13806988)); it does not say whether a `github.io` address is enough.
 
 ## Outlook
 
