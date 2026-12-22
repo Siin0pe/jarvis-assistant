@@ -71,12 +71,14 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
         }
     };
 
-    // A date in the past is due at once: it rings as a spoken notice.
+    // The present minute is due at once: it rings as a spoken notice.
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").expect("a zone");
+    let now = jiff::Timestamp::now().to_zoned_datetime(zone);
     let created = call_tool(
         "reminders.create",
         json!({
             "text": "appeler Paul",
-            "at": "2020-01-01T09:00:00",
+            "at": now.strftime("%Y-%m-%dT%H:%M").to_string(),
             "timeZone": "Europe/Paris"
         }),
     )

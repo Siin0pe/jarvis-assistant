@@ -61,6 +61,9 @@ pub(crate) struct Due {
     pub(crate) occurrence_ms: u64,
 }
 
+/// A minute, in milliseconds.
+const MINUTE_MS: u64 = 60_000;
+
 /// Every reminder of the user.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Store {
@@ -74,7 +77,8 @@ impl Store {
     /// # Errors
     ///
     /// [`RemindersError::BadText`] or [`RemindersError::Invalid`] when the
-    /// reminder cannot be used.
+    /// reminder cannot be used, [`RemindersError::Past`] when its only
+    /// occurrence has passed.
     pub(crate) fn create(
         &mut self,
         new: NewReminder,
@@ -93,6 +97,7 @@ impl Store {
             snoozed_until_ms: None,
         };
         reminder.check()?;
+        to_come(&reminder, now_ms)?;
         let said = describe(&reminder)?;
         self.reminders.push(reminder);
         Ok(format!("Reminder created: {said}."))
@@ -125,7 +130,12 @@ impl Store {
     ///
     /// [`RemindersError::Unknown`] when no reminder has the id, and the
     /// errors of [`create`](Self::create), leaving the reminder as it was.
-    pub(crate) fn update(&mut self, id: &str, change: Change) -> Result<String, RemindersError> {
+    pub(crate) fn update(
+        &mut self,
+        id: &str,
+        change: Change,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
         let reschedules = change.reschedules();
         let index = self
             .reminders
@@ -157,6 +167,7 @@ impl Store {
         }
         reminder.check()?;
         if reschedules {
+            to_come(&reminder, now_ms)?;
             reminder.last_rung_ms = None;
             reminder.snoozed_until_ms = None;
         }
@@ -217,7 +228,7 @@ impl Store {
             .find(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
         let delay = u64::from(minutes)
-            .checked_mul(60_000)
+            .checked_mul(MINUTE_MS)
             .ok_or_else(|| RemindersError::Time("the delay is too long".into()))?;
         let until = now_ms
             .checked_add(delay)
@@ -345,7 +356,22 @@ fn describe(reminder: &Reminder) -> Result<String, RemindersError> {
     Ok(format!("« {} » ({repeat}), next {next}", reminder.text))
 }
 
-/// `ms` in `zone`, for example `2026-12-10 09:00 (UTC+01:00)`.
+/// Refuses a one-time reminder whose moment has passed at `now_ms`. Its
+/// date has no seconds: the present minute is not past.
+fn to_come(reminder: &Reminder, now_ms: u64) -> Result<(), RemindersError> {
+    let first = reminder.first_ms()?;
+    if reminder.repeat != Repeat::Once || first.saturating_add(MINUTE_MS) > now_ms {
+        return Ok(());
+    }
+    Err(RemindersError::Past {
+        at: local(first, &reminder.time_zone)?,
+        now: local(now_ms, &reminder.time_zone)?,
+    })
+}
+
+/// `ms` in `zone`, for example `2026-12-10 09:00 (UTC+01:00), Thursday`: the
+/// weekday is written, as the model works it out wrong, and the date comes
+/// first, as the plugin's window reads it.
 fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
     let stamp = i64::try_from(ms)
         .map_err(|_out_of_range| RemindersError::Time("after the clock's range".into()))
@@ -357,7 +383,7 @@ fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
         .map_err(|error| RemindersError::Invalid(error.to_string()))?;
     Ok(stamp
         .to_zoned_datetime(zone)
-        .strftime("%Y-%m-%d %H:%M (UTC%:z)")
+        .strftime("%Y-%m-%d %H:%M (UTC%:z), %A")
         .to_string())
 }
 

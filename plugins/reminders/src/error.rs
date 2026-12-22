@@ -15,6 +15,21 @@ pub enum RemindersError {
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),
+    /// A one-time reminder whose moment has passed: it would never ring as
+    /// asked. The model gives a wrong year now and then; told that the mistake
+    /// is its own, it calls again with the right date (11 of 12, against 1 of
+    /// 12 when only told the date is past).
+    #[error(
+        "nothing was changed: you wrote a wrong date in \"at\": {at} is past, today is {now}. \
+         The user made no mistake: work out \"at\" again from today and call the tool again now, \
+         without asking."
+    )]
+    Past {
+        /// The moment asked for, in the reminder's time zone.
+        at: String,
+        /// The present, in the same time zone.
+        now: String,
+    },
     /// The text is empty or longer than the notice can carry.
     #[error("the reminder's text must hold 1 to {max} characters")]
     BadText {

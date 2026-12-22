@@ -13,7 +13,7 @@ fn arguments(value: &Value) -> Map<String, Value> {
 fn the_arguments_take_the_models_camel_case_and_refuse_another_field() {
     let created: CreateArgs = parse_json_object(arguments(&json!({
         "text": "appeler Paul",
-        "at": "2026-12-10T09:00",
+        "at": "2099-12-10T09:00",
         "timeZone": "Europe/Paris",
         "repeat": "weekly",
         "days": ["monday", "friday"]
@@ -27,7 +27,7 @@ fn the_arguments_take_the_models_camel_case_and_refuse_another_field() {
     assert!(
         parse_json_object::<CreateArgs>(arguments(&json!({
             "text": "x",
-            "at": "2026-12-10T09:00",
+            "at": "2099-12-10T09:00",
             "atMs": 0
         })))
         .is_err()
@@ -82,7 +82,7 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
                 "daySaid": "demain",
                 "timeSaid": "",
                 "text": "appeler le garage",
-                "at": "2026-12-13T09:00",
+                "at": "2099-12-13T09:00",
                 "timeZone": "Europe/Paris"
             }),
             "Not created: the user gave no time. Ask the user for it, and propose none.",
@@ -92,7 +92,7 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
                 "daySaid": "",
                 "timeSaid": "dans trois jours",
                 "text": "appeler le garage",
-                "at": "2026-12-15T19:30",
+                "at": "2099-12-15T19:30",
                 "timeZone": "Europe/Paris"
             }),
             "Not created: the user gave no time. Ask the user for it, and propose none.",
@@ -102,7 +102,7 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
                 "daySaid": "",
                 "timeSaid": "in three days",
                 "text": "pay the invoice",
-                "at": "2026-12-15T19:30",
+                "at": "2099-12-15T19:30",
                 "timeZone": "Europe/Paris"
             }),
             "Not created: the user gave no time. Ask the user for it, and propose none.",
@@ -112,7 +112,7 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
                 "daySaid": "",
                 "timeSaid": "à 9 heures",
                 "text": "payer le loyer",
-                "at": "2026-12-13T09:00",
+                "at": "2099-12-13T09:00",
                 "timeZone": "Europe/Paris",
                 "repeat": "monthly"
             }),
@@ -123,7 +123,7 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
                 "daySaid": "",
                 "timeSaid": "",
                 "text": "relever le compteur",
-                "at": "2026-12-13T09:00",
+                "at": "2099-12-13T09:00",
                 "timeZone": "Europe/Paris",
                 "repeat": "yearly"
             }),
@@ -163,7 +163,7 @@ async fn create_accepts_a_call_without_said_fields_and_one_with_valid_said_field
         .create(
             arguments(&json!({
                 "text": "appeler Paul",
-                "at": "2026-12-13T09:00",
+                "at": "2099-12-13T09:00",
                 "timeZone": "Europe/Paris"
             })),
             &cancel,
@@ -181,7 +181,7 @@ async fn create_accepts_a_call_without_said_fields_and_one_with_valid_said_field
                 "daySaid": "demain",
                 "timeSaid": "à neuf heures",
                 "text": "appeler le garage",
-                "at": "2026-12-13T09:00",
+                "at": "2099-12-13T09:00",
                 "timeZone": "Europe/Paris"
             })),
             &cancel,

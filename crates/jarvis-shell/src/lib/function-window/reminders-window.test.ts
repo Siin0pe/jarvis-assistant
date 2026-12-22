@@ -9,8 +9,8 @@ import { start } from "../../../../../plugins/reminders/window/window.js";
 import { parseList } from "../../../../../plugins/reminders/window/reminders.js";
 
 const LIST = [
-  "- r1: « Appeler Paul » (once), next 2026-12-14 09:00 (UTC+01:00)",
-  "- r2: « Sortir les poubelles » (every Monday, Thursday), next 2026-12-15 19:30 (UTC+01:00)",
+  "- r1: « Appeler Paul » (once), next 2026-12-14 09:00 (UTC+01:00), Monday",
+  "- r2: « Sortir les poubelles » (every Monday, Thursday), next 2026-12-15 19:30 (UTC+01:00), Tuesday",
 ].join("\n");
 
 /** The page's port to the HUD: the calls and cancels it posted, what else it said, and a way to answer it. */

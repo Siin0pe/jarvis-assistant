@@ -141,9 +141,10 @@ impl RemindersServer {
             repeat: arguments.repeat,
             days: arguments.days,
         };
+        let now = self.reminders.clock.now_ms();
         let done = {
             let mut state = self.reminders.state.lock().await;
-            state.update(&arguments.id, change)
+            state.update(&arguments.id, change, now)
         };
         self.after(done, None).await
     }
