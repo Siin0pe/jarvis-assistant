@@ -53,7 +53,7 @@ fn connections_within_a_tenth_of_the_context_are_sent_whole() {
     // 5 × about 500 tokens: under 3,276.
     let (mut owners, specs) = offered(5, 500);
     let all = specs.clone();
-    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     assert_eq!(kept, all);
     assert_eq!(deferred.specs.len(), 0);
     assert!(!owners.contains_key(TOOLS_LOAD));
@@ -62,7 +62,7 @@ fn connections_within_a_tenth_of_the_context_are_sent_whole() {
 #[test]
 fn connections_past_a_tenth_wait_for_tools_load_and_the_rest_stays() {
     let (mut owners, specs) = offered(81, 500);
-    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     assert_eq!(names(&kept), ["files.read", "ui.show", TOOLS_LOAD]);
     assert_eq!(deferred.specs.len(), 81);
     assert_eq!(owners.get(TOOLS_LOAD), Some(&PluginId::new(CORE_PLUGIN)));
@@ -132,7 +132,7 @@ fn a_line_of_the_index_is_the_first_sentence_cut_on_a_character() {
 #[test]
 fn a_loaded_tool_joins_the_request_once() {
     let (mut owners, specs) = offered(81, 500);
-    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     deferred.set_room(12_000, &kept);
     let result = deferred.load(&load_call(&["linear_3", "linear_7", "nope"]));
     assert_eq!(
@@ -151,7 +151,7 @@ fn a_loaded_tool_joins_the_request_once() {
 #[test]
 fn a_tool_loads_when_the_other_tools_fill_their_share() {
     let (mut owners, specs) = offered(81, 500);
-    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     let full: usize = kept.iter().map(tool_tokens).sum();
     deferred.set_room(full, &kept);
     assert_eq!(
@@ -164,7 +164,7 @@ fn a_tool_loads_when_the_other_tools_fill_their_share() {
 #[test]
 fn a_load_past_the_room_left_says_so_and_adds_nothing() {
     let (mut owners, specs) = offered(81, 500);
-    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     let full: usize = kept.iter().map(tool_tokens).sum();
     // The reserve, a tenth of the context, holds 6 tools of about 500.
     deferred.set_room(full, &kept);
@@ -188,7 +188,7 @@ fn a_load_past_the_room_left_says_so_and_adds_nothing() {
 #[test]
 fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
     let (mut owners, specs) = offered(81, 500);
-    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     deferred.set_room(12_000, &kept);
     let call = |tool: &str| {
         (
@@ -215,7 +215,7 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
 #[test]
 fn restore_sent_keeps_already_loaded_and_newly_asked_tools_across_a_refresh() {
     let (mut owners, specs) = offered(81, 500);
-    let (mut kept, previous) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut kept, previous) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     previous.set_room(12_000, &kept);
     previous.load(&load_call(&["linear_3"]));
     assert!(previous.add_asked(&mut kept));
@@ -223,8 +223,63 @@ fn restore_sent_keeps_already_loaded_and_newly_asked_tools_across_a_refresh() {
     previous.load(&load_call(&["linear_7"]));
 
     let (mut owners, specs) = offered(81, 500);
-    let (mut refreshed, next) = Deferred::split(&mut owners, specs, 32_768);
+    let (mut refreshed, next) = Deferred::split(&mut owners, specs, 32_768, 12_000);
     next.restore_sent(&previous, &mut refreshed, 12_000);
     assert!(names(&refreshed).contains(&"linear_3"));
     assert!(names(&refreshed).contains(&"linear_7"));
+}
+
+/// The tools of `owners`, each with one tool of about that many tokens, and
+/// the core's `ui.show`.
+fn owned(owned: &[(&str, usize)]) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    let (mut owners, mut specs) = offered(0, 0);
+    owners.remove("files.read");
+    specs.remove(0);
+    for (owner, tokens) in owned {
+        let name = format!("{owner}.tool");
+        owners.insert(name.clone(), PluginId::new(*owner));
+        specs.push(spec(&name, *tokens));
+    }
+    (owners, specs)
+}
+
+/// The study plugin was left out, though active for the user (JAR-495).
+#[test]
+fn the_largest_plugin_waits_when_the_definitions_pass_the_share() {
+    let (mut owners, specs) = owned(&[("files", 400), ("study", 600), ("web", 200)]);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 900);
+    assert_eq!(
+        names(&kept),
+        ["ui.show", "files.tool", "web.tool", TOOLS_LOAD]
+    );
+    assert!(kept.iter().map(tool_tokens).sum::<usize>() <= 900);
+    assert!(kept[3].description.contains("study.tool: Does study.tool"));
+
+    // It can still be used, past the share that the others fill.
+    assert!(owners.contains_key("study.tool"));
+    deferred.set_room(900, &kept);
+    let loaded = text(&deferred.load(&load_call(&["study.tool"])));
+    assert!(loaded.starts_with("Loaded: study.tool."), "{loaded}");
+}
+
+#[test]
+fn nothing_waits_when_all_fits_and_the_core_always_stays() {
+    let sizes = [("files", 400), ("study", 600), ("mcp:linear", 200)];
+    let (mut owners, specs) = owned(&sizes);
+    let all = specs.clone();
+    let (kept, _) = Deferred::split(&mut owners, specs, 32_768, 1_500);
+    assert_eq!(kept, all);
+
+    // No share at all: every plugin waits, a small connection too.
+    let (mut owners, specs) = owned(&sizes);
+    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768, 0);
+    assert_eq!(names(&kept), ["ui.show", TOOLS_LOAD]);
+    assert_eq!(deferred.specs.len(), 3);
+}
+
+#[test]
+fn a_plugin_waits_too_when_the_connections_waiting_is_not_enough() {
+    let (mut owners, specs) = owned(&[("files", 400), ("study", 600), ("mcp:linear", 4_000)]);
+    let (kept, _) = Deferred::split(&mut owners, specs, 32_768, 900);
+    assert_eq!(names(&kept), ["ui.show", "files.tool", TOOLS_LOAD]);
 }

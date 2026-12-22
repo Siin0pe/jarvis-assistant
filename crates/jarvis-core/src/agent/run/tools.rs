@@ -9,7 +9,7 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::super::ports::RegisteredTool;
-use super::super::prompt::{self, PromptBudget, tool_tokens};
+use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
 use super::parts::Parts;
@@ -96,68 +96,6 @@ pub(super) fn tool_specs(
     (owners, specs)
 }
 
-/// Keeps the tools whose definitions fit `share` estimated tokens: the core's
-/// always, then each other owner's tools whole, the owner with the smallest
-/// definitions first, so that one connection with many tools never pushes out
-/// the plugins' tools nor the core's. An owner left out loses its names in
-/// `owners`, so a call to one of its tools is read as unknown; the log says
-/// which owner and how many tools.
-pub(super) fn fit_tools(
-    owners: &mut HashMap<String, PluginId>,
-    specs: Vec<ToolSpec>,
-    share: usize,
-) -> Vec<ToolSpec> {
-    let core = PluginId::new(CORE_PLUGIN);
-    let owner_of = |spec: &ToolSpec| {
-        owners
-            .get(&spec.name)
-            .cloned()
-            .unwrap_or_else(|| core.clone())
-    };
-    let mut taken = 0_usize;
-    // Each other owner's tokens and number of tools.
-    let mut others: HashMap<PluginId, (usize, usize)> = HashMap::new();
-    for spec in &specs {
-        let tokens = tool_tokens(spec);
-        let owner = owner_of(spec);
-        if owner == core {
-            taken = taken.saturating_add(tokens);
-        } else {
-            let entry = others.entry(owner).or_default();
-            entry.0 = entry.0.saturating_add(tokens);
-            entry.1 += 1;
-        }
-    }
-    // Smallest first, then by id: the same tools from one turn to the next.
-    let mut by_size: Vec<(PluginId, (usize, usize))> = others.into_iter().collect();
-    by_size.sort_by(|(a, (a_tokens, _)), (b, (b_tokens, _))| {
-        a_tokens.cmp(b_tokens).then_with(|| a.cmp(b))
-    });
-    let mut left_out: Vec<PluginId> = Vec::new();
-    for (owner, (tokens, tools)) in by_size {
-        if taken.saturating_add(tokens) <= share {
-            taken += tokens;
-        } else {
-            tracing::warn!(
-                owner = %owner.as_str(),
-                tools,
-                tokens,
-                "the tools are left out of the request: their definitions do not fit the context"
-            );
-            left_out.push(owner);
-        }
-    }
-    if left_out.is_empty() {
-        return specs;
-    }
-    let kept: Vec<ToolSpec> = specs
-        .into_iter()
-        .filter(|spec| !left_out.contains(&owner_of(spec)))
-        .collect();
-    owners.retain(|_, owner| !left_out.contains(owner));
-    kept
-}
-
 /// The request, tool owners and context budget built once at the start of a
 /// turn.
 pub(super) struct PreparedTurn {
@@ -179,10 +117,9 @@ fn build_tools(
     budget: PromptBudget,
 ) -> (HashMap<String, PluginId>, Deferred, Vec<ToolSpec>) {
     let (mut owners, specs) = offered_tools(parts, registered, has_skills);
-    // The connections' tools past a tenth of the context wait for
-    // `tools.load`; the owners keep them, so a call to one is read.
-    let (specs, deferred) = Deferred::split(&mut owners, specs, ctx_size);
-    let specs = fit_tools(&mut owners, specs, budget.tools_share());
+    // What does not fit waits for `tools.load`; the owners keep it, so a call
+    // to one of these tools is read.
+    let (specs, deferred) = Deferred::split(&mut owners, specs, ctx_size, budget.tools_share());
     (owners, deferred, specs)
 }
 
