@@ -25,6 +25,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 pulldown-cmark.workspace = true
+linkify.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
