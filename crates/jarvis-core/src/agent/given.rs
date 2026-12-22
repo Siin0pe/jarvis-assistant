@@ -1,0 +1,153 @@
+//! The address of a connection comes from the user: a `connections.add`
+//! whose host is in none of the user's messages is not run, so no card ever
+//! offers a server the model made up (JAR-489). A made-up name may belong to
+//! nobody today and to anyone tomorrow.
+//!
+//! A tool's result does not count: it may repeat what the model wrote, or
+//! hold text from outside (ADR-0030).
+//!
+//! The address of a person, in a call to a connection, is not made up either:
+//! the user gave it, or a tool found it (`people.rs`).
+
+mod named;
+mod people;
+
+use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
+
+use crate::connections_tool::{self, Proposed};
+use named::names_whole;
+
+/// What the model reads for an address the user did not give. It never
+/// repeats the address.
+const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
+     Nothing was added. To link Gmail or Google Agenda, the user opens Fonctions and clicks \
+     Lier; for another server, ask the user for its address.";
+
+/// What the model reads for a person's address nobody gave.
+const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \
+     is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
+     with a tool that reads their mails or events.";
+
+/// The calls of one answer, each with the model's id for it.
+type Calls = Vec<(String, ToolCall)>;
+
+/// Splits `calls` into those that may run and the answers to those that hold
+/// an address made up, as far as `messages` tell.
+pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
+    let mut run = Calls::new();
+    let mut refused = Vec::new();
+    for (call_id, call) in calls {
+        match refusal(&call, messages) {
+            None => run.push((call_id, call)),
+            Some(text) => refused.push(ChatMessage::Tool {
+                call_id,
+                text: text.to_owned(),
+            }),
+        }
+    }
+    (run, refused)
+}
+
+/// Why `call` may not run, for the model to read, if its address is made up.
+fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<&'static str> {
+    if adds_a_made_up_host(call, messages) {
+        Some(NOT_GIVEN)
+    } else if people::made_up(call, messages) {
+        Some(NOBODY_GAVE)
+    } else {
+        None
+    }
+}
+
+/// Whether `call` adds a connection whose host the user wrote nowhere.
+/// Arguments that cannot be read are the tool's to refuse.
+fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
+    if !connections_tool::is_add(call) {
+        return false;
+    }
+    let Ok(proposed) = Proposed::read(&call.arguments) else {
+        return false;
+    };
+    let host = proposed.url.host();
+    !messages.iter().any(|message| match message {
+        ChatMessage::User(parts) => parts.iter().any(|part| match part {
+            ToolContent::Text { text } => names_whole(text, &host),
+            ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
+        }),
+        _ => false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+    use serde_json::json;
+
+    use super::split;
+    use crate::connections_tool::CONNECTIONS_ADD;
+
+    fn add(url: &str) -> (String, ToolCall) {
+        let call = ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(CORE_PLUGIN),
+            tool: CONNECTIONS_ADD.to_owned(),
+            arguments: json!({ "url": url }),
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        ("m0".to_owned(), call)
+    }
+
+    fn user(text: &str) -> ChatMessage {
+        ChatMessage::User(vec![ToolContent::Text {
+            text: text.to_owned(),
+        }])
+    }
+
+    #[test]
+    fn an_address_the_model_made_up_or_read_in_a_tool_is_never_added() {
+        let messages = [
+            user("Peux-tu l'envoyer ?"),
+            ChatMessage::Tool {
+                call_id: "m1".to_owned(),
+                text: "Results for https://mail-interface.example/".to_owned(),
+            },
+        ];
+        let (run, refused) = split(vec![add("https://mail-interface.example/")], &messages);
+        assert_eq!(run, []);
+        let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
+            unreachable!("one answer to one call: {refused:?}");
+        };
+        assert_eq!(call_id, "m0");
+        assert!(text.contains("clicks Lier"), "{text}");
+        assert!(!text.contains("mail-interface"), "{text}");
+    }
+
+    #[test]
+    fn a_mail_to_a_made_up_recipient_is_not_run_while_the_others_are() {
+        let (_, mut draft) = add("");
+        draft.plugin_id = PluginId::new("mcp:gmail");
+        draft.tool = "create_draft".to_owned();
+        draft.arguments = json!({ "to": ["test@example.com"] });
+        let mut search = draft.clone();
+        search.arguments = json!({ "query": "Paul" });
+        let calls = vec![("m0".to_owned(), draft), ("m1".to_owned(), search)];
+        let (run, refused) = split(calls, &[user("écris un mail de test")]);
+        assert_eq!(run.iter().map(|(id, _)| id).collect::<Vec<_>>(), ["m1"]);
+        let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
+            unreachable!("one answer to one call: {refused:?}");
+        };
+        assert_eq!(call_id, "m0");
+        assert!(text.contains("Ask the user"), "{text}");
+        assert!(!text.contains("test@"), "{text}");
+    }
+
+    #[test]
+    fn an_address_the_user_gave_is_added() {
+        let messages = [user("ajoute le serveur mcp.example.com")];
+        let (run, refused) = split(vec![add("https://mcp.example.com/mcp")], &messages);
+        assert_eq!(run.len(), 1);
+        assert!(refused.is_empty(), "{refused:?}");
+    }
+}

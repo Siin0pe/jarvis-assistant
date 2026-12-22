@@ -18,6 +18,7 @@ use jarvis_protocol::{
 };
 use reqwest::Client;
 use rmcp::ServiceExt;
+use rmcp::model::{ClientConfig, ProtocolVersion};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::auth::{
     AuthClient, AuthorizationManager, AuthorizationRequest, AuthorizationSession, OAuthClientConfig,
@@ -143,6 +144,14 @@ fn registered_client(server: &RegisteredServer) -> Result<&RegisteredClient, Con
     })
 }
 
+/// What Jarvis says of itself as it opens a session: the newest version that
+/// opens with `initialize`. rmcp's default is 2026-07-28, which has no
+/// `initialize`: a server that knows it refuses the command (Google's answer
+/// -32601, « Method not supported »).
+fn client_info() -> ClientConfig {
+    ClientConfig::default().with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
+}
+
 #[async_trait]
 impl McpConnector for HttpConnector {
     fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
@@ -224,10 +233,10 @@ impl McpConnector for HttpConnector {
         let stop = CancellationToken::new();
         // A child token: rmcp cancels its own when the connection ends, and
         // `stop` must tell only a stop Jarvis asked for.
-        let service =
-            ().serve_with_ct(transport, stop.child_token())
-                .await
-                .map_err(|err| failure::initialization(&err))?;
+        let service = client_info()
+            .serve_with_ct(transport, stop.child_token())
+            .await
+            .map_err(|err| failure::initialization(&err))?;
         let tools = service
             .peer()
             .list_all_tools()
@@ -235,14 +244,18 @@ impl McpConnector for HttpConnector {
             .map_err(|err| failure::request(&err))?;
         let tools = tools.into_iter().map(convert::tool_spec).collect();
         tracing::info!(connection_id = %connection.id, "MCP server online connected");
-        Ok(Box::new(RmcpSession::run(
+        let session = RmcpSession::run(
             connection.id.owner(),
             connection.id.to_string(),
             tools,
             None,
             service,
             stop,
-        )))
+        );
+        let known = self
+            .registered(&connection.url)
+            .map_or(&[][..], |server| server.known_failures);
+        Ok(Box::new(session.with_known_failures(known)))
     }
 
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {

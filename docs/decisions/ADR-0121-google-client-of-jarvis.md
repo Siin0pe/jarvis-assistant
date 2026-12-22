@@ -22,6 +22,7 @@ Three facts, checked on 2026-12-22, shape the answer:
 - **A server whose client is registered by hand is a `RegisteredServer`**: its origin, its client, the rights to ask, and what its sign-in page wants beyond OAuth. It is matched on the whole origin. Without kept tokens, `connect` asks for the sign-in and sends nothing.
 - **Each server asks its own rights**, those Google lists for its tools. Agenda and Gmail are linked separately.
 - **The sign-in asks `access_type=offline` and `prompt=consent`**: otherwise an account that signed in once may get no refresh token, and the user signs in again every hour.
+- **An error whose words mislead is explained** (`KnownFailure`, JAR-489). For an account made without a Gmail address, Google signs in, lists the tools, then answers « Gmail is not enabled for this Google Account » to every call; the model told the user to look for a setting. The server's description now holds what that error means, link an account that has a mailbox, and the model reads it after Google's words.
 - **The catalogue is shown** at the top of « Ajouter une connexion », each server with what it reads and changes, and its button.
 
 ## Consequences

@@ -21,13 +21,18 @@
 
 use jarvis_protocol::Thinking;
 
+mod mail;
 mod phrases;
+mod words;
+
+pub(super) use mail::{MailClaim, claimed as mail_claimed};
 
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
     PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, SUBORDINATORS,
     WHOLE_SENTENCE_CLAIMS,
 };
+use words::{normalize, starts_a_word};
 
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
@@ -66,18 +71,6 @@ pub(super) enum Watch {
 pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
     (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
-}
-
-fn normalize(text: &str) -> String {
-    let mut text = text
-        .to_lowercase()
-        .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
-    for &(with_adverb, bare) in AUXILIARY_ADVERBS {
-        if text.contains(with_adverb) {
-            text = text.replace(with_adverb, bare);
-        }
-    }
-    text
 }
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
@@ -199,14 +192,6 @@ fn acts_after(rest: &str) -> bool {
         || ["er", "ir", "re", "oir"]
             .iter()
             .any(|end| next.chars().count() > 3 && next.ends_with(end))
-}
-
-/// Whether the text at `at` starts a word.
-fn starts_a_word(sentence: &str, at: usize) -> bool {
-    !sentence[..at]
-        .chars()
-        .next_back()
-        .is_some_and(char::is_alphanumeric)
 }
 
 /// Whether `before`, the words before a claim, end with a subordinator.

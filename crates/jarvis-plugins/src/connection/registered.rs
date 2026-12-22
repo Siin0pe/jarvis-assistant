@@ -6,6 +6,8 @@
 use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;
 
+use crate::known_failure::KnownFailure;
+
 /// An OAuth client registered by hand with an authorization server.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RegisteredClient {
@@ -34,6 +36,8 @@ pub struct RegisteredServer {
     /// What the authorization server wants on the sign-in page's address
     /// beyond OAuth's own parameters.
     pub parameters: Vec<(&'static str, &'static str)>,
+    /// The errors of its tools whose own words mislead.
+    pub known_failures: &'static [KnownFailure],
 }
 
 impl RegisteredServer {
@@ -64,6 +68,7 @@ mod tests {
             }),
             scopes: vec!["mail.read".to_owned()],
             parameters: vec![("access_type", "offline")],
+            known_failures: &[],
         }
     }
 

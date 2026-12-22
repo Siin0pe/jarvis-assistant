@@ -7,11 +7,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_plugins::{Browser, HttpConnector, RegisteredClient, RegisteredServer};
+use jarvis_plugins::{Browser, HttpConnector, KnownFailure, RegisteredClient, RegisteredServer};
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
     ConnectionUrl, ConnectionVault, Lang, McpConnector, StoreError, ToolCall, ToolCallId,
-    ToolOutcome, TurnId,
+    ToolContent, ToolOutcome, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -285,6 +285,10 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
         client,
         scopes: vec!["agenda.own".to_owned()],
         parameters: vec![("access_type", "offline")],
+        known_failures: &[KnownFailure {
+            says: "no mailbox here",
+            means: "Link another account.",
+        }],
     }]
 }
 
@@ -335,6 +339,26 @@ async fn a_registered_client_signs_in_without_a_401_and_refreshes_with_its_secre
     fake.behaviour.lock().requires_token = true;
     let session = connector.connect(&connection).await.unwrap();
     calls_the_tool(session.as_ref(), &connection).await;
+    // An error the server is known for is explained to the model.
+    fake.behaviour.lock().call_error = Some("There is no mailbox here.");
+    let failed = session
+        .call(
+            &TurnId::new("turn-1"),
+            &call(&connection),
+            CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(failed.outcome, ToolOutcome::Failed);
+    let text = |text: &str| ToolContent::Text {
+        text: text.to_owned(),
+    };
+    assert_eq!(
+        failed.content,
+        [
+            text("There is no mailbox here."),
+            text("Link another account.")
+        ]
+    );
     session.stop().await;
     let grants = fake.behaviour.lock().grants.clone();
     assert_eq!(grants[..2], ["authorization_code", "refresh_token"]);
