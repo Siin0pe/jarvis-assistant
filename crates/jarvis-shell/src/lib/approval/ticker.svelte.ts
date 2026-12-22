@@ -42,7 +42,8 @@ export class Ticker {
   #tick = (frameMs: number): void => {
     this.#frame = null;
     const now = this.clock.now();
-    if (frameMs - this.#last >= FRAME_MS) {
+    // The last frame is drawn however soon it comes: nothing follows it.
+    if (now >= this.#until || frameMs - this.#last >= FRAME_MS) {
       this.#last = frameMs;
       this.now = now;
     }
