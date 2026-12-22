@@ -1,10 +1,10 @@
-//! The connections' tools the request only names (ADR-0111): past a tenth of
-//! the context, a connection's tools are left out of the request, and the
-//! core tool `tools.load`, whose description is their index (each tool's
+//! The tools the request only names (ADR-0111): the connections' past a tenth
+//! of the context, then the largest plugins' while the definitions pass the
+//! tools' share. They are left out of the request, and the core tool `tools.load`, whose description is their index (each tool's
 //! name and the first sentence of its description), gives the model the
 //! definitions it asks for, for the rest of the turn.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use jarvis_protocol::{
     CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, CoreToolName, PluginId, ToolCall,
@@ -54,37 +54,32 @@ struct Loads {
 }
 
 impl Deferred {
-    /// Splits the offered `specs`: when the connections' tools take more
-    /// than a tenth of `ctx_size`, they leave the request for the turn's
-    /// [`Deferred`], and `tools.load`, their index in its description, joins
-    /// it, owned by the core in `owners`. The plugins' and the core's tools
-    /// always stay.
+    /// Splits the offered `specs`: the tools of the owners [`waiting`] names
+    /// leave the request for the turn's [`Deferred`], and `tools.load`, their
+    /// index in its description, joins it, owned by the core in `owners`.
+    /// The core's tools always stay.
     pub(super) fn split(
         owners: &mut HashMap<String, PluginId>,
         specs: Vec<ToolSpec>,
         ctx_size: u32,
+        tools_share: usize,
     ) -> (Vec<ToolSpec>, Self) {
-        let share = share(ctx_size);
-        let is_connection = |spec: &ToolSpec| {
-            owners
-                .get(&spec.name)
-                .is_some_and(|owner| owner.as_str().starts_with(CONNECTION_OWNER_PREFIX))
-        };
-        let taken: usize = specs
-            .iter()
-            .filter(|spec| is_connection(spec))
-            .map(tool_tokens)
-            .sum();
-        if taken <= share {
+        let tenth = share(ctx_size);
+        let waiting = waiting(owners, &specs, tenth, tools_share);
+        if waiting.is_empty() {
             return (specs, Self::default());
         }
         let (deferred, mut kept): (Vec<ToolSpec>, Vec<ToolSpec>) =
-            specs.into_iter().partition(|spec| is_connection(spec));
-        kept.push(load_spec(&deferred, share));
+            specs.into_iter().partition(|spec| {
+                owners
+                    .get(&spec.name)
+                    .is_some_and(|owner| waiting.contains(owner))
+            });
+        kept.push(load_spec(&deferred, tenth));
         owners.insert(TOOLS_LOAD.to_owned(), PluginId::new(CORE_PLUGIN));
         let deferred = Self {
             specs: deferred,
-            reserve: share,
+            reserve: tenth,
             ..Self::default()
         };
         (kept, deferred)
@@ -235,6 +230,76 @@ impl Deferred {
         }
         self.add_asked(tools);
     }
+}
+
+/// The estimated tokens of an owner's tools: their definitions, and their
+/// lines in the index.
+#[derive(Debug, Clone, Copy, Default)]
+struct Size {
+    whole: usize,
+    index: usize,
+}
+
+/// The owners whose tools wait for `tools.load`: every connection when
+/// together they take more than `tenth` estimated tokens, then the owner with
+/// the largest definitions, one after the other, while what stays passes
+/// `tools_share`. Left out instead, a plugin the user sees as active could
+/// never be used, and nothing said so.
+fn waiting(
+    owners: &HashMap<String, PluginId>,
+    specs: &[ToolSpec],
+    tenth: usize,
+    tools_share: usize,
+) -> HashSet<PluginId> {
+    let mut taken = 0_usize;
+    let mut sizes: HashMap<&PluginId, Size> = HashMap::new();
+    for spec in specs {
+        let tokens = tool_tokens(spec);
+        taken = taken.saturating_add(tokens);
+        // A tool with no owner is the core's.
+        if let Some(owner) = owners
+            .get(&spec.name)
+            .filter(|owner| owner.as_str() != CORE_PLUGIN)
+        {
+            let size = sizes.entry(owner).or_default();
+            size.whole += tokens;
+            size.index += estimated_tokens(&index_line(spec));
+        }
+    }
+    // Largest first, then by id: the same owners from one turn to the next.
+    let mut largest: Vec<(&PluginId, Size)> = sizes.into_iter().collect();
+    largest
+        .sort_by(|(a, a_size), (b, b_size)| b_size.whole.cmp(&a_size.whole).then_with(|| a.cmp(b)));
+    let (connections, plugins): (Vec<_>, Vec<_>) = largest
+        .iter()
+        .partition(|(owner, _)| owner.as_str().starts_with(CONNECTION_OWNER_PREFIX));
+    let together: usize = connections.iter().map(|(_, size)| size.whole).sum();
+    let (first, rest) = if together > tenth {
+        (connections, plugins)
+    } else {
+        (Vec::new(), largest)
+    };
+
+    let mut left = taken;
+    let mut waiting = HashSet::new();
+    let mut index = tool_tokens(&load_spec(&[], tenth));
+    let mut wait = |owner: &PluginId, size: Size| {
+        taken -= size.whole;
+        index += size.index;
+        waiting.insert(owner.clone());
+        taken.saturating_add(index.min(tenth))
+    };
+    for (owner, size) in first {
+        left = wait(owner, size);
+    }
+    for (owner, size) in rest {
+        if left <= tools_share {
+            break;
+        }
+        left = wait(owner, size);
+        tracing::info!(owner = %owner.as_str(), tokens = size.whole, "the tools wait for tools.load");
+    }
+    waiting
 }
 
 /// What asking one tool to load gives.
