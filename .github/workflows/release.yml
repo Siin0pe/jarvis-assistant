@@ -204,6 +204,11 @@ jobs:
           # Compiled into the build (`jarvis-protocol`), and the default of the
           # `updateChannel` setting (ADR-0066).
           JARVIS_UPDATE_CHANNEL: ${{ needs.check.outputs.channel }}
+          # Jarvis's own Google client (ADR-0121): Google forbids it in
+          # public code. Without it the build works, but links no Google
+          # account.
+          JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
+          JARVIS_GOOGLE_CLIENT_SECRET: ${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}
         run: npm run tauri build -- --bundles "${{ matrix.bundle }}" --config "$UPDATER_CONFIG"
 
       # What was built, not the configuration: the installer is listed before

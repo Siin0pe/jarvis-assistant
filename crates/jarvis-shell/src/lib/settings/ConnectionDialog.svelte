@@ -4,9 +4,11 @@
   // in and what it asks before anything is recorded; then a name and a
   // publisher, `connection.add` and `connection.connect`, after which the
   // window follows the connection's state (the sign-in in the browser,
-  // connected, refused, expired) and offers to try again. Mounted while
+  // connected, refused, expired) and offers to try again. The servers of
+  // the catalogue come first, each linked in one click. Mounted while
   // open: it opens modal, and gives the focus back when it goes.
   import type { Send } from "../bridge/send";
+  import type { CatalogueEntry } from "../protocol/CatalogueEntry";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
@@ -15,6 +17,7 @@
   import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
   import TextField from "../ui/TextField.svelte";
+  import CatalogueList from "./CatalogueList.svelte";
   import {
     connectionLine,
     connectionRefusal,
@@ -47,6 +50,7 @@
   let address = $state("");
   let name = $state("");
   let publisher = $state("");
+  let known = $state.raw<readonly CatalogueEntry[]>([]);
   let working = $state(false);
   let problem = $state<string | null>(null);
   const id = $props.id();
@@ -99,16 +103,21 @@
     } else problem = texts.connections.refused.other;
   }
 
-  async function add(url: string): Promise<void> {
-    if (working || name.trim() === "") return;
+  // Without the catalogue the window still adds a server by its address.
+  void ask({ type: "connection.catalogue" }).then((outcome) => {
+    if (outcome?.status === "connection_catalogue") known = outcome.entries;
+  });
+
+  async function addTyped(url: string): Promise<void> {
+    if (name.trim() === "") return;
+    await add(name.trim(), url, publisher.trim() === "" ? null : publisher.trim());
+  }
+
+  async function add(name: string, url: string, publisher: string | null): Promise<void> {
+    if (working) return;
     working = true;
     problem = null;
-    const outcome = await ask({
-      type: "connection.add",
-      name: name.trim(),
-      url,
-      publisher: publisher.trim() === "" ? null : publisher.trim(),
-    });
+    const outcome = await ask({ type: "connection.add", name, url, publisher });
     if (outcome === null || outcome.status !== "connection") {
       working = false;
       problem = outcome === null ? texts.connections.refused.unreachable : refusalOf(outcome);
@@ -147,6 +156,10 @@
   <h2 id="{id}-title" class="text-section">{texts.connections.dialog.title}</h2>
 
   {#if step.kind === "address"}
+    {#if known.length > 0}
+      <CatalogueList entries={known} {working} onlink={(entry) => void add(entry.name, entry.url, entry.publisher)} />
+      <h3 class="text-label">{texts.connections.dialog.other}</h3>
+    {/if}
     <TextField
       label={texts.connections.dialog.url}
       showLabel
@@ -180,14 +193,14 @@
         showLabel
         maxlength={80}
         bind:value={name}
-        onkeydown={(event) => onenter(event, () => void add(url))}
+        onkeydown={(event) => onenter(event, () => void addTyped(url))}
       />
       <TextField
         label={texts.connections.dialog.publisher}
         showLabel
         maxlength={80}
         bind:value={publisher}
-        onkeydown={(event) => onenter(event, () => void add(url))}
+        onkeydown={(event) => onenter(event, () => void addTyped(url))}
       />
     {/if}
     <div class="actions">
@@ -195,7 +208,7 @@
         <Button
           variant="primary"
           aria-disabled={working || name.trim() === ""}
-          onclick={() => void add(url)}
+          onclick={() => void addTyped(url)}
         >
           {working ? texts.connections.dialog.adding : texts.connections.dialog.addAndConnect}
         </Button>
@@ -251,6 +264,7 @@
   }
 
   h2,
+  h3,
   p,
   dl,
   dd {

@@ -53,7 +53,8 @@ mod session;
 pub mod test_support;
 
 pub use connection::{
-    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, SystemBrowser,
+    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, RegisteredClient,
+    RegisteredServer, SystemBrowser, google_servers,
 };
 use notices::Notices;
 pub use session::PLUGIN_EXIT_GRACE;

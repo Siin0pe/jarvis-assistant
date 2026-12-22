@@ -43,7 +43,7 @@ const KNOWN: [Known; 2] = [
             ConnectionChange::UpdateEvents,
             ConnectionChange::AnswerInvitations,
         ],
-        sign_in: CatalogueSignIn::ClientOfTheUser,
+        sign_in: CatalogueSignIn::ClientOfJarvis,
     },
     // The same page: get_message, get_thread, search_threads, get_draft,
     // list_drafts, list_labels, list_filters; create_draft, update_draft,
@@ -66,7 +66,7 @@ const KNOWN: [Known; 2] = [
             ConnectionChange::MarkSpam,
             ConnectionChange::TrashMail,
         ],
-        sign_in: CatalogueSignIn::ClientOfTheUser,
+        sign_in: CatalogueSignIn::ClientOfJarvis,
     },
 ];
 
@@ -111,11 +111,11 @@ mod tests {
     }
 
     #[test]
-    fn a_google_server_is_reached_without_elicitation_with_the_users_client() {
+    fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in entries() {
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1self"), "{}", entry.url);
-            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfTheUser);
+            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
         }
     }
 

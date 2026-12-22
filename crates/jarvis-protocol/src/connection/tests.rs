@@ -149,7 +149,7 @@ fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
         url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1self").unwrap(),
         reads: vec![ConnectionReading::Events, ConnectionReading::FreeTime],
         changes: vec![ConnectionChange::AnswerInvitations],
-        sign_in: CatalogueSignIn::ClientOfTheUser,
+        sign_in: CatalogueSignIn::ClientOfJarvis,
     };
     let wire = json!({
         "id": "google_calendar",
@@ -158,7 +158,7 @@ fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
         "url": "https://calendarmcp.googleapis.com/mcp/v1self",
         "reads": ["events", "free_time"],
         "changes": ["answer_invitations"],
-        "signIn": "client_of_the_user",
+        "signIn": "client_of_jarvis",
     });
     assert_eq!(serde_json::to_value(&entry).unwrap(), wire);
     assert_eq!(

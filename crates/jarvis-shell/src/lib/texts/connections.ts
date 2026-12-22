@@ -1,7 +1,9 @@
 // « Fonctions »: the connections to services online, beside the plugins,
 // their page and the window that adds one. Part of `texts`.
 
+import type { ConnectionChange } from "../protocol/ConnectionChange";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
+import type { ConnectionReading } from "../protocol/ConnectionReading";
 import { UNREACHABLE } from "./shared";
 
 export const connectionTexts = {
@@ -21,6 +23,7 @@ export const connectionTexts = {
       authorization_refused: "Connexion refusée.",
       authorization_timed_out: "La connexion a expiré.",
       authorization_unsupported: "Ce service ne laisse pas Jarvis se connecter.",
+      client_missing: "Cette version de Jarvis ne peut pas se connecter à ce service.",
       browser_unavailable: "Jarvis n'a pas pu ouvrir ton navigateur.",
       vault_unavailable: "Jarvis n'a pas pu garder ta connexion dans le coffre du système.",
       tool_taken: "Un outil de ce service porte le nom d'un outil déjà installé.",
@@ -49,6 +52,13 @@ export const connectionTexts = {
     },
     dialog: {
       title: "Ajouter une connexion",
+      /** The servers Jarvis knows, each linked in one click. */
+      known: "Lier ton compte",
+      link: "Lier",
+      linkNamed: (name: string) => `Lier ${name}`,
+      reads: (what: string) => `Lit : ${what}.`,
+      changes: (what: string) => `Avec ton accord : ${what}.`,
+      other: "Un autre service",
       url: "Adresse du serveur",
       urlPlaceholder: "https://",
       read: "Lire",
@@ -70,5 +80,26 @@ export const connectionTexts = {
       finish: "Terminer",
       close: "Fermer",
     },
+    /** What a known server reads, after « Lit ». */
+    reading: {
+      events: "tes événements",
+      calendars: "tes agendas",
+      free_time: "tes disponibilités",
+      mail: "tes mails",
+      drafts: "tes brouillons",
+      labels: "tes libellés",
+      filters: "tes filtres",
+    } satisfies Record<ConnectionReading, string>,
+    /** What it changes, after « Avec ton accord ». */
+    changing: {
+      create_events: "créer un événement",
+      update_events: "modifier un événement",
+      answer_invitations: "répondre à une invitation",
+      write_drafts: "écrire un brouillon, sans l'envoyer",
+      label_mail: "classer un mail",
+      create_filters: "créer un filtre",
+      mark_spam: "signaler un spam",
+      trash_mail: "mettre un mail à la corbeille",
+    } satisfies Record<ConnectionChange, string>,
   },
 } as const;

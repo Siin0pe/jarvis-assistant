@@ -70,10 +70,10 @@ pub enum CatalogueSignIn {
     /// Jarvis registers itself with the server's authorization server: its
     /// Client ID Metadata Document, else Dynamic Client Registration.
     RegistersItself,
-    /// The authorization server registers no client on its own: the user
-    /// creates one in their own account with the publisher (a Google Cloud
-    /// project), and gives Jarvis its id and secret.
-    ClientOfTheUser,
+    /// The authorization server registers no client on its own: Jarvis
+    /// signs in with the one its maintainers registered, and the user only
+    /// signs in to their account (ADR-0121).
+    ClientOfJarvis,
 }
 
 /// One server of the catalogue, as `connection.catalogue` lists it.
