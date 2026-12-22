@@ -1,6 +1,6 @@
 # Jarvis's Office plugin (JAR-26, JAR-27, JAR-28, spec §6.4.1, EF-18): reads
 # and edits the Word, PowerPoint and Excel documents the user has open, through
-# COM, and the .docx files that are not open, as OOXML. Word edits run with
+# COM, and the .docx and .xlsx files that are not open, as OOXML. Word edits run with
 # Track Changes on and the user's setting restored afterwards, and a file is
 # changed with tracked changes; every edit keeps the existing formatting. The
 # HUD surface is a follow-up.
@@ -31,4 +31,7 @@ tools = [
   { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
   { name = "xlsx.read", label = { en = "Read an Excel workbook", fr = "Lire un classeur Excel" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
   { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = "Write in {/document}", fr = "Écrire dans {/document}" } },
+  # An Excel file that is not open, reached by its path as a Word one is.
+  { name = "xlsx.read_file", label = { en = "Read an Excel file", fr = "Lire un fichier Excel" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
+  { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write in {/path}", fr = "Écrire dans {/path}" } },
 ]

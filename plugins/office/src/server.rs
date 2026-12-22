@@ -14,12 +14,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::args::{
     self, DocumentArgs, EditArgs, FileEditArgs, FileReadArgs, PptxEditArgs, PptxReadArgs,
-    XlsxReadArgs, XlsxWriteArgs,
+    XlsxFileReadArgs, XlsxFileWriteArgs, XlsxReadArgs, XlsxWriteArgs,
 };
 use crate::document::{OpenDocument, Selector};
 use crate::error::OfficeError;
 use crate::excel::{Excel, Sheet};
-use crate::ooxml::docx;
+use crate::ooxml::{docx, xlsx};
 use crate::powerpoint::{PowerPoint, Slide};
 use crate::word::Word;
 use names::OfficeTool;
@@ -61,6 +61,10 @@ enum Work {
     XlsxRead(XlsxReadArgs),
     /// Write one cell of one Excel workbook.
     XlsxWrite(XlsxWriteArgs),
+    /// Read one closed Excel file.
+    XlsxFileRead(XlsxFileReadArgs),
+    /// Write one cell of one closed Excel file.
+    XlsxFileWrite(XlsxFileWriteArgs),
 }
 
 impl OfficeServer {
@@ -119,6 +123,12 @@ impl OfficeServer {
             OfficeTool::XlsxWrite => {
                 Work::XlsxWrite(parse_json_object(request.arguments.unwrap_or_default())?)
             }
+            OfficeTool::XlsxReadFile => {
+                Work::XlsxFileRead(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            OfficeTool::XlsxWriteFile => {
+                Work::XlsxFileWrite(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
         };
         if cancel.is_cancelled() {
             return Err(cancelled());
@@ -162,6 +172,8 @@ fn run(
         Work::PptxEdit(args) => pptx_edit(office.powerpoint.as_ref(), args, cancel),
         Work::XlsxRead(args) => xlsx_read(office.excel.as_ref(), args),
         Work::XlsxWrite(args) => xlsx_write(office.excel.as_ref(), args, cancel),
+        Work::XlsxFileRead(args) => xlsx_file_read(args),
+        Work::XlsxFileWrite(args) => xlsx_file_write(args, cancel),
     }
 }
 
@@ -292,11 +304,32 @@ fn pptx_edit(
 fn xlsx_read(excel: &dyn Excel, args: XlsxReadArgs) -> Result<String, OfficeError> {
     let selector = Selector::parse(&args.document);
     let (sheet, range) = args.check()?;
+    let range = range.map(|range| range.to_string());
     let found = excel.read(&selector, sheet.as_deref(), range.as_deref())?;
-    if found.is_empty() {
-        return Ok("The workbook has no sheet.".to_owned());
+    Ok(sheets_text(&found))
+}
+
+/// Reads one closed Excel file.
+fn xlsx_file_read(args: XlsxFileReadArgs) -> Result<String, OfficeError> {
+    let (path, sheet, range) = args.check()?;
+    Ok(sheets_text(&xlsx::read(&path, sheet.as_deref(), range)?))
+}
+
+/// Writes one cell of one closed Excel file.
+fn xlsx_file_write(
+    args: XlsxFileWriteArgs,
+    cancel: &CancellationToken,
+) -> Result<String, OfficeError> {
+    let (path, write) = args.plan()?;
+    xlsx::write(&path, &write, cancel)
+}
+
+/// The sheets read from a workbook, as the model reads them.
+fn sheets_text(sheets: &[Sheet]) -> String {
+    if sheets.is_empty() {
+        return "The workbook has no sheet.".to_owned();
     }
-    Ok(found.iter().map(sheet_text).collect::<Vec<_>>().join("\n"))
+    sheets.iter().map(sheet_text).collect::<Vec<_>>().join("\n")
 }
 
 /// One sheet as the model reads it.

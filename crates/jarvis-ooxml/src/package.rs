@@ -36,6 +36,56 @@ impl Package {
         Self { path }
     }
 
+    /// Where the package is.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Checks that no XML part holds more than [`MAX_PART_BYTES`] once
+    /// decompressed, by reading them: for a caller that hands the file to a
+    /// library with no bound of its own.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Package::read_part`].
+    pub fn check_xml_parts(&self) -> Result<(), Error> {
+        let file = File::open(&self.path).map_err(|source| Error::Io {
+            path: display(&self.path),
+            source,
+        })?;
+        let mut archive = ZipArchive::new(file)
+            .map_err(|source| not_a_package(&self.path, "the package", source))?;
+        for index in 0..archive.len() {
+            let mut entry = archive
+                .by_index(index)
+                .map_err(|source| not_a_package(&self.path, "the package", source))?;
+            let is_xml = entry.name().is_ok_and(|name| {
+                Path::new(name.as_ref())
+                    .extension()
+                    .is_some_and(|extension| extension == "xml" || extension == "rels")
+            });
+            if !is_xml {
+                continue;
+            }
+            let read = std::io::copy(
+                &mut entry.by_ref().take(MAX_PART_BYTES + 1),
+                &mut std::io::sink(),
+            )
+            .map_err(|source| Error::Io {
+                path: display(&self.path),
+                source,
+            })?;
+            if read > MAX_PART_BYTES {
+                return Err(Error::Document {
+                    path: display(&self.path),
+                    reason: format!("a part holds more than {} MiB", MAX_PART_BYTES >> 20),
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// One part, decompressed.
     ///
     /// # Errors
@@ -76,6 +126,22 @@ impl Package {
         Ok(bytes)
     }
 
+    /// Whether the package has this part.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the file cannot be read, and
+    /// [`Error::Document`] when it is not a `ZIP` archive.
+    pub fn has_part(&self, part: &str) -> Result<bool, Error> {
+        let file = File::open(&self.path).map_err(|source| Error::Io {
+            path: display(&self.path),
+            source,
+        })?;
+        let archive =
+            ZipArchive::new(file).map_err(|source| not_a_package(&self.path, part, source))?;
+        Ok(archive.index_for_name(part).is_some())
+    }
+
     /// Rewrites the package with `bytes` in place of `part`, every other entry
     /// copied as it was.
     ///
@@ -85,6 +151,18 @@ impl Package {
     /// [`Error::Document`] when it is not a `ZIP` archive, has no such
     /// part, or cannot be written back.
     pub fn replace_part(&self, part: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.change_parts(&[(part, bytes)], &[])
+    }
+
+    /// Rewrites the package with each part of `replaced` holding its new
+    /// bytes, without the parts of `removed`, and every other entry copied as
+    /// it was: all the changes reach the disk, or none does.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Package::replace_part`], for each part named.
+    pub fn change_parts(&self, replaced: &[(&str, &[u8])], removed: &[&str]) -> Result<(), Error> {
+        let part = replaced.first().map_or("the package", |(name, _)| *name);
         let folder = self.path.parent().ok_or_else(|| Error::Document {
             path: display(&self.path),
             reason: "the file has no folder to write in".to_owned(),
@@ -117,7 +195,7 @@ impl Package {
                 path: display(&self.path),
                 source,
             })?;
-        let mut found = false;
+        let mut found = 0;
         {
             let mut writer = ZipWriter::new(temporary.as_file_mut());
             for index in 0..archive.len() {
@@ -128,14 +206,18 @@ impl Package {
                     .name()
                     .map_err(|source| not_a_package(&self.path, part, source))?
                     .into_owned();
-                if name == part {
+                if removed.contains(&name.as_str()) {
+                    found += 1;
+                } else if let Some((part, bytes)) =
+                    replaced.iter().find(|(part, _)| *part == name.as_str())
+                {
                     if entry.is_dir() {
                         return Err(Error::Document {
                             path: display(&self.path),
                             reason: format!("{part} is a folder, not a part"),
                         });
                     }
-                    found = true;
+                    found += 1;
                     // Word writes its parts deflated; anything else is stored
                     // or, where this build can read it, written back deflated.
                     let method = if entry.compression() == CompressionMethod::Stored {
@@ -159,10 +241,12 @@ impl Package {
                         .map_err(|source| not_a_package(&self.path, part, source))?;
                 }
             }
-            if !found {
+            // Each part is named once in a package: `ZipArchive` keeps one
+            // entry per name.
+            if found != replaced.len() + removed.len() {
                 return Err(Error::Document {
                     path: display(&self.path),
-                    reason: format!("the package has no {part}"),
+                    reason: format!("the package lacks {part} or a part changed with it"),
                 });
             }
             writer

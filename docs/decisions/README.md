@@ -122,6 +122,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0116](ADR-0116-tool-access-and-parsed-rules.md) | A tool's manifest says one `access` (`reads`, `readsShallow`, `changesNothing`, `changes`) instead of three flags; the gate keeps each tool parsed as `ToolRules`, where a confirmation exists only for a change and a wait sentence only for a read | Accepted |
 | [0117](ADR-0117-muse-glimmer-and-gpu-vision-with-ram-offload.md) | Muse Glimmer 1.5 (30B) beside Qwen4-35B-A3B (`32gb-glimmer`), llama.cpp b13551, vision (`--mmproj-offload`) and compute on the GPU, automatic RAM weight offloading (`--moe-cache-fit`, `--fit on`) and hybrid GPU + RAM selection in onboarding | Proposed |
 | [0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md) | Turn speech pacing: silence on short tool turns, one opening phrase (« Je m'en occupe. » or a slow tool's sentence) on long tasks spoken via `VoiceLink::speak_while` and dropped if stale before playback, only confirmation cards spoken aloud | Accepted |
+| [0119](ADR-0119-excel-files-by-path.md) | An Excel file is changed one cell at a time by `jarvis-ooxml`, and read by `calamine`, with no Office and on every system | Proposed |
 
 ## Template
 

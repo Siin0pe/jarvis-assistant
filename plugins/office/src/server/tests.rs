@@ -327,7 +327,7 @@ async fn the_tools_say_office_is_unavailable_here() {
 }
 
 #[test]
-fn the_tools_are_the_nine_the_manifest_declares() {
+fn the_tools_are_those_the_manifest_declares() {
     let tools = super::tools::tools();
     let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
     assert_eq!(
@@ -342,6 +342,8 @@ fn the_tools_are_the_nine_the_manifest_declares() {
             "pptx.edit",
             "xlsx.read",
             "xlsx.write",
+            "xlsx.read_file",
+            "xlsx.write_file",
         ]
     );
     assert_eq!(tools[6].input_schema["additionalProperties"], json!(false));

@@ -23,7 +23,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   answer « unavailable on this system ». A `.docx` that is not
   open is read and edited as OOXML on every system, as tracked changes, by
   `docx.read_file` and `docx.edit_file`
-  ([ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)).
+  ([ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)), and an Excel
+  file by `xlsx.read_file` and `xlsx.write_file`
+  ([ADR-0119](../docs/decisions/ADR-0119-excel-files-by-path.md)).
 - `study/`: `jarvis.study` reads a course PDF, Word or PowerPoint file page by
   page, lays out the revision sheet and the exercises with their separate
   correction from the structure the model fills, as PDF (by default), Word,

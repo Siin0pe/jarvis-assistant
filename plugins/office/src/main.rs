@@ -17,7 +17,8 @@
 //! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
 //! with no Office. They take a `path`, declared in the manifest so that the
 //! permission gate canonicalizes it and applies the protected folders
-//! (ADR-0065); `docx.read` and `docx.edit` take a window name and are never
+//! (ADR-0065), as `xlsx.read_file` and `xlsx.write_file` do for an Excel
+//! file (ADR-0119); `docx.read` and `docx.edit` take a window name and are never
 //! given a path to open. The HUD surface is a follow-up.
 
 // What drives an application is used by the Windows implementations alone:
@@ -110,16 +111,28 @@ mod tests {
             "docx.read_file",
             "pptx.read",
             "xlsx.read",
+            "xlsx.read_file",
         ] {
             assert!(tool(name).access.reads_only(), "{name}");
         }
-        for name in ["docx.read", "docx.read_file", "pptx.read", "xlsx.read"] {
+        for name in [
+            "docx.read",
+            "docx.read_file",
+            "pptx.read",
+            "xlsx.read",
+            "xlsx.read_file",
+        ] {
             assert!(tool(name).untrusted_output, "{name}");
         }
         // The tools that open a file name it by `path`, declared so that the
         // gate canonicalizes it and applies the protected folders; the others
         // take a window name, which no gate could canonicalize (ADR-0065).
-        for name in ["docx.read_file", "docx.edit_file"] {
+        for name in [
+            "docx.read_file",
+            "docx.edit_file",
+            "xlsx.read_file",
+            "xlsx.write_file",
+        ] {
             assert_eq!(tool(name).paths, ["/path"], "{name}");
         }
         for name in [
@@ -133,7 +146,13 @@ mod tests {
         ] {
             assert!(tool(name).paths.is_empty(), "{name}");
         }
-        for name in ["docx.edit", "docx.edit_file", "pptx.edit", "xlsx.write"] {
+        for name in [
+            "docx.edit",
+            "docx.edit_file",
+            "pptx.edit",
+            "xlsx.write",
+            "xlsx.write_file",
+        ] {
             assert!(!tool(name).access.reads_only(), "{name}");
             assert_eq!(
                 tool(name).confirm,

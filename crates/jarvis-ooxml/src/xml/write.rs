@@ -1,7 +1,12 @@
 //! Writing the tree back as an XML part, with the crate's own writer.
 
+use std::borrow::Cow;
+
 use quick_xml::Writer;
+use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesCData, BytesDecl, BytesEnd, BytesPI, BytesStart, BytesText, Event};
+
+use quick_xml::name::QName;
 
 use super::tree::{Document, Node, XmlError};
 
@@ -25,12 +30,12 @@ fn write_node(writer: &mut Writer<Vec<u8>>, node: &Node) -> Result<(), XmlError>
     let written = match node {
         Node::Element(element) => {
             let mut start = BytesStart::new(element.name.as_str());
-            start.extend_attributes(
-                element
-                    .attrs
-                    .iter()
-                    .map(|(key, value)| (key.as_str(), value.as_str())),
-            );
+            // The tree keeps each value as the file writes it, already
+            // escaped: a pair of texts would be escaped a second time.
+            start.extend_attributes(element.attrs.iter().map(|(key, value)| Attribute {
+                key: QName(key.as_str()),
+                value: Cow::Borrowed(value.as_str()),
+            }));
             if element.children.is_empty() {
                 writer.write_event(Event::Empty(start))
             } else {
