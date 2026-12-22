@@ -27,6 +27,9 @@ pub enum FilesError {
     /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES).
     #[error("{0:?} is too large")]
     TooLarge(PathBuf),
+    /// An image extension with no supported signature.
+    #[error("{0:?} is not a PNG or JPEG image")]
+    NotImage(PathBuf),
     /// Bytes that are not UTF-8 text.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),

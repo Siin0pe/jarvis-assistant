@@ -14,6 +14,10 @@ pub(crate) struct Probe {
     said: AtomicBool,
 }
 
+pub(crate) fn configured(_: &jarvis_model::LlamaServerConfig) -> std::sync::Arc<dyn GpuProbe> {
+    std::sync::Arc::new(Probe::new())
+}
+
 impl Probe {
     /// The probe of the machine's card.
     pub(crate) fn new() -> Self {

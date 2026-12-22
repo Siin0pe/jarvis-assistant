@@ -52,6 +52,50 @@ async fn a_turn_not_spoken_is_not_ended_on_the_voice() {
 }
 
 #[tokio::test]
+async fn desktop_first_request_gets_guidance_and_background_speech_cannot_start_a_turn() {
+    for (spoken, expected, guidance) in [
+        (
+            "Quel temps à Paris ?",
+            "Quel temps à Paris ?",
+            "weather: CITY",
+        ),
+        (
+            "Le prénom Lila elle y l a",
+            "le prénom Lyla",
+            "exact spelling",
+        ),
+    ] {
+        let mut s = setup(vec![says(&["D'accord."])], FakeTools::new(&[]), false);
+        s.orchestrator.require_wake_per_request();
+        let _listener = s.orchestrator.listen().unwrap();
+        wake(&s.orchestrator, &mut s.events).await;
+        s.voice.emit(said(spoken, Lang::Fr));
+        let started = next(&mut s.events).await;
+        assert_eq!(
+            started.event,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: expected.into(),
+                    lang: Lang::Fr
+                }
+            }
+        );
+        until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;
+        assert!(fakes::text_of(&s.model.requests()[0].messages[0]).contains(guidance));
+        assert_eq!(
+            next(&mut s.events).await.event,
+            Event::ListenState {
+                state: ListenState::Idle
+            }
+        );
+        s.voice.emit(said("bonjour", Lang::Fr));
+        s.voice.emit(VoiceEvent::Wake);
+        support::woke(&mut s.events, jarvis_protocol::WakeSource::WakeWord).await;
+        assert_eq!(s.orchestrator.session().turns.len(), 1);
+    }
+}
+
+#[tokio::test]
 async fn a_spoken_request_starts_a_turn_in_its_language() {
     let mut s = setup(vec![says(&["Hello."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();

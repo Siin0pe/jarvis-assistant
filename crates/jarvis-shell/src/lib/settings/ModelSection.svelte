@@ -12,6 +12,7 @@
   import type { ModelProfileId } from "../protocol/ModelProfileId";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
+  import { machineView } from "../screens/journey/machine";
   import Button from "../ui/Button.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
@@ -38,6 +39,9 @@
     listed.kind === "ready" ? listed.profiles.map((profile) => profileCard(profile, catalogue)) : [],
   );
   const status = $derived(modelStatus(hud.model));
+  const machine = $derived(hud.onboarding?.machine ?? null);
+  const graphics = $derived(machineView(machine));
+  const recommended = $derived(cards.find(card => card.value === machine?.proposedProfile));
   /**
    * The checked card: the core's choice, written over by a click until the
    * core answers, and set back to the core's choice on a refusal.
@@ -116,6 +120,18 @@
 
 <section aria-labelledby="model-title">
   <h2 id="model-title" class="text-title">{texts.model.title}</h2>
+
+  {#if graphics}
+    {#if machine?.card?.name}
+      <p class="note">{texts.journey.machine.parts.card} · {machine.card.name}</p>
+    {/if}
+    {#each graphics.advice as advice (advice)}
+      <p class="note">{advice}</p>
+    {/each}
+    {#if recommended && recommended.value !== active}
+      <p class="note">{texts.journey.machine.suggestion(recommended.title)}</p>
+    {/if}
+  {/if}
 
   {#if listed.kind === "loading"}
     <p class="note" role="status">{texts.model.loading}</p>

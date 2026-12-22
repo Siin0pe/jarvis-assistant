@@ -10,6 +10,10 @@
 
   let { tick, history, lang }: { tick: Telemetry | null; history: readonly Reading[]; lang: Lang } = $props();
 
+  const gib = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+  const memory = $derived(tick?.vramUsedMib != null && tick.vramTotalMib != null
+    ? texts.telemetry.memoryUsed(gib.format(tick.vramUsedMib / 1024), gib.format(tick.vramTotalMib / 1024))
+    : undefined);
   const shown = $derived(formatTelemetry(tick, lang));
   // A load is drawn against 100 %, the speed against its fastest reading.
   const fastest = $derived(Math.max(0, ...history.map((reading) => reading.tokensPerSecond ?? 0)));
@@ -22,7 +26,7 @@
 
 <dl class="telemetry num" aria-label={texts.telemetry.label}>
   {#each ["cpu", "gpu", "speed"] as const as name (name)}
-    <div class={name}>
+    <div class={name} title={name === "gpu" ? memory : undefined}>
       <dt>{texts.telemetry[name]}</dt>
       <dd class="figure">{shown[name]}</dd>
       <dd><Sparkline path={curves[name]} /></dd>

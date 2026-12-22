@@ -107,6 +107,7 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::Pause,
         &[
             "pause",
+            "pose",
             "arrête de m'écouter",
             "stop listening to me",
             "arrête de me répondre",
@@ -273,12 +274,12 @@ fn is_apostrophe(c: char) -> bool {
 /// again (« Jarvis… Jarvis, stop »).
 fn without_name(mut words: &[String]) -> &[String] {
     while let [first, rest @ ..] = words
-        && first == NAME
+        && matches!(first.as_str(), NAME | "jarvise" | "jarvisse")
     {
         words = rest;
     }
     while let [rest @ .., last] = words
-        && last == NAME
+        && matches!(last.as_str(), NAME | "jarvise" | "jarvisse")
     {
         words = rest;
     }
@@ -287,3 +288,16 @@ fn without_name(mut words: &[String]) -> &[String] {
 
 #[cfg(test)]
 mod tests;
+
+#[test]
+fn spoken_homophones_are_commands_only_on_their_own() {
+    assert_eq!(
+        DirectCommand::recognize("Jarvise, pose !"),
+        Some(DirectCommand::Pause)
+    );
+    assert_eq!(
+        DirectCommand::recognize("Jarvisse stop"),
+        Some(DirectCommand::Interrupt)
+    );
+    assert_eq!(DirectCommand::recognize("Jarvis pose une question"), None);
+}

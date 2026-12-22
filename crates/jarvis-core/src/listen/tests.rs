@@ -20,6 +20,24 @@ fn controller() -> (Arc<ListenController>, Arc<MockVoiceLink>, Events) {
 }
 
 #[tokio::test]
+async fn desktop_requires_another_wake_after_a_request() {
+    let (listen, _voice, _events) = controller();
+    listen.require_wake();
+    let request = || Said::as_read("bonjour", FollowUp::Answers(Cue::Command));
+    for _ in 0..2 {
+        listen.wake(WakeSource::WakeWord).await;
+        assert!(listen.hears_final(request()).await);
+        listen.on_turn_started().await;
+        assert!(!listen.hears_final(request()).await);
+        listen.on_tts_started().await;
+        listen.on_turn_ended().await;
+        listen.on_answer_spoken().await;
+        assert_eq!(listen.state(), Idle);
+        assert!(!listen.hears_final(request()).await);
+    }
+}
+
+#[tokio::test]
 async fn a_new_state_is_published_and_sent_to_the_voice() {
     let (listen, voice, mut events) = controller();
     assert_eq!(listen.state(), Idle);

@@ -46,6 +46,8 @@ pub(super) struct Timers {
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
     pub(super) heard_since_wake: u8,
+    /// Desktop listening accepts one request per explicit wake.
+    pub(super) single_request: bool,
 }
 
 /// A window's opening and its end.
@@ -116,7 +118,7 @@ impl Timers {
     /// [`FOLLOW_UPS_WITHOUT_WAKE`] requests heard without the wake word, the
     /// first one heard after a wake being said with it.
     pub(super) fn follows_up(&self) -> bool {
-        self.heard_since_wake <= FOLLOW_UPS_WITHOUT_WAKE
+        !self.single_request && self.heard_since_wake <= FOLLOW_UPS_WITHOUT_WAKE
     }
 
     /// Whether a turn or Jarvis's speech holds the return to rest and the
@@ -230,6 +232,7 @@ mod tests {
             turn_running: true,
             speaking: true,
             heard_since_wake: 2,
+            single_request: false,
         };
         timers.clear();
         assert!(timers.window.is_none());

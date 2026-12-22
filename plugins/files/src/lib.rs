@@ -14,6 +14,7 @@ mod drives;
 mod error;
 mod journal;
 mod look;
+mod media;
 mod path;
 mod server;
 

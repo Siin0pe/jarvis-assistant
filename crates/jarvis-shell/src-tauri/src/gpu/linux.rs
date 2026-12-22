@@ -20,6 +20,10 @@ pub(crate) struct Probe {
     drm: PathBuf,
 }
 
+pub(crate) fn configured(_: &jarvis_model::LlamaServerConfig) -> std::sync::Arc<Probe> {
+    std::sync::Arc::new(Probe::new())
+}
+
 impl Probe {
     /// The probe of the machine's cards.
     pub(crate) fn new() -> Self {

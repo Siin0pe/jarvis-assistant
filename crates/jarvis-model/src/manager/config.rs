@@ -49,6 +49,9 @@ pub struct LlamaServerConfig {
     pub binary: PathBuf,
     /// The models folder, `<data>/models/`.
     pub models_dir: PathBuf,
+    /// Single device selected by the desktop hardware probe before startup.
+    /// Unset leaves the server's own defaults intact.
+    pub device: std::sync::Arc<std::sync::OnceLock<String>>,
     /// Delays and limits.
     pub timings: Timings,
 }
@@ -59,6 +62,7 @@ impl LlamaServerConfig {
         Self {
             binary: binary.into(),
             models_dir: models_dir.into(),
+            device: std::sync::Arc::default(),
             timings: Timings::default(),
         }
     }

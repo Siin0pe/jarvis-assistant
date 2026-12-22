@@ -232,7 +232,7 @@ describe("the journey's frame", () => {
       "Mémoire vive",
     ]);
     expect(find(root, ".advice").textContent).toBe(
-      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      "Mode processeur. Pour accélérer les réponses, installe le pilote AMD avec Vulkan ou le pilote NVIDIA avec CUDA, puis relance Jarvis.",
     );
   });
 

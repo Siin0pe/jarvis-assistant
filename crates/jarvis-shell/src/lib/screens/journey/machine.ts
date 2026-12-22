@@ -85,6 +85,8 @@ export function machineView(machine: MachineState | null): MachineView | null {
         card.vramTotalMib === null ? [] : [{ value: gigabytes(card.vramTotalMib), unit: words.units.videoMemory }],
       detail: card.driverVersion === null ? null : words.driver(card.driverVersion),
     });
+    if (card.name?.endsWith(" · Vulkan")) advice.push(words.advice.vulkan);
+    if (card.name?.endsWith(" · CUDA")) advice.push(words.advice.cuda);
     if (card.vramTotalMib === null) advice.push(words.advice.memoryUnread);
     if (machine.belowSmallestTier) advice.push(words.advice.belowSmallest);
     if (machine.driverTooOld) advice.push(words.advice.driverTooOld(machine.driverMinimum));

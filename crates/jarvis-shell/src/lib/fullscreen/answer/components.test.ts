@@ -283,6 +283,26 @@ describe("the keyboard entry", () => {
     expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
   });
 
+  it("collapses outside only if the draft is empty", async () => {
+    const { root } = mountComposer(null);
+    find<HTMLButtonElement>(root, "button.open").click();
+    await tick();
+    document.body.click();
+    await tick();
+    expect(root.querySelector("input")).toBeNull();
+    key(document.body, { key: "Q" });
+    document.body.click();
+    await tick();
+    expect(find<HTMLInputElement>(root, "input").value).toBe("Q");
+  });
+
+  it("pauses listening and silences playback after generation ends", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true });
+    [...root.querySelectorAll("button")].find(b => b.textContent?.trim() === "Arrêter")?.click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{type:"listen.pause"}], [{type:"speech.stop"}]]));
+  });
+
   it("is not opened by a shortcut or by Space", () => {
     const { root } = mountComposer(null);
     key(document.body, { key: "k", ctrlKey: true });
@@ -340,7 +360,7 @@ describe("the keyboard entry", () => {
     const stop = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Arrêter");
     if (stop === undefined) throw new Error("no « Arrêter »");
     stop.click();
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }]));
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "listen.pause" }, { type: "turn.interrupt", turnId: "turn-8" }]));
   });
 
   it("offers no « Arrêter » once the turn ended", async () => {

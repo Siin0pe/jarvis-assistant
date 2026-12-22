@@ -159,6 +159,21 @@ fn verify_same_regular_file(handle: &same_file::Handle, path: &Path) -> Result<(
 
 /// The text of the regular file at `path`, of at most [`READ_MAX_BYTES`].
 pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
+    String::from_utf8(read_bytes(path, READ_MAX_BYTES)?)
+        .map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
+}
+
+/// Apply the same regular-file and identity checks to text and images.
+pub(crate) fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, FilesError> {
+    let bytes = prefix(path, limit)?;
+    if bytes.len() as u64 > limit {
+        return Err(FilesError::TooLarge(path.to_owned()));
+    }
+    Ok(bytes)
+}
+
+/// Read at most one byte past the budget to detect a partial result.
+fn prefix(path: &Path, limit: u64) -> Result<Vec<u8>, FilesError> {
     // Checked before opening: opening a pipe would wait for its writer.
     let before = found(path)?;
     if !before.is_file() {
@@ -171,13 +186,34 @@ pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
     // The bound is on what is read, not on a length that may change.
     handle
         .as_file()
-        .take(READ_MAX_BYTES + 1)
+        .take(limit.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(FilesError::io(path))?;
-    if bytes.len() as u64 > READ_MAX_BYTES {
-        return Err(FilesError::TooLarge(path.to_owned()));
+    Ok(bytes)
+}
+
+/// For the read-only tool only. Never supply partial text to an edit.
+pub(crate) fn preview(path: &Path) -> Result<String, FilesError> {
+    let mut bytes = prefix(path, READ_MAX_BYTES)?;
+    let cut = bytes.len() as u64 > READ_MAX_BYTES;
+    if cut {
+        bytes.pop();
+        if let Err(error) = std::str::from_utf8(&bytes)
+            && error.error_len().is_none()
+        {
+            bytes.truncate(error.valid_up_to());
+        }
     }
-    String::from_utf8(bytes).map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
+    let text =
+        String::from_utf8(bytes).map_err(|_not_utf8| FilesError::NotText(path.to_owned()))?;
+    if cut {
+        Ok(format!(
+            "[Partial file: first {} bytes only. Do not overwrite the original with this excerpt.]\n{text}",
+            text.len()
+        ))
+    } else {
+        Ok(text)
+    }
 }
 
 #[cfg(test)]
@@ -217,6 +253,9 @@ mod tests {
         let length = usize::try_from(READ_MAX_BYTES).expect("small") + 1;
         fs::write(&big, "a".repeat(length)).expect("written");
         assert!(matches!(text(&big), Err(FilesError::TooLarge(_))));
+        assert!(preview(&big).unwrap().starts_with("[Partial file:"));
+        fs::write(&big, format!("{}é", "a".repeat(length - 2))).unwrap();
+        assert!(preview(&big).unwrap().ends_with('a'));
         let binary = dir.path().join("binary");
         fs::write(&binary, [0xff, 0xfe]).expect("written");
         assert!(matches!(text(&binary), Err(FilesError::NotText(_))));

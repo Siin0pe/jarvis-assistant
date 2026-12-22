@@ -15,6 +15,8 @@
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
+mod spelling;
+
 use std::sync::Arc;
 
 use jarvis_protocol::{
@@ -36,6 +38,28 @@ use crate::sentence::SentenceSplitter;
 pub(super) const SHORTER: &str = "The user asks for a shorter version of your last answer: \
      say it again in one or two short sentences, without anything new.";
 
+/// Guidance specific to a single voice turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Guidance {
+    Shorter,
+    Spelling,
+    Weather,
+}
+
+impl Guidance {
+    pub(super) fn prompt(self, answered: bool) -> Option<&'static str> {
+        match self {
+            Self::Shorter => answered.then_some(SHORTER),
+            Self::Spelling => Some(
+                "Use the exact spelling. Answer directly in one short sentence, noting any uncertainty.",
+            ),
+            Self::Weather => Some(
+                "For current weather call websearch.search with query 'weather: CITY'. For a country ask which city. Never guess current conditions.",
+            ),
+        }
+    }
+}
+
 /// Who handles a spoken request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Handled {
@@ -43,7 +67,7 @@ enum Handled {
     Here,
     /// The model: a turn starts, with the instruction it adds to the
     /// system prompt, if any.
-    ByTheModel(Option<&'static str>),
+    ByTheModel(Option<Guidance>),
 }
 
 impl Orchestrator {
@@ -69,6 +93,20 @@ impl Orchestrator {
             if self.model_ready().is_err() {
                 self.confirm(Confirmation::ModelNotReady, lang);
                 return;
+            }
+            let mut instruction = instruction;
+            let mut text = text;
+            if lang == Lang::Fr && instruction.is_none() {
+                let lower = text.to_lowercase();
+                if let Some(corrected) = spelling::spelled_name(&lower) {
+                    text = corrected;
+                    instruction = Some(Guidance::Spelling);
+                } else if lower.contains("quel temps")
+                    || lower.contains("météo")
+                    || lower.contains("meteo")
+                {
+                    instruction = Some(Guidance::Weather);
+                }
             }
             self.start_with(
                 UserInput::Voice { text, lang },
@@ -103,7 +141,7 @@ impl Orchestrator {
             DirectCommand::Repeat => self.repeat(lang).await,
             DirectCommand::Shorter => {
                 if self.shared.lock().session.has_answer() {
-                    return Handled::ByTheModel(Some(SHORTER));
+                    return Handled::ByTheModel(Some(Guidance::Shorter));
                 }
                 self.confirm(Confirmation::NothingSaid, lang);
             }

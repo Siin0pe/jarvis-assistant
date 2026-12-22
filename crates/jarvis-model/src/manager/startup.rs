@@ -90,9 +90,13 @@ pub(super) async fn launch_until_ready(
         let program = inner.config.binary.clone();
         let models_dir = inner.config.models_dir.clone();
         let reading = *inner.reading.lock();
+        let device = inner.config.device.get().cloned();
         move || {
-            let spec = LaunchSpec::new(&profile, reading, &program, &models_dir, api_key)
+            let mut spec = LaunchSpec::new(&profile, reading, &program, &models_dir, api_key)
                 .map_err(|err| LaunchFailure::Start(err.to_string()))?;
+            if let Some(device) = device {
+                spec.args.extend(["--device".into(), device.into()]);
+            }
             ensure_port_free(spec.port)?;
             Ok::<LaunchSpec, LaunchFailure>(spec)
         }
