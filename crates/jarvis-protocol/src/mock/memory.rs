@@ -77,14 +77,17 @@ impl MemoryStore for MockMemoryStore {
         self.refusal.check(StoreError::Read)?;
         self.recalls.lock().push(query.to_owned());
         let asked = words(query);
-        Ok(self
+        let shares = |item: &MemoryItem| words(&item.content).iter().any(|w| asked.contains(w));
+        let mut found: Vec<MemoryItem> = self
             .items
             .lock()
             .iter()
-            .filter(|item| words(&item.content).iter().any(|word| asked.contains(word)))
-            .take(k)
+            .filter(|item| item.kind == MemoryKind::Preference || shares(item))
             .cloned()
-            .collect())
+            .collect();
+        found.sort_by_key(|item| (item.kind != MemoryKind::Preference, !shares(item)));
+        found.truncate(k);
+        Ok(found)
     }
 
     fn list(

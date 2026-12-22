@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::RemindersError;
-use crate::model::system_zone;
+use crate::model::{Repeat, system_zone};
 use crate::names::RemindersTool;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::store::{Change, NewReminder};
@@ -84,13 +84,23 @@ impl RemindersServer {
         if let Err(missing) = arguments.said().check(arguments.repeat.needs_day()) {
             return Ok(failure(&missing.into()));
         }
+        let at = crate::model::parse_at(&arguments.at).map_err(|error| invalid(&error))?;
+        if arguments.repeat == Repeat::Once
+            && let Some(said) = arguments.said().other_weekday(at)
+        {
+            return Ok(failure(&RemindersError::WrongWeekday {
+                at: at.date(),
+                found: at.weekday(),
+                said,
+            }));
+        }
         let zone = match arguments.time_zone {
             Some(zone) => zone,
             None => system_zone().map_err(|error| invalid(&error))?,
         };
         let new = NewReminder {
             text: arguments.text,
-            at: crate::model::parse_at(&arguments.at).map_err(|error| invalid(&error))?,
+            at,
             time_zone: zone,
             repeat: arguments.repeat,
             days: arguments.days,

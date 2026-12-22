@@ -34,7 +34,7 @@ pub(crate) const PREFERENCE_MAX_CHARS: usize = 300;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RememberArgs {
-    /// The preference, in the user's words.
+    /// The preference, about the user in the third person.
     text: String,
 }
 
@@ -52,7 +52,11 @@ pub(crate) fn spec() -> ToolSpec {
             "properties": {
                 "text": {
                     "type": "string",
-                    "description": "The preference, in the user's words, at most 300 characters.",
+                    // Third person: read back later, « je » was taken by
+                    // the model for itself (JAR-501).
+                    "description": "The preference, in the user's language and about them in \
+                                    the third person (\"L'utilisateur veut être appelé \
+                                    Alex\"), at most 300 characters.",
                 },
             },
             "required": ["text"],

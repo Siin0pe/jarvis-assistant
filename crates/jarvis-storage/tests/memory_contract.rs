@@ -44,6 +44,35 @@ fn recall_with_zero_items_is_empty() {
 }
 
 #[test]
+fn preferences_are_recalled_whatever_is_asked_before_the_requests() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[
+        item("jazz", MemoryKind::Request, "joue du jazz", None, 9),
+        item("rock", MemoryKind::Request, "joue du rock", None, 8),
+        item("name", MemoryKind::Preference, "s'appelle Alex", None, 1),
+        item(
+            "nuts",
+            MemoryKind::Preference,
+            "allergique aux noix",
+            None,
+            2,
+        ),
+        item("likes", MemoryKind::Preference, "aime le jazz", None, 0),
+    ])
+    .unwrap();
+    let recalled = |k| -> Vec<String> {
+        let items = db.recall("mets du jazz", k).unwrap();
+        items.iter().map(|item| item.id.as_str().into()).collect()
+    };
+    assert_eq!(
+        recalled(9),
+        ["likes", "nuts", "name", "jazz", "rock"],
+        "the preference that shares a word, the others newest first, then the requests"
+    );
+    assert_eq!(recalled(2), ["likes", "nuts"], "the bound holds");
+}
+
+#[test]
 fn a_preference_is_listed_as_a_preference() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[item("m1", MemoryKind::Preference, "aime le café", None, 1)])

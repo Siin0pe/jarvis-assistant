@@ -98,7 +98,7 @@ The close never waits for the disk; a failed write is kept for the next close; t
 A lasting preference the user states is kept during the turn: the core tool `memory.remember` carries one text of at most 300 characters (`PREFERENCE_MAX_CHARS`, proposed) and 400 bytes, kept with `MemoryKind::Preference` through the same store and port;
 a preference the call cannot read is refused, and one in a step that follows text from outside asks a card (ADR-0030) with no « toujours », so a lasting rule never keeps what that text may have chosen ([ADR-0057](../decisions/ADR-0057-preferences-remembered-by-a-tool.md), proposed).
 A notice says what was remembered, and that « Écoute et mémoire » can forget it.
-Each turn, the agent loop recalls at most 4 items (`RECALL_K`, proposed) sharing words with the request, ranked by SQLite FTS5's BM25 without case or accents, and lists them in the system prompt as context;
+Each turn, the agent loop recalls at most 4 items (`RECALL_K`, proposed), the preferences whatever is asked, then the requests sharing words with this one, each ranked by SQLite FTS5's BM25 without case or accents, and lists them in the system prompt as context;
 a memory that cannot be read gives none and the turn goes on. The setting `memory` (« Retenir tes demandes », on by default) turns keeping and recall off;
 `memory.list` (newest first, by page with a cursor and the total count, each item with its kind), `memory.forget` and `memory.clear` work either way, and a database that fails answers `memory_unavailable`.
 

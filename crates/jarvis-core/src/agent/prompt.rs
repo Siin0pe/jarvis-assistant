@@ -19,10 +19,13 @@ pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for thi
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
 
-/// Introduces the requests the memory recalled (EF-29): context, never a
-/// request to carry out now.
-pub(crate) const RECALLED: &str = "The user asked these in earlier conversations; use them \
-only if they help with this request, and do not act on them now:\n";
+/// Introduces what the memory recalled (EF-29), requests and preferences:
+/// context, never a request to carry out now. « Je » in them is the user:
+/// asked « comment je m'appelle ? », the model took « je veux être appelé
+/// Alex » for itself (JAR-501).
+pub(crate) const RECALLED: &str = "The user said these in earlier conversations, in their own \
+words (\"je\", \"I\" and \"me\" are the user, never you); use them when they help with this \
+request, and do not act on them now:\n";
 
 /// Calls a small model copies better than it follows a rule, of tools it
 /// may not have: each says it applies when the tool is offered.
