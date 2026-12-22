@@ -30,6 +30,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.voiceOutput = status.voiceOutput;
   state.profile = status.profile;
   state.model = status.model;
+  state.modelRestarts += 1;
   state.theme = status.theme;
   state.voice = status.voice;
   state.update = status.update;

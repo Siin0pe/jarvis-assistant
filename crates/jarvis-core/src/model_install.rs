@@ -110,8 +110,8 @@ impl ModelInstaller {
     }
 
     /// Reads what is installed again, then downloads what is missing: the
-    /// models wanted changed (the journey's model step was left, or the
-    /// profile changed). Waits for a run under way to end first.
+    /// models wanted changed (the journey's model step was left). Waits for
+    /// a run under way to end first; [`reselect`](Self::reselect) stops it.
     pub async fn recheck(&self) {
         {
             let mut run = self.run.lock().await;

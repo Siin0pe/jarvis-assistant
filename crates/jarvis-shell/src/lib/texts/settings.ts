@@ -88,7 +88,9 @@ export const settings = {
     retry: "Réessayer",
     /** Applies the card chosen with the arrow keys. */
     apply: "Utiliser ce modèle",
-    restarting: "Le modèle redémarre…",
+    /** The new profile's files are not listed yet (list cleared, or another download finishing). */
+    checking: "Vérification…",
+    restarting: "Chargement du modèle…",
     downloading: "Téléchargement du modèle…",
     stopped: "Le modèle est arrêté.",
     degraded: "Le modèle répond mal.",

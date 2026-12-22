@@ -4,7 +4,9 @@
 import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelHealth } from "../protocol/ModelHealth";
+import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelProfile } from "../protocol/ModelProfile";
+import type { ModelProfileId } from "../protocol/ModelProfileId";
 import { volumeText } from "../screens/volume";
 import { texts } from "../texts";
 
@@ -59,6 +61,135 @@ export function profileCard(profile: ModelProfile, catalogue: readonly Catalogue
         description: modelName(profile.model),
       };
   }
+}
+
+/** The `models.lock` ids a profile requires; empty for brought or manual profiles. */
+function profileModelIds(profile: ModelProfile): string[] {
+  if (profile.origin.kind !== "catalogue") return [];
+  return profile.origin.mmprojId != null
+    ? [profile.origin.modelId, profile.origin.mmprojId]
+    : [profile.origin.modelId];
+}
+
+/** Where a profile's own model files stand in `models.state`. */
+export type ProfileFiles =
+  | { kind: "ready" }
+  | { kind: "checking" }
+  | { kind: "install"; install: ModelInstall; badge: "working" | "waiting" | "error" };
+
+/**
+ * Narrows `models.state` to `profile`'s own catalogue files (matched by
+ * `modelId`, never by part, since right after a switch the list still holds
+ * the previous profile's model). Brought and manual profiles need no download
+ * and only wait on the server.
+ */
+export function profileFiles(profile: ModelProfile, install: ModelInstall | null): ProfileFiles {
+  const ids = profileModelIds(profile);
+  if (ids.length === 0) return { kind: "ready" };
+  if (install === null) return { kind: "checking" };
+
+  const items = install.items.filter((item) => ids.includes(item.modelId));
+  if (install.phase === "checking" || !ids.every((id) => items.some((item) => item.modelId === id))) {
+    if (install.phase === "failed" && install.error !== null) {
+      return {
+        kind: "install",
+        badge: "error",
+        install: { ...install, items: [], doneBytes: 0, totalBytes: 0, remainingMs: null },
+      };
+    }
+    return { kind: "checking" };
+  }
+  if (items.every((item) => item.status.state === "ready")) return { kind: "ready" };
+
+  const doneBytes = items.reduce((sum, item) => sum + item.doneBytes, 0);
+  const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
+  const hasDownloading = items.some((item) => item.status.state === "downloading");
+  // `remainingMs` covers every waiting or downloading model of the run: hide
+  // it while another model (voice, listening) is still in the queue.
+  const otherPending = install.items.some(
+    (item) =>
+      !ids.includes(item.modelId) && (item.status.state === "downloading" || item.status.state === "waiting"),
+  );
+  const phase = install.phase === "ready" ? "failed" : install.phase;
+  const remainingMs = phase === "running" && hasDownloading && !otherPending ? install.remainingMs : null;
+  // The run's phase covers every model: the badge says where these files stand.
+  const failed = phase === "failed" || (!hasDownloading && items.some((item) => item.status.state === "failed"));
+  const badge = failed ? "error" : phase === "running" && hasDownloading ? "working" : "waiting";
+
+  return {
+    kind: "install",
+    badge,
+    install: { phase, items, doneBytes, totalBytes, remainingMs, error: install.error },
+  };
+}
+
+/** Everything the core reports that determines a card's displayed state. */
+export interface CardContext {
+  active: ModelProfileId | null;
+  pending: ModelProfileId | null;
+  health: ModelHealth | null;
+  install: ModelInstall | null;
+  /**
+   * The active profile's files just finished downloading while the previous
+   * server still reported `ready`; hold « Chargement du modèle… » until the
+   * server actually starts restarting.
+   */
+  awaitingRestart?: boolean;
+}
+
+/** What one profile card displays (badge and optional detail block below it). */
+export type CardState =
+  | { kind: "idle" }
+  | { kind: "active" }
+  | { kind: "pending" }
+  | { kind: "checking" }
+  | { kind: "downloading"; install: ModelInstall; badge: "working" | "waiting" | "error" }
+  | { kind: "loading"; text: string; share?: number }
+  | { kind: "problem"; text: string };
+
+/**
+ * Derives the visible state of `profile`'s card from the active/pending
+ * profile, the profile's files in `models.state`, and `model.health`.
+ * « Actif » is shown only once both the profile's files and the server are ready.
+ */
+export function cardState(profile: ModelProfile, context: CardContext): CardState {
+  const { active, pending, health, install, awaitingRestart = false } = context;
+  const switching = pending !== null && pending !== active;
+
+  if (switching && profile.name === pending) {
+    const server = serverState(health);
+    return server?.kind === "loading" ? server : { kind: "pending" };
+  }
+
+  if (profile.name !== active) return { kind: "idle" };
+
+  if (switching) {
+    // The old profile keeps « Actif » only while its server still answers.
+    if (health?.state === "ready" && profileFiles(profile, install).kind === "ready") {
+      return { kind: "active" };
+    }
+    return { kind: "idle" };
+  }
+
+  const files = profileFiles(profile, install);
+  if (files.kind === "checking") return { kind: "checking" };
+  if (files.kind === "install") {
+    return { kind: "downloading", install: files.install, badge: files.badge };
+  }
+
+  if (awaitingRestart && health?.state === "ready") {
+    return { kind: "loading", text: texts.model.restarting };
+  }
+
+  if (health === null) return { kind: "checking" };
+  return serverState(health) ?? { kind: "active" };
+}
+
+/** What a card says of a server that is not simply running. */
+function serverState(health: ModelHealth | null): Extract<CardState, { kind: "loading" | "problem" }> | null {
+  const status = modelStatus(health);
+  if (status === null) return null;
+  return status.kind === "progress" ? { ...status, kind: "loading" } : status;
 }
 
 /** The model server's state while it is not simply running. */

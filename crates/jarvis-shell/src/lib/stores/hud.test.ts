@@ -478,6 +478,17 @@ describe("the snapshot a HUD starts from", () => {
 
     expect(state.onboarding).toEqual(JOURNEY);
   });
+
+  it("counts as a possible restart of the model server: the lost events may hold one", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+
+    reload(state, feed);
+
+    expect(state.modelRestarts).toBe(1);
+  });
 });
 
 describe("the telemetry's history", () => {

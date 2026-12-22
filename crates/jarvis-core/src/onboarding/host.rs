@@ -62,7 +62,7 @@ impl JourneyHost {
                         if matches!(envelope.event, Event::ProfileChanged { .. })
                             && journey.language_model_wanted()
                         {
-                            installer.recheck().await;
+                            installer.reselect().await;
                         }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
