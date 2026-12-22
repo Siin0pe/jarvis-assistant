@@ -10,6 +10,8 @@ use super::file::FILE_NAME;
 use super::*;
 use crate::model::{MAX_TEXT_CHARS, parse_at};
 
+mod past;
+
 /// The first occurrence of a reminder in `Europe/Paris`.
 fn at(text: &str) -> DateTime {
     parse_at(text).expect("a date")
@@ -294,11 +296,12 @@ fn an_update_says_the_old_and_the_new_reminder() {
                 at: Some(at("2026-12-10T10:30:00")),
                 ..Change::default()
             },
+            0,
         )
         .expect("changed");
     assert_eq!(
         said,
-        "Reminder updated: was « sortir le linge » (every day), next 2026-12-10 09:00 (UTC+01:00); now « sortir le linge » (every day), next 2026-12-10 10:30 (UTC+01:00)."
+        "Reminder updated: was « sortir le linge » (every day), next 2026-12-10 09:00 (UTC+01:00), Thursday; now « sortir le linge » (every day), next 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
 }
 
@@ -316,6 +319,7 @@ fn changing_the_time_keeps_the_text_and_the_repeat() {
                 at: Some(at("2026-12-10T10:30:00")),
                 ..Change::default()
             },
+            0,
         )
         .expect("changed");
     let reminder = &store.reminders[0];
@@ -335,6 +339,7 @@ fn an_update_of_an_unknown_id_names_it() {
                 text: Some("appeler Paul".into()),
                 ..Change::default()
             },
+            0,
         )
         .expect_err("refused");
     assert!(matches!(&error, RemindersError::Unknown(id) if id == "rem-9"));
@@ -363,6 +368,7 @@ fn a_refused_update_leaves_the_reminder_as_it_was() {
                 repeat: Some(Repeat::Yearly),
                 ..Change::default()
             },
+            0,
         )
         .expect_err("an empty text is refused");
     assert!(matches!(empty, RemindersError::BadText { .. }), "{empty}");
@@ -378,6 +384,7 @@ fn a_refused_update_leaves_the_reminder_as_it_was() {
                 time_zone: Some("Mars/Olympus".into()),
                 ..Change::default()
             },
+            0,
         )
         .expect_err("an unknown time zone is refused");
     assert!(matches!(zone, RemindersError::Invalid(_)), "{zone}");
@@ -400,8 +407,8 @@ fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
         ..Change::default()
     };
     assert_eq!(
-        store.update("rem-1", change).expect("repaired"),
-        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00)."
+        store.update("rem-1", change, 0).expect("repaired"),
+        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
     store.list().expect("listed again");
 }
@@ -416,7 +423,7 @@ fn a_date_before_the_epoch_is_refused_and_not_kept() {
         at: Some(at("1960-01-01T09:00:00")),
         ..Change::default()
     };
-    store.update("rem-1", change).expect_err("refused");
+    store.update("rem-1", change, 0).expect_err("refused");
     assert_eq!(store, before);
 }
 
@@ -435,6 +442,7 @@ fn an_update_of_the_schedule_starts_the_reminder_anew() {
                 text: Some("sortir le linge, puis le plier".into()),
                 ..Change::default()
             },
+            0,
         )
         .expect("changed");
     assert!(store.reminders[0].last_rung_ms.is_some());
@@ -445,6 +453,7 @@ fn an_update_of_the_schedule_starts_the_reminder_anew() {
                 at: Some(at("2026-12-11T09:00:00")),
                 ..Change::default()
             },
+            0,
         )
         .expect("rescheduled");
     assert_eq!(store.reminders[0].last_rung_ms, None);
@@ -481,6 +490,9 @@ fn a_list_says_when_each_rings() {
     let listed = store.list().expect("listed");
     assert!(listed.contains("rem-1"), "{listed}");
     assert!(listed.contains("appeler Paul"), "{listed}");
-    assert!(listed.contains("2026-12-10 09:00 (UTC+01:00)"), "{listed}");
+    assert!(
+        listed.contains("2026-12-10 09:00 (UTC+01:00), Thursday"),
+        "{listed}"
+    );
     assert_eq!(Store::default().list().expect("empty"), "No reminder.");
 }
