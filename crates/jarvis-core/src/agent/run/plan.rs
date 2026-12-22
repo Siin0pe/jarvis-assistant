@@ -2,12 +2,14 @@
 //! allowed ones run in order, their results given to the model. The loop
 //! and a plugin surface's action (`action.rs`) both run a plan through here.
 
-use jarvis_protocol::{ChatMessage, EngineEvent, ToolCall, ToolContent, ToolOutcome, Turn};
+use jarvis_protocol::{
+    ChatMessage, EngineEvent, ToolCall, ToolContent, ToolOutcome, ToolResult, Turn,
+};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::super::calls::{refused_result, result_text};
+use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::ports::{PlanFacts, Reviewed, Verdict};
 use super::super::seen;
 use super::deferred::Deferred;
@@ -37,8 +39,10 @@ impl<'a> Within<'a> {
 pub(super) enum PlanEnd {
     /// It held none: each waits for its tool to load.
     Empty,
-    /// None ran: the user or the gate refused them all.
+    /// None ran: a rule refused them all.
     Refused,
+    /// None ran, and the user refused one at least.
+    UserRefused,
     /// At least one ran.
     Ran,
 }
@@ -50,6 +54,40 @@ pub(super) struct PlanOutcome {
     pub(super) plugins_enabled: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+}
+
+/// Records that `call` never ran, for `reason`: kept in the turn, so the
+/// history and a snapshot show it refused. It never started, so no `tool_use`
+/// goes out. A reviewed call carries the summary the gate filled.
+async fn refuse(
+    call: &ToolCall,
+    reason: &str,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<ToolResult, Stop> {
+    emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
+    Ok(refused_result(&call.id, reason))
+}
+
+/// How two calls of one plan end the turn: a stop wins over a pause.
+fn stronger(one: Option<Quiet>, other: Option<Quiet>) -> Option<Quiet> {
+    match (one, other) {
+        (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
+        (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
+        (None, None) => None,
+    }
+}
+
+/// The message that gives the model `images`, if any: chat tool messages
+/// carry text only, so images follow as a user message.
+fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
+    (!images.is_empty()).then(|| {
+        let mut parts = vec![ToolContent::Text {
+            text: "Images returned by the tools above:".to_owned(),
+        }];
+        parts.extend(images);
+        ChatMessage::User(parts)
+    })
 }
 
 /// Has the calls of one answer reviewed together, then runs the allowed
@@ -113,11 +151,7 @@ pub(super) async fn run_plan(
                     .await
                     .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();
-                quiet = match (quiet, quiet_tool::quiet(allowed)) {
-                    (Some(Quiet::Stop), _) | (_, Some(Quiet::Stop)) => Some(Quiet::Stop),
-                    (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
-                    (None, None) => None,
-                };
+                quiet = stronger(quiet, quiet_tool::quiet(allowed));
                 if result.outcome == ToolOutcome::Done {
                     plugins_enabled |= plugins_tool::is_enable(allowed);
                     mail = mail.max(MailWork::of(allowed));
@@ -133,18 +167,21 @@ pub(super) async fn run_plan(
             Some(Reviewed {
                 call: refused,
                 verdict: Verdict::Refuse { reason },
+            }) => (refuse(refused, reason, cancel, events).await?, None),
+            Some(Reviewed {
+                call: refused,
+                verdict: Verdict::UserRefused,
             }) => {
-                // Kept in the turn, so the history and a snapshot show it
-                // refused; it never started, so no `tool_use` goes out. The
-                // reviewed call carries the summary the gate filled.
-                emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
-                (refused_result(&call.id, reason), None)
+                if end == PlanEnd::Refused {
+                    end = PlanEnd::UserRefused;
+                }
+                (refuse(refused, USER_REFUSED, cancel, events).await?, None)
             }
             // Never run a call the gate did not see, and let the turn show
             // why.
             None => {
-                emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
-                (refused_result(&call.id, "the call was not reviewed"), None)
+                let reason = "the call was not reviewed";
+                (refuse(&call, reason, cancel, events).await?, None)
             }
         };
         let text = result_text(&result);
@@ -162,14 +199,7 @@ pub(super) async fn run_plan(
             text,
         });
     }
-    // Chat tool messages carry text only: images follow as a user message.
-    if !images.is_empty() {
-        let mut parts = vec![ToolContent::Text {
-            text: "Images returned by the tools above:".to_owned(),
-        }];
-        parts.extend(images);
-        messages.push(ChatMessage::User(parts));
-    }
+    messages.extend(images_message(images));
     Ok(PlanOutcome {
         end,
         quiet,

@@ -99,6 +99,9 @@ pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
     }
 }
 
+/// Why a call did not run when the user said « non ».
+pub(crate) const USER_REFUSED: &str = "the user refused";
+
 /// What a failed or refused call asks of the answer (#358's wording): said
 /// once, after the error, so the model reads it only when a call failed.
 pub(crate) const FAILED: &str =

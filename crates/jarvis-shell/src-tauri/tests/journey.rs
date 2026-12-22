@@ -21,7 +21,7 @@ mod shell;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, REFUSED, SLOW_WORDS};
+use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, SLOW_WORDS};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, HudView, ModelHealth, TurnId,
     TurnStatus, UserDecision,
@@ -246,7 +246,8 @@ async fn a_typed_non_refuses_the_open_card() {
     assert_eq!(decided(&seen), Some(UserDecision::Deny));
     assert!(!shown(&seen), "{seen:?}");
     // The model read the refusal.
-    assert_eq!(text_of(&seen), REFUSED);
+    // The core's words, never the model's (`fake_llama`).
+    assert_eq!(text_of(&seen), "D'accord, je ne le fais pas.");
 }
 
 #[tokio::test]

@@ -60,6 +60,19 @@ pub(super) async fn say_not_done(
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
+/// Says the step the user refused is left undone, in the turn's language.
+pub(super) async fn say_refused(
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let text = match lang {
+        Lang::Fr => "D'accord, je ne le fais pas.",
+        Lang::En => "Okay, I won't do it.",
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
 /// model again. A pause ends with the direct command's phrase, in the
 /// turn's language, unless the step that called it said something

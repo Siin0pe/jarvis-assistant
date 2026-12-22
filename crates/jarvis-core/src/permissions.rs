@@ -47,9 +47,6 @@ pub use ports::PathResolver;
 use rules::Rules;
 use state::{FolderKeys, State};
 
-/// Why calls of a refused card do not run, as the model reads it.
-const USER_REFUSED: &str = "the user refused";
-
 /// The permission gate of the core.
 #[derive(Clone)]
 pub struct PermissionGate {
@@ -358,9 +355,7 @@ impl PermissionGate {
             .into_iter()
             .map(|call| {
                 let verdict = if refused(&call.call) {
-                    Verdict::Refuse {
-                        reason: USER_REFUSED.to_owned(),
-                    }
+                    Verdict::UserRefused
                 } else {
                     Verdict::Allow
                 };

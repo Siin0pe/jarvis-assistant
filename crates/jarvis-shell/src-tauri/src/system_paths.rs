@@ -310,8 +310,9 @@ mod tests {
             .await
             .unwrap();
             let reviewed = review.await.unwrap();
-            assert!(
-                matches!(&reviewed[0].verdict, Verdict::Refuse { .. }),
+            assert_eq!(
+                reviewed[0].verdict,
+                Verdict::UserRefused,
                 "exists: {exists}, {reviewed:?}"
             );
         }
