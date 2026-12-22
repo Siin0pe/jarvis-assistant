@@ -19,6 +19,8 @@ A connection is an MCP server online that reaches the user's account ([ADR-0102]
 
 7. **The address comes from the user** (JAR-489). A `connections.add` whose host is in none of the user's messages is not run and shows no card (`agent/given.rs`). In a real conversation the model made up a host to « send a mail », and a name nobody owns today may be bought tomorrow. A tool's result does not count: it may repeat the model's own words or hold text from outside. The user can always type an address in « Fonctions ».
 
+8. **A person's address is never made up** (JAR-489). A call to a connection with an argument that is an email address (a recipient, a guest) runs only when the user gave the address, typed or said aloud (« paul arobase example point com »), or when the system prompt or a tool's result of the request holds it (`agent/given/people.rs`). In a real conversation the model filled in `test@example.com`. Here a tool's result counts, since an answer to a mail takes its address from the mail; the card still names the recipient.
+
 ## Consequences
 
 - To « ajoute le serveur MCP https://mcp.example.com/mcp », the user sees a card, clicks « Oui », signs in if the server asks, then asks again.

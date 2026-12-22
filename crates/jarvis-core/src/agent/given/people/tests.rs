@@ -1,0 +1,87 @@
+use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+use serde_json::{Value, json};
+
+use super::made_up;
+
+fn call(owner: &str, arguments: Value) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new(owner),
+        tool: "create_draft".to_owned(),
+        arguments,
+        decision: None,
+        summary: None,
+        label: None,
+    }
+}
+
+fn to(address: &str) -> ToolCall {
+    call("mcp:gmail", json!({ "to": [address], "subject": "Test" }))
+}
+
+fn user(text: &str) -> ChatMessage {
+    ChatMessage::User(vec![ToolContent::Text {
+        text: text.to_owned(),
+    }])
+}
+
+#[test]
+fn a_recipient_nobody_gave_is_made_up() {
+    let messages = [
+        user("Fais ce que tu veux, tu testes"),
+        ChatMessage::Assistant {
+            text: "J'écris à test@example.com ?".to_owned(),
+            tool_calls: vec![],
+        },
+    ];
+    assert!(made_up(&to("test@example.com"), &messages));
+    assert!(made_up(&to("Paul <paul@example.com>"), &messages));
+    let guests = json!({ "attendees": [{ "email": "paul@example.com" }] });
+    assert!(made_up(&call("mcp:agenda", guests), &messages));
+}
+
+#[test]
+fn a_recipient_the_user_a_memory_or_a_tool_gave_is_not() {
+    let paul = to("Paul.Martin@example.com");
+    for message in [
+        user("Écris à paul.martin@example.com."),
+        ChatMessage::System("Paul's address is paul.martin@example.com".to_owned()),
+        ChatMessage::Tool {
+            call_id: "m1".to_owned(),
+            text: r#"{"from":"Paul <paul.martin@example.com>"}"#.to_owned(),
+        },
+    ] {
+        assert!(
+            !made_up(&paul, std::slice::from_ref(&message)),
+            "{message:?}"
+        );
+    }
+    assert!(made_up(&paul, &[user("à jean-paul.martin@example.com")]));
+}
+
+#[test]
+fn an_address_said_aloud_is_given() {
+    let rene = to("rene.martin-9@example.com");
+    for text in [
+        "écris à René point Martin tiret 9 arobase example point com",
+        "Écris à rené.martin tiret 9 arobase exam ple.com, s'il te plaît",
+        "write to rene dot martin dash 9 at example dot com",
+    ] {
+        assert!(!made_up(&rene, &[user(text)]), "{text}");
+    }
+    for text in [
+        "écris à Paul arobase example point com",
+        "René Martin 9, example, com",
+    ] {
+        assert!(made_up(&rene, &[user(text)]), "{text}");
+    }
+}
+
+#[test]
+fn only_an_argument_that_is_an_address_to_a_connection_counts() {
+    let messages = [user("un tableau de clients fictifs")];
+    let made = json!({ "to": ["test@example.com"] });
+    assert!(!made_up(&call("jarvis.office", made), &messages));
+    let body = json!({ "body": "Contact : test@example.com, merci", "to": [] });
+    assert!(!made_up(&call("mcp:gmail", body), &messages));
+}

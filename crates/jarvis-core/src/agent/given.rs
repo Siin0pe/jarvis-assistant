@@ -5,10 +5,17 @@
 //!
 //! A tool's result does not count: it may repeat what the model wrote, or
 //! hold text from outside (ADR-0030).
+//!
+//! The address of a person, in a call to a connection, is not made up either:
+//! the user gave it, or a tool found it (`people.rs`).
+
+mod named;
+mod people;
 
 use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
 
 use crate::connections_tool::{self, Proposed};
+use named::names_whole;
 
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
@@ -16,65 +23,58 @@ const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is neve
      Nothing was added. To link Gmail or Google Agenda, the user opens Fonctions and clicks \
      Lier; for another server, ask the user for its address.";
 
+/// What the model reads for a person's address nobody gave.
+const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \
+     is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
+     with a tool that reads their mails or events.";
+
 /// The calls of one answer, each with the model's id for it.
 type Calls = Vec<(String, ToolCall)>;
 
-/// Splits `calls` into those that may run and the answers to those that add
-/// a connection whose address the user gave in none of `messages`.
+/// Splits `calls` into those that may run and the answers to those that hold
+/// an address made up, as far as `messages` tell.
 pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
-    let (run, refused): (Calls, Calls) = calls
-        .into_iter()
-        .partition(|(_, call)| may_run(call, messages));
-    let refused = refused
-        .into_iter()
-        .map(|(call_id, _)| ChatMessage::Tool {
-            call_id,
-            text: NOT_GIVEN.to_owned(),
-        })
-        .collect();
+    let mut run = Calls::new();
+    let mut refused = Vec::new();
+    for (call_id, call) in calls {
+        match refusal(&call, messages) {
+            None => run.push((call_id, call)),
+            Some(text) => refused.push(ChatMessage::Tool {
+                call_id,
+                text: text.to_owned(),
+            }),
+        }
+    }
     (run, refused)
 }
 
-/// Whether `call` adds no connection, or one whose host the user wrote.
+/// Why `call` may not run, for the model to read, if its address is made up.
+fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<&'static str> {
+    if adds_a_made_up_host(call, messages) {
+        Some(NOT_GIVEN)
+    } else if people::made_up(call, messages) {
+        Some(NOBODY_GAVE)
+    } else {
+        None
+    }
+}
+
+/// Whether `call` adds a connection whose host the user wrote nowhere.
 /// Arguments that cannot be read are the tool's to refuse.
-fn may_run(call: &ToolCall, messages: &[ChatMessage]) -> bool {
+fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     if !connections_tool::is_add(call) {
-        return true;
+        return false;
     }
     let Ok(proposed) = Proposed::read(&call.arguments) else {
-        return true;
+        return false;
     };
     let host = proposed.url.host();
-    messages.iter().any(|message| match message {
+    !messages.iter().any(|message| match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
-            ToolContent::Text { text } => names_host(text, &host),
+            ToolContent::Text { text } => names_whole(text, &host),
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         _ => false,
-    })
-}
-
-/// Whether `text` names `host` whole, in any case: « example.com » is
-/// neither in « mcp.example.com » nor in « example.com.evil.net ».
-fn names_host(text: &str, host: &str) -> bool {
-    if host.is_empty() {
-        return false;
-    }
-    let text = text.to_lowercase();
-    let part_of_name = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
-    text.match_indices(host).any(|(at, _)| {
-        let starts = !text[..at]
-            .chars()
-            .next_back()
-            .is_some_and(|c| part_of_name(c) || c == '.' || c == '@');
-        let mut after = text[at + host.len()..].chars();
-        let ends = match after.next() {
-            // The end of a sentence, or one more label of another host.
-            Some('.') => !after.next().is_some_and(part_of_name),
-            Some(c) => !part_of_name(c),
-            None => true,
-        };
-        starts && ends
     })
 }
 
@@ -83,7 +83,7 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
     use serde_json::json;
 
-    use super::{names_host, split};
+    use super::split;
     use crate::connections_tool::CONNECTIONS_ADD;
 
     fn add(url: &str) -> (String, ToolCall) {
@@ -125,34 +125,29 @@ mod tests {
     }
 
     #[test]
+    fn a_mail_to_a_made_up_recipient_is_not_run_while_the_others_are() {
+        let (_, mut draft) = add("");
+        draft.plugin_id = PluginId::new("mcp:gmail");
+        draft.tool = "create_draft".to_owned();
+        draft.arguments = json!({ "to": ["test@example.com"] });
+        let mut search = draft.clone();
+        search.arguments = json!({ "query": "Paul" });
+        let calls = vec![("m0".to_owned(), draft), ("m1".to_owned(), search)];
+        let (run, refused) = split(calls, &[user("écris un mail de test")]);
+        assert_eq!(run.iter().map(|(id, _)| id).collect::<Vec<_>>(), ["m1"]);
+        let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
+            unreachable!("one answer to one call: {refused:?}");
+        };
+        assert_eq!(call_id, "m0");
+        assert!(text.contains("Ask the user"), "{text}");
+        assert!(!text.contains("test@"), "{text}");
+    }
+
+    #[test]
     fn an_address_the_user_gave_is_added() {
         let messages = [user("ajoute le serveur mcp.example.com")];
         let (run, refused) = split(vec![add("https://mcp.example.com/mcp")], &messages);
         assert_eq!(run.len(), 1);
         assert!(refused.is_empty(), "{refused:?}");
-    }
-
-    #[test]
-    fn a_host_is_named_whole_or_not_at_all() {
-        let host = "mcp.example.com";
-        for text in [
-            "ajoute https://mcp.example.com/mcp",
-            "Ajoute MCP.Example.com.",
-            "mcp.example.com",
-            "le serveur « mcp.example.com », merci",
-        ] {
-            assert!(names_host(text, host), "{text}");
-        }
-        for text in [
-            "ajoute l'interface example",
-            "https://eu.mcp.example.com/",
-            "https://mcp.example.com.evil.net/",
-            "https://my-mcp.example.com/",
-            "bot@mcp.example.com",
-            "",
-        ] {
-            assert!(!names_host(text, host), "{text}");
-        }
-        assert!(!names_host("n'importe quoi", ""));
     }
 }
