@@ -3,10 +3,11 @@
 
 use quick_xml::escape::unescape;
 
-use super::cell::forget_results;
 use jarvis_ooxml::package::Package;
 use jarvis_ooxml::xml::{self, Document, Element, Node};
 
+use super::cell::forget_results;
+use super::nodes::{elements, is_true};
 use crate::error::OfficeError;
 use crate::excel::{Area, Position};
 
@@ -280,30 +281,9 @@ fn unreadable(package: &Package, reason: String) -> OfficeError {
     }
 }
 
-/// An element's element children.
-pub(super) fn elements(parent: &Element) -> impl Iterator<Item = &Element> {
-    parent.children.iter().filter_map(|child| match child {
-        Node::Element(element) => Some(element),
-        _ => None,
-    })
-}
-
-/// An element's element children, to change them.
-pub(super) fn elements_mut(parent: &mut Element) -> impl Iterator<Item = &mut Element> {
-    parent.children.iter_mut().filter_map(|child| match child {
-        Node::Element(element) => Some(element),
-        _ => None,
-    })
-}
-
 fn drop_children(document: &mut Document, dropped: impl Fn(&Element) -> bool) {
     if let Some(root) = document.root_mut() {
         root.children
             .retain(|child| !matches!(child, Node::Element(element) if dropped(element)));
     }
-}
-
-/// An `xsd:boolean`.
-pub(super) fn is_true(value: &str) -> bool {
-    matches!(value, "1" | "true")
 }

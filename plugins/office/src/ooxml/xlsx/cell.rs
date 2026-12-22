@@ -2,7 +2,7 @@
 
 use jarvis_ooxml::xml::{Element, Node, is_xml_char};
 
-use super::book::{elements, elements_mut, is_true};
+use super::nodes::{elements, elements_mut, is_true};
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, Position};
 

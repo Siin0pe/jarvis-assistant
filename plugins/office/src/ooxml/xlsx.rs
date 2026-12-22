@@ -7,47 +7,23 @@
 
 mod book;
 mod cell;
+mod nodes;
+mod path;
 mod read;
 
 #[cfg(test)]
 mod tests;
-
-use std::path::PathBuf;
 
 use tokio_util::sync::CancellationToken;
 
 use jarvis_ooxml::package::Package;
 
 use self::book::Book;
+use self::path::workbook_path;
 use crate::error::OfficeError;
 use crate::excel::{CellContent, CellValue, CellWrite};
 
 pub(crate) use self::read::read;
-
-/// The file at `path`, canonical, when it is an Excel workbook by its name.
-///
-/// # Errors
-///
-/// [`OfficeError::Path`] when the path cannot be resolved, and
-/// [`OfficeError::Invalid`] when it is not a `.xlsx` or `.xlsm` file.
-fn workbook_path(path: &str) -> Result<PathBuf, OfficeError> {
-    let canonical = std::fs::canonicalize(path).map_err(|source| OfficeError::Path {
-        path: path.to_owned(),
-        source,
-    })?;
-    let known = canonical
-        .extension()
-        .and_then(std::ffi::OsStr::to_str)
-        .is_some_and(|extension| {
-            extension.eq_ignore_ascii_case("xlsx") || extension.eq_ignore_ascii_case("xlsm")
-        });
-    if !known || !canonical.is_file() {
-        return Err(OfficeError::Invalid(format!(
-            "{path:?} is not a .xlsx or .xlsm file"
-        )));
-    }
-    Ok(canonical)
-}
 
 /// Sets one cell of a closed workbook, keeping its formatting.
 ///

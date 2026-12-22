@@ -8,7 +8,7 @@ use calamine::{Data, ExcelDateTime, Range, Reader as _, SheetType, Xlsx};
 use jarvis_ooxml::package::Package;
 
 use super::book::Book;
-use super::workbook_path;
+use super::path::workbook_path;
 use crate::error::OfficeError;
 use crate::excel::{Area, Cell, Position, Sheet};
 
