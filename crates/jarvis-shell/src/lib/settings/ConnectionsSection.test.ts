@@ -6,6 +6,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
@@ -119,6 +120,16 @@ function type(input: HTMLInputElement, value: string): void {
   flushSync();
 }
 
+const GMAIL: CatalogueEntry = {
+  id: "gmail",
+  name: "Gmail",
+  publisher: "Google",
+  url: "https://gmailmcp.googleapis.com/mcp/v1self",
+  reads: ["mail"],
+  changes: ["write_drafts"],
+  signIn: "client_of_jarvis",
+};
+
 describe("connections in « Fonctions »", () => {
   beforeEach(() => {
     vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
@@ -128,6 +139,29 @@ describe("connections in « Fonctions »", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("links a known service in one click, without an address or a key", async () => {
+    const connection = { id: "c2", name: "Gmail", url: GMAIL.url, publisher: "Google" };
+    const { root, sent, store } = mount({
+      "connection.catalogue": { status: "connection_catalogue", entries: [GMAIL] },
+      "connection.add": { status: "connection", connection: { connection, state: { status: "disconnected" } } },
+      "connection.connect": { status: "accepted" },
+    });
+    await settle();
+    button(root, texts.connections.add).click();
+    flushSync();
+    await settle();
+    const dialog = find<HTMLDialogElement>(root, "dialog");
+    expect(dialog.textContent).toContain("Lit : tes mails.");
+    expect(dialog.textContent).toContain("écrire un brouillon, sans l'envoyer");
+
+    find<HTMLButtonElement>(dialog, 'button[aria-label="Lier Gmail"]').click();
+    await settle();
+    expect(sent).toContainEqual({ type: "connection.add", name: "Gmail", url: GMAIL.url, publisher: "Google" });
+    expect(sent.at(-1)).toEqual({ type: "connection.connect", connectionId: "c2" });
+    publish(store, { status: "authorizing" }, "c2");
+    expect(dialog.textContent).toContain(texts.connections.authorizingHint);
   });
 
   it("lists a connection after the plugins, as « Connexion », counted on once connected", async () => {

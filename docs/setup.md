@@ -262,6 +262,8 @@ A release is a tag on a commit of `main`, on one of two channels: beta and live.
 
 Once, by the repository owner: generate the update key with `npx tauri signer generate -w ~/.tauri/jarvis.key` and keep an offline copy of the key and its password (without them no installed copy can be updated); create the `release` environment (Settings, Environments) with the owner as required reviewer and deployments limited to `v*` tags; add its secrets `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; add the repository variable `TAURI_UPDATER_PUBKEY` (the content of `jarvis.key.pub`, not a secret). The workflow stops at once, saying what is missing, if one of them is not set.
 
+For Google Agenda and Gmail, once too: create Jarvis's Google client ([steps](research/connections.md), [ADR-0121](decisions/ADR-0121-google-client-of-jarvis.md)) and add the repository secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` (the repository's, not the `release` environment's: the build job reads them before the approval). Never write them in a file of the repository. Without them the build works, and does not offer Google Agenda nor Gmail.
+
 For each release:
 
 1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none): `0.1.0` for the live channel, `0.1.0-beta.1` for a beta. Add its section to [`RELEASE_NOTES.md`](../RELEASE_NOTES.md), headed by the version (`## 0.1.0-beta.1`): what changes for the people who use Jarvis, in English, without ticket or pull request numbers. The section is the Release's body and the notes the app shows after the update; a tag without one stops the release before the build. Merge it, and wait for the CI.

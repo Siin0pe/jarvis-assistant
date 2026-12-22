@@ -94,6 +94,11 @@ pub enum ConnectError {
 /// to them with the authorization of the MCP specification.
 #[async_trait]
 pub trait McpConnector: Send + Sync {
+    /// Whether this build can sign in to `url`: `false` for a server that
+    /// only knows clients registered by hand when the build was made
+    /// without Jarvis's. Such a server is not offered.
+    fn can_sign_in(&self, url: &ConnectionUrl) -> bool;
+
     /// Reads what `url` publishes about its sign-in, without signing in.
     ///
     /// # Errors

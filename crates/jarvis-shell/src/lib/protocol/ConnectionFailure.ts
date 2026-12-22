@@ -3,4 +3,4 @@
 /**
  * Why a connection could not be made, or stopped.
  */
-export type ConnectionFailure = "unreachable" | "not_mcp" | "authorization_refused" | "authorization_timed_out" | "authorization_unsupported" | "browser_unavailable" | "vault_unavailable" | "tool_taken" | "timed_out" | "lost";
+export type ConnectionFailure = "unreachable" | "not_mcp" | "authorization_refused" | "authorization_timed_out" | "authorization_unsupported" | "client_missing" | "browser_unavailable" | "vault_unavailable" | "tool_taken" | "timed_out" | "lost";

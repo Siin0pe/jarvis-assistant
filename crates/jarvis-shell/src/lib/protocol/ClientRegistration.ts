@@ -3,4 +3,4 @@
 /**
  * How Jarvis would register itself with an authorization server.
  */
-export type ClientRegistration = "metadata_document" | "dynamic" | "unsupported";
+export type ClientRegistration = "metadata_document" | "dynamic" | "registered" | "unsupported";

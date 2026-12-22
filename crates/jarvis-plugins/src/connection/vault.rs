@@ -38,16 +38,18 @@ impl VaultCredentials {
     }
 }
 
-/// What is kept of `credentials`: everything rmcp reads back, without the
-/// OIDC `id_token` an authorization server may add, which Jarvis never
-/// reads and which would overflow the Windows Credential Manager's
-/// 2,560 bytes.
+/// What is kept of `credentials`: everything rmcp reads back, within the
+/// Windows Credential Manager's 2,560 bytes, 1,280 characters in UTF-16.
+/// Left out: the OIDC `id_token` an authorization server may add, which
+/// Jarvis never reads, and the response's `scope`, which `granted_scopes`
+/// already holds.
 pub(super) fn kept(credentials: &StoredCredentials) -> Result<String, AuthError> {
     let mut value = serde_json::to_value(credentials).map_err(|err| {
         AuthError::CredentialStoreError(format!("the tokens cannot be written: {err}"))
     })?;
     if let Some(Value::Object(response)) = value.get_mut("token_response") {
         response.remove("id_token");
+        response.remove("scope");
     }
     Ok(value.to_string())
 }
@@ -99,6 +101,7 @@ mod tests {
                 "token_type": "bearer",
                 "refresh_token": "rt",
                 "id_token": "a.long.jwt",
+                "scope": "calendar.said.twice",
             },
             "granted_scopes": ["calendar"],
             "token_received_at": 1,
@@ -107,6 +110,7 @@ mod tests {
         .unwrap();
         let text = kept(&credentials).unwrap();
         assert!(!text.contains("a.long.jwt"));
+        assert!(!text.contains("calendar.said.twice"));
         let back = read(&text).unwrap();
         assert_eq!(back.client_id, "https://example.com/client.json");
         assert_eq!(back.granted_scopes, ["calendar"]);

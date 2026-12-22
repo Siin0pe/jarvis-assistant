@@ -58,6 +58,9 @@ pub enum ConnectionFailure {
     /// The server asks for a sign-in Jarvis cannot do: no authorization
     /// server metadata, no way to register Jarvis as a client.
     AuthorizationUnsupported,
+    /// The server only knows clients registered by hand, and this build of
+    /// Jarvis was made without its own (ADR-0121).
+    ClientMissing,
     /// The browser could not be opened on the sign-in page.
     BrowserUnavailable,
     /// The system credential store cannot keep or give the tokens.
@@ -122,6 +125,9 @@ pub enum ClientRegistration {
     /// With Dynamic Client Registration (RFC 7591): the server gives Jarvis
     /// a client id.
     Dynamic,
+    /// With the client Jarvis's maintainers registered once with the
+    /// server's publisher (ADR-0121).
+    Registered,
     /// The server offers neither: Jarvis cannot sign in.
     Unsupported,
 }

@@ -3,4 +3,4 @@
 /**
  * How Jarvis signs in to a server of the catalogue.
  */
-export type CatalogueSignIn = "registers_itself" | "client_of_the_user";
+export type CatalogueSignIn = "registers_itself" | "client_of_jarvis";

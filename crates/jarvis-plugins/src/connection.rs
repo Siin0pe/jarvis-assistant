@@ -20,7 +20,7 @@ use reqwest::Client;
 use rmcp::ServiceExt;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::auth::{
-    AuthClient, AuthorizationManager, AuthorizationRequest, AuthorizationSession,
+    AuthClient, AuthorizationManager, AuthorizationRequest, AuthorizationSession, OAuthClientConfig,
 };
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use tokio_util::sync::CancellationToken;
@@ -31,9 +31,13 @@ use crate::session::RmcpSession;
 mod browser;
 mod callback;
 mod failure;
+mod google;
+mod registered;
 mod vault;
 
 pub use browser::{Browser, SystemBrowser};
+pub use google::google_servers;
+pub use registered::{RegisteredClient, RegisteredServer};
 
 /// The HTTPS address of Jarvis's Client ID Metadata Document: an
 /// authorization server that supports them reads Jarvis's name and its
@@ -59,6 +63,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct HttpConnector {
     vault: Arc<dyn ConnectionVault>,
     browser: Arc<dyn Browser>,
+    registered: Vec<RegisteredServer>,
     authorization_wait: Duration,
 }
 
@@ -78,8 +83,21 @@ impl HttpConnector {
         Self {
             vault,
             browser,
+            registered: Vec::new(),
             authorization_wait: AUTHORIZATION_WAIT,
         }
+    }
+
+    /// Signs in to `servers` with the client registered for each.
+    #[must_use]
+    pub fn with_registered(mut self, servers: Vec<RegisteredServer>) -> Self {
+        self.registered = servers;
+        self
+    }
+
+    /// How `url` is signed in to, when its client was registered by hand.
+    fn registered(&self, url: &ConnectionUrl) -> Option<&RegisteredServer> {
+        self.registered.iter().find(|server| server.serves(url))
     }
 
     /// Waits `wait` for a sign-in's answer rather than
@@ -117,8 +135,21 @@ fn http_client() -> Result<Client, ConnectError> {
         })
 }
 
+/// `server`'s client, which a build made without it does not have.
+fn registered_client(server: &RegisteredServer) -> Result<&RegisteredClient, ConnectError> {
+    server.client.as_ref().ok_or_else(|| ConnectError::Failed {
+        failure: ConnectionFailure::ClientMissing,
+        detail: "this build has no client for the server".to_owned(),
+    })
+}
+
 #[async_trait]
 impl McpConnector for HttpConnector {
+    fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
+        self.registered(url)
+            .is_none_or(|server| server.client.is_some())
+    }
+
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
         let manager = AuthorizationManager::new(url.as_str())
             .await
@@ -139,7 +170,10 @@ impl McpConnector for HttpConnector {
             .get("client_id_metadata_document_supported")
             .and_then(serde_json::Value::as_bool)
             == Some(true);
-        let registration = if documents {
+        let registered = self.registered(url);
+        let registration = if registered.is_some_and(|server| server.client.is_some()) {
+            ClientRegistration::Registered
+        } else if documents {
             ClientRegistration::MetadataDocument
         } else if metadata.registration_endpoint.is_some() {
             ClientRegistration::Dynamic
@@ -150,7 +184,10 @@ impl McpConnector for HttpConnector {
             url: url.clone(),
             authorization: Some(ConnectionAuthorization {
                 issuer: metadata.issuer,
-                scopes: metadata.scopes_supported.unwrap_or_default(),
+                scopes: registered.map_or_else(
+                    || metadata.scopes_supported.unwrap_or_default(),
+                    |server| server.scopes.clone(),
+                ),
                 registration,
             }),
         })
@@ -160,10 +197,25 @@ impl McpConnector for HttpConnector {
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
         // without a token and a server that wants one answers 401.
-        manager
+        let signed_in = manager
             .initialize_from_store()
             .await
             .map_err(|err| failure::auth(&err))?;
+        if let Some(server) = self.registered(&connection.url) {
+            let client = registered_client(server)?;
+            // Such a server may answer without a token, and list its tools
+            // (Google does): no 401 would ever ask for the sign-in.
+            if !signed_in {
+                return Err(ConnectError::AuthorizationRequired);
+            }
+            // The store keeps the client's id, not the secret a refresh wants.
+            manager
+                .configure_client(
+                    OAuthClientConfig::new(&client.id, connection.url.as_str())
+                        .with_client_secret(&client.secret),
+                )
+                .map_err(|err| failure::auth(&err))?;
+        }
         let client = AuthClient::new(http_client()?, manager);
         let transport = StreamableHttpClientTransport::with_client(
             client,
@@ -194,6 +246,10 @@ impl McpConnector for HttpConnector {
     }
 
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {
+        let registered = self
+            .registered(&connection.url)
+            .map(|server| registered_client(server).map(|client| (server, client)))
+            .transpose()?;
         // Bound first: the redirect names its port.
         let callback = callback::Callback::bind()
             .await
@@ -213,14 +269,25 @@ impl McpConnector for HttpConnector {
             });
         }
         manager.set_metadata(resolution.metadata);
-        let request = AuthorizationRequest::new(callback.redirect_uri())
-            .with_client_metadata_url(CLIENT_METADATA_URL)
-            .with_client_name(CLIENT_NAME)
-            .with_application_type("native");
+        let request =
+            AuthorizationRequest::new(callback.redirect_uri()).with_application_type("native");
+        let request = match registered {
+            Some((server, client)) => request
+                .with_preregistered_client(&client.id)
+                .with_client_secret(&client.secret)
+                .with_scopes(&server.scopes),
+            None => request
+                .with_client_metadata_url(CLIENT_METADATA_URL)
+                .with_client_name(CLIENT_NAME),
+        };
         let session = AuthorizationSession::new(manager, request)
             .await
             .map_err(|(_manager, err)| failure::auth(&err))?;
-        browser::open(&self.browser, session.get_authorization_url()).await?;
+        let page = session.get_authorization_url();
+        match registered.and_then(|(server, _client)| server.sign_in_page(page)) {
+            Some(page) => browser::open(&self.browser, page.as_str()).await?,
+            None => browser::open(&self.browser, page).await?,
+        }
         let answer = tokio::time::timeout(self.authorization_wait, callback.answer(lang))
             .await
             .map_err(|_elapsed| ConnectError::Failed {

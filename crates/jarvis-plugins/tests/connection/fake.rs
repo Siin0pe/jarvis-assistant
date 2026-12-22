@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -18,6 +19,13 @@ pub(crate) const ACCESS_TOKEN: &str = "token-1";
 /// The only tool of the fake server.
 pub(crate) const TOOL: &str = "agenda.today";
 
+/// The client registered by hand with a fake that registers none.
+pub(crate) const CLIENT_ID: &str = "client-9";
+/// Its secret.
+pub(crate) const CLIENT_SECRET: &str = "secret-9";
+/// Both, as HTTP Basic authentication carries them.
+const CLIENT_BASIC: &str = "Basic Y2xpZW50LTk6c2VjcmV0LTk=";
+
 /// How the fake behaves, and what it saw.
 #[derive(Debug, Default)]
 pub(crate) struct Behaviour {
@@ -25,6 +33,11 @@ pub(crate) struct Behaviour {
     pub(crate) requires_token: bool,
     /// The authorization endpoint answers `error=access_denied`.
     pub(crate) refuses: bool,
+    /// The authorization server registers no client and wants
+    /// [`CLIENT_ID`] and [`CLIENT_SECRET`] for every token.
+    pub(crate) registers_none: bool,
+    /// How long a token lasts, an hour when `None`.
+    pub(crate) token_lifetime: Option<Duration>,
     /// The `Authorization` headers the MCP endpoint received.
     pub(crate) authorizations: Vec<Option<String>>,
     /// The token requests' `grant_type`s.
@@ -162,7 +175,7 @@ async fn serve(mut stream: TcpStream, base: String, behaviour: Arc<Mutex<Behavio
             json(&mut stream, "200 OK", &metadata, &[]).await;
         }
         ("GET", "/.well-known/oauth-authorization-server") => {
-            let metadata = json!({
+            let mut metadata = json!({
                 "issuer": base,
                 "authorization_endpoint": format!("{base}/authorize"),
                 "token_endpoint": format!("{base}/token"),
@@ -172,6 +185,9 @@ async fn serve(mut stream: TcpStream, base: String, behaviour: Arc<Mutex<Behavio
                 "code_challenge_methods_supported": ["S256"],
                 "scopes_supported": ["agenda.read"],
             });
+            if behaviour.lock().registers_none {
+                metadata["registration_endpoint"] = Value::Null;
+            }
             json(&mut stream, "200 OK", &metadata, &[]).await;
         }
         ("POST", "/register") => {
@@ -239,15 +255,27 @@ async fn token(stream: &mut TcpStream, request: &Request, behaviour: &Mutex<Beha
     };
     let form: HashMap<String, String> = body.query_pairs().into_owned().collect();
     let grant = form.get("grant_type").cloned().unwrap_or_default();
-    behaviour.lock().grants.push(grant.clone());
-    let valid = match grant.as_str() {
-        "authorization_code" => {
-            form.get("code").map(String::as_str) == Some("code-1")
-                && form.contains_key("code_verifier")
-        }
-        "refresh_token" => form.get("refresh_token").map(String::as_str) == Some("refresh-1"),
-        _ => false,
+    let (client_known, lifetime) = {
+        let mut behaviour = behaviour.lock();
+        behaviour.grants.push(grant.clone());
+        let given = request.headers.get("authorization").map(String::as_str);
+        (
+            !behaviour.registers_none || given == Some(CLIENT_BASIC),
+            behaviour
+                .token_lifetime
+                .unwrap_or(Duration::from_hours(1))
+                .as_secs(),
+        )
     };
+    let valid = client_known
+        && match grant.as_str() {
+            "authorization_code" => {
+                form.get("code").map(String::as_str) == Some("code-1")
+                    && form.contains_key("code_verifier")
+            }
+            "refresh_token" => form.get("refresh_token").map(String::as_str) == Some("refresh-1"),
+            _ => false,
+        };
     if !valid {
         json(
             stream,
@@ -261,7 +289,7 @@ async fn token(stream: &mut TcpStream, request: &Request, behaviour: &Mutex<Beha
     let tokens = json!({
         "access_token": ACCESS_TOKEN,
         "token_type": "Bearer",
-        "expires_in": 3600,
+        "expires_in": lifetime,
         "refresh_token": "refresh-1",
         "scope": "agenda.read",
         "id_token": "header.payload.signature",
