@@ -7,7 +7,6 @@ use url::Url;
 
 use crate::WebSearch;
 use crate::body::{content_type, decode, one_line, read_limited};
-use crate::guard::{is_private, refusal};
 
 /// A page `websearch.read` read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,13 +37,7 @@ impl WebSearch {
     /// [`crate::Error::Request`] when the request fails or takes past the
     /// configured timeout.
     pub async fn read(&self, address: &str) -> Result<Page, crate::Error> {
-        let url = Url::parse(address).map_err(crate::Error::BadUrl)?;
-        self.check_address(&url)?;
-        let response = self.client.get(url).send().await.map_err(refusal)?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(crate::Error::Status(status.as_u16()));
-        }
+        let response = self.get(address).await?;
         let final_url = response.url().clone();
         let kind = content_type(&response);
         let essence = essence(kind.as_ref());
@@ -61,18 +54,6 @@ impl WebSearch {
             return Ok(page);
         }
         self.clean(&decoded, &final_url, cut)
-    }
-
-    /// Refuses what this tool does not read: another scheme, or an address
-    /// on this machine or a private network.
-    fn check_address(&self, url: &Url) -> Result<(), crate::Error> {
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err(crate::Error::UnsupportedScheme);
-        }
-        if !self.config.allow_private_addresses && is_private(url) {
-            return Err(crate::Error::PrivateAddress);
-        }
-        Ok(())
     }
 
     /// The article text of an HTML page.
@@ -145,7 +126,7 @@ fn is_readable(essence: &str) -> bool {
 }
 
 /// The host of `url` without a leading `www.`.
-fn site_of(url: &Url) -> String {
+pub(crate) fn site_of(url: &Url) -> String {
     url.host_str()
         .map(|host| host.strip_prefix("www.").unwrap_or(host).to_owned())
         .unwrap_or_default()
@@ -176,7 +157,7 @@ fn normalize_text(text: &str) -> String {
 }
 
 /// `text` cut to `max_bytes`, on a character boundary, and whether it was.
-fn truncate(text: &str, max_bytes: usize) -> (String, bool) {
+pub(crate) fn truncate(text: &str, max_bytes: usize) -> (String, bool) {
     if text.len() <= max_bytes {
         return (text.to_owned(), false);
     }

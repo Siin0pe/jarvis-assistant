@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use url::Url;
+
 use crate::config::MAX_REDIRECTS;
 use crate::guard::{self, PublicOnly};
 use crate::pace::Pace;
@@ -41,5 +43,23 @@ impl WebSearch {
             config,
             pace,
         })
+    }
+
+    /// Gets `address`, given by the model: refused before anything is sent
+    /// when it is not `http(s)`, or is on this machine or a private network.
+    pub(crate) async fn get(&self, address: &str) -> Result<reqwest::Response, Error> {
+        let url = Url::parse(address).map_err(Error::BadUrl)?;
+        if !matches!(url.scheme(), "http" | "https") {
+            return Err(Error::UnsupportedScheme);
+        }
+        if !self.config.allow_private_addresses && guard::is_private(&url) {
+            return Err(Error::PrivateAddress);
+        }
+        let response = self.client.get(url).send().await.map_err(guard::refusal)?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(Error::Status(status.as_u16()));
+        }
+        Ok(response)
     }
 }

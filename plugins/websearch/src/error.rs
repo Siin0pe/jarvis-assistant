@@ -35,6 +35,12 @@ pub enum Error {
     /// The response is not an HTML or a plain-text page.
     #[error("the page is not an HTML or text page ({0})")]
     UnsupportedContent(String),
+    /// The API's answer is not JSON.
+    #[error("the answer is not JSON: {0}")]
+    NotJson(#[source] serde_json::Error),
+    /// The API's answer is past the page limit, so it cannot be parsed.
+    #[error("the answer is too long")]
+    AnswerTooLong,
     /// The page has no article text to give.
     #[error("the page has no readable text")]
     NoText,

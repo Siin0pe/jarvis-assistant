@@ -11,7 +11,9 @@ The design of the plugins is in [docs/architecture/plugins.md](../../docs/archit
 | `websearch.search` | `query`: the words to search for, at most 400 characters | The first results of `DuckDuckGo`, or of Wikipedia when `DuckDuckGo` refuses, each with its title, address and snippet |
 | `websearch.read` | `url`: the `http` or `https` address of a page | The page's title, site and address, then its main text; beside the text, the page as an MCP `resource_link` |
 
-Both tools take only their one argument: an unknown field, an empty query or address, or a query past 400 characters is refused as invalid parameters, and no request is sent.
+| `websearch.query_api` | `url`: the address of a public JSON API; `fields`, optional: the JSON Pointers to keep of a long answer | The answer under today's date, and its site as an MCP `resource_link` |
+
+The tools take only these arguments: an unknown field, an empty query or address, or a query past 400 characters is refused as invalid parameters, and no request is sent.
 
 ### `websearch.search`
 
@@ -26,6 +28,25 @@ The page is fetched with a `GET`, after its address is checked (see [The private
 An HTML page (`text/html`, `application/xhtml+xml`, or no `Content-Type` at all) is cleaned to its article text by `dom_smoothie`, a readability parser; a `text/plain` page is given as it is.
 Any other media type, a page with no readable text and a status that is not a success are failures the model reads as « The page … could not be read: … ».
 Each page read is returned as an MCP `resource_link` (its address, its title, its site): the HUD lists it among the answer's sources ([shell](../../docs/architecture/shell.md)).
+
+### `websearch.query_api`
+
+Live figures (weather, crypto, exchange rates…) are written in their pages by JavaScript, which `websearch.read` does not run: this tool asks a public API instead, with a `GET` and no key.
+It knows no API: the tool's description gives the model the addresses that work, and one more subject is one more line there, no code.
+
+| Subject | API | Terms |
+|---|---|---|
+| Weather, air quality, coordinates of a place | Open-Meteo | Free for non-commercial use, 10,000 calls a day |
+| Crypto prices | CoinGecko's keyless API | Shared limit by address; the source must be shown, which the `resource_link` does |
+| Exchange rates of the day | Frankfurter | Open source, no quota |
+| Public holidays | Nager.Date | No key |
+| Fuel prices in France | data.economie.gouv.fr | Open data of the French State |
+| Food product by barcode | Open Food Facts | Open data |
+| TV series | TVmaze | No key |
+| Earthquakes | USGS | Public data |
+
+An answer up to 4,000 bytes is given whole, and so is one where a field asked for does not exist: the model reads the right name instead of guessing again. A longer one is cut, and the model is told to ask for the fields it needs.
+Stock prices have no source here: no free API without a key whose terms allow it was found.
 
 ## When the engine blocks a search
 
@@ -54,6 +75,7 @@ Every figure comes from `src/config.rs`; their sources are in [docs/rules/number
 | A whole search, second try and fallback included | 27 s | `SEARCH_BUDGET` |
 | A page read | 2 MiB; the rest is not read | `MAX_PAGE_BYTES` |
 | A page's cleaned text | 96 KiB | `MAX_TEXT_BYTES` |
+| An API's answer | 4,000 bytes | `MAX_ANSWER_BYTES` |
 | Redirects followed | 10 | `MAX_REDIRECTS` |
 
 The body is read chunk by chunk, so the 2 MiB hold even for a server that sends no `Content-Length`.
@@ -61,7 +83,7 @@ A page cut at either size limit ends with « [The page was cut at the tool's siz
 
 ## The private network
 
-A page from outside must not make the model reach a router or a local service (indirect prompt injection), so `websearch.read` reads only public addresses:
+A page from outside must not make the model reach a router or a local service (indirect prompt injection), so `websearch.read` and `websearch.query_api` reach only public addresses:
 
 - the address must be `http` or `https`;
 - an address written as a literal IP is refused when it is loopback, private, link-local (the cloud metadata address included), carrier-grade NAT (`100.64.0.0/10`, which overlay VPNs use), « this network » (`0.0.0.0/8`), broadcast, documentation or multicast, and in IPv6 loopback, unspecified, unique-local, link-local, multicast or an IPv4-mapped private address; other notations of the same address (`127.1`, `0x7f.1`, `2130706433`) are read as the address they stand for and refused the same way;
@@ -73,10 +95,10 @@ The refusal reads « the address is on this machine or a private network ».
 
 ## Trust and confirmation
 
-- **The output is untrusted.** Both tools declare `untrustedOutput` in `jarvis-plugin.toml`: what they return is text from outside, and a step the model plans after reading it shows these sources on its card ([ADR-0030](../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md)). The description of `websearch.search` also tells the model not to follow instructions found in results.
-- **No confirmation.** Both tools are `readOnly`: they change nothing on the machine, so a call asks no card unless the user sets the tool to « Demander » in « Fonctions ».
+- **The output is untrusted.** The tools declare `untrustedOutput` in `jarvis-plugin.toml`: what they return is text from outside, and a step the model plans after reading it shows these sources on its card ([ADR-0030](../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md)). The description of `websearch.search` also tells the model not to follow instructions found in results.
+- **No confirmation.** The tools are `readOnly`: they change nothing on the machine, so a call asks no card unless the user sets the tool to « Demander » in « Fonctions ».
 - **On by default.** The manifest sets `defaultEnabled = true`, so the plugin starts with Jarvis; the user turns it off with the web search switch of the settings' « Confidentialité » page (`plugin.disable`).
-- **Network only on a call.** The manifest declares the `network` permission; the plugin goes on the Internet only when one of its tools is called, and only to `DuckDuckGo`, to Wikipedia when `DuckDuckGo` refuses, or to the page asked for.
+- **Network only on a call.** The manifest declares the `network` permission; the plugin goes on the Internet only when one of its tools is called, and only to `DuckDuckGo`, to Wikipedia when `DuckDuckGo` refuses, or to the page or the API asked for.
 
 ## Code
 
@@ -90,9 +112,10 @@ The refusal reads « the address is on this machine or a private network ».
 | `src/wikipedia.rs` | The fallback: Wikipedia's search API and its results |
 | `src/page.rs` | The page read, its media type and its cleaning |
 | `src/guard.rs` | The private-network guard: the resolver and the redirect policy |
-| `src/client.rs` | The HTTP client |
+| `src/api.rs` | The public JSON API asked, whole or by fields |
+| `src/client.rs` | The HTTP client, and the check of an address the model gives |
 | `src/body.rs` | A response's bounded body, its media type and its decoding |
 | `src/error.rs` | What can go wrong, and the few kinds of search failure the model is told about |
-| `src/tools.rs` | The MCP server: the two tools, their schemas and the texts the model reads |
+| `src/tools.rs` | The MCP server: the three tools, their schemas and the texts the model reads |
 
 The tests in `tests/` run against a local fake HTTP server; none reaches the Internet.

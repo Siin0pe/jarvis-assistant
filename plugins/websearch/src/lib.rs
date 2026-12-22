@@ -29,6 +29,7 @@
 //! [ADR-0030]: ../../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md
 
 #![forbid(unsafe_code)]
+mod api;
 mod body;
 mod client;
 mod config;
@@ -42,9 +43,10 @@ mod search;
 mod tools;
 mod wikipedia;
 
+pub use api::{ApiAnswer, MAX_ANSWER_BYTES};
 pub use client::WebSearch;
 pub use config::{Config, MAX_PAGE_BYTES, MAX_QUERY_CHARS, MAX_TEXT_BYTES, browser_search_url};
 pub use error::{Error, SearchFailure};
 pub use page::Page;
 pub use report::{SearchEngine, SearchHit, SearchReport};
-pub use tools::{READ_TOOL, SEARCH_TOOL, WebSearchServer};
+pub use tools::{QUERY_API_TOOL, READ_TOOL, SEARCH_TOOL, WebSearchServer};

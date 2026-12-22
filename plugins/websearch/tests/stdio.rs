@@ -106,7 +106,10 @@ async fn a_search_reaches_the_model_with_its_results() {
         .iter()
         .map(|tool| tool.name.as_str())
         .collect();
-    assert_eq!(names, ["websearch.search", "websearch.read"]);
+    assert_eq!(
+        names,
+        ["websearch.search", "websearch.read", "websearch.query_api"]
+    );
     let schema = &session.tools()[0].input_schema;
     assert_eq!(schema["required"], json!(["query"]));
     assert_eq!(schema["additionalProperties"], json!(false));

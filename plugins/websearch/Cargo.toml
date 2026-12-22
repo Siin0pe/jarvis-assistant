@@ -27,6 +27,8 @@ reqwest = { workspace = true, features = [
     "query",
 ] }
 rmcp = { workspace = true, features = ["server", "transport-io"] }
+# The local date an API's answer is read at.
+jiff.workspace = true
 # Each tool's name written once (JAR-312).
 jarvis-protocol-derive.workspace = true
 # The pace between two requests to the first engine, a short lock never

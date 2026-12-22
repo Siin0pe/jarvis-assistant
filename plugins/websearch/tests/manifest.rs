@@ -20,14 +20,17 @@ fn the_manifest_declares_the_web_search_plugin() {
 }
 
 #[test]
-fn both_tools_read_and_their_output_comes_from_outside() {
+fn every_tool_reads_and_their_output_comes_from_outside() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     let engine = manifest.engine.expect("an engine surface");
     assert_eq!(engine.mcp.len(), 1);
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
 
     let policies: Vec<&str> = engine.tools.iter().map(|tool| tool.name.as_str()).collect();
-    assert_eq!(policies, ["websearch.search", "websearch.read"]);
+    assert_eq!(
+        policies,
+        ["websearch.search", "websearch.read", "websearch.query_api"]
+    );
     for tool in &engine.tools {
         assert!(tool.access.reads_only(), "{} changes nothing", tool.name);
         assert!(
