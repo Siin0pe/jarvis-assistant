@@ -22,18 +22,19 @@
 use jarvis_protocol::Thinking;
 
 mod mail;
+mod own;
 mod passive;
 mod phrases;
 mod words;
 
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
+pub(super) use own::says_it_changed;
 
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
-    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, SUBORDINATORS,
-    WHOLE_SENTENCE_CLAIMS,
+    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
 };
-use words::{normalize, starts_a_word};
+use words::{normalize, starts_a_word, subordinate};
 
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
@@ -194,16 +195,6 @@ fn acts_after(rest: &str) -> bool {
         || ["er", "ir", "re", "oir"]
             .iter()
             .any(|end| next.chars().count() > 3 && next.ends_with(end))
-}
-
-/// Whether `before`, the words before a claim, end with a subordinator.
-fn subordinate(before: &str) -> bool {
-    let before = before.trim_end();
-    SUBORDINATORS.iter().any(|word| {
-        before
-            .strip_suffix(word)
-            .is_some_and(|rest| !rest.chars().next_back().is_some_and(char::is_alphanumeric))
-    })
 }
 
 /// Whether `text` makes a claim that `watch` watches for.

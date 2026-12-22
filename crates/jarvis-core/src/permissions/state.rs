@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
-use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolRules};
+use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolRules};
 
 use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
@@ -43,6 +43,19 @@ impl State {
     pub(super) fn untrusted_output(&self, call: &ToolCall) -> bool {
         self.policy(call)
             .is_none_or(|policy| policy.untrusted_output)
+    }
+
+    /// Whether `call` is of a plugin's tool whose manifest says it changes
+    /// nothing. Never of a core tool: some that only read for the gate act
+    /// for the user (`ui.show`, `listen.pause`).
+    pub(super) fn changes_nothing(&self, call: &ToolCall) -> bool {
+        !assess::is_core(call)
+            && self.policy(call).is_some_and(|policy| match policy.effect {
+                ToolEffect::Reads { .. }
+                | ToolEffect::ReadsShallow { .. }
+                | ToolEffect::ChangesNothing => true,
+                ToolEffect::Changes { .. } => false,
+            })
     }
 
     /// The arguments of `call` that name an object by an identifier a tool
@@ -204,6 +217,33 @@ mod tests {
         // A core tool is trusted; a name that is none has no policy either.
         assert!(!state.untrusted_output(&call(CORE_PLUGIN, "ui.show")));
         assert!(state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
+    }
+
+    #[test]
+    fn only_a_plugins_tool_whose_manifest_says_so_changes_nothing() {
+        let mut state = state();
+        for (tool, effect) in [
+            ("reminders.list", ToolEffect::Reads { slow: None }),
+            ("files.list", ToolEffect::ReadsShallow { slow: None }),
+            ("mail.fill", ToolEffect::ChangesNothing),
+            ("reminders.cancel", ToolEffect::Changes { confirm: None }),
+        ] {
+            state.policies.insert(
+                (PluginId::new("jarvis.some"), tool.to_owned()),
+                ToolRules {
+                    effect,
+                    ..assess::core_policy("ui.show").expect("a core tool")
+                },
+            );
+        }
+        let nothing = |plugin, tool| state.changes_nothing(&call(plugin, tool));
+        assert!(nothing("jarvis.some", "reminders.list"));
+        assert!(nothing("jarvis.some", "files.list"));
+        assert!(nothing("jarvis.some", "mail.fill"));
+        assert!(!nothing("jarvis.some", "reminders.cancel"));
+        // No manifest: not known. A core read may act (« pause »).
+        assert!(!nothing("jarvis.some", "other.tool"));
+        assert!(!nothing(CORE_PLUGIN, "listen.pause"));
     }
 
     #[test]

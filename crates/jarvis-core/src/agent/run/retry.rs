@@ -27,6 +27,9 @@ enum State {
     /// never shown: whatever the tool's result asks, it tells of a success
     /// or a breakdown, or offers the same step again (JAR-500).
     UserRefused,
+    /// The first answer said Jarvis changed something, after tools that only
+    /// read; the second try runs held, only for any tool it calls (JAR-502).
+    SecondAfterRead,
     /// Second try ended.
     Done,
 }
@@ -54,6 +57,8 @@ pub(super) enum Next {
 #[derive(Debug, Default)]
 pub(super) struct Retry {
     state: State,
+    /// Whether a call that may change something ran in the turn.
+    changed: bool,
 }
 
 impl Retry {
@@ -62,7 +67,7 @@ impl Retry {
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
-        if self.state == State::UserRefused {
+        if matches!(self.state, State::UserRefused | State::SecondAfterRead) {
             return StepText::held();
         }
         if self.state == State::Refused {
@@ -75,9 +80,11 @@ impl Retry {
             return match self.state {
                 State::SecondAfterSaid { .. } => StepText::held(),
                 State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
-                State::Idle | State::Refused | State::UserRefused | State::Done => {
-                    StepText::new(false)
-                }
+                State::Idle
+                | State::Refused
+                | State::UserRefused
+                | State::SecondAfterRead
+                | State::Done => StepText::new(false),
             };
         }
         let watch = (self.state == State::Idle && thinking == Thinking::Off).then_some(Watch::Any);
@@ -86,12 +93,18 @@ impl Retry {
 
     /// A plan ended as `end`. After one refused whole, a claim is replaced by
     /// the honest notice, never asked again: a second try could show the same
-    /// card twice.
-    pub(super) fn after_plan(&mut self, end: PlanEnd) {
+    /// card twice. `changed`: a call that may change something ran.
+    pub(super) fn after_plan(&mut self, end: PlanEnd, changed: bool) {
+        self.changed |= changed;
         match end {
             PlanEnd::Refused => self.state = State::Refused,
             PlanEnd::UserRefused => self.state = State::UserRefused,
-            PlanEnd::Ran if matches!(self.state, State::Refused | State::UserRefused) => {
+            PlanEnd::Ran
+                if matches!(
+                    self.state,
+                    State::Refused | State::UserRefused | State::SecondAfterRead
+                ) =>
+            {
                 self.state = State::Done;
             }
             PlanEnd::Ran | PlanEnd::Empty => {}
@@ -114,6 +127,7 @@ impl Retry {
             }
             State::SecondAfterCut
             | State::SecondAfterSaid { .. }
+            | State::SecondAfterRead
             | State::Refused
             | State::Done => {
                 self.state = State::Done;
@@ -134,8 +148,13 @@ impl Retry {
             self.state = State::Done;
             return Next::SayRefused;
         }
+        if self.state == State::SecondAfterRead {
+            self.state = State::Done;
+            // The newline was already emitted after the first answer.
+            return Next::SayNotDone { after_text: false };
+        }
         if acted && self.state != State::Refused {
-            return Next::Finish;
+            return self.after_reading(text, thinking, said);
         }
         match self.state {
             State::Idle => {
@@ -166,7 +185,24 @@ impl Retry {
                     Next::Finish
                 }
             }
-            State::UserRefused | State::Done => Next::Finish,
+            State::UserRefused | State::SecondAfterRead | State::Done => Next::Finish,
+        }
+    }
+
+    /// An answer after tools ran: asked again when they only read and it says
+    /// Jarvis changed something. The second try has nothing to run twice.
+    fn after_reading(&mut self, text: &str, thinking: Thinking, said: bool) -> Next {
+        let false_claim = self.state == State::Idle
+            && !self.changed
+            && thinking == Thinking::Off
+            && claims::says_it_changed(text);
+        if !false_claim {
+            return Next::Finish;
+        }
+        self.state = State::SecondAfterRead;
+        Next::AskAgain {
+            thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
+            add_newline: said,
         }
     }
 }

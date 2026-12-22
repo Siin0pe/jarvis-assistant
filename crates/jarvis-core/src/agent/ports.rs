@@ -159,6 +159,13 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
+    /// Whether `call` is of a plugin's tool that changes nothing (its
+    /// manifest's `access`): an answer that says it cancelled or wrote
+    /// something is not backed by it. By default, no.
+    fn changes_nothing(&self, _call: &ToolCall) -> bool {
+        false
+    }
+
     /// The arguments of `call` that name an object by an identifier a tool
     /// gave, as JSON pointers (its manifest's `ids`, ADR-0112): the loop
     /// runs the model's call only when each value appeared in a tool result
