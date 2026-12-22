@@ -104,6 +104,13 @@ pub(crate) struct Exchange<'a> {
     pub(crate) answer: &'a str,
 }
 
+impl Exchange<'_> {
+    /// Whether `said` shares a word with the exchange (see [`takes_up`]).
+    pub(crate) fn taken_up_by(self, said: &str) -> bool {
+        takes_up(&words(said), self)
+    }
+}
+
 impl FollowUp {
     /// What `said`, heard in a follow-up window, is after `exchange`.
     ///

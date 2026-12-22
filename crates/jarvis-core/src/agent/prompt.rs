@@ -7,8 +7,10 @@ use super::skills::{LOAD_SKILL, SkillEntry};
 use crate::connections_tool::KnownConnection;
 use crate::plugins_tool::OffPlugin;
 
+mod asked_again;
 mod budget;
 
+use asked_again::{AskedAgain, EARLIER_ANSWERS};
 pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
@@ -168,7 +170,9 @@ pub(crate) fn system_prompt(
 /// The conversation: system prompt (with the plugins `off` and the recalled
 /// `memories`), the
 /// session's previous turns (request and answer, including the part kept
-/// from an interrupted turn), then the current request. [`bound`] cuts it to
+/// from an interrupted turn), then the current request. A turn it asks again
+/// is left out, or the request says its answer is out of date
+/// ([`AskedAgain`]). [`bound`] cuts it to
 /// the profile's budget before each request.
 ///
 /// # Errors
@@ -184,12 +188,23 @@ pub(crate) fn conversation(
     let system = system_prompt(context, skills, off, memories, connections)?;
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
+    let request = input_text(&context.turn.input);
+    let mut out_of_date = false;
     for past in &context.history {
+        match AskedAgain::of(request, input_text(&past.input), past) {
+            AskedAgain::No => {}
+            AskedAgain::TakenUp => out_of_date = true,
+            AskedAgain::SameWords => continue,
+        }
         let before = messages.len();
         push_past_turn(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
-    messages.push(user(input_text(&context.turn.input)));
+    let mut parts = vec![text_part(request)];
+    if out_of_date {
+        parts.push(text_part(EARLIER_ANSWERS));
+    }
+    messages.push(ChatMessage::User(parts));
     Ok(Conversation {
         messages,
         history_turns,
@@ -212,9 +227,13 @@ fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) {
 }
 
 fn user(text: &str) -> ChatMessage {
-    ChatMessage::User(vec![ToolContent::Text {
+    ChatMessage::User(vec![text_part(text)])
+}
+
+fn text_part(text: &str) -> ToolContent {
+    ToolContent::Text {
         text: text.to_owned(),
-    }])
+    }
 }
 
 fn assistant(text: &str) -> ChatMessage {
