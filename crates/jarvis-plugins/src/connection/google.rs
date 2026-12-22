@@ -4,11 +4,21 @@
 use reqwest::Url;
 
 use super::registered::{RegisteredClient, RegisteredServer};
+use crate::known_failure::KnownFailure;
+
+/// Google answers this for an account made without a Gmail address. Read
+/// alone, it had the model send the user to look for a setting (JAR-489).
+const NO_MAILBOX: KnownFailure = KnownFailure {
+    says: "Gmail is not enabled for this Google Account",
+    means: "The linked Google account has no Gmail mailbox. No setting to turn on fixes it, and \
+         calling again fails the same way. Tell the user to open Fonctions, remove Gmail, click \
+         Lier, and choose a Google account that has a Gmail mailbox (an address in @gmail.com).",
+};
 
 /// The rights of each server, as Google lists them for its tools
 /// (<https://developers.google.com/workspace/guides/configure-mcp-servers>).
 /// Each server asks its own: Agenda never asks for the mails.
-const SERVERS: [(&str, &[&str]); 2] = [
+const SERVERS: [(&str, &[&str], &[KnownFailure]); 2] = [
     (
         "https://calendarmcp.googleapis.com",
         &[
@@ -17,6 +27,7 @@ const SERVERS: [(&str, &[&str]); 2] = [
             "https://www.googleapis.com/auth/calendar.events.readonly",
             "https://www.googleapis.com/auth/calendar.events",
         ],
+        &[],
     ),
     (
         "https://gmailmcp.googleapis.com",
@@ -26,6 +37,7 @@ const SERVERS: [(&str, &[&str]); 2] = [
             "https://www.googleapis.com/auth/gmail.modify",
             "https://www.googleapis.com/auth/gmail.settings.basic",
         ],
+        &[NO_MAILBOX],
     ),
 ];
 
@@ -61,12 +73,13 @@ fn client(id: Option<&str>, secret: Option<&str>) -> Option<RegisteredClient> {
 fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
     SERVERS
         .iter()
-        .filter_map(|(origin, scopes)| {
+        .filter_map(|&(origin, scopes, known_failures)| {
             Some(RegisteredServer {
                 origin: Url::parse(origin).ok()?,
                 client: client.cloned(),
                 scopes: scopes.iter().map(|&scope| scope.to_owned()).collect(),
                 parameters: PARAMETERS.to_vec(),
+                known_failures,
             })
         })
         .collect()

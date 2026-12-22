@@ -36,6 +36,8 @@ pub(crate) struct Behaviour {
     /// The authorization server registers no client and wants
     /// [`CLIENT_ID`] and [`CLIENT_SECRET`] for every token.
     pub(crate) registers_none: bool,
+    /// Every tool call fails with this text.
+    pub(crate) call_error: Option<&'static str>,
     /// How long a token lasts, an hour when `None`.
     pub(crate) token_lifetime: Option<Duration>,
     /// The `Authorization` headers the MCP endpoint received.
@@ -323,6 +325,7 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
         respond(stream, "202 Accepted", &[], "").await;
         return;
     };
+    let call_error = behaviour.lock().call_error;
     let version = message["params"]["protocolVersion"].as_str();
     let result = match message.get("method").and_then(Value::as_str) {
         // As Google's servers do: this version has no `initialize`.
@@ -345,8 +348,8 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             }],
         }),
         Some("tools/call") => json!({
-            "content": [{ "type": "text", "text": "Dentiste à 9 h" }],
-            "isError": false,
+            "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
+            "isError": call_error.is_some(),
         }),
         _ => json!({}),
     };

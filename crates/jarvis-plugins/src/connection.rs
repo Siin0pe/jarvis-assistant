@@ -244,14 +244,18 @@ impl McpConnector for HttpConnector {
             .map_err(|err| failure::request(&err))?;
         let tools = tools.into_iter().map(convert::tool_spec).collect();
         tracing::info!(connection_id = %connection.id, "MCP server online connected");
-        Ok(Box::new(RmcpSession::run(
+        let session = RmcpSession::run(
             connection.id.owner(),
             connection.id.to_string(),
             tools,
             None,
             service,
             stop,
-        )))
+        );
+        let known = self
+            .registered(&connection.url)
+            .map_or(&[][..], |server| server.known_failures);
+        Ok(Box::new(session.with_known_failures(known)))
     }
 
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {

@@ -9,6 +9,7 @@ use rmcp::{ClientHandler, Peer};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use crate::known_failure::{KnownFailure, explained};
 use crate::{convert, describe};
 
 /// How long a plugin has to exit on its own once its connection closed,
@@ -23,6 +24,8 @@ pub(crate) struct RmcpSession {
     plugin_id: PluginId,
     server: String,
     tools: Vec<ToolSpec>,
+    /// The errors of this server Jarvis can explain.
+    known_failures: &'static [KnownFailure],
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -60,11 +63,18 @@ impl RmcpSession {
             plugin_id,
             server,
             tools,
+            known_failures: &[],
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
             stop,
         }
+    }
+
+    /// Explains to the model the errors in `known` when the server answers one.
+    pub(crate) fn with_known_failures(mut self, known: &'static [KnownFailure]) -> Self {
+        self.known_failures = known;
+        self
     }
 }
 
@@ -156,7 +166,7 @@ impl McpSession for RmcpSession {
             Ok(params) => params,
             Err(reason) => return convert::error_result(&call.id, reason),
         };
-        tokio::select! {
+        let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),
             result = self.peer.call_tool(params) => match result {
@@ -169,7 +179,8 @@ impl McpSession for RmcpSession {
                     convert::error_result(&call.id, describe::for_the_model(&err))
                 }
             },
-        }
+        };
+        explained(result, self.known_failures)
     }
 
     async fn stopped(&self) -> ProcessExit {
