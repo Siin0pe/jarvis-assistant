@@ -126,6 +126,19 @@ impl Package {
         Ok(bytes)
     }
 
+    /// One part, as its XML tree.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Package::read_part`], and [`Error::Document`] when the part
+    /// is not XML this crate reads.
+    pub fn load(&self, part: &str) -> Result<crate::xml::Document, Error> {
+        crate::xml::parse(&self.read_part(part)?).map_err(|error| Error::Document {
+            path: display(&self.path),
+            reason: format!("{part}: {error}"),
+        })
+    }
+
     /// Whether the package has this part.
     ///
     /// # Errors

@@ -2,13 +2,13 @@
 
 use std::fs::File;
 use std::io::BufReader;
+use std::path::PathBuf;
 
 use calamine::{Data, ExcelDateTime, Range, Reader as _, SheetType, Xlsx};
 
 use jarvis_ooxml::package::Package;
 
 use super::book::Book;
-use super::path::workbook_path;
 use crate::error::OfficeError;
 use crate::excel::{Area, Cell, Position, Sheet};
 
@@ -19,19 +19,17 @@ const DAY: f64 = 86_400.0;
 ///
 /// # Errors
 ///
-/// [`OfficeError::Path`] when the path cannot be resolved,
-/// [`OfficeError::Invalid`] when it is not an Excel file or the range is too
-/// large, [`OfficeError::NoSheet`], and [`OfficeError::Document`] or
+/// [`OfficeError::Invalid`] when the range is too large, [`OfficeError::NoSheet`], and [`OfficeError::Document`] or
 /// [`OfficeError::Io`] when the file cannot be read.
-pub(crate) fn read(
-    path: &str,
+pub(super) fn read(
+    path: PathBuf,
     sheet: Option<&str>,
     range: Option<Area>,
 ) -> Result<Vec<Sheet>, OfficeError> {
     if let Some(range) = range {
         range.check_size()?;
     }
-    let package = Package::new(workbook_path(path)?);
+    let package = Package::new(path);
     // `calamine` decompresses a part whatever its size.
     package.check_xml_parts()?;
     let file = File::open(package.path()).map_err(|source| OfficeError::Io {

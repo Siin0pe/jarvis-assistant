@@ -145,17 +145,16 @@ async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
         .select(&ModelProfileId::new(CUSTOM_PROFILE))
         .await
         .unwrap();
+    // Recorded last, once the profile is active: waiting for the active
+    // profile would read the store before it is written.
     tokio::time::timeout(Duration::from_secs(2), async {
-        while s.manager.active().name.as_str() != CUSTOM_PROFILE {
+        while s.store.active().as_ref().map(ModelProfileId::as_str) != Some(CUSTOM_PROFILE) {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     })
     .await
-    .expect("the custom profile never became active");
-    assert_eq!(
-        s.store.active().as_ref().map(ModelProfileId::as_str),
-        Some(CUSTOM_PROFILE)
-    );
+    .expect("the custom profile was never recorded");
+    assert_eq!(s.manager.active().name.as_str(), CUSTOM_PROFILE);
 }
 
 #[tokio::test]

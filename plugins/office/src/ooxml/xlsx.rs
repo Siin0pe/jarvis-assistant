@@ -7,8 +7,6 @@
 
 mod book;
 mod cell;
-mod nodes;
-mod path;
 mod read;
 
 #[cfg(test)]
@@ -19,11 +17,28 @@ use tokio_util::sync::CancellationToken;
 use jarvis_ooxml::package::Package;
 
 use self::book::Book;
-use self::path::workbook_path;
+use super::path::office_file;
 use crate::error::OfficeError;
-use crate::excel::{CellContent, CellValue, CellWrite};
+use crate::excel::{Area, CellContent, CellValue, CellWrite, Sheet};
 
-pub(crate) use self::read::read;
+/// A workbook, without or with macros.
+const EXTENSIONS: [&str; 2] = ["xlsx", "xlsm"];
+
+/// Every sheet's summary, or the cells of one range, of a closed workbook.
+///
+/// # Errors
+///
+/// [`OfficeError::Path`] when the path cannot be resolved,
+/// [`OfficeError::Invalid`] when it is not an Excel file or the range is too
+/// large, [`OfficeError::NoSheet`], and [`OfficeError::Document`] or
+/// [`OfficeError::Io`] when the file cannot be read.
+pub(crate) fn read(
+    path: &str,
+    sheet: Option<&str>,
+    range: Option<Area>,
+) -> Result<Vec<Sheet>, OfficeError> {
+    read::read(office_file(path, &EXTENSIONS)?, sheet, range)
+}
 
 /// Sets one cell of a closed workbook, keeping its formatting.
 ///
@@ -38,7 +53,7 @@ pub(crate) fn write(
     write: &CellWrite,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
-    let path = workbook_path(path)?;
+    let path = office_file(path, &EXTENSIONS)?;
     let mut book = Book::open(Package::new(path))?;
     let part = book.sheet_part(&write.sheet)?;
     let mut sheet = book.load(&part)?;

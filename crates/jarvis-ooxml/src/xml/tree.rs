@@ -116,6 +116,36 @@ impl Element {
         })
     }
 
+    /// Its name without the prefix, which each writer chooses.
+    #[must_use]
+    pub fn local_name(&self) -> &str {
+        self.name
+            .rsplit_once(':')
+            .map_or(self.name.as_str(), |(_, local)| local)
+    }
+
+    /// Its element children, in order.
+    pub fn elements(&self) -> impl Iterator<Item = &Self> {
+        self.children.iter().filter_map(|child| match child {
+            Node::Element(element) => Some(element),
+            _ => None,
+        })
+    }
+
+    /// Its element children, to change them.
+    pub fn elements_mut(&mut self) -> impl Iterator<Item = &mut Self> {
+        self.children.iter_mut().filter_map(|child| match child {
+            Node::Element(element) => Some(element),
+            _ => None,
+        })
+    }
+
+    /// Whether an attribute holds a true `xsd:boolean`; false without it.
+    #[must_use]
+    pub fn flag(&self, name: &str) -> bool {
+        matches!(self.attr(name), Some("1" | "true"))
+    }
+
     /// The character data held directly by this element.
     #[must_use]
     pub fn text(&self) -> String {

@@ -30,4 +30,8 @@ pub(super) enum OfficeTool {
     XlsxReadFile,
     #[serde(rename = "xlsx.write_file")]
     XlsxWriteFile,
+    #[serde(rename = "pptx.read_file")]
+    PptxReadFile,
+    #[serde(rename = "pptx.edit_file")]
+    PptxEditFile,
 }

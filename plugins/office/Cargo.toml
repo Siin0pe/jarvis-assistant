@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-office"
-description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM, and closed .docx and .xlsx files as OOXML."
+description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM, and closed .docx, .xlsx and .pptx files as OOXML."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

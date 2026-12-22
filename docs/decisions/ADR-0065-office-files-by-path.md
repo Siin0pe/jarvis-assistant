@@ -54,4 +54,5 @@ refuses or asks about, and its text reached the model.
 - A model that wants a closed file reads it with `docx.read_file`; in a protected folder it is
   asked, in Jarvis's data folder it is refused, as for every file tool.
 - `office.list_open` lists only what is open: a file is named by the user or found by `jarvis.files`.
-- PowerPoint files are not covered; Excel ones are, by [ADR-0119](ADR-0119-excel-files-by-path.md).
+- Excel files are covered by [ADR-0119](ADR-0119-excel-files-by-path.md) and PowerPoint ones by
+  [ADR-0120](ADR-0120-powerpoint-files-by-path.md).
