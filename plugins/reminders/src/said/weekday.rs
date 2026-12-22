@@ -3,7 +3,7 @@
 
 use jiff::civil::{DateTime, Weekday};
 
-use super::normalize;
+use super::words::normalize;
 
 /// The weekdays, in French and English.
 const WEEKDAYS: &[(&str, Weekday)] = &[

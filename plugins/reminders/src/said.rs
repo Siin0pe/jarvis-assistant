@@ -13,9 +13,12 @@
 //! The weekday they name is checked against the date of a one-time reminder.
 
 mod weekday;
+mod words;
 
 use jiff::civil::{DateTime, Weekday};
 use serde::Deserialize;
+
+use self::words::normalize;
 
 /// Which part of the reminder's date or time the user left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -106,12 +109,6 @@ impl<'a> SaidWhen<'a> {
         let time = self.time.map(|time| time.0.as_str());
         weekday::contradicted(day.into_iter().chain(time), at)
     }
-}
-
-/// Lowercases and straightens apostrophes so words match regardless of case.
-fn normalize(text: &str) -> String {
-    text.to_lowercase()
-        .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'")
 }
 
 /// Words that name a day, a weekday, a month or a multi-day period, in French
