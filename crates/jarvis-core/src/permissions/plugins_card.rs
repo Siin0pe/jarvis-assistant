@@ -63,6 +63,7 @@ mod tests {
         }
     }
 
+    /// `off` also stands for the names: no step here is named by an id.
     fn facts<'a>(
         lang: Lang,
         settings_now: &'a HashMap<ToolCallId, serde_json::Value>,
@@ -73,6 +74,7 @@ mod tests {
             untrusted_sources: &[],
             settings_now,
             plugins_off: off,
+            named: off,
         }
     }
 

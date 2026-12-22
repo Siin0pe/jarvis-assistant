@@ -111,6 +111,8 @@ impl Store {
         for reminder in &self.reminders {
             let line = describe(reminder)?;
             // Writing to a `String` cannot fail.
+            // The card of a step on this reminder reads its name from this
+            // line (ADR-0112).
             writeln!(text, "- {}: {line}", reminder.id).ok();
         }
         Ok(text)

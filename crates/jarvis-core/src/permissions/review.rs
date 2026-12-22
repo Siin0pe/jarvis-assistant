@@ -14,7 +14,8 @@ use uuid::Uuid;
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
 use super::{
-    PermissionGate, connections_card, plugins_card, sending_card, settings_card, untrusted,
+    PermissionGate, connections_card, named_card, plugins_card, sending_card, settings_card,
+    untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
 
@@ -53,6 +54,8 @@ impl PlanGate for PermissionGate {
         settings_card::word(&mut planned, facts);
         // What a connection sends or deletes is shown whole (ADR-0122).
         sending_card::word(&mut planned, &mut said, facts.lang);
+        // The object an id stands for is named (ADR-0112).
+        named_card::word(&mut planned, &mut said, facts);
         let announced = planned
             .iter()
             .any(|call| !call.read_only || call.needs_validation);

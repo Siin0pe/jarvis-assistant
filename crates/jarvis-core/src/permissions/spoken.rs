@@ -135,6 +135,7 @@ mod tests {
             untrusted_sources: &[],
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
+            named: &HashMap::new(),
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
         announcement(&facts, calls, &said)

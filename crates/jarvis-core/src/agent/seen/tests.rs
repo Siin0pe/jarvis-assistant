@@ -92,3 +92,36 @@ fn an_id_counts_only_as_a_whole_word() {
     assert!(!contains_word("anything", ""));
     assert!(!contains_word("a  b", " "));
 }
+
+#[test]
+fn the_name_of_an_id_is_the_one_its_listing_gives() {
+    let call = cancel(&json!(ID));
+    let name = |texts: &[&str]| {
+        let messages: Vec<ChatMessage> = texts.iter().map(|text| listed(text)).collect();
+        name_by_pointers(&call, &ids(), &messages).map(str::to_owned)
+    };
+    assert_eq!(name(&[LIST]).as_deref(), Some("Rendez-vous"));
+    let several = format!("- r2: « Pain » (once)\n- {ID}: « Lire « Dune » ce soir » (once)\n");
+    assert_eq!(name(&[&several]).as_deref(), Some("Lire « Dune » ce soir"));
+    assert_eq!(name(&[LIST, LIST]).as_deref(), Some("Rendez-vous"));
+}
+
+#[test]
+fn an_object_not_surely_named_has_no_name() {
+    let call = cancel(&json!(ID));
+    let other = format!("- {ID}: « Autre chose » (once)");
+    for texts in [
+        vec![LIST, other.as_str()],
+        vec!["- r2: « Pain » (once)"],
+        vec!["Reminder 01a274e3-32bc-7260-923e-694e162af318 is set."],
+        vec![],
+    ] {
+        let messages: Vec<ChatMessage> = texts.iter().map(|text| listed(text)).collect();
+        assert_eq!(
+            name_by_pointers(&call, &ids(), &messages),
+            None,
+            "{texts:?}"
+        );
+    }
+    assert_eq!(name_by_pointers(&call, &[], &[listed(LIST)]), None);
+}

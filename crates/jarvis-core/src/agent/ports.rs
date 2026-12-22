@@ -120,6 +120,9 @@ pub struct PlanFacts<'a> {
     /// For each `plugins.enable` of the plan that names a plugin the user
     /// left off, that plugin's name: the card asks to turn it on.
     pub plugins_off: &'a HashMap<ToolCallId, String>,
+    /// For each call that names an object by its id alone, the object's name
+    /// in the listing that gave the id: the card says which one it acts on.
+    pub named: &'a HashMap<ToolCallId, String>,
 }
 
 /// The permission gate (ADR-0007, ADR-0010).

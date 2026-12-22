@@ -17,6 +17,7 @@ A tool that changes or removes an object by its id (cancel a reminder, mark it d
 3. **Only this turn's results count.** Past turns reach the model as their request and answer text only ([prompt](../../crates/jarvis-core/src/agent/prompt.rs)): an id said there was not read from a tool of this request, so the model lists again, one more step.
 4. **A window's action is not checked**: `tool.run` runs the id its plugin's own page holds, with no model (`agent/run/action.rs`).
 5. **A deletion of data that is not a file asks first**: `PermissionReason::DeleteData`, beside `DeleteFile`. It stays on the computer (a spoken « oui » can answer it, [ADR-0106](ADR-0106-spoken-yes-to-a-step-heard.md)), defaults to « Demander », and the user may set it to « Toujours » in « Fonctions », where the tool shows as one that deletes. `reminders.cancel` and `mail_templates.remove` declare it.
+6. **The card names the object** (JAR-496): « Annuler un rappel : « boire de l'eau » ». The name is what the plugin's listing wrote for that id, on a line `- <id>: « <name> »` (`agent::seen::names`, `permissions/named_card.rs`), never the model's words. With no such line, or two lines that disagree, the card keeps the tool's summary alone.
 
 ## Consequences
 
