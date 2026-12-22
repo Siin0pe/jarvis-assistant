@@ -116,6 +116,7 @@ impl Machine {
                     untrusted_sources: &[],
                     settings_now: &HashMap::new(),
                     plugins_off: &HashMap::new(),
+                    named: &HashMap::new(),
                 },
                 &CancellationToken::new(),
             )

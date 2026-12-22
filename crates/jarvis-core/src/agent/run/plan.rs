@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{refused_result, result_text};
 use super::super::ports::{PlanFacts, Reviewed, Verdict};
+use super::super::seen;
 use super::deferred::Deferred;
 use super::execute::execute;
 use super::mail::MailWork;
@@ -82,11 +83,13 @@ pub(super) async fn run_plan(
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan);
+    let named = seen::names(&*parts.gate, &plan, messages);
     let facts = PlanFacts {
         lang: turn.lang,
         untrusted_sources,
         settings_now: &settings_now,
         plugins_off: &plugins_off,
+        named: &named,
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 
