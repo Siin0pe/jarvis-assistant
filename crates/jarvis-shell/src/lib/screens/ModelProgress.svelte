@@ -130,8 +130,9 @@
   </ul>
 
   <!-- One retry for the block: `models.download` resumes every model not
-       installed, so a button under one row would promise less than it does. -->
-  {#if failedRows}
+       installed, so a button under one row would promise less than it does.
+       None while a run goes on: the core ignores the command until it ends. -->
+  {#if failedRows && !running}
     <div class="retry">
       <Button
         size="compact"

@@ -174,6 +174,19 @@ describe("the journey's download step", () => {
     expect(sent).toEqual([{ type: "models.download" }]);
   });
 
+  it("offers no retry while the run goes on for another model, then one once it ended", () => {
+    const items = [
+      item("language", { state: "failed", failure: "server" }, 7_400_000_000, 11_600_000_000),
+      item("voice", { state: "downloading" }, 0, 226_846_855, "fr"),
+    ];
+    const going = render(DownloadStep, { install: install("running", items), send: sink().send });
+    expect(going.textContent).toContain("Le serveur ne répond pas : vérifie ta connexion.");
+    expect(() => button(going, "Réessayer")).toThrow("nothing says Réessayer");
+
+    const ended = render(DownloadStep, { install: install("failed", items), send: sink().send });
+    expect(button(ended, "Réessayer").getAttribute("aria-label")).toBe("Réessayer les modèles en échec");
+  });
+
   it("draws no sweeping glow on a paused or failed download, only on a running one", () => {
     const running = render(DownloadStep, { install: downloading(), send: sink().send });
     expect(running.querySelector(".shine")).not.toBeNull();
