@@ -32,8 +32,8 @@ pub(crate) const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
 /// The answer once the tool ran.
 pub(crate) const AFTER_TOOL: &str = "C'est affiché.";
 
-/// The answer once the user refused the call.
-pub(crate) const REFUSED: &str = "D'accord, je n'affiche rien.";
+/// The answer once the user refused the call: never shown (JAR-500).
+const REFUSED: &str = "D'accord, je n'affiche rien.";
 
 /// The long answer, one word at a time.
 pub(crate) const SLOW_WORDS: usize = 200;

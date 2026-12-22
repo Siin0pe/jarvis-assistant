@@ -88,9 +88,11 @@ pub trait ToolExecutor: Send + Sync {
 pub enum Verdict {
     /// Run it, with the arguments in [`Reviewed::call`].
     Allow,
+    /// Do not run it: the user said « non ». Their choice, not a failure.
+    UserRefused,
     /// Do not run it; the reason goes back to the model.
     Refuse {
-        /// Why: a protected folder, the user's « non »…
+        /// Why: a protected folder, a call it could not check…
         reason: String,
     },
 }

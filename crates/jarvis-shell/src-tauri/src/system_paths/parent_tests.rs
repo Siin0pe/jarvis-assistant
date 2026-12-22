@@ -167,7 +167,7 @@ impl Machine {
 fn refusal(reviewed: &Reviewed) -> &str {
     match &reviewed.verdict {
         Verdict::Refuse { reason } => reason,
-        verdict @ Verdict::Allow => panic!("allowed: {verdict:?}"),
+        verdict @ (Verdict::Allow | Verdict::UserRefused) => panic!("no rule refused: {verdict:?}"),
     }
 }
 
@@ -227,7 +227,7 @@ async fn deleting_a_parent_of_a_protected_folder_is_asked_with_no_always() {
             "{path:?}"
         );
         assert_eq!(call.always, AlwaysOffer::Never, "{path:?}");
-        refusal(&reviewed);
+        assert_eq!(reviewed.verdict, Verdict::UserRefused, "{path:?}");
     }
 }
 
@@ -269,7 +269,7 @@ async fn a_read_that_may_walk_a_parent_is_refused_or_asked_like_a_deletion() {
             "{path:?}"
         );
         assert_eq!(call.always, AlwaysOffer::Never, "{path:?}");
-        refusal(&reviewed);
+        assert_eq!(reviewed.verdict, Verdict::UserRefused, "{path:?}");
     }
     let (card, reviewed) = machine
         .review("files.tree", &machine.dir.join("music"))

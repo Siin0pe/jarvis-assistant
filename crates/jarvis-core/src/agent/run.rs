@@ -254,6 +254,10 @@ async fn finish_no_calls(
             ending::say_not_done(lang, after_text, cancel, events).await?;
             Ok(None)
         }
+        Next::SayRefused => {
+            ending::say_refused(lang, cancel, events).await?;
+            Ok(None)
+        }
         Next::Finish => Ok(None),
     }
 }

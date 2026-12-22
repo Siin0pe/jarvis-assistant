@@ -20,9 +20,13 @@ enum State {
     /// First answer already streamed (its claim came after sentence 1); the
     /// second try runs held, only for any tool it calls.
     SecondAfterSaid { claimed_action: bool },
-    /// The turn's last plan was refused whole: an action claim would report
-    /// what the user just said « non » to (JAR-484).
+    /// A rule refused the turn's last plan whole: an action claim would
+    /// report what did not run (JAR-484).
     Refused,
+    /// The user refused the turn's last plan. What the model then says is
+    /// never shown: whatever the tool's result asks, it tells of a success
+    /// or a breakdown, or offers the same step again (JAR-500).
+    UserRefused,
     /// Second try ended.
     Done,
 }
@@ -39,6 +43,9 @@ pub(super) enum Next {
     /// Second try still called no tool after an action claim: emit an honest
     /// notice, starting with a newline when `after_text` holds.
     SayNotDone { after_text: bool },
+    /// The user refused the step, and the model called nothing else: say
+    /// that it is left undone.
+    SayRefused,
     /// The answer stands as is; end the turn.
     Finish,
 }
@@ -55,6 +62,9 @@ impl Retry {
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+        if self.state == State::UserRefused {
+            return StepText::held();
+        }
         if self.state == State::Refused {
             return StepText::of_step(false, false, Some(Watch::ActionOnly));
         }
@@ -65,7 +75,9 @@ impl Retry {
             return match self.state {
                 State::SecondAfterSaid { .. } => StepText::held(),
                 State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
-                State::Idle | State::Refused | State::Done => StepText::new(false),
+                State::Idle | State::Refused | State::UserRefused | State::Done => {
+                    StepText::new(false)
+                }
             };
         }
         let watch = (self.state == State::Idle && thinking == Thinking::Off).then_some(Watch::Any);
@@ -78,7 +90,10 @@ impl Retry {
     pub(super) fn after_plan(&mut self, end: PlanEnd) {
         match end {
             PlanEnd::Refused => self.state = State::Refused,
-            PlanEnd::Ran if self.state == State::Refused => self.state = State::Done,
+            PlanEnd::UserRefused => self.state = State::UserRefused,
+            PlanEnd::Ran if matches!(self.state, State::Refused | State::UserRefused) => {
+                self.state = State::Done;
+            }
             PlanEnd::Ran | PlanEnd::Empty => {}
         }
     }
@@ -92,6 +107,10 @@ impl Retry {
                     thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
                     add_newline: false,
                 }
+            }
+            State::UserRefused => {
+                self.state = State::Done;
+                Next::SayRefused
             }
             State::SecondAfterCut
             | State::SecondAfterSaid { .. }
@@ -111,6 +130,10 @@ impl Retry {
         acted: bool,
         said: bool,
     ) -> Next {
+        if self.state == State::UserRefused {
+            self.state = State::Done;
+            return Next::SayRefused;
+        }
         if acted && self.state != State::Refused {
             return Next::Finish;
         }
@@ -143,7 +166,7 @@ impl Retry {
                     Next::Finish
                 }
             }
-            State::Done => Next::Finish,
+            State::UserRefused | State::Done => Next::Finish,
         }
     }
 }

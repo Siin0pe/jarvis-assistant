@@ -257,9 +257,7 @@ impl PlanGate for FakeGate {
                     call.decision = Some(Decision::Ask);
                 }
                 let verdict = if self.refuse.contains(&call.tool) {
-                    Verdict::Refuse {
-                        reason: "the user said no".to_owned(),
-                    }
+                    Verdict::UserRefused
                 } else {
                     Verdict::Allow
                 };

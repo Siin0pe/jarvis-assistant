@@ -193,7 +193,7 @@ async fn a_refused_call_does_not_run_and_the_model_is_told() {
     assert!(matches!(&refused.content[0], ToolContent::Text { text } if text.contains("refused")));
     let told = text_of(model.requests()[1].messages.last().unwrap());
     assert!(
-        told.starts_with("Error: refused: the user said no"),
+        told.starts_with("Error: refused: the user refused"),
         "{told}"
     );
 }
