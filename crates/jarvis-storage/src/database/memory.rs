@@ -62,9 +62,11 @@ impl Database {
         Ok(())
     }
 
-    /// At most `k` items sharing a word with `query`, the most relevant
-    /// first (FTS5's BM25), then the newest; none when `query` has no word.
-    /// Words are compared without case or accents (« cafe » finds « café »).
+    /// At most `k` items: the preferences, then the requests sharing a word
+    /// with `query`; none when `query` has no word. A preference holds
+    /// whatever is asked, so it needs no shared word. In each kind, the most
+    /// relevant first (FTS5's BM25), then the newest. Words are compared
+    /// without case or accents (« cafe » finds « café »).
     ///
     /// # Errors
     ///
@@ -76,16 +78,24 @@ impl Database {
         let mut statement = self
             .conn
             .prepare_cached(&format!(
-                "SELECT {ITEM_COLUMNS}
-             FROM memory_search s JOIN memory_items m ON m.id = s.id
-             WHERE memory_search MATCH ?1
-             ORDER BY bm25(memory_search), m.created_at_ms DESC, m.id
+                "WITH found AS MATERIALIZED (
+                 SELECT id, bm25(memory_search) AS score
+                 FROM memory_search WHERE memory_search MATCH ?1
+             )
+             SELECT {ITEM_COLUMNS}
+             FROM memory_items m LEFT JOIN found ON found.id = m.id
+             WHERE m.kind = ?3 OR found.id IS NOT NULL
+             ORDER BY m.kind = ?3 DESC, found.score ASC NULLS LAST,
+                      m.created_at_ms DESC, m.id
              LIMIT ?2"
             ))
             .db()?;
         let limit = i64::try_from(k).unwrap_or(i64::MAX);
         let items = statement
-            .query_map(params![words, limit], read_item)
+            .query_map(
+                params![words, limit, kind_to_sql(MemoryKind::Preference)],
+                read_item,
+            )
             .db()?
             .collect::<rusqlite::Result<Vec<_>>>()
             .db()?;

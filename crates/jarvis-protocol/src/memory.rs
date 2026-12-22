@@ -106,8 +106,9 @@ pub trait MemoryStore: Send + Sync {
     /// [`StoreError::Write`] when the database cannot be written.
     fn remember(&self, items: &[MemoryItem]) -> Result<(), StoreError>;
 
-    /// At most `k` items sharing words with `query`, the most relevant
-    /// first; none when no word matches.
+    /// At most `k` items: the preferences, which hold whatever is asked,
+    /// then the requests sharing words with `query`, the most relevant first
+    /// in each kind.
     ///
     /// # Errors
     ///

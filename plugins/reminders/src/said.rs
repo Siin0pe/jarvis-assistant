@@ -9,7 +9,12 @@
 //! 2. A `timeSaid` that names only a day (such as « demain », « dans trois
 //!    jours », « lundi », « tomorrow », « in three days ») with no time mark
 //!    means no time was given. When in doubt, the call is accepted.
+//!
+//! The weekday they name is checked against the date of a one-time reminder.
 
+mod weekday;
+
+use jiff::civil::{DateTime, Weekday};
 use serde::Deserialize;
 
 /// Which part of the reminder's date or time the user left out.
@@ -93,6 +98,13 @@ impl<'a> SaidWhen<'a> {
             (true, false) => Err(MissingWhen::Day),
             (true, true) => Err(MissingWhen::DayAndTime),
         }
+    }
+
+    /// The weekday the user named, when `at` falls on another one.
+    pub(crate) fn other_weekday(self, at: DateTime) -> Option<Weekday> {
+        let day = self.day.map(|day| day.0.as_str());
+        let time = self.time.map(|time| time.0.as_str());
+        weekday::contradicted(day.into_iter().chain(time), at)
     }
 }
 

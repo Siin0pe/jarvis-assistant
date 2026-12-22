@@ -206,7 +206,8 @@ impl Memory {
         }
     }
 
-    /// The items most relevant to `request`, at most four (`RECALL_K`); none when
+    /// The user's preferences and the past requests most relevant to
+    /// `request`, at most four (`RECALL_K`); none when
     /// the memory is off or cannot be read (logged): a turn never fails for
     /// its memory, and never waits for a keep under way.
     pub async fn recall(&self, request: &str) -> Vec<MemoryItem> {

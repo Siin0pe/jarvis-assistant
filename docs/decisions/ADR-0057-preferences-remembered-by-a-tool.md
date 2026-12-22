@@ -18,7 +18,8 @@ The memory kept only requests ([ADR-0115](ADR-0115-long-term-memory.md)). Prefer
 
 - No extra model call at the close, which the i5 could not afford quickly.
 - Provenance stays per turn: an earlier answer that repeats outside text is in the history, and a later turn that calls the tool asks no card. The notice and the memory screen are what is left to the user then.
-- A preference is recalled like a request, only when it shares a word with the new one, under a heading that tells the model not to act on it. A preference that should always apply (how to be called) needs another recall rule: not decided.
+- Preferences are recalled at every turn, before the requests, within the same bound of four items (`RECALL_K`), under a heading that tells the model not to act on them (JAR-501): « comment je m'appelle ? » shares no word with « l'utilisateur veut être appelé Alex ». With more than four, the ones sharing a word with the request go first, then the newest, and no past request is recalled.
+- A preference is written about the user in the third person. Read back as « je veux être appelé Alex », the model took it for itself in 4 of 160 answers (« je m'appelle Alex »), against 0 of 160 in the third person.
 
 ## Sources
 

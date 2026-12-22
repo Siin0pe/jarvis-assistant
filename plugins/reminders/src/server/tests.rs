@@ -129,6 +129,18 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
             }),
             "Not created: the user gave no day and no time. Ask the user for it, and propose none.",
         ),
+        (
+            json!({
+                "daySaid": "",
+                "timeSaid": "vendredi à 9 heures",
+                "text": "appeler le garage",
+                "at": "2099-12-26T09:00",
+                "timeZone": "Europe/Paris"
+            }),
+            "nothing was changed: you wrote a wrong date in \"at\": 2099-12-26 is a Saturday, the \
+             user said Friday. The user made no mistake: work out \"at\" again from today and call \
+             the tool again now, without asking.",
+        ),
     ] {
         let response = server
             .create(arguments(&payload), &cancel)
