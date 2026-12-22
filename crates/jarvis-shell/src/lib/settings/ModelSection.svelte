@@ -33,7 +33,8 @@
    * The active profile whose files we last saw downloading, paused or failed,
    * and the store's `modelRestarts` then: once they turn ready while the old
    * server still reports `ready`, we hold « Chargement du modèle… » until
-   * that count moves.
+   * that count moves. `null` when no server was `ready` then: a restart
+   * already under way may be the only one, and its end is « Actif ».
    */
   let installing: { profile: ModelProfileId; restarts: number } | null = $state.raw(null);
 
@@ -112,7 +113,7 @@
     const files = profileFiles(profile, hud.models);
     // An error with no file listed says nothing of this profile's files.
     if (files.kind === "install" && files.install.items.length > 0) {
-      installing = { profile: profile.name, restarts: hud.modelRestarts };
+      installing = hud.model?.state === "ready" ? { profile: profile.name, restarts: hud.modelRestarts } : null;
     }
   });
 

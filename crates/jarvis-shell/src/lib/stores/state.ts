@@ -205,9 +205,9 @@ export interface HudState {
   /** Model server state. */
   model: ModelHealth | null;
   /**
-   * How many times the model server may have left `ready`: each
-   * `model.health` that says so, and each snapshot, whose lost events may
-   * have. A screen waiting for a restart compares it, since a batch of events
+   * How many times the model server may have stopped or started: each
+   * `model.health` that says so (`degraded` does not: the same server can
+   * answer again), and each snapshot, whose lost events may have. A screen waiting for a restart compares it, since a batch of events
    * can go through `starting` and back to `ready` before any effect runs.
    */
   modelRestarts: number;

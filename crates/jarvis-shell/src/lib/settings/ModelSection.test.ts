@@ -311,6 +311,42 @@ describe("ModelSection", () => {
     expect(badge(root, "12gb")).toBe("Actif");
   });
 
+  it("shows Actif when the download ends during a restart already under way", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    publish({ type: "model.health", health: { state: "ready" } });
+    publish({
+      type: "models.state",
+      install: install("running", [item("qwen-9b-q4", "language", { state: "downloading" })]),
+    });
+
+    // « Lecture de l'écran » restarts the server; the core starts no second one.
+    publish({ type: "model.health", health: { state: "starting" } });
+    publish({ type: "models.state", install: install("ready", [item("qwen-9b-q4", "language", { state: "ready" })]) });
+    expect(choice(root, "8gb").textContent).toContain("Chargement du modèle…");
+    publish({ type: "model.health", health: { state: "ready" } });
+    expect(badge(root, "8gb")).toBe("Actif");
+  });
+
+  it("keeps loading after a failed health check of the old server, until the restart", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    publish({ type: "model.health", health: { state: "ready" } });
+    publish({
+      type: "models.state",
+      install: install("running", [item("qwen-9b-q4", "language", { state: "downloading" })]),
+    });
+    publish({ type: "models.state", install: install("ready", [item("qwen-9b-q4", "language", { state: "ready" })]) });
+
+    publish({ type: "model.health", health: { state: "degraded", reason: "timeout" } });
+    publish({ type: "model.health", health: { state: "ready" } });
+    expect(badge(root, "8gb")).toBe("En cours");
+  });
+
   it("silences time left while another model is also downloading or waiting", async () => {
     const store = new HudStore({ now: () => 0 });
     const publish = publisher(store);
