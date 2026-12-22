@@ -366,10 +366,10 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-writing",
-    crate: "windows_core",
+    crate: "uiautomation",
     module: "jarvis_writing::selection::windows::uia",
     platforms: ["windows"],
-    reason: "UI Automation for the selected text, through `windows`' re-exported types",
+    reason: "UI Automation for the selected text, without unsafe code of the plugin's own",
   },
   {
     pkg: "jarvis-writing",
