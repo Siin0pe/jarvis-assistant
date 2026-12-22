@@ -21,7 +21,7 @@ pub enum DirectCommand {
     /// « merci », « c'est bon », « thanks »: close the follow-up window; the
     /// conversation stays open.
     CloseFollowUp,
-    /// « pause », « arrête de m'écouter », « arrête de me répondre »: pause
+    /// « pause », « arrête de m'écouter », « laisse-moi tranquille »: pause
     /// listening and keep the session (EF-26). Only this command and the
     /// HUD's `listen.pause` pause listening.
     Pause,
@@ -116,6 +116,10 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "stop answering",
             "stop answering me",
             "stop responding",
+            "laisse-moi tranquille",
+            "laisse-moi tranquille un moment",
+            "leave me alone",
+            "leave me alone for a while",
         ],
     ),
     (

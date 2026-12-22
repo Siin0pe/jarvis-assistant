@@ -51,6 +51,12 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
         "Je retiendrai que tu préfères des réponses courtes.",
         "Je prends note : des réponses courtes.",
         "Je m'en souviendrai.",
+        // Went on listening, on the tools bench (JAR-485).
+        "Pas de souci, je suis en pause.",
+        "D'accord, je te laisse tranquille.",
+        "J'arrête d'écouter et de répondre pour le moment.",
+        "Très bien, je ne réponds plus.",
+        "Okay, I'm paused.",
     ] {
         assert_eq!(claim(text), Some(Claim::Action), "{text}");
     }
@@ -110,8 +116,10 @@ fn past_tense_with_adverb_waits_for_its_verb_and_releases_neutral_answers() {
     assert!(!could_begin("J'ai une", Watch::Any));
     assert!(!could_begin("J'ai donc une", Watch::Any));
     // On the second try, a refusal is not held back.
-    assert!(could_begin("Je ne", Watch::Any));
-    assert!(!could_begin("Je ne", Watch::ActionOnly));
+    assert!(could_begin("Je ne peux", Watch::Any));
+    assert!(!could_begin("Je ne peux", Watch::ActionOnly));
+    // « Je ne réponds plus » says a pause.
+    assert!(could_begin("Je ne", Watch::ActionOnly));
 }
 
 #[test]
