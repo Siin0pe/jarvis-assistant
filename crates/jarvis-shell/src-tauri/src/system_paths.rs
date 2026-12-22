@@ -285,6 +285,7 @@ mod tests {
                             untrusted_sources: &[],
                             settings_now: &std::collections::HashMap::new(),
                             plugins_off: &std::collections::HashMap::new(),
+                            named: &std::collections::HashMap::new(),
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )
