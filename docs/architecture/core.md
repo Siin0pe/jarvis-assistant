@@ -77,6 +77,7 @@ Deferred tools (built, `agent/run/deferred.rs`, [ADR-0111](../decisions/ADR-0111
 A tool result is cut to half the budget at most (proposed), so one result never pushes the whole conversation out; then the newest history turns are kept and the oldest dropped whole; then the longest results are shortened.
 A result cut ends with a note saying so. The arguments of the current turn's calls are never cut, nor are the system prompt and the request: made of them alone, a request can still pass the budget, and the model server then refuses it.
 The estimate is one token per 3 bytes of UTF-8, the system prompt's budget test's, so no tokenizer is loaded; the history's summary stays deferred ([ADR-0039](../decisions/ADR-0039-session-manager.md) point 8).
+A call whose text goes on with the model's own markup (`</think>`, `<tool_call>`…), which neither the user nor a tool wrote, never runs: the model is told, and calls again (built, `agent/given/markup.rs`).
 
 Sessions (built, [ADR-0039](../decisions/ADR-0039-session-manager.md)): the orchestrator keeps the open session, its turns shared with the engine as `Arc<Turn>` (`TurnContext::history`, the turns before the current one, never copied).
 The `SessionManager` records each turn when it ends, and again when its first word is heard after its end, through the `SessionStore` port, which `jarvis-storage`'s `HistoryStore` implements over `jarvis.db`: one turn per write (`INSERT … ON CONFLICT DO UPDATE`), never the whole session;
