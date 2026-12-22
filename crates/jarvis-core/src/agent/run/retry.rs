@@ -6,6 +6,7 @@
 use jarvis_protocol::Thinking;
 
 use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
+use super::plan::PlanEnd;
 use super::said::StepText;
 
 /// Where the turn's single retry stands.
@@ -19,6 +20,9 @@ enum State {
     /// First answer already streamed (its claim came after sentence 1); the
     /// second try runs held, only for any tool it calls.
     SecondAfterSaid { claimed_action: bool },
+    /// The turn's last plan was refused whole: an action claim would report
+    /// what the user just said « non » to (JAR-484).
+    Refused,
     /// Second try ended.
     Done,
 }
@@ -51,6 +55,9 @@ impl Retry {
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+        if self.state == State::Refused {
+            return StepText::of_step(false, false, Some(Watch::ActionOnly));
+        }
         if acted {
             return StepText::new(true);
         }
@@ -58,11 +65,22 @@ impl Retry {
             return match self.state {
                 State::SecondAfterSaid { .. } => StepText::held(),
                 State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
-                State::Idle | State::Done => StepText::new(false),
+                State::Idle | State::Refused | State::Done => StepText::new(false),
             };
         }
         let watch = (self.state == State::Idle && thinking == Thinking::Off).then_some(Watch::Any);
         StepText::of_step(false, false, watch)
+    }
+
+    /// A plan ended as `end`. After one refused whole, a claim is replaced by
+    /// the honest notice, never asked again: a second try could show the same
+    /// card twice.
+    pub(super) fn after_plan(&mut self, end: PlanEnd) {
+        match end {
+            PlanEnd::Refused => self.state = State::Refused,
+            PlanEnd::Ran if self.state == State::Refused => self.state = State::Done,
+            PlanEnd::Ran | PlanEnd::Empty => {}
+        }
     }
 
     /// A step made a watched claim and called no tool, unsaid.
@@ -75,7 +93,10 @@ impl Retry {
                     add_newline: false,
                 }
             }
-            State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {
+            State::SecondAfterCut
+            | State::SecondAfterSaid { .. }
+            | State::Refused
+            | State::Done => {
                 self.state = State::Done;
                 Next::SayNotDone { after_text: false }
             }
@@ -90,7 +111,7 @@ impl Retry {
         acted: bool,
         said: bool,
     ) -> Next {
-        if acted {
+        if acted && self.state != State::Refused {
             return Next::Finish;
         }
         match self.state {
@@ -105,7 +126,7 @@ impl Retry {
                     add_newline: said,
                 }
             }
-            State::SecondAfterCut => {
+            State::SecondAfterCut | State::Refused => {
                 self.state = State::Done;
                 if claims::claim(text) == Some(Claim::Action) {
                     Next::SayNotDone { after_text: said }

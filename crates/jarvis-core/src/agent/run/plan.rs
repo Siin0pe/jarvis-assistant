@@ -31,8 +31,20 @@ impl<'a> Within<'a> {
     }
 }
 
+/// What became of a plan's calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PlanEnd {
+    /// It held none: each waits for its tool to load.
+    Empty,
+    /// None ran: the user or the gate refused them all.
+    Refused,
+    /// At least one ran.
+    Ran,
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
+    pub(super) end: PlanEnd,
     pub(super) quiet: Option<Quiet>,
     pub(super) plugins_enabled: bool,
     /// The most its successful calls did for a mail.
@@ -56,12 +68,14 @@ pub(super) async fn run_plan(
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
         return Ok(PlanOutcome {
+            end: PlanEnd::Empty,
             quiet: None,
             plugins_enabled: false,
             mail: MailWork::Nothing,
         });
     }
     let turn_id = &turn.id;
+    let mut end = PlanEnd::Refused;
     let mut quiet = None;
     let mut plugins_enabled = false;
     let mut mail = MailWork::default();
@@ -83,6 +97,7 @@ pub(super) async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
+                end = PlanEnd::Ran;
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
                 if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
                     emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
@@ -153,6 +168,7 @@ pub(super) async fn run_plan(
         messages.push(ChatMessage::User(parts));
     }
     Ok(PlanOutcome {
+        end,
         quiet,
         plugins_enabled,
         mail,

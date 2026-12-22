@@ -22,6 +22,7 @@
 use jarvis_protocol::Thinking;
 
 mod mail;
+mod passive;
 mod phrases;
 mod words;
 
@@ -102,6 +103,7 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
 fn action_in(sentence: &str) -> bool {
     let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
     whole_sentence(bare)
+        || passive::claimed(sentence)
         || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
@@ -217,6 +219,9 @@ pub(super) fn matches(text: &str, watch: Watch) -> bool {
 /// cannot; « Je l'ai », « J'ai donc » and « Je n'ai pas » may.
 pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     let text = normalize(text.trim_start());
+    if passive::could_begin(&text) {
+        return true;
+    }
     let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);
     if ACTION_CLAIMS.iter().any(starts_or_begins)
         || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)

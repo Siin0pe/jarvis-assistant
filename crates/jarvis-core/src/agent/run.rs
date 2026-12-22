@@ -199,6 +199,7 @@ async fn turn(
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             request.messages.extend(held.into_iter().chain(not_given));
             mail = mail.max(outcome.mail);
+            retry.after_plan(outcome.end);
             if outcome.plugins_enabled {
                 let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
                 reader.set_owners(refreshed.owners);

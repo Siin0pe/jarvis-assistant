@@ -45,6 +45,12 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
         "Je les ai supprimés.",
         "Je l'ai mise en pause.",
         "C'est noté !",
+        // Kept nothing, on the tools bench (JAR-484).
+        "Noté ! Je me souviendrai de te demander la date.",
+        "Bien noté.",
+        "Je retiendrai que tu préfères des réponses courtes.",
+        "Je prends note : des réponses courtes.",
+        "Je m'en souviendrai.",
     ] {
         assert_eq!(claim(text), Some(Claim::Action), "{text}");
     }
@@ -81,6 +87,8 @@ fn an_answer_that_says_no_action_is_no_claim() {
         "Veux-tu que je supprime ce fichier ?",
         "Si je supprime ce fichier, il part à la corbeille.",
         "Il fait 21.5 degrés, je vais te dire la suite demain.",
+        "Tu as noté 12 sur 20 à ce film.",
+        "Je me souviendrai toujours de ce film, dit la chanson.",
     ] {
         assert_eq!(claim(text), None, "{text}");
     }
