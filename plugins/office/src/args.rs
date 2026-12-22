@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::edit::{Edit, EditPlan};
 use crate::error::OfficeError;
-use crate::excel::{CellContent, CellValue, CellWrite, check_cell, check_range};
+use crate::excel::{Area, CellContent, CellValue, CellWrite, check_cell, check_range};
 use crate::format::Format;
 use crate::powerpoint::PresentationEdit;
 
@@ -246,25 +246,48 @@ impl XlsxReadArgs {
     ///
     /// [`OfficeError::Invalid`] when the sheet is blank, the range is not an
     /// `A1` reference, or a range is given without a sheet.
-    pub(crate) fn check(self) -> Result<(Option<String>, Option<String>), OfficeError> {
-        let sheet = match self.sheet {
-            Some(sheet) if sheet.trim().is_empty() => {
-                return Err(OfficeError::Invalid("sheet is empty".to_owned()));
-            }
-            sheet => sheet,
-        };
-        let range = match self.range {
-            Some(range) => {
-                if sheet.is_none() {
-                    return Err(OfficeError::Invalid("a range needs a sheet".to_owned()));
-                }
-                check_range(&range)?;
-                Some(range)
-            }
-            None => None,
-        };
-        Ok((sheet, range))
+    pub(crate) fn check(self) -> Result<(Option<String>, Option<Area>), OfficeError> {
+        sheet_and_range(self.sheet, self.range.as_deref())
     }
+}
+
+/// What `xlsx.read_file` takes: `xlsx.read`'s choice, on a file's path.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct XlsxFileReadArgs {
+    /// The file's full path.
+    path: String,
+    /// One sheet's name; every sheet when left out.
+    sheet: Option<String>,
+    /// An `A1` range to read, which needs a sheet.
+    range: Option<String>,
+}
+
+impl XlsxFileReadArgs {
+    /// The file, and the sheet and range these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// As [`XlsxReadArgs::check`].
+    pub(crate) fn check(self) -> Result<(String, Option<String>, Option<Area>), OfficeError> {
+        let (sheet, range) = sheet_and_range(self.sheet, self.range.as_deref())?;
+        Ok((self.path, sheet, range))
+    }
+}
+
+/// The sheet and range a read asks for, whatever names the workbook.
+fn sheet_and_range(
+    sheet: Option<String>,
+    range: Option<&str>,
+) -> Result<(Option<String>, Option<Area>), OfficeError> {
+    if sheet.as_ref().is_some_and(|sheet| sheet.trim().is_empty()) {
+        return Err(OfficeError::Invalid("sheet is empty".to_owned()));
+    }
+    if range.is_some() && sheet.is_none() {
+        return Err(OfficeError::Invalid("a range needs a sheet".to_owned()));
+    }
+    let range = range.map(check_range).transpose()?;
+    Ok((sheet, range))
 }
 
 /// What `xlsx.write` takes: one cell's value or formula.
@@ -292,35 +315,73 @@ impl XlsxWriteArgs {
     /// `A1` reference, exactly one of `value` and `formula` is not given, or
     /// the formula does not start with `=`.
     pub(crate) fn plan(self) -> Result<CellWrite, OfficeError> {
-        if self.sheet.trim().is_empty() {
-            return Err(OfficeError::Invalid("sheet is empty".to_owned()));
+        cell_write(self.sheet, &self.cell, self.value, self.formula)
+    }
+}
+
+/// What `xlsx.write_file` takes: `xlsx.write`'s cell, on a file's path.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct XlsxFileWriteArgs {
+    /// The file's full path.
+    path: String,
+    /// The sheet's name.
+    sheet: String,
+    /// The cell's `A1` address.
+    cell: String,
+    /// The value to write, as text or as a number when it reads as one.
+    value: Option<String>,
+    /// The formula to write, starting with `=`.
+    formula: Option<String>,
+}
+
+impl XlsxFileWriteArgs {
+    /// The file, and the cell write these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// As [`XlsxWriteArgs::plan`].
+    pub(crate) fn plan(self) -> Result<(String, CellWrite), OfficeError> {
+        let write = cell_write(self.sheet, &self.cell, self.value, self.formula)?;
+        Ok((self.path, write))
+    }
+}
+
+/// The cell write a call asks for, whatever names the workbook.
+fn cell_write(
+    sheet: String,
+    cell: &str,
+    value: Option<String>,
+    formula: Option<String>,
+) -> Result<CellWrite, OfficeError> {
+    if sheet.trim().is_empty() {
+        return Err(OfficeError::Invalid("sheet is empty".to_owned()));
+    }
+    let cell = check_cell(cell)?;
+    let content = match (value, formula) {
+        (Some(_), Some(_)) => {
+            return Err(OfficeError::Invalid(
+                "give either value or formula, not both".to_owned(),
+            ));
         }
-        check_cell(&self.cell)?;
-        let content = match (self.value, self.formula) {
-            (Some(_), Some(_)) => {
+        (None, None) => {
+            return Err(OfficeError::Invalid("give a value or a formula".to_owned()));
+        }
+        (Some(value), None) => CellContent::Value(CellValue::parse(value)),
+        (None, Some(formula)) => {
+            if !formula.starts_with('=') || formula.len() == 1 {
                 return Err(OfficeError::Invalid(
-                    "give either value or formula, not both".to_owned(),
+                    "a formula starts with '=' and has a body".to_owned(),
                 ));
             }
-            (None, None) => {
-                return Err(OfficeError::Invalid("give a value or a formula".to_owned()));
-            }
-            (Some(value), None) => CellContent::Value(CellValue::parse(value)),
-            (None, Some(formula)) => {
-                if !formula.starts_with('=') || formula.len() == 1 {
-                    return Err(OfficeError::Invalid(
-                        "a formula starts with '=' and has a body".to_owned(),
-                    ));
-                }
-                CellContent::Formula(formula)
-            }
-        };
-        Ok(CellWrite {
-            sheet: self.sheet,
-            cell: self.cell,
-            content,
-        })
-    }
+            CellContent::Formula(formula)
+        }
+    };
+    Ok(CellWrite {
+        sheet,
+        cell,
+        content,
+    })
 }
 
 /// A required text that is not empty.

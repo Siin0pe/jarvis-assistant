@@ -75,3 +75,16 @@ pub fn part(path: &Path, name: &str) -> std::io::Result<Vec<u8>> {
     entry.read_to_end(&mut bytes)?;
     Ok(bytes)
 }
+
+/// The names of the parts of the package at `path`.
+///
+/// # Errors
+///
+/// The file cannot be opened, or is not a package.
+pub fn names(path: &Path) -> std::io::Result<Vec<String>> {
+    ZipArchive::new(File::open(path)?)
+        .map_err(std::io::Error::other)?
+        .file_names()
+        .map(|name| name.map(Into::into).map_err(std::io::Error::other))
+        .collect()
+}

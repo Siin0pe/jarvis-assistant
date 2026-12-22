@@ -270,7 +270,10 @@ fn an_xlsx_read_needs_a_sheet_for_a_range() {
     .check()
     .expect("a sheet with a range is fine");
     assert_eq!(sheet.as_deref(), Some("Feuille1"));
-    assert_eq!(range.as_deref(), Some("A1:B2"));
+    assert_eq!(
+        range.map(|range| range.to_string()).as_deref(),
+        Some("A1:B2")
+    );
 }
 
 #[test]

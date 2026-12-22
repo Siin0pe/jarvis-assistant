@@ -158,7 +158,7 @@ fn decode_reference(reference: &BytesRef<'_>) -> Result<String, XmlError> {
 /// (§2.2): tab, line feed, carriage return, and the three allowed ranges,
 /// surrogates and `U+FFFE` / `U+FFFF` excluded.
 #[must_use]
-pub(crate) fn is_xml_char(character: char) -> bool {
+pub fn is_xml_char(character: char) -> bool {
     matches!(character, '\u{9}' | '\u{a}' | '\u{d}')
         || ('\u{20}'..='\u{d7ff}').contains(&character)
         || ('\u{e000}'..='\u{fffd}').contains(&character)

@@ -9,7 +9,7 @@
 
 use tokio_util::sync::CancellationToken;
 
-use super::address::column_name;
+use super::address::{MAX_CELLS, column_name};
 use super::ports::{Cell, CellContent, CellValue, CellWrite, Excel, Sheet};
 use crate::com::{Dispatch, Value, with_app};
 use crate::document::{Kind, OpenDocument, Selector};
@@ -19,9 +19,6 @@ use crate::paths::matches;
 /// Excel's automation name, and how a refusal names it.
 const PROGID: &str = "Excel.Application";
 const APP: &str = "Excel";
-
-/// At most how many cells one read visits, each one being a `COM` call.
-const MAX_CELLS: i64 = 5_000;
 
 /// The implementation of [`Excel`] over `COM`.
 #[derive(Debug)]
@@ -84,7 +81,7 @@ impl Excel for SystemExcel {
                 return Err(OfficeError::Cancelled);
             }
             let range = worksheet
-                .get_with("Range", vec![Value::string(&write.cell)])?
+                .get_with("Range", vec![Value::string(&write.cell.to_string())])?
                 .object()?;
             if cancel.is_cancelled() {
                 return Err(OfficeError::Cancelled);
@@ -196,7 +193,8 @@ fn read_range(worksheet: &Dispatch, range: &str) -> Result<Vec<Cell>, OfficeErro
     let first_column = selected.get("Column")?.count()?;
     let rows = selected.get("Rows")?.object()?.get("Count")?.count()?;
     let columns = selected.get("Columns")?.object()?.get("Count")?.count()?;
-    if i64::from(rows) * i64::from(columns) > MAX_CELLS {
+    // Each cell is a `COM` call.
+    if i64::from(rows) * i64::from(columns) > i64::try_from(MAX_CELLS).unwrap_or(i64::MAX) {
         return Err(OfficeError::Invalid(format!(
             "the range holds more than {MAX_CELLS} cells: read a smaller one"
         )));

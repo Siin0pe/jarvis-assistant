@@ -12,8 +12,7 @@ mod parse;
 mod tree;
 mod write;
 
-pub(crate) use parse::is_xml_char;
-pub use parse::parse;
+pub use parse::{is_xml_char, parse};
 pub use tree::{Document, Element, MAX_DEPTH, Node, XmlError};
 
 #[cfg(test)]
@@ -36,6 +35,15 @@ mod tests {
         let written = String::from_utf8(document.to_bytes().expect("the part writes"))
             .expect("its bytes are UTF-8");
         assert!(written.contains("a &amp; b"), "{written}");
+    }
+
+    #[test]
+    fn an_attribute_is_written_as_it_was_read() {
+        let source = r#"<a link="https://e.org/?a=1&amp;b=2" said="&quot;l'été&quot; &lt;3"/>"#;
+        let document = parse(source.as_bytes()).expect("the part parses");
+        let written = String::from_utf8(document.to_bytes().expect("the part writes"))
+            .expect("its bytes are UTF-8");
+        assert_eq!(written, source);
     }
 
     #[test]

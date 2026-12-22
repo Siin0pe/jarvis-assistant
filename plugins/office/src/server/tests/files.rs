@@ -124,3 +124,44 @@ async fn a_cancelled_file_edit_writes_nothing() {
         .expect_err("the call is cancelled");
     assert_eq!(fs::read(&path).expect("the file reads"), before);
 }
+
+#[tokio::test]
+async fn an_excel_file_is_changed_then_read_with_no_excel() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("Notes.xlsx");
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    workbook
+        .add_worksheet()
+        .set_name("Élèves")
+        .expect("a sheet name")
+        .write(0, 0, "Nom")
+        .expect("a cell");
+    workbook.save(&path).expect("the workbook is written");
+    let call = async |tool: &'static str, arguments| {
+        let response = server()
+            .dispatch(request(tool, Some(arguments)), CancellationToken::new())
+            .await
+            .expect("the call answers");
+        let result = complete(response);
+        assert_eq!(result.is_error, Some(false), "{result:?}");
+        text_of(&result).to_owned()
+    };
+    let written = call(
+        "xlsx.write_file",
+        json!({ "path": path, "sheet": "Élèves", "cell": "B2", "value": "15.5" }),
+    )
+    .await;
+    assert!(
+        written.contains("the number 15.5 to Élèves!B2"),
+        "{written}"
+    );
+    let read = call(
+        "xlsx.read_file",
+        json!({ "path": path, "sheet": "Élèves", "range": "A1:C3" }),
+    )
+    .await;
+    assert_eq!(
+        read,
+        "Sheet Élèves — A1:B2, 2 row(s), 2 column(s)\n  A1 = Nom\n  B2 = 15.5"
+    );
+}

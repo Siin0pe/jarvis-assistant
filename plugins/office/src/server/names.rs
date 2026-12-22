@@ -26,4 +26,8 @@ pub(super) enum OfficeTool {
     XlsxRead,
     #[serde(rename = "xlsx.write")]
     XlsxWrite,
+    #[serde(rename = "xlsx.read_file")]
+    XlsxReadFile,
+    #[serde(rename = "xlsx.write_file")]
+    XlsxWriteFile,
 }

@@ -185,6 +185,10 @@ const SCENARIOS = [
   S("xlsx.read", "xlsx.read", "Lis les cellules A1 à D10 de Budget 2027.", openDocs()),
   S("xlsx.write", ["xlsx.write", "xlsx.read"], "Dans Budget 2027, feuille Janvier, mets 450 dans la cellule B4.", openDocs()),
   S("xlsx.write", ["xlsx.write", "xlsx.read"], "Mets la formule =SOMME(B2:B12) en B13 de la feuille Janvier de Budget 2027.", openDocs()),
+  S("xlsx.read_file", "xlsx.read_file", "Qu'est-ce qu'il y a dans le fichier C:\\Users\\me\\Documents\\depenses.xlsx ?"),
+  S("xlsx.read_file", "xlsx.read_file", "Lis les cellules A1 à D10 de la feuille Mars de C:\\Users\\me\\Documents\\depenses.xlsx, il n'est pas ouvert."),
+  S("xlsx.write_file", ["xlsx.write_file", "xlsx.read_file"], "Dans C:\\Users\\me\\Documents\\depenses.xlsx, feuille Mars, mets 450 dans la cellule B4. Il n'est pas ouvert."),
+  S("xlsx.write_file", ["xlsx.write_file", "xlsx.read_file"], "Mets la formule =SOMME(B2:B12) en B13 de la feuille Mars du fichier C:\\Users\\me\\Documents\\depenses.xlsx."),
   // reminders
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),

@@ -4,6 +4,7 @@ use std::fmt;
 
 use tokio_util::sync::CancellationToken;
 
+use super::address::Position;
 use crate::document::{OpenDocument, Selector};
 use crate::error::OfficeError;
 
@@ -66,8 +67,8 @@ pub(crate) enum CellContent {
 pub(crate) struct CellWrite {
     /// The sheet's name.
     pub(crate) sheet: String,
-    /// The cell's `A1` address.
-    pub(crate) cell: String,
+    /// The cell's place.
+    pub(crate) cell: Position,
     /// What the cell is set to.
     pub(crate) content: CellContent,
 }

@@ -9,11 +9,8 @@ mod unsupported;
 #[cfg(windows)]
 mod windows;
 
-pub(crate) use address::{check_cell, check_range};
-// Only the tests name a cell or a shape outside the system module.
-#[cfg(test)]
-pub(crate) use ports::Cell;
-pub(crate) use ports::{CellContent, CellValue, CellWrite, Excel, Sheet};
+pub(crate) use address::{Area, Position, check_cell, check_range};
+pub(crate) use ports::{Cell, CellContent, CellValue, CellWrite, Excel, Sheet};
 
 #[cfg(not(windows))]
 pub(crate) use unsupported::SystemExcel;

@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-office"
-description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM, and closed .docx files as OOXML."
+description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM, and closed .docx and .xlsx files as OOXML."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,9 @@ name = "jarvis-office"
 path = "src/main.rs"
 
 [dependencies]
+# Reads Excel files (JAR-481): MIT, rust-version 1.89, on the lockfile's
+# `zip` and `quick-xml`.
+calamine = "0.40"
 jarvis-ooxml.workspace = true
 jiff.workspace = true
 quick-xml = "0.42"
@@ -41,6 +44,8 @@ windows = { version = "0.62", features = [
 jarvis-ooxml = { workspace = true, features = ["test-fixtures"] }
 jarvis-plugins = { workspace = true, features = ["test-support"] }
 jarvis-protocol.workspace = true
+# Makes the rich workbooks a change must not harm.
+rust_xlsxwriter = "0.107"
 parking_lot.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
