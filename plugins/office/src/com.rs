@@ -3,7 +3,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "COM is an unsafe system API, wrapped in the smallest safe seams"
+    reason = "late-bound COM: `windows` reads and frees the values, but starting COM, finding the running application and calling it are unsafe; winsafe 0.0.29 panics on a value type it lacks (JAR-313)"
 )]
 
 mod call;
@@ -84,3 +84,6 @@ fn active_object(name: &str, app: &'static str) -> Result<Dispatch, OfficeError>
     })?;
     Ok(Dispatch::from_dispatch(app, dispatch))
 }
+
+#[cfg(test)]
+mod tests;

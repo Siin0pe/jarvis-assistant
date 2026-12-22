@@ -28,15 +28,14 @@ parking_lot.workspace = true
 # (JAR-32, spec §6.4.4, EF-22).
 [target.'cfg(windows)'.dependencies]
 clipboard-win.workspace = true
-windows = { version = "0.62", features = [
-    "Win32_Foundation",
-    "Win32_System_Com",
-    "Win32_System_Ole",
-    "Win32_System_Threading",
-    "Win32_UI_Accessibility",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_WindowsAndMessaging",
-] }
+# The selected text, read by UI Automation: Apache-2.0. 0.25 shares the
+# `windows` 0.62 of the lockfile; 0.26 would bring a second copy. Its
+# default features stay: it does not build without them.
+uiautomation = "0.25.3"
+# The keys and the foreground window: MIT, rust-version 1.87, no dependency.
+# Exact, since each 0.0.x may break. Not for COM: its start releases an
+# apartment it did not open, and its values panic on a type it lacks.
+winsafe = { version = "=0.0.29", features = ["user"] }
 
 [dev-dependencies]
 jarvis-plugins = { workspace = true, features = ["test-support"] }

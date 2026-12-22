@@ -9,20 +9,11 @@
 //!
 //! [`SetForegroundWindow`]: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
 
-#![expect(
-    unsafe_code,
-    reason = "the foreground window is an unsafe system API, wrapped in the smallest safe seam"
-)]
-
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
-use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow,
-    SW_RESTORE, SetForegroundWindow, ShowWindow,
-};
+use winsafe::{AttachThreadInput, EnumWindows, GetCurrentThreadId, HWND, SysResult, co};
 
 use super::super::ports::Window;
 use crate::error::WritingError;
@@ -38,10 +29,27 @@ const FOCUS_POLL: Duration = Duration::from_millis(10);
 
 /// The window that has the focus; `None` when none has it.
 pub(super) fn focused() -> Option<Window> {
-    // SAFETY: no argument; the call returns a handle, null when no window
-    // has the focus.
-    let window = unsafe { GetForegroundWindow() };
-    (!window.is_invalid()).then(|| Window::new(window.0.addr()))
+    HWND::GetForegroundWindow().map(|handle| name(&handle))
+}
+
+/// The window of the system's `handle`, as the plugin keeps it.
+fn name(handle: &HWND) -> Window {
+    Window::new(handle.ptr().addr())
+}
+
+/// The system's handle of `window`, found among the windows open now: a
+/// window closed meanwhile has none, and no number is trusted as a handle.
+fn open(window: Window) -> Option<HWND> {
+    let found = Cell::new(None);
+    // Stopping at the window found is reported as an error.
+    let _stopped: SysResult<()> = EnumWindows(|handle: HWND| {
+        let other = name(&handle) != window;
+        if !other {
+            found.set(Some(handle));
+        }
+        other
+    });
+    found.into_inner()
 }
 
 /// Gives the focus back to `window`, and waits until the system reports it
@@ -50,25 +58,18 @@ pub(super) fn focus(window: Window, cancel: &CancellationToken) -> Result<(), Wr
     if focused() == Some(window) {
         return Ok(());
     }
-    let handle = HWND(std::ptr::without_provenance_mut(window.raw()));
-    // SAFETY: `IsWindow` takes any value and says whether it names a window.
-    if !unsafe { IsWindow(Some(handle)) }.as_bool() {
-        return Err(WritingError::FocusLost);
-    }
+    let handle = open(window).ok_or(WritingError::FocusLost)?;
     {
         let _attached = Attached::to_foreground();
-        // SAFETY: `handle` names a window (checked above); each call only
-        // asks the system to show or raise it, and a refusal is read below.
-        unsafe {
-            if IsIconic(handle).as_bool() {
-                // The previous state is returned, not an error.
-                let _was_visible: bool = ShowWindow(handle, SW_RESTORE).as_bool();
-            }
-            if let Err(error) = BringWindowToTop(handle) {
-                note(&format!("the window could not be raised: {error}"));
-            }
-            let _foreground: bool = SetForegroundWindow(handle).as_bool();
+        if handle.IsIconic() {
+            // The previous state is returned, not an error.
+            let _was_visible: bool = handle.ShowWindow(co::SW::RESTORE);
         }
+        if let Err(error) = handle.BringWindowToTop() {
+            note(&format!("the window could not be raised: {error}"));
+        }
+        // A refusal is read below: the window never comes to the front.
+        let _foreground: bool = handle.SetForegroundWindow();
     }
     let deadline = Instant::now() + FOCUS_WAIT;
     loop {
@@ -94,25 +95,25 @@ struct Attached {
 
 impl Attached {
     fn to_foreground() -> Self {
-        // SAFETY: the calls take no pointer but the optional process id,
-        // left out; a null window gives thread 0, which is not attached.
-        let threads = unsafe {
-            let ours = GetCurrentThreadId();
-            let theirs = GetWindowThreadProcessId(GetForegroundWindow(), None);
-            (theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true).as_bool())
-                .then_some((ours, theirs))
-        };
+        let ours = GetCurrentThreadId();
+        let threads = HWND::GetForegroundWindow()
+            .map(|front| front.GetWindowThreadProcessId().0)
+            .filter(|theirs| {
+                *theirs != 0 && *theirs != ours && AttachThreadInput(ours, *theirs, true).is_ok()
+            })
+            .map(|theirs| (ours, theirs));
         Self { threads }
     }
 }
 
 impl Drop for Attached {
     fn drop(&mut self) {
-        if let Some((ours, theirs)) = self.threads {
-            // SAFETY: the two threads were attached by `to_foreground`.
-            if !unsafe { AttachThreadInput(ours, theirs, false) }.as_bool() {
-                note("the input of the foreground thread could not be detached");
-            }
+        if let Some((ours, theirs)) = self.threads
+            && let Err(error) = AttachThreadInput(ours, theirs, false)
+        {
+            note(&format!(
+                "the input of the foreground thread could not be detached: {error}"
+            ));
         }
     }
 }
@@ -124,4 +125,24 @@ impl Drop for Attached {
 )]
 fn note(message: &str) {
     eprintln!("jarvis-writing: {message}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EnumWindows, HWND, Window, name, open};
+
+    #[test]
+    fn a_window_is_found_by_its_name_and_a_closed_one_is_not() {
+        let some = std::cell::Cell::new(None);
+        let _stopped = EnumWindows(|handle: HWND| {
+            some.set(Some(name(&handle)));
+            false
+        });
+        // A session with no desktop, as a service has, opens no window.
+        if let Some(window) = some.into_inner() {
+            assert_eq!(open(window).as_ref().map(name), Some(window));
+        }
+        assert!(open(Window::new(0)).is_none());
+        assert!(open(Window::new(usize::MAX)).is_none());
+    }
 }

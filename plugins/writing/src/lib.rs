@@ -13,6 +13,8 @@
 //! let _server = jarvis_writing::WritingServer::system();
 //! ```
 
+#![forbid(unsafe_code)]
+
 mod error;
 mod selection;
 mod server;
