@@ -71,7 +71,7 @@ pub mod mock;
 pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
-    Thinking,
+    Thinking, ToolChoice,
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{

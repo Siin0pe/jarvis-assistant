@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{
     ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
-    ToolCall, ToolContent, TurnContext, TurnStatus,
+    ToolCall, ToolChoice, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -156,7 +156,8 @@ async fn turn(
             continue;
         };
         *usage = finish.usage.or(*usage);
-        request.thinking = thinking;
+        // Only the first step must call: the next ones answer.
+        (request.thinking, request.tool_choice) = (thinking, ToolChoice::Free);
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {

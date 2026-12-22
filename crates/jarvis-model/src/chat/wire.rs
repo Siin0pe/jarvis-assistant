@@ -8,7 +8,8 @@
 //! strings, checked later by the agent loop (ADR-0007).
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolContent, ToolSpec, link_line,
+    ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolChoice, ToolContent, ToolSpec,
+    link_line,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -34,6 +35,9 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
         body["tools"] = request.tools.iter().map(tool).collect();
         // The tool calls of one answer form one plan (ADR-0010).
         body["parallel_tool_calls"] = Value::Bool(true);
+        if request.tool_choice == ToolChoice::Required {
+            body["tool_choice"] = Value::from("required");
+        }
     }
     body
 }
@@ -198,6 +202,7 @@ mod tests {
             messages: vec![ChatMessage::System("Tu es Jarvis.".into())],
             tools,
             thinking: Thinking::Off,
+            tool_choice: ToolChoice::Free,
         }
     }
 
@@ -206,6 +211,21 @@ mod tests {
         let body = request_body(&request(Vec::new()));
         assert!(body.get("tools").is_none());
         assert!(body.get("parallel_tool_calls").is_none());
+    }
+
+    #[test]
+    fn a_required_call_is_asked_of_the_server_only_with_tools() {
+        let spec = ToolSpec {
+            name: "web.search".into(),
+            description: "Search.".into(),
+            input_schema: json!({ "type": "object" }),
+        };
+        let mut with_tools = request(vec![spec]);
+        assert!(request_body(&with_tools).get("tool_choice").is_none());
+        with_tools.tool_choice = ToolChoice::Required;
+        assert_eq!(request_body(&with_tools)["tool_choice"], "required");
+        with_tools.tools.clear();
+        assert!(request_body(&with_tools).get("tool_choice").is_none());
     }
 
     #[test]

@@ -13,6 +13,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        live_data: false,
         label: Some(core_label(tool)),
     }
 }

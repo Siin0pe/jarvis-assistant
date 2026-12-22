@@ -88,6 +88,7 @@ async fn starts_a_real_llama_server_behind_its_key() {
         }])],
         tools: Vec::new(),
         thinking: jarvis_protocol::Thinking::Off,
+        tool_choice: jarvis_protocol::ToolChoice::Free,
     };
     let mut stream = chat.chat(&endpoint, &request).await.unwrap();
     let mut answer = String::new();

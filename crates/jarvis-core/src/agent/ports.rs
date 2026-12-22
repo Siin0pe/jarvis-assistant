@@ -174,6 +174,12 @@ pub trait PlanGate: Send + Sync {
         Vec::new()
     }
 
+    /// Whether `tool` of `plugin` gives figures that change (its manifest's
+    /// `liveData`). By default, no.
+    fn live_data(&self, _plugin: &PluginId, _tool: &str) -> bool {
+        false
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {

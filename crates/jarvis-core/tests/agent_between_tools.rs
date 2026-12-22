@@ -9,8 +9,20 @@
 #[path = "support/fakes.rs"]
 mod fakes;
 
+use std::sync::Arc;
+
 use fakes::{Answer, FakeGate, FakeTools, agent, context, returns, run, says, status};
-use jarvis_protocol::{ChatMessage, EngineEvent, FinishReason, RequestedToolCall, TurnStatus};
+use jarvis_protocol::{
+    ChatMessage, EngineEvent, FinishReason, RequestedToolCall, ToolChoice, TurnStatus,
+};
+
+/// A gate that allows every call, `tool` giving figures that change.
+fn live_gate(tool: &str) -> Arc<FakeGate> {
+    Arc::new(FakeGate {
+        live: vec![tool.to_owned()],
+        ..FakeGate::default()
+    })
+}
 
 /// The model writes `text`, then asks for one call of `tool`.
 fn writes_then_calls(text: &[&str], tool: &str) -> Answer {
@@ -130,4 +142,59 @@ async fn a_cut_step_after_a_tool_keeps_the_text_it_wrote() {
     assert!(said.starts_with("La réponse est\n"), "{said}");
     // Only the first step's call ran: the cut one did not.
     assert_eq!(tools.called(), ["web.search"]);
+}
+
+#[tokio::test]
+async fn a_figure_written_before_a_required_call_is_dropped_everywhere() {
+    let model = fakes::model(vec![
+        writes_then_calls(&["Le bitcoin est à 101 950 dollars.", "\n"], "web.api"),
+        says(&["Le bitcoin est à 47 558 dollars."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.web", "web.api", returns("47558"))]);
+    let gate = live_gate("web.api");
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("le bitcoin est à combien ?", vec![]),
+    )
+    .await;
+
+    assert_eq!(
+        story(&events),
+        [
+            "use",
+            "result",
+            "text:Le bitcoin est à 47 558 dollars.",
+            "done"
+        ]
+    );
+    let read_back = format!("{:?}", model.requests()[1].messages);
+    assert!(!read_back.contains("101 950"));
+}
+
+#[tokio::test]
+async fn a_live_figure_requires_a_call_at_the_first_step_only() {
+    let asked = |request: &'static str, live: &'static str| async move {
+        let model = fakes::model(vec![
+            writes_then_calls(&[], "web.search"),
+            says(&["Il fait 7 °C."]),
+        ]);
+        let tools = FakeTools::new(&[("jarvis.web", "web.search", returns("7 °C"))]);
+        let gate = live_gate(live);
+        run(&agent(&model, &tools, &gate), context(request, vec![])).await;
+        let choices: Vec<ToolChoice> = model.requests().iter().map(|r| r.tool_choice).collect();
+        choices
+    };
+    assert_eq!(
+        asked("quel temps fait-il à Lyon ?", "web.search").await,
+        [ToolChoice::Required, ToolChoice::Free]
+    );
+    assert_eq!(
+        asked("qui a peint la Joconde ?", "web.search").await,
+        [ToolChoice::Free, ToolChoice::Free]
+    );
+    // No tool offered knows it: a required call could only be useless.
+    assert_eq!(
+        asked("quel temps fait-il à Lyon ?", "other.tool").await,
+        [ToolChoice::Free, ToolChoice::Free]
+    );
 }

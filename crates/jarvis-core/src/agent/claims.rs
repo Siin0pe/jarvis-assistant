@@ -25,7 +25,7 @@ mod mail;
 mod own;
 mod passive;
 mod phrases;
-mod words;
+pub(super) mod words;
 
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;

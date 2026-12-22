@@ -76,6 +76,12 @@ alwaysAllowBy: string | null,
  */
 untrustedOutput: boolean, 
 /**
+ * `true` when the tool gives figures that change, which the model only
+ * knows out of date: weather, prices, rates. While such a tool is on, a
+ * request for one of these must call a tool before it is answered.
+ */
+liveData: boolean, 
+/**
  * The sentence Jarvis says as the tool starts, in each language, when
  * the tool takes long enough for the user to wonder, for example
  * `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.

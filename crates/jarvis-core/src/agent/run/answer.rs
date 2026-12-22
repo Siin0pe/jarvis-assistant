@@ -2,7 +2,9 @@
 //! out, and its finish, or nothing when it claimed an action and called no
 //! tool (`said.rs`).
 
-use jarvis_protocol::{ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason};
+use jarvis_protocol::{
+    ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason, ToolChoice,
+};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -23,7 +25,8 @@ pub(super) enum Answer {
     Cut,
 }
 
-/// Asks the model and streams the text of the step that `step` lets out.
+/// Asks the model and streams the text of the step that `step` lets out;
+/// before a required call, nothing.
 pub(super) async fn answer(
     parts: &Parts,
     request: &ChatRequest,
@@ -31,6 +34,9 @@ pub(super) async fn answer(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Answer, Stop> {
+    if request.tool_choice == ToolChoice::Required {
+        step = StepText::until_call();
+    }
     let mut said = false;
     let mut stream = race(cancel, parts.model.chat(request))
         .await?

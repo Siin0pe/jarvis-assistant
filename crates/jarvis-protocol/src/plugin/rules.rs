@@ -31,6 +31,8 @@ pub struct ToolRules {
     /// Whether the result holds text from outside
     /// (`ToolPolicy::untrusted_output`).
     pub untrusted_output: bool,
+    /// Whether it gives figures that change (`ToolPolicy::live_data`).
+    pub live_data: bool,
 }
 
 /// What a tool does to the data, and what goes with it.
@@ -155,6 +157,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             ids,
             always_allow_by,
             untrusted_output,
+            live_data,
             slow,
         } = policy;
         let effect = match access {
@@ -176,6 +179,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             ids,
             always_allow_by,
             untrusted_output,
+            live_data,
         })
     }
 }

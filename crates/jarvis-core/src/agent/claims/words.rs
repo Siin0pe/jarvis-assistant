@@ -4,7 +4,7 @@
 use super::phrases::{AUXILIARY_ADVERBS, SUBORDINATORS};
 
 /// `text` lowercase, with straight apostrophes and no optional adverb.
-pub(super) fn normalize(text: &str) -> String {
+pub(in crate::agent) fn normalize(text: &str) -> String {
     let mut text = text
         .to_lowercase()
         .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
@@ -17,7 +17,7 @@ pub(super) fn normalize(text: &str) -> String {
 }
 
 /// Whether the text at `at` starts a word.
-pub(super) fn starts_a_word(sentence: &str, at: usize) -> bool {
+pub(in crate::agent) fn starts_a_word(sentence: &str, at: usize) -> bool {
     !sentence[..at]
         .chars()
         .next_back()

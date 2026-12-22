@@ -35,6 +35,7 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: true,
+        live_data: false,
         slow: None,
     }
 }

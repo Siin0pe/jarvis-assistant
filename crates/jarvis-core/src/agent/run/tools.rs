@@ -4,10 +4,12 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec, TurnContext,
+    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolChoice, ToolSpec,
+    TurnContext,
 };
 use tokio_util::sync::CancellationToken;
 
+use super::super::live::asks_live_figure;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
@@ -148,11 +150,18 @@ pub(super) async fn prepare(
         history_turns,
     } = prompt::conversation(context, &skills, &off, &memories, &connections)
         .map_err(Stop::Failed)?;
+    let tool_choice = tool_choice(
+        parts,
+        prompt::input_text(&context.turn.input),
+        &owners,
+        &specs,
+    );
     let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
+        tool_choice,
     };
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
@@ -163,6 +172,27 @@ pub(super) async fn prepare(
         history_turns,
         request,
     })
+}
+
+/// Whether `request` must call a tool first: it asks for a figure that
+/// changes, and one of the tools offered gives some. Without one, a required
+/// call could only be a useless one.
+fn tool_choice(
+    parts: &Parts,
+    request: &str,
+    owners: &HashMap<String, PluginId>,
+    offered: &[ToolSpec],
+) -> ToolChoice {
+    let gives_live_data = |tool: &ToolSpec| {
+        owners
+            .get(&tool.name)
+            .is_some_and(|plugin| parts.gate.live_data(plugin, &tool.name))
+    };
+    if asks_live_figure(request) && offered.iter().any(gives_live_data) {
+        ToolChoice::Required
+    } else {
+        ToolChoice::Free
+    }
 }
 
 /// The refreshed tools, owners and budget after `plugins.enable` registers a

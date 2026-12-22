@@ -44,6 +44,7 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         ids: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        live_data: false,
         slow: None,
         label: None,
     }
@@ -60,6 +61,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
         ids: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        live_data: false,
         slow: Some(Localized {
             en: fr_slow.to_owned(),
             fr: fr_slow.to_owned(),

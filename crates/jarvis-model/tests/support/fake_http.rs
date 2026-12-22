@@ -115,6 +115,7 @@ pub(crate) fn request() -> ChatRequest {
         messages: vec![ChatMessage::System("Tu es Jarvis.".into())],
         tools: Vec::new(),
         thinking: jarvis_protocol::Thinking::Off,
+        tool_choice: jarvis_protocol::ToolChoice::Free,
     }
 }
 

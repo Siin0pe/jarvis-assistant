@@ -23,7 +23,10 @@
 //! calls. Without a call it would say the same answer twice.
 //!
 //! The model still reads its whole text in the conversation: only what the
-//! user sees and hears is cut.
+//! user sees and hears is cut. One exception: what it writes before a
+//! required call (`agent/live.rs`) is a figure from memory, « le bitcoin est à
+//! 101 950 dollars » just before the call that says 47 558. It is dropped for
+//! the model too, which would otherwise repeat it later.
 
 use super::super::claims::{self, Watch};
 use crate::SentenceSplitter;
@@ -44,6 +47,9 @@ enum Release {
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
+    /// The step must call a tool: what it writes before the call is dropped,
+    /// for the user and for the model.
+    UntilCall,
 }
 
 /// How the model ended a step.
@@ -107,6 +113,11 @@ impl StepText {
         Self::with(Release::Held)
     }
 
+    /// A step that must call a tool: what it writes first is not said.
+    pub(super) fn until_call() -> Self {
+        Self::with(Release::UntilCall)
+    }
+
     /// The text of a step of a turn where a tool ran (`acted`): held when
     /// it is the second try of an answer already said (`held`), its start
     /// judged against `watch` while a claim may still be cut.
@@ -138,7 +149,11 @@ impl StepText {
         };
         match self.release {
             Release::Open => self.take(),
-            Release::UntilSentence | Release::Judging(_) | Release::Claimed | Release::Held => None,
+            Release::UntilSentence
+            | Release::Judging(_)
+            | Release::Claimed
+            | Release::Held
+            | Release::UntilCall => None,
         }
     }
 
@@ -151,13 +166,13 @@ impl StepText {
         let claims = match self.release {
             Release::Claimed => true,
             Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open | Release::UntilSentence | Release::Held => false,
+            Release::Open | Release::UntilSentence | Release::Held | Release::UntilCall => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
         let drop_on_calls = match self.release {
-            Release::Held | Release::Claimed | Release::UntilSentence => true,
+            Release::Held | Release::Claimed | Release::UntilSentence | Release::UntilCall => true,
             Release::Judging(_) => claims,
             Release::Open => false,
         };
@@ -171,6 +186,9 @@ impl StepText {
         } else {
             self.take()
         };
+        if self.release == Release::UntilCall && end == StepEnd::Calls {
+            self.text.clear();
+        }
         Ended::Kept {
             text: self.text,
             rest,

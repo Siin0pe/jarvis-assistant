@@ -98,6 +98,7 @@ mod tests {
             paths: paths.iter().map(|&path| path.to_owned()).collect(),
             always_allow_by: by.map(str::to_owned),
             untrusted_output: false,
+            live_data: false,
             slow: None,
             label: None,
         }

@@ -1,6 +1,8 @@
 //! `websearch.query_api`: ask a public JSON API, and give the model its
 //! answer whole when it is short, else the fields it asks for.
 
+mod rows;
+
 use serde_json::Value;
 
 use crate::body::read_limited;
@@ -45,7 +47,7 @@ impl WebSearch {
             return Err(Error::AnswerTooLong);
         }
         let answer: Value = serde_json::from_slice(&body).map_err(Error::NotJson)?;
-        let kept = kept(&answer, fields).unwrap_or_else(|| answer.to_string());
+        let kept = kept(&answer, fields).unwrap_or_else(|| rows::readable(answer).to_string());
         let (text, truncated) = truncate(&kept, MAX_ANSWER_BYTES);
         Ok(ApiAnswer {
             site: site_of(&url),
