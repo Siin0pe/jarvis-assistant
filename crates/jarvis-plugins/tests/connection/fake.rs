@@ -323,7 +323,15 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
         respond(stream, "202 Accepted", &[], "").await;
         return;
     };
+    let version = message["params"]["protocolVersion"].as_str();
     let result = match message.get("method").and_then(Value::as_str) {
+        // As Google's servers do: this version has no `initialize`.
+        Some("initialize") if version >= Some("2026-07-28") => {
+            let error = json!({ "code": -32601, "message": "Method not supported" });
+            let answer = json!({ "jsonrpc": "2.0", "id": id, "error": error });
+            json(stream, "200 OK", &answer, &[]).await;
+            return;
+        }
         Some("initialize") => json!({
             "protocolVersion": message["params"]["protocolVersion"],
             "capabilities": { "tools": {} },

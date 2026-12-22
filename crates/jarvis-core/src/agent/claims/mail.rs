@@ -4,7 +4,7 @@
 //! and the user counts on it (JAR-489).
 
 use super::phrases::{MAIL_NOT_CLAIMED, MAIL_SENT, MAIL_WORDS, MAIL_WRITTEN, SENT_ALONE};
-use super::{normalize, starts_a_word};
+use super::words::{normalize, starts_a_word};
 
 /// What an answer says of a mail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
