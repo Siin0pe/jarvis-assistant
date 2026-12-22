@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{ConnectionFailure, EventEnvelope};
+use jarvis_protocol::{CatalogueId, ConnectionFailure, EventEnvelope};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
 
@@ -395,4 +395,26 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
 
     assert!(run(&link, &call).await.is_err(), "the same address twice");
     assert_eq!(setup.host.list().len(), 1);
+}
+
+#[tokio::test]
+async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
+    let gmail = catalogue::entries()
+        .into_iter()
+        .find(|entry| entry.id == CatalogueId::Gmail)
+        .unwrap();
+    let script = Script {
+        no_client_for: Some(gmail.url),
+        ..Script::default()
+    };
+    let answered = setup(script, Vec::new())
+        .host
+        .try_handle(Command::ConnectionCatalogue)
+        .await
+        .unwrap();
+    let CommandOutcome::ConnectionCatalogue { entries } = answered else {
+        panic!("{answered:?}");
+    };
+    let offered: Vec<CatalogueId> = entries.iter().map(|entry| entry.id).collect();
+    assert_eq!(offered, [CatalogueId::GoogleCalendar]);
 }

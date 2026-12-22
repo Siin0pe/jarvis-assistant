@@ -321,7 +321,10 @@ impl ConnectionHost {
                 connections: self.list(),
             },
             Command::ConnectionCatalogue => CommandOutcome::ConnectionCatalogue {
-                entries: catalogue::entries(),
+                entries: catalogue::entries()
+                    .into_iter()
+                    .filter(|entry| self.inner.connector.can_sign_in(&entry.url))
+                    .collect(),
             },
             Command::ConnectionInspect { url } => answer(self.inspect(&url).await),
             Command::ConnectionAdd {

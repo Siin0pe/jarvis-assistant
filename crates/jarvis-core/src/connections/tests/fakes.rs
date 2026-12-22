@@ -57,6 +57,8 @@ pub(super) struct Script {
     pub(super) asks_sign_in: bool,
     pub(super) refuses_sign_in: bool,
     pub(super) unreachable: bool,
+    /// The one server this build has no client for.
+    pub(super) no_client_for: Option<ConnectionUrl>,
     pub(super) authorizations: usize,
     pub(super) forgotten: Vec<ConnectionId>,
     /// The last server given, to make it stop.
@@ -68,6 +70,10 @@ pub(super) struct FakeConnector(pub(super) Mutex<Script>);
 
 #[async_trait]
 impl McpConnector for FakeConnector {
+    fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
+        self.0.lock().no_client_for.as_ref() != Some(url)
+    }
+
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
         Ok(ConnectionMetadata {
             url: url.clone(),

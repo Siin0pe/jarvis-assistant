@@ -145,6 +145,11 @@ fn registered_client(server: &RegisteredServer) -> Result<&RegisteredClient, Con
 
 #[async_trait]
 impl McpConnector for HttpConnector {
+    fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
+        self.registered(url)
+            .is_none_or(|server| server.client.is_some())
+    }
+
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
         let manager = AuthorizationManager::new(url.as_str())
             .await

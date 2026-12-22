@@ -370,6 +370,7 @@ async fn a_build_without_the_client_says_so_and_opens_no_page() {
         );
     }
     assert!(browser.0.lock().is_empty());
+    assert!(!connector.can_sign_in(&connection.url));
     let metadata = connector.inspect(&connection.url).await.unwrap();
     assert_eq!(
         metadata.authorization.unwrap().registration,
@@ -397,5 +398,8 @@ async fn reads_a_registered_server_with_the_rights_jarvis_asks() {
         .authorization
         .unwrap();
     assert_eq!(authorization.registration, ClientRegistration::Registered);
+    assert!(connector.can_sign_in(&url));
+    let other = ConnectionUrl::parse("https://notes.example/mcp").unwrap();
+    assert!(connector.can_sign_in(&other));
     assert_eq!(authorization.scopes, ["agenda.own"]);
 }

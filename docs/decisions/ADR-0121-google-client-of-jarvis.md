@@ -18,7 +18,7 @@ Three facts, checked on 2026-12-22, shape the answer:
 ## Decision
 
 - **One Google client for Jarvis** (`CatalogueSignIn::ClientOfJarvis`), of type « Desktop app », registered once by the maintainers. The user clicks « Lier », signs in to Google in the browser, and sees no key.
-- **The client is compiled into the official builds only.** The release workflow gives `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` from the repository's secrets, and `jarvis-plugins` reads them with `option_env!`. They are never in the repository nor in a log. A build without them compiles and works; linking a Google account then fails with `ClientMissing`.
+- **The client is compiled into the official builds only.** The release workflow gives `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` from the repository's secrets, and `jarvis-plugins` reads them with `option_env!`. They are never in the repository nor in a log. A build without them compiles and works; the catalogue then leaves Google's servers out (`McpConnector::can_sign_in`), and one added by its address fails with `ClientMissing`.
 - **A server whose client is registered by hand is a `RegisteredServer`**: its origin, its client, the rights to ask, and what its sign-in page wants beyond OAuth. It is matched on the whole origin. Without kept tokens, `connect` asks for the sign-in and sends nothing.
 - **Each server asks its own rights**, those Google lists for its tools. Agenda and Gmail are linked separately.
 - **The sign-in asks `access_type=offline` and `prompt=consent`**: otherwise an account that signed in once may get no refresh token, and the user signs in again every hour.
