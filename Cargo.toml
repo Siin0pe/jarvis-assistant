@@ -26,8 +26,10 @@ members = [
     "crates/jarvis-shell/src-tauri",
 ]
 # Vendored code (ADR-0042) is a path dependency, not a member: it is kept as
-# upstream wrote it, outside the workspace's lints.
-exclude = ["vendor"]
+# upstream wrote it, outside the workspace's lints. `.claude` holds nested git
+# worktrees whose own vendored crates would otherwise walk up to this manifest
+# during `cargo fmt --all`.
+exclude = ["vendor", ".claude"]
 
 [workspace.package]
 version = "0.1.0-beta.9"

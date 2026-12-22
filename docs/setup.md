@@ -62,6 +62,8 @@ nextest runs each test in its own process. `.config/nextest.toml` kills a test a
 
 ### Worktrees
 
+Prefer creating git worktrees outside the main checkout (for instance in a sibling folder) so Cargo and other tools never walk up into the main checkout's manifests. When a worktree is placed inside the repository under `.claude/worktrees/`, the root `Cargo.toml` excludes `.claude` in `[workspace] exclude`: without it, `cargo fmt --all` walks up from a vendored path dependency inside the worktree past the worktree's own `exclude = ["vendor", …]` to the main checkout's manifest and fails (`current package believes it's in a workspace when it's not`). The main checkout must be up to date with `main` so its `Cargo.toml` carries that exclusion.
+
 Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([build-and-docs.md](rules/build-and-docs.md)).
 
 One test is the exception: `crates/jarvis-model/tests/real_server.rs`, ignored by default, starts a real llama-server with a real model. A start may take up to 120 s ([ADR-0013](decisions/ADR-0013-model-server-supervision.md); the spec's 60 s cold start is a target), so `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus 30 s for the rest of the test. Run it with:
