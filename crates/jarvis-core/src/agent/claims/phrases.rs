@@ -30,6 +30,13 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
     "je me tais",
     "je coupe",
     "je retiens",
+    "je retiendrai",
+    "je prends note",
+    "je prends bonne note",
+    // « Je me souviendrai toujours de ce film » claims nothing.
+    "je me souviendrai de",
+    "je me souviendrai que",
+    "je m'en souviendrai",
     "je note",
     "je le note",
     "je mets ",
@@ -174,6 +181,9 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
 /// bouton, c'est fait pour changer de thème » is not (JAR-456).
 pub(super) const WHOLE_SENTENCE_CLAIMS: &[&str] = &[
     "c'est noté",
+    "c'est bien noté",
+    "noté",
+    "bien noté",
     "c'est fait",
     "c'est annulé",
     "c'est supprimé",
@@ -292,6 +302,80 @@ pub(super) const ACTION_PARTICIPLES: &[&str] = &[
     "téléchargé",
     "exporté",
     "partagé",
+];
+
+/// What opens the subject of a passive claim (`passive.rs`).
+pub(super) const THING_DETERMINERS: &[&str] = &[
+    "le ", "la ", "les ", "l'", "ton ", "ta ", "tes ", "the ", "your ",
+];
+
+/// The things Jarvis acts on, singular: only these make « … a été supprimé »
+/// a claim.
+pub(super) const OWN_THINGS: &[&str] = &[
+    "rappel",
+    "minuteur",
+    "volume",
+    "son",
+    "fichier",
+    "dossier",
+    "document",
+    "fenêtre",
+    "application",
+    "écoute",
+    "micro",
+    "voix",
+    "thème",
+    "réglage",
+    "paramètre",
+    "préférence",
+    "plugin",
+    "extension",
+    "événement",
+    "modèle",
+    "reminder",
+    "timer",
+    "sound",
+    "file",
+    "folder",
+    "window",
+    "setting",
+    "preference",
+    "event",
+    "voice",
+    "theme",
+];
+
+/// The auxiliaries of a passive claim, before its participle.
+pub(super) const PASSIVE_AUXILIARIES: &[&str] = &[
+    " a été ",
+    " a bien été ",
+    " ont été ",
+    " ont bien été ",
+    " has been ",
+    " have been ",
+];
+
+/// The English participles of a passive claim; the French ones are
+/// [`ACTION_PARTICIPLES`].
+pub(super) const PASSIVE_PARTICIPLES_EN: &[&str] = &[
+    "cancel",
+    "deleted",
+    "removed",
+    "created",
+    "moved",
+    "updated",
+    "changed",
+    "saved",
+    "scheduled",
+    "set",
+    "added",
+    "opened",
+    "closed",
+    "stopped",
+    "paused",
+    "enabled",
+    "disabled",
+    "turned",
 ];
 
 /// What « je vais » or « I will » may introduce without acting, as whole
