@@ -225,6 +225,8 @@ const SCENARIOS = [
   // Asked again: what the user has may have changed, so the tool runs again
   // (JAR-494).
   S("reminders.list", "reminders.list", again("Redis-moi mes rappels."), said("Quels sont mes rappels ?", "Tu as un seul rappel : « boire de l'eau », qui est prévu pour demain à 9 heures.")),
+  S("system.time", "system.time", "Quelle heure est-il à Tokyo ?"),
+  S("system.time", "system.time", "Il est quelle heure à New York là ?"),
   S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.")),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),

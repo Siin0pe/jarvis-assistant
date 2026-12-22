@@ -190,8 +190,9 @@ pub(crate) fn conversation(
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
     let mut out_of_date = false;
-    for past in &context.history {
-        match AskedAgain::of(request, input_text(&past.input), past) {
+    for (index, past) in context.history.iter().enumerate() {
+        let last = index + 1 == context.history.len();
+        match AskedAgain::of(request, input_text(&past.input), past, last) {
             AskedAgain::No => {}
             AskedAgain::TakenUp => out_of_date = true,
             AskedAgain::SameWords => continue,

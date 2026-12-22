@@ -12,9 +12,10 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::clock::time;
 use crate::error::SystemError;
 use crate::launch::{open_app, open_folder};
-use crate::readings::{disks, machine, programs, time};
+use crate::readings::{disks, machine, programs};
 use crate::volume::{read_volume, set_volume};
 
 /// The system plugin's server.
@@ -24,6 +25,12 @@ pub struct SystemServer;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NoArgs {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TimeArgs {
+    time_zone: Option<String>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,12 +73,16 @@ enum SystemTool {
     OpenFolder,
 }
 
-/// One tool, every argument of which is required.
+/// The arguments a call may leave out.
+const OPTIONAL: &[&str] = &["timeZone"];
+
+/// One tool, every argument of which is required but the [`OPTIONAL`] ones.
 fn tool(name: &'static str, description: &'static str, properties: &Value) -> Tool {
     let required: Vec<&String> = properties
         .as_object()
         .into_iter()
         .flat_map(Map::keys)
+        .filter(|name| !OPTIONAL.contains(&name.as_str()))
         .collect();
     let schema = rmcp::object!({
         "type": "object",
@@ -94,9 +105,14 @@ fn tools() -> Vec<Tool> {
         .map(|each| {
             let (description, properties) = match each {
                 SystemTool::Time => (
-                    "Give the local date, time, weekday and time zone. \
-                     Example: \"quel jour sommes-nous ?\" → {}.",
-                    json!({}),
+                    "Give the date, time and weekday, here or in another city or country. \
+                     Never work out a time difference yourself. \
+                     Example: \"quel jour sommes-nous ?\" → {}; \
+                     \"quelle heure est-il à Tokyo ?\" → {\"timeZone\":\"Asia/Tokyo\"}.",
+                    json!({ "timeZone": {
+                        "type": "string",
+                        "description": "Only for another place: its IANA time zone.",
+                    } }),
                 ),
                 SystemTool::Disks => (
                     "Give each disk's free and total space. \
@@ -157,7 +173,11 @@ fn run(
         ));
     };
     Ok(match tool {
-        SystemTool::Time => parse_json_object::<NoArgs>(arguments).map(|_none| Ok(time()))?,
+        SystemTool::Time => time(
+            parse_json_object::<TimeArgs>(arguments)?
+                .time_zone
+                .as_deref(),
+        ),
         SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| Ok(disks()))?,
         SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| Ok(machine()))?,
         SystemTool::Programs => {
