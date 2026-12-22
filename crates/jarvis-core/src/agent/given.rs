@@ -8,7 +8,11 @@
 //!
 //! The address of a person, in a call to a connection, is not made up either:
 //! the user gave it, or a tool found it (`people.rs`).
+//!
+//! Nor does a call run whose text goes on with the model's own markup
+//! (`markup.rs`).
 
+mod markup;
 mod named;
 mod people;
 
@@ -28,11 +32,15 @@ const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given 
      is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
      with a tool that reads their mails or events.";
 
+/// What the model reads for a call whose text holds its own markup.
+const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your own markup \
+     (a think or tool_call tag). Nothing was done. Call the tool again with the text alone.";
+
 /// The calls of one answer, each with the model's id for it.
 type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
-/// an address made up, as far as `messages` tell.
+/// an address made up, or the model's own markup, as far as `messages` tell.
 pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
     let mut run = Calls::new();
     let mut refused = Vec::new();
@@ -48,12 +56,14 @@ pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatM
     (run, refused)
 }
 
-/// Why `call` may not run, for the model to read, if its address is made up.
+/// Why `call` may not run, for the model to read, if it holds what nobody gave.
 fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<&'static str> {
     if adds_a_made_up_host(call, messages) {
         Some(NOT_GIVEN)
     } else if people::made_up(call, messages) {
         Some(NOBODY_GAVE)
+    } else if markup::leaked(call, messages) {
+        Some(MARKUP_LEAKED)
     } else {
         None
     }
