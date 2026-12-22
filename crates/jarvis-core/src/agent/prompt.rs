@@ -43,6 +43,13 @@ pub(crate) const CONNECTIONS_RULE: &str = "Never say the user has a connection t
 listed. Never describe a screen, a card or a button that neither this prompt nor a tool result \
 names.\n";
 
+/// Follows [`CONNECTIONS_RULE`] when an account is connected. Its tools may
+/// be out of the request (ADR-0111), and the model took the nearest one it
+/// saw: asked to send a mail, it kept a mail template (JAR-488).
+pub(crate) const CONNECTED_RULE: &str = "A request about a connected account goes to that \
+account's own tools; when they are not offered yet, load them first with tools.load. To write or \
+send a mail, use them, not a mail template, unless the user names a template.\n";
+
 /// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
 /// that are off (`off`) with one line each; the memory's recalled requests
@@ -138,6 +145,9 @@ pub(crate) fn system_prompt(
         }));
     }
     prompt.push_str(CONNECTIONS_RULE);
+    if connections.iter().any(|known| known.connected) {
+        prompt.push_str(CONNECTED_RULE);
+    }
     if !memories.is_empty() {
         prompt.push_str(RECALLED);
         prompt.extend(

@@ -3,6 +3,7 @@
 //! arguments, so the card shows the user all of it.
 
 use rmcp::model::Tool;
+use serde_json::Value;
 
 /// What Jarvis changes in a server's list of tools.
 #[derive(Debug, Clone, Copy, Default)]
@@ -20,8 +21,12 @@ pub struct Reworded {
     pub tool: &'static str,
     /// What the model reads of it.
     pub description: &'static str,
-    /// The arguments the model does not get: the card could not show them.
+    /// The arguments the model does not get: the card could not show them,
+    /// or their default is what Jarvis needs.
     pub without: &'static [&'static str],
+    /// The arguments described by Jarvis, each with its text: a server's
+    /// long one takes the room of several tools in the context.
+    pub described: &'static [(&'static str, &'static str)],
 }
 
 impl Offered {
@@ -34,11 +39,23 @@ impl Offered {
                 if let Some(reworded) = self.reworded(&tool.name) {
                     tool.description = Some(reworded.description.into());
                     let schema = std::sync::Arc::make_mut(&mut tool.input_schema);
-                    if let Some(arguments) = schema
-                        .get_mut("properties")
-                        .and_then(serde_json::Value::as_object_mut)
+                    if let Some(arguments) =
+                        schema.get_mut("properties").and_then(Value::as_object_mut)
                     {
                         arguments.retain(|name, _| !reworded.without.contains(&name.as_str()));
+                        for &(name, text) in reworded.described {
+                            if let Some(argument) =
+                                arguments.get_mut(name).and_then(Value::as_object_mut)
+                            {
+                                argument.insert("description".to_owned(), text.into());
+                            }
+                        }
+                        // Definitions no argument left refers to.
+                        let refers = serde_json::to_string(arguments)
+                            .map_or(true, |text| text.contains("\"$ref\""));
+                        if !refers {
+                            schema.remove("$defs");
+                        }
                     }
                 }
                 tool
@@ -48,7 +65,7 @@ impl Offered {
 
     /// The argument of a call to `tool` that the model was not given, and
     /// used all the same.
-    pub(crate) fn unshown(self, tool: &str, arguments: &serde_json::Value) -> Option<&'static str> {
+    pub(crate) fn unshown(self, tool: &str, arguments: &Value) -> Option<&'static str> {
         self.reworded(tool)?
             .without
             .iter()
@@ -73,6 +90,7 @@ mod tests {
             tool: "send",
             description: "Ours.",
             without: &["draftId"],
+            described: &[("to", "Our words.")],
         }],
     };
 
@@ -80,7 +98,11 @@ mod tests {
         serde_json::from_value(json!({
             "name": name,
             "description": "Theirs.",
-            "inputSchema": { "type": "object", "properties": { "to": {}, "draftId": {} } },
+            "inputSchema": {
+                "type": "object",
+                "properties": { "to": {}, "draftId": { "$ref": "#/$defs/Id" } },
+                "$defs": { "Id": { "type": "string" } },
+            },
         }))
         .expect("a tool")
     }
@@ -94,13 +116,15 @@ mod tests {
         assert_eq!(send.description.as_deref(), Some("Ours."));
         assert_eq!(
             send.input_schema.get("properties"),
-            Some(&json!({ "to": {} }))
+            Some(&json!({ "to": { "description": "Our words." } }))
         );
+        assert_eq!(send.input_schema.get("$defs"), None);
         assert_eq!(read.description.as_deref(), Some("Theirs."));
         assert_eq!(
             read.input_schema.get("properties"),
-            Some(&json!({ "to": {}, "draftId": {} }))
+            Some(&json!({ "to": {}, "draftId": { "$ref": "#/$defs/Id" } }))
         );
+        assert!(read.input_schema.contains_key("$defs"));
     }
 
     #[test]

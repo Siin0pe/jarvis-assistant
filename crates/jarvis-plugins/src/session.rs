@@ -218,8 +218,8 @@ impl McpSession for RmcpSession {
         };
         if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
             let reason = format!(
-                "Nothing was done: `{unshown}` is not an argument of this tool here. Write \
-                 everything in the other arguments, so the user reads it before saying yes."
+                "Nothing was done: `{unshown}` is not an argument of this tool here. Call it \
+                 again with its other arguments."
             );
             return convert::error_result(&call.id, reason);
         }

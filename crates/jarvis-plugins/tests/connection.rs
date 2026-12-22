@@ -290,6 +290,7 @@ const OFFERED: Offered = Offered {
         tool: fake::TOOL,
         description: "Today's events",
         without: &["draftId"],
+        described: &[],
     }],
 };
 
