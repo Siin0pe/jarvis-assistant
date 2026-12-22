@@ -15,6 +15,7 @@ mod plugins_card;
 mod ports;
 mod review;
 mod rules;
+mod sending_card;
 mod settings_card;
 mod spoken;
 mod state;

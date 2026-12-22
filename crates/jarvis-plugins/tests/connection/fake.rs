@@ -26,6 +26,16 @@ pub(crate) const CLIENT_SECRET: &str = "secret-9";
 /// Both, as HTTP Basic authentication carries them.
 const CLIENT_BASIC: &str = "Basic Y2xpZW50LTk6c2VjcmV0LTk=";
 
+/// Which of Google's two endpoints the fake is like.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Endpoint {
+    /// It opens with `initialize` and asks nothing.
+    #[default]
+    AsksNothing,
+    /// It speaks 2026-07-28 and asks an approval before every call.
+    AsksApproval,
+}
+
 /// How the fake behaves, and what it saw.
 #[derive(Debug, Default)]
 pub(crate) struct Behaviour {
@@ -38,6 +48,10 @@ pub(crate) struct Behaviour {
     pub(crate) registers_none: bool,
     /// Every tool call fails with this text.
     pub(crate) call_error: Option<&'static str>,
+    /// How it opens, and whether it asks an approval.
+    pub(crate) endpoint: Endpoint,
+    /// The calls that ran.
+    pub(crate) ran: Vec<Value>,
     /// How long a token lasts, an hour when `None`.
     pub(crate) token_lifetime: Option<Duration>,
     /// The `Authorization` headers the MCP endpoint received.
@@ -299,6 +313,38 @@ async fn token(stream: &mut TcpStream, request: &Request, behaviour: &Mutex<Beha
     json(stream, "200 OK", &tokens, &[]).await;
 }
 
+/// Whether the call carries the user's yes, with the state it was asked with.
+fn approved(params: &Value) -> bool {
+    params["requestState"] == "sealed-1"
+        && params["inputResponses"]["approval_choice"]
+            == json!({ "action": "accept", "content": { "approval_choice": "ALLOW_ONCE" } })
+}
+
+/// The approval form of Google's guide.
+fn approval() -> Value {
+    json!({
+        "resultType": "input_required",
+        "requestState": "sealed-1",
+        "inputRequests": { "approval_choice": {
+            "method": "elicitation/create",
+            "params": {
+                "mode": "form",
+                "message": "**Send** this mail?",
+                "requestedSchema": {
+                    "type": "object",
+                    "properties": { "approval_choice": {
+                        "type": "string",
+                        "title": "Allow?",
+                        "enum": ["ALLOW_ONCE", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"],
+                        "enumNames": ["Allow once", "Always allow", "Don't allow"],
+                    } },
+                    "required": ["approval_choice"],
+                },
+            },
+        } },
+    })
+}
+
 async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &Mutex<Behaviour>) {
     let authorization = request.headers.get("authorization").cloned();
     let refused = {
@@ -325,9 +371,30 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
         respond(stream, "202 Accepted", &[], "").await;
         return;
     };
-    let call_error = behaviour.lock().call_error;
+    let (call_error, asks_approval) = {
+        let behaviour = behaviour.lock();
+        (
+            behaviour.call_error,
+            behaviour.endpoint == Endpoint::AsksApproval,
+        )
+    };
     let version = message["params"]["protocolVersion"].as_str();
     let result = match message.get("method").and_then(Value::as_str) {
+        Some("server/discover") if asks_approval => json!({
+            "resultType": "complete",
+            "supportedVersions": ["2025-11-25", "2026-07-28"],
+            "capabilities": { "tools": {} },
+            "cacheScope": "public",
+            "ttlMs": 0,
+        }),
+        // An older server knows no such command.
+        Some("server/discover") => {
+            let error = json!({ "code": -32601, "message": "Method not found" });
+            let answer = json!({ "jsonrpc": "2.0", "id": id, "error": error });
+            json(stream, "200 OK", &answer, &[]).await;
+            return;
+        }
+        Some("tools/call") if asks_approval && !approved(&message["params"]) => approval(),
         // As Google's servers do: this version has no `initialize`.
         Some("initialize") if version >= Some("2026-07-28") => {
             let error = json!({ "code": -32601, "message": "Method not supported" });
@@ -341,16 +408,24 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             "serverInfo": { "name": "fake-agenda", "version": "1.0.0" },
         }),
         Some("tools/list") => json!({
+            "resultType": "complete",
             "tools": [{
                 "name": TOOL,
                 "description": "Today's events",
                 "inputSchema": { "type": "object", "properties": {} },
             }],
         }),
-        Some("tools/call") => json!({
-            "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
-            "isError": call_error.is_some(),
-        }),
+        Some("tools/call") => {
+            behaviour
+                .lock()
+                .ran
+                .push(message["params"]["arguments"].clone());
+            json!({
+                "resultType": "complete",
+                "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
+                "isError": call_error.is_some(),
+            })
+        }
         _ => json!({}),
     };
     let answer = json!({ "jsonrpc": "2.0", "id": id, "result": result });

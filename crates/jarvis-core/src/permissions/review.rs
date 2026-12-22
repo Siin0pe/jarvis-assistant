@@ -13,7 +13,9 @@ use uuid::Uuid;
 
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
-use super::{PermissionGate, connections_card, plugins_card, settings_card, untrusted};
+use super::{
+    PermissionGate, connections_card, plugins_card, sending_card, settings_card, untrusted,
+};
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
 
 #[async_trait]
@@ -49,6 +51,8 @@ impl PlanGate for PermissionGate {
         // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.lang);
         settings_card::word(&mut planned, facts);
+        // What a connection sends or deletes is shown whole (ADR-0122).
+        sending_card::word(&mut planned, &mut said, facts.lang);
         let announced = planned
             .iter()
             .any(|call| !call.read_only || call.needs_validation);

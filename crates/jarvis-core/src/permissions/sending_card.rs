@@ -1,0 +1,185 @@
+//! A call of a connection that sends or deletes (ADR-0122), as its card and
+//! Jarvis's sentence say it: who gets it on one line, then everything the
+//! call holds, taken from its arguments and never from what the model said
+//! of them. The user reads a mail whole before it leaves.
+
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
+use serde_json::{Map, Value};
+
+/// The arguments shown first: the recipients, then the subject.
+const FIRST: [&str; 4] = ["to", "cc", "bcc", "subject"];
+
+/// The arguments shown last: the text of a mail.
+const TEXTS: [&str; 2] = ["body", "forwardText"];
+
+/// Rewrites each such call of `calls`, and what Jarvis says of it in `said`
+/// (one sentence per call, in the same order).
+pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
+    for (planned, said) in calls.iter_mut().zip(said) {
+        if planned.reason != Some(PermissionReason::OnlineIrreversible)
+            || !planned
+                .call
+                .plugin_id
+                .as_str()
+                .starts_with(CONNECTION_OWNER_PREFIX)
+        {
+            continue;
+        }
+        let nothing = Map::new();
+        let arguments = planned.call.arguments.as_object().unwrap_or(&nothing);
+        let title = title(&planned.call.tool, arguments, lang);
+        planned.value = Some(whole(arguments, lang));
+        planned.call.summary = Some(title.clone());
+        said.clone_from(&title);
+        planned.summary = title;
+    }
+}
+
+/// What the call does, on one line.
+fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
+    let to = ["to", "cc", "bcc"]
+        .iter()
+        .filter_map(|&name| arguments.get(name))
+        .map(shown)
+        .filter(|people| !people.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let forwards = tool.to_lowercase().contains("forward");
+    match (to.is_empty(), forwards, lang) {
+        (false, false, Lang::Fr) => format!("Envoyer un mail à {to}"),
+        (false, false, Lang::En) => format!("Send an email to {to}"),
+        (false, true, Lang::Fr) => format!("Transférer un mail à {to}"),
+        (false, true, Lang::En) => format!("Forward an email to {to}"),
+        // Another service's tool, whose recipient has another name.
+        (true, _, Lang::Fr) => format!("Utiliser « {tool} » en ligne"),
+        (true, _, Lang::En) => format!("Use “{tool}” online"),
+    }
+}
+
+/// Every argument, each on its line; the text of a mail last, after an
+/// empty line, as a mail reads.
+fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
+    let mut lines: Vec<String> = Vec::with_capacity(arguments.len() + 2);
+    let rest = arguments
+        .keys()
+        .map(String::as_str)
+        .filter(|name| !FIRST.contains(name) && !TEXTS.contains(name));
+    for name in FIRST.into_iter().chain(rest) {
+        if let Some(value) = arguments.get(name) {
+            lines.push(format!("{} : {}", label(name, lang), shown(value)));
+        }
+    }
+    for text in TEXTS.iter().filter_map(|&name| arguments.get(name)) {
+        lines.push(String::new());
+        lines.push(shown(text));
+    }
+    lines.join("\n")
+}
+
+/// The name of an argument as the user reads it; a service's own otherwise.
+fn label(name: &str, lang: Lang) -> &str {
+    match (name, lang) {
+        ("to", Lang::Fr) => "À",
+        ("to", Lang::En) => "To",
+        ("cc", Lang::Fr) => "Copie",
+        ("cc", Lang::En) => "Cc",
+        ("bcc", Lang::Fr) => "Copie cachée",
+        ("bcc", Lang::En) => "Bcc",
+        ("subject", Lang::Fr) => "Objet",
+        ("subject", Lang::En) => "Subject",
+        _ => name,
+    }
+}
+
+/// A value without its JSON quotes; the items of a list after one another.
+fn shown(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items.iter().map(shown).collect::<Vec<_>>().join(", "),
+        other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCall, ToolCallId};
+    use serde_json::json;
+
+    use super::*;
+
+    fn worded(tool: &str, reason: PermissionReason, arguments: Value) -> (PlannedCall, String) {
+        let mut calls = [PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}mail-1")),
+                tool: tool.to_owned(),
+                arguments,
+                decision: Some(Decision::Ask),
+                summary: None,
+                label: None,
+            },
+            summary: tool.to_owned(),
+            read_only: false,
+            reason: Some(reason),
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+        }];
+        let mut said = ["Utiliser un outil".to_owned()];
+        word(&mut calls, &mut said, Lang::Fr);
+        let ([call], [said]) = (calls, said);
+        (call, said)
+    }
+
+    #[test]
+    fn a_mail_is_shown_whole_with_its_hidden_recipients() {
+        let (call, said) = worded(
+            "send_message",
+            PermissionReason::OnlineIrreversible,
+            json!({
+                "body": "Bonjour Paul,\nje serai là.",
+                "bcc": ["cache@example.com"],
+                "subject": "Réunion",
+                "to": ["paul@example.com"],
+                "replyToMessageId": "m1",
+            }),
+        );
+        assert_eq!(
+            said,
+            "Envoyer un mail à paul@example.com, cache@example.com"
+        );
+        assert_eq!(call.summary, said);
+        assert_eq!(
+            call.value.as_deref(),
+            Some(
+                "À : paul@example.com\nCopie cachée : cache@example.com\nObjet : Réunion\n\
+                 replyToMessageId : m1\n\nBonjour Paul,\nje serai là."
+            )
+        );
+    }
+
+    #[test]
+    fn another_services_tool_shows_every_argument_it_has() {
+        let (call, said) = worded(
+            "send_chat",
+            PermissionReason::OnlineIrreversible,
+            json!({ "channel": "général", "text": "Salut", "urgent": true }),
+        );
+        assert_eq!(said, "Utiliser « send_chat » en ligne");
+        assert_eq!(
+            call.value.as_deref(),
+            Some("channel : général\ntext : Salut\nurgent : true")
+        );
+    }
+
+    #[test]
+    fn a_tool_that_can_be_taken_back_keeps_its_words() {
+        let (call, said) = worded(
+            "create_draft",
+            PermissionReason::OnlineService,
+            json!({ "to": ["paul@example.com"] }),
+        );
+        assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
+    }
+}

@@ -4,13 +4,15 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId};
-use rmcp::service::{RoleClient, RunningService};
+use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
+use rmcp::service::{RoleClient, RunningService, ServiceError};
 use rmcp::{ClientHandler, Peer};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::known_failure::{KnownFailure, explained};
-use crate::{convert, describe};
+use crate::offered::Offered;
+use crate::{approval, convert, describe};
 
 /// How long a plugin has to exit on its own once its connection closed,
 /// before it is killed: the MCP specification asks a client to close the
@@ -26,6 +28,8 @@ pub(crate) struct RmcpSession {
     tools: Vec<ToolSpec>,
     /// The errors of this server Jarvis can explain.
     known_failures: &'static [KnownFailure],
+    /// The arguments the model was not given.
+    offered: Offered,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -64,6 +68,7 @@ impl RmcpSession {
             server,
             tools,
             known_failures: &[],
+            offered: Offered::default(),
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -75,6 +80,51 @@ impl RmcpSession {
     pub(crate) fn with_known_failures(mut self, known: &'static [KnownFailure]) -> Self {
         self.known_failures = known;
         self
+    }
+
+    /// Refuses a call that uses an argument `offered` keeps from the model.
+    pub(crate) fn with_offered(mut self, offered: Offered) -> Self {
+        self.offered = offered;
+        self
+    }
+
+    /// Runs `call`; when the server first asks an approval, answers it with
+    /// the user's « oui » on Jarvis's card and runs it again, once.
+    async fn run_call(
+        &self,
+        call: &ToolCall,
+        mut params: CallToolRequestParams,
+    ) -> Result<CallToolResult, CallFailure> {
+        let asked = match self.peer.call_tool_once(params.clone()).await? {
+            CallToolResponse::Complete(result) => return Ok(result),
+            CallToolResponse::InputRequired(asked) => asked,
+            _ => return Err(ServiceError::UnexpectedResponse.into()),
+        };
+        let Some(answers) = approval::answers(call, &asked) else {
+            return Err(CallFailure::NotConfirmed);
+        };
+        params.input_responses = Some(answers);
+        params.request_state = asked.request_state;
+        match self.peer.call_tool_once(params).await? {
+            CallToolResponse::Complete(result) => Ok(result),
+            // It asks again: something changed since the user's « oui ».
+            CallToolResponse::InputRequired(_) => Err(CallFailure::NotConfirmed),
+            _ => Err(ServiceError::UnexpectedResponse.into()),
+        }
+    }
+}
+
+/// Why a call gave no result.
+enum CallFailure {
+    /// The server wants an approval the user did not give.
+    NotConfirmed,
+    /// The request failed.
+    Service(ServiceError),
+}
+
+impl From<ServiceError> for CallFailure {
+    fn from(err: ServiceError) -> Self {
+        Self::Service(err)
     }
 }
 
@@ -166,12 +216,23 @@ impl McpSession for RmcpSession {
             Ok(params) => params,
             Err(reason) => return convert::error_result(&call.id, reason),
         };
+        if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
+            let reason = format!(
+                "Nothing was done: `{unshown}` is not an argument of this tool here. Write \
+                 everything in the other arguments, so the user reads it before saying yes."
+            );
+            return convert::error_result(&call.id, reason);
+        }
         let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),
-            result = self.peer.call_tool(params) => match result {
+            result = self.run_call(call, params) => match result {
                 Ok(result) => convert::tool_result(&call.id, result),
-                Err(err) => {
+                Err(CallFailure::NotConfirmed) => {
+                    tracing::warn!(plugin_id = %self.plugin_id, tool = %call.tool, "the server wants an approval the user did not give");
+                    convert::error_result(&call.id, approval::NOT_CONFIRMED)
+                }
+                Err(CallFailure::Service(err)) => {
                     // The log names the failure; the model, which reads the
                     // plugin's output anyway, gets its words.
                     let failure = describe::request(&err);

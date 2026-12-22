@@ -7,6 +7,7 @@ use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;
 
 use crate::known_failure::KnownFailure;
+use crate::offered::Offered;
 
 /// An OAuth client registered by hand with an authorization server.
 #[derive(Clone, PartialEq, Eq)]
@@ -38,6 +39,8 @@ pub struct RegisteredServer {
     pub parameters: Vec<(&'static str, &'static str)>,
     /// The errors of its tools whose own words mislead.
     pub known_failures: &'static [KnownFailure],
+    /// The tools the model gets.
+    pub offered: Offered,
 }
 
 impl RegisteredServer {
@@ -69,6 +72,7 @@ mod tests {
             scopes: vec!["mail.read".to_owned()],
             parameters: vec![("access_type", "offline")],
             known_failures: &[],
+            offered: Offered::default(),
         }
     }
 

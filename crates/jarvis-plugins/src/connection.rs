@@ -17,8 +17,11 @@ use jarvis_protocol::{
     ConnectionMetadata, ConnectionUrl, ConnectionVault, Lang, McpConnector, McpSession,
 };
 use reqwest::Client;
-use rmcp::ServiceExt;
-use rmcp::model::{ClientConfig, ProtocolVersion};
+use rmcp::model::{
+    ClientCapabilities, ClientConfig, ElicitationCapability, FormElicitationCapability,
+    ProtocolVersion,
+};
+use rmcp::service::{ClientLifecycleMode, serve_client_with_lifecycle_and_ct};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::auth::{
     AuthClient, AuthorizationManager, AuthorizationRequest, AuthorizationSession, OAuthClientConfig,
@@ -27,6 +30,7 @@ use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig
 use tokio_util::sync::CancellationToken;
 
 use crate::convert;
+use crate::offered::Offered;
 use crate::session::RmcpSession;
 
 mod browser;
@@ -152,6 +156,28 @@ fn client_info() -> ClientConfig {
     ClientConfig::default().with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
 }
 
+/// What Jarvis says of itself to a server registered by hand: also that it
+/// answers an approval form ([`crate::approval`]). A server Jarvis does not
+/// know is never told so, and can ask nothing.
+fn client_info_with_approval() -> ClientConfig {
+    let mut capabilities = ClientCapabilities::default();
+    capabilities.elicitation =
+        Some(ElicitationCapability::new().with_form(FormElicitationCapability::default()));
+    let mut info = client_info();
+    info.capabilities = capabilities;
+    info
+}
+
+/// How the session of a server registered by hand opens: approvals exist
+/// from 2026-07-28 on, which opens with `server/discover`. A server that
+/// does not know it opens as before.
+fn newest_first() -> ClientLifecycleMode {
+    ClientLifecycleMode::Auto {
+        preferred_versions: vec![ProtocolVersion::V_2026_07_28],
+        legacy_version: Some(ProtocolVersion::LATEST_WITH_INITIALIZE),
+    }
+}
+
 #[async_trait]
 impl McpConnector for HttpConnector {
     fn can_sign_in(&self, url: &ConnectionUrl) -> bool {
@@ -233,16 +259,27 @@ impl McpConnector for HttpConnector {
         let stop = CancellationToken::new();
         // A child token: rmcp cancels its own when the connection ends, and
         // `stop` must tell only a stop Jarvis asked for.
-        let service = client_info()
-            .serve_with_ct(transport, stop.child_token())
-            .await
-            .map_err(|err| failure::initialization(&err))?;
+        let registered = self.registered(&connection.url);
+        let (info, lifecycle) = if registered.is_some() {
+            (client_info_with_approval(), newest_first())
+        } else {
+            (client_info(), ClientLifecycleMode::Initialize)
+        };
+        let service =
+            serve_client_with_lifecycle_and_ct(info, transport, lifecycle, stop.child_token())
+                .await
+                .map_err(|err| failure::initialization(&err))?;
         let tools = service
             .peer()
             .list_all_tools()
             .await
             .map_err(|err| failure::request(&err))?;
-        let tools = tools.into_iter().map(convert::tool_spec).collect();
+        let offered = registered.map_or_else(Offered::default, |server| server.offered);
+        let tools = offered
+            .apply(tools)
+            .into_iter()
+            .map(convert::tool_spec)
+            .collect();
         tracing::info!(connection_id = %connection.id, "MCP server online connected");
         let session = RmcpSession::run(
             connection.id.owner(),
@@ -252,10 +289,10 @@ impl McpConnector for HttpConnector {
             service,
             stop,
         );
-        let known = self
-            .registered(&connection.url)
-            .map_or(&[][..], |server| server.known_failures);
-        Ok(Box::new(session.with_known_failures(known)))
+        let known = registered.map_or(&[][..], |server| server.known_failures);
+        Ok(Box::new(
+            session.with_known_failures(known).with_offered(offered),
+        ))
     }
 
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {
