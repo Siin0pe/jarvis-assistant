@@ -124,7 +124,7 @@ const GMAIL: CatalogueEntry = {
   id: "gmail",
   name: "Gmail",
   publisher: "Google",
-  url: "https://gmailmcp.googleapis.com/mcp/v1self",
+  url: "https://gmailmcp.googleapis.com/mcp/v1",
   reads: ["mail"],
   changes: ["write_drafts"],
   signIn: "client_of_jarvis",
@@ -154,7 +154,7 @@ describe("connections in « Fonctions »", () => {
     await settle();
     const dialog = find<HTMLDialogElement>(root, "dialog");
     expect(dialog.textContent).toContain("Lit : tes mails.");
-    expect(dialog.textContent).toContain("écrire un brouillon, sans l'envoyer");
+    expect(dialog.textContent).toContain("écrire un brouillon");
 
     find<HTMLButtonElement>(dialog, 'button[aria-label="Lier Gmail"]').click();
     await settle();

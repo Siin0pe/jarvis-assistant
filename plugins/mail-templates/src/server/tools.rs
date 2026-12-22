@@ -28,7 +28,7 @@ pub(crate) fn list() -> Vec<Tool> {
         Tool::new(
             TemplatesTool::Add.name(),
             format!(
-                "Keep a mail template the user dictates: a name, a subject and a text, with the fields to fill written in braces, for example « Bonjour {{prénom}} ». A field's name holds {FIELD_MAX_CHARS} characters at most."
+                "Only when the user asks to keep a template for later, never to write or send a mail: that is the send tool of their mail connection. Keep a mail template the user dictates: a name, a subject and a text, with the fields to fill written in braces, for example « Bonjour {{prénom}} ». A field's name holds {FIELD_MAX_CHARS} characters at most."
             ),
             rmcp::object!({
                 "type": "object",

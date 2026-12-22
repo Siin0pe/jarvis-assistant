@@ -1,14 +1,13 @@
 //! The catalogue (ADR-0104): the MCP servers online Jarvis knows, offered
 //! in this order: Google Agenda, then Gmail.
 //!
-//! Each address is the publisher's endpoint for a client without MCP form
-//! elicitation (Google's `/mcp/v1self`): Jarvis answers no elicitation, and
-//! that endpoint leaves out the tools that ask for one on every call (a
-//! mail sent, an event deleted). What an entry reads and changes is the
-//! tools that endpoint lists, as its publisher documents them.
+//! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
+//! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
+//! recorded with the older address, which cannot send, moves to it
+//! ([`moved`]). What an entry reads and changes is the tools the model gets.
 
 use jarvis_protocol::{
-    CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
+    CatalogueEntry, CatalogueId, CatalogueSignIn, Connection, ConnectionChange, ConnectionReading,
     ConnectionText, ConnectionUrl,
 };
 
@@ -18,6 +17,8 @@ struct Known {
     name: &'static str,
     publisher: &'static str,
     url: &'static str,
+    /// Its address before (ADR-0104), which a recorded connection may have.
+    before: &'static str,
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
@@ -32,7 +33,8 @@ const KNOWN: [Known; 2] = [
         id: CatalogueId::GoogleCalendar,
         name: "Google Agenda",
         publisher: "Google",
-        url: "https://calendarmcp.googleapis.com/mcp/v1self",
+        url: "https://calendarmcp.googleapis.com/mcp/v1",
+        before: "https://calendarmcp.googleapis.com/mcp/v1self",
         reads: &[
             ConnectionReading::Events,
             ConnectionReading::Calendars,
@@ -47,12 +49,14 @@ const KNOWN: [Known; 2] = [
     },
     // The same page: get_message, get_thread, search_threads, get_draft,
     // list_drafts, list_labels, list_filters; create_draft, update_draft,
+    // send_message, forward,
     // the label tools, create_filter, the spam tools, the trash tools.
     Known {
         id: CatalogueId::Gmail,
         name: "Gmail",
         publisher: "Google",
-        url: "https://gmailmcp.googleapis.com/mcp/v1self",
+        url: "https://gmailmcp.googleapis.com/mcp/v1",
+        before: "https://gmailmcp.googleapis.com/mcp/v1self",
         reads: &[
             ConnectionReading::Mail,
             ConnectionReading::Drafts,
@@ -61,6 +65,7 @@ const KNOWN: [Known; 2] = [
         ],
         changes: &[
             ConnectionChange::WriteDrafts,
+            ConnectionChange::SendMail,
             ConnectionChange::LabelMail,
             ConnectionChange::CreateFilters,
             ConnectionChange::MarkSpam,
@@ -73,6 +78,19 @@ const KNOWN: [Known; 2] = [
 /// The catalogue, in the order it is offered (`connection.catalogue`).
 pub(crate) fn entries() -> Vec<CatalogueEntry> {
     KNOWN.iter().filter_map(entry).collect()
+}
+
+/// `connection` at its server's address of today: the account, its id and
+/// its sign-in stay the same.
+pub(super) fn moved(mut connection: Connection) -> Connection {
+    let now = KNOWN
+        .iter()
+        .find(|known| known.before == connection.url.as_str())
+        .and_then(entry);
+    if let Some(now) = now {
+        connection.url = now.url;
+    }
+    connection
 }
 
 /// `known` as the protocol carries it; `None`, logged, for a name or an
@@ -105,6 +123,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_recorded_connection_moves_to_the_address_that_sends() {
+        let at = |url: &str| Connection {
+            id: jarvis_protocol::ConnectionId::new("mail-1"),
+            name: ConnectionText::new("Gmail").expect("a name"),
+            url: ConnectionUrl::parse(url).expect("an address"),
+            publisher: None,
+        };
+        let now = at("https://gmailmcp.googleapis.com/mcp/v1");
+        assert_eq!(moved(at("https://gmailmcp.googleapis.com/mcp/v1self")), now);
+        assert_eq!(moved(now.clone()), now);
+        let other = at("https://mcp.example.com/mcp/v1self");
+        assert_eq!(moved(other.clone()), other);
+    }
+
+    #[test]
     fn every_known_server_is_offered_agenda_first() {
         let ids: Vec<CatalogueId> = entries().iter().map(|entry| entry.id).collect();
         assert_eq!(ids, [CatalogueId::GoogleCalendar, CatalogueId::Gmail]);
@@ -114,7 +147,7 @@ mod tests {
     fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in entries() {
             assert_eq!(entry.publisher.as_str(), "Google");
-            assert!(entry.url.as_str().ends_with("/mcp/v1self"), "{}", entry.url);
+            assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
             assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
         }
     }

@@ -214,6 +214,10 @@
     padding: var(--space-10) var(--space-12);
     background: var(--color-accent-fill);
     color: var(--color-text);
+    /* A mail keeps its lines, and a long one scrolls inside the card. */
+    white-space: pre-wrap;
+    max-height: 40vh;
+    overflow-y: auto;
   }
 
   .folder,

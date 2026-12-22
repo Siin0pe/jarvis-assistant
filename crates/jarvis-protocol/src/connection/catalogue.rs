@@ -50,8 +50,10 @@ pub enum ConnectionChange {
     UpdateEvents,
     /// Answer an invitation.
     AnswerInvitations,
-    /// Write and change drafts, never send them.
+    /// Write and change drafts.
     WriteDrafts,
+    /// Send a mail, or forward one: asked each time (ADR-0122).
+    SendMail,
     /// Create labels and put them on mails or take them off.
     LabelMail,
     /// Create mail filters.

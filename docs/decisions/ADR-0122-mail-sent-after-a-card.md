@@ -1,0 +1,32 @@
+# ADR-0122: Jarvis sends a mail after one card that shows all of it, and answers Google's approval with that « oui »
+
+- Status: Proposed
+- Date: 2026-12-22
+- Ticket: JAR-488
+- Replaces, in [ADR-0104](ADR-0104-connection-catalogue.md): « A Google entry uses `/mcp/v1self` »
+
+## Context
+
+With `/mcp/v1self`, Jarvis writes drafts and never sends one: « envoie-le » fails. Google's whole endpoint, `/mcp/v1`, sends, but asks the client an approval before a mail leaves ([guide](https://developers.google.com/workspace/guides/mcp-elicitation)). The exchange belongs to protocol 2026-07-28: the server answers a call with `input_required`, a form and a sealed state; the client calls again with the same arguments, the user's choice and that state. Without the declared capability, the call is refused.
+
+A mail sent cannot be taken back, and a mail read may hold a text that pushes the model to write to someone (ADR-0030).
+
+## Decision
+
+- **One confirmation, Jarvis's card.** The gate asks before the call, and the « oui » answers Google's form with `ALLOW_ONCE`, for this call only (`jarvis-plugins`' `approval`). Google's lasting choices are never taken. When no card asked the call, or the form asks anything else, Jarvis answers nothing, nothing runs, and the model is told why.
+- **A connection's tool that sends or deletes is asked each time** (`PermissionReason::OnlineIrreversible`): « Toujours » and the rules do not cover it. It is known by its name (`send`, `reply`, `forward`, `delete`). A name can only make a tool asked more.
+- **The card shows everything the call holds**, from its arguments (`permissions::sending_card`): every recipient, hidden copies included, the subject, the whole text. After a text from outside, « oui » is a click and not a word, as for any step that leaves the computer (ADR-0106).
+- **A tool whose arguments do not say what it does is not offered** (`Offered`). Gmail's `reply` names no recipient, and Agenda's `delete_event` names an event by its id. `send_message` answers a mail too, its recipient written. `send_message` and `forward` lose `draftId`, `htmlBody` and `attachments`, which the card cannot show; a call that uses one all the same runs nothing.
+- **Only a server registered by hand opens with 2026-07-28 and is told Jarvis answers forms.** Any other server opens as before and can ask nothing.
+- **A recorded connection moves to the new address** when Jarvis starts, its sign-in kept: the rights asked are the same.
+
+## Consequences
+
+- `PROTOCOL_VERSION` is 52: `PermissionReason` has `online_irreversible`, `ConnectionChange` has `send_mail`.
+- A draft sent by voice is sent as a new mail with the same recipients, subject and text; the draft stays in the drafts.
+- A tool set to « Toujours » that Google wants approved (an event with guests) does nothing until it is set back to « Demander »; the model says so.
+
+## Not decided here
+
+- Deleting an event: the card must first name the event.
+- Attachments.

@@ -58,6 +58,10 @@ pub enum PermissionReason {
     /// A tool of a connection (ADR-0102): it acts on an account online, and
     /// what its server says it does is not trusted.
     OnlineService,
+    /// A tool of a connection that sends or deletes (ADR-0122): it cannot be
+    /// taken back, and a text read online may have asked for it, so it is
+    /// asked each time, whatever the tool's permission.
+    OnlineIrreversible,
 }
 
 impl PermissionReason {
@@ -66,7 +70,10 @@ impl PermissionReason {
     /// allow, the card offers no « always » and the gate adds no rule.
     #[must_use]
     pub const fn this_time_only(self) -> bool {
-        matches!(self, Self::ProtectedFolder | Self::SensitiveSetting)
+        matches!(
+            self,
+            Self::ProtectedFolder | Self::SensitiveSetting | Self::OnlineIrreversible
+        )
     }
 
     /// Whether the step stays on the computer: it sends nothing to a person
@@ -83,7 +90,8 @@ impl PermissionReason {
             | Self::SendMail
             | Self::Invite
             | Self::SensitiveSetting
-            | Self::OnlineService => false,
+            | Self::OnlineService
+            | Self::OnlineIrreversible => false,
         }
     }
 }
@@ -93,7 +101,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_protected_folder_or_a_sensitive_setting_counts_once() {
+    fn only_a_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {
+        assert!(PermissionReason::OnlineIrreversible.this_time_only());
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
         for reason in [

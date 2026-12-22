@@ -3,19 +3,31 @@
 //! from a server Jarvis does not control, so none is trusted: every tool
 //! is a change that acts on an account online, asked by default
 //! (« Demander ») until the user sets it otherwise in « Fonctions » or the
-//! rules, and its result is text from outside (ADR-0030).
+//! rules, and its result is text from outside (ADR-0030). One whose name
+//! says it sends or deletes is asked each time (ADR-0122): a name can only
+//! make a tool asked more, never less.
 
 use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
-/// Why a connection's tool asks: the default permission of each of them.
-pub(super) const REASON: PermissionReason = PermissionReason::OnlineService;
+/// The words of a tool that cannot be taken back.
+const IRREVERSIBLE: [&str; 4] = ["send", "reply", "forward", "delete"];
+
+/// Why `tool`, a connection's, asks.
+pub(super) fn reason(tool: &str) -> PermissionReason {
+    let name = tool.to_lowercase();
+    if IRREVERSIBLE.iter().any(|word| name.contains(word)) {
+        PermissionReason::OnlineIrreversible
+    } else {
+        PermissionReason::OnlineService
+    }
+}
 
 /// The gate's metadata for `spec`, a tool of a connection's server.
 pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: spec.name.clone(),
-        confirm: Some(REASON),
+        confirm: Some(reason(&spec.name)),
         confirm_when: None,
         access: ToolAccess::Changes,
         summary: None,
@@ -42,5 +54,21 @@ mod tests {
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
+    }
+
+    #[test]
+    fn a_tool_that_sends_or_deletes_is_asked_each_time() {
+        for tool in [
+            "send_message",
+            "sendMail",
+            "reply",
+            "forward",
+            "delete_event",
+        ] {
+            assert!(reason(tool).this_time_only(), "{tool}");
+        }
+        for tool in ["create_draft", "get_message", "label_thread"] {
+            assert!(!reason(tool).this_time_only(), "{tool}");
+        }
     }
 }

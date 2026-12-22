@@ -62,6 +62,7 @@ impl ConnectionHost {
     ) -> Self {
         let entries = recorded
             .into_iter()
+            .map(catalogue::moved)
             .map(|connection| {
                 let entry = Entry {
                     connection,

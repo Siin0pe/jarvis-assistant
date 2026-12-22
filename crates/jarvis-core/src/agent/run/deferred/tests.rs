@@ -146,11 +146,34 @@ fn a_loaded_tool_joins_the_request_once() {
     assert!(!deferred.add_asked(&mut kept));
 }
 
+/// The plugins' tools took the whole share, and no mail could be read
+/// (JAR-488).
+#[test]
+fn a_tool_loads_when_the_other_tools_fill_their_share() {
+    let (mut owners, specs) = offered(81, 500);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let full: usize = kept.iter().map(tool_tokens).sum();
+    deferred.set_room(full, &kept);
+    assert_eq!(
+        text(&deferred.load(&load_call(&["linear_3"]))),
+        "Loaded: linear_3. Call them now."
+    );
+    assert!(deferred.add_asked(&mut kept));
+}
+
 #[test]
 fn a_load_past_the_room_left_says_so_and_adds_nothing() {
     let (mut owners, specs) = offered(81, 500);
-    let (kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
-    deferred.set_room(0, &kept);
+    let (mut kept, deferred) = Deferred::split(&mut owners, specs, 32_768);
+    let full: usize = kept.iter().map(tool_tokens).sum();
+    // The reserve, a tenth of the context, holds 6 tools of about 500.
+    deferred.set_room(full, &kept);
+    let many: Vec<String> = (10..20).map(|n| format!("linear_{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let partly = text(&deferred.load(&load_call(&many)));
+    assert!(partly.contains("No room left for: "), "{partly}");
+    deferred.add_asked(&mut kept);
+    deferred.set_room(full, &kept);
     let result = deferred.load(&load_call(&["linear_3"]));
     assert_eq!(result.outcome, jarvis_protocol::ToolOutcome::Failed);
     assert!(text(&result).contains("no room left"), "{}", text(&result));

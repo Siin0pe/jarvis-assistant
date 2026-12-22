@@ -34,6 +34,9 @@ const INDEX_LINE: usize = 80;
 pub(super) struct Deferred {
     /// In the order the index lists them.
     specs: Vec<ToolSpec>,
+    /// The estimated tokens kept for loaded tools past the tools' share:
+    /// the plugins' tools fill that share alone, and nothing would load.
+    reserve: usize,
     /// What the model asked and the room it takes, kept from one step's
     /// `tools.load` to the loop adding them; never held across a wait.
     loads: Mutex<Loads>,
@@ -81,16 +84,17 @@ impl Deferred {
         owners.insert(TOOLS_LOAD.to_owned(), PluginId::new(CORE_PLUGIN));
         let deferred = Self {
             specs: deferred,
+            reserve: share,
             ..Self::default()
         };
         (kept, deferred)
     }
 
-    /// Sets the room the tools' definitions may still take: `share` less the
-    /// tools of the request.
+    /// Sets the room the tools' definitions may still take: `share` and the
+    /// reserve, less the tools of the request.
     pub(super) fn set_room(&self, share: usize, tools: &[ToolSpec]) {
         let taken: usize = tools.iter().map(tool_tokens).sum();
-        self.loads.lock().room = share.saturating_sub(taken);
+        self.loads.lock().room = (share + self.reserve).saturating_sub(taken);
     }
 
     /// Runs `tools.load`: asks the deferred tools the call names that fit

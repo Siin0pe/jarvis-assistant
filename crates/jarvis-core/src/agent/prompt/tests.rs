@@ -448,8 +448,10 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     .unwrap();
     assert!(
         prompt.contains(&format!(
-            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}"
+            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
         )),
         "{prompt}"
     );
+    let none = system_prompt(&context(), &[], &[], &[], &[known("Gmail", false)]).unwrap();
+    assert!(!none.contains(CONNECTED_RULE), "{none}");
 }

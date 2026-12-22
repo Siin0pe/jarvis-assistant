@@ -7,7 +7,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_plugins::{Browser, HttpConnector, KnownFailure, RegisteredClient, RegisteredServer};
+use jarvis_plugins::{
+    Browser, HttpConnector, KnownFailure, Offered, RegisteredClient, RegisteredServer, Reworded,
+};
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
     ConnectionUrl, ConnectionVault, Lang, McpConnector, StoreError, ToolCall, ToolCallId,
@@ -16,6 +18,8 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
+#[path = "connection/approval.rs"]
+mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
 
@@ -279,6 +283,17 @@ async fn an_address_nobody_answers_is_unreachable() {
 
 /// How the server at `origin` is signed in to with a client registered by hand; `client` is
 /// what the build has.
+/// The fake's tool, one argument kept from the model.
+const OFFERED: Offered = Offered {
+    left_out: &[],
+    reworded: &[Reworded {
+        tool: fake::TOOL,
+        description: "Today's events",
+        without: &["draftId"],
+        described: &[],
+    }],
+};
+
 fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<RegisteredServer> {
     vec![RegisteredServer {
         origin,
@@ -289,6 +304,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
             says: "no mailbox here",
             means: "Link another account.",
         }],
+        offered: OFFERED,
     }]
 }
 
