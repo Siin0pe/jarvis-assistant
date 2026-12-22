@@ -52,6 +52,8 @@ pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
     pub(super) quiet: Option<Quiet>,
     pub(super) plugins_enabled: bool,
+    /// Whether a call that may change something ran.
+    pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
 }
@@ -110,6 +112,7 @@ pub(super) async fn run_plan(
             end: PlanEnd::Empty,
             quiet: None,
             plugins_enabled: false,
+            changed: false,
             mail: MailWork::Nothing,
         });
     }
@@ -117,6 +120,7 @@ pub(super) async fn run_plan(
     let mut end = PlanEnd::Refused;
     let mut quiet = None;
     let mut plugins_enabled = false;
+    let mut changed = false;
     let mut mail = MailWork::default();
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
@@ -139,6 +143,7 @@ pub(super) async fn run_plan(
                 verdict: Verdict::Allow,
             }) => {
                 end = PlanEnd::Ran;
+                changed |= !parts.gate.changes_nothing(allowed);
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
                 if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
                     emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
@@ -204,6 +209,7 @@ pub(super) async fn run_plan(
         end,
         quiet,
         plugins_enabled,
+        changed,
         mail,
     })
 }

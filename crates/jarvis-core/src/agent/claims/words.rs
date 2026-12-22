@@ -1,7 +1,7 @@
 //! How the claim rules read an answer's words: a leaf both `claims.rs` and
 //! `mail.rs` import.
 
-use super::phrases::AUXILIARY_ADVERBS;
+use super::phrases::{AUXILIARY_ADVERBS, SUBORDINATORS};
 
 /// `text` lowercase, with straight apostrophes and no optional adverb.
 pub(super) fn normalize(text: &str) -> String {
@@ -22,4 +22,14 @@ pub(super) fn starts_a_word(sentence: &str, at: usize) -> bool {
         .chars()
         .next_back()
         .is_some_and(char::is_alphanumeric)
+}
+
+/// Whether `before`, the words before a claim, end with a subordinator.
+pub(super) fn subordinate(before: &str) -> bool {
+    let before = before.trim_end();
+    SUBORDINATORS.iter().any(|word| {
+        before
+            .strip_suffix(word)
+            .is_some_and(|rest| !rest.chars().next_back().is_some_and(char::is_alphanumeric))
+    })
 }

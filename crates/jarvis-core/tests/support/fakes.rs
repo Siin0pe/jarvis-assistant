@@ -217,6 +217,8 @@ pub(crate) struct FakeGate {
     pub(crate) slow: Vec<String>,
     /// The tools whose `/id` must come from a tool result (ADR-0112).
     pub(crate) ids: Vec<String>,
+    /// The tools that change nothing.
+    pub(crate) reads: Vec<String>,
 }
 
 impl FakeGate {
@@ -235,6 +237,10 @@ impl FakeGate {
 
 #[async_trait]
 impl PlanGate for FakeGate {
+    fn changes_nothing(&self, call: &ToolCall) -> bool {
+        self.reads.contains(&call.tool)
+    }
+
     async fn review(
         &self,
         _turn_id: &TurnId,

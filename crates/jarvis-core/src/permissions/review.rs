@@ -130,6 +130,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().untrusted_output(call)
     }
 
+    fn changes_nothing(&self, call: &ToolCall) -> bool {
+        self.inner.state.load().changes_nothing(call)
+    }
+
     fn ids(&self, call: &ToolCall) -> Vec<String> {
         self.inner.state.load().ids(call)
     }
