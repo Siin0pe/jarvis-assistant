@@ -2,7 +2,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "Core Audio is an unsafe COM API: wasapi 0.28 hands out the raw device, with no safe volume (JAR-313)"
+    reason = "Core Audio is an unsafe COM API: wasapi 0.28 hands out the raw device, with no safe volume, and volumecontrol 0.1 is new and little used (JAR-313)"
 )]
 
 use std::fmt::Display;
