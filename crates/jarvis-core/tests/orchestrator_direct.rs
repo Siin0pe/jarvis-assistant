@@ -310,6 +310,25 @@ async fn oui_with_no_card_open_goes_to_the_model() {
 }
 
 #[tokio::test]
+async fn a_typed_pause_pauses_listening_without_the_model() {
+    // No scripted answer: a turn would fail the test.
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
+    wake(&s.orchestrator, &mut s.events).await;
+    let text = "Laisse-moi tranquille".to_owned();
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::TurnSubmit { text })
+        .await;
+    assert_eq!(outcome, Ok(CommandOutcome::Accepted));
+    let state = ListenState::Paused;
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::ListenState { state }
+    );
+    assert_eq!(notice(&mut s.events).await.text, "Je me mets en pause.");
+}
+
+#[tokio::test]
 async fn pause_and_goodbye_are_confirmed_in_the_users_language() {
     let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
