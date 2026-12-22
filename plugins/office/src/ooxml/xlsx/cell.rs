@@ -2,7 +2,6 @@
 
 use jarvis_ooxml::xml::{Element, Node, is_xml_char};
 
-use super::nodes::{elements, elements_mut, is_true};
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, Position};
 
@@ -17,15 +16,14 @@ pub(super) fn check(sheet: &Element, at: Position) -> Result<(), OfficeError> {
     let refused = |why: &str| Err(OfficeError::Invalid(format!("{at} {why}")));
     if sheet
         .child("sheetProtection")
-        .and_then(|protection| protection.attr("sheet"))
-        .is_some_and(is_true)
+        .is_some_and(|protection| protection.flag("sheet"))
     {
         return refused("is on a protected sheet");
     }
     let merged = sheet
         .child("mergeCells")
         .into_iter()
-        .flat_map(elements)
+        .flat_map(Element::elements)
         .filter_map(|merge| Area::parse(merge.attr("ref")?))
         .find(|area| area.contains(at) && area.first != at);
     if let Some(area) = merged {
@@ -60,12 +58,13 @@ fn cells(sheet: &Element) -> impl Iterator<Item = (Position, &Element)> {
     sheet
         .child("sheetData")
         .into_iter()
-        .flat_map(elements)
+        .flat_map(Element::elements)
         .filter(|element| element.name == "row")
         .flat_map(move |element| {
             row = row_number(element).unwrap_or(row + 1);
             let (row, mut column) = (row, 0);
-            elements(element)
+            element
+                .elements()
                 .filter(|element| element.name == "c")
                 .map(move |cell| {
                     column = column_number(cell).unwrap_or(column + 1);
@@ -99,8 +98,7 @@ pub(super) fn set(
         row
     })?;
     let row_style = row
-        .attr("customFormat")
-        .is_some_and(is_true)
+        .flag("customFormat")
         .then(|| row.attr("s").map(str::to_owned))
         .flatten();
     let before = row.children.len();
@@ -144,10 +142,10 @@ pub(super) fn forget_results(sheet: &mut Element) -> bool {
         return false;
     };
     let mut row_at = 0;
-    for row in elements_mut(data).filter(|element| element.name == "row") {
+    for row in data.elements_mut().filter(|element| element.name == "row") {
         row_at = row_number(row).unwrap_or(row_at + 1);
         let mut column = 0;
-        for cell in elements_mut(row).filter(|element| element.name == "c") {
+        for cell in row.elements_mut().filter(|element| element.name == "c") {
             column = column_number(cell).unwrap_or(column + 1);
             let at = Position {
                 row: row_at,
@@ -206,7 +204,9 @@ fn place<'a>(
 
 /// The style the sheet gives to a whole column.
 fn column_style(sheet: &Element, column: u32) -> Option<String> {
-    elements(sheet.child("cols")?)
+    sheet
+        .child("cols")?
+        .elements()
         .find(|group| {
             let bound = |name| group.attr(name).and_then(|value| value.parse::<u32>().ok());
             matches!((bound("min"), bound("max")), (Some(min), Some(max))

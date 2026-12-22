@@ -151,14 +151,37 @@ impl PptxReadArgs {
     ///
     /// [`OfficeError::Invalid`] when the number is not 1 or more.
     pub(crate) fn slide(&self) -> Result<Option<i32>, OfficeError> {
-        match self.slide {
-            Some(number) if number < 1 => {
-                Err(OfficeError::Invalid("slide must be 1 or more".to_owned()))
-            }
-            Some(number) => Ok(Some(number)),
-            None => Ok(None),
-        }
+        slide_number(self.slide)
     }
+}
+
+/// What `pptx.read_file` takes: `pptx.read`'s choice, on a file's path.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PptxFileReadArgs {
+    /// The file's full path.
+    path: String,
+    /// One slide's number, 1-based; every slide when left out.
+    slide: Option<i32>,
+}
+
+impl PptxFileReadArgs {
+    /// The file, and the slide these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// As [`PptxReadArgs::slide`].
+    pub(crate) fn check(self) -> Result<(String, Option<i32>), OfficeError> {
+        Ok((self.path, slide_number(self.slide)?))
+    }
+}
+
+/// A slide's number, when it is given, 1 or more.
+fn slide_number(slide: Option<i32>) -> Result<Option<i32>, OfficeError> {
+    if slide.is_some_and(|number| number < 1) {
+        return Err(OfficeError::Invalid("slide must be 1 or more".to_owned()));
+    }
+    Ok(slide)
 }
 
 /// What `pptx.edit` takes: one of `replace` or `insert` on one slide.
@@ -199,30 +222,86 @@ impl PptxEditArgs {
     /// [`OfficeError::Invalid`] when the slide or shape is not 1 or more, or
     /// the action's own argument is missing or empty.
     pub(crate) fn plan(self) -> Result<PresentationEdit, OfficeError> {
-        if self.slide < 1 {
-            return Err(OfficeError::Invalid("slide must be 1 or more".to_owned()));
-        }
-        match self.action {
-            PptxAction::Replace => Ok(PresentationEdit::Replace {
-                slide: self.slide,
-                find: required(self.find, "find")?,
-                replace: self.replace.ok_or_else(|| {
-                    OfficeError::Invalid("replace is required for a replacement".to_owned())
-                })?,
-            }),
-            PptxAction::Insert => {
-                let shape = self.shape.ok_or_else(|| {
-                    OfficeError::Invalid("shape is required for an insertion".to_owned())
-                })?;
-                if shape < 1 {
-                    return Err(OfficeError::Invalid("shape must be 1 or more".to_owned()));
-                }
-                Ok(PresentationEdit::Insert {
-                    slide: self.slide,
-                    shape,
-                    text: required(self.text, "text")?,
-                })
+        slide_change(
+            self.action,
+            self.slide,
+            self.find,
+            self.replace,
+            self.text,
+            self.shape,
+        )
+    }
+}
+
+/// What `pptx.edit_file` takes: `pptx.edit`'s change, on a file's path.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PptxFileEditArgs {
+    /// The file's full path.
+    path: String,
+    /// The change to make.
+    action: PptxAction,
+    /// The slide's number, 1-based.
+    slide: i32,
+    /// The text to find, for `replace`.
+    find: Option<String>,
+    /// The text that replaces every occurrence, for `replace`.
+    replace: Option<String>,
+    /// The text to append, for `insert`.
+    text: Option<String>,
+    /// The shape's index on the slide, 1-based, for `insert`.
+    shape: Option<i32>,
+}
+
+impl PptxFileEditArgs {
+    /// The file, and the change these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// As [`PptxEditArgs::plan`].
+    pub(crate) fn plan(self) -> Result<(String, PresentationEdit), OfficeError> {
+        let change = slide_change(
+            self.action,
+            self.slide,
+            self.find,
+            self.replace,
+            self.text,
+            self.shape,
+        )?;
+        Ok((self.path, change))
+    }
+}
+
+/// The change a call asks for, whatever names the presentation.
+fn slide_change(
+    action: PptxAction,
+    slide: i32,
+    find: Option<String>,
+    replace: Option<String>,
+    text: Option<String>,
+    shape: Option<i32>,
+) -> Result<PresentationEdit, OfficeError> {
+    slide_number(Some(slide))?;
+    match action {
+        PptxAction::Replace => Ok(PresentationEdit::Replace {
+            slide,
+            find: required(find, "find")?,
+            replace: replace.ok_or_else(|| {
+                OfficeError::Invalid("replace is required for a replacement".to_owned())
+            })?,
+        }),
+        PptxAction::Insert => {
+            let shape = shape.ok_or_else(|| {
+                OfficeError::Invalid("shape is required for an insertion".to_owned())
+            })?;
+            if shape < 1 {
+                return Err(OfficeError::Invalid("shape must be 1 or more".to_owned()));
             }
+            Ok(PresentationEdit::Insert {
+                slide,
+                shape,
+                text: required(text, "text")?,
+            })
         }
     }
 }

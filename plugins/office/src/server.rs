@@ -13,13 +13,14 @@ use rmcp::service::{RequestContext, RoleServer};
 use tokio_util::sync::CancellationToken;
 
 use crate::args::{
-    self, DocumentArgs, EditArgs, FileEditArgs, FileReadArgs, PptxEditArgs, PptxReadArgs,
-    XlsxFileReadArgs, XlsxFileWriteArgs, XlsxReadArgs, XlsxWriteArgs,
+    self, DocumentArgs, EditArgs, FileEditArgs, FileReadArgs, PptxEditArgs, PptxFileEditArgs,
+    PptxFileReadArgs, PptxReadArgs, XlsxFileReadArgs, XlsxFileWriteArgs, XlsxReadArgs,
+    XlsxWriteArgs,
 };
 use crate::document::{OpenDocument, Selector};
 use crate::error::OfficeError;
 use crate::excel::{Excel, Sheet};
-use crate::ooxml::{docx, xlsx};
+use crate::ooxml::{docx, pptx, xlsx};
 use crate::powerpoint::{PowerPoint, Slide};
 use crate::word::Word;
 use names::OfficeTool;
@@ -65,6 +66,10 @@ enum Work {
     XlsxFileRead(XlsxFileReadArgs),
     /// Write one cell of one closed Excel file.
     XlsxFileWrite(XlsxFileWriteArgs),
+    /// Read one closed `PowerPoint` file.
+    PptxFileRead(PptxFileReadArgs),
+    /// Apply one edit to one closed `PowerPoint` file.
+    PptxFileEdit(PptxFileEditArgs),
 }
 
 impl OfficeServer {
@@ -129,6 +134,12 @@ impl OfficeServer {
             OfficeTool::XlsxWriteFile => {
                 Work::XlsxFileWrite(parse_json_object(request.arguments.unwrap_or_default())?)
             }
+            OfficeTool::PptxReadFile => {
+                Work::PptxFileRead(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            OfficeTool::PptxEditFile => {
+                Work::PptxFileEdit(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
         };
         if cancel.is_cancelled() {
             return Err(cancelled());
@@ -174,6 +185,8 @@ fn run(
         Work::XlsxWrite(args) => xlsx_write(office.excel.as_ref(), args, cancel),
         Work::XlsxFileRead(args) => xlsx_file_read(args),
         Work::XlsxFileWrite(args) => xlsx_file_write(args, cancel),
+        Work::PptxFileRead(args) => pptx_file_read(args),
+        Work::PptxFileEdit(args) => pptx_file_edit(args, cancel),
     }
 }
 
@@ -266,11 +279,30 @@ fn file_edit(args: FileEditArgs, cancel: &CancellationToken) -> Result<String, O
 fn pptx_read(powerpoint: &dyn PowerPoint, args: &PptxReadArgs) -> Result<String, OfficeError> {
     let selector = Selector::parse(&args.document);
     let slide = args.slide()?;
-    let deck = powerpoint.read(&selector, slide)?;
+    Ok(deck_text(&powerpoint.read(&selector, slide)?))
+}
+
+/// Reads one closed `PowerPoint` file.
+fn pptx_file_read(args: PptxFileReadArgs) -> Result<String, OfficeError> {
+    let (path, slide) = args.check()?;
+    Ok(deck_text(&pptx::read(&path, slide)?))
+}
+
+/// Applies one edit to one closed `PowerPoint` file.
+fn pptx_file_edit(
+    args: PptxFileEditArgs,
+    cancel: &CancellationToken,
+) -> Result<String, OfficeError> {
+    let (path, edit) = args.plan()?;
+    pptx::edit(&path, &edit, cancel)
+}
+
+/// The slides read from a presentation, as the model reads them.
+fn deck_text(deck: &[Slide]) -> String {
     if deck.is_empty() {
-        return Ok("The presentation has no slides.".to_owned());
+        return "The presentation has no slides.".to_owned();
     }
-    Ok(deck.iter().map(slide_text).collect::<Vec<_>>().join("\n"))
+    deck.iter().map(slide_text).collect::<Vec<_>>().join("\n")
 }
 
 /// One slide as the model reads it.

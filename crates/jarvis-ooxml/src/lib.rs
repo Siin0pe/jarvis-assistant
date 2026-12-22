@@ -1,5 +1,6 @@
 //! OOXML packages and Word documents for Jarvis's plugins: the ZIP container,
-//! a small XML tree, a `.docx` read page by page, and a new sheet.
+//! a small XML tree, a `.docx` read page by page, a presentation's slides,
+//! and a new sheet.
 //!
 //! The office plugin edits a closed `.docx` with it; the study plugin
 //! reads course files and writes a revision sheet.
@@ -14,6 +15,8 @@ mod error;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod fixture;
 pub mod package;
+pub mod pptx;
+pub mod relationships;
 pub mod xml;
 
 pub use docx::{Block, Page};

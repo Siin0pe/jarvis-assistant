@@ -189,6 +189,10 @@ const SCENARIOS = [
   S("xlsx.read_file", "xlsx.read_file", "Lis les cellules A1 à D10 de la feuille Mars de C:\\Users\\me\\Documents\\depenses.xlsx, il n'est pas ouvert."),
   S("xlsx.write_file", ["xlsx.write_file", "xlsx.read_file"], "Dans C:\\Users\\me\\Documents\\depenses.xlsx, feuille Mars, mets 450 dans la cellule B4. Il n'est pas ouvert."),
   S("xlsx.write_file", ["xlsx.write_file", "xlsx.read_file"], "Mets la formule =SOMME(B2:B12) en B13 de la feuille Mars du fichier C:\\Users\\me\\Documents\\depenses.xlsx."),
+  S("pptx.read_file", "pptx.read_file", "Qu'est-ce qu'il y a dans la présentation C:\\Users\\me\\Documents\\bilan.pptx ?"),
+  S("pptx.read_file", "pptx.read_file", "Lis la diapo 3 de C:\\Users\\me\\Documents\\bilan.pptx, elle n'est pas ouverte."),
+  S("pptx.edit_file", ["pptx.edit_file", "pptx.read_file"], "Dans C:\\Users\\me\\Documents\\bilan.pptx, sur la diapo 2, remplace 2025 par 2026. Le fichier n'est pas ouvert."),
+  S("pptx.edit_file", ["pptx.edit_file", "pptx.read_file"], "Ajoute « Merci à tous » à la fin de la forme 1 de la diapo 5 du fichier C:\\Users\\me\\Documents\\bilan.pptx."),
   // reminders
   S("reminders.create", "reminders.create", "Rappelle-moi demain à 9 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi de sortir les poubelles tous les lundis à 20 heures."),

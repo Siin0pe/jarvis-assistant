@@ -344,6 +344,8 @@ fn the_tools_are_those_the_manifest_declares() {
             "xlsx.write",
             "xlsx.read_file",
             "xlsx.write_file",
+            "pptx.read_file",
+            "pptx.edit_file",
         ]
     );
     assert_eq!(tools[6].input_schema["additionalProperties"], json!(false));

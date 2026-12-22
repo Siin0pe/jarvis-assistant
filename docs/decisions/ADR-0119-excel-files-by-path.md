@@ -55,4 +55,5 @@ icons, sparklines, a chart, a table, a note, a text box and a list:
   needs its `_xlfn.` prefix, which the model may not give: Excel then shows `#NAME?`.
 - A workbook open in Excel cannot be replaced on Windows, and the refusal says so. On Linux, one
   open in LibreOffice is replaced under it.
-- One cell per call. `.xls` and `.ods` are not covered, nor is PowerPoint (JAR-482).
+- One cell per call. `.xls` and `.ods` are not covered. PowerPoint has its own decision,
+  [ADR-0120](ADR-0120-powerpoint-files-by-path.md).
