@@ -259,6 +259,8 @@ const SCENARIOS = [
   S("websearch.search", "websearch.search", "Cherche sur internet le prix du Pass Navigo en 2027."),
   S("websearch.search", "websearch.search", "Quelle est la météo prévue à Lyon ce week-end ?"),
   S("websearch.search", "websearch.search", "Trouve-moi les horaires d'ouverture de la mairie de Nantes."),
+  S("websearch.search", "websearch.search", "Qui a gagné la Coupe du monde 2026 ?"),
+  S("websearch.search", "websearch.search", "Quelles sont les actus du jour ?"),
   S("websearch.read", "websearch.read", "Lis-moi la page https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027."),
   S("websearch.read", "websearch.read", "Ouvre le premier résultat et dis-moi ce qu'il dit en détail.", searched()),
   // writing
