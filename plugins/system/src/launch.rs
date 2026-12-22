@@ -156,6 +156,9 @@ fn heard_the_same(path: &Path) -> Vec<String> {
         return Vec::new();
     };
     let name = spoken(&name.to_string_lossy());
+    if name.is_empty() {
+        return Vec::new();
+    }
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };
@@ -274,6 +277,18 @@ mod tests {
             };
             assert_eq!(near, [real.as_str()]);
         }
+    }
+
+    #[test]
+    fn a_separator_only_folder_name_offers_nothing() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join("_")).expect("created");
+        let Err(SystemError::NotAFolder { near, .. }) =
+            open_folder(&dir.path().join("-").to_string_lossy())
+        else {
+            panic!("a missing separator-only folder was opened");
+        };
+        assert_eq!(near, Vec::<String>::new());
     }
 
     #[test]
