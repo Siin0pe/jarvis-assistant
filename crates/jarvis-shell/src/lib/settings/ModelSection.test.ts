@@ -287,6 +287,30 @@ describe("ModelSection", () => {
     expect(choice(root, "12gb").querySelector(".detail")).toBeNull();
   });
 
+  it("shows Actif when one batch holds the end of the download and the whole restart", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const publish = publisher(store);
+    const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }, CATALOGUE_LIST).send });
+    await settle();
+    const vision = item("qwen-9b-vision", "vision", { state: "ready" });
+    publish({ type: "model.health", health: { state: "ready" } });
+    publish({ type: "profile.changed", profile: "12gb" });
+    publish({
+      type: "models.state",
+      install: install("running", [item("qwen-9b-q8", "language", { state: "downloading" }), vision]),
+    });
+
+    // As the feed applies a batch: no effect runs between two events.
+    const batch: Event[] = [
+      { type: "models.state", install: install("ready", [item("qwen-9b-q8", "language", { state: "ready" }), vision]) },
+      { type: "model.health", health: { state: "starting" } },
+      { type: "model.health", health: { state: "ready" } },
+    ];
+    batch.forEach((event, n) => store.receive({ seq: 100 + n, tsMs: 100 + n, turnId: null, event }));
+    flushSync();
+    expect(badge(root, "12gb")).toBe("Actif");
+  });
+
   it("silences time left while another model is also downloading or waiting", async () => {
     const store = new HudStore({ now: () => 0 });
     const publish = publisher(store);

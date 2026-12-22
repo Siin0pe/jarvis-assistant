@@ -70,6 +70,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "model.health":
       state.model = event.health;
+      if (event.health.state !== "ready") state.modelRestarts += 1;
       return;
     case "voice.health":
       state.voice = event.health;

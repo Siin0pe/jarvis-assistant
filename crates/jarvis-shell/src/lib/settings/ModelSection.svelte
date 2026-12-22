@@ -30,11 +30,12 @@
   let pending: ModelProfileId | null = $state(null);
   let refusal: string | null = $state(null);
   /**
-   * The active profile whose files we saw downloading, paused or failed: once
-   * they turn ready while the old server still reports `ready`, we hold
-   * « Chargement du modèle… » until the server actually starts restarting.
+   * The active profile whose files we last saw downloading, paused or failed,
+   * and the store's `modelRestarts` then: once they turn ready while the old
+   * server still reports `ready`, we hold « Chargement du modèle… » until
+   * that count moves.
    */
-  let downloadedFor: ModelProfileId | null = $state(null);
+  let installing: { profile: ModelProfileId; restarts: number } | null = $state.raw(null);
 
   // The last `profile.changed` is newer than the list's answer: events only
   // reach the store once the core publishes them.
@@ -58,7 +59,7 @@
         pending,
         health: hud.model,
         install: hud.models,
-        awaitingRestart: downloadedFor !== null && downloadedFor === active,
+        awaitingRestart: installing?.profile === active && installing?.restarts === hud.modelRestarts,
       }),
     })),
   );
@@ -105,24 +106,13 @@
   // the brief gap between `models.state` turning ready and `model.health`
   // leaving `ready` never flashes « Actif ».
   $effect(() => {
-    if (active === null || listed.kind !== "ready") {
-      downloadedFor = null;
-      return;
-    }
+    if (listed.kind !== "ready") return;
     const profile = listed.profiles.find((p) => p.name === active);
-    if (profile === undefined) {
-      downloadedFor = null;
-      return;
-    }
+    if (profile === undefined) return;
     const files = profileFiles(profile, hud.models);
-    if (files.kind === "install") {
-      // An error with no file listed says nothing of this profile's files.
-      if (files.install.items.length > 0) downloadedFor = active;
-    } else if (files.kind === "ready") {
-      if (downloadedFor !== active) downloadedFor = null;
-      else if (hud.model !== null && hud.model.state !== "ready") downloadedFor = null;
-    } else if (downloadedFor !== active) {
-      downloadedFor = null;
+    // An error with no file listed says nothing of this profile's files.
+    if (files.kind === "install" && files.install.items.length > 0) {
+      installing = { profile: profile.name, restarts: hud.modelRestarts };
     }
   });
 
