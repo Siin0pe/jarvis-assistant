@@ -16,6 +16,55 @@
 ; it held are free when the installer writes or deletes them.
 !define JARVIS_PROCESS_END_MS 5000
 
+; The wait for a program that holds Jarvis's open: how often it asks, in
+; milliseconds, and how many times: 15 s of waits, about 20 s with the
+; questions themselves (`docs/rules/numbers.md`).
+!define JARVIS_PROGRAM_FREE_POLL_MS 200
+!define JARVIS_PROGRAM_FREE_TRIES 75
+
+; Waits while Jarvis's program is held open by a process the Restart Manager
+; cannot close, as an antivirus reading a program just written.
+;
+; Tauri's `CheckIfAppIsRunning` asks the Restart Manager once, and gives up at
+; the first such process: the installation or the uninstallation ends with
+; code 2. A process it can close, as Jarvis itself, has no reboot reason
+; (`RM_REBOOT_REASON`) and is left to that check, with no wait. Past the last
+; try the check runs all the same, and says what is wrong.
+!macro JARVIS_WAIT_PROGRAM_FREE
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $R0
+  Push $R1
+
+  StrCpy $R1 0
+  ${DoWhile} $R1 < ${JARVIS_PROGRAM_FREE_TRIES}
+    ; Why the file cannot be freed; 0 when it can, or when nothing holds it.
+    StrCpy $3 0
+    !insertmacro RestartManager_StartSession $R0
+    ${If} $R0 != ""
+      !insertmacro RestartManager_RegisterFile $R0 "$INSTDIR\${MAINBINARYNAME}.exe"
+      ${If} $0 = 0
+        System::Call 'RSTRTMGR::RmGetList(i $R0, *i .r1, *i .r2, p 0, *i .r3) i .r0'
+      ${EndIf}
+      !insertmacro RestartManager_EndSession $R0
+    ${EndIf}
+    ${If} $3 = 0
+      ${ExitDo}
+    ${EndIf}
+    Sleep ${JARVIS_PROGRAM_FREE_POLL_MS}
+    IntOp $R1 $R1 + 1
+  ${Loop}
+
+  Pop $R1
+  Pop $R0
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
 ; Stops every process started from the installation folder, before the
 ; installer replaces its files or the uninstaller deletes them.
 ;
@@ -31,6 +80,7 @@
 ; case-insensitively (`==` of LogicLib). The installer's own process is
 ; skipped: an uninstaller run with `_?=` runs from `$INSTDIR`.
 !macro JARVIS_STOP_INSTALLATION_PROCESSES
+  !insertmacro JARVIS_WAIT_PROGRAM_FREE
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
   Push $R0
@@ -111,6 +161,9 @@
   ${EndIf}
 !macroend
 
+; Both hooks end with the wait: Tauri runs its own check again right after
+; them.
+;
 ; The plugins' folder (`plugins/` of the resources, ADR-0077) holds the
 ; plugins of the version installed and nothing else, for the same reason: a
 ; plugin folder an earlier version shipped would be read at the next start.
@@ -121,11 +174,13 @@
   StrCmp $INSTDIR "" +3
   IfFileExists "$INSTDIR\plugins\*.*" 0 +2
   RMDir /r "$INSTDIR\plugins"
+  !insertmacro JARVIS_WAIT_PROGRAM_FREE
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro JARVIS_STOP_INSTALLATION_PROCESSES
   !insertmacro JARVIS_DELETE_PROGRAMS
+  !insertmacro JARVIS_WAIT_PROGRAM_FREE
 !macroend
 
 ; Tauri's "Delete app data" box (`$(deleteAppData)`), unchecked unless the

@@ -52,6 +52,22 @@ test('the processes are stopped Jarvis first, then by their program in the insta
   assert.match(stop, /GetCurrentProcessId/, 'the uninstaller never stops itself');
 });
 
+test("each of Tauri's checks of a running Jarvis comes right after the wait for its program", () => {
+  const wait = '!insertmacro JARVIS_WAIT_PROGRAM_FREE';
+  const lines = (name) =>
+    macro(name)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith(';'));
+  const stop = lines('JARVIS_STOP_INSTALLATION_PROCESSES');
+  assert.equal(stop[0], wait);
+  assert.match(stop[1], /^!insertmacro CheckIfAppIsRunning /);
+  // Tauri runs the same check again once a hook ends.
+  for (const hook of ['NSIS_HOOK_PREINSTALL', 'NSIS_HOOK_PREUNINSTALL']) {
+    assert.equal(lines(hook).at(-1), wait, hook);
+  }
+});
+
 test('deleting the data deletes the folder Jarvis keeps its data in', () => {
   const folder = /const APP_FOLDER: &str = "([^"]+)";/.exec(paths);
   assert.ok(folder, 'APP_FOLDER is read from jarvis-storage');
