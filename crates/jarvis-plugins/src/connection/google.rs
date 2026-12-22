@@ -22,10 +22,37 @@ const UNSHOWN: &[&str] = &["draftId", "htmlBody", "attachments"];
 
 /// Gmail's tools as the model gets them. `reply` names a message and no
 /// recipient, so the card could not say who gets the mail: `send_message`
-/// answers a mail too, its recipients written.
+/// answers a mail too, its recipients written. The two `apply_sensitive_…`
+/// do what `trash_…` and `mark_…_spam` do, which Google says to prefer. The
+/// reading tools say where an id comes from: asked for the last mails, the
+/// model loaded `get_thread` alone and asked the user for an id (JAR-488).
 const GMAIL: Offered = Offered {
-    left_out: &["reply"],
+    left_out: &[
+        "reply",
+        "apply_sensitive_thread_label",
+        "apply_sensitive_message_label",
+    ],
     reworded: &[
+        Reworded {
+            tool: "search_threads",
+            description: "Finds and lists the user's emails, the latest first. For « my last three \
+                emails »: `query` \"in:inbox\", `pageSize` 3. `query` takes Gmail's search words \
+                (from:, to:, subject:, is:unread, newer_than:7d). It gives each email's sender, \
+                subject, date, extract and ids: often enough to answer.",
+            without: &[],
+        },
+        Reworded {
+            tool: "get_thread",
+            description: "Reads the whole text of a conversation, by its id. The id comes from \
+                search_threads: load and call it first. Never ask the user for an id.",
+            without: &[],
+        },
+        Reworded {
+            tool: "get_message",
+            description: "Reads the whole text of one email, by its id. The id comes from \
+                search_threads: load and call it first. Never ask the user for an id.",
+            without: &[],
+        },
         Reworded {
             tool: "send_message",
             description: "Sends an email now. Write the recipients in `to`, `cc` or `bcc`, the \
