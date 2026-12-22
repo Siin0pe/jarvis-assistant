@@ -92,10 +92,7 @@ impl Orchestrator {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
             DirectCommand::Interrupt => self.interrupt_said(speech_end_ms).await,
-            DirectCommand::Pause => {
-                self.listen.pause().await;
-                self.confirm(Confirmation::Paused, lang);
-            }
+            DirectCommand::Pause => self.pause(lang).await,
             DirectCommand::EndSession => {
                 self.end_conversation().await;
                 self.confirm(Confirmation::Goodbye, lang);
@@ -157,6 +154,12 @@ impl Orchestrator {
         Handled::Here
     }
 
+    /// « pause », said or typed: listening pauses, the turn that runs goes on.
+    async fn pause(&self, lang: Lang) {
+        self.listen.pause().await;
+        self.confirm(Confirmation::Paused, lang);
+    }
+
     /// « oui, relance-le », said or typed: whether a plugin waited for it.
     async fn relaunch(&self, lang: Lang) -> bool {
         let relaunched = self.relaunch_apart();
@@ -187,16 +190,28 @@ impl Orchestrator {
         self.record_voice_output_apart();
     }
 
-    /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it
-    /// answers the card the turn waits on, as when said aloud.
-    /// Without a card open (one answered by its buttons already), or for a
-    /// « oui » the card takes on screen only (ADR-0106: the card's buttons
-    /// show its untrusted sources), it is refused with the reason, in the user's
-    /// language, and the turn goes on: a new turn would cut it. `None` for
-    /// any other text, or when no turn runs: the text is then a request. A
-    /// typed « oui, relance-le » answers a plugin's notice.
+    /// What a typed text (`turn.submit`) does without a turn of its own.
+    ///
+    /// « pause » and its phrases pause listening, as when said: left to the
+    /// model, a pause was often promised with no tool called.
+    ///
+    /// A « oui » or « non » while a turn runs answers the card the turn
+    /// waits on, as when said aloud. Without a card open (one answered by
+    /// its buttons already), or for a « oui » the card takes on screen only
+    /// (ADR-0106: the card's buttons show its untrusted sources), it is
+    /// refused with the reason, in the user's language, and the turn goes
+    /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
+    /// notice.
+    ///
+    /// `None` for any other text, or a « oui » or « non » when no turn runs:
+    /// the text is then a request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
         let command = DirectCommand::recognize(text)?;
+        if command == DirectCommand::Pause {
+            let lang = self.shared.lock().config.settings.language;
+            self.pause(lang).await;
+            return Some(CommandOutcome::Accepted);
+        }
         // The notice may only be shown: its answer may be typed.
         if command == DirectCommand::Relaunch {
             let lang = self.shared.lock().config.settings.language;

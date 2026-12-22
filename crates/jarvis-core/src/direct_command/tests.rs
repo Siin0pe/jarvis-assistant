@@ -140,6 +140,7 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "C'est tout ce que tu sais ?",
         "Thanks for nothing, what else?",
         "Mets la musique en pause.",
+        "Mets-toi en pause dans dix minutes.",
         "Pause the music.",
         "Arrête d'écouter la radio.",
         "Arrête de m'écouter quand je chante.",
@@ -349,5 +350,20 @@ proptest! {
     ) {
         let marked = format!("{before}{text}{after}");
         prop_assert_eq!(DirectCommand::recognize(&marked), DirectCommand::recognize(&text), "{:?}", marked);
+    }
+}
+
+#[test]
+fn a_pause_asked_with_a_few_more_words_is_a_pause() {
+    for text in [
+        "Laisse-moi tranquille, s'il te plaît.",
+        "Jarvis, mets-toi en pause.",
+        "Tais-toi un moment !",
+    ] {
+        assert_eq!(
+            DirectCommand::recognize(text),
+            Some(DirectCommand::Pause),
+            "{text}"
+        );
     }
 }

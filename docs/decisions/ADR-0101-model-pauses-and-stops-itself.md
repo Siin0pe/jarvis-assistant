@@ -9,6 +9,8 @@
 
 A direct command is recognized only when it is said alone. « Pause, s'il te plaît » or « mets-toi en pause » goes to the model, which reads « pause » as a reminder or a timer to pause, and « arrête de parler » worded freely gets an answer instead of silence. « Jarvis, es-tu là ? » wakes Jarvis, and the model answers it at length.
 
+Amended (JAR-485): « mets-toi en pause », « tais-toi un moment » and « laisse-moi tranquille » are now direct commands, and a pause typed alone pauses as one said.
+
 ## Decision
 
 1. **Two core tools, always offered, with no argument.** `listen.pause` does what the direct command « pause » does (EF-26): the turn's relay calls `ListenController::pause`, the direct command's path, when it sees the call; the conversation is kept, and « Jarvis » takes it up again. `turn.stop` does what « stop » does (EF-05): the relay cuts the voice, and the turn ends interrupted. Each description says when to call it.
