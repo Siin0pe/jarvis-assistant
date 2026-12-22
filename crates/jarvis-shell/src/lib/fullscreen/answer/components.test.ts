@@ -227,7 +227,7 @@ describe("the answer", () => {
     const root = render(Answer, props);
     expect(root.querySelector(".answer")).not.toBeNull();
     // A new turn, over before any word: no answer, no caret, no ending.
-    props.turn = { ...turnOf(state), text: "", deltas: [] };
+    props.turn = { ...turnOf(state), text: "" };
     expect(() => flushSync()).not.toThrow();
     props.turn = null;
     expect(() => flushSync()).not.toThrow();
