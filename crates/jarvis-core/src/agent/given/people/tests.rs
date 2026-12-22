@@ -85,3 +85,21 @@ fn only_an_argument_that_is_an_address_to_a_connection_counts() {
     let body = json!({ "body": "Contact : test@example.com, merci", "to": [] });
     assert!(!made_up(&call("mcp:gmail", body), &messages));
 }
+
+/// « Celle avec un u » after a list of addresses: the user read it there.
+#[test]
+fn an_address_shown_in_an_earlier_answer_is_known_and_one_of_this_answer_is_not() {
+    let answer = |text: &str| ChatMessage::Assistant {
+        text: text.to_owned(),
+        tool_calls: vec![],
+    };
+    let messages = [
+        user("Cherche mon adresse"),
+        answer("J'ai trouvé **paul@example.com** et marie@example.com."),
+        user("Celle avec un p"),
+        answer("J'écris à test@example.com."),
+    ];
+    assert!(!made_up(&to("paul@example.com"), &messages));
+    assert!(made_up(&to("test@example.com"), &messages));
+    assert!(made_up(&to("aul@example.com"), &messages));
+}

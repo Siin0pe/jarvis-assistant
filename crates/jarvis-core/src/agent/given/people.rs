@@ -1,7 +1,10 @@
 //! The email address of a person in a call to a connection: a recipient, a
 //! guest. It comes from the user, typed or said aloud, from what Jarvis
 //! remembers of them, or from a tool (the mail to answer). What the model
-//! wrote itself does not count: it filled in `test@example.com` (JAR-489).
+//! writes while it answers does not count: it filled in `test@example.com`
+//! (JAR-489). An earlier answer does: the user read the address there and
+//! went on (« celle avec un u »), and the results of that turn's tools are
+//! no longer in the messages (JAR-488).
 
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, ChatMessage, ToolCall, ToolContent};
 use serde_json::Value;
@@ -18,19 +21,26 @@ const SAID_SIGNS: [&str; 5] = ["point", "dot", "tiret", "dash", "underscore"];
 /// Whether `call`, to a connection, holds an email address that `messages`
 /// give nowhere.
 pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
-    call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX)
-        && holds_unknown(&call.arguments, messages)
+    call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX) && {
+        let request = messages
+            .iter()
+            .rposition(|message| matches!(message, ChatMessage::User(_)))
+            .unwrap_or(0);
+        let earlier = &messages[..request];
+        holds_unknown(&call.arguments, &|address| {
+            earlier.iter().any(|m| answered(m, address))
+                || messages.iter().any(|m| gives(m, address))
+        })
+    }
 }
 
-/// Whether a text of `value`, at any depth, is an address `messages` do not
-/// give. An address inside a longer text (a mail's body) is no recipient.
-fn holds_unknown(value: &Value, messages: &[ChatMessage]) -> bool {
+/// Whether a text of `value`, at any depth, is an address that is not
+/// `known`. An address inside a longer text (a mail's body) is no recipient.
+fn holds_unknown(value: &Value, known: &dyn Fn(&str) -> bool) -> bool {
     match value {
-        Value::String(text) => {
-            address(text).is_some_and(|address| !messages.iter().any(|m| gives(m, &address)))
-        }
-        Value::Array(items) => items.iter().any(|item| holds_unknown(item, messages)),
-        Value::Object(fields) => fields.values().any(|field| holds_unknown(field, messages)),
+        Value::String(text) => address(text).is_some_and(|address| !known(&address)),
+        Value::Array(items) => items.iter().any(|item| holds_unknown(item, known)),
+        Value::Object(fields) => fields.values().any(|field| holds_unknown(field, known)),
         Value::Null | Value::Bool(_) | Value::Number(_) => false,
     }
 }
@@ -45,6 +55,11 @@ fn address(text: &str) -> Option<String> {
     let (name, domain) = bare.split_once('@')?;
     let whole = !name.is_empty() && !domain.is_empty() && !bare.contains(char::is_whitespace);
     whole.then(|| bare.to_lowercase())
+}
+
+/// Whether `message` is an answer that shows `address`.
+fn answered(message: &ChatMessage, address: &str) -> bool {
+    matches!(message, ChatMessage::Assistant { text, .. } if names_whole(text, address))
 }
 
 /// Whether `message` gives `address`.
