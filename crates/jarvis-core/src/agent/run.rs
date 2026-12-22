@@ -9,6 +9,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::CallReader;
+use super::claims;
+use super::given;
 use super::prompt;
 use super::seen;
 
@@ -17,6 +19,7 @@ mod answer;
 mod deferred;
 mod ending;
 mod execute;
+mod mail;
 mod parts;
 mod plan;
 mod retry;
@@ -27,6 +30,7 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use retry::{Next, Retry};
@@ -127,6 +131,7 @@ async fn turn(
     // Whether a step's tools ran, and an answer asked again.
     let mut acted = false;
     let mut retry = Retry::default();
+    let mut mail = MailWork::default();
     let thinking = request.thinking;
     let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
@@ -160,6 +165,9 @@ async fn turn(
         let requested = finish.tool_calls;
         if requested.is_empty() {
             let next = retry.after_answer(&text, thinking, acted, said);
+            if next == Next::Finish {
+                return correct_mail(parts, &text, mail, context.turn.lang, cancel, events).await;
+            }
             let Some(second) = finish_no_calls(next, context.turn.lang, cancel, events).await?
             else {
                 return Ok(());
@@ -179,21 +187,18 @@ async fn turn(
         });
 
         if read.iter().all(Result::is_ok) {
-            let calls: Vec<(String, ToolCall)> = model_ids
-                .into_iter()
-                .zip(read.into_iter().flatten())
-                .collect();
-            acted = true;
+            let calls = model_ids.into_iter().zip(read.into_iter().flatten());
+            let (calls, not_given) = given::split(calls.collect(), &request.messages);
+            // A call that never ran backs no claim.
+            acted |= !calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
             let (calls, held) = deferred.hold(calls);
-            let within = Within {
-                turn: &context.turn,
-                deferred: &deferred,
-            };
+            let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            request.messages.extend(held);
+            request.messages.extend(held.into_iter().chain(not_given));
+            mail = mail.max(outcome.mail);
             if outcome.plugins_enabled {
                 let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
                 reader.set_owners(refreshed.owners);
@@ -249,6 +254,26 @@ async fn finish_no_calls(
             Ok(None)
         }
         Next::Finish => Ok(None),
+    }
+}
+
+/// Ends the turn on `text`, the model's answer, after saying what it got
+/// wrong about a mail, if anything (`MailWork::correction`).
+async fn correct_mail(
+    parts: &Parts,
+    text: &str,
+    mail: MailWork,
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let Some(claim) = claims::mail_claimed(text) else {
+        return Ok(());
+    };
+    let linked = parts.connections_tool.known().iter().any(|c| c.connected);
+    match mail.correction(claim, lang, linked) {
+        Some(correction) => emit(events, cancel, EngineEvent::TextDelta(correction)).await,
+        None => Ok(()),
     }
 }
 

@@ -11,6 +11,7 @@ use super::super::calls::{refused_result, result_text};
 use super::super::ports::{PlanFacts, Reviewed, Verdict};
 use super::deferred::Deferred;
 use super::execute::execute;
+use super::mail::MailWork;
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
 use crate::plugins_tool;
@@ -24,10 +25,18 @@ pub(super) struct Within<'a> {
     pub(super) deferred: &'a Deferred,
 }
 
+impl<'a> Within<'a> {
+    pub(super) const fn new(turn: &'a Turn, deferred: &'a Deferred) -> Self {
+        Self { turn, deferred }
+    }
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) quiet: Option<Quiet>,
     pub(super) plugins_enabled: bool,
+    /// The most its successful calls did for a mail.
+    pub(super) mail: MailWork,
 }
 
 /// Has the calls of one answer reviewed together, then runs the allowed
@@ -49,11 +58,13 @@ pub(super) async fn run_plan(
         return Ok(PlanOutcome {
             quiet: None,
             plugins_enabled: false,
+            mail: MailWork::Nothing,
         });
     }
     let turn_id = &turn.id;
     let mut quiet = None;
     let mut plugins_enabled = false;
+    let mut mail = MailWork::default();
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan);
@@ -89,8 +100,9 @@ pub(super) async fn run_plan(
                     (Some(Quiet::Pause), _) | (_, Some(Quiet::Pause)) => Some(Quiet::Pause),
                     (None, None) => None,
                 };
-                if plugins_tool::is_enable(allowed) && result.outcome == ToolOutcome::Done {
-                    plugins_enabled = true;
+                if result.outcome == ToolOutcome::Done {
+                    plugins_enabled |= plugins_tool::is_enable(allowed);
+                    mail = mail.max(MailWork::of(allowed));
                 }
                 // Read by the model from here on, whatever it says.
                 if parts.gate.untrusted_output(allowed)
@@ -143,5 +155,6 @@ pub(super) async fn run_plan(
     Ok(PlanOutcome {
         quiet,
         plugins_enabled,
+        mail,
     })
 }

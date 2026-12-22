@@ -21,7 +21,10 @@
 
 use jarvis_protocol::Thinking;
 
+mod mail;
 mod phrases;
+
+pub(super) use mail::{MailClaim, claimed as mail_claimed};
 
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
