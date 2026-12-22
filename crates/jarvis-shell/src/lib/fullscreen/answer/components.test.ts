@@ -221,6 +221,18 @@ describe("the answer", () => {
     expect(asked.at(-1)).toEqual({ top: bottom(), behavior: "smooth" });
   });
 
+  it("stops following an answer that left the page", async () => {
+    const { state, clock } = await replay("answer_stream", 10_000);
+    const props = liveProps<{ turn: TurnView | null; clock: Clock }>({ turn: turnOf(state), clock });
+    const root = render(Answer, props);
+    expect(root.querySelector(".answer")).not.toBeNull();
+    // A new turn, over before any word: no answer, no caret, no ending.
+    props.turn = { ...turnOf(state), text: "", deltas: [] };
+    expect(() => flushSync()).not.toThrow();
+    props.turn = null;
+    expect(() => flushSync()).not.toThrow();
+  });
+
   it("gives a long request a box of its own, above the answer's", async () => {
     const { state, clock } = await replay("long_request", 4_000);
     const root = render(Answer, { turn: turnOf(state), clock });

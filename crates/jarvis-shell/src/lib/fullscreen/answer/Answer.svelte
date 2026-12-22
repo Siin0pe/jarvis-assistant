@@ -67,7 +67,8 @@
     if (moving) return frame.run();
   });
 
-  let box: HTMLElement | undefined = $state();
+  // Svelte sets it to `null` when the answer leaves the page.
+  let box: HTMLElement | null | undefined = $state();
   const follow = new Follow();
   let following = $state(true);
   let scrolled = $state(false);
@@ -97,20 +98,20 @@
   });
 
   function repin(): void {
-    if (box === undefined) return;
+    if (!box) return;
     follow.pin(box, still);
     following = follow.following;
   }
 
   function onscroll(): void {
-    if (box === undefined) return;
+    if (!box) return;
     follow.scrolled(box);
     following = follow.following;
     scrolled = box.scrollTop > 0;
   }
 
   // The request: its first lines, then a fade where more is below.
-  let requestBox: HTMLElement | undefined = $state();
+  let requestBox: HTMLElement | null | undefined = $state();
   let requestScrolled = $state(false);
   let requestBelow = $state(false);
 
@@ -120,7 +121,7 @@
   });
 
   function onrequestscroll(): void {
-    if (requestBox === undefined) return;
+    if (!requestBox) return;
     requestScrolled = requestBox.scrollTop > 0;
     requestBelow = !atBottom(requestBox);
   }
