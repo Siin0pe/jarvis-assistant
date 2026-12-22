@@ -28,6 +28,16 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
     "je m'arrête",
     "je m'arrete",
     "je me tais",
+    // A pause said and not made: Jarvis goes on listening (JAR-485).
+    "je me mets en pause",
+    "je suis en pause",
+    "je te laisse tranquille",
+    "je ne réponds plus",
+    "je ne t'écoute plus",
+    "j'arrête d'écouter",
+    "j'arrête de t'écouter",
+    "j'arrête de répondre",
+    "j'arrête de te répondre",
     "je coupe",
     "je retiens",
     "je retiendrai",
@@ -101,6 +111,9 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
     // Present and future, English.
     "i will ",
     "i'll ",
+    "i'm paused",
+    "i'm pausing",
+    "i'm leaving you alone",
     // Past, English (JAR-425).
     "i've done",
     "i've cancelled",
