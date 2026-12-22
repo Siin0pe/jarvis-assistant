@@ -5,7 +5,7 @@
 use jarvis_protocol::{ToolOutcome, Turn};
 
 use crate::direct_command::words;
-use crate::listen::Exchange;
+use crate::listen::{Exchange, REPLY_WORDS};
 
 /// Follows a request that takes up an earlier turn a tool answered: asked
 /// again, the model repeats its earlier answer instead of reading again
@@ -29,8 +29,9 @@ pub(super) enum AskedAgain {
 }
 
 impl AskedAgain {
-    /// What `request` is to `past`, whose request was `asked`.
-    pub(super) fn of(request: &str, asked: &str, past: &Turn) -> Self {
+    /// What `request` is to `past`, whose request was `asked`; `last` when
+    /// `past` is the turn just before it.
+    pub(super) fn of(request: &str, asked: &str, past: &Turn, last: bool) -> Self {
         let a_tool_ran = past
             .tool_results
             .iter()
@@ -39,7 +40,8 @@ impl AskedAgain {
             request: asked,
             answer: &past.output,
         };
-        if !a_tool_ran || !exchange.taken_up_by(request) {
+        let taken_up = exchange.taken_up_by(request) || (last && goes_on(request));
+        if !a_tool_ran || !taken_up {
             Self::No
         } else if words(asked) == words(request) {
             Self::SameWords
@@ -47,4 +49,18 @@ impl AskedAgain {
             Self::TakenUp
         }
     }
+}
+
+/// Whether `request` asks the same of something else in a few words, « Et à
+/// New York ? »: it shares no word with the turn before, and the model made
+/// the answer up from it (JAR-497). Not thanks, « et merci ».
+fn goes_on(request: &str) -> bool {
+    let words = words(request);
+    words.len() <= REPLY_WORDS
+        && words
+            .first()
+            .is_some_and(|first| ["et", "and"].contains(&first.as_str()))
+        && !words
+            .iter()
+            .any(|word| ["merci", "thanks", "thank"].contains(&word.as_str()))
 }

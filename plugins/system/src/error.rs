@@ -21,6 +21,9 @@ pub enum SystemError {
         /// The closest names, best first.
         near: Vec<String>,
     },
+    /// No time zone has this name.
+    #[error("{0:?} is not a time zone: give its IANA name, like \"Asia/Tokyo\"")]
+    UnknownZone(String),
     /// Not an absolute path.
     #[error("{0:?} is not an absolute path")]
     NotAbsolute(String),

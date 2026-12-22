@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const repo = process.argv[2];
-const plugins = ["files", "office", "reminders", "screen", "study", "websearch", "writing"];
+const plugins = ["files", "office", "reminders", "screen", "study", "system", "websearch", "writing"];
 
 function listTools(bin) {
   return new Promise((resolve, reject) => {

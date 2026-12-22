@@ -55,7 +55,7 @@ Linux and macOS refuse with a reason, their port (X11 and the PipeWire portal, S
 Since the model chooses the zone and a read-only look asks no card, the plugin is off until the user turns it on in « Fonctions ».
 
 The system plugin is **built**: `jarvis.system` (`plugins/system`, [ADR-0092](../decisions/ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md)) is a closed list of typed commands, never a shell.
-`system.time`, `system.disks`, `system.machine` (system, processor, memory, battery) and `system.programs` (each program once, the 30 largest in memory, `untrustedOutput`) and `system.volume` only read and are `readOnly`;
+`system.time` (here, or in another time zone by its IANA name, worked out by `jiff`), `system.disks`, `system.machine` (system, processor, memory, battery) and `system.programs` (each program once, the 30 largest in memory, `untrustedOutput`) and `system.volume` only read and are `readOnly`;
 `system.set_volume { level }` (0 to 100), `system.open_app { name }` (one of the Start menu's shortcuts, uninstallers left out) and `system.open_folder { path }` (in `paths`, opened only when it is a folder) follow each tool's permission.
 Windows reads the battery with `GetSystemPowerStatus` and sets the volume through Core Audio; Linux reads the battery from `/sys/class/power_supply` and refuses the volume and the applications with a reason, their port being planned. It starts on.
 

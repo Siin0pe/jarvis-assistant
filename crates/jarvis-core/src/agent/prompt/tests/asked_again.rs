@@ -43,21 +43,25 @@ fn the_same_request_again_has_no_earlier_answer_to_copy() {
 
 #[test]
 fn a_request_that_takes_up_an_answer_says_it_may_be_out_of_date() {
-    let request = "Et sur le disque D ?";
-    assert_eq!(
-        after_disks(request, ToolOutcome::Done),
-        [
-            user(DISKS),
-            assistant(DISKS_ANSWER),
-            ChatMessage::User(vec![text_part(request), text_part(EARLIER_ANSWERS)]),
-        ],
-    );
+    // The last two share no word with the turn before (JAR-497).
+    for request in ["Et sur le disque D ?", "Et à New York ?", "And in London?"] {
+        assert_eq!(
+            after_disks(request, ToolOutcome::Done),
+            [
+                user(DISKS),
+                assistant(DISKS_ANSWER),
+                ChatMessage::User(vec![text_part(request), text_part(EARLIER_ANSWERS)]),
+            ],
+        );
+    }
 }
 
 #[test]
 fn a_request_on_something_else_or_with_nothing_read_is_sent_alone() {
     for (request, outcome) in [
         ("Merci !", ToolOutcome::Done),
+        ("Et merci !", ToolOutcome::Done),
+        ("Et raconte-moi une blague sur les chats", ToolOutcome::Done),
         ("Quelle est la capitale de l'Australie ?", ToolOutcome::Done),
         // No tool read anything then: nothing is out of date.
         (DISKS, ToolOutcome::Refused),

@@ -1,4 +1,4 @@
-//! What the machine says of itself: the date and time, the disks, the
+//! What the machine says of itself: the disks, the
 //! processor, memory and battery, the programs running. Only reads.
 
 use std::collections::BTreeMap;
@@ -15,14 +15,6 @@ pub const PROGRAMS_MAX: usize = 30;
 /// `bytes` in binary units, one decimal (« 1.5 GiB »).
 fn gib(bytes: u64) -> String {
     ByteSize::b(bytes).display().iec().to_string()
-}
-
-/// The local date and time, the weekday and the time zone.
-#[must_use]
-pub fn time() -> String {
-    jiff::ZonedDateTime::now()
-        .strftime("%A %-d %B %Y, %H:%M (%Q)")
-        .to_string()
 }
 
 /// Each disk: where it is mounted, its free and total space.
@@ -138,21 +130,5 @@ mod tests {
         assert!(listed.lines().count() <= PROGRAMS_MAX + 1, "{listed}");
         // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
         assert!(listed.contains("iB"), "{listed}");
-    }
-
-    #[test]
-    fn the_time_names_the_weekday_and_the_time_zone() {
-        let now = time();
-        let weekdays = [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-        ];
-        assert!(weekdays.iter().any(|day| now.starts_with(day)), "{now}");
-        assert!(now.ends_with(')'), "{now}");
     }
 }
