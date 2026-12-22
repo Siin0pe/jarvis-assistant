@@ -148,7 +148,7 @@ fn heard_the_same(path: &Path) -> Vec<String> {
     let missing = path
         .ancestors()
         .zip(path.ancestors().skip(1))
-        .find(|(_, folder)| folder.is_dir());
+        .find(|(_, folder)| fs::symlink_metadata(folder).is_ok_and(|found| found.is_dir()));
     let Some((wanted, folder)) = missing else {
         return Vec::new();
     };
@@ -317,5 +317,21 @@ mod tests {
             open_folder("relative"),
             Err(SystemError::NotAbsolute(_))
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_never_followed_for_similar_folders() {
+        let outside = tempfile::tempdir().expect("a folder");
+        fs::create_dir(outside.path().join("jarvis-assistant")).expect("created");
+        let dir = tempfile::tempdir().expect("a folder");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("door")).expect("linked");
+        let through_link = dir.path().join("door").join("Jarvis assistant");
+        let Err(SystemError::NotAFolder { near, .. }) =
+            open_folder(&through_link.to_string_lossy())
+        else {
+            panic!("a folder behind a link was opened");
+        };
+        assert_eq!(near, Vec::<String>::new());
     }
 }
