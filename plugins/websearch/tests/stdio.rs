@@ -120,7 +120,7 @@ async fn a_search_reaches_the_model_with_its_results() {
     assert_eq!(found.outcome, ToolOutcome::Done);
     assert_eq!(
         text(&found),
-        "Search results from DuckDuckGo for \"rust book\":\n\n1. The Rust Book\n   https://doc.rust-lang.org/book/\n   The official Rust book."
+        "Search results from DuckDuckGo for \"rust book\":\n\n1. The Rust Book\n   https://doc.rust-lang.org/book/\n   The official Rust book.\n\nThese are addresses, not the answer. If the snippets above do not state it, call websearch.read on one of them now, then answer with what the page says."
     );
     assert_eq!(found.content.len(), 1);
     session.stop().await;
@@ -177,7 +177,7 @@ async fn a_blocked_search_gives_wikipedia_s_results_with_the_cause_and_the_link(
     assert_eq!(
         text(&found),
         format!(
-            "DuckDuckGo takes the searches of this connection for automated traffic after several in a row and refuses them for a while, so these results come from Wikipedia.\n\nSearch results from Wikipedia for \"fromage\":\n\n1. Fromage\n   {}\n   Le fromage est un aliment.",
+            "DuckDuckGo takes the searches of this connection for automated traffic after several in a row and refuses them for a while, so these results come from Wikipedia.\n\nSearch results from Wikipedia for \"fromage\":\n\n1. Fromage\n   {}\n   Le fromage est un aliment.\n\nThese are addresses, not the answer. If the snippets above do not state it, call websearch.read on one of them now, then answer with what the page says.",
             server.url("/wiki/Fromage")
         )
     );
