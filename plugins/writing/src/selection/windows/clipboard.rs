@@ -6,19 +6,11 @@
 //! once the clipboard holds another text it serves that text, and putting it
 //! back would restore nothing of the user's.
 
-#![expect(
-    unsafe_code,
-    reason = "`SendInput`, the keys that make the application copy or paste, is an unsafe system call; the clipboard itself goes through `clipboard-win`"
-)]
-
 use std::time::{Duration, Instant};
 
 use clipboard_win::{Clipboard, EnumFormats, ErrorCode, raw};
 use tokio_util::sync::CancellationToken;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-    VIRTUAL_KEY, VK_C, VK_CONTROL, VK_V,
-};
+use winsafe::{HwKbMouse, KEYBDINPUT, SendInput, co};
 
 use crate::error::WritingError;
 
@@ -45,7 +37,7 @@ pub(super) fn copy_selection(cancel: &CancellationToken) -> Result<String, Writi
     // The counter needs no open clipboard (`None` without access to the
     // window station).
     let before = raw::seq_num();
-    send_ctrl(VK_C, cancel)?;
+    send_ctrl(co::VK::CHAR_C, cancel)?;
     let deadline = Instant::now() + COPY_WAIT;
     loop {
         if cancel.is_cancelled() {
@@ -75,7 +67,7 @@ pub(super) fn replace(text: &str, cancel: &CancellationToken) -> Result<(), Writ
     }
     let guard = ClipboardGuard::save()?;
     write_text(text)?;
-    send_ctrl(VK_V, cancel)?;
+    send_ctrl(co::VK::CHAR_V, cancel)?;
     // The application reads the clipboard after `SendInput` returns.
     std::thread::sleep(PASTE_WAIT);
     drop(guard);
@@ -190,21 +182,18 @@ fn write_text(text: &str) -> Result<(), WritingError> {
 }
 
 /// Sends `Ctrl` and one key to the application that has the focus.
-fn send_ctrl(key: VIRTUAL_KEY, cancel: &CancellationToken) -> Result<(), WritingError> {
+fn send_ctrl(key: co::VK, cancel: &CancellationToken) -> Result<(), WritingError> {
     if cancel.is_cancelled() {
         return Err(WritingError::Cancelled);
     }
     let inputs = [
-        key_event(VK_CONTROL, false),
+        key_event(co::VK::CONTROL, false),
         key_event(key, false),
         key_event(key, true),
-        key_event(VK_CONTROL, true),
+        key_event(co::VK::CONTROL, true),
     ];
-    let size = i32::try_from(std::mem::size_of::<INPUT>()).map_err(|error| {
-        WritingError::Clipboard(format!("the key event size is not usable: {error}"))
-    })?;
-    // SAFETY: `inputs` is a whole array of keyboard events.
-    let sent = unsafe { SendInput(&inputs, size) };
+    let sent = SendInput(&inputs)
+        .map_err(|error| WritingError::Clipboard(format!("the keys were refused: {error}")))?;
     let expected = u32::try_from(inputs.len()).unwrap_or(u32::MAX);
     if sent != expected {
         return Err(WritingError::Clipboard(format!(
@@ -215,23 +204,16 @@ fn send_ctrl(key: VIRTUAL_KEY, cancel: &CancellationToken) -> Result<(), Writing
 }
 
 /// One keyboard event, pressed or released.
-fn key_event(key: VIRTUAL_KEY, released: bool) -> INPUT {
-    INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: key,
-                wScan: 0,
-                dwFlags: if released {
-                    KEYEVENTF_KEYUP
-                } else {
-                    KEYBD_EVENT_FLAGS::default()
-                },
-                time: 0,
-                dwExtraInfo: 0,
-            },
+fn key_event(key: co::VK, released: bool) -> HwKbMouse {
+    HwKbMouse::Kb(KEYBDINPUT {
+        wVk: key,
+        dwFlags: if released {
+            co::KEYEVENTF::KEYUP
+        } else {
+            co::KEYEVENTF::default()
         },
-    }
+        ..Default::default()
+    })
 }
 
 /// A Windows refusal, as text.

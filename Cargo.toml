@@ -252,6 +252,8 @@ map_err_ignore = "warn"
 # `large_types_passed_by_value`, `inefficient_to_string`).
 redundant_clone = "warn"
 needless_collect = "warn"
+# An `unsafe` block says in a `// SAFETY:` comment why it is sound (JAR-313).
+undocumented_unsafe_blocks = "warn"
 
 [profile.release]
 codegen-units = 1

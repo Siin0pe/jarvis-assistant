@@ -2,7 +2,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "GetSystemPowerStatus is an unsafe system API, wrapped in the smallest safe seam"
+    reason = "GetSystemPowerStatus is one unsafe call: winsafe 0.0.29 lacks it, and starship-battery 0.12 brings an unmaintained crate (JAR-313)"
 )]
 
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
