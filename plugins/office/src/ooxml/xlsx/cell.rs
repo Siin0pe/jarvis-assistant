@@ -2,7 +2,7 @@
 
 use jarvis_ooxml::xml::{Element, Node, is_xml_char};
 
-use super::book::{elements, is_true};
+use super::book::{elements, elements_mut, is_true};
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, Position};
 
@@ -126,6 +126,45 @@ pub(super) fn set(
     }
     extend_dimension(sheet, at);
     Ok(())
+}
+
+/// Drops the result each formula left in its cell, and in the cells it fills.
+/// Whether there was one.
+///
+/// `LibreOffice` shows the results an Excel file holds without computing them
+/// again, `fullCalcOnLoad` or not: only a result that is missing is computed.
+pub(super) fn forget_results(sheet: &mut Element) -> bool {
+    let filled: Vec<Area> = cells(sheet)
+        .filter_map(|(_, cell)| cell.child("f"))
+        .filter(|formula| formula.attr("t") == Some("array"))
+        .filter_map(|formula| Area::parse(formula.attr("ref")?))
+        .collect();
+    let mut forgotten = false;
+    let Some(data) = sheet.child_mut("sheetData") else {
+        return false;
+    };
+    let mut row_at = 0;
+    for row in elements_mut(data).filter(|element| element.name == "row") {
+        row_at = row_number(row).unwrap_or(row_at + 1);
+        let mut column = 0;
+        for cell in elements_mut(row).filter(|element| element.name == "c") {
+            column = column_number(cell).unwrap_or(column + 1);
+            let at = Position {
+                row: row_at,
+                column,
+            };
+            if cell.child("f").is_none() && !filled.iter().any(|area| area.contains(at)) {
+                continue;
+            }
+            let before = cell.children.len();
+            cell.children
+                .retain(|child| !matches!(child, Node::Element(element) if element.name == "v"));
+            // The type is the result's, a text or an error for example.
+            cell.attrs.retain(|(name, _)| name != "t");
+            forgotten |= cell.children.len() < before;
+        }
+    }
+    forgotten
 }
 
 /// The child of `parent` numbered `number`, or the one `make` gives, put in

@@ -129,11 +129,13 @@ fn a_changed_cell_leaves_every_other_part_as_it_was() {
     let old = sheet(&before);
     let start = old.find(r#"<c r="B2""#).unwrap();
     let end = start + old[start..].find("</c>").unwrap() + 4;
+    // And the total, which depended on it, loses its result.
     let expected = format!(
         r#"{}<c r="B2" s="1"><v>42.5</v></c>{}"#,
         &old[..start],
-        &old[end..]
+        old[end..].replace("<f>SUM(B1:B5)</f><v>100</v>", "<f>SUM(B1:B5)</f>")
     );
+    assert!(!expected.contains("<v>100</v>"));
     // The writer spells an apostrophe or a quote of a text another way.
     let expected = jarvis_ooxml::xml::parse(expected.as_bytes()).unwrap();
     let after = jarvis_ooxml::xml::parse(sheet(&after).as_bytes()).unwrap();
@@ -256,6 +258,26 @@ fn a_new_cell_takes_the_look_of_its_row_or_its_column() {
     ] {
         assert!(written.contains(expected), "{written}");
     }
+}
+
+/// `LibreOffice` shows the results a file holds, old ones included.
+#[test]
+fn the_old_results_of_every_sheet_leave_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = budget(dir.path());
+    let other = r#"<worksheet><sheetData><row r="1"><c r="A1" t="str"><f>'Budget &amp; co'!A1</f><v>vieux</v></c><c r="B1"><f t="array" ref="B1:B2">SORT(D1:D2)</f><v>8</v></c><c r="D1"><v>5</v></c></row><row r="2"><c r="B2"><v>9</v></c></row></sheetData></worksheet>"#;
+    jarvis_ooxml::Package::new(path.clone())
+        .replace_part("xl/worksheets/sheet2.xml", other.as_bytes())
+        .unwrap();
+    put(&path, "A1", text("neuf")).unwrap();
+    let after =
+        String::from_utf8(fixture::part(&path, "xl/worksheets/sheet2.xml").unwrap()).unwrap();
+    for old in ["vieux", "<v>8</v>", "<v>9</v>", "t=\"str\""] {
+        assert!(!after.contains(old), "{old}: {after}");
+    }
+    // What the user typed stays, and so do the formulas.
+    assert!(after.contains("<v>5</v>"), "{after}");
+    assert!(after.contains("SORT(D1:D2)"), "{after}");
 }
 
 /// Excel calls a workbook damaged when its chain names a cell with no formula.

@@ -73,6 +73,7 @@ pub(crate) fn write(
     cell::check(root, write.cell)?;
     book.check_tables(&part, write.cell)?;
     cell::set(root, write.cell, &write.content)?;
+    cell::forget_results(root);
     book.recalculate_when_opened()?;
     if cancel.is_cancelled() {
         return Err(OfficeError::Cancelled);

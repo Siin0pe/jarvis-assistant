@@ -27,12 +27,14 @@ icons, sparklines, a chart, a table, a note, a text box and a list:
   COM, nor the COM tools to a file.
 - **`calamine` reads.** It has no bound on a part's size, so each XML part is first read through
   the 64 MiB bound of `jarvis-ooxml`.
-- **`jarvis-ooxml` writes**: the sheet's part, and `calcPr` in `xl/workbook.xml`. A new cell takes
+- **`jarvis-ooxml` writes**: the sheet's part, `calcPr` in `xl/workbook.xml`, and the other sheets
+  that hold a formula. A new cell takes
   the style of its row or its column. A text goes in the cell (`inlineStr`), so the shared strings
   are not touched.
-- **No formula is computed.** The workbook asks to be computed when a spreadsheet opens it
-  (`fullCalcOnLoad`), and until then `xlsx.read_file` answers a formula, never its old result: an
-  old total must not pass for the new one.
+- **No formula is computed, and no old result is left.** A change drops the results of every
+  formula of the workbook, so the spreadsheet that opens it computes them. `fullCalcOnLoad` alone
+  is not enough: tried with LibreOffice 26.8.3, which showed the old total. Until then
+  `xlsx.read_file` answers a formula, never a result.
 - `calcChain.xml` goes with the links to it: Excel calls a workbook damaged when it lists a cell
   with no formula, and writes it again.
 - Refused, because the change would not show or Excel would repair the file: a protected sheet, a
@@ -46,6 +48,8 @@ icons, sparklines, a chart, a table, a note, a text box and a list:
 
 ## Consequences
 
+- A program that shows a workbook without computing it, such as a mail preview, shows no total until
+  a spreadsheet has saved the file.
 - Linux has Excel files; Windows has them without Excel.
 - A formula takes English names and commas, as the file holds it. A function newer than Excel 2010
   needs its `_xlfn.` prefix, which the model may not give: Excel then shows `#NAME?`.

@@ -3,6 +3,7 @@
 
 use quick_xml::escape::unescape;
 
+use super::cell::forget_results;
 use jarvis_ooxml::package::Package;
 use jarvis_ooxml::xml::{self, Document, Element, Node};
 
@@ -153,19 +154,42 @@ impl Book {
         Ok(())
     }
 
-    /// Writes the sheet and the workbook's part, and drops the calculation
+    /// The sheets but `changed` that held results, now without them: a formula
+    /// of any sheet may depend on the changed cell.
+    fn sheets_without_results(&self, changed: &str) -> Result<Vec<(String, Vec<u8>)>, OfficeError> {
+        let mut others = Vec::new();
+        for link in self.relationships(WORKBOOK)? {
+            if !link.kind.ends_with("/worksheet") || link.target == changed {
+                continue;
+            }
+            let mut sheet = self.load(&link.target)?;
+            if sheet.root_mut().is_some_and(forget_results) {
+                others.push((link.target, self.bytes(&sheet)?));
+            }
+        }
+        Ok(others)
+    }
+
+    /// Writes the sheet, whose results are already forgotten, the workbook's
+    /// part and the other sheets without theirs, and drops the calculation
     /// chain: it lists the cells with a formula, a spreadsheet writes it again,
     /// and Excel calls a workbook damaged when it lists a cell with none.
     pub(super) fn save(&self, part: &str, sheet: &Document) -> Result<(), OfficeError> {
         let sheet = self.bytes(sheet)?;
         let workbook = self.bytes(&self.workbook)?;
+        let others = self.sheets_without_results(part)?;
+        let mut changed: Vec<(&str, &[u8])> = vec![(part, &sheet), (WORKBOOK, &workbook)];
+        changed.extend(
+            others
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice())),
+        );
         let chain = self
             .relationships(WORKBOOK)?
             .into_iter()
             .find(|link| link.kind.ends_with("/calcChain"));
         let Some(chain) = chain else {
-            self.package
-                .change_parts(&[(part, &sheet), (WORKBOOK, &workbook)], &[])?;
+            self.package.change_parts(&changed, &[])?;
             return Ok(());
         };
         let links_part = relationships_part(WORKBOOK);
@@ -178,15 +202,12 @@ impl Book {
                 .attr("PartName")
                 .is_some_and(|part| part.eq_ignore_ascii_case(&name))
         });
-        self.package.change_parts(
-            &[
-                (part, &sheet),
-                (WORKBOOK, &workbook),
-                (&links_part, &self.bytes(&links)?),
-                (CONTENT_TYPES, &self.bytes(&types)?),
-            ],
-            &[&chain.target],
-        )?;
+        let (links, types) = (self.bytes(&links)?, self.bytes(&types)?);
+        changed.extend([
+            (links_part.as_str(), links.as_slice()),
+            (CONTENT_TYPES, types.as_slice()),
+        ]);
+        self.package.change_parts(&changed, &[&chain.target])?;
         Ok(())
     }
 
@@ -262,6 +283,14 @@ fn unreadable(package: &Package, reason: String) -> OfficeError {
 /// An element's element children.
 pub(super) fn elements(parent: &Element) -> impl Iterator<Item = &Element> {
     parent.children.iter().filter_map(|child| match child {
+        Node::Element(element) => Some(element),
+        _ => None,
+    })
+}
+
+/// An element's element children, to change them.
+pub(super) fn elements_mut(parent: &mut Element) -> impl Iterator<Item = &mut Element> {
+    parent.children.iter_mut().filter_map(|child| match child {
         Node::Element(element) => Some(element),
         _ => None,
     })
