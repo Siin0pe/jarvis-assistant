@@ -1,6 +1,6 @@
 //! What the voice says of a sentence: its text without the Markdown. The
 //! HUD shows the answer with its marks hidden; the voice never reads « astérisque »,
-//! a link's address or a code block (EF-04), nor a tool's name or a call
+//! a link's address, an id or a code block (EF-04, `unreadable`), nor a tool's name or a call
 //! the model wrote as text instead of making it. A tool is said by its
 //! label (`ToolNames`), as the answer and the card show it.
 //!
@@ -14,6 +14,8 @@ use std::sync::Arc;
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
 
 use super::tool_names::ToolNames;
+
+mod unreadable;
 
 /// Opens and closes a call written as text, in the chat template's syntax.
 const CALL_OPEN: &str = "<tool_call>";
@@ -83,6 +85,7 @@ impl SpeechFilter {
         let mut text = plain_text(&self.names.labelled(line));
         // Marks of emphasis that spans sentences stay unparsed in each one.
         text.retain(|c| !matches!(c, '*' | '`'));
+        let text = unreadable::readable(&text)?;
         // Decoration only: nothing to say.
         if !text.chars().any(char::is_alphanumeric) {
             return None;
