@@ -3440,6 +3440,7 @@ dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
+ "jiff 1.1.0",
  "mime",
  "parking_lot",
  "reqwest",

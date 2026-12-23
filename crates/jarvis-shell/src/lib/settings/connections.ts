@@ -71,6 +71,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     ids: [],
     alwaysAllowBy: null,
     untrustedOutput: true,
+    liveData: false,
   }));
 }
 

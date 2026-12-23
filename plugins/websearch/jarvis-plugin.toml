@@ -16,4 +16,5 @@ mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
 tools = [
   { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, access = "reads", untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
   { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/url}", fr = "Lire {/url}" } },
+  { name = "websearch.query_api", label = { en = "Get live figures", fr = "Lire des données en direct" }, access = "reads", untrustedOutput = true, liveData = true, summary = { en = "Ask {/url}", fr = "Demander à {/url}" } },
 ]

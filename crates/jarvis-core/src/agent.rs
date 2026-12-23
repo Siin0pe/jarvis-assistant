@@ -24,6 +24,7 @@ use crate::settings_tool::SettingsLink;
 mod calls;
 mod claims;
 mod given;
+mod live;
 mod ports;
 mod prompt;
 mod run;

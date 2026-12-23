@@ -66,6 +66,14 @@ impl State {
             .unwrap_or_default()
     }
 
+    /// Whether `tool` of `plugin` gives figures that change. Never a core
+    /// tool, which no manifest lists.
+    pub(super) fn live_data(&self, plugin: &PluginId, tool: &str) -> bool {
+        self.policies
+            .iter()
+            .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
@@ -160,6 +168,7 @@ mod tests {
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
             ToolRules {
                 untrusted_output: true,
+                live_data: false,
                 ids: Vec::new(),
                 always_allow_by: None,
                 ..assess::core_policy("settings.set").expect("a core tool")

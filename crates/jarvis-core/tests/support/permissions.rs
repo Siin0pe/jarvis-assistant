@@ -120,6 +120,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             ids: Vec::new(),
             always_allow_by: None,
             untrusted_output: false,
+            live_data: false,
             slow: None,
             label: None,
         },
@@ -137,6 +138,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             always_allow_by: None,
             // A file holds text the user may not have written.
             untrusted_output: true,
+            live_data: false,
             slow: None,
             label: Some(ToolLabel {
                 en: "Read a file".to_owned(),
