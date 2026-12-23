@@ -2,12 +2,6 @@
 //! carries the folder, its disk's free space and the space needed, and
 //! `onboarding.models_folder` records a checked choice before any download.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 
 use async_trait::async_trait;

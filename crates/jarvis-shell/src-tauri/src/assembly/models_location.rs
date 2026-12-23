@@ -123,7 +123,7 @@ impl ModelsLocation for ShellModelsLocation {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, std::time::Duration::as_nanos)
+                .map_or(0, |elapsed| elapsed.as_nanos())
         ));
         let written = std::fs::OpenOptions::new()
             .write(true)
