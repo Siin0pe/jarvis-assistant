@@ -2,7 +2,8 @@
   // A past conversation (mockup `Historique`): its first request as the
   // title, when, then each turn: the request in a
   // bubble, the actions done, the answer as text, its Markdown marks hidden
-  // as in the full screen (JAR-317), never `{@html}`.
+  // as in the full screen (JAR-317), never `{@html}`. Each message has its
+  // time, and a conversation of several days names each of them.
   // « Reprendre » continues it and « Supprimer » deletes it, after a
   // second press.
   import { tick } from "svelte";
@@ -11,7 +12,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import type { SessionActions } from "./actions.svelte";
-  import { whenLabel } from "./days";
+  import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
   import { actionsOf, endOf } from "./turns";
 
@@ -70,6 +71,10 @@
   };
 </script>
 
+{#snippet timeOf(ms: number)}
+  <time datetime={new Date(ms).toISOString()}>{timeLabel(ms)}</time>
+{/snippet}
+
 <div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
   {#if reader.loading}
     <p class="note" role="status">{texts.history.sessionLoading}</p>
@@ -77,34 +82,51 @@
     <p class="note" role="alert">{failures[reader.failure]}</p>
   {:else if reader.session !== null}
     {@const session = reader.session}
+    {@const days = groupByDay(session.turns, (turn) => turn.startedAtMs, nowMs)}
     <article aria-labelledby="{detailId}-title">
       <header>
         <h1 id="{detailId}-title" class="text-title">{title(session)}</h1>
         <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
-      {#each session.turns as turn (turn.id)}
-        {@const actions = actionsOf(turn)}
-        {@const end = endOf(turn)}
-        <section class="turn">
-          {#if turn.input.source === "notice"}
-            <p class="notice"><span>{texts.history.notice}</span> {turn.input.text}</p>
-          {:else}
-            <p class="request">{turn.input.text}</p>
-          {/if}
-          {#if actions.length > 0}
-            <ul class="actions" aria-label={texts.history.actionsLabel}>
-              {#each actions as action (action.id)}
-                <li>{action.text}{texts.history.action[action.outcome]}</li>
-              {/each}
-            </ul>
-          {/if}
-          {#if turn.output !== ""}
-            <p class="answer">{shownText(turn.output)}</p>
-          {/if}
-          {#if end !== null}
-            <p class="end">{texts.history.end[end]}</p>
-          {/if}
-        </section>
+      {#each days as day (day.key)}
+        {#if days.length > 1}
+          <h2>{day.label}</h2>
+        {/if}
+        {#each day.items as turn (turn.id)}
+          {@const actions = actionsOf(turn)}
+          {@const end = endOf(turn)}
+          <section class="turn">
+            {#if turn.input.source === "notice"}
+              <div class="message">
+                <p class="notice"><span>{texts.history.notice}</span> {turn.input.text}</p>
+                {@render timeOf(turn.startedAtMs)}
+              </div>
+            {:else}
+              <div class="message asked">
+                <p class="request">{turn.input.text}</p>
+                {@render timeOf(turn.startedAtMs)}
+              </div>
+            {/if}
+            {#if actions.length > 0}
+              <ul class="actions" aria-label={texts.history.actionsLabel}>
+                {#each actions as action (action.id)}
+                  <li>{action.text}{texts.history.action[action.outcome]}</li>
+                {/each}
+              </ul>
+            {/if}
+            {#if turn.output !== ""}
+              <div class="message">
+                <p class="answer">{shownText(turn.output)}</p>
+                {#if turn.endedAtMs !== null}
+                  {@render timeOf(turn.endedAtMs)}
+                {/if}
+              </div>
+            {/if}
+            {#if end !== null}
+              <p class="end">{texts.history.end[end]}</p>
+            {/if}
+          </section>
+        {/each}
       {/each}
     </article>
   {:else if listed}
@@ -183,8 +205,31 @@
     gap: var(--space-24);
   }
 
+  h2 {
+    margin: 0;
+    font-size: var(--text-small);
+    font-weight: inherit;
+    text-align: center;
+    color: var(--color-text-muted);
+  }
+
+  .message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+  }
+
+  .asked {
+    align-items: flex-end;
+  }
+
+  time {
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
   .request {
-    align-self: flex-end;
     max-width: 520px;
     margin: 0;
     padding: var(--space-14) var(--space-18);
