@@ -16,7 +16,7 @@
 
 mod lexicon;
 
-use jarvis_protocol::spoken_name::{NAME_ENDINGS, is_spoken_name, without_repeats};
+use jarvis_protocol::spoken_name::{is_spoken_name, sounds_like_name};
 use lexicon::{
     AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS,
     HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, REQUEST_OPENERS, YOU,
@@ -317,22 +317,6 @@ fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
                 && text[word.end..next.start].trim().is_empty()
         });
     glued || (sounds_like_name(&word.key, HEARD_ONSETS) && request_follows)
-}
-
-/// Whether a folded word sounds like « Jarvis » heard with another first
-/// sound: a sound of `onsets` ([`HEARD_ONSETS`] or [`HEARD_ALONE_ONSETS`]), `a`, an optional `r`, `v` and an
-/// ending of [`NAME_ENDINGS`], repeated letters reduced (« Travis »,
-/// « Tavis », « Charvis »).
-fn sounds_like_name(key: &str, onsets: &[&str]) -> bool {
-    let reduced = without_repeats(key);
-    onsets.iter().any(|onset| {
-        reduced
-            .strip_prefix(onset)
-            .and_then(|rest| rest.strip_prefix('a'))
-            .map(|rest| rest.strip_prefix('r').unwrap_or(rest))
-            .and_then(|rest| rest.strip_prefix('v'))
-            .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
-    })
 }
 
 /// Whether a folded word may stand before a call: an interjection, or a

@@ -164,6 +164,19 @@ impl Orchestrator {
             && self.running_turn().await.is_some()
     }
 
+    /// « Arrêter » (`conversation.suspend`): silences Jarvis, interrupts the
+    /// turn that runs, then pauses listening and keeps the conversation
+    /// (ADR-0127).
+    ///
+    /// The voice first: the lock is held while a turn is being replaced, and
+    /// he would speak meanwhile. The lock is then kept until listening is
+    /// paused, so no request starts a turn in between.
+    pub(super) async fn suspend(&self) {
+        self.voice.stop().await;
+        let _no_new_turn = self.interrupt_held().await;
+        self.listen.pause().await;
+    }
+
     /// The push-to-talk key (`voice.ptt`): the microphone runs in
     /// `Ptt` mode while it is held, so the voice hears a request without
     /// the wake word and ends the utterance where the audio stops when it

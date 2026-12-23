@@ -4,7 +4,8 @@
   // or any character typed in the window, opens it with that character.
   // Enter sends `turn.submit`; Escape closes it (and does not reduce the
   // window). « Arrêter » silences the answer, then pauses listening and
-  // keeps the conversation: « Jarvis » resumes it (ADR-0127). While
+  // keeps the conversation: « Jarvis » resumes it (ADR-0127); with no answer
+  // to cut, the same button is named for the pause. While
   // the model cannot answer, the field and its buttons are disabled: the
   // core would refuse the request.
   import { tick, untrack } from "svelte";
@@ -42,8 +43,8 @@
   let field: HTMLInputElement | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
 
-  const running = $derived(isRunning(turn) ? turn.id : null);
-  const stoppable = $derived(running !== null || speaking || listening);
+  /** Whether there is an answer to cut; else the button only pauses listening. */
+  const answering = $derived(isRunning(turn) || speaking);
   const id = $props.id();
 
   $effect(() => {
@@ -85,18 +86,6 @@
     if (text === "" || sending || !ready) return;
     const outcome = await run({ type: "turn.submit", text });
     if (outcome !== null) await close();
-  }
-
-  async function stop(): Promise<void> {
-    // The voice first: listening may take a moment to change. The turn's
-    // interruption cuts the voice too.
-    if (running !== null) await run({ type: "turn.interrupt", turnId: running });
-    else if (speaking) await run({ type: "speech.stop" });
-    // Whatever the first command answered, listening pauses; its refusal
-    // stays shown.
-    const refused = error;
-    await run({ type: "listen.pause" });
-    error ??= refused;
   }
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */
@@ -143,8 +132,15 @@
       {texts.entry.open}
     </button>
   {/if}
-  {#if stoppable}
-    <Button size="compact" variant="danger" onclick={() => void stop()} disabled={sending}>{texts.entry.stop}</Button>
+  {#if answering || listening}
+    <Button
+      size="compact"
+      variant={answering ? "danger" : "secondary"}
+      onclick={() => void run({ type: "conversation.suspend" })}
+      disabled={sending}
+    >
+      {answering ? texts.entry.stop : texts.entry.pause}
+    </Button>
   {/if}
   {#if error !== null}
     <p id="{id}-error" class="error" role="alert">{error}</p>

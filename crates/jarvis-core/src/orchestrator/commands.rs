@@ -1,11 +1,12 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
 //! profiles, listening, the history and the settings (spec §6.7):
-//! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
-//! `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
-//! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
-//! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
-//! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
-//! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
+//! `turn.submit`, `turn.interrupt`, `speech.stop`,
+//! `conversation.suspend`, `voice.output`, `voice.ptt`, `profile.list`,
+//! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`,
+//! `history.list`, `history.get`, `history.resume`, `history.delete`,
+//! `memory.list`, `memory.forget`, `memory.clear`, `settings.get`,
+//! `settings.update`, `audio.devices`, `voice.list`, `voice.test`,
+//! `theme.select`, `hud.show`, `tool.run`.
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
@@ -42,6 +43,10 @@ impl Orchestrator {
             Command::TurnInterrupt { turn_id } => accepted(self.interrupt(&turn_id).await),
             Command::SpeechStop => {
                 self.stop_speech().await;
+                CommandOutcome::Accepted
+            }
+            Command::ConversationSuspend => {
+                self.suspend().await;
                 CommandOutcome::Accepted
             }
             Command::VoiceOutput { enabled } => {

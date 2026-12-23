@@ -108,7 +108,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::Pause,
         &[
             "pause",
-            // « pause » as a recognizer may write it, said alone.
+            // Sounds the same as « pause » in French. Added for that:
+            // no transcript kept here shows the recognizer writing it.
             "pose",
             "arrête de m'écouter",
             "stop listening to me",

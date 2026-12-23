@@ -456,3 +456,44 @@ async fn a_barge_in_silences_the_voice_before_a_listening_transition_ends() {
     woken.unwrap();
     silenced.expect("the voice waited for the listening transition");
 }
+
+#[tokio::test]
+async fn suspending_silences_the_voice_before_a_replaced_turn_ends() {
+    let mut s = setup_with(
+        vec![
+            Answer::Hang(text(&["Première phrase du résumé. Et"])),
+            Answer::Hang(text(&["Autre réponse"])),
+        ],
+        FakeTools::new(&[]),
+        true,
+        Arc::new(HeldVoice::default()),
+    );
+    s.orchestrator.submit(ask("résume")).await;
+    while s.voice.inner.spoken().is_empty() {
+        tokio::task::yield_now().await;
+    }
+
+    let suspend = async {
+        // The new request has cut the first turn, and waits for its end.
+        while s.voice.inner.stops() == 0 {
+            tokio::task::yield_now().await;
+        }
+        let suspend = Command::ConversationSuspend;
+        s.orchestrator.try_handle(suspend).await
+    };
+    let silenced = async {
+        let silenced = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while s.voice.inner.stops() < 2 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        s.voice.open.send_replace(true);
+        silenced
+    };
+    let (second, suspended, silenced) =
+        tokio::join!(s.orchestrator.submit(ask("et puis")), suspend, silenced);
+    silenced.expect("the voice waited for the replaced turn");
+    suspended.unwrap();
+    until_ended(&mut s.events, &second).await;
+}

@@ -13,17 +13,18 @@ The barge-in had an order problem of its own: the core changed its listening bef
 
 ## Decision
 
-1. **The voice stops first, everywhere the user interrupts.** On `voice.bargein` the core calls the voice's `stop` before it waits for anything. « Arrêter » sends `turn.interrupt` (or `speech.stop` when only the voice still sounds) before `listen.pause`.
-2. **« Arrêter » then pauses listening** and keeps the conversation: « Jarvis », the shortcut or the orb's menu resumes it. At rest there is nothing to pause, and Jarvis stays at rest. The pause is sent even when the first command is refused, and that refusal stays shown.
-3. **It shows while a turn runs, while Jarvis speaks and while he listens.**
+1. **The voice stops first on a barge-in and on « Arrêter ».** On `voice.bargein` and `conversation.suspend` the core calls the voice's `stop` before it waits for anything. The other two interruptions name a turn, and wait to know that it is the one running: « stop », said over a turn, never cuts a later one, and `turn.interrupt` does nothing to a turn already over.
+2. **« Arrêter » is one command of the core, `conversation.suspend`**: it silences Jarvis, interrupts the turn that runs, then pauses listening and keeps the conversation. No turn starts between the interruption and the pause. « Jarvis », the shortcut or the orb's menu resumes it. At rest there is nothing to pause, and Jarvis stays at rest.
+3. **It shows while a turn runs, while Jarvis speaks and while he listens.** When he only listens there is no answer to stop, so the button reads « Mettre l'écoute en pause », as in the orb's menu.
 4. **Saying « stop » is unchanged**: it silences Jarvis and keeps the follow-up window open. So is the follow-up after an ordinary answer ([ADR-0097](ADR-0097-follow-up-hears-every-reply.md)).
 
 ## Consequences
 
 - One click makes Jarvis silent and deaf until he is called; a user who wanted only to cut the answer and go on talking says « stop » or « Jarvis ».
-- « Arrêter » is on screen more often: during each listening window too.
-- « Arrêter » is two commands: if the core is lost between them, the voice is silent and listening goes on.
-- The time gained on a barge-in is not measured on the reference machine. A test holds a listening transition and checks that the voice is silenced meanwhile.
+- The button is on screen more often: during each listening window too.
+- `conversation.suspend` names no turn: a click that races a new request stops that request too.
+- `PROTOCOL_VERSION` becomes 56. Plugin widgets and the orb's window may not send the command.
+- The time gained on a barge-in is not measured on the reference machine. Tests hold a listening transition, then a turn being replaced, and check that the voice is silenced meanwhile.
 
 ## Sources
 

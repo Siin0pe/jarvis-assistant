@@ -10,7 +10,7 @@
 /// « Jarvis », « Jarvise » and « Jarvisse » (French spellings of the name),
 /// « Jarvi » (how the French voices say « Jarvis »),
 /// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves », « Jarvez ».
-pub const NAME_ENDINGS: &[&str] = &[
+const NAME_ENDINGS: &[&str] = &[
     "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es", "ez",
 ];
 
@@ -20,7 +20,7 @@ pub const NAME_ENDINGS: &[&str] = &[
 const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
 
 /// Whether `word`, case folded and without accents, is a sure spelling of
-/// « Jarvis »: `j` or `dj`, `arv`, and an ending of [`NAME_ENDINGS`], or
+/// « Jarvis »: `j` or `dj`, `arv`, and an ending of the name, or
 /// another spelling the recognizer writes; repeated letters and a straight
 /// apostrophe do not count.
 ///
@@ -46,10 +46,35 @@ pub fn is_spoken_name(word: &str) -> bool {
         .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
 }
 
+/// Whether `word`, case folded and without accents, sounds like « Jarvis »
+/// heard with another first sound: a sound of `onsets`, `a`, an optional
+/// `r`, `v` and an ending of the name (« Travis », « Tavis », « Charvis »).
+/// Such a word can be another name: the caller says where it counts.
+///
+/// # Example
+///
+/// ```
+/// use jarvis_protocol::spoken_name::sounds_like_name;
+///
+/// assert!(sounds_like_name("travisse", &["tr"]));
+/// assert!(!sounds_like_name("travail", &["tr"]));
+/// ```
+#[must_use]
+pub fn sounds_like_name(word: &str, onsets: &[&str]) -> bool {
+    let reduced = without_repeats(word);
+    onsets.iter().any(|onset| {
+        reduced
+            .strip_prefix(onset)
+            .and_then(|rest| rest.strip_prefix('a'))
+            .map(|rest| rest.strip_prefix('r').unwrap_or(rest))
+            .and_then(|rest| rest.strip_prefix('v'))
+            .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
+    })
+}
+
 /// `word` without its apostrophes, each run of one letter reduced to one
 /// (« jarvisse » is `jarvise`), as [`NAME_ENDINGS`] is written.
-#[must_use]
-pub fn without_repeats(word: &str) -> String {
+fn without_repeats(word: &str) -> String {
     let mut letters: Vec<char> = word.chars().filter(|c| *c != '\'').collect();
     letters.dedup();
     letters.into_iter().collect()

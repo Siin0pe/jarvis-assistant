@@ -272,6 +272,11 @@ pub enum Command {
     /// without stopping the turn: the text keeps coming in the HUD.
     #[serde(rename = "speech.stop")]
     SpeechStop,
+    /// « Arrêter »: silence Jarvis, stop the turn that runs, if any, then
+    /// pause listening and keep the conversation, as one command (EF-05,
+    /// EF-26). At rest there is nothing to pause. Never refused.
+    #[serde(rename = "conversation.suspend")]
+    ConversationSuspend,
     /// Cut or restore the assistant's voice (EF-14).
     #[serde(rename = "voice.output")]
     VoiceOutput {

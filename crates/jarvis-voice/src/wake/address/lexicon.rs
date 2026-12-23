@@ -8,7 +8,8 @@
 //! on the reference machine; the English lists follow the same roles.
 
 /// Sounds a recognizer writes for the « dj » of a half-heard « Jarvis »,
-/// before `a`, an optional `r`, `v` and an ending of `NAME_ENDINGS`:
+/// before `a`, an optional `r`, `v` and an ending of the name
+/// (`jarvis_protocol::spoken_name::sounds_like_name`):
 /// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis », « Parvis »,
 /// « Chavez ». Such a word is a real name or word elsewhere, so it counts
 /// only where a call stands: first in the sentence, and followed by a

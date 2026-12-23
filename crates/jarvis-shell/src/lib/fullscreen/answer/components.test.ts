@@ -346,44 +346,42 @@ describe("the keyboard entry", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  function stopButton(root: ParentNode): HTMLButtonElement {
-    const stop = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Arrêter");
-    if (stop === undefined) throw new Error("no « Arrêter »");
-    return stop;
+  function button(root: ParentNode, name: string): HTMLButtonElement {
+    const found = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+    if (found === undefined) throw new Error(`no « ${name} »`);
+    return found;
   }
 
-  it("offers « Arrêter » during a turn, which interrupts that turn, then pauses listening", async () => {
+  it("offers « Arrêter » during a turn, as one command of the core", async () => {
     const { state } = await replay("typed_stop", 4_000);
     const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
-    stopButton(root).click();
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }, { type: "listen.pause" }]));
+    button(root, "Arrêter").click();
+    await vi.waitFor(() => expect(button(root, "Arrêter").disabled).toBe(false));
+    expect(sent).toEqual([{ type: "conversation.suspend" }]);
   });
 
-  it("silences an answer still spoken once its turn ended, then pauses listening", async () => {
+  it("offers « Arrêter » while an answer is still spoken once its turn ended", async () => {
     const send = vi.fn<Send>(async () => ({ status: "accepted" }));
-    const root = render(Composer, { turn: null, send, ready: true, speaking: true });
-    stopButton(root).click();
-    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "speech.stop" }], [{ type: "listen.pause" }]]));
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: true });
+    button(root, "Arrêter").click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
   });
 
-  it("only pauses listening when Jarvis is silent and listens", async () => {
+  it("names the button for the pause when Jarvis is silent and listens", async () => {
     const send = vi.fn<Send>(async () => ({ status: "accepted" }));
     const root = render(Composer, { turn: null, send, ready: true, listening: true });
-    stopButton(root).click();
-    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "listen.pause" }]]));
+    expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
+    button(root, "Mettre l'écoute en pause").click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
   });
 
-  it("pauses listening and says why when the answer could not be stopped", async () => {
-    const send = vi.fn<Send>(async (command) => {
-      if (command.type === "speech.stop") throw new Error("out of reach");
-      return { status: "accepted" };
+  it("says why when Jarvis could not be reached", async () => {
+    const send = vi.fn<Send>(async () => {
+      throw new Error("out of reach");
     });
     const root = render(Composer, { turn: null, send, ready: true, speaking: true });
-    stopButton(root).click();
+    button(root, "Arrêter").click();
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
-    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: "listen.pause" }));
-    await vi.waitFor(() => expect(stopButton(root).disabled).toBe(false));
-    expect(root.querySelector("[role=alert]")).not.toBeNull();
   });
 
   it("offers no « Arrêter » once the turn ended", async () => {
