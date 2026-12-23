@@ -300,6 +300,14 @@ impl LeakGuard {
         released
     }
 
+    /// Adds the last piece of the answer without sending any of it yet: the
+    /// step's end decides it whole, so the end of a step is never split.
+    pub(crate) fn push(&mut self, delta: &str) {
+        if !self.cut {
+            self.pending.push_str(delta);
+        }
+    }
+
     /// Ends the step: returns what still waited, or the refusal when the
     /// tail completed a copy.
     pub(crate) fn finish(&mut self) -> String {

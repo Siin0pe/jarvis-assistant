@@ -65,7 +65,7 @@ pub(super) async fn answer(
                     return Ok(Answer::Cut);
                 };
                 if let Some(rest) = rest {
-                    show(&mut leak, &rest, &mut said, cancel, events).await?;
+                    leak.push(&rest);
                 }
                 let tail = leak.finish();
                 if !tail.is_empty() {
