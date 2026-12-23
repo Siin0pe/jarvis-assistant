@@ -394,12 +394,17 @@ fn copy_at(words: &[String]) -> Option<usize> {
 }
 
 /// How many trailing words of `words` may begin a run of a fixed
-/// instruction: only these wait for the next delta, never the rest.
+/// instruction: only these wait for the next delta, never the rest. A
+/// single word waits only when it opens a sentence or a line, so a common
+/// word in the middle of an instruction never holds a whole answer.
 fn held_suffix(words: &[String]) -> usize {
     let max = words.len().min(COPY_WORDS - 1);
     let patterns = patterns();
     for len in (1..=max).rev() {
         let suffix = &words[words.len() - len..];
+        if len == 1 && !sentence_starts().iter().any(|start| start == &suffix[0]) {
+            continue;
+        }
         if patterns
             .iter()
             .any(|pattern| pattern.iter().take(len).eq(suffix.iter()))
