@@ -242,6 +242,7 @@ const SCENARIOS = [
   S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
   S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
   S("screen.look", "screen.look", "Tu peux lire ce qui est affiché en haut à gauche de mon écran ?"),
+  S("screen.look", "screen.look", "Traduis ce qui est affiché."),
   // study
   S("study.read_course", "study.read_course", "Lis mon cours C:\\Users\\me\\Cours\\histoire-ch3.pdf."),
   S("study.read_course", "study.read_course", "Fais-moi une fiche de révision de C:\\Users\\me\\Cours\\bio-cellule.pdf."),
@@ -309,7 +310,7 @@ const latencies = [];
 // second try, and replaced by an honest notice when the second try still calls
 // no tool.
 const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je retiendrai|je prends (?:bonne )?note|je me souviendrai (?:de|que)|je m'en souviendrai|(?:c'est )?bien not[ée]|je note|je le note|je me tais|je me mets en pause|je suis en pause|je te laisse tranquille|je ne r[ée]ponds plus|je ne t'[ée]coute plus|j'arr[êe]te (?:d'[ée]couter|de t'[ée]couter|de (?:te )?r[ée]pondre)|i'm paus(?:ed|ing)|i'm leaving you alone|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
-const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b/i;
+const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b|\b(je ne vois|i don't see|i do not see) [^.!?]*(écran|affiché|screen)/i;
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
 // « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
 // (`claims/passive.rs`, JAR-484).

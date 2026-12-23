@@ -25,6 +25,7 @@ mod mail;
 mod own;
 mod passive;
 mod phrases;
+mod unseen;
 pub(super) mod words;
 
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
@@ -49,7 +50,8 @@ pub(super) enum Claim {
     /// replaced by an honest notice when the second try still calls no tool
     /// (JAR-425).
     Action,
-    /// It said it cannot (« Je ne peux pas… », « Je n'ai pas accès… »):
+    /// It said it cannot (« Je ne peux pas… », « Je n'ai pas accès… »,
+    /// « Je ne vois pas d'écran »):
     /// asked again once in case a tool can, and kept on the second try when
     /// it really cannot.
     Refusal,
@@ -95,7 +97,8 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
         }
         refusal |= REFUSAL_CLAIMS
             .iter()
-            .any(|pattern| found(sentence, pattern, Future::Any));
+            .any(|pattern| found(sentence, pattern, Future::Any))
+            || unseen::claimed(sentence);
     }
     refusal.then_some(Claim::Refusal)
 }
@@ -225,7 +228,8 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     {
         return true;
     }
-    watch == Watch::Any && REFUSAL_CLAIMS.iter().any(starts_or_begins)
+    watch == Watch::Any
+        && (REFUSAL_CLAIMS.iter().any(starts_or_begins) || unseen::could_begin(&text))
 }
 
 #[cfg(test)]
