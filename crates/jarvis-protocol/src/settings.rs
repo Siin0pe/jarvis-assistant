@@ -73,7 +73,7 @@ pub struct CoreSettings {
     pub wake_word: bool,
     /// Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
     /// only while the key or the button is held, neither his name nor a
-    /// follow-up. `voice.set_mode` with `listen` or `ptt` records it.
+    /// follow-up.
     pub push_to_talk: bool,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,

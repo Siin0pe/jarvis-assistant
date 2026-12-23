@@ -287,7 +287,7 @@
     {#if store !== null}
       <div class="entry">
         {#if voiceMode !== null && hud?.settings}
-          <Microphone mode={voiceMode} settings={hud.settings} send={send ?? coreSend} {hold} />
+          <Microphone mode={voiceMode} send={send ?? coreSend} {hold} />
         {/if}
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />

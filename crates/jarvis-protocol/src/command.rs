@@ -21,7 +21,7 @@ use crate::plugin::SettingValue;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
 use crate::theme::Theme;
-use crate::voice::{Lang, VoiceMode};
+use crate::voice::Lang;
 
 mod error;
 mod outcome;
@@ -152,11 +152,12 @@ pub enum Command {
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,
-    /// Change how the microphone is used.
-    #[serde(rename = "voice.set_mode")]
-    VoiceSetMode {
-        /// The new mode.
-        mode: VoiceMode,
+    /// Cut the microphone, or open it again. The core knows the mode it
+    /// opens in: `CoreSettings::push_to_talk` says it.
+    #[serde(rename = "voice.mute")]
+    VoiceMute {
+        /// `true`: Jarvis hears nothing, his name included.
+        muted: bool,
     },
     /// Push-to-talk key pressed or released, in `ptt` mode.
     #[serde(rename = "voice.ptt")]

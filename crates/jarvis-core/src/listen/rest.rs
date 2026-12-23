@@ -9,17 +9,48 @@ use std::sync::atomic::Ordering;
 use jarvis_protocol::ListenState;
 
 use super::ListenController;
+use super::schedule::{Deadline, Opener};
 use super::transition::{Request, Rest};
 
 impl ListenController {
+    /// [`answered`](Self::answered), with `order` held by the caller.
+    ///
+    /// Out of the hands-free listening no window follows the answer, but
+    /// the one the push-to-talk key opened stays: a request said over the
+    /// answer ends the turn before its transcript comes.
+    pub(super) async fn answered_in_order(&self) {
+        let rest = {
+            let mut timers = self.timers.lock();
+            self.arm_exchange(&mut timers);
+            if self.state() != ListenState::Active || timers.key_held {
+                return;
+            }
+            if timers.follows_up() && self.hands_free.load(Ordering::Acquire) {
+                let follow_up = self.timeouts.lock().follow_up;
+                self.arm(&mut timers, Deadline::Window, follow_up);
+                timers.opened_by = Opener::Answer;
+                false
+            } else {
+                !timers.busy() && timers.window.is_none() && timers.transcript.is_none()
+            }
+        };
+        if rest {
+            self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
+        }
+    }
+
     /// Closes the listening window (« merci », « c'est bon »): Jarvis goes
     /// back to rest, the conversation kept, and the next request needs
     /// « Jarvis ». A turn still running or an answer being spoken keeps him
-    /// awake until its end, which opens a window again.
+    /// awake until its end, which opens a window again. While the
+    /// push-to-talk key is held, the window stays: its release closes it.
     pub async fn close_window(&self) {
         let _order = self.order.lock().await;
         let rest = {
             let mut timers = self.timers.lock();
+            if timers.key_held {
+                return;
+            }
             timers.window = None;
             timers.transcript = None;
             timers.utterance = None;
@@ -30,15 +61,17 @@ impl ListenController {
         }
     }
 
-    /// Whether the microphone listens by itself (`voice.set_mode`): cut, or
+    /// Whether the microphone listens by itself (`voice.mode`): cut, or
     /// in push to talk, it hears nothing in a window. The open one closes
     /// at once, the conversation kept and the turn that runs going on, and
     /// an answer opens none, so the HUD never shows Jarvis listening while
-    /// the microphone is closed.
+    /// the microphone is closed. The window of a key still held stays: the
+    /// microphone hears it.
     pub(crate) async fn set_hands_free(&self, hands_free: bool) {
         let _order = self.order.lock().await;
         self.hands_free.store(hands_free, Ordering::Release);
-        if !hands_free {
+        let held = self.timers.lock().key_held;
+        if !hands_free && !held {
             self.apply_in_order(Request::Rest(Rest::MicrophoneClosed))
                 .await;
         }

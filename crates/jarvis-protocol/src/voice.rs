@@ -32,7 +32,7 @@ pub enum WakeSource {
     Shortcut,
 }
 
-/// How the microphone is used (`voice.set_mode`).
+/// How the microphone is used (`voice.mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -190,6 +190,11 @@ pub enum VoiceEvent {
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
     BargeIn,
+    /// The release of the push-to-talk key was applied
+    /// (`VoiceLink::push_to_talk`): the transcript of the utterance it
+    /// ended, if any, was sent before, and nothing more comes of it.
+    #[serde(rename = "voice.released")]
+    Released,
     /// Speech started for a turn.
     #[serde(rename = "tts.started")]
     TtsStarted {

@@ -42,6 +42,9 @@ pub(super) struct Timers {
     /// return to rest and the conversation's end wait for the end of the
     /// speech.
     pub(super) speaking: bool,
+    /// The push-to-talk key is held: the window has no end, and nothing
+    /// takes Jarvis back to rest by itself.
+    pub(super) key_held: bool,
     /// Transcripts heard as requests since the last wake, the one that
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
@@ -127,7 +130,7 @@ impl Timers {
 
     /// Clears the window, the wait for a transcript, the return to rest
     /// and the requests counted since the wake; what runs (a turn, the
-    /// speech) and the conversation's end stay.
+    /// speech), the key held and the conversation's end stay.
     pub(super) fn clear(&mut self) {
         self.window = None;
         self.transcript = None;
@@ -229,6 +232,7 @@ mod tests {
             opened_by: Opener::Answer,
             turn_running: true,
             speaking: true,
+            key_held: true,
             heard_since_wake: 2,
         };
         timers.clear();
@@ -239,6 +243,7 @@ mod tests {
         assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(timers.turn_running && timers.speaking, "still known");
+        assert!(timers.key_held, "only its release lets it go");
         assert!(
             timers.session_end.is_some(),
             "the conversation goes on at rest"

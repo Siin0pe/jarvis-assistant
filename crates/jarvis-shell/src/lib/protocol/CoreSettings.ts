@@ -52,7 +52,7 @@ wakeWord: boolean,
 /**
  * Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
  * only while the key or the button is held, neither his name nor a
- * follow-up. `voice.set_mode` with `listen` or `ptt` records it.
+ * follow-up.
  */
 pushToTalk: boolean, 
 /**

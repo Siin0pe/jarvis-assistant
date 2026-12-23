@@ -339,6 +339,7 @@ fn voice_events_use_spec_names() {
             "voice.final",
         ),
         (VoiceEvent::BargeIn, "voice.bargein"),
+        (VoiceEvent::Released, "voice.released"),
         (
             VoiceEvent::TtsStarted {
                 turn_id: turn.clone(),

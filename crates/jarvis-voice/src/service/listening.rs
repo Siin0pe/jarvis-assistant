@@ -322,6 +322,7 @@ impl Thread {
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
         let now = Instant::now();
+        let released = command == Command::PushToTalk(false);
         match command {
             Command::Mode(mode) => self.gate.mode = mode,
             Command::Listen(listen) => self.gate.listen = listen,
@@ -391,6 +392,10 @@ impl Thread {
             self.open();
         }
         self.gate_moved(was_open, now);
+        if released {
+            // After the transcript of what the key ended.
+            self.send(VoiceEvent::Released);
+        }
     }
 
     /// Opens the microphone again: after a mute, a change of microphone, or

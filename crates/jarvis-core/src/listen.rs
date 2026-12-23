@@ -18,6 +18,7 @@ use crate::events::EventBus;
 
 mod follow_up;
 mod journal;
+mod key;
 mod rest;
 mod schedule;
 mod timeouts;
@@ -335,7 +336,7 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                if !timers.follows_up() {
+                if !timers.follows_up() && !timers.key_held {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;
                 }
@@ -414,28 +415,6 @@ impl ListenController {
     pub(crate) async fn answered(&self) {
         let _order = self.order.lock().await;
         self.answered_in_order().await;
-    }
-
-    /// [`answered`](Self::answered), with `order` held by the caller.
-    async fn answered_in_order(&self) {
-        let rest = {
-            let mut timers = self.timers.lock();
-            self.arm_exchange(&mut timers);
-            if self.state() != ListenState::Active {
-                return;
-            }
-            if timers.follows_up() && self.hands_free.load(Ordering::Acquire) {
-                let follow_up = self.timeouts.lock().follow_up;
-                self.arm(&mut timers, Deadline::Window, follow_up);
-                timers.opened_by = Opener::Answer;
-                false
-            } else {
-                !timers.busy()
-            }
-        };
-        if rest {
-            self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
-        }
     }
 
     /// Tells the voice the new state, then records and publishes it.

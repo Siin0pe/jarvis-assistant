@@ -1,4 +1,4 @@
-//! The microphone's mode (`voice.set_mode`, ADR-0124): cut, opened again in
+//! The microphone's mode (`voice.mute`, `pushToTalk`, ADR-0124): cut, opened again in
 //! the mode it had, and push to talk, a setting. What the voice is told, what
 //! the clients are, and what a closed microphone does to the listening.
 
@@ -28,11 +28,20 @@ async fn send(s: &Setup, command: Command) -> CommandOutcome {
     s.orchestrator.try_handle(command).await.unwrap()
 }
 
-async fn set_mode(s: &Setup, mode: VoiceMode) {
+async fn mute(s: &Setup, muted: bool) {
     assert_eq!(
-        send(s, Command::VoiceSetMode { mode }).await,
+        send(s, Command::VoiceMute { muted }).await,
         CommandOutcome::Accepted
     );
+}
+
+/// `pushToTalk` changed from the settings screen.
+async fn push_to_talk(s: &Setup, push_to_talk: bool) -> CommandOutcome {
+    let settings = Box::new(CoreSettings {
+        push_to_talk,
+        ..s.orchestrator.settings()
+    });
+    send(s, Command::SettingsUpdate { settings }).await
 }
 
 async fn key(s: &Setup, pressed: bool) -> CommandOutcome {
@@ -76,16 +85,16 @@ async fn the_microphone_cut_then_opened_again_is_published_each_time() {
         Arc::new(FakeCards::default()),
         "0.1.0".to_owned(),
     );
-    set_mode(&s, VoiceMode::Muted).await;
+    mute(&s, true).await;
     assert_eq!(s.voice.mode(), VoiceMode::Muted);
     assert_eq!(board.status().voice_mode, VoiceMode::Muted);
     // Asked twice, said once.
-    set_mode(&s, VoiceMode::Muted).await;
+    mute(&s, true).await;
     assert_eq!(modes(&mut s), [VoiceMode::Muted]);
     // Cut for as long as Jarvis runs: nothing is recorded.
     assert_eq!(s.settings.settings(), None);
 
-    set_mode(&s, VoiceMode::Listen).await;
+    mute(&s, false).await;
     assert_eq!(s.voice.mode(), VoiceMode::Listen);
     assert_eq!(board.status().voice_mode, VoiceMode::Listen);
     assert_eq!(modes(&mut s), [VoiceMode::Listen]);
@@ -95,9 +104,12 @@ async fn the_microphone_cut_then_opened_again_is_published_each_time() {
 async fn a_mode_the_voice_refuses_changes_nothing() {
     let mut s = quiet();
     s.voice.refuse_modes(true);
-    for mode in [VoiceMode::Muted, VoiceMode::Ptt] {
+    for outcome in [
+        send(&s, Command::VoiceMute { muted: true }).await,
+        push_to_talk(&s, true).await,
+    ] {
         assert!(matches!(
-            send(&s, Command::VoiceSetMode { mode }).await,
+            outcome,
             CommandOutcome::Rejected {
                 error: CommandError::VoiceUnavailable { .. }
             }
@@ -105,38 +117,31 @@ async fn a_mode_the_voice_refuses_changes_nothing() {
     }
     assert_eq!(s.orchestrator.voice_mode(), VoiceMode::Listen);
     assert!(!s.orchestrator.settings().push_to_talk);
+    assert_eq!(s.settings.settings(), None);
     assert_eq!(published(&mut s), []);
 }
 
 #[tokio::test]
-async fn push_to_talk_is_a_setting_that_a_cut_microphone_keeps() {
+async fn opening_a_cut_microphone_finds_push_to_talk_and_never_writes_it() {
     let mut s = quiet();
-    set_mode(&s, VoiceMode::Ptt).await;
+    assert_eq!(push_to_talk(&s, true).await, CommandOutcome::Accepted);
+    assert_eq!(s.voice.mode(), VoiceMode::Ptt);
     let recorded = s.settings.settings().unwrap();
     assert!(recorded.push_to_talk);
-    assert!(published(&mut s).contains(&Event::SettingsChanged { settings: recorded }));
+    assert_eq!(modes(&mut s), [VoiceMode::Ptt]);
 
-    set_mode(&s, VoiceMode::Muted).await;
-    assert!(s.orchestrator.settings().push_to_talk);
-    set_mode(&s, VoiceMode::Listen).await;
-    assert!(!s.settings.settings().unwrap().push_to_talk);
+    mute(&s, true).await;
+    mute(&s, false).await;
+    assert_eq!(s.voice.mode(), VoiceMode::Ptt);
+    assert_eq!(modes(&mut s), [VoiceMode::Muted, VoiceMode::Ptt]);
+    assert_eq!(s.orchestrator.settings(), recorded);
 }
 
 #[tokio::test]
-async fn the_settings_screen_changes_the_mode_but_never_opens_a_cut_microphone() {
+async fn the_settings_screen_never_opens_a_cut_microphone() {
     let mut s = quiet();
-    let with = |s: &Setup, push_to_talk| Command::SettingsUpdate {
-        settings: Box::new(CoreSettings {
-            push_to_talk,
-            ..s.orchestrator.settings()
-        }),
-    };
-    assert_eq!(send(&s, with(&s, true)).await, CommandOutcome::Accepted);
-    assert_eq!(s.voice.mode(), VoiceMode::Ptt);
-    assert_eq!(modes(&mut s), [VoiceMode::Ptt]);
-
-    set_mode(&s, VoiceMode::Muted).await;
-    assert_eq!(send(&s, with(&s, false)).await, CommandOutcome::Accepted);
+    mute(&s, true).await;
+    assert_eq!(push_to_talk(&s, true).await, CommandOutcome::Accepted);
     assert_eq!(s.voice.mode(), VoiceMode::Muted);
     assert_eq!(modes(&mut s), [VoiceMode::Muted]);
 }
@@ -159,7 +164,7 @@ async fn at_start_the_recorded_mode_is_told_to_the_voice() {
 #[tokio::test]
 async fn a_cut_microphone_refuses_the_key_and_the_wake() {
     let mut s = quiet();
-    set_mode(&s, VoiceMode::Muted).await;
+    mute(&s, true).await;
     published(&mut s);
     assert_eq!(key(&s, true).await, closed(VoiceMode::Muted));
     assert_eq!(
@@ -178,7 +183,7 @@ async fn a_cut_microphone_refuses_the_key_and_the_wake() {
 async fn in_push_to_talk_only_the_key_opens_the_listening() {
     let mut s = quiet();
     let _listener = s.orchestrator.listen().unwrap();
-    set_mode(&s, VoiceMode::Ptt).await;
+    assert_eq!(push_to_talk(&s, true).await, CommandOutcome::Accepted);
     published(&mut s);
     assert_eq!(send(&s, Command::ListenWake).await, closed(VoiceMode::Ptt));
 
@@ -191,6 +196,7 @@ async fn in_push_to_talk_only_the_key_opens_the_listening() {
     // The key let go leaves the mode the user chose, not `Listen`.
     assert_eq!(s.voice.mode(), VoiceMode::Ptt);
     spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
+    s.voice.emit(VoiceEvent::Released);
     // No window follows the answer: nothing would be heard in it.
     support::eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     assert_eq!(modes(&mut s), []);
@@ -210,7 +216,7 @@ async fn cutting_the_microphone_rests_the_listening_and_lets_the_turn_go_on() {
     assert_eq!(key(&s, true).await, CommandOutcome::Accepted);
     let conversation = s.orchestrator.session().id;
 
-    set_mode(&s, VoiceMode::Muted).await;
+    mute(&s, true).await;
     assert!(!s.voice.ptt_pressed(), "the held key is let go");
     assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
     let session = s.orchestrator.session();
@@ -230,24 +236,9 @@ async fn cutting_the_microphone_rests_the_listening_and_lets_the_turn_go_on() {
 async fn quick_clicks_leave_the_last_mode_asked() {
     let mut s = quiet();
     let (a, b, c) = tokio::join!(
-        send(
-            &s,
-            Command::VoiceSetMode {
-                mode: VoiceMode::Muted
-            }
-        ),
-        send(
-            &s,
-            Command::VoiceSetMode {
-                mode: VoiceMode::Listen
-            }
-        ),
-        send(
-            &s,
-            Command::VoiceSetMode {
-                mode: VoiceMode::Muted
-            }
-        ),
+        send(&s, Command::VoiceMute { muted: true }),
+        send(&s, Command::VoiceMute { muted: false }),
+        send(&s, Command::VoiceMute { muted: true }),
     );
     assert_eq!([a, b, c], [(); 3].map(|()| CommandOutcome::Accepted));
     assert_eq!(s.voice.mode(), VoiceMode::Muted);

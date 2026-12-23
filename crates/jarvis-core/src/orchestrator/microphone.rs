@@ -1,10 +1,8 @@
-//! The microphone's mode (`voice.set_mode`) and the push-to-talk key
+//! The microphone's mode (`voice.mute`, `pushToTalk`) and the push-to-talk key
 //! (`voice.ptt`). The mode is read from two facts: the user cut the
 //! microphone, for as long as Jarvis runs, and `pushToTalk`, a setting. So
 //! opening it again finds the mode it had, and the settings screen and the
 //! HUD's button never disagree (ADR-0124).
-
-use std::convert::Infallible;
 
 use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceMode, WakeSource};
 
@@ -15,54 +13,57 @@ impl Orchestrator {
     #[must_use]
     pub fn voice_mode(&self) -> VoiceMode {
         let shared = self.shared.lock();
-        if shared.muted {
-            VoiceMode::Muted
-        } else if shared.config.settings.push_to_talk {
-            VoiceMode::Ptt
-        } else {
-            VoiceMode::Listen
-        }
+        mode_of(shared.muted, shared.config.settings.push_to_talk)
     }
 
-    /// `voice.set_mode`: cuts the microphone, or opens it in the mode
-    /// asked, which the settings then keep. A mode the voice refuses
-    /// changes nothing.
+    /// `voice.mute`: cuts the microphone, or opens it again in the mode
+    /// `pushToTalk` says. A mode the voice refuses changes nothing.
     ///
     /// Cut, the microphone is closed: neither the name nor a barge-in is
     /// heard, and the key is let go. The turn that runs goes on, and typing
     /// works.
-    pub(super) async fn set_microphone(&self, mode: VoiceMode) -> CommandOutcome {
-        let recorded = {
-            let mut published = self.microphone.lock().await;
-            if let Err(error) = self.tell_voice(mode).await {
-                return CommandOutcome::Rejected { error };
-            }
-            self.shared.lock().muted = mode == VoiceMode::Muted;
-            let push_to_talk = match mode {
-                VoiceMode::Muted => None,
-                VoiceMode::Listen => Some(false),
-                VoiceMode::Ptt => Some(true),
-            };
-            let Ok(changed) = self.change_settings(|in_use| {
-                let wanted = push_to_talk.unwrap_or(in_use.push_to_talk);
-                let changed = in_use.push_to_talk != wanted;
-                in_use.push_to_talk = wanted;
-                Ok::<_, Infallible>(changed)
-            });
-            self.publish_mode(&mut published, mode).await;
-            changed.is_some()
-        };
-        if recorded {
-            self.record_settings().await;
+    pub(super) async fn mute(&self, muted: bool) -> CommandOutcome {
+        let mut published = self.microphone.lock().await;
+        // `pushToTalk` changes under the same lock.
+        let mode = mode_of(muted, self.settings().push_to_talk);
+        if let Err(error) = self.tell_voice(mode).await {
+            return CommandOutcome::Rejected { error };
         }
+        self.shared.lock().muted = muted;
+        self.publish_mode(&mut published, mode).await;
         CommandOutcome::Accepted
     }
 
-    /// Puts the microphone in the mode in force: at start, before the voice
-    /// opens it, and after a change of `pushToTalk`.
+    /// Applies `change`, which sets `pushToTalk` to `push_to_talk`, once
+    /// the voice took the mode it gives: the setting and the voice never
+    /// disagree. A cut microphone stays cut.
+    ///
+    /// # Errors
+    ///
+    /// The voice's refusal, `change` not called; or `change`'s own, the
+    /// voice put back in the mode in force.
+    pub(super) async fn change_push_to_talk<T>(
+        &self,
+        push_to_talk: bool,
+        change: impl FnOnce() -> Result<T, CommandError>,
+    ) -> Result<T, CommandError> {
+        let mut published = self.microphone.lock().await;
+        let muted = self.shared.lock().muted;
+        self.tell_voice(mode_of(muted, push_to_talk)).await?;
+        let changed = change();
+        let mode = self.voice_mode();
+        if changed.is_ok() {
+            self.publish_mode(&mut published, mode).await;
+        } else if let Err(error) = self.tell_voice(mode).await {
+            tracing::warn!(%error, ?mode, "the voice did not take back the microphone's mode");
+        }
+        changed
+    }
+
+    /// Puts the microphone in the mode in force, at start, before the voice
+    /// opens it.
     pub async fn follow_microphone(&self) {
         let mut published = self.microphone.lock().await;
-        // Read under the lock: of two changes, the last one stands.
         let mode = self.voice_mode();
         if let Err(error) = self.tell_voice(mode).await {
             tracing::warn!(%error, ?mode, "the voice did not take the microphone's mode");
@@ -93,13 +94,16 @@ impl Orchestrator {
             if let Err(error) = self.tell_voice(VoiceMode::Ptt).await {
                 return CommandOutcome::Rejected { error };
             }
-            // The window is what lets the transcript through: the voice
-            // finishes the utterance on the release and sends it after.
-            self.listen.wake(WakeSource::Shortcut).await;
+            // The window is what lets the transcript through, for as long
+            // as the key is held.
+            self.listen.press_key().await;
             self.voice.push_to_talk(true).await;
         } else {
-            // First, so the voice ends the utterance at once; then the
-            // microphone takes its mode back.
+            // Before the voice hears of it: its `voice.released` closes the
+            // window of a key let go only.
+            self.listen.release_key().await;
+            // Then the voice ends the utterance at once, and the microphone
+            // takes its mode back.
             self.voice.push_to_talk(false).await;
             if let Err(error) = self.tell_voice(mode).await {
                 return CommandOutcome::Rejected { error };
@@ -132,6 +136,7 @@ impl Orchestrator {
         }
         if mode == VoiceMode::Muted {
             // Cut while the key was held: its release may never come.
+            self.listen.release_key().await;
             self.voice.push_to_talk(false).await;
         }
         self.listen.set_hands_free(mode == VoiceMode::Listen).await;
@@ -146,5 +151,16 @@ impl Orchestrator {
             .map_err(|error| CommandError::VoiceUnavailable {
                 reason: error.to_string(),
             })
+    }
+}
+
+/// The mode the two facts give.
+fn mode_of(muted: bool, push_to_talk: bool) -> VoiceMode {
+    if muted {
+        VoiceMode::Muted
+    } else if push_to_talk {
+        VoiceMode::Ptt
+    } else {
+        VoiceMode::Listen
     }
 }

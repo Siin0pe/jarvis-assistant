@@ -23,7 +23,7 @@ pub(super) struct Shared {
     pub(super) config: OrchestratorConfig,
     /// The last state relayed from the model server; `None` before any.
     pub(super) model: Option<ModelHealth>,
-    /// The user cut the microphone (`voice.set_mode`): never recorded, a
+    /// The user cut the microphone (`voice.mute`): never recorded, a
     /// start opens it.
     pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.

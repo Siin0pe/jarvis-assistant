@@ -92,7 +92,7 @@ pub struct Orchestrator {
     /// time, each of the value in use.
     settings_write: Arc<tokio::sync::Mutex<()>>,
     /// The microphone's mode last published. Held by `voice.ptt` and
-    /// `voice.set_mode` to their last voice call: a quick tap must not let
+    /// `voice.mute` to their last voice call: a quick tap must not let
     /// the release overtake the press, nor a press reopen a microphone
     /// being cut.
     microphone: tokio::sync::Mutex<VoiceMode>,

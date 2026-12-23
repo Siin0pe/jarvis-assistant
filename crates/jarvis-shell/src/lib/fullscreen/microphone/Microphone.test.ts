@@ -8,7 +8,6 @@ import type { Send } from "../../bridge/send";
 import type { Command } from "../../protocol/Command";
 import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import type { VoiceMode } from "../../protocol/VoiceMode";
-import { settings } from "../../stores/test/settings";
 import { find, render } from "../../ui/test/mount";
 import { pushToTalk } from "./hold";
 import Microphone from "./Microphone.svelte";
@@ -17,7 +16,7 @@ import { tonePlayer, type Tone } from "./tones";
 const ACCEPTED: CommandOutcome = { status: "accepted" };
 const REFUSED: CommandOutcome = { status: "rejected", error: { code: "voice_unavailable", reason: "x" } };
 
-function shown(mode: VoiceMode, pushToTalkSet = false, answer: () => Promise<CommandOutcome> = async () => ACCEPTED) {
+function shown(mode: VoiceMode, answer: () => Promise<CommandOutcome> = async () => ACCEPTED) {
   const sent: Command[] = [];
   const tones: Tone[] = [];
   const send: Send = (command) => {
@@ -26,7 +25,6 @@ function shown(mode: VoiceMode, pushToTalkSet = false, answer: () => Promise<Com
   };
   const root = render(Microphone, {
     mode,
-    settings: settings({ pushToTalk: pushToTalkSet }),
     send,
     hold: pushToTalk(send),
     playTone: (tone) => void tones.push(tone),
@@ -40,12 +38,9 @@ async function settle(): Promise<void> {
 }
 
 describe("the microphone's button", () => {
-  it("cuts the microphone, then opens it in the mode the settings keep", async () => {
-    for (const [ptt, back] of [
-      [false, "listen"],
-      [true, "ptt"],
-    ] as const) {
-      const { sent, tones, toggle } = shown(back, ptt);
+  it("cuts the microphone, then opens it, and leaves the mode to the core", async () => {
+    for (const mode of ["listen", "ptt"] as const) {
+      const { sent, tones, toggle } = shown(mode);
       expect(toggle.getAttribute("aria-label")).toBe("Couper le micro");
       toggle.click();
       await settle();
@@ -54,8 +49,8 @@ describe("the microphone's button", () => {
       toggle.click();
       await settle();
       expect(sent).toEqual([
-        { type: "voice.set_mode", mode: "muted" },
-        { type: "voice.set_mode", mode: back },
+        { type: "voice.mute", muted: true },
+        { type: "voice.mute", muted: false },
       ]);
       expect(tones).toEqual(["cut", "open"]);
     }
@@ -63,7 +58,7 @@ describe("the microphone's button", () => {
 
   it("plays nothing and changes nothing before the core answers, whatever the clicks", async () => {
     let accept = (_: CommandOutcome) => {};
-    const { sent, tones, toggle } = shown("listen", false, () => new Promise((resolve) => (accept = resolve)));
+    const { sent, tones, toggle } = shown("listen", () => new Promise((resolve) => (accept = resolve)));
     toggle.click();
     toggle.click();
     flushSync();
@@ -84,7 +79,7 @@ describe("the microphone's button", () => {
       [async () => REFUSED, "Le micro n'a pas changé. Réessaie dans un instant."],
       [async () => Promise.reject(new Error("gone")), "Jarvis ne répond pas : le micro n'a pas changé."],
     ] as const) {
-      const { root, tones, toggle } = shown("listen", false, answer);
+      const { root, tones, toggle } = shown("listen", answer);
       toggle.click();
       await settle();
       expect(find(root, '[role="alert"]').textContent).toBe(text);
@@ -105,7 +100,7 @@ describe("push to talk held on the screen", () => {
   const RELEASED: Command = { type: "voice.ptt", pressed: false };
 
   function held() {
-    const { root, sent } = shown("ptt", true);
+    const { root, sent } = shown("ptt");
     const button = find<HTMLButtonElement>(root, ".button");
     button.setPointerCapture = vi.fn();
     return { button, sent };
@@ -114,7 +109,7 @@ describe("push to talk held on the screen", () => {
   it("shows its button only in push to talk", () => {
     expect(held().button.textContent?.trim()).toBe("Maintenir pour parler");
     expect(shown("listen").root.querySelector(".button")).toBeNull();
-    expect(shown("muted", true).root.querySelector(".button")).toBeNull();
+    expect(shown("muted").root.querySelector(".button")).toBeNull();
   });
 
   it("is released once, however the hold ends", () => {

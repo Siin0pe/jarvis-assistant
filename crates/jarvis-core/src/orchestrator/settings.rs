@@ -30,7 +30,8 @@ impl Orchestrator {
     /// client read (`conflict` when another change came first), each value
     /// ([`CoreSettings::check`]), the shortcuts' keys, which only
     /// `shortcut.set` changes since the system must accept them first, and
-    /// a new microphone, which must be one the voice lists. Then the
+    /// a new microphone, which must be one the voice lists. A voice that refuses
+    /// the microphone's mode refuses the change of `pushToTalk`. Then the
     /// settings apply at once: the answers' language and the thinking mode
     /// from the next turn, the listening timers from the next window, the
     /// voice off at once (as `voice.output`), and the voice's own settings
@@ -45,26 +46,34 @@ impl Orchestrator {
         // a shortcut, another update): this one was checked against older
         // settings. No lock waits for them, so a slow record never delays
         // the next change (§6.1: a voice cut stops within 100 ms).
-        let applied = self.change_settings(|in_use| {
-            if in_use.revision != current.revision {
-                return Err(CommandError::Conflict {
-                    current: in_use.revision,
-                });
-            }
-            *in_use = CoreSettings {
-                revision: in_use.revision,
-                ..settings
-            };
-            if in_use.voice_output != current.voice_output {
-                self.bus.publish(
-                    None,
-                    Event::VoiceOutput {
-                        enabled: in_use.voice_output,
-                    },
-                );
-            }
-            Ok(true)
-        });
+        let push_to_talk = settings.push_to_talk;
+        let change = || {
+            self.change_settings(|in_use| {
+                if in_use.revision != current.revision {
+                    return Err(CommandError::Conflict {
+                        current: in_use.revision,
+                    });
+                }
+                *in_use = CoreSettings {
+                    revision: in_use.revision,
+                    ..settings
+                };
+                if in_use.voice_output != current.voice_output {
+                    self.bus.publish(
+                        None,
+                        Event::VoiceOutput {
+                            enabled: in_use.voice_output,
+                        },
+                    );
+                }
+                Ok(true)
+            })
+        };
+        let applied = if push_to_talk == current.push_to_talk {
+            change()
+        } else {
+            self.change_push_to_talk(push_to_talk, change).await
+        };
         let applied = match applied {
             Ok(Some(applied)) => applied,
             // Never: an update always reports a change.
@@ -88,12 +97,7 @@ impl Orchestrator {
                 );
             }
         };
-        let microphone = async {
-            if applied.push_to_talk != current.push_to_talk {
-                self.follow_microphone().await;
-            }
-        };
-        tokio::join!(configure, microphone, self.record_settings());
+        tokio::join!(configure, self.record_settings());
         CommandOutcome::Accepted
     }
 

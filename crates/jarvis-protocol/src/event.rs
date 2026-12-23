@@ -343,7 +343,7 @@ pub enum Event {
         enabled: bool,
     },
     /// The microphone was cut, opened again, or put in push to talk
-    /// (`voice.set_mode`, or `pushToTalk` in the settings), once the voice
+    /// (`voice.mute`, or `pushToTalk` in the settings), once the voice
     /// took the mode. A key held in the `listen` mode publishes nothing.
     #[serde(rename = "voice.mode")]
     VoiceMode {

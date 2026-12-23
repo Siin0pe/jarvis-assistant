@@ -130,6 +130,7 @@ impl Orchestrator {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
+            VoiceEvent::Released => self.listen.voice_released().await,
         }
     }
 

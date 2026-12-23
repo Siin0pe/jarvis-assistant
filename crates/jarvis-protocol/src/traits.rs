@@ -302,12 +302,14 @@ pub trait VoiceLink: Send + Sync {
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
-    /// Changes how the microphone is used (`voice.set_mode`).
+    /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and
     /// listening to a request (`Active`): shortcut, resume, end of conversation.
     async fn set_listen_state(&self, state: ListenState);
-    /// Push-to-talk key pressed or released, in `Ptt` mode.
+    /// Push-to-talk key pressed or released, in `Ptt` mode. A running chain
+    /// answers each release with [`VoiceEvent::Released`], after the
+    /// transcript of the utterance it ended.
     async fn push_to_talk(&self, pressed: bool);
     /// Applies the voice settings: waking on the name, microphone,
     /// voices. Called at start and on `settings.changed`.

@@ -1,58 +1,55 @@
 <script lang="ts">
   // The microphone on the main screen: its button cuts it, name included,
-  // and opens it again in the mode it had (`voice.set_mode`); in push to
+  // and opens it again in the mode it had (`voice.mute`); in push to
   // talk, a second button is held to speak, as Space is. The buttons follow
   // the core's mode: a click changes nothing until the core took it, and
   // only then a short sound says which way it went.
   // The icons are the `mic` and `mic-off` paths of Feather Icons (MIT,
   // © Cole Bemis).
   import type { Send } from "../../bridge/send";
-  import type { CoreSettings } from "../../protocol/CoreSettings";
   import type { VoiceMode } from "../../protocol/VoiceMode";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import type { Hold } from "./hold";
-  import { clicked } from "./mode";
   import { playTone as playHudTone, type PlayTone } from "./tones";
 
   let {
     mode,
-    settings,
     send,
     hold,
     playTone = playHudTone,
   }: {
     /** The core's mode. */
     mode: VoiceMode;
-    settings: CoreSettings;
     send: Send;
     /** Push to talk, shared with the window's Space. */
     hold: Hold;
     playTone?: PlayTone;
   } = $props();
 
-  // The mode the core accepted shows at once, so a second quick click asks
-  // for the other one even before `voice.mode` came.
-  let shown = $derived(mode);
+  // What the core accepted shows at once, so a second quick click asks for
+  // the opposite even before `voice.mode` came. The mode the microphone
+  // opens in is the core's to say.
+  let muted = $derived(mode === "muted");
   let sending = $state(false);
   let error: string | null = $state(null);
   const id = $props.id();
 
-  const label = $derived(shown === "muted" ? texts.microphone.open : texts.microphone.cut);
+  const label = $derived(muted ? texts.microphone.open : texts.microphone.cut);
 
   async function toggle(): Promise<void> {
     if (sending) return;
-    const asked = clicked(shown, settings);
+    const asked = !muted;
     sending = true;
     error = null;
     try {
-      const outcome = await send({ type: "voice.set_mode", mode: asked });
+      const outcome = await send({ type: "voice.mute", muted: asked });
       if (outcome.status === "rejected") {
         error = texts.microphone.refused;
         return;
       }
-      shown = asked;
-      playTone(asked === "muted" ? "cut" : "open");
+      muted = asked;
+      playTone(asked ? "cut" : "open");
     } catch {
       error = texts.microphone.unreachable;
     } finally {
@@ -86,7 +83,7 @@
   <button
     type="button"
     class="toggle"
-    class:muted={shown === "muted"}
+    class:muted
     aria-label={label}
     aria-disabled={sending ? true : undefined}
     aria-describedby={error !== null ? `${id}-error` : undefined}
@@ -94,7 +91,7 @@
     onclick={() => void toggle()}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {#if shown === "muted"}
+      {#if muted}
         <path d="M1 1l22 22"></path>
         <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
         <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
@@ -106,7 +103,7 @@
     </svg>
     <span class="tooltip" aria-hidden="true">{label}</span>
   </button>
-  {#if shown === "ptt"}
+  {#if mode === "ptt" && !muted}
     <Button
       size="compact"
       {onpointerdown}

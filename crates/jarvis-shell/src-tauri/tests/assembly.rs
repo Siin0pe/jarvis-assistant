@@ -21,8 +21,8 @@ use std::time::Duration;
 
 use fake_llama::{ANSWER, FakeLlama};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelHealth, OnboardingStep, TurnStatus,
-    VoiceHealth, VoiceMode,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, ModelHealth, OnboardingStep,
+    TurnStatus, VoiceHealth, VoiceMode,
 };
 use jarvis_shell_lib::Jarvis;
 use shell::{Setup, assemble_with, setup, setup_at, until, until_health};
@@ -199,11 +199,17 @@ async fn the_voice_output_survives_a_restart() {
 #[tokio::test]
 async fn push_to_talk_recorded_is_the_mode_of_the_next_start() {
     let setup = setup();
-    let mode = Command::VoiceSetMode {
-        mode: VoiceMode::Ptt,
-    };
-    let outcome = assemble(&setup).unwrap().handle(mode).await.unwrap();
-    assert_eq!(outcome, CommandOutcome::Accepted);
+    let first = assemble(&setup).unwrap();
+    let settings = Box::new(CoreSettings {
+        push_to_talk: true,
+        ..first.orchestrator().settings()
+    });
+    let update = Command::SettingsUpdate { settings };
+    assert_eq!(
+        first.handle(update).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+    drop(first);
 
     let restarted = assemble(&setup).unwrap();
     let mut events = restarted.bus().subscribe();
