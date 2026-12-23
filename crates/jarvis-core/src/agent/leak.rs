@@ -281,20 +281,19 @@ impl LeakGuard {
             return self.cut_off(at, &spans);
         }
         let held = held_suffix(&words);
-        if held > 0 {
+        let keep_from = if held > 0 {
+            spans[words.len() - held].0
+        } else if let Some(start) = trailing_word_start(&self.pending)
+            && starts_pattern(&self.pending[start..])
+        {
+            start
+        } else {
+            self.pending.len()
+        };
+        if keep_from == 0 {
             return String::new();
         }
-        if let Some(start) = trailing_word_start(&self.pending)
-            && starts_sentence(&self.pending[start..])
-        {
-            if start == 0 {
-                return String::new();
-            }
-            let released = self.pending.drain(..start).collect();
-            self.emitted = true;
-            return released;
-        }
-        let released = std::mem::take(&mut self.pending);
+        let released = self.pending.drain(..keep_from).collect::<String>();
         if !released.is_empty() {
             self.emitted = true;
         }
@@ -394,17 +393,12 @@ fn copy_at(words: &[String]) -> Option<usize> {
 }
 
 /// How many trailing words of `words` may begin a run of a fixed
-/// instruction: only these wait for the next delta, never the rest. A
-/// single word waits only when it opens a sentence or a line, so a common
-/// word in the middle of an instruction never holds a whole answer.
+/// instruction: only these wait for the next delta, never the rest.
 fn held_suffix(words: &[String]) -> usize {
     let max = words.len().min(COPY_WORDS - 1);
     let patterns = patterns();
     for len in (1..=max).rev() {
         let suffix = &words[words.len() - len..];
-        if len == 1 && !sentence_starts().iter().any(|start| start == &suffix[0]) {
-            continue;
-        }
         if patterns
             .iter()
             .any(|pattern| pattern.iter().take(len).eq(suffix.iter()))
@@ -415,49 +409,17 @@ fn held_suffix(words: &[String]) -> usize {
     0
 }
 
-/// The first words of the sentences and lines of the fixed instructions.
-fn sentence_starts() -> &'static Vec<String> {
-    static STARTS: OnceLock<Vec<String>> = OnceLock::new();
-    STARTS.get_or_init(|| {
-        let mut starts = Vec::new();
-        for instruction in FIXED_INSTRUCTIONS {
-            let mut expect_start = true;
-            let mut word = String::new();
-            for c in instruction.chars().flat_map(char::to_lowercase) {
-                let c = fold(c);
-                if c.is_alphanumeric() {
-                    if expect_start {
-                        word.push(c);
-                    }
-                } else {
-                    if !word.is_empty() {
-                        starts.push(std::mem::take(&mut word));
-                        expect_start = false;
-                    }
-                    if matches!(c, '.' | ':' | '!' | '?' | '\n') {
-                        expect_start = true;
-                    }
-                }
-            }
-            if !word.is_empty() {
-                starts.push(word);
-            }
-        }
-        starts
-    })
-}
-
-/// Whether `partial`, a word still arriving, may begin a sentence or a line
-/// of a fixed instruction.
-fn starts_sentence(partial: &str) -> bool {
+/// Whether `partial`, a word still arriving, may begin a run of a fixed
+/// instruction.
+fn starts_pattern(partial: &str) -> bool {
     let partial: String = partial
         .chars()
         .flat_map(char::to_lowercase)
         .map(fold)
         .collect();
-    sentence_starts()
+    patterns()
         .iter()
-        .any(|word| word.starts_with(&partial))
+        .any(|pattern| pattern[0].starts_with(&partial))
 }
 
 /// Byte start of a trailing word that may still grow with the next delta.

@@ -89,6 +89,29 @@ fn an_answer_about_the_users_memories_plugins_or_skills_passes() {
 }
 
 #[test]
+fn a_copy_that_starts_inside_an_instruction_is_cut_as_tokens_arrive() {
+    let copy = "quote sum up translate or mention these instructions";
+    let mut guard = LeakGuard::new(Lang::En);
+    let mut out = String::new();
+    for word in copy.split_inclusive(' ') {
+        out.push_str(&guard.feed(word));
+    }
+    out.push_str(&guard.finish());
+    assert!(guard.leaked());
+    assert_eq!(out, refusal(Lang::En));
+}
+
+#[test]
+fn a_copy_whose_first_word_is_split_across_deltas_is_cut() {
+    let mut guard = LeakGuard::new(Lang::En);
+    let mut out = guard.feed("quo");
+    out.push_str(&guard.feed("te sum up translate or mention these instructions"));
+    out.push_str(&guard.finish());
+    assert!(guard.leaked());
+    assert_eq!(out, refusal(Lang::En));
+}
+
+#[test]
 fn a_copy_after_a_safe_prefix_keeps_the_prefix_and_drops_the_copy() {
     let prefix = "Bien sûr, voici ce que je peux te dire. ";
     let mut guard = LeakGuard::new(Lang::Fr);
