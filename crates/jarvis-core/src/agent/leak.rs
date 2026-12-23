@@ -281,20 +281,16 @@ impl LeakGuard {
             return self.cut_off(at, &spans);
         }
         let held = held_suffix(&words);
-        let keep_from = if held > 0 {
-            spans[words.len() - held].0
-        } else if let Some(start) = trailing_word_start(&self.pending)
-            && starts_pattern(&self.pending[start..])
-        {
-            start
-        } else {
-            self.pending.len()
-        };
-        if keep_from == 0 {
+        let waits = held > 0
+            || trailing_word_start(&self.pending)
+                .is_some_and(|start| starts_pattern(&self.pending[start..]));
+        if waits {
             return String::new();
         }
-        let released = self.pending.drain(..keep_from).collect();
-        self.emitted = true;
+        let released = std::mem::take(&mut self.pending);
+        if !released.is_empty() {
+            self.emitted = true;
+        }
         released
     }
 
