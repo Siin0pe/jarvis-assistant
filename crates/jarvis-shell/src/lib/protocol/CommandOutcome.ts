@@ -15,6 +15,7 @@ import type { ModelProfileId } from "./ModelProfileId";
 import type { OnboardingState } from "./OnboardingState";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
+import type { ScreenInfo } from "./ScreenInfo";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
@@ -114,7 +115,16 @@ shortcuts: Array<ShortcutStatus>, } | { "status": "autostart",
 /**
  * Jarvis's start with the computer.
  */
-autostart: Autostart, } | { "status": "onboarding", 
+autostart: Autostart, } | { "status": "screens", 
+/**
+ * The screens, from left to right.
+ */
+screens: Array<ScreenInfo>, 
+/**
+ * Whether Jarvis can choose the screen of his windows: `false` in
+ * a Wayland session, where the system places them.
+ */
+placeable: boolean, } | { "status": "onboarding", 
 /**
  * Where the journey stands.
  */

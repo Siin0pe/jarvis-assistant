@@ -9,6 +9,7 @@ use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
 use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata};
+use crate::display::ScreenInfo;
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
 use crate::memory::{MemoryCursor, MemoryItem};
@@ -124,6 +125,14 @@ pub enum CommandOutcome {
     Autostart {
         /// Jarvis's start with the computer.
         autostart: Autostart,
+    },
+    /// Answer to `display.screens`.
+    Screens {
+        /// The screens, from left to right.
+        screens: Vec<ScreenInfo>,
+        /// Whether Jarvis can choose the screen of his windows: `false` in
+        /// a Wayland session, where the system places them.
+        placeable: bool,
     },
     /// Answer to the `onboarding.*` commands: the journey once changed.
     Onboarding {

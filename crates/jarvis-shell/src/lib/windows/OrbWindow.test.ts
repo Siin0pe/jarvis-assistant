@@ -11,6 +11,9 @@ import type { ListenState } from "../protocol/ListenState";
 import type { Command } from "../protocol/Command";
 import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
+import { liveProps } from "../fullscreen/answer/test/live.svelte";
+import { settings } from "../stores/test/settings";
+import { WindowFit } from "./fit";
 import OrbWindow from "./OrbWindow.svelte";
 
 /** A store listening `listen`; `null` shows it before the first event. */
@@ -92,6 +95,38 @@ async function closed(root: HTMLElement): Promise<void> {
     expect(document.activeElement).toBe(orb(root));
   });
 }
+
+describe("the orb's place", () => {
+  it("is read again when the settings name another screen, or the window was hidden", () => {
+    const store = storeWith("idle");
+    store.state.settings = settings();
+    const fit = new WindowFit({
+      outerPosition: async () => ({ x: 0, y: 0 }),
+      outerSize: async () => ({ x: 96, y: 96 }),
+      scaleFactor: async () => 1,
+      setSize: async () => {},
+      setPosition: async () => {},
+    });
+    const forget = vi.spyOn(fit, "forget");
+    const props = liveProps({ store, fit, onopen: () => {}, visible: true });
+    render(OrbWindow, props);
+    flushSync();
+    forget.mockClear();
+
+    store.state.settings = settings({ revision: 2, functionBar: "top" });
+    flushSync();
+    expect(forget).not.toHaveBeenCalled();
+
+    const { display } = settings();
+    store.state.settings = settings({ revision: 3, display: { ...display, screen: "DISPLAY2" } });
+    flushSync();
+    expect(forget).toHaveBeenCalledOnce();
+
+    props.visible = false;
+    flushSync();
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("the orb's menu", () => {
   it("opens on a right click, with the ARIA roles and the five items", () => {

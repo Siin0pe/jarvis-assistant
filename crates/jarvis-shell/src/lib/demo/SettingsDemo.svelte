@@ -8,7 +8,8 @@
   // settings changing. `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
   // the session cannot have. A `plugin` opens « Fonctions » on that
-  // function's page. A `stream` replays another fixture, and
+  // function's page, a `display` answers these settings of « Affichage ».
+  // A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
   // refuses them. Dev only.
   import { onDestroy } from "svelte";
@@ -16,11 +17,12 @@
   import type { Clock } from "../clock";
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
+  import type { DisplaySettings } from "../protocol/DisplaySettings";
   import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
-  import { demoSend } from "./outcomes";
+  import { demoSend, refuseAll } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { startDemo } from "./start";
 
@@ -30,6 +32,7 @@
     stream = "profile_switch",
     without = [],
     scrollTo = null,
+    display = null,
   }: {
     section?: SettingsSection;
     plugin?: PluginId;
@@ -40,12 +43,16 @@
      * (`settings_restart`): the capture bench cannot scroll.
      */
     scrollTo?: string | null;
+    /** The settings « Affichage » the core holds; the fixture's without. */
+    display?: DisplaySettings | null;
   } = $props();
 
-  const send: Send = (command) =>
-    without.includes(command.type)
-      ? Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } })
-      : demoSend(command);
+  const send: Send = async (command) => {
+    if (without.includes(command.type)) return refuseAll(command);
+    const outcome = await demoSend(command);
+    if (display === null || outcome.status !== "settings") return outcome;
+    return { ...outcome, settings: { ...outcome.settings, display } };
+  };
 
   let store: HudStore | null = $state(null);
   let stop = () => {};
@@ -64,6 +71,8 @@
     const started = await startDemo({ ...params, name: stream });
     if (started.kind !== "replay") return;
     stop = started.stop;
+    const { settings } = started.store.state;
+    if (display !== null && settings !== null) started.store.state.settings = { ...settings, display };
     store = started.store;
   })();
 

@@ -2,7 +2,8 @@
   // The settings: one entry per section, as
   // the mockup orders them. « Fonctions » holds the plugins, their tools'
   // permissions and rules, « Général » the light theme, the start with the
-  // computer and the welcome, « Modèle et voix » the model choice and the
+  // computer and the welcome, « Affichage » the mode, the screen and the
+  // resolution of the main window, « Modèle et voix » the model choice and the
   // voice, « Écoute et mémoire » the listening commands and the memory,
   // « Confidentialité » the erasing, Jarvis's folders and the forbidden and
   // protected ones, and « Mises à jour » the updates.
@@ -11,6 +12,7 @@
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import type { PluginId } from "../protocol/PluginId";
+  import DisplaySection from "../settings/DisplaySection.svelte";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
   import GeneralSection from "../settings/GeneralSection.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
@@ -67,6 +69,8 @@
     <FunctionsSection {hud} {send} opened={plugin} />
   {:else if section === "general"}
     <GeneralSection {hud} {send} {theme} />
+  {:else if section === "display"}
+    <DisplaySection {hud} {send} />
   {:else if section === "model"}
     <div class="columns">
       <ModelSection {hud} {send} />

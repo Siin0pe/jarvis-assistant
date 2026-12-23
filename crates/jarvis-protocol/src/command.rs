@@ -360,6 +360,10 @@ pub enum Command {
         /// `true` to start with the computer.
         enabled: bool,
     },
+    /// The computer's screens, and the sizes Jarvis can take on each, for
+    /// the settings « Affichage » (ADR-0129).
+    #[serde(rename = "display.screens")]
+    DisplayScreens,
     /// Where the first-launch journey stands (ADR-0072).
     #[serde(rename = "onboarding.get")]
     OnboardingGet,

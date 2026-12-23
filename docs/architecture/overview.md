@@ -120,7 +120,7 @@ The other implementations found in the core are test doubles.
 
 The top-level modules of each library (or binary) root, from its `mod` declarations, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
 
-**`jarvis-protocol`** (31 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
+**`jarvis-protocol`** (37 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `cpu`, `display`, `event`, `feed`, `folder`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_file`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `screen_reading`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `units`, `update`, `verdict`, `voice`, `voice_models`, `mock`.
 
 **`jarvis-core`** (23 modules; `src/lib.rs`): `agent`, `clock`, `connections`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 

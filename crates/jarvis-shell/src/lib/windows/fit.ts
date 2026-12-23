@@ -63,6 +63,8 @@ export class WindowFit {
    */
   #known: { at: Point; size: Point; logical: Point } | null = null;
   #running: Promise<void> | null = null;
+  /** Counts the calls to `forget`: a change under way then keeps nothing. */
+  #moves = 0;
 
   constructor(private readonly window: FitWindow) {}
 
@@ -81,6 +83,15 @@ export class WindowFit {
     return this.#running;
   }
 
+  /**
+   * The shell moves this window to another screen: where it was is no longer
+   * known, and is read again before the next change.
+   */
+  forget(): void {
+    this.#moves += 1;
+    this.#known = null;
+  }
+
   async #apply(): Promise<void> {
     let failure: unknown = null;
     for (let wanted = this.#wanted; wanted !== null; wanted = this.#wanted) {
@@ -97,6 +108,7 @@ export class WindowFit {
 
   async #change(wanted: Point): Promise<void> {
     const known = this.#known;
+    const moves = this.#moves;
     if (known !== null && known.logical.x === wanted.x && known.logical.y === wanted.y) return;
     const [scale, at, was] = await Promise.all([
       this.window.scaleFactor(),
@@ -105,12 +117,17 @@ export class WindowFit {
     ]);
     const size = { x: Math.round(wanted.x * scale), y: Math.round(wanted.y * scale) };
     if (size.x === was.x && size.y === was.y) {
-      this.#known = { at, size, logical: wanted };
+      this.#keep({ at, size, logical: wanted }, moves);
       return;
     }
     const moved = anchoredAt(at, was, size);
     await Promise.all([this.window.setSize(wanted.x, wanted.y), this.window.setPosition(moved)]);
-    this.#known = { at: moved, size, logical: wanted };
+    this.#keep({ at: moved, size, logical: wanted }, moves);
+  }
+
+  /** Keeps `known`, read when `moves` was counted, unless the shell moved the window since. */
+  #keep(known: { at: Point; size: Point; logical: Point }, moves: number): void {
+    if (moves === this.#moves) this.#known = known;
   }
 }
 

@@ -1,7 +1,8 @@
 //! The HUD's two windows, declared in `tauri.conf.json`: `main`
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
-//! the orb at the bottom right of the primary screen.
+//! the orb at the bottom right of Jarvis's screen, and the main window as the
+//! settings « Affichage » ask (`display`, ADR-0129).
 //!
 //! The orb is Jarvis's lasting presence (ADR-0049): a request to close its
 //! window (Alt+F4, the task bar, the system) is refused and changes nothing.
@@ -14,7 +15,7 @@
 //! shows no orb. Either way the shell tells [`HudPresence`] which windows are
 //! on screen.
 //!
-//! The main window fills the screen: `fullscreen: true` in
+//! By default the main window fills the screen: `fullscreen: true` in
 //! `tauri.conf.json` on Windows and Linux, and the shell's [`try_fill_screen`]
 //! at start on macOS, where `tauri.macos.conf.json` leaves it out (the
 //! native full screen moves the window to a Space of its own, which hiding
@@ -25,11 +26,12 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Command, HudScreen};
+use jarvis_protocol::{Command, DisplayMode, HudScreen};
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
 
+pub(crate) mod display;
 mod names;
 mod opening;
 mod placement;
@@ -47,15 +49,6 @@ mod system;
 pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
 pub(crate) use opening::Opening;
 pub(crate) use reveal::Reveal;
-
-/// Moves the orb's window to its place ([`placement::place`]).
-pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(orb) = app.get_webview_window(ORB_WINDOW) {
-        placement::place(&orb);
-    } else {
-        tracing::warn!("the orb window is missing");
-    }
-}
 
 /// What the shell needs of a window: Tauri's in the app, a fake in tests.
 pub(crate) trait HudWindow {
@@ -124,8 +117,9 @@ fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) -> bool {
     }
 }
 
-/// Shows `main` full screen and focuses it, as the HUD's own switch does
-/// (`switch.ts`), from the task bar too. Full screen is asked every time: a
+/// Shows `main` and focuses it, as the HUD's own switch does (`switch.ts`),
+/// from the task bar too. In the mode [`DisplayMode::Fullscreen`], full screen
+/// is asked every time: a
 /// system may drop it while the window is hidden, and tao 0.38's Linux getter
 /// only remembers the last request, so asking it first proves nothing. A
 /// refusal is logged and the window still comes back.
@@ -133,12 +127,14 @@ fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) -> bool {
 /// # Errors
 ///
 /// When the window cannot be shown, unminimized or focused.
-pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
+pub(crate) fn bring_back<W: HudWindow>(main: &W, mode: DisplayMode) -> Result<(), W::Error> {
     main.show()?;
     // Showing a minimized window leaves it in the task bar.
     main.unminimize()?;
     set_page(MAIN_WINDOW, main, true);
-    try_fill_screen(main);
+    if mode == DisplayMode::Fullscreen {
+        try_fill_screen(main);
+    }
     main.focus()
 }
 
@@ -146,12 +142,12 @@ pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
 /// it: what a second launch of Jarvis and a start with no visible window do.
 /// `None` for a window that is missing; a refusal is logged, and the orb
 /// stays while the main window is not back.
-pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
+pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>, mode: DisplayMode) {
     let Some(main) = main else {
         tracing::warn!("the main window is missing");
         return;
     };
-    if let Err(err) = bring_back(main) {
+    if let Err(err) = bring_back(main, mode) {
         tracing::warn!(error = %err, "the main window could not be shown or focused");
         return;
     }
@@ -170,6 +166,7 @@ pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
 pub(crate) fn fill_at_start<R: Runtime>(app: &AppHandle<R>, opening: Opening) {
     if system::FILLS_AT_START
         && opening == Opening::FullScreen
+        && display::mode(app) == DisplayMode::Fullscreen
         && let Some(main) = app.get_webview_window(MAIN_WINDOW)
     {
         try_fill_screen(&main);
@@ -220,7 +217,8 @@ fn hide_main<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
 
 /// Tells `presence` whether `window`, labelled `label`, is on screen: shown
 /// and not minimized. A window that cannot say keeps what was known of it.
-pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence) {
+/// Answers what it became, when it changed.
+pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence) -> Option<Look> {
     let on_screen = match window.is_shown() {
         Ok(shown) => window.is_minimized().map(|minimized| shown && !minimized),
         Err(err) => Err(err),
@@ -232,23 +230,44 @@ pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence
             // it was told: a refused tell is asked again at the next look.
             if presence.on_screen(label) != on_screen && set_page(label, window, on_screen) {
                 presence.set_on_screen(label, on_screen);
+                return Some(if on_screen { Look::Came } else { Look::Left });
             }
         }
         Err(err) => tracing::debug!(error = %err, window = label, "a window's state is unknown"),
     }
+    None
+}
+
+/// What [`look`] saw happen to a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Look {
+    /// It came on screen.
+    Came,
+    /// It left the screen.
+    Left,
 }
 
 /// Looks at both windows: one's event may be the only sign of what happened
-/// to the other, since no event says a window was shown or hidden.
+/// to the other, since no event says a window was shown or hidden. One that
+/// comes on screen may find other settings or other screens than it left, and
+/// the orb may have to go back to its corner.
 pub(crate) fn refresh<R: Runtime>(app: &AppHandle<R>) {
     // Managed in `setup`, before any page can report or be closed.
     let Some(presence) = app.try_state::<Arc<HudPresence>>() else {
         return;
     };
+    let mut came = false;
     for label in [MAIN_WINDOW, ORB_WINDOW] {
         if let Some(window) = app.get_webview_window(label) {
-            look(label, &window, &presence);
+            let seen = look(label, &window, &presence);
+            came |= seen == Some(Look::Came);
+            if seen.is_some() && label == ORB_WINDOW {
+                display::keep_orb_in_its_corner(app);
+            }
         }
+    }
+    if came {
+        display::settle(app);
     }
 }
 
@@ -301,7 +320,16 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         WindowEvent::CloseRequested { .. } => Closing::Requested,
         WindowEvent::Destroyed => Closing::Destroyed,
         // Windows reports a minimize as a size of zero, and moves the focus.
-        WindowEvent::Resized(_) | WindowEvent::Focused(_) => return refresh(app),
+        WindowEvent::Resized(size) => {
+            if window.label() == ORB_WINDOW {
+                display::orb_resized(app, *size);
+            }
+            return refresh(app);
+        }
+        WindowEvent::Focused(_) => return refresh(app),
+        // No event says a screen is unplugged, but the system then moves the
+        // windows it held. The user cannot move the orb.
+        WindowEvent::Moved(_) if window.label() == ORB_WINDOW => return display::settle(app),
         _ => return,
     };
     let action = action(window.label(), closing);
@@ -321,6 +349,7 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
                     app.get_webview_window(ORB_WINDOW).as_ref(),
                     presence.as_ref().map(|state| state.as_ref()),
                 );
+                display::settle(app);
             }
         }
     }

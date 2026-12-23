@@ -256,6 +256,7 @@
     reducedMotion: false,
     showTelemetry: true,
     functionBar: "left",
+    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null },
     screenReading: "fast",
     shortcuts: {
       wake: "Control+Space",

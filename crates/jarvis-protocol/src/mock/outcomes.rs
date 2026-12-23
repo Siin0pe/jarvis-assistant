@@ -17,10 +17,12 @@ use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
 
+mod display;
 mod memory;
 mod onboarding;
 mod plugins;
 
+pub use display::display_screens;
 pub use onboarding::{onboarding, onboarding_restarted};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -312,6 +314,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             autostart_on(),
         ),
         ("autostart.ask", autostart_ask()),
+        (Command::DisplayScreens.name(), display_screens()),
         (Command::OnboardingGet.name(), onboarding()),
         (
             Command::OnboardingGo {

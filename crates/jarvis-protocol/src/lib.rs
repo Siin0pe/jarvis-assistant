@@ -34,6 +34,7 @@ pub mod chat;
 pub mod command;
 pub mod connection;
 pub mod cpu;
+pub mod display;
 pub mod event;
 pub mod feed;
 pub mod folder;
@@ -82,6 +83,7 @@ pub use connection::{
     ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
 };
 pub use cpu::{CpuProbe, Hardware};
+pub use display::{DisplayMode, DisplaySettings, PixelSize, ScreenInfo};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
@@ -164,4 +166,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 52;
+pub const PROTOCOL_VERSION: u32 = 58;

@@ -4,8 +4,8 @@
   // the model's state under it, small, while it is not ready.
   // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
-  // reached by Escape and by the tray icon's « Passer en mode orbe », so the header
-  // has no « Réduire » button.
+  // reached by a corner action, by Escape and by the tray icon's « Passer en
+  // mode orbe ».
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
@@ -22,6 +22,7 @@
     wallClock,
     onsettings,
     onhistory,
+    onreduce,
     hints = [],
     updateReady = false,
   }: {
@@ -35,6 +36,8 @@
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
+    /** Reduces Jarvis to the orb from the header's corner. */
+    onreduce: () => void;
     /** The keys that work, listed by the corner's help. */
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits: the gear carries its mark. */
@@ -71,7 +74,7 @@
 <header>
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} {updateReady} /></div>
+    <div class="actions"><CornerActions {onsettings} {onhistory} {onreduce} {hints} {updateReady} /></div>
   </div>
   <div class="end">
     <time class="clock" datetime={clock.datetime}>

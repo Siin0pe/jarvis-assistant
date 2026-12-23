@@ -227,6 +227,7 @@ fn commands_use_spec_names() {
         (Command::ModelsPause, "models.pause"),
         (Command::AutostartGet, "autostart.get"),
         (Command::AutostartSet { enabled: true }, "autostart.set"),
+        (Command::DisplayScreens, "display.screens"),
         (Command::OnboardingGet, "onboarding.get"),
         (
             Command::OnboardingGo {
@@ -327,8 +328,9 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionDisconnect { .. } => 56,
         Command::ConnectionRemove { .. } => 57,
         Command::ConnectionCatalogue => 58,
+        Command::DisplayScreens => 59,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 59;
+const COMMANDS: usize = 60;

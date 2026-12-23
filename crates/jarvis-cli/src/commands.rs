@@ -49,7 +49,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered status with another command's answer")
         }
     }
@@ -104,7 +105,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered turn.submit with another command's answer")
         }
     };
@@ -195,7 +197,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered the command with another command's answer")
         }
     }

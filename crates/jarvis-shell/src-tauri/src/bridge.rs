@@ -5,7 +5,8 @@
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
 //! then the [`ShortcutService`], the start with the computer
-//! (`autostart`) and Jarvis's folders (`folder.open`). `hud.visibility`
+//! (`autostart`), Jarvis's folders (`folder.open`) and the computer's screens
+//! (`display.screens`). `hud.visibility`
 //! goes first through the shell's [`HudPresence`], which records it under
 //! the label of the window that sent it; the core hears whether any window
 //! is seen from [`crate::presence::tell_core`]. The orb's window sends
@@ -32,6 +33,7 @@ use crate::autostart::AutostartService;
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::folders::FolderService;
 use crate::hud_windows;
+use crate::hud_windows::display::ScreenService;
 use crate::presence::FromWindow;
 use crate::routing::{Handler, try_route};
 use crate::{HudPresence, Jarvis, ShortcutService};
@@ -58,6 +60,7 @@ pub(crate) struct Bridge {
     pub(crate) presence: Arc<HudPresence>,
     pub(crate) autostart: Arc<AutostartService>,
     pub(crate) folders: Arc<FolderService>,
+    pub(crate) screens: Arc<ScreenService>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -119,6 +122,7 @@ pub(crate) async fn command<R: Runtime>(
             &bridge.shortcuts,
             &bridge.autostart,
             &bridge.folders,
+            &bridge.screens,
         ],
         command,
     )

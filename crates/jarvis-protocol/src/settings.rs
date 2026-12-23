@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::display::DisplaySettings;
 use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
@@ -114,6 +115,9 @@ pub struct CoreSettings {
     /// Where the full screen's bar of functions sits; on the left by
     /// default.
     pub function_bar: FunctionBar,
+    /// How the main window takes a screen, which one, and at what size
+    /// (« Affichage »). Applied at once.
+    pub display: DisplaySettings,
     /// How finely the model reads a screen capture (« Lecture de
     /// l'écran »); by default, the one the vision projector's place gives
     /// ([`ScreenReading::for_projector`]). A change starts the model server
@@ -147,6 +151,7 @@ impl Default for CoreSettings {
             reduced_motion: false,
             show_telemetry: true,
             function_bar: FunctionBar::Left,
+            display: DisplaySettings::default(),
             screen_reading: ScreenReading::default(),
             shortcuts: Shortcuts::default(),
         }

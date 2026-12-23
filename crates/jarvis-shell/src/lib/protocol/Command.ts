@@ -196,7 +196,7 @@ keys: string, } | { "type": "models.download" } | { "type": "models.pause" } | {
 /**
  * `true` to start with the computer.
  */
-enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
+enabled: boolean, } | { "type": "display.screens" } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
 /**
  * The step to go to.
  */
