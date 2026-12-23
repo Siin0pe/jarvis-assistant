@@ -202,11 +202,16 @@
     FileClose $3
   ${EndIf}
   ${If} $0 != ""
-    ; An absolute path only: a drive (`C:`) or a UNC share (`\\`).
+    ; An absolute path only: a drive (`C:\`) or a UNC share (`\\`).
     StrCpy $2 $0 2
     ${If} $2 != "\\"
       StrCpy $2 $0 1 1
-      ${If} $2 != ":"
+      ${If} $2 == ":"
+        StrCpy $2 $0 1 2
+        ${If} $2 != "\"
+          StrCpy $0 ""
+        ${EndIf}
+      ${Else}
         StrCpy $0 ""
       ${EndIf}
     ${EndIf}

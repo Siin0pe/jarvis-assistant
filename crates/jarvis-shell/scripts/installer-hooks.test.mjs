@@ -90,6 +90,11 @@ test('deleting the data reads the models pointer first and removes only its Jarv
     'the pointer is opened in the data folder',
   );
   assert.match(chosen, /FileReadUTF16LE \$3 \$0/, 'the pointer is UTF-16LE');
+  assert.ok(
+    chosen.includes('StrCpy $2 $0 1 2') &&
+      chosen.includes('${If} $2 != "\\\\"'),
+    'a drive path needs its root separator after the colon',
+  );
   assert.ok(chosen.includes('${If} $1 == "\\Jarvis\\models"'), 'only a Jarvis/models pointer is used');
   assert.deepEqual([...chosen.matchAll(/RMDir \/r "([^"]+)"/g)].map((m) => m[1]), ['$0']);
   assert.deepEqual([...chosen.matchAll(/\bRMDir "([^"]+)"/g)].map((m) => m[1]), ['$1']);
