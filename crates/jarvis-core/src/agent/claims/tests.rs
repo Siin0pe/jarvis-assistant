@@ -93,6 +93,7 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "Je ne vois pas de quoi tu parles. L'écran est réglable.",
         "Si je ne vois pas l'écran, je te le dis.",
         "Tu veux dire que je ne vois pas d'écran ?",
+        "Tu veux dire que je ne vois pas d'écran.",
         "Tu vois bien ton écran.",
         "I don't see why not.",
     ] {
