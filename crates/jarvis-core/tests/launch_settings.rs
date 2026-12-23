@@ -1,6 +1,6 @@
-//! « Lecture de l'écran » (`CoreSettings::screen_reading`, ADR-0088): the
-//! model server launches with the reading chosen, and another reading
-//! starts the running server again.
+//! The settings the model server launches with, « Lecture de l'écran »
+//! (ADR-0088) and « Carte graphique » (ADR-0125): another value starts the
+//! running server again.
 
 #![expect(
     clippy::unwrap_used,
@@ -13,7 +13,8 @@ use std::time::Duration;
 use jarvis_core::{EventBus, ProfileManager};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CoreSettings, Event, Lang, ModelProfile, ModelProfileId, ProfileOrigin, ScreenReading,
+    CoreSettings, Event, GraphicsChoice, Lang, LaunchSettings, ModelProfile, ModelProfileId,
+    ProfileOrigin, ScreenReading,
 };
 
 fn profile() -> ModelProfile {
@@ -43,6 +44,13 @@ fn manager() -> (ProfileManager, Arc<MockModelServer>, EventBus) {
     (manager, server, bus)
 }
 
+fn reading(screen_reading: ScreenReading) -> LaunchSettings {
+    LaunchSettings {
+        screen_reading,
+        ..LaunchSettings::default()
+    }
+}
+
 fn chosen(reading: ScreenReading) -> Event {
     Event::SettingsChanged {
         settings: CoreSettings {
@@ -66,8 +74,8 @@ async fn started(server: &MockModelServer, count: usize) -> bool {
 #[tokio::test]
 async fn the_server_launches_with_the_reading_of_the_settings() {
     let (manager, server, bus) = manager();
-    manager.follow_screen_reading(&bus, ScreenReading::Precise);
-    assert_eq!(server.reading(), ScreenReading::Precise);
+    manager.follow_launch_settings(&bus, reading(ScreenReading::Precise));
+    assert_eq!(server.launch_settings(), reading(ScreenReading::Precise));
     manager.start().await.unwrap();
     assert_eq!(server.starts().len(), 1);
 }
@@ -75,18 +83,36 @@ async fn the_server_launches_with_the_reading_of_the_settings() {
 #[tokio::test]
 async fn another_reading_starts_the_running_server_again_with_it() {
     let (manager, server, bus) = manager();
-    manager.follow_screen_reading(&bus, ScreenReading::Fast);
+    manager.follow_launch_settings(&bus, reading(ScreenReading::Fast));
     manager.start().await.unwrap();
     bus.publish(None, chosen(ScreenReading::Precise));
     assert!(started(&server, 2).await, "no restart");
-    assert_eq!(server.reading(), ScreenReading::Precise);
+    assert_eq!(server.launch_settings(), reading(ScreenReading::Precise));
     assert_eq!(server.starts(), [profile().name, profile().name]);
+}
+
+#[tokio::test]
+async fn another_graphics_choice_starts_the_running_server_again_with_it() {
+    let (manager, server, bus) = manager();
+    manager.follow_launch_settings(&bus, LaunchSettings::default());
+    manager.start().await.unwrap();
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                graphics: GraphicsChoice::Processor,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    assert!(started(&server, 2).await, "no restart");
+    assert_eq!(server.launch_settings().graphics, GraphicsChoice::Processor);
 }
 
 #[tokio::test]
 async fn the_same_reading_starts_nothing_again() {
     let (manager, server, bus) = manager();
-    manager.follow_screen_reading(&bus, ScreenReading::Fast);
+    manager.follow_launch_settings(&bus, reading(ScreenReading::Fast));
     manager.start().await.unwrap();
     bus.publish(None, chosen(ScreenReading::Fast));
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -96,9 +122,9 @@ async fn the_same_reading_starts_nothing_again() {
 #[tokio::test]
 async fn a_server_not_started_takes_the_reading_at_its_start() {
     let (manager, server, bus) = manager();
-    manager.follow_screen_reading(&bus, ScreenReading::Fast);
+    manager.follow_launch_settings(&bus, reading(ScreenReading::Fast));
     bus.publish(None, chosen(ScreenReading::Precise));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(server.starts(), []);
-    assert_eq!(server.reading(), ScreenReading::Precise);
+    assert_eq!(server.launch_settings(), reading(ScreenReading::Precise));
 }

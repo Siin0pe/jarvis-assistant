@@ -5,26 +5,31 @@
 //! reading of a driver that exposes no such counter is not built.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{GpuProbe, GpuSample, NvidiaCard};
+use jarvis_model::LlamaServerManager;
+use jarvis_protocol::{GpuProbe, GpuSample, GraphicsCard};
 
-use super::{nvml::NvmlProbe, sysfs};
+use super::nvml::NvmlProbe;
+use super::{served, sysfs};
 
 /// Linux's probe: NVML for an NVIDIA card, the kernel's counters for AMD.
 #[derive(Debug)]
 pub(crate) struct Probe {
-    /// `None` in a test that reads a folder, so no driver is looked for.
-    nvml: Option<NvmlProbe>,
+    /// NVIDIA's driver and the model server, which says its card. `None` in
+    /// a test that reads a folder, so no driver is looked for.
+    cards: Option<(NvmlProbe, Arc<LlamaServerManager>)>,
     /// `/sys/class/drm` on a machine, a temporary folder in a test.
     drm: PathBuf,
 }
 
 impl Probe {
-    /// The probe of the machine's cards.
-    pub(crate) fn new() -> Self {
+    /// The probe of the machine's cards, `server` saying which one it is
+    /// on.
+    pub(crate) fn new(server: Arc<LlamaServerManager>) -> Self {
         Self {
-            nvml: Some(NvmlProbe::new()),
+            cards: Some((NvmlProbe::new(), server)),
             drm: PathBuf::from("/sys/class/drm"),
         }
     }
@@ -32,7 +37,7 @@ impl Probe {
     /// The probe of the cards under `drm`, without looking for a driver.
     #[cfg(test)]
     pub(crate) fn at(drm: PathBuf) -> Self {
-        Self { nvml: None, drm }
+        Self { cards: None, drm }
     }
 
     /// The folder this probe reads, for a test of the shell's wiring.
@@ -45,8 +50,8 @@ impl Probe {
 #[async_trait]
 impl GpuProbe for Probe {
     async fn sample(&self) -> GpuSample {
-        if let Some(nvml) = &self.nvml
-            && let Some(sample) = nvml.sample().await
+        if let Some((nvml, server)) = &self.cards
+            && let Some(sample) = nvml.sample(served::nvidia_index(server.running())).await
         {
             return sample;
         }
@@ -60,12 +65,8 @@ impl GpuProbe for Probe {
         }
     }
 
-    /// The CUDA build runs on an NVIDIA card alone: AMD's counters are for
-    /// the telemetry, not a tier.
-    async fn card(&self) -> Option<NvidiaCard> {
-        match &self.nvml {
-            Some(nvml) => nvml.card().await,
-            None => None,
-        }
+    async fn card(&self) -> Option<GraphicsCard> {
+        let (nvml, server) = self.cards.as_ref()?;
+        served::card(nvml, server).await
     }
 }

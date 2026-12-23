@@ -96,6 +96,7 @@
       "showTelemetry": true,
       "functionBar": "left",
       "screenReading": "precise",
+      "graphics": "automatic",
       "shortcuts": {
         "wake": "Control+Space",
         "pause": "Control+Shift+KeyP",

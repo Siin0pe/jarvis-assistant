@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
+use crate::gpu::GraphicsChoice;
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
@@ -397,6 +398,25 @@ impl fmt::Debug for ModelEndpoint {
     }
 }
 
+/// The settings each launch of the model server reads. A running server
+/// keeps those it was launched with until it starts again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LaunchSettings {
+    /// How finely it reads a screen capture (`--image-max-tokens`).
+    pub screen_reading: ScreenReading,
+    /// What it computes on (`--device`).
+    pub graphics: GraphicsChoice,
+}
+
+impl From<&CoreSettings> for LaunchSettings {
+    fn from(settings: &CoreSettings) -> Self {
+        Self {
+            screen_reading: settings.screen_reading,
+            graphics: settings.graphics,
+        }
+    }
+}
+
 /// The local model server (`llama-server`, ADR-0002; spec §6.3).
 #[async_trait]
 pub trait ModelServer: Send + Sync {
@@ -425,8 +445,7 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
-    /// How finely the next launches read a screen capture
-    /// (`--image-max-tokens`). A running server keeps its own until it
-    /// starts again.
-    fn read_screens(&self, reading: ScreenReading);
+    /// The settings of the next launches. A running server keeps its own
+    /// until it starts again.
+    fn launch_with(&self, settings: LaunchSettings);
 }

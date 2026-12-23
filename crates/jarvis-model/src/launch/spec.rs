@@ -9,6 +9,7 @@ use jarvis_protocol::{ModelProfile, ProfileOrigin, ScreenReading};
 use super::base_url::{HOST, local_port};
 use super::error::ProfileError;
 use super::paths::{folder, model_file};
+use crate::devices::Placement;
 use crate::server_log::LOG_FORMAT_ARGS;
 
 /// One checked launch of `llama-server`: program, arguments and API key.
@@ -174,6 +175,19 @@ impl LaunchSpec {
             base_url: format!("http://{HOST}:{port}"),
             api_key,
         })
+    }
+
+    /// The same launch, computing on `placement` (`--device`); `None` leaves
+    /// the card to llama-server. The vision projector follows it, to the
+    /// processor too, whatever `--mmproj-offload` says (`common/arg.cpp` at
+    /// b13551).
+    #[must_use]
+    pub fn on(mut self, placement: Option<Placement>) -> Self {
+        if let Some(placement) = placement {
+            self.args
+                .extend(["--device".into(), placement.to_string().into()]);
+        }
+        self
     }
 }
 

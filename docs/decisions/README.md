@@ -126,6 +126,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0120](ADR-0120-powerpoint-files-by-path.md) | A PowerPoint file is read and changed one slide at a time by `jarvis-ooxml`, with no Office and on every system | Proposed |
 | [0121](ADR-0121-google-client-of-jarvis.md) | A Google account is linked in one click: Jarvis has one Google client, compiled into the official builds from the repository's secrets and never in the public code | Proposed |
 | [0122](ADR-0122-mail-sent-after-a-card.md) | A mail is sent after one card that shows all of it, asked each time; that « oui » answers Google's approval form for this call only | Proposed |
+| [0125](ADR-0125-graphics-card-chosen-from-llama-servers-list.md) | CUDA and Vulkan ship together; llama-server's own device list says which card a launch takes, dedicated ones only by default, with « Carte graphique » in the settings; the telemetry reads that card | Proposed |
 
 ## Template
 

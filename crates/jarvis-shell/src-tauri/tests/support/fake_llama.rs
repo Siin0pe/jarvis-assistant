@@ -17,10 +17,11 @@
 )]
 
 use std::io;
+use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
+use jarvis_model::{DeviceListing, LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -57,6 +58,14 @@ pub(crate) struct FakeLlama {
 
 #[async_trait]
 impl Launcher for FakeLlama {
+    /// No graphics card, on any machine that runs the tests.
+    async fn list_devices(&self, _program: &Path) -> io::Result<DeviceListing> {
+        Ok(DeviceListing {
+            stdout: "Available devices:\n  (none)\n".to_owned(),
+            stderr: String::new(),
+        })
+    }
+
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
         // A previous server on this port may still be closing its sockets:
         // the manager starts the next one right after a stop. Retry briefly.
@@ -238,6 +247,10 @@ struct FakeProcess {
 
 #[async_trait]
 impl ServerProcess for FakeProcess {
+    fn id(&self) -> Option<u32> {
+        None
+    }
+
     /// Cancel safe: a `watch` change can be awaited again after a drop.
     async fn wait(&mut self) -> ProcessExit {
         while !*self.exited.borrow_and_update() {

@@ -21,9 +21,9 @@ use jarvis_protocol::mock::{
     MockSettingsStore, MockVoiceLink,
 };
 use jarvis_protocol::{
-    CommandError, CoreSettings, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth,
-    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, PlanId,
-    ProfileOrigin, ScreenReading, TurnId, UserDecision,
+    CommandError, CoreSettings, Event, EventEnvelope, Lang, LaunchSettings, ModelEndpoint,
+    ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer, NoticeLevel,
+    PermissionRequest, PlanId, ProfileOrigin, TurnId, UserDecision,
 };
 use tokio::sync::broadcast;
 use tokio::sync::watch;
@@ -414,8 +414,8 @@ impl ModelServer for HeldServer {
     async fn endpoint(&self) -> Option<ModelEndpoint> {
         self.inner.endpoint().await
     }
-    fn read_screens(&self, reading: ScreenReading) {
-        self.inner.read_screens(reading);
+    fn launch_with(&self, settings: LaunchSettings) {
+        self.inner.launch_with(settings);
     }
 }
 

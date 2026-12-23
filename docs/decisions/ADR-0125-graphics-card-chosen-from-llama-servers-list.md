@@ -1,0 +1,46 @@
+# ADR-0125: CUDA and Vulkan ship together, and llama-server's own device list says which card a launch takes
+
+- Status: Proposed
+- Date: 2026-12-23
+- Ticket: JAR-509
+- Completes [ADR-0070](ADR-0070-llama-server-cuda-sidecar.md) (« Vulkan later », « a check of the devices before the first start »)
+
+## Context
+
+The installer ships llama-server's CUDA build alone: on a computer with an AMD card the model runs on the processor, and the journey says there is no card. With `ggml-vulkan.dll` of the same release beside it, llama-server finds an RX 6800 XT (JAR-509: 1,510 tokens/s read and 124 written on Vulkan, Qwen3.5 4B Q4_K_M). It also finds the graphics chip in the processor, which announces the machine's memory as its own, and an NVIDIA card twice, once per backend. Something has to choose.
+
+## Decision
+
+- **One bundle.** The release adds `ggml-vulkan.dll`, and only that, from `llama-b13551-bin-win-vulkan-x64.zip`, pinned by its SHA-256. The libraries both archives hold (`ggml-base.dll`, `ggml.dll`, `llama.dll`, `llama-server-impl.dll`, `llama-server.exe`) are the same to the byte at b13551, so one copy serves both backends. The file is 8.5 MB, about 1.9 MB compressed with xz.
+- **llama-server is asked, once.** `llama-server --verbose --list-devices` names what it can compute on, so Jarvis and the server never disagree on a card, and no name of a card is compared. `--verbose` comes first: Vulkan then writes `uma: 1` for a device that shares the machine's memory, under the number the list gives it (`ggml_vk_print_gpu_info`). The answer is kept for the life of Jarvis. The journey and the first launch share it, whichever asks first; a failure is not kept.
+- **The backend is a type** (`GpuBackend`), never a word in the card's name.
+- **« Automatique »** takes the dedicated card with the most memory, CUDA before Vulkan, then the first listed. The memory is compared in whole GiB: both backends report one NVIDIA card a few MiB apart, which must not decide. A chip that shares the machine's memory is never taken alone: its memory says nothing of the model it can run.
+- **The user chooses** in « Réglages, Modèle », « Carte graphique » (`CoreSettings::graphics`): Automatique, CUDA, Vulkan, Processeur. CUDA and Vulkan are preferences: with no such card the launch is « Automatique »'s, so a card removed never leaves Jarvis without a model. Vulkan takes a chip that shares memory when there is no other card. An NVIDIA card this CUDA build has no code for (before the RTX 20 series, ADR-0070) runs with Vulkan.
+- **`--device` is always given** once the list is known, `none` for the processor. The vision projector follows it, to the processor too, whatever `--mmproj-offload` says (`common/arg.cpp`). When the list cannot be read within 10 s, or holds only a backend Jarvis does not ship, no `--device` is given and llama-server chooses, as before.
+- **`CUDA_DEVICE_ORDER=PCI_BUS_ID`** for the list and the server, so `CUDA1` is NVML's card 1.
+- **The telemetry reads the card the server is on.** With CUDA, NVML at that number. With Vulkan on Windows, the system's own counters through WMI (`wmi`): the server's process gives the card's LUID, the adapter's counter its used memory, the engines' its load, the busiest engine as the Task Manager counts it. Read off the ticks at most every 5 s, one reading at a time: a slow WMI never holds a tick.
+
+## Rejected
+
+- **DXGI and PDH** for the telemetry: `unsafe` calls where a safe library does the work, and PDH's counter names change with the system's language.
+- **The used memory of the process's own counter**: Microsoft says the GPU counters per process can be wrong. It serves only to find the card.
+- **Choosing one exact card in the settings**: a list that changes with the machine, for the rare computer with two cards of one backend. « Automatique » takes the larger.
+- **An environment variable**: a user of the installer cannot set one from Jarvis.
+- **ROCm**: a much larger runtime, for the cards Vulkan already runs.
+
+## Consequences
+
+- `PROTOCOL_VERSION` is 54 (53 is taken by a change under way): `NvidiaCard` becomes `GraphicsCard` with its `backend`, `CoreSettings` has `graphics`.
+- The first launch waits for the list, a run of llama-server that loads no model.
+- `wmi` is a new Windows dependency (MIT or Apache-2.0), without its default features. Its connection sets the process's default COM security when nothing set it before.
+
+## Not measured
+
+The bundle on a real NVIDIA card, a machine with several cards, the WMI counters read from Rust or on an AMD card (their names and values were checked in PowerShell on an RTX 4070 Ti, in the review of pull request #524), and the installer's size. JAR-509's figures come from the Vulkan build on an RX 6800 XT, before this change.
+
+## Sources
+
+- llama.cpp b13551: [`common/arg.cpp`](https://github.com/ggml-org/llama.cpp/blob/b13551/common/arg.cpp), [`ggml-vulkan.cpp`](https://github.com/ggml-org/llama.cpp/blob/b13551/ggml/src/ggml-vulkan/ggml-vulkan.cpp), [release](https://github.com/ggml-org/llama.cpp/releases/tag/b13551)
+- [CUDA environment variables](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html)
+- [GPU process memory counters report wrong values](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/gpu-process-memory-counters-report-wrong-value)
+- [`wmi`](https://docs.rs/wmi/0.18)

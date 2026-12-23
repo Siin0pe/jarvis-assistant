@@ -16,6 +16,7 @@
     "machine": {
       "card": {
         "name": "NVIDIA GeForce RTX 5080",
+        "backend": "cuda",
         "vramTotalMib": 16303,
         "vramFreeMib": 14100,
         "driverVersion": "580.65.06"

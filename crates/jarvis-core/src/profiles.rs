@@ -21,7 +21,7 @@ use crate::model_install::ModelReady;
 use crate::orchestrator::Profiles;
 
 mod custom;
-mod screen_reading;
+mod launch_settings;
 mod texts;
 
 /// Why the profiles cannot be used at start.

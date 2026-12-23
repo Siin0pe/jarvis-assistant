@@ -65,7 +65,7 @@ export const onboardingTexts = {
     },
     driver: (version: string) => `Pilote ${version}`,
     advice: {
-      noCard: "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      noCard: "Aucune carte graphique compatible trouvée : les réponses seront plus lentes.",
       memoryUnread: "Jarvis n'a pas pu lire la mémoire vidéo : choisis ton modèle toi-même.",
       belowSmallest: "Ta carte est un peu juste : les réponses seront plus lentes.",
       driverTooOld: (minimum: number) =>

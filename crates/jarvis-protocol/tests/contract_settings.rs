@@ -2,8 +2,8 @@
 //! `contract.rs`, commands in `contract_commands.rs`.
 
 use jarvis_protocol::{
-    CoreSettings, RecognitionModel, ScreenReading, ShortcutAction, ShortcutState, ShortcutStatus,
-    Shortcuts,
+    CoreSettings, GraphicsChoice, RecognitionModel, ScreenReading, ShortcutAction, ShortcutState,
+    ShortcutStatus, Shortcuts,
 };
 use serde_json::json;
 
@@ -70,6 +70,19 @@ fn core_settings_read_the_screen_fast_or_precisely_and_nothing_else() {
     let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(settings.screen_reading, ScreenReading::Fast);
     value["screenReading"] = json!("sharp");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn core_settings_take_a_graphics_choice_and_nothing_else() {
+    let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["graphics"], "automatic");
+    value["graphics"] = json!("vulkan");
+    let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(settings.graphics, GraphicsChoice::Vulkan);
+    // A device of llama-server is not a choice: its number changes with the
+    // machine.
+    value["graphics"] = json!("Vulkan1");
     assert!(serde_json::from_value::<CoreSettings>(value).is_err());
 }
 

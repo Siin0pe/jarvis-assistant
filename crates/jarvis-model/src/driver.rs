@@ -53,8 +53,8 @@ pub(crate) fn driver_hint(status: &str, last_error_line: Option<&str>) -> Option
     (loader || driver).then(|| {
         format!(
             "the NVIDIA graphics driver is missing or too old for this build of llama-server \
-             (driver {MIN_DRIVER} or later is needed): update it from nvidia.com/drivers, or use \
-             a computer with an NVIDIA graphics card"
+             (driver {MIN_DRIVER} or later is needed): update it from nvidia.com/drivers, or \
+             choose another graphics card setting in Jarvis's model settings"
         )
     })
 }

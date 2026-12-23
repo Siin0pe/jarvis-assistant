@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer, ScreenReading,
+    LaunchSettings, Mib, ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer,
 };
 use parking_lot::Mutex;
 use reqwest::Client;
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{OnceCell, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use crate::devices::{Device, Placement};
 use crate::process::{Launcher, SystemLauncher};
 
 mod config;
@@ -33,6 +34,19 @@ use state::Inner;
 pub struct LlamaServerManager {
     inner: Arc<Inner>,
     supervisor: tokio::sync::Mutex<Slot>,
+}
+
+/// A server that answers, for the telemetry
+/// ([`LlamaServerManager::running`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunningServer {
+    /// Its process, for the system.
+    pub process_id: Option<u32>,
+    /// What it was told to compute on; `None` when that was left to it.
+    pub placement: Option<Placement>,
+    /// The memory of its card; `None` on the processor, on a card that
+    /// shares the machine's memory, or when it is not known.
+    pub dedicated: Option<Mib>,
 }
 
 /// What the manager holds of the running server. The lock is never held while
@@ -77,10 +91,46 @@ impl LlamaServerManager {
                 launcher,
                 client,
                 health: watch::Sender::new(ModelHealth::Stopped),
-                endpoint: Mutex::new(None),
-                reading: Mutex::new(ScreenReading::default()),
+                serving: Mutex::new(None),
+                launch: Mutex::new(LaunchSettings::default()),
+                devices: OnceCell::new(),
             }),
             supervisor: tokio::sync::Mutex::new(Slot::default()),
+        })
+    }
+
+    /// The card [`GraphicsChoice::Automatic`] runs the model on, asked of
+    /// llama-server once; `None` when the machine has no dedicated card it
+    /// can compute on, or when it did not list its devices.
+    ///
+    /// [`GraphicsChoice::Automatic`]: jarvis_protocol::GraphicsChoice::Automatic
+    pub async fn best_device(&self) -> Option<Device> {
+        self.inner.devices().await?.best().cloned()
+    }
+
+    /// The server that answers now, and what it computes on: what the
+    /// telemetry measures. Asks nothing of the system.
+    #[must_use]
+    pub fn running(&self) -> Option<RunningServer> {
+        let (process_id, placement) = {
+            let serving = self.inner.serving.lock();
+            let serving = serving.as_ref()?;
+            (serving.process_id, serving.placement)
+        };
+        let dedicated = match placement {
+            Some(Placement::Card(id)) => self
+                .inner
+                .devices
+                .get()
+                .and_then(|devices| devices.get(id))
+                .filter(|device| !device.shared)
+                .map(|device| device.total),
+            Some(Placement::Processor) | None => None,
+        };
+        Some(RunningServer {
+            process_id,
+            placement,
+            dedicated,
         })
     }
 }
@@ -160,11 +210,15 @@ impl ModelServer for LlamaServerManager {
     }
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
-        self.inner.endpoint.lock().clone()
+        self.inner
+            .serving
+            .lock()
+            .as_ref()
+            .map(|serving| serving.endpoint.clone())
     }
 
-    fn read_screens(&self, reading: ScreenReading) {
-        *self.inner.reading.lock() = reading;
+    fn launch_with(&self, settings: LaunchSettings) {
+        *self.inner.launch.lock() = settings;
     }
 }
 

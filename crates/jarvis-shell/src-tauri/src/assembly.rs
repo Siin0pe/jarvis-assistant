@@ -27,8 +27,9 @@ use jarvis_core::{
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer,
-    ModelStore, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    Command, CommandOutcome, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings,
+    ModelServer, ModelStore, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
+    VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -272,7 +273,7 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let gpu: Arc<dyn GpuProbe> = gpu::system();
+        let gpu: Arc<dyn GpuProbe> = gpu::system(Arc::clone(&server));
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
@@ -453,7 +454,7 @@ impl Jarvis {
         // And the recognition model chosen in the settings (ADR-0100).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         self.profiles
-            .follow_screen_reading(&self.bus, self.settings.screen_reading);
+            .follow_launch_settings(&self.bus, LaunchSettings::from(&self.settings));
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {

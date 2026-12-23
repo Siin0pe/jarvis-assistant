@@ -26,6 +26,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     showTelemetry: true,
     functionBar: "left",
     screenReading: "fast",
+    graphics: "automatic",
     shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
     ...overrides,
   };

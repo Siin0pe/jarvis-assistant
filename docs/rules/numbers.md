@@ -42,6 +42,8 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Connection tools before « Fonctions » warns | more than 40 not set to « Jamais » (`MANY_TOOLS`) | inside the 30 to 50 tools past which Anthropic's tool search documentation sees tool choice drop ([ADR-0111](../decisions/ADR-0111-connection-tools-loaded-on-demand.md)) | proposed |
 | Model cold start | < 60 s | §6.3 | confirmed |
 | Model server start | `/health` every 500 ms while loading, 120 s at most, `starting` shown meanwhile | ADR-0013 | confirmed |
+| Model server's device list | 10 s at most for `llama-server --list-devices`; past it the launch leaves the card to llama-server (`Timings::device_listing`) | project default: it loads backends, no model ([ADR-0125](../decisions/ADR-0125-graphics-card-chosen-from-llama-servers-list.md)) | proposed |
+| Card's counters on Windows | read again when 5 s old (`gpu/latest.rs`) | the pull request's review: WMI is slower than a tick | proposed |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min without trouble | ADR-0013 | confirmed |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 | confirmed |
 | Plugin restarts forgotten | after 10 min running without a crash | the model server's rule (ADR-0013) | proposed |

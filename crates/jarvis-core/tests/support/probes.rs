@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Hardware, Lang, ListenState,
-    NvidiaCard, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, GraphicsCard, Hardware, Lang,
+    ListenState, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -25,8 +25,9 @@ impl GpuProbe for FixedGpu {
         }
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
-        Some(NvidiaCard {
+    async fn card(&self) -> Option<GraphicsCard> {
+        Some(GraphicsCard {
+            backend: jarvis_protocol::GpuBackend::Cuda,
             name: Some("NVIDIA GeForce RTX 3060".to_owned()),
             vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             vram_free_mib: Some(jarvis_protocol::Mib::new(3_068)),
@@ -44,7 +45,7 @@ impl GpuProbe for NoGpu {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         None
     }
 }

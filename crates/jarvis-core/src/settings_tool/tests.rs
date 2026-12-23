@@ -165,6 +165,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     ok("functionBar", json!("right"));
     ok("recognitionModel", json!("heavy"));
     ok("screenReading", json!("precise"));
+    ok("graphics", json!("vulkan"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -175,6 +176,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("functionBar", json!("bottom")),
         ("recognitionModel", json!("huge")),
         ("screenReading", json!("sharp")),
+        ("graphics", json!("Vulkan1")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (

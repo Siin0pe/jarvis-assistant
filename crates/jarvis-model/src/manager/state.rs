@@ -2,13 +2,25 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{ModelEndpoint, ModelHealth, ScreenReading};
+use jarvis_protocol::{GraphicsChoice, LaunchSettings, ModelEndpoint, ModelHealth};
 use parking_lot::Mutex;
 use reqwest::Client;
-use tokio::sync::watch;
+use tokio::sync::{OnceCell, watch};
 
 use super::config::LlamaServerConfig;
+use crate::devices::{Devices, Placement};
 use crate::process::Launcher;
+
+/// A server that answers.
+#[derive(Debug, Clone)]
+pub(super) struct Serving {
+    /// Where to send it requests.
+    pub(super) endpoint: ModelEndpoint,
+    /// Its process, for the system.
+    pub(super) process_id: Option<u32>,
+    /// What it was told to compute on; `None` when that was left to it.
+    pub(super) placement: Option<Placement>,
+}
 
 /// State shared with the supervision task.
 #[derive(Debug)]
@@ -17,9 +29,12 @@ pub(super) struct Inner {
     pub(super) launcher: Arc<dyn Launcher>,
     pub(super) client: Client,
     pub(super) health: watch::Sender<ModelHealth>,
-    pub(super) endpoint: Mutex<Option<ModelEndpoint>>,
-    /// How finely each launch reads a screen capture.
-    pub(super) reading: Mutex<ScreenReading>,
+    /// The server that answers, while it does.
+    pub(super) serving: Mutex<Option<Serving>>,
+    /// What each launch reads of the user's settings.
+    pub(super) launch: Mutex<LaunchSettings>,
+    /// The cards llama-server listed, once it did.
+    pub(super) devices: OnceCell<Devices>,
 }
 
 impl Inner {
@@ -27,7 +42,7 @@ impl Inner {
     /// degraded, and is dropped otherwise.
     pub(super) fn publish(&self, health: ModelHealth) {
         if !matches!(health, ModelHealth::Ready | ModelHealth::Degraded { .. }) {
-            *self.endpoint.lock() = None;
+            *self.serving.lock() = None;
         }
         // A `down` reason may end with llama-server's last error line, which
         // never goes to a log (ADR-0013): its cause was logged without it
@@ -41,9 +56,62 @@ impl Inner {
         self.health.send_replace(health);
     }
 
-    /// The server answers: publishes its endpoint, then `ready`.
-    pub(super) fn ready(&self, endpoint: ModelEndpoint) {
-        *self.endpoint.lock() = Some(endpoint);
+    /// The server answers: publishes where, then `ready`.
+    pub(super) fn ready(&self, serving: Serving) {
+        *self.serving.lock() = Some(serving);
         self.publish(ModelHealth::Ready);
+    }
+
+    /// The cards llama-server can compute on, asked once and kept: the
+    /// journey and the first launch share one listing. `None` when it did
+    /// not answer, and the next caller asks again: the launch then leaves
+    /// the card to llama-server, as an older build would.
+    pub(super) async fn devices(&self) -> Option<&Devices> {
+        let listed = self
+            .devices
+            .get_or_try_init(|| async {
+                let listing = tokio::time::timeout(
+                    self.config.timings.device_listing,
+                    self.launcher.list_devices(&self.config.binary),
+                )
+                .await
+                .map_err(|_elapsed| "no answer in time".to_owned())?
+                .map_err(|err| err.to_string())?;
+                Devices::read(&listing).ok_or_else(|| "no device list in its output".to_owned())
+            })
+            .await;
+        match listed {
+            Ok(devices) => Some(devices),
+            Err(reason) => {
+                tracing::warn!(%reason, "llama-server did not list its devices");
+                None
+            }
+        }
+    }
+
+    /// Has the cards listed for [`placement`](Self::placement), unless the
+    /// processor is asked for: that needs no list, and a list that fails must
+    /// not delay it.
+    pub(super) async fn list_devices(&self) {
+        let choice = self.launch.lock().graphics;
+        if choice != GraphicsChoice::Processor {
+            self.devices().await;
+        }
+    }
+
+    /// What a launch with the user's `choice` computes on, from the cards
+    /// listed; `None` leaves it to llama-server.
+    pub(super) fn placement(&self, choice: GraphicsChoice) -> Option<Placement> {
+        if choice == GraphicsChoice::Processor {
+            return Some(Placement::Processor);
+        }
+        let chosen = self.devices.get()?.choose(choice);
+        tracing::info!(
+            ?choice,
+            device = chosen.map(|device| device.name.as_str()),
+            id = chosen.map(|device| tracing::field::display(device.id)),
+            "model device chosen"
+        );
+        Some(chosen.map_or(Placement::Processor, |device| Placement::Card(device.id)))
     }
 }

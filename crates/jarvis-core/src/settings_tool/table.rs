@@ -171,6 +171,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "screen reading",
     ),
     direct(
+        "graphics",
+        Target::Core("/graphics"),
+        "\"automatic\", \"cuda\", \"vulkan\" or \"processor\" (slower)",
+        "carte graphique du modèle",
+        "model's graphics card",
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,

@@ -47,6 +47,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
     machine: {
       card: {
         name: "NVIDIA GeForce RTX 5080",
+        backend: "cuda",
         vramTotalMib: 16_303,
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
@@ -160,6 +161,7 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
   return {
     card: {
       name: "NVIDIA GeForce RTX 5080",
+      backend: "cuda",
       vramTotalMib: 16_303,
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
@@ -224,7 +226,7 @@ describe("the journey's frame", () => {
     ]);
   });
 
-  it("sends the choice to the next step without an NVIDIA card", () => {
+  it("sends the choice to the next step without a graphics card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
     expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
@@ -232,12 +234,12 @@ describe("the journey's frame", () => {
       "Mémoire vive",
     ]);
     expect(find(root, ".advice").textContent).toBe(
-      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      "Aucune carte graphique compatible trouvée : les réponses seront plus lentes.",
     );
   });
 
   it("says a memory it could not read and sends the choice to the next step", () => {
-    const card = { name: "NVIDIA GeForce RTX 5080", vramTotalMib: null, vramFreeMib: null, driverVersion: null };
+    const card = { name: "NVIDIA GeForce RTX 5080", backend: "cuda" as const, vramTotalMib: null, vramFreeMib: null, driverVersion: null };
     const root = render(Journey, { journey: machineStep(machine({ card })) });
 
     expect(find(root, ".part.card .name").textContent).toBe("NVIDIA GeForce RTX 5080");

@@ -3,8 +3,8 @@
   // `profile.list`, `profile.select` on a choice, and each card follows the
   // core: `models.state` for a catalogue profile's download, `model.health`
   // for loading or server failures, and « Actif » only once both the files
-  // and the server are ready. Below the profiles, « Lecture de l'écran »
-  // restarts the server too. The HUD decides nothing: a refusal puts the
+  // and the server are ready. Below the profiles, « Carte graphique » and
+  // « Lecture de l'écran » restart the server too. The HUD decides nothing: a refusal puts the
   // choice back where the core says it is.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -19,6 +19,7 @@
   import RadioCard from "../ui/RadioCard.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
   import { cardState, modelStatus, profileCard, profileFiles, refusalText } from "./model";
+  import GraphicsRow from "./GraphicsRow.svelte";
   import ScreenReadingRow from "./ScreenReadingRow.svelte";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
@@ -239,6 +240,7 @@
     {/if}
   {/if}
 
+  <GraphicsRow settings={hud.settings} {send} />
   <ScreenReadingRow settings={hud.settings} {send} />
 
   <div class="live" role="status">
