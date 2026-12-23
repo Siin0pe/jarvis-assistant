@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::calls::CallReader;
 use super::claims;
 use super::given;
+use super::leak;
 use super::prompt;
 use super::seen;
 
@@ -119,6 +120,11 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
+    if leak::asks_for_prompt(prompt::input_text(&context.turn.input)) {
+        let text = leak::refusal(context.turn.lang).to_owned();
+        emit(events, cancel, EngineEvent::TextDelta(text)).await?;
+        return Ok(());
+    }
     let PreparedTurn {
         owners,
         mut deferred,
@@ -145,7 +151,7 @@ async fn turn(
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
         let Answer::Given { text, finish, said } =
-            answer(parts, &request, step, cancel, events).await?
+            answer(parts, &request, step, context.turn.lang, cancel, events).await?
         else {
             let Some(second) =
                 finish_no_calls(retry.after_cut(), context.turn.lang, cancel, events).await?
@@ -224,7 +230,16 @@ async fn turn(
         request.messages.extend(not_run(model_ids, read));
     }
 
-    let finish = wrap_up(parts, request, history_turns, budget, cancel, events).await?;
+    let finish = wrap_up(
+        parts,
+        request,
+        history_turns,
+        budget,
+        context.turn.lang,
+        cancel,
+        events,
+    )
+    .await?;
     *usage = finish.usage.or(*usage);
     if finish.reason == FinishReason::Length {
         ending::say_cut(context.turn.lang, cancel, events).await?;
@@ -293,6 +308,7 @@ async fn wrap_up(
     mut request: ChatRequest,
     mut history_turns: Vec<usize>,
     budget: prompt::PromptBudget,
+    lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<ChatFinish, Stop> {
@@ -305,7 +321,7 @@ async fn wrap_up(
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
     // An open step is never cut.
-    let answered = answer(parts, &request, StepText::open(), cancel, events).await?;
+    let answered = answer(parts, &request, StepText::open(), lang, cancel, events).await?;
     match answered {
         Answer::Given { finish, .. } => Ok(finish),
         Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),
