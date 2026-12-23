@@ -225,12 +225,14 @@ mod tests {
         let ssh = dir.join(".ssh");
         let bus = EventBus::new();
         let mut events = bus.subscribe();
+        let models = dir.join("models");
         let gate = PermissionGate::new(
             bus,
             std::sync::Arc::new(SystemPaths),
             std::sync::Arc::new(NoStore),
             jarvis_core::OwnFolders {
                 data: dir.join("data").to_str().unwrap(),
+                models: models.to_str().unwrap(),
                 installation: &[],
             },
             PermissionSettings {

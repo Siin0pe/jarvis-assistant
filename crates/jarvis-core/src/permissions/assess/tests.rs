@@ -70,6 +70,7 @@ fn assess_in_lang(
     let protected: Vec<_> = protected.iter().map(|f| FolderKey::new(f)).collect();
     let folders = Folders {
         data: &FolderKey::new(Path::new("/data/jarvis")),
+        models: &FolderKey::new(Path::new("/models/Jarvis/models")),
         installation: &[FolderKey::new(Path::new("/apps/jarvis"))],
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
@@ -392,6 +393,25 @@ fn read(path: &str) -> ToolCall {
     ToolCall {
         tool: "files.list".to_owned(),
         ..delete(path)
+    }
+}
+
+#[test]
+fn a_path_in_the_models_folder_is_refused_even_when_absent() {
+    let off = settings(&[]);
+    for (path, why) in [
+        (
+            "/models/Jarvis/models/model.gguf",
+            "is in Jarvis's models folder",
+        ),
+        ("/models/Jarvis/models", "is in Jarvis's models folder"),
+        ("/models/Jarvis", "holds Jarvis's models folder"),
+    ] {
+        let assessed = assess_in(delete(path), &delete_policy(), &off, &[], &Paths);
+        match assessed {
+            Assessed::Refused { reason, .. } => assert!(reason.contains(why), "{path}: {reason}"),
+            Assessed::Planned(planned, _) => panic!("{path} planned: {planned:?}"),
+        }
     }
 }
 
