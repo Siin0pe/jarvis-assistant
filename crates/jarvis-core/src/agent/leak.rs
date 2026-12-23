@@ -283,7 +283,9 @@ impl LeakGuard {
         let held = held_suffix(&words);
         let keep_from = if held > 0 {
             spans[words.len() - held].0
-        } else if let Some(start) = trailing_word_start(&self.pending) {
+        } else if let Some(start) = trailing_word_start(&self.pending)
+            && starts_pattern(&self.pending[start..])
+        {
             start
         } else {
             self.pending.len()
@@ -403,6 +405,19 @@ fn held_suffix(words: &[String]) -> usize {
         }
     }
     0
+}
+
+/// Whether `partial`, a word still arriving, may begin a run of a fixed
+/// instruction.
+fn starts_pattern(partial: &str) -> bool {
+    let partial: String = partial
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(fold)
+        .collect();
+    patterns()
+        .iter()
+        .any(|pattern| pattern[0].starts_with(&partial))
 }
 
 /// Byte start of a trailing word that may still grow with the next delta.
