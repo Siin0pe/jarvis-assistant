@@ -212,7 +212,7 @@ pub struct ToolPolicy {
     pub untrusted_output: bool,
     /// `true` when the tool gives figures that change, which the model only
     /// knows out of date: weather, prices, rates. While such a tool is on, a
-    /// request for one of these must call a tool before it is answered.
+    /// request for one of these is never answered from memory.
     #[serde(default)]
     pub live_data: bool,
     /// The sentence Jarvis says as the tool starts, in each language, when

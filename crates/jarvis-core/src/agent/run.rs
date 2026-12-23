@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{
     ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
-    ToolCall, ToolChoice, ToolContent, TurnContext, TurnStatus,
+    ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -33,7 +33,7 @@ use answer::{Answer, answer};
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
-use retry::{Next, Retry};
+use retry::Next;
 use said::StepText;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
@@ -126,13 +126,13 @@ async fn turn(
         mut with_tools,
         mut history_turns,
         mut request,
+        mut retry,
     } = prepare(parts, context, cancel).await?;
     let mut retried = false;
     // Whether a step's tools ran, and an answer asked again.
     let mut acted = false;
-    let mut retry = Retry::default();
     let mut mail = MailWork::default();
-    let thinking = request.thinking;
+    let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
@@ -142,7 +142,7 @@ async fn turn(
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
             .map_err(Stop::ContextFull)?;
-        // Only the second try thinks otherwise than the turn.
+        // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
         let Answer::Given { text, finish, said } =
             answer(parts, &request, step, cancel, events).await?
@@ -156,8 +156,7 @@ async fn turn(
             continue;
         };
         *usage = finish.usage.or(*usage);
-        // Only the first step must call: the next ones answer.
-        (request.thinking, request.tool_choice) = (thinking, ToolChoice::Free);
+        request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
@@ -253,6 +252,10 @@ async fn finish_no_calls(
         }
         Next::SayNotDone { after_text } => {
             ending::say_not_done(lang, after_text, cancel, events).await?;
+            Ok(None)
+        }
+        Next::SayNotChecked => {
+            ending::say_not_checked(lang, cancel, events).await?;
             Ok(None)
         }
         Next::SayRefused => {

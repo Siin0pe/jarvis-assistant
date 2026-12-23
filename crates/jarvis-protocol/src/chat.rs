@@ -53,17 +53,6 @@ pub struct ChatRequest {
     pub tools: Vec<ToolSpec>,
     /// Thinking mode (spec §6.2: off by default, for voice latency).
     pub thinking: Thinking,
-    /// Whether the model may answer without calling a tool.
-    pub tool_choice: ToolChoice,
-}
-
-/// Whether the model must call a tool before it answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToolChoice {
-    /// It answers or calls, as it judges.
-    Free,
-    /// It calls at least one tool: the request asks for what it cannot know.
-    Required,
 }
 
 /// Whether the model thinks before it answers, and for how long.

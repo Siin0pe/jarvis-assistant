@@ -15,6 +15,9 @@ enum State {
     /// No answer asked again yet.
     #[default]
     Idle,
+    /// The request asks for a figure that changes, and no tool ran yet: an
+    /// answer that gives one comes from memory (JAR-507).
+    Checking,
     /// First answer was cut unseen and unheard; the second try runs now.
     SecondAfterCut,
     /// First answer already streamed (its claim came after sentence 1); the
@@ -46,6 +49,9 @@ pub(super) enum Next {
     /// Second try still called no tool after an action claim: emit an honest
     /// notice, starting with a newline when `after_text` holds.
     SayNotDone { after_text: bool },
+    /// The model gave from memory a figure that changes: say it is not
+    /// checked, in its place.
+    SayNotChecked,
     /// The user refused the step, and the model called nothing else: say
     /// that it is left undone.
     SayRefused,
@@ -62,6 +68,24 @@ pub(super) struct Retry {
 }
 
 impl Retry {
+    /// The state of a turn that asks for a figure that changes.
+    pub(super) fn checking() -> Self {
+        Self {
+            state: State::Checking,
+            changed: false,
+        }
+    }
+
+    /// How the turn's first step thinks, `turn` being its own thinking: a
+    /// short one makes the model call the tool that knows the figure.
+    pub(super) fn first_thinking(&self, turn: Thinking) -> Thinking {
+        if self.state == State::Checking && turn == Thinking::Off {
+            Thinking::Budget(SECOND_TRY_THINKING_TOKENS)
+        } else {
+            turn
+        }
+    }
+
     /// The text of the next step: before any tool, a first step watches for
     /// any claim while thinking is off; a second try after a cut watches for
     /// action claims so a repeated false claim is never shown (while a true
@@ -69,6 +93,9 @@ impl Retry {
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
         if matches!(self.state, State::UserRefused | State::SecondAfterRead) {
             return StepText::held();
+        }
+        if self.state == State::Checking {
+            return StepText::until_checked();
         }
         if self.state == State::Refused {
             return StepText::of_step(false, false, Some(Watch::ActionOnly));
@@ -81,6 +108,7 @@ impl Retry {
                 State::SecondAfterSaid { .. } => StepText::held(),
                 State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
                 State::Idle
+                | State::Checking
                 | State::Refused
                 | State::UserRefused
                 | State::SecondAfterRead
@@ -107,6 +135,7 @@ impl Retry {
             {
                 self.state = State::Done;
             }
+            PlanEnd::Ran if self.state == State::Checking => self.state = State::Idle,
             PlanEnd::Ran | PlanEnd::Empty => {}
         }
     }
@@ -120,6 +149,10 @@ impl Retry {
                     thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
                     add_newline: false,
                 }
+            }
+            State::Checking => {
+                self.state = State::Done;
+                Next::SayNotChecked
             }
             State::UserRefused => {
                 self.state = State::Done;
@@ -185,7 +218,11 @@ impl Retry {
                     Next::Finish
                 }
             }
-            State::UserRefused | State::SecondAfterRead | State::Done => Next::Finish,
+            // With no figure in it, a question back or a true « je ne peux
+            // pas »: the model already thought.
+            State::Checking | State::UserRefused | State::SecondAfterRead | State::Done => {
+                Next::Finish
+            }
         }
     }
 

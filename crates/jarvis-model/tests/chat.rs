@@ -59,7 +59,6 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
             input_schema: json!({ "type": "object" }),
         }],
         thinking: jarvis_protocol::Thinking::Off,
-        tool_choice: jarvis_protocol::ToolChoice::Free,
     };
     collect(&endpoint, &request).await.unwrap();
     let Received { head, body } = received.await.unwrap();

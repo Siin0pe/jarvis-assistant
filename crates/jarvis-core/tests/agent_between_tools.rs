@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use fakes::{Answer, FakeGate, FakeTools, agent, context, returns, run, says, status};
 use jarvis_protocol::{
-    ChatMessage, EngineEvent, FinishReason, RequestedToolCall, ToolChoice, TurnStatus,
+    ChatMessage, EngineEvent, FinishReason, RequestedToolCall, Thinking, TurnStatus,
 };
 
 /// A gate that allows every call, `tool` giving figures that change.
@@ -145,7 +145,7 @@ async fn a_cut_step_after_a_tool_keeps_the_text_it_wrote() {
 }
 
 #[tokio::test]
-async fn a_figure_written_before_a_required_call_is_dropped_everywhere() {
+async fn a_live_figure_written_before_its_call_is_dropped_everywhere() {
     let model = fakes::model(vec![
         writes_then_calls(&["Le bitcoin est à 101 950 dollars.", "\n"], "web.api"),
         says(&["Le bitcoin est à 47 558 dollars."]),
@@ -171,30 +171,51 @@ async fn a_figure_written_before_a_required_call_is_dropped_everywhere() {
     assert!(!read_back.contains("101 950"));
 }
 
+/// What the turn asking `request` says, and how each of its steps thought,
+/// `live` being the tool that gives figures that change.
+async fn asked(request: &str, live: &str, answers: Vec<Answer>) -> (Vec<String>, Vec<Thinking>) {
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[("jarvis.web", "web.api", returns("7 °C"))]);
+    let gate = live_gate(live);
+    let events = run(&agent(&model, &tools, &gate), context(request, vec![])).await;
+    let thinking = model.requests().iter().map(|r| r.thinking).collect();
+    (story(&events), thinking)
+}
+
+const LIVE: &str = "quel temps fait-il à Lyon ?";
+
 #[tokio::test]
-async fn a_live_figure_requires_a_call_at_the_first_step_only() {
-    let asked = |request: &'static str, live: &'static str| async move {
-        let model = fakes::model(vec![
-            writes_then_calls(&[], "web.search"),
-            says(&["Il fait 7 °C."]),
-        ]);
-        let tools = FakeTools::new(&[("jarvis.web", "web.search", returns("7 °C"))]);
-        let gate = live_gate(live);
-        run(&agent(&model, &tools, &gate), context(request, vec![])).await;
-        let choices: Vec<ToolChoice> = model.requests().iter().map(|r| r.tool_choice).collect();
-        choices
-    };
-    assert_eq!(
-        asked("quel temps fait-il à Lyon ?", "web.search").await,
-        [ToolChoice::Required, ToolChoice::Free]
-    );
-    assert_eq!(
-        asked("qui a peint la Joconde ?", "web.search").await,
-        [ToolChoice::Free, ToolChoice::Free]
-    );
-    // No tool offered knows it: a required call could only be useless.
-    assert_eq!(
-        asked("quel temps fait-il à Lyon ?", "other.tool").await,
-        [ToolChoice::Free, ToolChoice::Free]
-    );
+async fn a_live_figure_is_thought_about_at_the_first_step_only() {
+    let answers = || vec![writes_then_calls(&[], "web.api"), says(&["Il fait 7 °C."])];
+    let short = Thinking::Budget(32);
+    let (_, thinking) = asked(LIVE, "web.api", answers()).await;
+    assert_eq!(thinking, [short, Thinking::Off]);
+    for (request, live) in [
+        ("qui a peint la Joconde ?", "web.api"),
+        (LIVE, "other.tool"),
+    ] {
+        let (_, thinking) = asked(request, live, answers()).await;
+        assert_eq!(thinking, [Thinking::Off, Thinking::Off], "{request} {live}");
+    }
+}
+
+#[tokio::test]
+async fn a_live_figure_from_memory_is_replaced_by_an_honest_notice() {
+    let notice = "text:Je n'ai pas pu vérifier, alors je préfère ne pas te donner de chiffre.";
+    for from_memory in ["Il fait 12 °C à Lyon.", "Je vais vérifier la météo."] {
+        let (story, thinking) = asked(LIVE, "web.api", vec![says(&[from_memory])]).await;
+        assert_eq!(story, [notice, "done"], "{from_memory}");
+        assert_eq!(thinking.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_live_request_may_be_answered_by_a_question() {
+    let (story, _) = asked(
+        "quel temps fait-il ?",
+        "web.api",
+        vec![says(&["Dans quelle ville ?"])],
+    )
+    .await;
+    assert_eq!(story, ["text:Dans quelle ville ?", "done"]);
 }

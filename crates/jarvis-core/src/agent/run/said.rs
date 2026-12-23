@@ -23,12 +23,14 @@
 //! calls. Without a call it would say the same answer twice.
 //!
 //! The model still reads its whole text in the conversation: only what the
-//! user sees and hears is cut. One exception: what it writes before a
-//! required call (`agent/live.rs`) is a figure from memory, « le bitcoin est à
-//! 101 950 dollars » just before the call that says 47 558. It is dropped for
-//! the model too, which would otherwise repeat it later.
+//! user sees and hears is cut. One exception: on a request for a figure that
+//! changes (`agent/live.rs`), what it writes before its call comes from
+//! memory, « le bitcoin est à 101 950 dollars » just before the call that
+//! says 47 558. It is dropped for the model too, which would otherwise
+//! repeat it later.
 
 use super::super::claims::{self, Watch};
+use super::super::live;
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -47,9 +49,10 @@ enum Release {
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
-    /// The step must call a tool: what it writes before the call is dropped,
-    /// for the user and for the model.
-    UntilCall,
+    /// The request asks for a figure that changes, and no tool gave it yet:
+    /// the step waits for its end. What comes before a call is dropped, and an
+    /// answer that gives a figure is cut.
+    UntilChecked,
 }
 
 /// How the model ended a step.
@@ -113,9 +116,9 @@ impl StepText {
         Self::with(Release::Held)
     }
 
-    /// A step that must call a tool: what it writes first is not said.
-    pub(super) fn until_call() -> Self {
-        Self::with(Release::UntilCall)
+    /// A step that owes a figure no tool gave yet (`Release::UntilChecked`).
+    pub(super) fn until_checked() -> Self {
+        Self::with(Release::UntilChecked)
     }
 
     /// The text of a step of a turn where a tool ran (`acted`): held when
@@ -153,7 +156,7 @@ impl StepText {
             | Release::Judging(_)
             | Release::Claimed
             | Release::Held
-            | Release::UntilCall => None,
+            | Release::UntilChecked => None,
         }
     }
 
@@ -163,16 +166,27 @@ impl StepText {
     /// nor between tools (ADR-0118). An answer cut by the length limit keeps
     /// its text, never asked again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
+        if self.release == Release::UntilChecked {
+            if end == StepEnd::Calls {
+                self.text.clear();
+            } else if live::gives_figure(&self.text)
+                || claims::matches(&self.text, Watch::ActionOnly)
+            {
+                return Ended::Cut;
+            }
+        }
         let claims = match self.release {
             Release::Claimed => true,
             Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open | Release::UntilSentence | Release::Held | Release::UntilCall => false,
+            Release::Open | Release::UntilSentence | Release::Held | Release::UntilChecked => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
         let drop_on_calls = match self.release {
-            Release::Held | Release::Claimed | Release::UntilSentence | Release::UntilCall => true,
+            Release::Held | Release::Claimed | Release::UntilSentence | Release::UntilChecked => {
+                true
+            }
             Release::Judging(_) => claims,
             Release::Open => false,
         };
@@ -186,9 +200,6 @@ impl StepText {
         } else {
             self.take()
         };
-        if self.release == Release::UntilCall && end == StepEnd::Calls {
-            self.text.clear();
-        }
         Ended::Kept {
             text: self.text,
             rest,

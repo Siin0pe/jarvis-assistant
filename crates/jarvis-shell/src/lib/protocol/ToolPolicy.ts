@@ -78,7 +78,7 @@ untrustedOutput: boolean,
 /**
  * `true` when the tool gives figures that change, which the model only
  * knows out of date: weather, prices, rates. While such a tool is on, a
- * request for one of these must call a tool before it is answered.
+ * request for one of these is never answered from memory.
  */
 liveData: boolean, 
 /**

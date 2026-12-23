@@ -3,6 +3,7 @@
 
 mod rows;
 
+use jiff::ZonedDateTime;
 use serde_json::Value;
 
 use crate::body::read_limited;
@@ -47,7 +48,9 @@ impl WebSearch {
             return Err(Error::AnswerTooLong);
         }
         let answer: Value = serde_json::from_slice(&body).map_err(Error::NotJson)?;
-        let kept = kept(&answer, fields).unwrap_or_else(|| rows::readable(answer).to_string());
+        let today = ZonedDateTime::now().date();
+        let kept =
+            kept(&answer, fields).unwrap_or_else(|| rows::readable(answer, today).to_string());
         let (text, truncated) = truncate(&kept, MAX_ANSWER_BYTES);
         Ok(ApiAnswer {
             site: site_of(&url),

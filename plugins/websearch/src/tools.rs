@@ -184,7 +184,7 @@ Get live or official data from a free public JSON API, without a key. Call it fo
 - air quality: https://air-quality-api.open-meteo.com/v1/air-quality?latitude=LAT&longitude=LON&current=european_aqi,pm2_5\n\
 - a place's LAT and LON when you do not know them: https://geocoding-api.open-meteo.com/v1/search?name=PLACE&count=1\n\
 - crypto price: https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur,usd&include_24hr_change=true\n\
-- exchange rate: https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD\n\
+- exchange rate, what 1 FROM is worth in TO (« le dollar vaut combien ? »: FROM is USD, TO is EUR): https://api.frankfurter.dev/v1/latest?base=FROM&symbols=TO\n\
 - next public holidays: https://date.nager.at/api/v3/NextPublicHolidays/FR\n\
 - fuel prices in France: https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?limit=10&where=ville%3D%22CITY%22&select=adresse,gazole_prix,sp95_prix,e10_prix,gazole_maj\n\
 - food product by barcode: https://world.openfoodfacts.org/api/v2/product/BARCODE.json?fields=product_name,nutriscore_grade,nutriments\n\
@@ -369,7 +369,8 @@ fn page_content(page: &Page) -> Vec<ContentBlock> {
 /// chance, with 1.9 mm forecast by the same answer.
 const READ_FIGURES: &str = "Give these figures as they are, and none from memory. A chance in % \
                             is neither yes nor no: say the figure. If two figures disagree, or \
-                            none answers the question, say so.";
+                            none answers the question, say so. Keep each date's weekday as \
+                            written, and name the place the figures are for.";
 
 /// What an API answered, under the local date: « le prochain jour férié » is
 /// worked out from it.

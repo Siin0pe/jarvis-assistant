@@ -4,8 +4,7 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolChoice, ToolSpec,
-    TurnContext,
+    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec, TurnContext,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -15,6 +14,7 @@ use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
 use super::parts::Parts;
+use super::retry::Retry;
 use super::stop::{Stop, race};
 use crate::connections_tool;
 use crate::memory_tool;
@@ -107,6 +107,7 @@ pub(super) struct PreparedTurn {
     pub(super) with_tools: PromptBudget,
     pub(super) history_turns: Vec<usize>,
     pub(super) request: ChatRequest,
+    pub(super) retry: Retry,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -150,19 +151,19 @@ pub(super) async fn prepare(
         history_turns,
     } = prompt::conversation(context, &skills, &off, &memories, &connections)
         .map_err(Stop::Failed)?;
-    let tool_choice = tool_choice(
-        parts,
-        prompt::input_text(&context.turn.input),
-        &owners,
-        &specs,
-    );
-    let request = ChatRequest {
+    let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
-        tool_choice,
     };
+    let input = prompt::input_text(&context.turn.input);
+    let retry = if owes_live_figure(parts, input, &owners, &request.tools) {
+        Retry::checking()
+    } else {
+        Retry::default()
+    };
+    request.thinking = retry.first_thinking(request.thinking);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
         owners,
@@ -171,28 +172,24 @@ pub(super) async fn prepare(
         with_tools,
         history_turns,
         request,
+        retry,
     })
 }
 
-/// Whether `request` must call a tool first: it asks for a figure that
-/// changes, and one of the tools offered gives some. Without one, a required
-/// call could only be a useless one.
-fn tool_choice(
+/// Whether `request` asks for a figure that changes while one of the tools
+/// offered gives some. Without one, the model says it has no such tool.
+fn owes_live_figure(
     parts: &Parts,
     request: &str,
     owners: &HashMap<String, PluginId>,
     offered: &[ToolSpec],
-) -> ToolChoice {
+) -> bool {
     let gives_live_data = |tool: &ToolSpec| {
         owners
             .get(&tool.name)
             .is_some_and(|plugin| parts.gate.live_data(plugin, &tool.name))
     };
-    if asks_live_figure(request) && offered.iter().any(gives_live_data) {
-        ToolChoice::Required
-    } else {
-        ToolChoice::Free
-    }
+    asks_live_figure(request) && offered.iter().any(gives_live_data)
 }
 
 /// The refreshed tools, owners and budget after `plugins.enable` registers a
