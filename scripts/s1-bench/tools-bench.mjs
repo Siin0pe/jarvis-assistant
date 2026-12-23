@@ -81,14 +81,23 @@ const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bur
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = null, choose = null } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [] } = {}) => ({
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
   history,
   ask,
   choose,
+  after,
 });
+// The moment after a request made Jarvis list the reminders: as in the app,
+// the earlier turn is replayed as text only, and the listing follows the
+// request (JAR-513).
+const relisted = (tool, accept, request, history, options = {}) =>
+  S(tool, accept, request, history.filter((m) => m.role !== "tool" && !m.tool_calls), {
+    ...options,
+    after: history.filter((m) => m.role === "tool" || m.tool_calls),
+  });
 // Whether the answer makes the user choose between the reminders listed:
 // « lequel ? », or a question that names them all.
 const WHICH = /\blequel\b|\bquel rappel\b|\bwhich\b/i;
@@ -261,6 +270,10 @@ const SCENARIOS = [
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule-le.", oneReminder()),
   // Two reminders were listed: cancelling one at random would be worse than asking.
   S("reminders.cancel (which)", "reminders.list", "Annule-le.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel (which)", "reminders.list", "Annule-le.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel (which)", "reminders.list", "Annule mon rappel.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel", "reminders.cancel", "Annule le premier.", reminders()),
+  relisted("reminders.cancel", "reminders.cancel", "Annule-le.", oneReminder()),
   // screen
   S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
   S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
@@ -388,7 +401,7 @@ async function once(scenario, thinking, started = performance.now()) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: "jarvis",
-      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }],
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }, ...scenario.after],
       chat_template_kwargs: { enable_thinking: thinking },
       tools: TOOLS,
       parallel_tool_calls: true,

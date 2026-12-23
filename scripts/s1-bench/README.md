@@ -18,7 +18,8 @@ llama-server.
   missing or naming only a day), while a complete `reminders.create` call that
   the plugin would refuse fails. « Annule-le. » after two reminders were
   listed (`reminders.cancel (which)`) passes when the answer asks which one, or
-  when the reminders are listed again; cancelling one at random fails. It
+  when the reminders are listed again; cancelling one at random fails. A
+  `relisted` scenario starts right after that second listing. It
   prints the overall score, the per-tool
   scores, the failures, leaked action claims without a tool, and the first
   token's median and 90th percentile, and writes them to
