@@ -41,7 +41,7 @@ pub(crate) fn nvidia_index(running: Option<&RunningServer>) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_model::DeviceId;
+    use jarvis_model::{DeviceId, DeviceMemory};
     use jarvis_protocol::Mib;
 
     use super::*;
@@ -75,7 +75,7 @@ mod tests {
             name: "AMD Radeon RX 6800 XT".to_owned(),
             total: Mib::new(16_368),
             free: Mib::new(15_000),
-            shared: false,
+            memory: DeviceMemory::Dedicated,
         };
         assert_eq!(
             described(radeon, None),

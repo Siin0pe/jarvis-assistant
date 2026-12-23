@@ -12,7 +12,7 @@ use tokio::sync::{OnceCell, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::devices::{Device, Placement};
+use crate::devices::{Device, DeviceMemory, Placement};
 use crate::process::{Launcher, SystemLauncher};
 
 mod config;
@@ -96,6 +96,7 @@ impl LlamaServerManager {
                 health: watch::Sender::new(ModelHealth::Stopped),
                 serving: Mutex::new(None),
                 launch: Mutex::new(LaunchSettings::default()),
+                launched: Mutex::new(None),
                 devices: OnceCell::new(),
             }),
             supervisor: tokio::sync::Mutex::new(Slot::default()),
@@ -130,7 +131,7 @@ impl LlamaServerManager {
             process_id,
             placement,
             dedicated: device
-                .filter(|device| !device.shared)
+                .filter(|device| device.memory == DeviceMemory::Dedicated)
                 .map(|device| device.total),
             card: device.map(|device| device.name.clone()),
         })
@@ -221,6 +222,14 @@ impl ModelServer for LlamaServerManager {
 
     fn launch_with(&self, settings: LaunchSettings) {
         *self.inner.launch.lock() = settings;
+    }
+
+    fn launched_with_other_settings(&self) -> bool {
+        let wanted = *self.inner.launch.lock();
+        self.inner
+            .launched
+            .lock()
+            .is_some_and(|launched| launched != wanted)
     }
 }
 

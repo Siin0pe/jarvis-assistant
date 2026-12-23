@@ -84,12 +84,12 @@ pub(super) async fn launch_until_ready(
         () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
         () = inner.list_devices() => {}
     }
-    // Read after the wait: a choice made during it is this launch's, since
-    // no other launch follows a change made while one is under way.
+    // Read after the wait: a choice made during it is this launch's. One made
+    // later is told by `launched_with_other_settings`.
     let LaunchSettings {
         screen_reading,
         graphics,
-    } = *inner.launch.lock();
+    } = inner.settings_to_launch();
     let placement = inner.placement(graphics);
     let api_key = new_api_key()
         .map_err(|err| LaunchFailure::Start(format!("cannot create the api key: {err}")))?;

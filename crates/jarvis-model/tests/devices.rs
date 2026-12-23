@@ -108,7 +108,7 @@ async fn a_choice_made_while_the_cards_are_listed_is_this_launchs() {
     let s = on_radeon(GraphicsChoice::Automatic);
     s.fake.state().listing_hangs = true;
     let (started, ()) = tokio::join!(s.manager.start(&s.profile), async {
-        // The listing is under way: nothing restarts a launch for a choice.
+        // The listing is under way.
         while s.fake.state().listings == 0 {
             tokio::task::yield_now().await;
         }
@@ -116,4 +116,30 @@ async fn a_choice_made_while_the_cards_are_listed_is_this_launchs() {
     });
     started.unwrap();
     assert_eq!(device(&s).as_deref(), Some("none"));
+    assert!(!s.manager.launched_with_other_settings());
+}
+
+#[tokio::test]
+async fn a_choice_made_after_the_launch_read_the_settings_is_told() {
+    let s = on_radeon(GraphicsChoice::Automatic);
+    assert!(
+        !s.manager.launched_with_other_settings(),
+        "nothing launched"
+    );
+    s.manager.start(&s.profile).await.unwrap();
+    assert!(!s.manager.launched_with_other_settings());
+    choose(&s, GraphicsChoice::Processor);
+    assert!(s.manager.launched_with_other_settings());
+    s.manager.start(&s.profile).await.unwrap();
+    assert!(!s.manager.launched_with_other_settings());
+}
+
+#[tokio::test]
+async fn a_launch_whose_cards_memory_is_unknown_is_left_to_llama_server() {
+    let s = on_radeon(GraphicsChoice::Automatic);
+    if let Some(listing) = &mut s.fake.state().devices {
+        listing.stderr.clear();
+    }
+    s.manager.start(&s.profile).await.unwrap();
+    assert_eq!(device(&s), None);
 }

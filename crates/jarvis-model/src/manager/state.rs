@@ -33,6 +33,8 @@ pub(super) struct Inner {
     pub(super) serving: Mutex<Option<Serving>>,
     /// What each launch reads of the user's settings.
     pub(super) launch: Mutex<LaunchSettings>,
+    /// What the last launch read of them.
+    pub(super) launched: Mutex<Option<LaunchSettings>>,
     /// The cards llama-server listed, once it did.
     pub(super) devices: OnceCell<Devices>,
 }
@@ -60,6 +62,13 @@ impl Inner {
     pub(super) fn ready(&self, serving: Serving) {
         *self.serving.lock() = Some(serving);
         self.publish(ModelHealth::Ready);
+    }
+
+    /// The user's settings, read for a launch that starts now.
+    pub(super) fn settings_to_launch(&self) -> LaunchSettings {
+        let settings = *self.launch.lock();
+        *self.launched.lock() = Some(settings);
+        settings
     }
 
     /// The cards llama-server can compute on, asked once and kept: the
@@ -105,13 +114,12 @@ impl Inner {
         if choice == GraphicsChoice::Processor {
             return Some(Placement::Processor);
         }
-        let chosen = self.devices.get()?.choose(choice);
+        let placement = self.devices.get()?.place(choice);
         tracing::info!(
             ?choice,
-            device = chosen.map(|device| device.name.as_str()),
-            id = chosen.map(|device| tracing::field::display(device.id)),
+            id = placement.map(tracing::field::display),
             "model device chosen"
         );
-        Some(chosen.map_or(Placement::Processor, |device| Placement::Card(device.id)))
+        placement
     }
 }

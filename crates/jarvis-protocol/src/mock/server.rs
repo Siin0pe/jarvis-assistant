@@ -19,6 +19,7 @@ pub struct MockModelServer {
     failing_profiles: Mutex<Vec<ModelProfileId>>,
     starts: Mutex<Vec<ModelProfileId>>,
     launch: Mutex<LaunchSettings>,
+    launched: Mutex<Vec<LaunchSettings>>,
 }
 
 impl Default for MockModelServer {
@@ -30,6 +31,7 @@ impl Default for MockModelServer {
             failing_profiles: Mutex::default(),
             starts: Mutex::default(),
             launch: Mutex::default(),
+            launched: Mutex::default(),
         }
     }
 }
@@ -62,12 +64,20 @@ impl MockModelServer {
     pub fn launch_settings(&self) -> LaunchSettings {
         *self.launch.lock()
     }
+
+    /// The settings each start launched with, in order.
+    #[must_use]
+    pub fn launched(&self) -> Vec<LaunchSettings> {
+        self.launched.lock().clone()
+    }
 }
 
 #[async_trait]
 impl ModelServer for MockModelServer {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
         self.starts.lock().push(profile.name.clone());
+        let settings = self.launch_settings();
+        self.launched.lock().push(settings);
         let failure = self.fail_start.lock().clone().or_else(|| {
             self.failing_profiles
                 .lock()
@@ -109,5 +119,13 @@ impl ModelServer for MockModelServer {
 
     fn launch_with(&self, settings: LaunchSettings) {
         *self.launch.lock() = settings;
+    }
+
+    fn launched_with_other_settings(&self) -> bool {
+        let wanted = self.launch_settings();
+        self.launched
+            .lock()
+            .last()
+            .is_some_and(|launched| *launched != wanted)
     }
 }

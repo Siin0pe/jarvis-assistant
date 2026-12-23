@@ -10,12 +10,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use jarvis_core::{EventBus, ProfileManager};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CoreSettings, Event, GraphicsChoice, Lang, LaunchSettings, ModelProfile, ModelProfileId,
-    ProfileOrigin, ScreenReading,
+    CoreSettings, Event, GraphicsChoice, Lang, LaunchSettings, ModelEndpoint, ModelError,
+    ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileOrigin, ScreenReading,
 };
+use tokio::sync::watch;
 
 fn profile() -> ModelProfile {
     ModelProfile {
@@ -127,4 +129,99 @@ async fn a_server_not_started_takes_the_reading_at_its_start() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(server.starts(), []);
     assert_eq!(server.launch_settings(), reading(ScreenReading::Precise));
+}
+
+/// A server that reads its settings, then loads its model until the test
+/// lets it, as llama-server does.
+#[derive(Default)]
+struct LoadingServer {
+    inner: MockModelServer,
+    loading: watch::Sender<bool>,
+}
+
+#[async_trait]
+impl ModelServer for LoadingServer {
+    async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
+        self.inner.start(profile).await?;
+        let mut loading = self.loading.subscribe();
+        loading.wait_for(|loading| !*loading).await.unwrap();
+        Ok(())
+    }
+    async fn stop(&self) -> Result<(), ModelError> {
+        self.inner.stop().await
+    }
+    async fn health(&self) -> ModelHealth {
+        self.inner.health().await
+    }
+    fn health_updates(&self) -> watch::Receiver<ModelHealth> {
+        self.inner.health_updates()
+    }
+    async fn endpoint(&self) -> Option<ModelEndpoint> {
+        self.inner.endpoint().await
+    }
+    fn launch_with(&self, settings: LaunchSettings) {
+        self.inner.launch_with(settings);
+    }
+    fn launched_with_other_settings(&self) -> bool {
+        self.inner.launched_with_other_settings()
+    }
+}
+
+/// The cards launched on when the user makes `choices` one after the other,
+/// all but the first while the first one's model loads.
+async fn launched_on(choices: &[GraphicsChoice]) -> Vec<GraphicsChoice> {
+    let server = Arc::new(LoadingServer::default());
+    let store = Arc::new(MockProfileStore::new(vec![profile()], None));
+    let bus = EventBus::new();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone(), Lang::Fr).unwrap();
+    manager.follow_launch_settings(&bus, LaunchSettings::default());
+    manager.start().await.unwrap();
+    server.loading.send_replace(true);
+    for (made, choice) in choices.iter().enumerate() {
+        bus.publish(
+            None,
+            Event::SettingsChanged {
+                settings: CoreSettings {
+                    graphics: *choice,
+                    ..CoreSettings::default()
+                },
+            },
+        );
+        if made == 0 {
+            assert!(started(&server.inner, 2).await, "no restart");
+        }
+        // Given to the server, then refused by the running switch.
+        while server.inner.launch_settings().graphics != *choice {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    server.loading.send_replace(false);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let launched = server.inner.launched();
+    launched.iter().map(|settings| settings.graphics).collect()
+}
+
+#[tokio::test]
+async fn a_choice_made_while_the_model_loads_starts_the_server_again_after() {
+    use GraphicsChoice::{Automatic, Processor, Vulkan};
+    assert_eq!(
+        launched_on(&[Processor, Vulkan]).await,
+        [Automatic, Processor, Vulkan]
+    );
+    // Only the last of them is launched.
+    assert_eq!(
+        launched_on(&[Processor, Automatic, Vulkan]).await,
+        [Automatic, Processor, Vulkan]
+    );
+}
+
+#[tokio::test]
+async fn a_choice_taken_back_while_the_model_loads_starts_nothing_again() {
+    use GraphicsChoice::{Automatic, Processor, Vulkan};
+    assert_eq!(
+        launched_on(&[Processor, Vulkan, Processor]).await,
+        [Automatic, Processor]
+    );
 }

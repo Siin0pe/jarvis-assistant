@@ -60,6 +60,19 @@ impl fmt::Display for DeviceId {
     }
 }
 
+/// Whose memory a device counts as its own. Ordered, the best last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DeviceMemory {
+    /// The machine's: a graphics chip in the processor, or a driver that
+    /// computes on the processor itself.
+    Shared,
+    /// llama-server's log does not say, or not in words Jarvis reads: the
+    /// amount may be the machine's.
+    Unknown,
+    /// The card's own.
+    Dedicated,
+}
+
 /// A graphics card llama-server can compute on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Device {
@@ -67,13 +80,13 @@ pub struct Device {
     pub id: DeviceId,
     /// The card's name, as its driver reports it.
     pub name: String,
-    /// Its memory. For a [`shared`](Self::shared) device, the machine's.
+    /// Its memory, the machine's unless [`memory`](Self::memory) says it is
+    /// the card's own.
     pub total: Mib,
     /// What is free of it.
     pub free: Mib,
-    /// It has no memory of its own: a graphics chip in the processor, which
-    /// counts the machine's memory as its own.
-    pub shared: bool,
+    /// Whose memory that is.
+    pub memory: DeviceMemory,
 }
 
 /// What a launch computes on.
@@ -117,6 +130,12 @@ impl Devices {
                 None => unknown = true,
             }
         }
+        if devices
+            .iter()
+            .any(|device| device.memory == DeviceMemory::Unknown)
+        {
+            tracing::warn!("llama-server does not say whose memory a device counts");
+        }
         (!devices.is_empty() || !unknown).then_some(Self(devices))
     }
 
@@ -125,11 +144,16 @@ impl Devices {
         self.0.iter().find(|device| device.id == id)
     }
 
-    /// The device `choice` runs the model on, `None` for the processor.
-    pub(crate) fn choose(&self, choice: GraphicsChoice) -> Option<&Device> {
+    /// What `choice` runs the model on; `None` leaves it to llama-server.
+    ///
+    /// That is « Automatique » when no card is known to have its own memory
+    /// and one device's is unknown: llama-server knows its devices' types and
+    /// takes a card before a graphics chip (`llama_prepare_model_devices` of
+    /// `llama.cpp` at b13551), where Jarvis could only compare amounts.
+    pub(crate) fn place(&self, choice: GraphicsChoice) -> Option<Placement> {
         let wanted = match choice {
-            GraphicsChoice::Processor => return None,
-            GraphicsChoice::Automatic => return self.best(),
+            GraphicsChoice::Processor => return Some(Placement::Processor),
+            GraphicsChoice::Automatic => return self.automatic(),
             GraphicsChoice::Cuda => GpuBackend::Cuda,
             GraphicsChoice::Vulkan => GpuBackend::Vulkan,
         };
@@ -137,27 +161,41 @@ impl Devices {
             .iter()
             .filter(|device| device.id.backend == wanted)
             .max_by_key(|device| rank(device))
-            .or_else(|| self.best())
+            .map_or_else(
+                || self.automatic(),
+                |device| Some(Placement::Card(device.id)),
+            )
     }
 
-    /// The dedicated card [`GraphicsChoice::Automatic`] takes. A graphics
-    /// chip that shares the machine's memory is never taken alone: its
-    /// memory says nothing of the model it can run.
+    fn automatic(&self) -> Option<Placement> {
+        if let Some(best) = self.best() {
+            return Some(Placement::Card(best.id));
+        }
+        let unknown = self
+            .0
+            .iter()
+            .any(|device| device.memory == DeviceMemory::Unknown);
+        (!unknown).then_some(Placement::Processor)
+    }
+
+    /// The dedicated card [`GraphicsChoice::Automatic`] takes. A device that
+    /// shares the machine's memory, or may, is never taken here: its memory
+    /// says nothing of the model it can run.
     pub(crate) fn best(&self) -> Option<&Device> {
         self.0
             .iter()
-            .filter(|device| !device.shared)
+            .filter(|device| device.memory == DeviceMemory::Dedicated)
             .max_by_key(|device| rank(device))
     }
 }
 
-/// The order of the cards, the best last: a dedicated one, then the most
+/// The order of the cards, the best last: whose memory it is, then the most
 /// memory, then CUDA, then the first listed. The memory is counted in whole
 /// GiB, as the catalogue's tiers are: CUDA and Vulkan report the same NVIDIA
 /// card a few MiB apart, which must not decide between them.
-fn rank(device: &Device) -> (bool, u32, bool, Reverse<u32>) {
+fn rank(device: &Device) -> (DeviceMemory, u32, bool, Reverse<u32>) {
     (
-        !device.shared,
+        device.memory,
         device.total.whole_gib().get(),
         device.id.backend == GpuBackend::Cuda,
         Reverse(device.id.index),
@@ -178,18 +216,38 @@ fn device(line: &str, log: &str) -> Option<Device> {
         name: name.to_owned(),
         total: Mib::new(total.parse().ok()?),
         free: Mib::new(free.parse().ok()?),
-        shared: id.backend == GpuBackend::Vulkan && shares_memory(log, id.index),
+        memory: match id.backend {
+            GpuBackend::Cuda => DeviceMemory::Dedicated,
+            GpuBackend::Vulkan => vulkan_memory(log, id.index),
+        },
     })
 }
 
-/// Whether llama.cpp's log says that Vulkan's device `index` shares the
-/// machine's memory: `ggml_vulkan: 1 = AMD Radeon(TM) Graphics (AMD
-/// proprietary driver) | uma: 1 | …`, with the index of the listing.
-fn shares_memory(log: &str, index: u32) -> bool {
+/// Whose memory Vulkan's device `index` counts, from llama.cpp's log:
+/// `ggml_vulkan: 1 = AMD Radeon(TM) Graphics (AMD proprietary driver) | uma: 1
+/// | …`, with the index of the listing. A driver that computes on the
+/// processor (`llvmpipe`) is `uma: 0`, with a warning on the next line;
+/// llama.cpp lists one only when `GGML_VK_VISIBLE_DEVICES` names it.
+fn vulkan_memory(log: &str, index: u32) -> DeviceMemory {
     let start = format!("ggml_vulkan: {index} = ");
-    log.lines()
-        .filter_map(|line| line.split_once(&start))
-        .any(|(_, device)| device.split(" | ").any(|field| field.trim() == "uma: 1"))
+    let mut lines = log.lines();
+    let Some((_, device)) = lines.by_ref().find_map(|line| line.split_once(&start)) else {
+        return DeviceMemory::Unknown;
+    };
+    if lines
+        .next()
+        .is_some_and(|next| next.contains("Device type is CPU"))
+    {
+        return DeviceMemory::Shared;
+    }
+    match device
+        .split(" | ")
+        .find_map(|field| field.trim().strip_prefix("uma: "))
+    {
+        Some("0") => DeviceMemory::Dedicated,
+        Some("1") => DeviceMemory::Shared,
+        Some(_) | None => DeviceMemory::Unknown,
+    }
 }
 
 #[cfg(test)]

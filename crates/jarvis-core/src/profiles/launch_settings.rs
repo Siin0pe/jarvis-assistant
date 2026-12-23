@@ -4,6 +4,7 @@
 //! profile choice uses.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use jarvis_protocol::{Event, LaunchSettings, ModelHealth};
 use tokio::sync::broadcast::error::RecvError;
@@ -47,21 +48,38 @@ impl ProfileManager {
     /// Jarvis sleeps, before its model is installed, or stopped.
     pub(crate) async fn launch_with(&self, settings: LaunchSettings) {
         self.inner.server.launch_with(settings);
+        self.relaunch().await;
+    }
+
+    /// After a switch: starts the server again when its last launch read
+    /// other settings than the user's last choice, made while the model
+    /// loaded. One restart per change at most, so a launch that fails before
+    /// it reads them is not repeated for ever.
+    pub(super) async fn relaunch_if_owed(&self) {
+        if self.inner.relaunch_owed.swap(false, Ordering::AcqRel)
+            && self.inner.server.launched_with_other_settings()
+        {
+            self.relaunch().await;
+        }
+    }
+
+    async fn relaunch(&self) {
         let active = self.inner.state.lock().active.clone();
         if self.inner.held(&active)
             || matches!(self.inner.server.health().await, ModelHealth::Stopped)
         {
             return;
         }
+        // Said before asking: a switch that ends just after it refuses this
+        // one finds it.
+        self.inner.relaunch_owed.store(true, Ordering::Release);
         let inner = Arc::clone(&self.inner);
         let name = active.name.clone();
-        if self
-            .spawn_switch(async move { inner.restart(active).await })
-            .is_err()
-        {
-            // The running switch starts a server itself, with the settings
-            // given before it launches.
-            tracing::debug!(profile = %name, "no restart for the launch settings: a switch is running");
+        match self.spawn_switch(async move { inner.restart(active).await }) {
+            Ok(()) => self.inner.relaunch_owed.store(false, Ordering::Release),
+            Err(_running) => {
+                tracing::debug!(profile = %name, "the launch settings wait for the running switch");
+            }
         }
     }
 }

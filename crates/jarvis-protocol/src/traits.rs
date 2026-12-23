@@ -448,4 +448,8 @@ pub trait ModelServer: Send + Sync {
     /// The settings of the next launches. A running server keeps its own
     /// until it starts again.
     fn launch_with(&self, settings: LaunchSettings);
+    /// Whether the last launch read other settings than the last ones given:
+    /// they came while its model loaded, and only another start reads them.
+    /// `false` before any launch.
+    fn launched_with_other_settings(&self) -> bool;
 }

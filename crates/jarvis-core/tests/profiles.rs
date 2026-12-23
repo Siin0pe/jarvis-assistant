@@ -417,6 +417,9 @@ impl ModelServer for HeldServer {
     fn launch_with(&self, settings: LaunchSettings) {
         self.inner.launch_with(settings);
     }
+    fn launched_with_other_settings(&self) -> bool {
+        self.inner.launched_with_other_settings()
+    }
 }
 
 #[tokio::test]
