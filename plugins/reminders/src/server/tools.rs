@@ -138,7 +138,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             CANCEL,
-            "Delete a reminder and its whole series.",
+            "Delete a reminder and its whole series. When several reminders exist and the user did not say which one, ask which one instead.",
             rmcp::object!({
                 "type": "object",
                 "properties": { "id": id() },
@@ -152,13 +152,28 @@ pub(crate) fn list() -> Vec<Tool> {
 #[cfg(test)]
 mod tests {
     use super::list;
-    use crate::names::{CREATE, RemindersTool};
+    use crate::names::{CANCEL, CREATE, RemindersTool};
 
     #[test]
     fn the_tools_served_are_every_name_in_order() {
         let served: Vec<String> = list().into_iter().map(|tool| tool.name.into()).collect();
         let named: Vec<&str> = RemindersTool::ALL.iter().map(RemindersTool::name).collect();
         assert_eq!(served, named);
+    }
+
+    /// Without it, « Annule-le » with two reminders cancelled the first one
+    /// (JAR-513). Measured on the tools bench: measure again before changing it.
+    #[test]
+    fn cancel_asks_which_reminder_when_the_user_did_not_say() {
+        let tools = list();
+        let cancel = tools.iter().find(|tool| tool.name == CANCEL).unwrap();
+        assert_eq!(
+            cancel.description.as_deref(),
+            Some(
+                "Delete a reminder and its whole series. When several reminders exist and the \
+                 user did not say which one, ask which one instead."
+            )
+        );
     }
 
     #[test]
