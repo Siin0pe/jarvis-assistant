@@ -19,9 +19,16 @@ use std::sync::Arc;
 
 use jarvis_model::LlamaServerManager;
 
-#[cfg(any(windows, test))]
+// Declared apart for the other systems, whose tests run these two: cargo-modules
+// drops a module whose `cfg` names `test`, and `check-module-cycles.mjs` would
+// read what they give `windows` and `wmi` as imports of this module.
+#[cfg(windows)]
 mod counters;
-#[cfg(any(windows, test))]
+#[cfg(all(test, not(windows)))]
+mod counters;
+#[cfg(windows)]
+mod latest;
+#[cfg(all(test, not(windows)))]
 mod latest;
 #[cfg(target_os = "linux")]
 mod linux;
