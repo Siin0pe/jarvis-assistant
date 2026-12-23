@@ -314,7 +314,7 @@ fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), St
 /// # Errors
 ///
 /// The reason the paths cannot be written as JSON.
-fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
+pub(super) fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
     let text = input_text(input);
     let Some(files) = input.attachments() else {
         return Ok(vec![text_part(text)]);
@@ -331,6 +331,12 @@ fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
         text: format!("{ATTACHED}{paths}]"),
     };
     Ok(vec![text_part(text), paths])
+}
+
+/// Whether `text` of a request is the paths of its files. They came from
+/// outside with the files: what a name holds was not given by the user.
+pub(super) fn is_attached_paths(text: &str) -> bool {
+    text.starts_with(ATTACHED)
 }
 
 fn text_part(text: &str) -> ToolContent {

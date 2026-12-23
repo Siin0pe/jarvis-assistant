@@ -17,8 +17,8 @@ base64.workspace = true
 dirs.workspace = true
 # Tells an image by its first bytes (ADR-0126).
 infer = "0.22.0"
-# Turns the kinds of image the model server may not read into a PNG.
-image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "png", "webp"] }
+# Brings an image to a size and a kind the model server reads (ADR-0126).
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 renamore = "0.3"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).

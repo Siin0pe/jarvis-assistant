@@ -12,11 +12,11 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 
 1. **A typed field, paths alone.** `turn.submit { text, attachments }` and `UserInput::Text` hold `AttachedFiles`: at least one path, none empty, each once. The user's text stays as written. A request with no file is written as before, so a stored conversation still opens and no migration is needed.
 2. **A path gives no right.** The gate judges each read as any other call: a protected folder is asked, a forbidden one refused.
-3. **The core tells the model, the model picks the tool.** The paths follow the request in a part of their own, as JSON, so a file's name cannot leave its string. The part names no tool: each tool's description says what it reads. It comes back with the request in the next turns, since « et la deuxième partie ? » is about the same file. The same words about other files are another request.
+3. **The core tells the model, the model picks the tool.** The paths follow the request in a part of their own, as JSON, so a file's name cannot leave its string. A name came with its file: an address in it was not given by the user (`agent/given.rs`). The part names no tool: each tool's description says what it reads. It comes back with the request in the next turns, since « et la deuxième partie ? » is about the same file. The same words about other files are another request.
 4. **A text sent with files is always a request**, never an answer to a card nor a command said without the model: « oui » beside a document answers nothing.
 5. **10 files at most in a request** (`FILES_MAX`), refused by the core with its reason. A turn has 12 steps (spec §6.2): one file read per step leaves two to answer. **Of these, 4 images at most** (`IMAGES_MAX`), told by their extension: the images a turn read take half of the conversation's room at most, which holds 4 at 1,280 tokens each when the tools take all their half. Past it, the older ones leave the request before the answer. When that still happens (an image under another name, a smaller context, tools loaded on the way), the note left in its place asks the model to say which images it answers about.
 6. **The HUD holds no limit and no list of types.** A file too large or of an unknown kind is refused by the tool that opens it, in the answer.
-7. **`files.read` also shows an image**: PNG, JPEG, WebP, GIF (its first frame) or BMP. What is valid UTF-8 is text; the rest is told by its bytes (`infer`), never by its name. PNG and JPEG go as they are and the model server scales them down (`--image-max-tokens`). llama-server reads a WebP only when built with a video decoder, so the other kinds become a PNG, on white where they are transparent, within the 1,280 visual tokens the projector reads at most (`PIXELS_MAX`). Another kind (HEIC, AVIF, TIFF) is refused with its name and the kinds that work, so the answer can tell the user what to do.
+7. **`files.read` also shows an image**: PNG, JPEG, WebP, GIF (its first frame) or BMP. What is valid UTF-8 is text; the rest is told by its bytes (`infer`), never by its name. Every image is decoded there, within the library's memory limit, turned upright as the phone that took it says, put on white where it is transparent, and brought within the 1,280 visual tokens the projector reads at most (`PIXELS_MAX`). It goes as a PNG, or as a JPEG past 1 MiB (`PNG_MAX_BYTES`, proposed): the history keeps what is sent, and llama-server decodes a picture whole before it makes it smaller. It also reads a WebP only when built with a video decoder. Another kind (HEIC, AVIF, TIFF) is refused with its name and the kinds that work, so the answer can tell the user what to do.
 8. **A long text is read in parts.** `files.read` takes an optional `part`, from 1, and opens files up to 8 MiB (`READ_MAX_BYTES`); a text past 12 KiB (`PART_MAX_BYTES`) comes with a note: which part, of how many, how to ask for the next, and never to write the file back from a part. 12 KiB is what always reaches the model whole at 32,768 tokens: half of what the conversation keeps once the tools have their half and `tools.load` its tenth, 4,362 estimated tokens or 13,086 bytes, the note included.
 9. **The core shortens the oldest long result first.** A turn that reads several parts passes the context after a few: the part just read stays whole, the first ones are cut (`agent::prompt::bound`).
 10. **A pasted image becomes a file the user places**, since a request carries paths. The page gives the bytes to one command of the shell, `save_image`, which takes a PNG or a JPEG only, opens the system's save dialog, writes the file and answers its path. A name already taken is replaced whole, since the dialog asked the user. A copy that holds a text and its picture, as Word's and Excel's, pastes the text.
@@ -32,6 +32,7 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 - **A summary of the whole file, part by part, in the background**: the 40 parts of a 480 KiB text take as many model calls, a job of its own and not a tool's.
 - **The page writes the pasted image** (`fs:allow-write-file`): a page taken over could write over any file the user attached, and a name the user agreed to replace had to be refused.
 - **A question put in the user's mouth** (« Que contient ce fichier ? ») for files sent alone: the history and the memory would hold words the user never wrote.
+- **PNG and JPEG sent as they are**: four photos would put tens of megabytes in the history and in each snapshot of the conversation, and a file of 1 MB can claim a gigabyte of pixels.
 
 ## Consequences
 
@@ -45,7 +46,7 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 ## Not decided here
 
 - Dropping files on the window.
-- HEIC, AVIF and TIFF images, and the rotation a phone writes beside a photo, which is not applied.
+- HEIC, AVIF and TIFF images.
 - Sound and video.
 
 ## Sources

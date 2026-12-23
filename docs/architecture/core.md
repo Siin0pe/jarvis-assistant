@@ -20,7 +20,7 @@ Design and gaps with the spec: the protocol's design document in Linear.
 The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); each side opens with `hello` and the core refuses another version.
 The endpoint is `\\.\pipe\jarvis` on Windows and `<data folder>/jarvis.sock` on Linux and macOS, each moved by `JARVIS_PIPE`; the CLI's client is built, the shell's server is planned.
 `turn.submit { text, attachments }` carries only typed text and the paths of the files attached to it (`AttachedFiles`, [ADR-0126](../decisions/ADR-0126-attached-files.md)): the core builds the other `UserInput` sources itself (voice from `voice.final`, action from `tool.run`, notice from a plugin or Jarvis), so the HUD or the CLI cannot pass a request off as a plugin's or as Jarvis's own words.
-The model reads the paths in a part of their own after the request, also when the request comes back as history (`request_parts`); a request with files always starts a turn, and one with more than 10 is refused (`orchestrator/typed.rs`).
+The model reads the paths in a part of their own after the request, also when the request comes back as history (`request_parts`); a request with files always starts a turn, and one with more than 10, or more than 4 images, is refused (`orchestrator/typed.rs`).
 Commands, `UserInput` and `PipeFrame` refuse unknown fields ([ADR-0007](../decisions/ADR-0007-permission-gate-and-tool-inputs.md) §6).
 Any change to a serialized type bumps `PROTOCOL_VERSION`; the HUD ignores event types it does not know.
 Scripted event streams for working on the HUD without the core are written by `cargo test` to `crates/jarvis-shell/src/lib/protocol/fixtures/`.
@@ -237,7 +237,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
    The core's events reach the HUD through its feed (built; [ADR-0045](../decisions/ADR-0045-hud-event-feed.md)): the HUD opens a Tauri channel with the command `subscribe`, and the shell's `Feeds` (`src-tauri/src/feed.rs`) runs one task per window, owned under its label, that sends a `Feed::Snapshot` (`status`, the open conversation, the bus's `seq` read just before) and then the bus's events in batches, one message in flight until the HUD calls `feed_ack`.
    A HUD that stops reading leaves its events in the bus's bounded buffer; on `Lagged(n)` the feed sends a new snapshot with the count lost, never a silent gap.
    The task stops when its window is destroyed, its page subscribes again, its channel is gone, or Jarvis exits. The app manifest declares `command`, `subscribe`, `feed_ack` and `save_image` (a pasted image, `pasted_image.rs`, [ADR-0126](../decisions/ADR-0126-attached-files.md));
-   the main window's capability grants these three, the orb's `allow-command`, and each only the window permissions it uses.
+   the main window's capability grants these four, the orb's `allow-command`, and each only the window permissions it uses.
    `hud.visibility` goes through the shell's `HudPresence` on its way to the core, which records it under the sending window's label; the core's `Telemetry` hears whether any window is seen from the task that follows it (`presence::tell_core`).
    In the HUD, `TauriSource` (`src/lib/bridge/feed.ts`) feeds the store and the `CoreClock`, aligned on the core's `tsMs`; the main window's full screen draws the central core and its panels from that store, as the demo does (built);
    the bridge's diagnostic page (`Live.svelte`) is a dev tool, shown by `?bridge` in a dev build only.

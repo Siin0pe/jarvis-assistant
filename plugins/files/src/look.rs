@@ -223,19 +223,17 @@ mod tests {
         assert_eq!(found, "Nothing found.");
     }
 
+    /// A white pixel, as a BMP.
+    const PIXEL: &[u8] = b"BM\x3a\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x01\0\0\0\x01\0\0\0\
+        \x01\0\x18\0\0\0\0\0\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\xff\xff\xff\0";
+
     #[test]
     fn a_file_is_told_by_its_bytes_whatever_its_name() {
         let dir = tempfile::tempdir().expect("a folder");
-        let jpeg = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
         let image = dir.path().join("photo.txt");
-        fs::write(&image, &jpeg).expect("written");
-        assert_eq!(
-            read(&image.to_string_lossy(), 1).expect("read"),
-            Content::Image(Picture {
-                mime_type: "image/jpeg",
-                bytes: jpeg
-            })
-        );
+        fs::write(&image, PIXEL).expect("written");
+        let shown = read(&image.to_string_lossy(), 1).expect("read");
+        assert!(matches!(shown, Content::Image(_)), "{shown:?}");
         // A text that starts as a BMP, a GIF or a WebP image does.
         for text in ["BMW 2024", "GIF animés", "Format: WEBP"] {
             let file = dir.path().join("notes.png");

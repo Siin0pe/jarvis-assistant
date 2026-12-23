@@ -10,6 +10,11 @@ use crate::agent::IMAGES_MAX;
 /// so a model that reads one file per step still has two left to answer.
 const FILES_MAX: usize = 10;
 
+const _: () = assert!(
+    FILES_MAX == 10 && IMAGES_MAX == 4,
+    "the sentences of `Confirmation` say these numbers"
+);
+
 /// The extensions of the images a tool may show. A name says it before any
 /// file is opened; an image under another name is still read, and the model
 /// is told when an older one no longer fits.
