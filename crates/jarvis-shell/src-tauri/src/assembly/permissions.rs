@@ -40,12 +40,15 @@ pub(super) fn permission_gate(
         .map(|folder| folder.to_string_lossy().into_owned())
         .collect();
     let installation: Vec<&str> = installation.iter().map(String::as_str).collect();
+    let models = data.models_dir();
+    let models = models.to_string_lossy();
     PermissionGate::new(
         bus.clone(),
         Arc::new(SystemPaths),
         Arc::new(ConfigPermissions::new(&file)),
         OwnFolders {
             data: &data.root().to_string_lossy(),
+            models: &models,
             installation: &installation,
         },
         settings,

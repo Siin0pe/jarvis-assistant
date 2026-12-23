@@ -23,7 +23,7 @@ use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Lang, PermissionSettings, PermissionStore,
     PluginEngineSpec, PluginId, StoreError,
 };
-use support::{DATA, Paths, Saved, asking, policies, ran, settings};
+use support::{DATA, MODELS, Paths, Saved, asking, policies, ran, settings};
 
 /// A store that takes `SLOW` to save, and says when it starts.
 #[derive(Debug)]
@@ -50,6 +50,7 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
         Arc::new(SlowStore(started)),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[],
         },
         settings(),
@@ -103,6 +104,7 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
         Arc::new(Saved::default()),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[],
         },
         settings(),
@@ -164,6 +166,7 @@ async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
         Arc::new(Saved::default()),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[],
         },
         settings(),

@@ -27,6 +27,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         autostart_asked: false,
         onboarding: None,
         custom_model: None,
+        models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -346,4 +347,36 @@ fn a_profile_and_a_setting_recorded_at_once_are_both_kept() {
     let after = Config::load(&path).unwrap();
     assert_eq!(after.active_profile, Some(ModelProfileId::new("light")));
     assert!(!after.settings.voice_output);
+}
+
+#[test]
+fn records_the_models_folder_alone_and_removes_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let chosen = temp.path().join("chosen").join("Jarvis").join("models");
+    let folder = ModelsFolder::parse(chosen.to_str().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "# mine\nautostartAsked = true\n\n[settings]\nlanguage = \"en\"\n",
+    )
+    .unwrap();
+    let store = ConfigStore::new(&path);
+
+    store.save_models_folder(Some(&folder)).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.starts_with("# mine\nautostartAsked = true\n"),
+        "{text}"
+    );
+    assert!(text.contains("modelsFolder = "), "{text}");
+    assert_eq!(Config::load(&path).unwrap().models_folder, Some(folder));
+
+    store.save_models_folder(None).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("modelsFolder"), "{text}");
+    assert!(
+        text.starts_with("# mine\nautostartAsked = true\n"),
+        "{text}"
+    );
+    assert_eq!(Config::load(&path).unwrap().models_folder, None);
 }

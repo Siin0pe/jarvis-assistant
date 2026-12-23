@@ -23,7 +23,7 @@ use toml_edit::{DocumentMut, Item};
 
 use crate::StorageError;
 use crate::config::edit::table_in;
-use crate::config::{Config, edit};
+use crate::config::{Config, ModelsFolder, edit};
 use crate::secrets::Secrets;
 use crate::toml_file;
 
@@ -71,6 +71,25 @@ impl ConfigStore {
     pub fn with_secrets(mut self, secrets: Secrets) -> Self {
         self.secrets = Some(secrets);
         self
+    }
+
+    /// Records `modelsFolder` alone in `config.toml`: the chosen models
+    /// folder, or removes the key when `None` (ADR-0128).
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be read or written.
+    pub fn save_models_folder(&self, folder: Option<&ModelsFolder>) -> Result<(), StoreError> {
+        self.record(|document, _| match folder {
+            Some(folder) => edit::set_value(
+                document.as_table_mut(),
+                "modelsFolder",
+                toml_edit::Value::from(folder.text()),
+            ),
+            None => {
+                document.as_table_mut().remove("modelsFolder");
+            }
+        })
     }
 
     /// Reads the file, applies `change` to its document and writes it back
