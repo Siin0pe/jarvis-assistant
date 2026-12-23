@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use jarvis_protocol::PluginId;
-use jarvis_storage::{DATA_DIR_ENV, DataDir, StorageError};
+use jarvis_storage::{DATA_DIR_ENV, DataDir, MODELS_FOLDER_FILE, StorageError};
 
 #[test]
 fn every_file_and_folder_lives_under_the_root() {
@@ -180,4 +180,71 @@ fn without_the_variable_the_folder_is_under_the_local_data_folder() {
         .status()
         .unwrap();
     assert!(status.success(), "the child test failed: {status}");
+}
+
+fn write_chosen_models_folder(root: &Path, chosen: &Path) {
+    fs::create_dir_all(root).unwrap();
+    fs::write(
+        root.join("config.toml"),
+        format!("modelsFolder = {:?}\n", chosen.to_string_lossy()),
+    )
+    .unwrap();
+}
+
+#[test]
+fn open_reads_the_models_folder_from_config_and_keeps_the_default_without_the_key() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("data");
+    let chosen = temp.path().join("disk").join("Jarvis").join("models");
+    write_chosen_models_folder(&root, &chosen);
+
+    let dir = DataDir::open(&root).unwrap();
+    assert_eq!(dir.models_dir(), chosen);
+
+    fs::write(root.join("config.toml"), "[settings]\nthinking = true\n").unwrap();
+    let dir = DataDir::open(&root).unwrap();
+    assert_eq!(dir.models_dir(), root.join("models"));
+}
+
+#[test]
+fn create_leaves_a_missing_chosen_folder_absent_and_writes_the_uninstaller_pointer() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("data");
+    let chosen = temp
+        .path()
+        .join("absent-disk")
+        .join("Jarvis")
+        .join("models");
+    write_chosen_models_folder(&root, &chosen);
+
+    let dir = DataDir::open(&root).unwrap();
+    dir.create().unwrap();
+
+    assert!(!chosen.exists(), "the chosen folder was created");
+    assert!(
+        !root.join("models").exists(),
+        "the default folder was created"
+    );
+    let bytes = fs::read(root.join(MODELS_FOLDER_FILE)).unwrap();
+    assert_eq!(&bytes[..2], &[0xFF, 0xFE], "a UTF-16LE BOM opens the file");
+    let units: Vec<u16> = bytes[2..]
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let text = String::from_utf16(&units).unwrap();
+    assert_eq!(text, format!("{}\r\n", chosen.to_string_lossy()));
+}
+
+#[test]
+fn create_recreates_the_default_folder_and_removes_the_pointer_without_a_key() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("data");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join(MODELS_FOLDER_FILE), "old").unwrap();
+
+    let dir = DataDir::open(&root).unwrap();
+    dir.create().unwrap();
+
+    assert!(root.join("models").is_dir());
+    assert!(!root.join(MODELS_FOLDER_FILE).exists());
 }

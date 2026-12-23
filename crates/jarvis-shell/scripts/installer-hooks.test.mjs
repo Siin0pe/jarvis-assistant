@@ -74,3 +74,23 @@ test('deleting the data deletes the folder Jarvis keeps its data in', () => {
   const deleted = [...macro('NSIS_HOOK_POSTUNINSTALL').matchAll(/RMDir \/r "\$LOCALAPPDATA\\([^"]+)"/g)];
   assert.deepEqual(deleted.map((match) => match[1]), [folder[1]]);
 });
+
+test('deleting the data reads the models pointer first and removes only its Jarvis folder', () => {
+  const folder = /const APP_FOLDER: &str = "([^"]+)";/.exec(paths);
+  const pointer = /pub const MODELS_FOLDER_FILE: &str = "([^"]+)";/.exec(paths);
+  assert.ok(folder, 'APP_FOLDER is read from jarvis-storage');
+  assert.ok(pointer, 'MODELS_FOLDER_FILE is read from jarvis-storage');
+  const uninstall = macro('NSIS_HOOK_POSTUNINSTALL');
+  const chosen = macro('JARVIS_DELETE_CHOSEN_MODELS');
+  const inserted = uninstall.indexOf('!insertmacro JARVIS_DELETE_CHOSEN_MODELS');
+  const data = uninstall.indexOf(`RMDir /r "$LOCALAPPDATA\\${folder[1]}"`);
+  assert.ok(inserted >= 0 && inserted < data, 'the pointer is read before the data folder goes');
+  assert.ok(
+    chosen.includes(`FileOpen $3 "$LOCALAPPDATA\\${folder[1]}\\${pointer[1]}" r`),
+    'the pointer is opened in the data folder',
+  );
+  assert.match(chosen, /FileReadUTF16LE \$3 \$0/, 'the pointer is UTF-16LE');
+  assert.ok(chosen.includes('${If} $1 == "\\Jarvis\\models"'), 'only a Jarvis/models pointer is used');
+  assert.deepEqual([...chosen.matchAll(/RMDir \/r "([^"]+)"/g)].map((m) => m[1]), ['$0']);
+  assert.deepEqual([...chosen.matchAll(/\bRMDir "([^"]+)"/g)].map((m) => m[1]), ['$1']);
+});

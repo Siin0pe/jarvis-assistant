@@ -52,6 +52,7 @@ fn machine() -> Machine {
     let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
     for folder in [
         "app/data",
+        "apps/Jarvis/models",
         "programs/jarvis/plugins/files",
         "work/vault",
         "home/.ssh",
@@ -66,6 +67,7 @@ fn machine() -> Machine {
         Arc::new(NoStore),
         OwnFolders {
             data: &text(&dir.join("app").join("data")),
+            models: &text(&dir.join("apps").join("Jarvis").join("models")),
             installation: &[&text(&dir.join("programs").join("jarvis"))],
         },
         PermissionSettings {

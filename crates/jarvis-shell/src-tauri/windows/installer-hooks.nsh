@@ -183,17 +183,67 @@
   !insertmacro JARVIS_WAIT_PROGRAM_FREE
 !macroend
 
+; Removes the models folder the user moved out of the data folder: the
+; pointer in the data folder, read before the data folder goes, names
+; `<chosen>\Jarvis\models` in UTF-16LE (`MODELS_FOLDER_FILE` of
+; `jarvis-storage/src/paths.rs`, ADR-0128). Only that folder, then its
+; `Jarvis` parent when empty: other files of the chosen folder stay.
+!macro JARVIS_DELETE_CHOSEN_MODELS
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+
+  StrCpy $0 ""
+  ClearErrors
+  FileOpen $3 "$LOCALAPPDATA\Jarvis\models-folder.txt" r
+  ${IfNot} ${Errors}
+    FileReadUTF16LE $3 $0
+    FileClose $3
+  ${EndIf}
+  ${If} $0 != ""
+    ; An absolute path only: a drive (`C:`) or a UNC share (`\\`).
+    StrCpy $2 $0 2
+    ${If} $2 != "\\"
+      StrCpy $2 $0 1 1
+      ${If} $2 != ":"
+        StrCpy $0 ""
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ${If} $0 != ""
+    ; `\Jarvis\models` is 14 characters; `\models` is 7.
+    StrCpy $1 $0 "" -14
+    ${If} $1 == "\Jarvis\models"
+      StrLen $2 $0
+      ${If} $2 > 14
+        StrCpy $1 $0 -7
+        RMDir /r "$0"
+        RMDir "$1"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
 ; Tauri's "Delete app data" box (`$(deleteAppData)`), unchecked unless the
 ; uninstaller runs with `/DELETEAPPDATA`, also deletes Jarvis's data folder:
 ; models, history, settings and logs. It is `Jarvis` in the local application
 ; data folder (`APP_FOLDER` of `jarvis-storage/src/paths.rs`), which is also
 ; the installation folder of a per-user installation. Tauri's own step
 ; deletes the WebView's folder, named after the bundle identifier. An update
-; keeps everything.
+; keeps everything. A models folder the user chose is read from the pointer
+; before the data folder is removed, and only `<chosen>\Jarvis\models` then
+; its empty `Jarvis` parent are deleted (ADR-0128).
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     SetShellVarContext current
+    !insertmacro JARVIS_DELETE_CHOSEN_MODELS
     ${If} $LOCALAPPDATA != ""
       RMDir /r "$LOCALAPPDATA\Jarvis"
     ${EndIf}

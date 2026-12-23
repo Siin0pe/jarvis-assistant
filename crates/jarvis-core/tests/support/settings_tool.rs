@@ -21,7 +21,7 @@ use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
 
 use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
-use crate::gates::{DATA, Paths, Saved};
+use crate::gates::{DATA, MODELS, Paths, Saved};
 use crate::support::{self, FakeProfiles, FixedClock};
 
 pub(crate) struct Setup<P = FakeProfiles> {
@@ -66,6 +66,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
         saved.clone(),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[],
         },
         permissions,

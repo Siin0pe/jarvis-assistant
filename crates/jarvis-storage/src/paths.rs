@@ -1,10 +1,12 @@
 //! The data folder and the files inside it (spec §6.6).
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use jarvis_protocol::PluginId;
 
+use crate::config::{Config, ModelsFolder};
 use crate::error::{Result, StorageError};
 use crate::plugins::MANIFEST_FILE;
 
@@ -16,58 +18,141 @@ pub const DATA_DIR_ENV: &str = "JARVIS_DATA_DIR";
 /// Name of the folder created under the local application data folder.
 const APP_FOLDER: &str = "Jarvis";
 
+/// File in the data folder that names the chosen models folder to the
+/// Windows uninstaller (ADR-0128): UTF-16LE, with a BOM and a line end.
+pub const MODELS_FOLDER_FILE: &str = "models-folder.txt";
+
 /// Jarvis's data folder, `Jarvis` in the system's local data folder by
 /// default (ADR-0012, ADR-0014).
 ///
 /// It holds all local data. It is a protected folder: tools cannot write
-/// into it (ADR-0007).
+/// into it (ADR-0007). The models folder it names with `modelsFolder` is
+/// guarded the same way (ADR-0128).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataDir {
     root: PathBuf,
+    /// The models folder `config.toml` names (`modelsFolder`, ADR-0128);
+    /// `None` keeps `<root>/models/`.
+    models_folder: Option<ModelsFolder>,
 }
 
 impl DataDir {
-    /// Uses `root` as the data folder.
+    /// Uses `root` as the data folder, with models in `<root>/models/`.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            models_folder: None,
+        }
     }
 
     /// The data folder for this run: [`DATA_DIR_ENV`] when set and not
     /// empty, else `Jarvis` under the local application data folder
-    /// (`%LOCALAPPDATA%` on Windows).
+    /// (`%LOCALAPPDATA%` on Windows), with the models folder its
+    /// `config.toml` names.
     ///
     /// # Errors
     ///
     /// [`StorageError::NoDataDir`] when the variable is unset and the system
-    /// reports no local application data folder.
+    /// reports no local application data folder, and [`StorageError::Io`] or
+    /// [`StorageError::TomlRead`] when `config.toml` cannot be read.
     pub fn resolve() -> Result<Self> {
-        match std::env::var_os(DATA_DIR_ENV) {
-            Some(dir) if !dir.is_empty() => Ok(Self::new(dir)),
+        let root = match std::env::var_os(DATA_DIR_ENV) {
+            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
             _ => dirs::data_local_dir()
-                .map(|base| Self::new(base.join(APP_FOLDER)))
-                .ok_or(StorageError::NoDataDir),
-        }
+                .ok_or(StorageError::NoDataDir)?
+                .join(APP_FOLDER),
+        };
+        Self::open(root)
     }
 
-    /// Creates the data folder and its subfolders if they are missing, then
-    /// gathers into `plugin-data/` the plugins' data kept under `plugins/`
-    /// (see [`Self::gather_plugin_data`]).
+    /// The data folder at `root`, with the models folder its `config.toml`
+    /// names (`modelsFolder`, ADR-0128); a missing file keeps
+    /// `<root>/models/`.
     ///
     /// # Errors
     ///
-    /// [`StorageError::Io`] when a folder cannot be created.
+    /// [`StorageError::Io`] when `config.toml` cannot be read, and
+    /// [`StorageError::TomlRead`] when it does not match [`Config`].
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        let root = root.into();
+        let config = Config::load(&root.join("config.toml"))?;
+        Ok(Self {
+            root,
+            models_folder: config.models_folder,
+        })
+    }
+
+    /// Uses `models_folder` as the models folder, or `<root>/models/` when
+    /// `None`.
+    #[must_use]
+    pub fn with_models_folder(mut self, models_folder: Option<ModelsFolder>) -> Self {
+        self.models_folder = models_folder;
+        self
+    }
+
+    /// Creates the data folder and its subfolders if they are missing, then
+    /// rewrites `models-folder.txt` for the Windows uninstaller and gathers
+    /// into `plugin-data/` the plugins' data kept under `plugins/` (see
+    /// [`Self::gather_plugin_data`]).
+    ///
+    /// A chosen models folder is never created here: its disk may be absent,
+    /// and Jarvis starts without writing there (ADR-0128).
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Io`] when a folder or the pointer file cannot be
+    /// created or written.
     pub fn create(&self) -> Result<()> {
-        for dir in [
-            self.root.clone(),
-            self.plugin_data_dir(),
-            self.models_dir(),
-            self.logs_dir(),
-        ] {
+        for dir in [self.root.clone(), self.plugin_data_dir()] {
             fs::create_dir_all(&dir).map_err(|source| StorageError::Io { path: dir, source })?;
         }
+        match &self.models_folder {
+            Some(folder) => {
+                if !folder.path().is_dir() {
+                    tracing::warn!(
+                        folder = %folder.path().display(),
+                        "the models folder is missing: Jarvis starts without creating it"
+                    );
+                }
+            }
+            None => {
+                let models = self.default_models_dir();
+                fs::create_dir_all(&models).map_err(|source| StorageError::Io {
+                    path: models,
+                    source,
+                })?;
+            }
+        }
+        let logs = self.logs_dir();
+        fs::create_dir_all(&logs).map_err(|source| StorageError::Io { path: logs, source })?;
+        self.write_models_pointer()?;
         self.gather_plugin_data();
         Ok(())
+    }
+
+    /// Rewrites [`MODELS_FOLDER_FILE`] from the `modelsFolder` key, or
+    /// removes it when the key is absent (ADR-0128).
+    fn write_models_pointer(&self) -> Result<()> {
+        let path = self.root.join(MODELS_FOLDER_FILE);
+        match &self.models_folder {
+            Some(folder) => {
+                let mut bytes = vec![0xFF, 0xFE];
+                for unit in folder.text().encode_utf16() {
+                    bytes.extend_from_slice(&unit.to_le_bytes());
+                }
+                for unit in "\r\n".encode_utf16() {
+                    bytes.extend_from_slice(&unit.to_le_bytes());
+                }
+                crate::atomic::write_atomic(&path, &bytes)
+                    .map_err(|source| StorageError::Io { path, source })
+            }
+            None => match fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(source) => Err(StorageError::Io { path, source }),
+            },
+        }
     }
 
     /// Moves each plugin's data folder found in `plugins/` of the data folder
@@ -168,10 +253,25 @@ impl DataDir {
         self.plugin_data_dir().join(plugin.as_str())
     }
 
-    /// `models/`: GGUF and ONNX files.
+    /// `models/` of the data folder, or the chosen folder (`modelsFolder`,
+    /// ADR-0128): GGUF and ONNX files.
     #[must_use]
     pub fn models_dir(&self) -> PathBuf {
+        match &self.models_folder {
+            Some(folder) => folder.path().to_path_buf(),
+            None => self.default_models_dir(),
+        }
+    }
+
+    /// `<data>/models/`, used when `config.toml` names no models folder.
+    fn default_models_dir(&self) -> PathBuf {
         self.root.join("models")
+    }
+
+    /// The models folder `config.toml` names, `None` for `<data>/models/`.
+    #[must_use]
+    pub fn models_folder(&self) -> Option<&ModelsFolder> {
+        self.models_folder.as_ref()
     }
 
     /// `logs/`: JSON Lines logs.

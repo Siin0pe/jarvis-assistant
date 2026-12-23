@@ -6,6 +6,9 @@
 pub struct OwnFolders<'a> {
     /// The data folder: the settings, the permissions, the history.
     pub data: &'a str,
+    /// The models folder, `<data>/models/` or the chosen one (ADR-0128):
+    /// refused like the data folder, even when it does not exist yet.
+    pub models: &'a str,
     /// The installation's folders: the programs (Jarvis's, the model
     /// server's, the plugins' servers) and the plugins' manifests, read at
     /// the next start. A write there would change what runs without a card
