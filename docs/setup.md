@@ -170,6 +170,18 @@ local = true
 
 The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the built-in plugins start with the application: a part of the voice that cannot start (a model missing from `<data>/models/`, no microphone) is one `voice.health` and typing keeps working, and a plugin that is off by default (`jarvis.files`) is turned on in the Settings.
 
+To try a change in the app as a user would, on Windows, `scripts/dev/tester.mjs` starts the debug build on a data folder of its own, writes to Jarvis, clicks, captures the window and closes it. It takes the models from the installed Jarvis by hard links, so nothing is copied or downloaded; it needs the 8 GB profile's model there, `JARVIS_LLAMA_SERVER`, and no other Jarvis running:
+
+```sh
+cargo build -p jarvis-shell            # and the plugins the trial needs, for example -p jarvis-reminders
+node scripts/dev/tester.mjs start --fresh
+node scripts/dev/tester.mjs say "Quels sont mes rappels ?"   # refuses a confirmation card, unless --accept
+node scripts/dev/tester.mjs screen capture.png
+node scripts/dev/tester.mjs stop
+```
+
+A real trial acts on the machine: with `--accept`, a tool that changes a file or the volume does it. The other commands are at the top of the script.
+
 To run the app without a model on Linux or macOS, `scripts/dev/fake-llama-server.py` (Python 3, standard library only) stands in for llama-server: it reads `--host` and `--port` and streams scripted answers, the same as the shell's tests (`tests/support/fake_llama.rs`): « Raconte … » gets a long answer word by word, to interrupt; « Montre … » calls `ui.show`, which opens a « Je continue ? » card with `validation = "all"` in `permissions.toml`; anything else gets a short answer. Point `JARVIS_LLAMA_SERVER` at it (Unix only: Windows cannot start a `.py` file as a program), and give the profile any model file name, with an empty file of that name in `<data>/models/`:
 
 ```sh

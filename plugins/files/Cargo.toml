@@ -31,6 +31,8 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util.workspace = true
+# A name's accents taken off, to compare it as it is heard.
+unicode-normalization.workspace = true
 walkdir = "2"
 
 [dev-dependencies]
