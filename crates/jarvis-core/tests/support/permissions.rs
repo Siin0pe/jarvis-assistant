@@ -29,6 +29,9 @@ use crate::fakes::{self, FakeTools, returns};
 /// The Jarvis data folder of the tests.
 pub(crate) const DATA: &str = "/data/jarvis";
 
+/// The Jarvis models folder of the tests.
+pub(crate) const MODELS: &str = "/data/jarvis/models";
+
 /// The Jarvis installation folder of the tests.
 pub(crate) const INSTALLATION: &str = "/apps/jarvis";
 
@@ -185,6 +188,7 @@ pub(crate) async fn setup_resolving(
         saved.clone(),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[INSTALLATION],
         },
         settings,

@@ -143,6 +143,17 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
+fn forbids_revealing_the_instructions_before_the_folder_line() {
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let line = format!("\n{NEVER_QUOTE}\n");
+    let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
+    let folder = prompt
+        .find("\nA path may be a usual folder's name")
+        .unwrap_or_else(|| panic!("{prompt}"));
+    assert!(at < folder, "{prompt}");
+}
+
+#[test]
 fn tells_the_model_to_chain_its_tools_without_a_word() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
     assert!(
