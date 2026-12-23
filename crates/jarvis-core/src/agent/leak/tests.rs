@@ -112,6 +112,14 @@ fn a_copy_whose_first_word_is_split_across_deltas_is_cut() {
 }
 
 #[test]
+fn a_trailing_word_that_breaks_a_possible_run_is_sent_at_once() {
+    let mut guard = LeakGuard::new(Lang::Fr);
+    // « et » starts a copied run of the instructions; « demain » cannot
+    // continue it, so the answer is not held for the next delta.
+    assert_eq!(guard.feed("Et demain"), "Et demain");
+}
+
+#[test]
 fn a_copy_after_a_safe_prefix_keeps_the_prefix_and_drops_the_copy() {
     let prefix = "Bien sûr, voici ce que je peux te dire. ";
     let mut guard = LeakGuard::new(Lang::Fr);

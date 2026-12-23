@@ -281,10 +281,12 @@ impl LeakGuard {
         if let Some(at) = copy_at(&words) {
             return self.cut_off(at, &spans);
         }
-        if held_suffix(&words) > 0 {
+        let start = trailing_word_start(&self.pending);
+        let partial = start.map(|start| normalized(&self.pending[start..]));
+        if held_suffix(&words, partial.as_deref()) > 0 {
             return String::new();
         }
-        let Some(start) = trailing_word_start(&self.pending) else {
+        let Some(start) = start else {
             let end = self.pending.len();
             return self.release(end);
         };
@@ -397,17 +399,19 @@ fn word_spans(text: &str, include_trailing: bool) -> Vec<(usize, usize)> {
     spans
 }
 
+/// `word` lowercase without accents.
+fn normalized(word: &str) -> String {
+    word.chars()
+        .flat_map(char::to_lowercase)
+        .map(fold)
+        .collect()
+}
+
 /// The words of `text` at `spans`, lowercase without accents.
 fn normalized_words(text: &str, spans: &[(usize, usize)]) -> Vec<String> {
     spans
         .iter()
-        .map(|&(start, end)| {
-            text[start..end]
-                .chars()
-                .flat_map(char::to_lowercase)
-                .map(fold)
-                .collect()
-        })
+        .map(|&(start, end)| normalized(&text[start..end]))
         .collect()
 }
 
@@ -425,16 +429,16 @@ fn copy_at(words: &[String]) -> Option<usize> {
 }
 
 /// How many trailing words of `words` may begin a run of a fixed
-/// instruction: only these wait for the next delta, never the rest.
-fn held_suffix(words: &[String]) -> usize {
+/// instruction, with `partial` still arriving as their next word.
+fn held_suffix(words: &[String], partial: Option<&str>) -> usize {
     let max = words.len().min(COPY_WORDS - 1);
     let patterns = patterns();
     for len in (1..=max).rev() {
         let suffix = &words[words.len() - len..];
-        if patterns
-            .iter()
-            .any(|pattern| pattern.iter().take(len).eq(suffix.iter()))
-        {
+        if patterns.iter().any(|pattern| {
+            pattern.iter().take(len).eq(suffix.iter())
+                && partial.is_none_or(|partial| pattern[len].starts_with(partial))
+        }) {
             return len;
         }
     }
@@ -475,11 +479,7 @@ fn sentence_starts() -> &'static Vec<String> {
 
 /// Whether `partial`, still arriving, may begin a sentence or line.
 fn starts_sentence(partial: &str) -> bool {
-    let partial: String = partial
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(fold)
-        .collect();
+    let partial = normalized(partial);
     sentence_starts()
         .iter()
         .any(|word| word.starts_with(&partial))
