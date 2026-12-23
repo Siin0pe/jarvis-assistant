@@ -109,8 +109,9 @@ pub struct CoreSettings {
     pub update_channel: UpdateChannel,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
-    /// The model's telemetry at the bottom of the full screen (EF-13):
-    /// graphics memory, speed and context; `true` by default.
+    /// The telemetry at the bottom of the full screen (EF-13): the
+    /// processor's and the graphics card's load, and the model's speed;
+    /// `true` by default.
     pub show_telemetry: bool,
     /// Where the full screen's bar of functions sits; on the left by
     /// default.

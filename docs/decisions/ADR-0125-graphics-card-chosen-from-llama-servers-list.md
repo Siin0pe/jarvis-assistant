@@ -34,9 +34,18 @@ The installer ships llama-server's CUDA build alone: on a computer with an AMD c
 - The first launch waits for the list, a run of llama-server that loads no model.
 - `wmi` is a new Windows dependency (MIT or Apache-2.0), without its default features. Its connection sets the process's default COM security when nothing set it before.
 
+## Measured
+
+On an RX 6800 XT beside the graphics chip of a Ryzen 7 7800X3D, Windows 11, llama.cpp b13551's Vulkan build, the 4 GB profile, a development build, one answer each while the computer was also compiling:
+
+- « Automatique » takes the RX 6800 XT (`Vulkan0`), not the chip (`Vulkan1`), and comes back to it after « Processeur ».
+- 76 and 88 tokens/s on short answers, up to 116 on a long one; about 12 on « Processeur ».
+- The server holds 4,349 MiB of the card, 1 MiB on « Processeur » (read from Windows, not from Jarvis).
+- On a long answer, the footer shows 92 to 94 % of load and Windows' own counter 92 to 95 %. An answer shorter than the 5 s between two readings can end before its load is shown.
+
 ## Not measured
 
-The bundle on a real NVIDIA card, a machine with several cards, the WMI counters read from Rust or on an AMD card (their names and values were checked in PowerShell on an RTX 4070 Ti, in the review of pull request #524), and the installer's size. JAR-509's figures come from the Vulkan build on an RX 6800 XT, before this change.
+The bundle on a real NVIDIA card, a machine with several dedicated cards, the vision projector on Vulkan, the used memory Jarvis reads through WMI against Windows' (the HUD does not show it), the installed build with the packaged `ggml-vulkan.dll`, and the installer's size.
 
 ## Sources
 

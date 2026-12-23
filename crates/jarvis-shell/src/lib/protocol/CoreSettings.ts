@@ -110,8 +110,9 @@ updateChannel: UpdateChannel,
  */
 reducedMotion: boolean, 
 /**
- * The model's telemetry at the bottom of the full screen (EF-13):
- * graphics memory, speed and context; `true` by default.
+ * The telemetry at the bottom of the full screen (EF-13): the
+ * processor's and the graphics card's load, and the model's speed;
+ * `true` by default.
  */
 showTelemetry: boolean, 
 /**
