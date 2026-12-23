@@ -248,13 +248,11 @@ fn patterns() -> &'static [Vec<String>] {
     })
 }
 
-/// Cuts a step's text that copies a run of words from the fixed
-/// instructions, holding back only the words that may begin a copied run.
+/// Cuts a step's text that copies a run of words from the fixed instructions.
 pub(crate) struct LeakGuard {
     lang: Lang,
     pending: String,
-    /// Bytes at the start of `pending` already sent: the word that was
-    /// streaming, kept from its start so its complete form still counts.
+    /// Bytes at the start of `pending` already sent, kept for matching.
     sent: usize,
     cut: bool,
     emitted: bool,
@@ -272,8 +270,7 @@ impl LeakGuard {
         }
     }
 
-    /// Takes the next piece of the answer and returns the safe text to send
-    /// now, empty while a possible copy waits or once a copy was cut.
+    /// Takes the next piece of the answer, returning the safe text to send now.
     pub(crate) fn feed(&mut self, delta: &str) -> String {
         if self.cut || delta.is_empty() {
             return String::new();
@@ -311,16 +308,14 @@ impl LeakGuard {
         released
     }
 
-    /// Adds the last piece of the answer without sending any of it yet: the
-    /// step's end decides it whole, so the end of a step is never split.
+    /// Adds the last piece of the answer; the step's end sends it whole.
     pub(crate) fn push(&mut self, delta: &str) {
         if !self.cut {
             self.pending.push_str(delta);
         }
     }
 
-    /// Ends the step: returns what still waited, or the refusal when the
-    /// tail completed a copy.
+    /// Ends the step: what still waited, or the refusal a copy completed.
     pub(crate) fn finish(&mut self) -> String {
         if self.cut {
             return String::new();
@@ -339,8 +334,7 @@ impl LeakGuard {
         self.cut
     }
 
-    /// Sends `pending[sent..keep_from]`, drops what comes before
-    /// `keep_from`, and keeps what waits from `keep_from` on.
+    /// Sends `pending[sent..keep_from]` and keeps the rest from `keep_from`.
     fn release(&mut self, keep_from: usize) -> String {
         let released = if keep_from > self.sent {
             self.pending[self.sent..keep_from].to_owned()
@@ -357,7 +351,7 @@ impl LeakGuard {
         released
     }
 
-    /// Drops the copy and what follows it, returns what came before it and
+    /// Drops the copy and what follows it, returning what came before and
     /// the refusal; the log carries only the dropped size, never the text.
     fn cut_off(&mut self, at: usize, spans: &[(usize, usize)]) -> String {
         let cut_at = if at > 0 { spans[at].0 } else { 0 };
@@ -480,8 +474,7 @@ fn sentence_starts() -> &'static Vec<String> {
     })
 }
 
-/// Whether `partial`, a word still arriving, may begin a sentence or a line
-/// of a fixed instruction.
+/// Whether `partial`, still arriving, may begin a sentence or line.
 fn starts_sentence(partial: &str) -> bool {
     let partial: String = partial
         .chars()
