@@ -54,6 +54,9 @@ impl FolderKey {
 pub(in crate::permissions) struct Folders<'a> {
     /// Jarvis's data folder: a path in it is refused, whatever the answer.
     pub(in crate::permissions) data: &'a FolderKey,
+    /// Jarvis's models folder: refused like the data folder, even absent
+    /// (ADR-0128).
+    pub(in crate::permissions) models: &'a FolderKey,
     /// The installation's folders, where the programs and the plugins'
     /// manifests read at the next start are: refused like the data folder
     /// (ADR-0077).
@@ -69,12 +72,16 @@ pub(in crate::permissions) struct Folders<'a> {
 pub(super) enum Place {
     /// In Jarvis's data folder: refused.
     Data,
+    /// In Jarvis's models folder: refused (ADR-0128).
+    Models,
     /// In Jarvis's installation folder: refused (ADR-0077).
     Installation,
     /// In a folder the user forbids: refused.
     Forbidden,
     /// A change to a folder that holds Jarvis's data folder: refused.
     HoldsData,
+    /// A change to a folder that holds Jarvis's models folder: refused.
+    HoldsModels,
     /// A change to a folder that holds Jarvis's installation folder: refused.
     HoldsInstallation,
     /// A change to a folder that holds a forbidden one: refused.
@@ -90,21 +97,26 @@ pub(super) enum Place {
 
 impl Folders<'_> {
     /// Where `path` is, for a call that `changes` something or only reads.
-    /// What is refused is checked first: the data folder, the installation
-    /// folders, then the forbidden folders, so a protected folder that holds one of them, or is held with
-    /// one of them, does not turn its refusal into a question.
+    /// What is refused is checked first: the data and models folders, the
+    /// installation folders, then the forbidden folders, so a protected
+    /// folder that holds one of them, or is held with one of them, does not
+    /// turn its refusal into a question.
     pub(super) fn place(&self, path: &Path, changes: bool) -> Place {
         let names = names(path);
         let contains = |folder: &FolderKey| folder.contains(&names);
         let takes = |folder: &FolderKey| changes && folder.is_under(&names);
         if contains(self.data) {
             Place::Data
+        } else if contains(self.models) {
+            Place::Models
         } else if self.installation.iter().any(contains) {
             Place::Installation
         } else if self.forbidden.iter().any(contains) {
             Place::Forbidden
         } else if takes(self.data) {
             Place::HoldsData
+        } else if takes(self.models) {
+            Place::HoldsModels
         } else if self.installation.iter().any(takes) {
             Place::HoldsInstallation
         } else if self.forbidden.iter().any(takes) {
@@ -159,6 +171,7 @@ mod tests {
     fn place(path: &str) -> Place {
         Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            models: &FolderKey::new(Path::new("/models/Jarvis/models")),
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/real/secret/vault"]),
             protected: &keys(&["/real/secret", "/data"]),
@@ -170,6 +183,7 @@ mod tests {
     fn change(path: &str) -> Place {
         Folders {
             data: &FolderKey::new(Path::new("/home/me/app/jarvis")),
+            models: &FolderKey::new(Path::new("/models/Jarvis/models")),
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/home/me/docs/vault"]),
             protected: &keys(&["/home/me/.ssh", "/home/me/docs"]),
@@ -191,6 +205,7 @@ mod tests {
         // acute accent (U+0301): macOS takes both for one name.
         let folders = Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            models: &FolderKey::new(Path::new("/models/Jarvis/models")),
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}"]),
@@ -266,6 +281,7 @@ mod tests {
     fn a_change_to_a_folder_that_holds_only_a_protected_one_is_asked() {
         let folders = Folders {
             data: &FolderKey::new(Path::new("/data/jarvis")),
+            models: &FolderKey::new(Path::new("/models/Jarvis/models")),
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
@@ -298,5 +314,36 @@ mod tests {
         assert_eq!(place("/data"), Place::Protected);
         assert_eq!(place("/real"), Place::Elsewhere);
         assert_eq!(place("/"), Place::Elsewhere);
+    }
+
+    #[test]
+    fn the_models_folder_is_refused_like_the_data_folder_even_when_absent() {
+        let folders = Folders {
+            data: &FolderKey::new(Path::new("/data/jarvis")),
+            models: &FolderKey::new(Path::new("/mnt/usb/Jarvis/models")),
+            installation: &[],
+            forbidden: &[],
+            protected: &[],
+        };
+        assert_eq!(
+            folders.place(Path::new("/mnt/usb/Jarvis/models/a.gguf"), false),
+            Place::Models
+        );
+        assert_eq!(
+            folders.place(Path::new("/MNT/USB/Jarvis/Models/a.gguf"), false),
+            Place::Models
+        );
+        assert_eq!(
+            folders.place(Path::new("/mnt/usb/Jarvis/models"), true),
+            Place::Models
+        );
+        assert_eq!(
+            folders.place(Path::new("/mnt/usb/Jarvis"), true),
+            Place::HoldsModels
+        );
+        assert_eq!(
+            folders.place(Path::new("/mnt/usb/Jarvis"), false),
+            Place::Elsewhere
+        );
     }
 }

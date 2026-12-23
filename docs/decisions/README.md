@@ -127,6 +127,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0121](ADR-0121-google-client-of-jarvis.md) | A Google account is linked in one click: Jarvis has one Google client, compiled into the official builds from the repository's secrets and never in the public code | Proposed |
 | [0122](ADR-0122-mail-sent-after-a-card.md) | A mail is sent after one card that shows all of it, asked each time; that « oui » answers Google's approval form for this call only | Proposed |
 | [0123](ADR-0123-one-quantization-per-model.md) | The language catalogue offers five models, one quantization per model; `12gb` and `16gb-qwen4` are retired (kept only when recorded in `config.toml`), `32gb` and `32gb-glimmer` move to the 24 GB tier under the same ids, and « ou dès 8 Go + RAM » shows above 8 GB | Proposed |
+| [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-display-settings.md) | « Affichage » sets the main window's mode (full screen, borderless, windowed), its screen, which the orb follows, and the resolution Jarvis is drawn for, the system's never changed; a corner button reduces Jarvis to the orb | Proposed |
 
 ## Template

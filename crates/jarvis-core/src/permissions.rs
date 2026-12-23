@@ -68,6 +68,9 @@ struct Inner {
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
     data_dir: Arc<assess::FolderKey>,
+    /// The models folder, canonical when its disk is there, else as
+    /// configured: refused like the data folder, even absent (ADR-0128).
+    models_dir: Arc<assess::FolderKey>,
     /// The installation's folders, canonical: refused like the data folder
     /// (ADR-0077).
     installation: Arc<[assess::FolderKey]>,
@@ -91,15 +94,16 @@ struct Inner {
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
     /// (or the defaults), recording changes through `store`. A path in one
-    /// of Jarvis's `own` folders, its data or its installation, is refused
-    /// whatever the settings say. Its notices are in `language`.
+    /// of Jarvis's `own` folders, its data, its models or its installation,
+    /// is refused whatever the settings say. Its notices are in `language`.
     ///
     /// # Errors
     ///
     /// When a protected folder or one of Jarvis's own folders cannot be
     /// resolved, or a rule is refused (`InvalidData`: it could never match,
     /// names no tool, asks, or is not a valid glob): Jarvis cannot read its
-    /// settings.
+    /// settings. A models folder that cannot be resolved yet is kept as
+    /// written, so a missing disk does not stop the start (ADR-0128).
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,
@@ -110,6 +114,17 @@ impl PermissionGate {
     ) -> std::io::Result<Self> {
         let data_folder = resolver.canonicalize(own.data)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
+        let models = match resolver.canonicalize(own.models) {
+            Ok(canonical) => assess::FolderKey::new(Path::new(&canonical)),
+            Err(err) => {
+                tracing::warn!(
+                    %err,
+                    "the models folder cannot be resolved; guarding its configured path"
+                );
+                assess::FolderKey::new(Path::new(own.models))
+            }
+        };
+        let models_dir = Arc::new(models);
         // An installation folder that cannot be resolved stops the start, as
         // the data folder does: a gate that guards less is not started.
         let installation = own
@@ -130,6 +145,7 @@ impl PermissionGate {
                 resolver,
                 store,
                 data_dir,
+                models_dir,
                 installation,
                 data_folder,
                 state: ArcSwap::from_pointee(State {
@@ -226,6 +242,7 @@ impl PermissionGate {
         let state = self.inner.state.load_full();
         let resolver = Arc::clone(&self.inner.resolver);
         let data_dir = Arc::clone(&self.inner.data_dir);
+        let models_dir = Arc::clone(&self.inner.models_dir);
         let installation = Arc::clone(&self.inner.installation);
         tokio::task::spawn_blocking(move || {
             calls
@@ -247,6 +264,7 @@ impl PermissionGate {
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
+                            models: &models_dir,
                             installation: &installation,
                             forbidden: &state.folders.forbidden,
                             protected: &state.folders.protected,

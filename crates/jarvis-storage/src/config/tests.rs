@@ -40,6 +40,7 @@ fn splits_into_the_settings_and_the_saved_profiles() {
         autostart_asked: false,
         onboarding: None,
         custom_model: None,
+        models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -79,6 +80,7 @@ fn config_round_trips() {
         autostart_asked: true,
         onboarding: None,
         custom_model: None,
+        models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -261,6 +263,27 @@ fn unknown_settings_key_is_refused() {
         Config::load(&path),
         Err(StorageError::TomlRead { .. })
     ));
+}
+
+#[test]
+fn a_models_folder_is_absolute_ends_in_jarvis_models_and_has_no_parent_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path();
+    let valid = base.join("chosen").join("Jarvis").join("models");
+    let folded = base.join("chosen").join("jarvis").join("MODELS");
+    assert!(ModelsFolder::parse(valid.to_str().unwrap()).is_ok());
+    assert!(ModelsFolder::parse(folded.to_str().unwrap()).is_ok());
+    for bad in [
+        std::path::PathBuf::from("Jarvis").join("models"),
+        base.join("chosen").join("..").join("Jarvis").join("models"),
+        base.join("chosen").join("Jarvis").join("other"),
+        base.join("chosen").join("Jarvis"),
+    ] {
+        assert!(
+            ModelsFolder::parse(bad.to_str().unwrap()).is_err(),
+            "{bad:?} was accepted"
+        );
+    }
 }
 
 #[test]

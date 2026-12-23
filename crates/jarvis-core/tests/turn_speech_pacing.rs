@@ -101,6 +101,7 @@ async fn wire(
         Arc::new(perm::Saved::default()),
         OwnFolders {
             data: perm::DATA,
+            models: perm::MODELS,
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
