@@ -1,6 +1,8 @@
 //! Stopping Jarvis at the end of a run: the telemetry, the conversation, the
 //! plugins, the model server and the last writes.
 
+use jarvis_protocol::ModelServer;
+
 use super::Jarvis;
 
 impl Jarvis {

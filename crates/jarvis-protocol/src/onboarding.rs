@@ -2,6 +2,7 @@
 //! state the core publishes, and the progress `config.toml` keeps.
 //!
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
+//! [ADR-0129]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0129-first-launch-models-folder.md
 
 use std::fmt;
 
