@@ -23,8 +23,8 @@ pub enum DirectCommand {
     /// conversation stays open.
     CloseFollowUp,
     /// « pause », « arrête de m'écouter », « laisse-moi tranquille »: pause
-    /// listening and keep the session (EF-26). Only this command and the
-    /// HUD's `listen.pause` pause listening.
+    /// listening and keep the session (EF-26). The HUD's `listen.pause` and
+    /// `conversation.suspend` pause listening too.
     Pause,
     /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
     /// close the session (EF-27).

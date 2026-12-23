@@ -427,73 +427,74 @@ async fn no_sentence_is_spoken_after_the_interruption() {
 }
 
 #[tokio::test]
-async fn a_barge_in_silences_the_voice_before_a_listening_transition_ends() {
-    let s = setup_with(
-        Vec::new(),
-        FakeTools::new(&[]),
-        true,
-        Arc::new(HeldVoice::default()),
-    );
-    let _listener = s.orchestrator.listen().unwrap();
-    s.voice.transition_held.send_replace(true);
+async fn an_interruption_silences_the_voice_before_a_listening_transition_ends() {
+    for suspend in [false, true] {
+        let voice = Arc::new(HeldVoice::default());
+        let s = setup_with(Vec::new(), FakeTools::new(&[]), true, voice);
+        let _listener = s.orchestrator.listen().unwrap();
+        s.voice.transition_held.send_replace(true);
 
-    let barge_in = async {
-        // The wake is applied but not over: the listening is still changing.
-        while s.voice.inner.listen_state() != ListenState::Active {
-            tokio::task::yield_now().await;
-        }
-        s.voice.inner.emit(VoiceEvent::BargeIn);
-        let silenced = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while s.voice.inner.stops() == 0 {
+        let interrupt = async {
+            // The wake is applied but not over: the listening is still changing.
+            while s.voice.inner.listen_state() != ListenState::Active {
                 tokio::task::yield_now().await;
             }
-        })
-        .await;
-        s.voice.transition_held.send_replace(false);
-        silenced
-    };
-    let (woken, silenced) = tokio::join!(s.orchestrator.try_handle(Command::ListenWake), barge_in);
-    woken.unwrap();
-    silenced.expect("the voice waited for the listening transition");
+            if suspend {
+                let suspend = Command::ConversationSuspend;
+                s.orchestrator.try_handle(suspend).await.unwrap();
+            } else {
+                s.voice.inner.emit(VoiceEvent::BargeIn);
+            }
+        };
+        let silenced = async {
+            let silenced = within_5_s(|| s.voice.inner.stops() > 0).await;
+            s.voice.transition_held.send_replace(false);
+            assert!(silenced, "the voice waited, suspend: {suspend}");
+        };
+        let wake = s.orchestrator.try_handle(Command::ListenWake);
+        tokio::join!(wake, interrupt, silenced).0.unwrap();
+    }
 }
 
 #[tokio::test]
-async fn suspending_silences_the_voice_before_a_replaced_turn_ends() {
-    let mut s = setup_with(
-        vec![
-            Answer::Hang(text(&["Première phrase du résumé. Et"])),
-            Answer::Hang(text(&["Autre réponse"])),
-        ],
-        FakeTools::new(&[]),
-        true,
-        Arc::new(HeldVoice::default()),
-    );
-    s.orchestrator.submit(ask("résume")).await;
-    while s.voice.inner.spoken().is_empty() {
-        tokio::task::yield_now().await;
-    }
+async fn suspending_stops_hearing_requests_before_the_turn_ends() {
+    let answers = vec![
+        Answer::Hang(text(&["Première phrase du résumé. Et"])),
+        says(&["Il est midi."]),
+    ];
+    let voice = Arc::new(HeldVoice::default());
+    let mut s = setup_with(answers, FakeTools::new(&[]), true, voice);
+    let _listener = s.orchestrator.listen().unwrap();
+    s.voice.inner.emit(VoiceEvent::Wake);
+    assert!(within_5_s(|| s.orchestrator.listen_state() == ListenState::Active).await);
+    let turn_id = s.orchestrator.submit(ask("résume")).await;
+    assert!(within_5_s(|| !s.voice.inner.spoken().is_empty()).await);
 
-    let suspend = async {
-        // The new request has cut the first turn, and waits for its end.
-        while s.voice.inner.stops() == 0 {
+    let said_meanwhile = async {
+        // The turn cannot end yet: its sentence is still being handed over.
+        let paused = within_5_s(|| s.orchestrator.listen_state() == ListenState::Paused).await;
+        s.voice.inner.emit(said("Quelle heure est-il ?", Lang::Fr));
+        // Heard after the request, so the request was read once Active.
+        s.voice.inner.emit(VoiceEvent::Wake);
+        let read = within_5_s(|| s.orchestrator.listen_state() == ListenState::Active).await;
+        s.voice.open.send_replace(true);
+        paused && read
+    };
+    let suspend = s.orchestrator.try_handle(Command::ConversationSuspend);
+    let (suspended, paused_first) = tokio::join!(suspend, said_meanwhile);
+    suspended.unwrap();
+    assert!(paused_first, "listening went on until the turn ended");
+    until_ended(&mut s.events, &turn_id).await;
+    assert_eq!(s.orchestrator.session().turns.len(), 1);
+}
+
+/// Whether `done` holds within 5 s.
+async fn within_5_s(done: impl Fn() -> bool) -> bool {
+    let wait = async {
+        while !done() {
             tokio::task::yield_now().await;
         }
-        let suspend = Command::ConversationSuspend;
-        s.orchestrator.try_handle(suspend).await
     };
-    let silenced = async {
-        let silenced = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            while s.voice.inner.stops() < 2 {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await;
-        s.voice.open.send_replace(true);
-        silenced
-    };
-    let (second, suspended, silenced) =
-        tokio::join!(s.orchestrator.submit(ask("et puis")), suspend, silenced);
-    silenced.expect("the voice waited for the replaced turn");
-    suspended.unwrap();
-    until_ended(&mut s.events, &second).await;
+    let limit = std::time::Duration::from_secs(5);
+    tokio::time::timeout(limit, wait).await.is_ok()
 }

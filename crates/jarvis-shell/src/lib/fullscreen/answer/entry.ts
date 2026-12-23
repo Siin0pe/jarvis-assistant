@@ -33,9 +33,6 @@ export function refusal(outcome: CommandOutcome): string | null {
       return texts.entry.modelUnavailable;
     case "invalid_argument":
       return outcome.error.reason;
-    case "unknown_turn":
-      // « Arrêter » on a turn that ended meanwhile: nothing left to stop.
-      return null;
     default:
       return texts.entry.refused;
   }

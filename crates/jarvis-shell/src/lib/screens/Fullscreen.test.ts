@@ -11,6 +11,7 @@ import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
@@ -205,5 +206,24 @@ describe("push to talk with Space", () => {
 
   it("names the key in the help", () => {
     expect(fullscreen().root.textContent).toContain("Parler, touche maintenue");
+  });
+});
+
+describe("« Arrêter » beside the entry", () => {
+  it("shows while Jarvis speaks, and is named for the pause while he only listens", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+    const names = () => [...root.querySelectorAll("footer button")].map((b) => b.textContent?.trim());
+    const receive = (seq: number, event: Event) => {
+      store.receive({ seq, tsMs: seq, turnId: null, event });
+      flushSync();
+    };
+    expect(names()).toEqual(["Écrire"]);
+    receive(1, { type: "listen.state", state: "active" });
+    expect(names()).toEqual(["Écrire", "Mettre l'écoute en pause"]);
+    receive(2, { type: "speech.state", speaking: true });
+    expect(names()).toEqual(["Écrire", "Arrêter"]);
   });
 });

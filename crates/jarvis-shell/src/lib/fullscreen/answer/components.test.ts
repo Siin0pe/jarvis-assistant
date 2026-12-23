@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The bottom of the full screen: the answer written from the
 // deltas, a stopped or failed turn, and the keyboard entry's commands.
-import { flushSync, tick } from "svelte";
+import { flushSync, tick, type ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../../bridge/send";
 import type { Clock } from "../../clock";
@@ -278,7 +278,7 @@ describe("the keyboard entry", () => {
       sent.push(command);
       return answer;
     });
-    const root = render(Composer, { turn, send, ready });
+    const root = render(Composer, { turn, send, ready, speaking: false, listening: false });
     return { root, sent };
   }
 
@@ -334,7 +334,7 @@ describe("the keyboard entry", () => {
 
   it("disables the open field and its button once the model cannot answer", async () => {
     const send = vi.fn<Send>(async () => ({ status: "turn_started", turnId: "t2" }));
-    const props = liveProps<{ turn: TurnView | null; send: Send; ready: boolean }>({ turn: null, send, ready: true });
+    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: false });
     const root = render(Composer, props);
     key(document.body, { key: "Q" });
     props.ready = false;
@@ -356,7 +356,9 @@ describe("the keyboard entry", () => {
     const { state } = await replay("typed_stop", 4_000);
     const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
     button(root, "Arrêter").click();
-    await vi.waitFor(() => expect(button(root, "Arrêter").disabled).toBe(false));
+    // The focus stays on it while the core answers.
+    expect(button(root, "Arrêter").disabled).toBe(false);
+    await vi.waitFor(() => expect(button(root, "Arrêter").getAttribute("aria-disabled")).toBe("false"));
     expect(sent).toEqual([{ type: "conversation.suspend" }]);
   });
 
@@ -369,17 +371,27 @@ describe("the keyboard entry", () => {
 
   it("names the button for the pause when Jarvis is silent and listens", async () => {
     const send = vi.fn<Send>(async () => ({ status: "accepted" }));
-    const root = render(Composer, { turn: null, send, ready: true, listening: true });
+    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: true });
     expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
     button(root, "Mettre l'écoute en pause").click();
     await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
+  });
+
+  it("gives its focus to « Écrire » once there is nothing left to pause", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: true });
+    const root = render(Composer, props);
+    button(root, "Mettre l'écoute en pause").focus();
+    props.listening = false;
+    flushSync();
+    await vi.waitFor(() => expect(document.activeElement).toBe(find(root, "button.open")));
   });
 
   it("says why when Jarvis could not be reached", async () => {
     const send = vi.fn<Send>(async () => {
       throw new Error("out of reach");
     });
-    const root = render(Composer, { turn: null, send, ready: true, speaking: true });
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: false });
     button(root, "Arrêter").click();
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
   });

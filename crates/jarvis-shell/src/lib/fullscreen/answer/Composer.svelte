@@ -18,17 +18,17 @@
 
   let {
     turn,
-    speaking = false,
-    listening = false,
+    speaking,
+    listening,
     send,
     ready,
     draft: initialDraft,
   }: {
     turn: TurnView | null;
     /** Whether Jarvis's voice sounds, which can outlast the turn. */
-    speaking?: boolean;
+    speaking: boolean;
     /** Whether Jarvis listens (`listen.state` is `active`). */
-    listening?: boolean;
+    listening: boolean;
     send: Send;
     /** Whether the model can answer a request (`canAnswer`). */
     ready: boolean;
@@ -42,6 +42,7 @@
   let sending = $state(false);
   let field: HTMLInputElement | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
+  let suspender: HTMLButtonElement | undefined = $state();
 
   /** Whether there is an answer to cut; else the button only pauses listening. */
   const answering = $derived(isRunning(turn) || speaking);
@@ -87,6 +88,19 @@
     const outcome = await run({ type: "turn.submit", text });
     if (outcome !== null) await close();
   }
+
+  async function suspend(): Promise<void> {
+    if (sending) return;
+    await run({ type: "conversation.suspend" });
+  }
+
+  // The button goes once Jarvis is silent and paused: the focus it held
+  // goes to the entry, not to `<body>`.
+  $effect.pre(() => {
+    if (answering || listening || suspender === undefined) return;
+    if (document.activeElement !== suspender) return;
+    void tick().then(() => (field ?? opener)?.focus());
+  });
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */
   async function run(command: Parameters<Send>[0]): Promise<CommandOutcome | null> {
@@ -136,8 +150,9 @@
     <Button
       size="compact"
       variant={answering ? "danger" : "secondary"}
-      onclick={() => void run({ type: "conversation.suspend" })}
-      disabled={sending}
+      bind:ref={suspender}
+      onclick={() => void suspend()}
+      aria-disabled={sending}
     >
       {answering ? texts.entry.stop : texts.entry.pause}
     </Button>
@@ -162,10 +177,11 @@
     gap: var(--space-10);
   }
 
-  /* Discreet: a line under the text, as the mockup's hairlines. */
+  /* Discreet: a line under the text, as the mockup's hairlines. Its width
+     leaves the telemetry on two lines at 1280 px beside the longest button. */
   input {
     box-sizing: border-box;
-    width: clamp(220px, 30vw, 420px);
+    width: clamp(220px, 24vw, 420px);
     min-height: var(--target-compact);
     padding: 0 var(--space-4);
     border: 0;
