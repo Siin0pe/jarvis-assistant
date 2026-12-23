@@ -130,6 +130,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   the conversations are grouped by the local calendar day of their last activity (« Aujourd'hui », « Hier », then the date written by `Intl`), with their time (« 9 h 42 »);
   the next page loads with the previous one's `next` when the end of the list comes into view, one page at a time, and a search typed while another is on its way drops the older one's late answer.
   The right column reads the conversation with `history.get`: its first request as the title, when, then each turn's request, the summaries of its tool calls with how they ended (« avec ton accord » when the gate asked), and the answer as text.
+  The request has the time it was asked and the answer the time it ended (none when the end was not recorded); a conversation that spans several days names each of them;
   « Reprendre la conversation » sends `history.resume` and shows the full screen;
   « Supprimer » asks again in place (« Supprimer définitivement », « Annuler », the focus on « Annuler ») before `history.delete`, after which the conversation leaves the list and the next one opens; a refusal is said under the buttons.
   Empty, loading, `history_unavailable` and failed states are said in the column they concern.
