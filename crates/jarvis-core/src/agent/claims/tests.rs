@@ -81,6 +81,8 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "Je ne vois aucun texte affiché à traduire.",
         "Désolé, je ne vois pas l’écran.",
         "I don't see a screen.",
+        "I don't see any screen.",
+        "I don't see your screen.",
         "I do not see your screen.",
     ] {
         assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
@@ -90,6 +92,8 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "Je ne vois pas de problème.",
         "Je ne vois pas de quoi tu parles. L'écran est réglable.",
         "Si je ne vois pas l'écran, je te le dis.",
+        "Tu veux dire que je ne vois pas d'écran ?",
+        "Tu veux dire que je ne vois pas d'écran.",
         "Tu vois bien ton écran.",
         "I don't see why not.",
     ] {
@@ -98,6 +102,19 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
     // Held back while it may still say so, on the first try only.
     assert!(could_begin("Je ne vois", Watch::Any));
     assert!(!could_begin("Je ne vois pas", Watch::ActionOnly));
+}
+
+#[test]
+fn the_screen_refusal_phrases_are_in_the_shared_list() {
+    for phrase in [
+        "je ne vois pas d'écran",
+        "je ne vois pas ton écran",
+        "i don't see a screen",
+        "i don't see any screen",
+        "i don't see your screen",
+    ] {
+        assert!(super::phrases::REFUSAL_CLAIMS.contains(&phrase), "{phrase}");
+    }
 }
 
 #[test]
