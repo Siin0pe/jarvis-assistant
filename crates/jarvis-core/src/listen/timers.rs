@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ListenController;
 use super::journal::{self, Marks};
-use super::schedule::{Bounds, Deadline, TRANSCRIPT_WAIT, Timers};
+use super::schedule::{Bounds, Deadline, Key, TRANSCRIPT_WAIT, Timers};
 use super::transition::{Request, Rest};
 
 impl ListenController {
@@ -22,7 +22,7 @@ impl ListenController {
     pub(super) fn arm_exchange(&self, timers: &mut Timers) {
         self.session_due.store(false, Ordering::Release);
         let state = self.state();
-        if timers.busy() || timers.key_held {
+        if timers.busy() || timers.key == Key::Held {
             timers.auto_pause = None;
             timers.session_end = None;
             return;
@@ -49,7 +49,7 @@ impl ListenController {
                 opened: now,
                 ends: at,
             });
-            if timers.key_held {
+            if timers.key == Key::Held {
                 timers.window = Some(CancellationToken::new().drop_guard());
                 return;
             }
@@ -91,6 +91,8 @@ impl ListenController {
             match deadline {
                 Deadline::Window => {
                     timers.window = None;
+                    // A voice that never answered the release.
+                    timers.key_settled();
                     let marks = Marks::of(&timers, tokio::time::Instant::now());
                     if timers.busy() {
                         // A turn or Jarvis's speech decides at its end.

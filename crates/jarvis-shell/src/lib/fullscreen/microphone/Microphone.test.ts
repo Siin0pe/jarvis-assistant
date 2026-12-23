@@ -83,6 +83,7 @@ describe("the microphone's button", () => {
       toggle.click();
       await settle();
       expect(find(root, '[role="alert"]').textContent).toBe(text);
+      expect(toggle.querySelector(".tooltip"), "over the refusal").toBeNull();
       expect(toggle.getAttribute("aria-label")).toBe("Couper le micro");
       expect(tones).toEqual([]);
     }
@@ -121,6 +122,23 @@ describe("push to talk held on the screen", () => {
       button.dispatchEvent(new Event("lostpointercapture", { bubbles: true }));
       expect(sent, end).toEqual([PRESSED, RELEASED]);
     }
+  });
+
+  it("is released when its button goes away under the hold", async () => {
+    const { root, sent, toggle } = shown("ptt");
+    const hold = () =>
+      find(root, ".hold .button").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+    hold();
+    toggle.click();
+    await settle();
+    expect(root.querySelector(".hold")).toBeNull();
+    expect(sent.at(-1)).toEqual(RELEASED);
+    toggle.click();
+    await settle();
+    hold();
+    expect(sent.at(-1), "the next hold is heard").toEqual(PRESSED);
   });
 
   it("ignores the other buttons of the mouse", () => {

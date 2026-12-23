@@ -9,8 +9,8 @@
   import type { Send } from "../../bridge/send";
   import type { VoiceMode } from "../../protocol/VoiceMode";
   import { texts } from "../../texts";
-  import Button from "../../ui/Button.svelte";
   import type { Hold } from "./hold";
+  import HoldButton from "./HoldButton.svelte";
   import { playTone as playHudTone, type PlayTone } from "./tones";
 
   let {
@@ -56,25 +56,6 @@
       sending = false;
     }
   }
-
-  function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }): void {
-    if (event.button !== 0) return;
-    // The release comes here wherever the pointer went meanwhile.
-    event.currentTarget.setPointerCapture(event.pointerId);
-    hold.press();
-  }
-
-  const holds = (event: KeyboardEvent) => event.key === " " || event.key === "Enter";
-
-  function onkeydown(event: KeyboardEvent): void {
-    if (!holds(event)) return;
-    event.preventDefault();
-    if (!event.repeat) hold.press();
-  }
-
-  function onkeyup(event: KeyboardEvent): void {
-    if (holds(event)) hold.release();
-  }
 </script>
 
 <div class="microphone">
@@ -101,21 +82,13 @@
       {/if}
       <path d="M12 19v4M8 23h8"></path>
     </svg>
-    <span class="tooltip" aria-hidden="true">{label}</span>
+    <!-- The refusal takes its place. -->
+    {#if error === null}
+      <span class="tooltip" aria-hidden="true">{label}</span>
+    {/if}
   </button>
   {#if mode === "ptt" && !muted}
-    <Button
-      size="compact"
-      {onpointerdown}
-      onpointerup={hold.release}
-      onpointercancel={hold.release}
-      onlostpointercapture={hold.release}
-      {onkeydown}
-      {onkeyup}
-      onblur={hold.release}
-    >
-      {texts.microphone.hold}
-    </Button>
+    <HoldButton {hold} />
   {/if}
   {#if error !== null}
     <p id="{id}-error" class="error" role="alert">{error}</p>
@@ -202,16 +175,6 @@
   .toggle:focus-visible .tooltip {
     opacity: 1;
     visibility: visible;
-  }
-
-  /* The held button: no text selection nor touch gesture under the hold. */
-  .microphone :global(.button) {
-    user-select: none;
-    touch-action: none;
-  }
-
-  .microphone :global(.button:active::before) {
-    background: var(--color-accent-fill);
   }
 
   .error {

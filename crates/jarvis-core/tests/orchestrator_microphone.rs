@@ -179,6 +179,31 @@ async fn a_cut_microphone_refuses_the_key_and_the_wake() {
     assert_eq!(published(&mut s), []);
 }
 
+/// A shortcut or the tray shows no refusal: a notice says why nothing
+/// listens. The HUD, which has a place for it, gets none.
+#[tokio::test]
+async fn a_wake_refused_out_of_the_hud_is_explained() {
+    let mut s = quiet();
+    let mut told = Vec::new();
+    for mode in [VoiceMode::Ptt, VoiceMode::Muted] {
+        match mode {
+            VoiceMode::Muted => mute(&s, true).await,
+            _ => assert_eq!(push_to_talk(&s, true).await, CommandOutcome::Accepted),
+        }
+        published(&mut s);
+        assert_eq!(send(&s, Command::ListenWake).await, closed(mode));
+        assert_eq!(published(&mut s), []);
+        let refused = s.orchestrator.try_handle_unseen(Command::ListenWake).await;
+        assert_eq!(refused, Ok(closed(mode)));
+        told.extend(published(&mut s).into_iter().map(|event| match event {
+            Event::Notice { notice } => notice.text,
+            other => panic!("not a notice: {other:?}"),
+        }));
+    }
+    assert!(told[0].contains("maintiens Espace"), "{told:?}");
+    assert!(told[1].contains("micro est coupé"), "{told:?}");
+}
+
 #[tokio::test]
 async fn in_push_to_talk_only_the_key_opens_the_listening() {
     let mut s = quiet();
@@ -196,7 +221,7 @@ async fn in_push_to_talk_only_the_key_opens_the_listening() {
     // The key let go leaves the mode the user chose, not `Listen`.
     assert_eq!(s.voice.mode(), VoiceMode::Ptt);
     spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
-    s.voice.emit(VoiceEvent::Released);
+    s.voice.emit(VoiceEvent::Released { press: 1 });
     // No window follows the answer: nothing would be heard in it.
     support::eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     assert_eq!(modes(&mut s), []);

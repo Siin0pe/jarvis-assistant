@@ -4,9 +4,12 @@
 //! opening it again finds the mode it had, and the settings screen and the
 //! HUD's button never disagree (ADR-0124).
 
-use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceMode, WakeSource};
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, VoiceMode, WakeSource,
+};
 
 use super::Orchestrator;
+use crate::events::Delivery;
 
 impl Orchestrator {
     /// The microphone's mode: cut, or as `pushToTalk` says.
@@ -96,15 +99,15 @@ impl Orchestrator {
             }
             // The window is what lets the transcript through, for as long
             // as the key is held.
-            self.listen.press_key().await;
-            self.voice.push_to_talk(true).await;
+            let press = self.listen.press_key().await;
+            self.voice.push_to_talk(true, press).await;
         } else {
             // Before the voice hears of it: its `voice.released` closes the
             // window of a key let go only.
-            self.listen.release_key().await;
+            let press = self.listen.release_key().await;
             // Then the voice ends the utterance at once, and the microphone
             // takes its mode back.
-            self.voice.push_to_talk(false).await;
+            self.voice.push_to_talk(false, press).await;
             if let Err(error) = self.tell_voice(mode).await {
                 return CommandOutcome::Rejected { error };
             }
@@ -128,6 +131,26 @@ impl Orchestrator {
         }
     }
 
+    /// Handles `command` from where its refusal shows nowhere (a global
+    /// shortcut, the tray): a wake the closed microphone refuses is
+    /// explained by a notice.
+    ///
+    /// # Errors
+    ///
+    /// As [`try_handle`](Self::try_handle).
+    pub async fn try_handle_unseen(&self, command: Command) -> Result<CommandOutcome, Command> {
+        let outcome = self.try_handle(command).await?;
+        if let CommandOutcome::Rejected {
+            error: CommandError::MicrophoneClosed { mode },
+        } = &outcome
+        {
+            let text = microphone_closed(self.settings().language, *mode);
+            self.bus
+                .notify(NoticeLevel::Info, text.to_owned(), Delivery::Shown);
+        }
+        Ok(outcome)
+    }
+
     /// Tells the listening and the clients that the voice took `mode`,
     /// when it is not the one `published`.
     async fn publish_mode(&self, published: &mut VoiceMode, mode: VoiceMode) {
@@ -136,8 +159,8 @@ impl Orchestrator {
         }
         if mode == VoiceMode::Muted {
             // Cut while the key was held: its release may never come.
-            self.listen.release_key().await;
-            self.voice.push_to_talk(false).await;
+            let press = self.listen.release_key().await;
+            self.voice.push_to_talk(false, press).await;
         }
         self.listen.set_hands_free(mode == VoiceMode::Listen).await;
         *published = mode;
@@ -162,5 +185,17 @@ fn mode_of(muted: bool, push_to_talk: bool) -> VoiceMode {
         VoiceMode::Ptt
     } else {
         VoiceMode::Listen
+    }
+}
+
+/// Why Jarvis does not listen, and how to speak to him.
+fn microphone_closed(lang: Lang, mode: VoiceMode) -> &'static str {
+    match (lang, mode) {
+        (Lang::Fr, VoiceMode::Ptt) => {
+            "« Appuyer pour parler » est activé : maintiens Espace dans ma fenêtre pour me parler."
+        }
+        (Lang::Fr, _) => "Mon micro est coupé : rétablis-le sur l'écran principal.",
+        (Lang::En, VoiceMode::Ptt) => "Push to talk is on: hold Space in my window to speak to me.",
+        (Lang::En, _) => "My microphone is off: turn it back on from the main screen.",
     }
 }

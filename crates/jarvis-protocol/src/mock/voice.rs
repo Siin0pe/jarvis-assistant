@@ -215,7 +215,7 @@ impl VoiceLink for MockVoiceLink {
         *self.listen.lock() = state;
     }
 
-    async fn push_to_talk(&self, pressed: bool) {
+    async fn push_to_talk(&self, pressed: bool, _press: u32) {
         *self.ptt.lock() = pressed;
     }
 

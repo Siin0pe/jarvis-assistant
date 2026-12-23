@@ -9,20 +9,21 @@ use std::sync::atomic::Ordering;
 use jarvis_protocol::ListenState;
 
 use super::ListenController;
-use super::schedule::{Deadline, Opener};
+use super::schedule::{Deadline, Key, Opener};
 use super::transition::{Request, Rest};
 
 impl ListenController {
     /// [`answered`](Self::answered), with `order` held by the caller.
     ///
-    /// Out of the hands-free listening no window follows the answer, but
-    /// the one the push-to-talk key opened stays: a request said over the
-    /// answer ends the turn before its transcript comes.
+    /// The window the push-to-talk key opened stays as it is, until the
+    /// voice has sent what was said with it: a request said over the answer
+    /// ends the turn before its transcript comes. Out of the hands-free
+    /// listening, no window follows the answer.
     pub(super) async fn answered_in_order(&self) {
         let rest = {
             let mut timers = self.timers.lock();
             self.arm_exchange(&mut timers);
-            if self.state() != ListenState::Active || timers.key_held {
+            if self.state() != ListenState::Active || timers.key != Key::Up {
                 return;
             }
             if timers.follows_up() && self.hands_free.load(Ordering::Acquire) {
@@ -31,7 +32,7 @@ impl ListenController {
                 timers.opened_by = Opener::Answer;
                 false
             } else {
-                !timers.busy() && timers.window.is_none() && timers.transcript.is_none()
+                !timers.busy()
             }
         };
         if rest {
@@ -48,9 +49,10 @@ impl ListenController {
         let _order = self.order.lock().await;
         let rest = {
             let mut timers = self.timers.lock();
-            if timers.key_held {
+            if timers.key == Key::Held {
                 return;
             }
+            timers.key_settled();
             timers.window = None;
             timers.transcript = None;
             timers.utterance = None;
@@ -70,7 +72,7 @@ impl ListenController {
     pub(crate) async fn set_hands_free(&self, hands_free: bool) {
         let _order = self.order.lock().await;
         self.hands_free.store(hands_free, Ordering::Release);
-        let held = self.timers.lock().key_held;
+        let held = self.timers.lock().key == Key::Held;
         if !hands_free && !held {
             self.apply_in_order(Request::Rest(Rest::MicrophoneClosed))
                 .await;

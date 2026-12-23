@@ -185,7 +185,7 @@ describe("VoiceSection", () => {
     await settle();
     expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, pushToTalk: true } });
     expect(control<HTMLInputElement>(root, "Appuyer pour parler").checked).toBe(true);
-    expect(root.textContent).toContain("Sans effet tant que tu appuies pour parler.");
+    expect(root.textContent).toContain("Sans effet quand « Appuyer pour parler » est activé.");
   });
 
   it("cuts the voice with voice.output, the switch moving with the core's event", async () => {

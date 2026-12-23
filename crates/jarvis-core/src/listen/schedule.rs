@@ -42,9 +42,11 @@ pub(super) struct Timers {
     /// return to rest and the conversation's end wait for the end of the
     /// speech.
     pub(super) speaking: bool,
-    /// The push-to-talk key is held: the window has no end, and nothing
-    /// takes Jarvis back to rest by itself.
-    pub(super) key_held: bool,
+    /// Where the push-to-talk key is.
+    pub(super) key: Key,
+    /// How many times it was pressed: the voice names the press whose
+    /// release it applied.
+    pub(super) presses: u32,
     /// Transcripts heard as requests since the last wake, the one that
     /// follows « Jarvis » included: past [`FOLLOW_UPS_WITHOUT_WAKE`] more,
     /// an answer opens no follow-up window.
@@ -90,6 +92,20 @@ pub(super) enum Opener {
     Answer,
 }
 
+/// The push-to-talk key, as the listening window sees it.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Key {
+    /// Let go, and nothing said with it is still to come.
+    #[default]
+    Up,
+    /// Held: the window has no end, and nothing takes Jarvis back to rest
+    /// by itself.
+    Held,
+    /// Let go, and the voice has not said yet that it sent all it heard:
+    /// an answer that ends leaves the window as it is.
+    Released,
+}
+
 /// How many requests in a row Jarvis hears without the wake word, after the
 /// one that followed it, before « Jarvis » must be said again: 3.
 /// A television that talks in each follow-up window starts 3 turns at
@@ -128,11 +144,20 @@ impl Timers {
         self.turn_running || self.speaking
     }
 
+    /// Nothing more is awaited of a key let go: the voice said so, or the
+    /// window that waited for it is over. A key held stays held.
+    pub(super) fn key_settled(&mut self) {
+        if self.key == Key::Released {
+            self.key = Key::Up;
+        }
+    }
+
     /// Clears the window, the wait for a transcript, the return to rest
     /// and the requests counted since the wake; what runs (a turn, the
     /// speech), the key held and the conversation's end stay.
     pub(super) fn clear(&mut self) {
         self.window = None;
+        self.key_settled();
         self.transcript = None;
         self.auto_pause = None;
         self.utterance = None;
@@ -232,7 +257,8 @@ mod tests {
             opened_by: Opener::Answer,
             turn_running: true,
             speaking: true,
-            key_held: true,
+            key: Key::Held,
+            presses: 1,
             heard_since_wake: 2,
         };
         timers.clear();
@@ -243,7 +269,7 @@ mod tests {
         assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(timers.turn_running && timers.speaking, "still known");
-        assert!(timers.key_held, "only its release lets it go");
+        assert_eq!(timers.key, Key::Held, "only its release lets it go");
         assert!(
             timers.session_end.is_some(),
             "the conversation goes on at rest"

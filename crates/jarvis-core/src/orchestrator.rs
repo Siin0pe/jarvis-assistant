@@ -47,6 +47,7 @@ mod turn;
 mod turn_log;
 mod turn_speech;
 mod voice;
+mod voice_output;
 mod voice_replies;
 mod voices;
 mod wait;

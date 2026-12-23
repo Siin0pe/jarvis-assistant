@@ -90,26 +90,34 @@ async fn an_answer_that_ends_leaves_the_key_its_listening() {
             key(&s, false).await;
         }
         spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
-        s.voice.emit(VoiceEvent::Released);
+        s.voice.emit(VoiceEvent::Released { press: 1 });
         assert_eq!(s.orchestrator.session().turns.len(), 2, "{released_first}");
         eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     }
 }
 
 /// The window of a key is never an answer's, where a text longer than any
-/// reply is taken for a television.
+/// reply is taken for a television: neither while the key is held, nor
+/// between its release and the transcript.
 #[tokio::test]
 async fn a_long_request_dictated_past_an_answers_end_is_heard() {
-    let mut s = jarvis(vec![hangs(), says(&["C'est noté."])], false).await;
-    let turn = answering(&mut s).await;
-    key(&s, true).await;
-    s.voice.emit(VoiceEvent::SpeechStart);
-    tokio::task::yield_now().await;
-    s.orchestrator.interrupt(&turn).await.unwrap();
-    until_ended(&mut s.events, &turn).await;
-    key(&s, false).await;
-    spoken_turn(&mut s, &"le lait et le pain, ".repeat(15), Lang::Fr).await;
-    assert_eq!(s.orchestrator.session().turns.len(), 2);
+    for released_first in [false, true] {
+        let mut s = jarvis(vec![hangs(), says(&["C'est noté."])], false).await;
+        let turn = answering(&mut s).await;
+        key(&s, true).await;
+        s.voice.emit(VoiceEvent::SpeechStart);
+        tokio::task::yield_now().await;
+        if released_first {
+            key(&s, false).await;
+        }
+        s.orchestrator.interrupt(&turn).await.unwrap();
+        until_ended(&mut s.events, &turn).await;
+        if !released_first {
+            key(&s, false).await;
+        }
+        spoken_turn(&mut s, &"le lait et le pain, ".repeat(15), Lang::Fr).await;
+        assert_eq!(s.orchestrator.session().turns.len(), 2, "{released_first}");
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -160,7 +168,7 @@ async fn a_tap_without_speech_rests_once_the_voice_has_closed_the_microphone() {
     // What was said in time may still come: only the voice knows.
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
     let released = tokio::time::Instant::now();
-    s.voice.emit(VoiceEvent::Released);
+    s.voice.emit(VoiceEvent::Released { press: 1 });
     eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
     assert!(released.elapsed() < Duration::from_secs(1));
 }
@@ -174,17 +182,52 @@ async fn a_voice_that_never_answers_the_release_still_lets_jarvis_rest() {
     assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
 }
 
+/// Nor does it take the follow-up window from an answer that ends later.
+#[tokio::test(start_paused = true)]
+async fn a_release_never_answered_leaves_a_later_answer_its_window() {
+    let mut s = jarvis(vec![hangs(), says(&["Il est 9 h 30."])], false).await;
+    let turn = answering(&mut s).await;
+    key(&s, true).await;
+    key(&s, false).await;
+    // Past the key's window, during the turn.
+    tokio::time::sleep(Duration::from_secs(9)).await;
+    s.orchestrator.interrupt(&turn).await.unwrap();
+    until_ended(&mut s.events, &turn).await;
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
+}
+
 #[tokio::test]
 async fn an_older_release_never_closes_a_key_pressed_again() {
     let mut s = jarvis(vec![says(&["Il est 9 h 30."])], true).await;
     key(&s, true).await;
     key(&s, false).await;
     key(&s, true).await;
-    s.voice.emit(VoiceEvent::Released);
+    s.voice.emit(VoiceEvent::Released { press: 1 });
     s.voice.emit(VoiceEvent::SpeechStart);
     s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     while !matches!(next(&mut s.events).await.event, Event::TurnStarted { .. }) {}
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
+}
+
+/// Two requests said one after the other while the voice still reads the
+/// first: its release comes once the second key is up too.
+#[tokio::test]
+async fn an_older_release_never_drops_the_request_of_a_newer_press() {
+    let answers = vec![says(&["Il est 9 h 30."]), says(&["Il fait beau."])];
+    let mut s = jarvis(answers, true).await;
+    for _ in 0..2 {
+        key(&s, true).await;
+        key(&s, false).await;
+    }
+    while s.events.try_recv().is_ok() {}
+    spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
+    s.voice.emit(VoiceEvent::Released { press: 1 });
+    s.voice.emit(VoiceEvent::SpeechStart);
+    spoken_turn(&mut s, "Et la météo ?", Lang::Fr).await;
+    s.voice.emit(VoiceEvent::Released { press: 2 });
+    eventually(|| s.orchestrator.listen_state() == ListenState::Idle).await;
+    assert_eq!(s.orchestrator.session().turns.len(), 2);
 }
 
 #[tokio::test(start_paused = true)]
@@ -192,7 +235,7 @@ async fn a_tap_when_the_microphone_listens_by_itself_leaves_the_window_open() {
     let s = jarvis(Vec::new(), false).await;
     key(&s, true).await;
     key(&s, false).await;
-    s.voice.emit(VoiceEvent::Released);
+    s.voice.emit(VoiceEvent::Released { press: 1 });
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
 }

@@ -194,7 +194,10 @@ pub enum VoiceEvent {
     /// (`VoiceLink::push_to_talk`): the transcript of the utterance it
     /// ended, if any, was sent before, and nothing more comes of it.
     #[serde(rename = "voice.released")]
-    Released,
+    Released {
+        /// The number of the press, as the core gave it.
+        press: u32,
+    },
     /// Speech started for a turn.
     #[serde(rename = "tts.started")]
     TtsStarted {

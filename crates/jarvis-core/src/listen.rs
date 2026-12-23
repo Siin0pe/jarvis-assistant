@@ -29,7 +29,7 @@ mod utterance;
 pub use follow_up::{Cue, FollowUp, Said};
 pub(crate) use follow_up::{Exchange, FLOW_CHARS, REPLY_WORDS};
 use journal::{Marks, OnSpeech, OnTranscript};
-use schedule::{Deadline, Opener, Timers, Utterance};
+use schedule::{Deadline, Key, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
@@ -336,7 +336,7 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                if !timers.follows_up() && !timers.key_held {
+                if !timers.follows_up() && timers.key == Key::Up {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;
                 }

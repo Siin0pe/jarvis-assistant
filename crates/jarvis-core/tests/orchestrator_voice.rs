@@ -362,8 +362,8 @@ impl VoiceLink for HeldVoice {
     async fn set_listen_state(&self, state: ListenState) {
         self.inner.set_listen_state(state).await;
     }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.inner.push_to_talk(pressed).await;
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        self.inner.push_to_talk(pressed, press).await;
     }
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
         self.inner.configure(settings).await
