@@ -9,7 +9,7 @@ import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { UNREACHABLE } from "./shared";
 
-/** Optional variant label when two catalogue tiers share the same model name. */
+/** Optional variant label when a retired tier shares the model name of a tier on offer (ADR-0123). */
 const MODEL_VARIANTS = {
   toolUse: null,
   balanced: null,
@@ -102,9 +102,9 @@ export const onboardingTexts = {
     list: "Modèles de langage",
     /** The download size, on a row. */
     download: (size: string) => `Téléchargement ${size}`,
-    /** The minimum video memory (and RAM offload note for 32 GB tiers). */
+    /** The minimum video memory, and the RAM offload note above 8 GB. */
     memory: (gib: number) =>
-      gib >= 32 ? `${gib} Go VRAM (ou dès 8 Go + RAM)` : `Dès ${gib} Go VRAM`,
+      gib > 8 ? `${gib} Go VRAM (ou dès 8 Go + RAM)` : `Dès ${gib} Go VRAM`,
     /** A row's facts: the minimum memory and its download. */
     detail: (memory: string, size: string) => `${memory} · Téléchargement ${size}`,
     /** The recommended model's mark. */

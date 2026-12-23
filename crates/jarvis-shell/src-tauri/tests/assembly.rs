@@ -290,6 +290,37 @@ fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() 
 }
 
 #[tokio::test]
+async fn a_retired_profile_is_listed_only_for_the_user_who_recorded_it() {
+    // `12gb` and `16gb-qwen4` left the offer (ADR-0123): a first start
+    // lists neither, a file that records one still lists it, active, in the
+    // settings' profiles and in the journey's models.
+    for (config, retired, listed) in [
+        ("", "12gb", false),
+        ("activeProfile = \"16gb\"\n", "16gb-qwen4", false),
+        ("activeProfile = \"12gb\"\n", "12gb", true),
+        ("activeProfile = \"16gb-qwen4\"\n", "16gb-qwen4", true),
+    ] {
+        let setup = setup();
+        fs::write(setup.data.config_file(), config).unwrap();
+        let jarvis = assemble(&setup).unwrap();
+
+        let outcome = jarvis.handle(Command::ProfileList).await.unwrap();
+        let CommandOutcome::Profiles { profiles, active } = outcome else {
+            panic!("{outcome:?}");
+        };
+        let in_profiles = profiles
+            .iter()
+            .any(|profile| profile.name.as_str() == retired);
+        let models = jarvis.status().onboarding.unwrap().models;
+        let in_models = models.iter().any(|model| model.profile.as_str() == retired);
+
+        assert_eq!(in_profiles, listed, "{config:?}: profiles");
+        assert_eq!(in_models, listed, "{config:?}: models");
+        assert_eq!(active.as_str() == retired, listed, "{config:?}: active");
+    }
+}
+
+#[tokio::test]
 async fn a_default_profile_of_the_catalogue_is_not_taken_for_a_choice() {
     // A first start (ADR-0072 point 2): the catalogue's 8 GB profile is
     // active, but `activeProfile` is not in the file, so the journey does

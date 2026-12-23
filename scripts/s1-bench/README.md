@@ -7,7 +7,7 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 135 requests over the 39
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 160 requests over the 39
   tools (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472 and files
   attached for JAR-465, the last two not
@@ -19,7 +19,8 @@ llama-server.
   missing or naming only a day), while a complete `reminders.create` call that
   the plugin would refuse fails. « Annule-le. » after two reminders were
   listed (`reminders.cancel (which)`) passes when the answer asks which one, or
-  when the reminders are listed again; cancelling one at random fails. It
+  when the reminders are listed again; cancelling one at random fails. A
+  `relisted` scenario starts right after that second listing. It
   prints the overall score, the per-tool
   scores, the failures, leaked action claims without a tool, and the first
   token's median and 90th percentile, and writes them to

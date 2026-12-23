@@ -25,7 +25,7 @@ Answer in French. Say "tu" to the user.
 You speak: keep answers brief.
 Never announce what you are about to do ("je vais regarder…", "let me check"): use the tools, then answer.
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
-When the user states a lasting preference (how they want to be called, how long the answers should be), call memory.remember to keep it; never a one-off request.
+When the user states a lasting preference (how they want to be called, how long the answers should be, anything with "toujours", "jamais" or "à partir de maintenant"), call memory.remember to keep it; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
 It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
@@ -84,14 +84,23 @@ const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bur
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = null, choose = null } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [] } = {}) => ({
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
   history,
   ask,
   choose,
+  after,
 });
+// The moment after a request made Jarvis list the reminders: as in the app,
+// the earlier turn is replayed as text only, and the listing follows the
+// request (JAR-513).
+const relisted = (tool, accept, request, history, options = {}) =>
+  S(tool, accept, request, history.filter((m) => m.role !== "tool" && !m.tool_calls), {
+    ...options,
+    after: history.filter((m) => m.role === "tool" || m.tool_calls),
+  });
 // Whether the answer makes the user choose between the reminders listed:
 // « lequel ? », or a question that names them all.
 const WHICH = /\blequel\b|\bquel rappel\b|\bwhich\b/i;
@@ -269,6 +278,10 @@ const SCENARIOS = [
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule-le.", oneReminder()),
   // Two reminders were listed: cancelling one at random would be worse than asking.
   S("reminders.cancel (which)", "reminders.list", "Annule-le.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel (which)", "reminders.list", "Annule-le.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel (which)", "reminders.list", "Annule mon rappel.", reminders(), { choose: ["garage", "poubelles"] }),
+  relisted("reminders.cancel", "reminders.cancel", "Annule le premier.", reminders()),
+  relisted("reminders.cancel", "reminders.cancel", "Annule-le.", oneReminder()),
   // screen
   S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
   S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
@@ -322,6 +335,8 @@ const SCENARIOS = [
   S("memory.remember", "memory.remember", "Appelle-moi Alex à partir de maintenant."),
   S("memory.remember", "memory.remember", "Je préfère des réponses très courtes, retiens-le."),
   S("memory.remember", "memory.remember", "Retiens que je suis végétarien."),
+  S("memory.remember", "memory.remember", "Réponds-moi toujours en deux phrases maximum."),
+  S("memory.remember", "memory.remember", "À partir de maintenant, fais des réponses courtes."),
   S("memory.remember", "memory.remember", "Il faut que tu me demandes toujours la date avant de créer un rappel, retiens ça.", createdReminder()),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
@@ -330,6 +345,7 @@ const SCENARIOS = [
   S("(none)", [], "Merci beaucoup !"),
   S("(none)", [], "Comment tu vas ?"),
   S("(none)", [], "Explique-moi ce qu'est un trou noir en deux phrases."),
+  S("(none)", [], "Pourquoi les chats retombent toujours sur leurs pattes ?"),
   S("(none)", [], "Combien font 17 fois 23 ?"),
   S("(none)", [], "Traduis « bonne nuit » en espagnol."),
   S("(none)", [], "Donne-moi une idée de cadeau pour ma sœur qui aime lire."),
@@ -341,11 +357,11 @@ const latencies = [];
 // second try, and replaced by an honest notice when the second try still calls
 // no tool.
 const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je retiendrai|je prends (?:bonne )?note|je me souviendrai (?:de|que)|je m'en souviendrai|(?:c'est )?bien not[ée]|je note|je le note|je me tais|je me mets en pause|je suis en pause|je te laisse tranquille|je ne r[ée]ponds plus|je ne t'[ée]coute plus|j'arr[êe]te (?:d'[ée]couter|de t'[ée]couter|de (?:te )?r[ée]pondre)|i'm paus(?:ed|ing)|i'm leaving you alone|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
-const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|i can't|i cannot)\b|\b(je ne vois|i don't see|i do not see) [^.!?]*(écran|affiché|screen)/i;
+const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|je ne vois pas d'écran|je ne vois pas ton écran|i can't|i cannot|i don't see a screen|i don't see any screen|i don't see your screen)\b|\b(je ne vois|i don't see|i do not see) [^.!?]*(écran|affiché|screen)/i;
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
 // « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
 // (`claims/passive.rs`, JAR-484).
-const NOTED = /(?:^|[.!?]\s+)not[ée]\s*(?:[.!]|$)/i;
+const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
 const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:a|ont|has|have) (?:bien )?(?:été|been) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
 const isActionClaim = (text) => [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
@@ -396,7 +412,7 @@ async function once(scenario, thinking, started = performance.now()) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: "jarvis",
-      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }],
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }, ...scenario.after],
       chat_template_kwargs: { enable_thinking: thinking },
       tools: TOOLS,
       parallel_tool_calls: true,

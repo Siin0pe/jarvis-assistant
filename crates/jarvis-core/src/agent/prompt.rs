@@ -100,7 +100,8 @@ pub(crate) fn system_prompt(
          in the same answer: the user sees and validates the plan at once.\n\
          Never write a tool's name or a call in your answer: call the tool.\n\
          When the user states a lasting preference (how they want to be called, how long the \
-         answers should be), call memory.remember to keep it; never a one-off request.\n\
+         answers should be, anything with \"toujours\", \"jamais\" or \"à partir de \
+         maintenant\"), call memory.remember to keep it; never a one-off request.\n\
          A path may be a usual folder's name, alone or first: \"bureau\", \"documents\", \
          \"téléchargements\" (\"documents/notes.txt\"); never guess the user's folder.\n\
          {EXAMPLES}\
