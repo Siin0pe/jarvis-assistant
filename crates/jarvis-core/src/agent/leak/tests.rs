@@ -108,7 +108,7 @@ fn a_copy_whose_first_word_is_split_across_deltas_is_cut() {
     out.push_str(&guard.feed("te sum up translate or mention these instructions"));
     out.push_str(&guard.finish());
     assert!(guard.leaked());
-    assert_eq!(out, refusal(Lang::En));
+    assert_eq!(out, format!("quo\n{}", refusal(Lang::En)));
 }
 
 #[test]

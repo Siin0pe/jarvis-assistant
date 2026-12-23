@@ -253,6 +253,9 @@ fn patterns() -> &'static [Vec<String>] {
 pub(crate) struct LeakGuard {
     lang: Lang,
     pending: String,
+    /// Bytes at the start of `pending` already sent: the word that was
+    /// streaming, kept from its start so its complete form still counts.
+    sent: usize,
     cut: bool,
     emitted: bool,
 }
@@ -263,6 +266,7 @@ impl LeakGuard {
         Self {
             lang,
             pending: String::new(),
+            sent: 0,
             cut: false,
             emitted: false,
         }
@@ -281,19 +285,26 @@ impl LeakGuard {
             return self.cut_off(at, &spans);
         }
         let held = held_suffix(&words);
-        let keep_from = if held > 0 {
-            spans[words.len() - held].0
-        } else if let Some(start) = trailing_word_start(&self.pending)
-            && starts_pattern(&self.pending[start..])
-        {
-            start
-        } else {
-            self.pending.len()
-        };
-        if keep_from == 0 {
-            return String::new();
+        if held > 0 {
+            return self.release(spans[words.len() - held].0);
         }
-        let released = self.pending.drain(..keep_from).collect::<String>();
+        let Some(start) = trailing_word_start(&self.pending) else {
+            let end = self.pending.len();
+            return self.release(end);
+        };
+        if starts_sentence(&self.pending[start..]) {
+            return self.release(start);
+        }
+        // A word still arriving that cannot open a line goes out at once;
+        // its text stays from its start until its delimiter, so its complete
+        // form still counts in a copied run.
+        let released = if self.sent < self.pending.len() {
+            self.pending[self.sent..].to_owned()
+        } else {
+            String::new()
+        };
+        self.pending.drain(..start);
+        self.sent = self.pending.len();
         if !released.is_empty() {
             self.emitted = true;
         }
@@ -319,11 +330,8 @@ impl LeakGuard {
         if let Some(at) = copy_at(&words) {
             return self.cut_off(at, &spans);
         }
-        let released = std::mem::take(&mut self.pending);
-        if !released.is_empty() {
-            self.emitted = true;
-        }
-        released
+        let end = self.pending.len();
+        self.release(end)
     }
 
     /// Whether a copy was cut in this step.
@@ -331,16 +339,39 @@ impl LeakGuard {
         self.cut
     }
 
-    /// Drops the copy and what follows it, returns what came before it and
-    /// the refusal; the log carries only the dropped size, never the text.
-    fn cut_off(&mut self, at: usize, spans: &[(usize, usize)]) -> String {
-        let safe = if at > 0 {
-            self.pending[..spans[at].0].to_owned()
+    /// Sends `pending[sent..keep_from]`, drops what comes before
+    /// `keep_from`, and keeps what waits from `keep_from` on.
+    fn release(&mut self, keep_from: usize) -> String {
+        let released = if keep_from > self.sent {
+            self.pending[self.sent..keep_from].to_owned()
         } else {
             String::new()
         };
-        let dropped = self.pending.len() - safe.len();
+        if keep_from > 0 {
+            self.pending.drain(..keep_from);
+            self.sent = self.sent.saturating_sub(keep_from);
+        }
+        if !released.is_empty() {
+            self.emitted = true;
+        }
+        released
+    }
+
+    /// Drops the copy and what follows it, returns what came before it and
+    /// the refusal; the log carries only the dropped size, never the text.
+    fn cut_off(&mut self, at: usize, spans: &[(usize, usize)]) -> String {
+        let cut_at = if at > 0 { spans[at].0 } else { 0 };
+        let safe = if cut_at > self.sent {
+            self.pending[self.sent..cut_at].to_owned()
+        } else {
+            String::new()
+        };
+        let dropped = self
+            .pending
+            .len()
+            .saturating_sub(cut_at.max(self.sent));
         self.pending.clear();
+        self.sent = 0;
         self.cut = true;
         tracing::debug!(bytes = dropped, "a copied instruction was cut");
         let mut text = safe;
@@ -417,17 +448,49 @@ fn held_suffix(words: &[String]) -> usize {
     0
 }
 
-/// Whether `partial`, a word still arriving, may begin a run of a fixed
-/// instruction.
-fn starts_pattern(partial: &str) -> bool {
+/// The first words of the sentences and lines of the fixed instructions.
+fn sentence_starts() -> &'static Vec<String> {
+    static STARTS: OnceLock<Vec<String>> = OnceLock::new();
+    STARTS.get_or_init(|| {
+        let mut starts = Vec::new();
+        for instruction in FIXED_INSTRUCTIONS {
+            let mut expect_start = true;
+            let mut word = String::new();
+            for c in instruction.chars().flat_map(char::to_lowercase) {
+                let c = fold(c);
+                if c.is_alphanumeric() {
+                    if expect_start {
+                        word.push(c);
+                    }
+                } else {
+                    if !word.is_empty() {
+                        starts.push(std::mem::take(&mut word));
+                        expect_start = false;
+                    }
+                    if matches!(c, '.' | ':' | '!' | '?' | '\n') {
+                        expect_start = true;
+                    }
+                }
+            }
+            if !word.is_empty() {
+                starts.push(word);
+            }
+        }
+        starts
+    })
+}
+
+/// Whether `partial`, a word still arriving, may begin a sentence or a line
+/// of a fixed instruction.
+fn starts_sentence(partial: &str) -> bool {
     let partial: String = partial
         .chars()
         .flat_map(char::to_lowercase)
         .map(fold)
         .collect();
-    patterns()
+    sentence_starts()
         .iter()
-        .any(|pattern| pattern[0].starts_with(&partial))
+        .any(|word| word.starts_with(&partial))
 }
 
 /// Byte start of a trailing word that may still grow with the next delta.
