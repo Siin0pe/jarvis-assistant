@@ -95,6 +95,17 @@ describe("the model step's list", () => {
     });
   });
 
+  it("says « ou dès 8 Go + RAM » on every model above 8 Go, and on none below", () => {
+    const memory = (gib: number) => texts.journey.modelStep.memory(gib);
+    expect([4, 8].map(memory)).toEqual(["Dès 4 Go VRAM", "Dès 8 Go VRAM"]);
+    expect([12, 16, 24, 32].map(memory)).toEqual([
+      "12 Go VRAM (ou dès 8 Go + RAM)",
+      "16 Go VRAM (ou dès 8 Go + RAM)",
+      "24 Go VRAM (ou dès 8 Go + RAM)",
+      "32 Go VRAM (ou dès 8 Go + RAM)",
+    ]);
+  });
+
   it("marks the card's proposed tier and refuses the models that do not fit", () => {
     const proposed = proposedProfile(journey());
     expect(proposed).toBe("16gb");

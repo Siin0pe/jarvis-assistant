@@ -27,6 +27,8 @@ sysinfo = { workspace = true, features = ["disk", "system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
+# A name's accents taken off, to compare it as it is heard.
+unicode-normalization.workspace = true
 
 # The Start menu's folders, the sound's volume through the Core Audio API and
 # the battery's state.

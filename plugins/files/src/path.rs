@@ -4,6 +4,9 @@ use std::fs::{self, Metadata};
 use std::io::Read as _;
 use std::path::{Component, Path};
 
+use unicode_normalization::UnicodeNormalization as _;
+use unicode_normalization::char::is_combining_mark;
+
 use crate::error::FilesError;
 
 // One module per system (ADR-0014): whether a `:` is refused in a bare name.
@@ -61,9 +64,9 @@ pub(crate) fn missing_or(path: &Path, err: std::io::Error) -> FilesError {
 }
 
 /// The paths of the nearest existing folder above `path` whose names are
-/// closest to the first missing name, best first, at most [`NEAR_MAX`]: one
-/// level of names, as `files.list` gives them. The folder itself when no
-/// name is close.
+/// closest to the first missing name as it is heard, best first, at most
+/// [`NEAR_MAX`]: one level of names, as `files.list` gives them. The folder
+/// itself when no name is close.
 fn near(path: &Path) -> Vec<String> {
     let mut wanted = path;
     let mut folder = path.parent();
@@ -77,7 +80,7 @@ fn near(path: &Path) -> Vec<String> {
     let (Some(folder), Some(name)) = (folder, wanted.file_name()) else {
         return Vec::new();
     };
-    let name = name.to_string_lossy().to_lowercase();
+    let name = spoken(&name.to_string_lossy());
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };
@@ -86,7 +89,7 @@ fn near(path: &Path) -> Vec<String> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let entry_name = entry.file_name().to_string_lossy().into_owned();
-            let distance = closeness(&name, &entry_name.to_lowercase())?;
+            let distance = closeness(&name, &spoken(&entry_name))?;
             Some((distance, entry_name))
         })
         .collect();
@@ -101,7 +104,26 @@ fn near(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// How far `found` is from `wanted`, both in lower case, when it is close
+/// `name` as it is heard: lower case, no accent however it is written
+/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
+/// and one space for any run of spaces, hyphens and underscores, which
+/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
+/// The system plugin's `launch.rs` holds the same rule: change both.
+fn spoken(name: &str) -> String {
+    let bare = name
+        .nfd()
+        .filter(|letter| !is_combining_mark(*letter))
+        .collect::<String>()
+        .to_lowercase()
+        .replace('œ', "oe")
+        .replace('æ', "ae");
+    bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// How far `found` is from `wanted`, both [`spoken`], when it is close
 /// enough to offer: one holds the other, or at most a third of the letters
 /// differ (two at least, for a short name).
 fn closeness(wanted: &str, found: &str) -> Option<usize> {
@@ -242,6 +264,48 @@ mod tests {
             .expect_err("missing")
             .to_string();
         assert!(message.contains("budget.txt"), "{message}");
+    }
+
+    #[test]
+    fn a_dictated_name_is_offered_the_real_one_first_and_never_taken() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for folder in [
+            "jarvis",
+            "jarvis-assistant",
+            "Été_2026",
+            "E\u{301}tude-1",
+            "Œuvres-complètes",
+        ] {
+            fs::create_dir(dir.path().join(folder)).expect("created");
+        }
+        fs::write(dir.path().join("compte-rendu.txt"), "").expect("written");
+        for (dictated, real) in [
+            ("Jarvis assistant", "jarvis-assistant"),
+            ("jarvis_assistant", "jarvis-assistant"),
+            ("ete 2026", "Été_2026"),
+            ("étude 1", "E\u{301}tude-1"),
+            ("oeuvres completes", "Œuvres-complètes"),
+            ("Compte rendu.txt", "compte-rendu.txt"),
+        ] {
+            let Err(FilesError::Missing { near, .. }) = found(&dir.path().join(dictated)) else {
+                panic!("{dictated} was taken for another name");
+            };
+            let real = dir.path().join(real).display().to_string();
+            assert_eq!(near.first(), Some(&real), "{dictated}");
+        }
+    }
+
+    #[test]
+    fn two_names_heard_alike_are_both_offered() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for folder in ["mes-notes", "mes_notes"] {
+            fs::create_dir(dir.path().join(folder)).expect("created");
+        }
+        let Err(FilesError::Missing { near, .. }) = found(&dir.path().join("mes notes")) else {
+            panic!("one of the two was taken");
+        };
+        let both = ["mes-notes", "mes_notes"].map(|name| dir.path().join(name));
+        assert_eq!(near, both.map(|path| path.display().to_string()));
     }
 
     #[test]

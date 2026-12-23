@@ -73,6 +73,42 @@ describe("History", () => {
     expect(find(root, ".meta").textContent).toMatch(/^Aujourd'hui à \d{1,2} h \d{2}$/);
   });
 
+  /** The history whose open conversation has `change` made to its turns. */
+  const withTurns = (change: (turns: Turn[]) => Turn[]) =>
+    screen("history", (recorded) => async (command) => {
+      const outcome = await recorded(command);
+      if (outcome.status !== "session") return outcome;
+      return { ...outcome, session: { ...outcome.session, turns: change(outcome.session.turns) } };
+    });
+  const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
+
+  it("gives each message its time, and names no day in a conversation of one day", async () => {
+    const { root } = await withTurns(([turn]) => [{ ...turn, startedAtMs: at(7, 9, 5), endedAtMs: at(7, 9, 7) }]);
+    expect(find(root, "article .asked time").textContent).toBe("9 h 05");
+    expect(find(root, "article .answer + time").textContent).toBe("9 h 07");
+    expect(root.querySelectorAll("article h2")).toHaveLength(0);
+  });
+
+  it("names each day of a conversation taken up again later", async () => {
+    const { root } = await withTurns(([turn]) => [
+      { ...turn, id: "a", startedAtMs: at(5, 23, 50), endedAtMs: at(5, 23, 51) },
+      { ...turn, id: "b", startedAtMs: at(7, 8, 0), endedAtMs: at(7, 8, 1) },
+      { ...turn, id: "c", startedAtMs: at(7, 8, 2), endedAtMs: at(7, 8, 3) },
+    ]);
+    expect([...root.querySelectorAll("article h2")].map((h) => h.textContent)).toEqual([
+      "Samedi 5 décembre",
+      "Aujourd'hui",
+    ]);
+    expect(root.querySelectorAll("article .turn")).toHaveLength(3);
+  });
+
+  it("gives no time to an answer whose end was not recorded", async () => {
+    const { root } = await withTurns(([turn]) => [{ ...turn, status: "interrupted", endedAtMs: null }]);
+    expect(find(root, "article .answer").textContent).not.toBe("");
+    expect(root.querySelectorAll("article time")).toHaveLength(1);
+    expect(find(root, "article .end").textContent).not.toBe("");
+  });
+
   it("opens the conversation chosen", async () => {
     const { root, sent } = await screen("history");
     const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-history-list] button")];

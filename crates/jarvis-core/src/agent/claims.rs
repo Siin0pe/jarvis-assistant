@@ -130,7 +130,8 @@ fn action_in(sentence: &str) -> bool {
 }
 
 /// Whether `bare`, a sentence without its end, is a whole-sentence claim,
-/// alone or after a lead word (« Voilà, c'est fait »).
+/// alone, after a lead word (« Voilà, c'est fait »), or before a comma
+/// (« C'est noté, je répondrai en deux phrases »).
 fn whole_sentence(bare: &str) -> bool {
     let after_lead = SENTENCE_LEADS.iter().find_map(|lead| {
         bare.strip_prefix(lead)
@@ -141,7 +142,8 @@ fn whole_sentence(bare: &str) -> bool {
     [Some(bare), after_lead]
         .into_iter()
         .flatten()
-        .any(|claim| WHOLE_SENTENCE_CLAIMS.contains(&claim))
+        .filter_map(|claim| claim.split([',', ':']).next())
+        .any(|claim| WHOLE_SENTENCE_CLAIMS.contains(&claim.trim_end()))
 }
 
 /// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).

@@ -186,8 +186,8 @@ fn tells_the_model_to_keep_a_lasting_preference() {
     assert!(
         prompt.contains(
             "When the user states a lasting preference (how they want to be called, how \
-             long the answers should be), call memory.remember to keep it; never a one-off \
-             request."
+             long the answers should be, anything with \"toujours\", \"jamais\" or \"à partir \
+             de maintenant\"), call memory.remember to keep it; never a one-off request."
         ),
         "{prompt}"
     );
