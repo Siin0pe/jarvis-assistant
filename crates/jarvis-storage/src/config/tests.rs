@@ -279,7 +279,10 @@ fn a_models_folder_is_absolute_ends_in_jarvis_models_and_has_no_parent_step() {
         base.join("chosen").join("Jarvis").join("other"),
         base.join("chosen").join("Jarvis"),
     ] {
-        assert!(ModelsFolder::parse(bad.to_str().unwrap()).is_err(), "{bad:?} was accepted");
+        assert!(
+            ModelsFolder::parse(bad.to_str().unwrap()).is_err(),
+            "{bad:?} was accepted"
+        );
     }
 }
 
