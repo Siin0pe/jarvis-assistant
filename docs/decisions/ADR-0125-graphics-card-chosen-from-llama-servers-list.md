@@ -32,8 +32,8 @@ The installer ships llama-server's CUDA build alone: on a computer with an AMD c
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 54 (53 is taken by a change under way): `NvidiaCard` becomes `GraphicsCard` with its `backend`, `CoreSettings` has `graphics`.
-- `telemetry.tick` carries `gpuName`, the name of the card whose load it gives, never the card « Automatique » would take: the two differ once the user chooses. It is absent when the card is read from Linux's sysfs, which gives no name, and on macOS. `PROTOCOL_VERSION` is 56 (55 is taken by a change under way).
+- `PROTOCOL_VERSION` is 57 (53, 55 and 56 are taken by changes under way): `NvidiaCard` becomes `GraphicsCard` with its `backend`, `CoreSettings` has `graphics`.
+- `telemetry.tick` carries `gpuName`, the name of the card whose load it gives, never the card « Automatique » would take: the two differ once the user chooses. It is absent when the card is read from Linux's sysfs, which gives no name, and on macOS.
 - The first launch waits for the list, a run of llama-server that loads no model.
 - `wmi` is a new Windows dependency (MIT or Apache-2.0), without its default features. Its connection sets the process's default COM security when nothing set it before.
 
