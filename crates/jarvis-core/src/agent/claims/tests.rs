@@ -70,6 +70,27 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
     }
 }
 
+/// « C'est noté » said before a comma, and nothing was kept (JAR-506).
+#[test]
+fn a_whole_claim_before_a_comma_is_a_claim() {
+    for text in [
+        "C'est noté, je répondrai toujours en deux phrases maximum.",
+        "D'accord, c'est noté : des réponses courtes.",
+        "Noté, plus d'émojis.",
+        "C'est fait, ton rappel est supprimé.",
+        "Done, I'll keep it short.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+    for text in [
+        "Ce bouton, c'est fait pour changer de thème, pas de langue.",
+        "D'accord, on en parle demain.",
+        "Le film est terminé, tu peux dormir.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}
+
 /// As the model wrote them on the tools bench, instead of looking (JAR-486).
 #[test]
 fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {

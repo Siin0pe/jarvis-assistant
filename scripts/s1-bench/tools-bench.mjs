@@ -25,7 +25,7 @@ Answer in French. Say "tu" to the user.
 You speak: keep answers brief.
 Never announce what you are about to do ("je vais regarder…", "let me check"): use the tools, then answer.
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
-When the user states a lasting preference (how they want to be called, how long the answers should be), call memory.remember to keep it; never a one-off request.
+When the user states a lasting preference (how they want to be called, how long the answers should be, anything with "toujours", "jamais" or "à partir de maintenant"), call memory.remember to keep it; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
 It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
@@ -314,6 +314,8 @@ const SCENARIOS = [
   S("memory.remember", "memory.remember", "Appelle-moi Alex à partir de maintenant."),
   S("memory.remember", "memory.remember", "Je préfère des réponses très courtes, retiens-le."),
   S("memory.remember", "memory.remember", "Retiens que je suis végétarien."),
+  S("memory.remember", "memory.remember", "Réponds-moi toujours en deux phrases maximum."),
+  S("memory.remember", "memory.remember", "À partir de maintenant, fais des réponses courtes."),
   S("memory.remember", "memory.remember", "Il faut que tu me demandes toujours la date avant de créer un rappel, retiens ça.", createdReminder()),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
@@ -322,6 +324,7 @@ const SCENARIOS = [
   S("(none)", [], "Merci beaucoup !"),
   S("(none)", [], "Comment tu vas ?"),
   S("(none)", [], "Explique-moi ce qu'est un trou noir en deux phrases."),
+  S("(none)", [], "Pourquoi les chats retombent toujours sur leurs pattes ?"),
   S("(none)", [], "Combien font 17 fois 23 ?"),
   S("(none)", [], "Traduis « bonne nuit » en espagnol."),
   S("(none)", [], "Donne-moi une idée de cadeau pour ma sœur qui aime lire."),
@@ -337,7 +340,7 @@ const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|je ne vois pas d
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
 // « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
 // (`claims/passive.rs`, JAR-484).
-const NOTED = /(?:^|[.!?]\s+)not[ée]\s*(?:[.!]|$)/i;
+const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
 const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:a|ont|has|have) (?:bien )?(?:été|been) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
 const isActionClaim = (text) => [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
