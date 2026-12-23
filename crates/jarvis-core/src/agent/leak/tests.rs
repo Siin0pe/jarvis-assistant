@@ -64,6 +64,7 @@ fn a_copy_cut_at_the_end_of_the_stream_is_refused() {
         .split_whitespace()
         .take(COPY_WORDS - 1)
         .collect();
+    let eighth = NEVER_QUOTE.split_whitespace().nth(COPY_WORDS - 1).unwrap();
     let mut guard = LeakGuard::new(Lang::En);
     let mut out = guard.feed(&words.join(" "));
     out.push_str(&guard.finish());
@@ -71,7 +72,7 @@ fn a_copy_cut_at_the_end_of_the_stream_is_refused() {
     assert_eq!(out, words.join(" "));
 
     let mut guard = LeakGuard::new(Lang::En);
-    let mut out = guard.feed(&format!("{} instructions", words.join(" ")));
+    let mut out = guard.feed(&format!("{} {eighth}", words.join(" ")));
     out.push_str(&guard.finish());
     assert!(guard.leaked());
     assert_eq!(out, refusal(Lang::En));
