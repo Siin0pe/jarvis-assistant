@@ -101,9 +101,12 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        // The system's file picker: the HUD asks it for the GGUF
-        // file the user brings, then sends that path to the core.
+        // The system's file picker: the HUD asks it for the GGUF file the
+        // user brings and for the files of a request, then sends their paths
+        // to the core. Its save dialog gives the page the one path where it
+        // may write a pasted image, through the `fs` plugin (ADR-0126).
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(feeds) = window.try_state::<Feeds>()

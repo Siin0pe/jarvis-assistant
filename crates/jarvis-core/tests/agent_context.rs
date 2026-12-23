@@ -58,6 +58,7 @@ async fn a_long_history_then_a_huge_tool_result_stay_within_the_budget() {
             turn(
                 &format!("t{n}"),
                 UserInput::Text {
+                    attachments: None,
                     text: format!("tour-{n} {}", "a".repeat(12_000)),
                 },
                 &format!("réponse-{n} {}", "b".repeat(12_000)),
@@ -183,6 +184,7 @@ async fn a_small_profile_bounds_every_request_tools_included() {
     let history = vec![turn(
         "t0",
         UserInput::Text {
+            attachments: None,
             text: "a".repeat(9_000),
         },
         &"b".repeat(9_000),
@@ -213,6 +215,7 @@ async fn images_count_so_the_history_and_then_the_older_ones_go() {
     let history = vec![turn(
         "t0",
         UserInput::Text {
+            attachments: None,
             text: format!("ancien {}", "a".repeat(22_500)),
         },
         &"b".repeat(22_500),

@@ -107,13 +107,7 @@ async fn ask_prints_the_answer_as_it_streams_and_ends_on_the_turn() {
     let for_server = turn_id.clone();
     let server = tokio::spawn(async move {
         handshake(&mut reader, &mut writer).await;
-        let id = expect_request(
-            &mut reader,
-            Command::TurnSubmit {
-                text: "Bonjour".into(),
-            },
-        )
-        .await;
+        let id = expect_request(&mut reader, Command::typed("Bonjour".into())).await;
         write_frame(
             &mut writer,
             &PipeFrame::Reply {
@@ -149,7 +143,7 @@ async fn ask_can_answer_an_open_card_without_starting_a_turn() {
     let (mut reader, mut writer) = split(server);
     let server = tokio::spawn(async move {
         handshake(&mut reader, &mut writer).await;
-        let id = expect_request(&mut reader, Command::TurnSubmit { text: "oui".into() }).await;
+        let id = expect_request(&mut reader, Command::typed("oui".into())).await;
         write_frame(
             &mut writer,
             &PipeFrame::Reply {
@@ -234,13 +228,7 @@ async fn a_gap_in_the_events_reloads_the_state_and_goes_on() {
     let for_server = turn_id.clone();
     let server = tokio::spawn(async move {
         handshake(&mut reader, &mut writer).await;
-        let id = expect_request(
-            &mut reader,
-            Command::TurnSubmit {
-                text: "Bonjour".into(),
-            },
-        )
-        .await;
+        let id = expect_request(&mut reader, Command::typed("Bonjour".into())).await;
         write_frame(
             &mut writer,
             &PipeFrame::Reply {
@@ -292,13 +280,7 @@ async fn events_dropped_while_a_reply_is_awaited_reload_the_state() {
     let for_server = turn_id.clone();
     let server = tokio::spawn(async move {
         handshake(&mut reader, &mut writer).await;
-        let id = expect_request(
-            &mut reader,
-            Command::TurnSubmit {
-                text: "Bonjour".into(),
-            },
-        )
-        .await;
+        let id = expect_request(&mut reader, Command::typed("Bonjour".into())).await;
         // The core is slow to answer, and more events arrive than the client
         // keeps while it waits: the first one is dropped before any was
         // delivered to the caller.

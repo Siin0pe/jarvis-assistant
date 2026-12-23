@@ -19,7 +19,8 @@ A tool may declare `label = { en, fr }`, its short name for the activity: the ga
 Design and gaps with the spec: the protocol's design document in Linear.
 The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); each side opens with `hello` and the core refuses another version.
 The endpoint is `\\.\pipe\jarvis` on Windows and `<data folder>/jarvis.sock` on Linux and macOS, each moved by `JARVIS_PIPE`; the CLI's client is built, the shell's server is planned.
-`turn.submit { text }` carries only typed text: the core builds the other `UserInput` sources itself (voice from `voice.final`, action from `tool.run`, notice from a plugin or Jarvis), so the HUD or the CLI cannot pass a request off as a plugin's or as Jarvis's own words.
+`turn.submit { text, attachments }` carries only typed text and the paths of the files attached to it (`AttachedFiles`, [ADR-0126](../decisions/ADR-0126-attached-files.md)): the core builds the other `UserInput` sources itself (voice from `voice.final`, action from `tool.run`, notice from a plugin or Jarvis), so the HUD or the CLI cannot pass a request off as a plugin's or as Jarvis's own words.
+The model reads the paths in a part of their own after the request, also when the request comes back as history (`request_parts`); a request with files always starts a turn, and one with more than 10 is refused (`orchestrator/typed.rs`).
 Commands, `UserInput` and `PipeFrame` refuse unknown fields ([ADR-0007](../decisions/ADR-0007-permission-gate-and-tool-inputs.md) §6).
 Any change to a serialized type bumps `PROTOCOL_VERSION`; the HUD ignores event types it does not know.
 Scripted event streams for working on the HUD without the core are written by `cargo test` to `crates/jarvis-shell/src/lib/protocol/fixtures/`.

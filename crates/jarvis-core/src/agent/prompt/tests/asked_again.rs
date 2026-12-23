@@ -15,6 +15,7 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
     let mut context = context();
     context.history = vec![Arc::new(Turn {
         input: UserInput::Text {
+            attachments: None,
             text: DISKS.to_owned(),
         },
         output: DISKS_ANSWER.to_owned(),
@@ -27,6 +28,7 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
         ..context.turn.clone()
     })];
     context.turn.input = UserInput::Text {
+        attachments: None,
         text: request.to_owned(),
     };
     let mut messages = conversation(&context, &[], &[], &[], &[]).unwrap().messages;

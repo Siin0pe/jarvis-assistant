@@ -9,7 +9,9 @@
   import type { Session } from "../protocol/Session";
   import { shownText } from "../stores/answer";
   import { texts } from "../texts";
+  import { filesOf } from "../fullscreen/answer/request";
   import Button from "../ui/Button.svelte";
+  import FileChips from "../ui/FileChips.svelte";
   import type { SessionActions } from "./actions.svelte";
   import { whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
@@ -85,11 +87,15 @@
       {#each session.turns as turn (turn.id)}
         {@const actions = actionsOf(turn)}
         {@const end = endOf(turn)}
+        {@const files = filesOf(turn.input)}
         <section class="turn">
           {#if turn.input.source === "notice"}
             <p class="notice"><span>{texts.history.notice}</span> {turn.input.text}</p>
           {:else}
             <p class="request">{turn.input.text}</p>
+            {#if files.length > 0}
+              <div class="files"><FileChips paths={files} /></div>
+            {/if}
           {/if}
           {#if actions.length > 0}
             <ul class="actions" aria-label={texts.history.actionsLabel}>
@@ -193,6 +199,13 @@
     white-space: pre-wrap;
     background: var(--color-surface-raised);
     border-radius: var(--radius);
+  }
+
+  /* Under the bubble it belongs to. */
+  .files {
+    align-self: flex-end;
+    max-width: 520px;
+    margin-top: calc(-1 * var(--space-14));
   }
 
   .notice {

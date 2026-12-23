@@ -56,6 +56,20 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
         };
         assert!(text.contains("hello"), "{text}");
     }
+    // An image comes back as one, whole.
+    let photo = dir.path().join("photo.png");
+    std::fs::write(&photo, b"\x89PNG\r\n\x1a\n").expect("written");
+    let look = call("files.read", json!({ "path": photo }));
+    let result = timeout(WAIT, session.call(&turn, &look, CancellationToken::new()))
+        .await
+        .expect("the call took too long");
+    assert_eq!(
+        result.content,
+        [ToolContent::Image {
+            mime_type: "image/png".to_owned(),
+            data: "iVBORw0KGgo=".to_owned(),
+        }]
+    );
     // The write is in the journal, its path and its kind, never its text.
     let recent = call("files.recent", json!({}));
     let result = timeout(WAIT, session.call(&turn, &recent, CancellationToken::new()))

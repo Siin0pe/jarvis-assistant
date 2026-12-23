@@ -69,11 +69,7 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send,
     O: Write + Send,
 {
-    let outcome = session
-        .request(Command::TurnSubmit {
-            text: text.to_owned(),
-        })
-        .await?;
+    let outcome = session.request(Command::typed(text.to_owned())).await?;
     let turn_id = match outcome {
         CommandOutcome::TurnStarted { turn_id } => turn_id,
         // A typed « oui » or « non » that answers an open card is accepted

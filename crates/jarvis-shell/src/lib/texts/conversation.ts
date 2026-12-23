@@ -40,9 +40,26 @@ export const conversation = {
     /** A turn that failed without saying why. */
     failed: "La réponse a échoué.",
   },
+  /** The files attached to a request. */
+  files: {
+    attached: "Fichiers joints",
+    remove: (name: string) => `Retirer ${name}`,
+  },
   entry: {
     /** The button that opens the field. */
     open: "Écrire",
+    /** « + », read by a screen reader and shown under the pointer. */
+    attach: "Joindre des fichiers",
+    paste: "Coller",
+    /** The title of the dialog that saves a pasted image. */
+    saveImage: "Enregistrer l'image à joindre",
+    pasteFailed: "Jarvis n'a pas pu coller. Essaie Ctrl + V.",
+    pasteNothing: "Rien à coller : copie un texte ou une image.",
+    pasteFile: "Seuls un texte ou une image PNG ou JPEG se collent. Joins ce fichier avec +.",
+    saveFailed: "Jarvis n'a pas pu enregistrer l'image. Colle-la encore et choisis un nouveau nom.",
+    pickFailed: "Jarvis n'a pas pu ouvrir le choix des fichiers.",
+    /** The request sent when files are attached with no text. */
+    aboutFiles: (count: number) => (count === 1 ? "Que contient ce fichier ?" : "Que contiennent ces fichiers ?"),
     /** The field's name, read by a screen reader. */
     label: "Écrire à Jarvis",
     placeholder: "Écris ta demande, Entrée pour l'envoyer",

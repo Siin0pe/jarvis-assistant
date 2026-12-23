@@ -43,6 +43,7 @@
     store = null,
     send,
     draft,
+    attached,
     wallClock = machineClock,
     appearance = "dark",
     page,
@@ -60,6 +61,8 @@
     send?: Send;
     /** Opens the keyboard entry with this text (the demo's typing). */
     draft?: string;
+    /** The files of that text. */
+    attached?: readonly string[];
     /** The header clock's time; the demo stops it. */
     wallClock?: Clock;
     /** What the full screen shows between its frame's parts. */
@@ -296,7 +299,7 @@
     {/if}
     {#if store !== null}
       <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
+      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} {attached} />
     {:else}
       <span></span>
     {/if}

@@ -4,11 +4,17 @@ use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Tu
 use super::*;
 
 mod asked_again;
+mod attached;
 
 const PARIS: &str = "Europe/Paris";
 
 /// The system prompt's budget (`docs/rules/numbers.md`).
 const MAX_TOKENS: usize = 2_500;
+
+/// A request with no file, as the model reads it.
+fn user(text: &str) -> ChatMessage {
+    ChatMessage::User(vec![text_part(text)])
+}
 
 /// A French turn in Paris; each test changes what it varies.
 fn context() -> TurnContext {
@@ -16,6 +22,7 @@ fn context() -> TurnContext {
         id: TurnId::new("t1"),
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
+            attachments: None,
             text: "Quelle heure est-il ?".to_owned(),
         },
         lang: Lang::Fr,
@@ -342,7 +349,8 @@ fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
             output: output.to_owned(),
             ..context().turn
         },
-    );
+    )
+    .unwrap();
     messages
 }
 
@@ -367,6 +375,7 @@ fn a_past_turn_without_an_answer_is_only_its_request() {
     assert_eq!(
         past(
             UserInput::Text {
+                attachments: None,
                 text: "Bonjour".to_owned()
             },
             ""
@@ -395,6 +404,7 @@ fn input_text_reads_every_kind_of_request() {
     for (input, text) in [
         (
             UserInput::Text {
+                attachments: None,
                 text: "a".to_owned(),
             },
             "a",

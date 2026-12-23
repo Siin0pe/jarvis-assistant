@@ -191,6 +191,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             0,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Résume rapport.pdf".into(),
                 },
             },
@@ -215,6 +216,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             1,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Non, juste la conclusion".into(),
                 },
             },
@@ -248,6 +250,7 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
             0,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Résume ce PDF".into(),
                 },
             },

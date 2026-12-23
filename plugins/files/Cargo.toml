@@ -13,7 +13,10 @@ name = "jarvis-files"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
 dirs.workspace = true
+# Tells an image by its first bytes (ADR-0126).
+infer = "0.22.0"
 renamore = "0.3"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).

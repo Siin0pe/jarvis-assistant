@@ -81,9 +81,7 @@ fn commands_from_the_hud_parse() {
     let submit = json!({ "type": "turn.submit", "text": "ouvre Word" });
     assert_eq!(
         serde_json::from_value::<Command>(submit).unwrap(),
-        Command::TurnSubmit {
-            text: "ouvre Word".into()
-        }
+        Command::typed("ouvre Word".into())
     );
     // `rejected` may be left out.
     let decide = json!({ "type": "permission.decide", "planId": "p1", "decision": "deny" });
@@ -181,7 +179,7 @@ fn unknown_pipe_frame_fields_are_refused() {
         serde_json::from_value::<PipeFrame>(ok).unwrap(),
         PipeFrame::Request {
             id: 1,
-            command: Command::TurnSubmit { text: "hi".into() },
+            command: Command::typed("hi".into()),
         }
     );
 }
@@ -292,4 +290,16 @@ fn a_page_is_for_the_settings_only() {
     );
     assert_eq!(HudScreen::Orb.view(None), Some(HudView::Orb));
     assert_eq!(HudScreen::History.view(Some("model".into())), None);
+}
+
+#[test]
+fn submit_accepts_paths_separately_and_refuses_reader_instructions() {
+    let wire = json!({"type":"turn.submit", "text":"Read", "attachments":["/tmp/file.pdf"]});
+    let command = serde_json::from_value::<Command>(wire.clone()).unwrap();
+    assert_eq!(serde_json::to_value(command).unwrap(), wire);
+    assert!(
+        serde_json::from_value::<Command>(json!({"type":"turn.submit","text":"Read",
+        "attachments":[{"path":"/tmp/file.pdf","reader":"other"}]}))
+        .is_err()
+    );
 }

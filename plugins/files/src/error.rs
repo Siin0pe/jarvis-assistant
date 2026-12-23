@@ -24,10 +24,11 @@ pub enum FilesError {
     /// A folder, a device or a pipe where a file is needed.
     #[error("{0:?} is not a regular file")]
     NotAFile(PathBuf),
-    /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES).
+    /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES), or over
+    /// [`IMAGE_MAX_BYTES`](crate::IMAGE_MAX_BYTES) for an image.
     #[error("{0:?} is too large")]
     TooLarge(PathBuf),
-    /// Bytes that are not UTF-8 text.
+    /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
     /// The file is marked read-only.

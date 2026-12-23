@@ -6,12 +6,17 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::path::{LIST_MAX, absolute, found, text};
+use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, as_text, found};
 
 /// Search results at most, proposed (ADR-0063).
 pub const SEARCH_MAX_RESULTS: usize = 100;
 /// Entries one search visits at most, proposed (ADR-0063).
 pub const SEARCH_MAX_VISITED: usize = 100_000;
+/// The largest image read: 8 MiB, proposed (ADR-0126).
+pub const IMAGE_MAX_BYTES: u64 = 8 * 1024 * 1024;
+/// Bytes read to tell an image: a PNG's signature is 8 bytes long, a JPEG's
+/// is 3.
+const SIGNATURE_BYTES: u64 = 8;
 
 /// The entries of one folder, never deeper: a folder ends with `/`.
 ///
@@ -90,13 +95,43 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     Ok(hits.join("\n"))
 }
 
-/// The text of a file.
+/// A file's content, as [`read`] gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Content {
+    /// A UTF-8 text file, whole.
+    Text(String),
+    /// An image the model can look at.
+    Image {
+        /// Its kind, `image/png` or `image/jpeg`.
+        mime_type: &'static str,
+        /// The file, whole.
+        bytes: Vec<u8>,
+    },
+}
+
+/// The content of a UTF-8 text file of at most
+/// [`READ_MAX_BYTES`](crate::READ_MAX_BYTES), or of a PNG or JPEG image of at
+/// most [`IMAGE_MAX_BYTES`]. The bytes say which it is, never the name.
 ///
 /// # Errors
 ///
-/// The path is refused, or it is not a small UTF-8 file.
-pub fn read(path: &str) -> Result<String, FilesError> {
-    text(absolute(path)?)
+/// The path is refused, or the file is neither, or too large.
+pub fn read(path: &str) -> Result<Content, FilesError> {
+    let path = absolute(path)?;
+    let mut file = Opened::at(path)?;
+    if let Some(mime_type) = image_type(file.first(SIGNATURE_BYTES)?) {
+        let bytes = file.whole(IMAGE_MAX_BYTES)?;
+        return Ok(Content::Image { mime_type, bytes });
+    }
+    as_text(path, file.whole(READ_MAX_BYTES)?).map(Content::Text)
+}
+
+/// The type of the image that starts with `head`, when it is one of the two
+/// kinds given to the model: a capture's and a photo's.
+fn image_type(head: &[u8]) -> Option<&'static str> {
+    infer::get(head)
+        .map(|kind| kind.mime_type())
+        .filter(|mime| matches!(*mime, "image/png" | "image/jpeg"))
 }
 
 #[cfg(test)]
@@ -202,5 +237,50 @@ mod tests {
         let root = dir.path().to_string_lossy();
         let found = search(&root, "secret", &CancellationToken::new()).expect("searched");
         assert_eq!(found, "Nothing found.");
+    }
+
+    /// A PNG's signature, then `len` bytes more.
+    fn png(len: usize) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.resize(bytes.len() + len, 0);
+        bytes
+    }
+
+    #[test]
+    fn an_image_is_told_by_its_bytes_whatever_its_name() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let jpeg = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
+        for (name, bytes, mime_type) in [
+            ("capture.txt", png(20), "image/png"),
+            ("photo", jpeg, "image/jpeg"),
+        ] {
+            let file = dir.path().join(name);
+            fs::write(&file, &bytes).expect("written");
+            assert_eq!(
+                read(&file.to_string_lossy()).expect("read"),
+                Content::Image { mime_type, bytes }
+            );
+        }
+        let text = dir.path().join("notes.png");
+        fs::write(&text, "bonjour").expect("written");
+        assert_eq!(
+            read(&text.to_string_lossy()).expect("read"),
+            Content::Text("bonjour".to_owned())
+        );
+    }
+
+    #[test]
+    fn an_image_has_a_limit_of_its_own_and_another_binary_is_refused() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("photo.png");
+        let path = file.to_string_lossy();
+        let largest = usize::try_from(IMAGE_MAX_BYTES).expect("small") - png(0).len();
+        fs::write(&file, png(largest)).expect("written");
+        assert!(matches!(read(&path), Ok(Content::Image { .. })));
+        fs::write(&file, png(largest + 1)).expect("written");
+        assert!(matches!(read(&path), Err(FilesError::TooLarge(_))));
+        // A GIF, which `infer` knows and Jarvis does not show.
+        fs::write(&file, b"GIF89a\xff\xff").expect("written");
+        assert!(matches!(read(&path), Err(FilesError::NotText(_))));
     }
 }

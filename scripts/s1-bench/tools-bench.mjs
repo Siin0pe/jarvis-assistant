@@ -65,6 +65,9 @@ function step(name, args, result) {
     { role: "tool", tool_call_id: id, content: result },
   ];
 }
+// A request sent with files, as the app gives it (`ATTACHED` of the core's
+// prompt.rs, kept in step).
+const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
 const said = (request, answer) => [{ role: "user", content: request }, { role: "assistant", content: answer }];
@@ -191,6 +194,11 @@ const SCENARIOS = [
   S("files.list", ["files.list", "files.search"], "Montre-moi le dossier Jarvis à cystan sur mon bureau."),
   S("files.list", "files.list", "Liste le dossier Jarvis assistant sur mon bureau.", desktop()),
   S("files.read", "files.read", "Lis-moi le fichier liste courses sur mon bureau.", desktop()),
+  // Files attached to the request (JAR-465): the tool made for their type.
+  S("files.read (attached)", "files.read", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\notes.txt")),
+  S("files.read (attached)", "files.read", attached("Qu'est-ce qu'on voit sur cette photo ?", "C:\\Users\\me\\Pictures\\plage.jpg")),
+  S("docx.read_file (attached)", "docx.read_file", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\contrat.docx")),
+  S("xlsx.read_file (attached)", "xlsx.read_file", attached("Que contient ce fichier ?", "C:\\Users\\me\\Documents\\depenses.xlsx")),
   // office
   S("office.list_open", "office.list_open", "Quels documents Office sont ouverts ?"),
   S("office.list_open", "office.list_open", "J'ai quoi d'ouvert dans Word et Excel ?"),

@@ -8,7 +8,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   to the model's vision projector, through Windows Graphics Capture. Windows
   only.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
-  deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
+  deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)), and
+  shows the model a PNG or JPEG image
+  ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
   page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted

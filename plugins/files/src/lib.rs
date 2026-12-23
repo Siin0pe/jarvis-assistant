@@ -20,6 +20,8 @@ mod server;
 pub use change::{Rename, delete, move_to, rename, write};
 pub use error::FilesError;
 pub use journal::{Action, Change, JOURNAL_MAX};
-pub use look::{SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
+pub use look::{
+    Content, IMAGE_MAX_BYTES, SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search,
+};
 pub use path::{LIST_MAX, READ_MAX_BYTES};
 pub use server::FilesServer;

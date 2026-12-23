@@ -179,26 +179,66 @@ fn verify_same_regular_file(handle: &same_file::Handle, path: &Path) -> Result<(
     Ok(())
 }
 
+/// A regular file opened to be read, still the one its path named.
+pub(crate) struct Opened<'a> {
+    handle: same_file::Handle,
+    path: &'a Path,
+    bytes: Vec<u8>,
+}
+
+impl<'a> Opened<'a> {
+    /// Opens the regular file at `path`, which is no link.
+    pub(crate) fn at(path: &'a Path) -> Result<Self, FilesError> {
+        // Checked before opening: opening a pipe would wait for its writer.
+        let before = found(path)?;
+        if !before.is_file() {
+            return Err(FilesError::NotAFile(path.to_owned()));
+        }
+        let file = fs::File::open(path).map_err(FilesError::io(path))?;
+        let handle = same_file::Handle::from_file(file).map_err(FilesError::io(path))?;
+        verify_same_regular_file(&handle, path)?;
+        Ok(Self {
+            handle,
+            path,
+            bytes: Vec::new(),
+        })
+    }
+
+    /// Its first `len` bytes, or fewer when it is shorter.
+    pub(crate) fn first(&mut self, len: u64) -> Result<&[u8], FilesError> {
+        self.read_to(len)?;
+        Ok(&self.bytes)
+    }
+
+    /// All of its bytes, at most `max`.
+    pub(crate) fn whole(mut self, max: u64) -> Result<Vec<u8>, FilesError> {
+        // The bound is on what is read, not on a length that may change.
+        self.read_to(max + 1)?;
+        if self.bytes.len() as u64 > max {
+            return Err(FilesError::TooLarge(self.path.to_owned()));
+        }
+        Ok(self.bytes)
+    }
+
+    /// Goes on until `len` bytes are held or the file ends.
+    fn read_to(&mut self, len: u64) -> Result<(), FilesError> {
+        let left = len.saturating_sub(self.bytes.len() as u64);
+        self.handle
+            .as_file()
+            .take(left)
+            .read_to_end(&mut self.bytes)
+            .map_err(FilesError::io(self.path))?;
+        Ok(())
+    }
+}
+
 /// The text of the regular file at `path`, of at most [`READ_MAX_BYTES`].
 pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
-    // Checked before opening: opening a pipe would wait for its writer.
-    let before = found(path)?;
-    if !before.is_file() {
-        return Err(FilesError::NotAFile(path.to_owned()));
-    }
-    let file = fs::File::open(path).map_err(FilesError::io(path))?;
-    let handle = same_file::Handle::from_file(file).map_err(FilesError::io(path))?;
-    verify_same_regular_file(&handle, path)?;
-    let mut bytes = Vec::new();
-    // The bound is on what is read, not on a length that may change.
-    handle
-        .as_file()
-        .take(READ_MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(FilesError::io(path))?;
-    if bytes.len() as u64 > READ_MAX_BYTES {
-        return Err(FilesError::TooLarge(path.to_owned()));
-    }
+    as_text(path, Opened::at(path)?.whole(READ_MAX_BYTES)?)
+}
+
+/// `bytes`, read at `path`, as UTF-8 text.
+pub(crate) fn as_text(path: &Path, bytes: Vec<u8>) -> Result<String, FilesError> {
     String::from_utf8(bytes).map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
 }
 

@@ -128,9 +128,7 @@ async fn a_typed_answer_restarts_it_until_the_notice_is_dismissed() {
 
     let outcome = s
         .orchestrator
-        .try_handle(Command::TurnSubmit {
-            text: "Oui, relance-le".to_owned(),
-        })
+        .try_handle(Command::typed("Oui, relance-le".to_owned()))
         .await;
 
     assert_eq!(outcome, Ok(CommandOutcome::Accepted));
@@ -153,9 +151,7 @@ async fn a_dismissed_notice_asks_nothing_any_more() {
 
     let outcome = s
         .orchestrator
-        .try_handle(Command::TurnSubmit {
-            text: "Relance-le".to_owned(),
-        })
+        .try_handle(Command::typed("Relance-le".to_owned()))
         .await;
 
     assert!(

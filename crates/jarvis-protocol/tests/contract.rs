@@ -64,7 +64,10 @@ fn events_use_spec_names() {
     let cases = [
         (
             Event::TurnStarted {
-                input: UserInput::Text { text: "hi".into() },
+                input: UserInput::Text {
+                    attachments: None,
+                    text: "hi".into(),
+                },
             },
             "turn.started",
         ),

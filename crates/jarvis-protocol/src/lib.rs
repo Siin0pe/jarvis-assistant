@@ -29,6 +29,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+pub mod attachment;
 pub mod autostart;
 pub mod chat;
 pub mod command;
@@ -68,6 +69,7 @@ pub mod voice_models;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use attachment::{AttachedFiles, AttachedFilesError};
 pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
@@ -164,4 +166,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 52;
+pub const PROTOCOL_VERSION: u32 = 55;

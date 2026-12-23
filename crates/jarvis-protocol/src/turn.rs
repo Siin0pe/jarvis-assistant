@@ -4,6 +4,7 @@ use crate::units::{Millis, Timestamp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::attachment::AttachedFiles;
 use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
 use crate::tool::{ToolCall, ToolResult};
 use crate::voice::Lang;
@@ -21,7 +22,7 @@ pub const TURN_SPAN: &str = "turn";
 
 /// What the user asked, and how (EF-02).
 ///
-/// Built by the core: `turn.submit` carries only text
+/// Built by the core: `turn.submit` carries only text and attached files
 /// ([`Command::TurnSubmit`](crate::Command::TurnSubmit)).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 // Unknown fields are refused (ADR-0007 §6); every variant has fields, so
@@ -38,6 +39,11 @@ pub enum UserInput {
     Text {
         /// The request.
         text: String,
+        /// The files attached to it, kept apart from the text the user
+        /// wrote; left out when there is none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        attachments: Option<AttachedFiles>,
     },
     /// Final transcript of an utterance (`voice.final`).
     Voice {
@@ -66,11 +72,20 @@ pub enum UserInput {
 }
 
 impl UserInput {
+    /// The files attached to the request; none but for a typed one.
+    #[must_use]
+    pub fn attachments(&self) -> Option<&AttachedFiles> {
+        match self {
+            Self::Text { attachments, .. } => attachments.as_ref(),
+            Self::Voice { .. } | Self::Action { .. } | Self::Notice { .. } => None,
+        }
+    }
+
     /// The text of the request, whatever its source.
     #[must_use]
     pub fn text(&self) -> &str {
         match self {
-            Self::Text { text }
+            Self::Text { text, .. }
             | Self::Voice { text, .. }
             | Self::Action { text, .. }
             | Self::Notice { text, .. } => text,
@@ -221,7 +236,10 @@ mod tests {
         Turn {
             id: TurnId::new("t1"),
             session_id: SessionId::new("s1"),
-            input: UserInput::Text { text: "a".into() },
+            input: UserInput::Text {
+                attachments: None,
+                text: "a".into(),
+            },
             lang: Lang::Fr,
             output: String::new(),
             status: TurnStatus::Running,
@@ -289,6 +307,7 @@ mod tests {
         let cases = [
             (
                 UserInput::Text {
+                    attachments: None,
                     text: "typed".into(),
                 },
                 "typed",
@@ -318,6 +337,15 @@ mod tests {
         for (input, text) in cases {
             assert_eq!(input.text(), text);
         }
+    }
+
+    /// The history holds requests written before files could be attached.
+    #[test]
+    fn a_stored_request_without_files_still_opens_and_is_written_the_same() {
+        let stored = r#"{"source":"text","text":"typed"}"#;
+        let input: UserInput = serde_json::from_str(stored).unwrap();
+        assert_eq!(input.attachments(), None);
+        assert_eq!(serde_json::to_string(&input).unwrap(), stored);
     }
 
     #[test]

@@ -6,6 +6,7 @@ import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import type { OnboardingState } from "../protocol/OnboardingState";
+import { fileName } from "../file-name";
 import { texts } from "../texts";
 import {
   addRefusal,
@@ -14,7 +15,6 @@ import {
   catalogueRow,
   customProfiles,
   customRow,
-  fileName,
   initialModelChoice,
   modelRows,
   otherRows,

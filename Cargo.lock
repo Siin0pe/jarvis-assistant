@@ -3061,8 +3061,10 @@ dependencies = [
 name = "jarvis-files"
 version = "0.1.0-beta.10"
 dependencies = [
+ "base64 0.22.1",
  "bytesize",
  "dirs 7.0.0",
+ "infer",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
@@ -3316,6 +3318,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tauri-plugin-fs",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",

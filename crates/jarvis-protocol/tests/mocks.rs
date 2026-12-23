@@ -50,6 +50,7 @@ fn turn() -> Turn {
         id: TurnId::new("t1"),
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
+            attachments: None,
             text: "bonjour".into(),
         },
         output: String::new(),

@@ -170,6 +170,11 @@ pub(crate) fn system_prompt(
     Ok(prompt)
 }
 
+/// Before the paths of the files attached to a request. It names no tool: the
+/// core knows no plugin, and each tool's description says what it reads.
+const ATTACHED: &str = "\n\n[Jarvis: the user attached these files. Only their paths are here: \
+read each one with the tool made for its type before answering about it. ";
+
 /// The conversation: system prompt (with the plugins `off` and the recalled
 /// `memories`), the
 /// session's previous turns (request and answer, including the part kept
@@ -180,7 +185,8 @@ pub(crate) fn system_prompt(
 ///
 /// # Errors
 ///
-/// The reason the system prompt cannot be written (see [`system_prompt`]).
+/// The reason the system prompt cannot be written (see [`system_prompt`]), or
+/// a request's files (see [`request_parts`]).
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
@@ -192,19 +198,22 @@ pub(crate) fn conversation(
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
+    let attachments = context.turn.input.attachments();
     let mut out_of_date = false;
     for (index, past) in context.history.iter().enumerate() {
         let last = index + 1 == context.history.len();
         match AskedAgain::of(request, input_text(&past.input), past, last) {
             AskedAgain::No => {}
             AskedAgain::TakenUp => out_of_date = true,
+            // The same words about other files ask something else.
+            AskedAgain::SameWords if past.input.attachments() != attachments => {}
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        push_past_turn(&mut messages, past);
+        push_past_turn(&mut messages, past)?;
         history_turns.push(messages.len() - before);
     }
-    let mut parts = vec![text_part(request)];
+    let mut parts = request_parts(&context.turn.input)?;
     if out_of_date {
         parts.push(text_part(EARLIER_ANSWERS));
     }
@@ -217,21 +226,42 @@ pub(crate) fn conversation(
 
 /// A past turn as the model reads it, pushed into the conversation: the
 /// request, then the answer kept so far. A notice was said by Jarvis itself:
-/// it is an answer alone.
-fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) {
+/// it is an answer alone. The files attached to it stay with it: the next
+/// request may go on about them.
+///
+/// # Errors
+///
+/// See [`request_parts`].
+fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), String> {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(user(input_text(input)));
+            messages.push(ChatMessage::User(request_parts(input)?));
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));
             }
         }
     }
+    Ok(())
 }
 
-fn user(text: &str) -> ChatMessage {
-    ChatMessage::User(vec![text_part(text)])
+/// A request as the model reads it: what the user wrote, then the paths of
+/// the files attached to it, in a part of their own.
+///
+/// # Errors
+///
+/// The reason the paths cannot be written as JSON.
+fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
+    let mut parts = vec![text_part(input_text(input))];
+    if let Some(files) = input.attachments() {
+        // As JSON: a file's name is text from outside, and a quote or a new
+        // line in it stays inside its string.
+        let paths = serde_json::to_string(files).map_err(|err| err.to_string())?;
+        parts.push(ToolContent::Text {
+            text: format!("{ATTACHED}{paths}]"),
+        });
+    }
+    Ok(parts)
 }
 
 fn text_part(text: &str) -> ToolContent {
@@ -250,7 +280,7 @@ fn assistant(text: &str) -> ChatMessage {
 /// What the user asked, as text.
 pub(crate) fn input_text(input: &UserInput) -> &str {
     match input {
-        UserInput::Text { text }
+        UserInput::Text { text, .. }
         | UserInput::Voice { text, .. }
         | UserInput::Action { text, .. }
         | UserInput::Notice { text, .. } => text,

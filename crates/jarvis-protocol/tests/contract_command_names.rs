@@ -46,7 +46,7 @@ fn commands_use_spec_names() {
             "voice.set_mode",
         ),
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
-        (Command::TurnSubmit { text: "hi".into() }, "turn.submit"),
+        (Command::typed("hi".into()), "turn.submit"),
         (
             Command::TurnInterrupt {
                 turn_id: TurnId::new("t1"),
