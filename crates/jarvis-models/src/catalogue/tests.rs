@@ -5,11 +5,30 @@ use jarvis_protocol::ModelPart;
 
 use super::*;
 
+/// The retired profiles of the catalogue: a user who recorded one keeps it.
+const RETIRED: [&str; 2] = ["12gb", "16gb-qwen4"];
+
+fn chosen(name: &str) -> ModelProfileId {
+    ModelProfileId::new(name)
+}
+
+/// The profile of every tier, the retired ones included.
+fn every_profile(manifest: &Manifest) -> Vec<ModelProfile> {
+    TIERS
+        .iter()
+        .filter_map(|tier| {
+            size_profiles(manifest, Some(&chosen(tier.name)))
+                .into_iter()
+                .find(|profile| profile.name.as_str() == tier.name)
+        })
+        .collect()
+}
+
 #[test]
 fn every_size_links_to_a_language_entry_and_a_vision_entry_of_the_real_lock() {
     let manifest = Manifest::bundled().unwrap();
 
-    let profiles = size_profiles(&manifest);
+    let profiles = every_profile(&manifest);
 
     assert_eq!(profiles.len(), TIERS.len(), "a tier has no entry");
     for profile in &profiles {
@@ -39,14 +58,14 @@ fn a_first_start_with_no_profile_gets_the_catalogue_and_the_default_active() {
 
     let seeded = or_catalogue(saved, &manifest, None);
 
-    assert_eq!(seeded.profiles.len(), TIERS.len());
+    assert_eq!(seeded.profiles.len(), 5);
     assert_eq!(seeded.active, Some(ModelProfileId::new(DEFAULT_PROFILE)));
 }
 
 #[test]
 fn a_profile_of_the_user_keeps_the_catalogue_out() {
     let manifest = Manifest::bundled().unwrap();
-    let mine = size_profiles(&manifest).remove(0);
+    let mine = size_profiles(&manifest, None).remove(0);
     let saved = SavedProfiles {
         profiles: vec![mine],
         active: None,
@@ -85,7 +104,7 @@ fn an_active_size_of_the_catalogue_is_kept_and_an_unknown_one_is_not_invented() 
 }
 
 #[test]
-fn the_catalogue_has_one_profile_per_size_and_unique_names() {
+fn the_catalogue_names_each_tier_once() {
     let names: Vec<_> = TIERS.iter().map(|tier| tier.name).collect();
     assert_eq!(
         names,
@@ -99,20 +118,133 @@ fn the_catalogue_has_one_profile_per_size_and_unique_names() {
             "32gb-glimmer",
         ]
     );
+    let retired: Vec<_> = TIERS
+        .iter()
+        .filter(|tier| tier.retired)
+        .map(|tier| tier.name)
+        .collect();
+    assert_eq!(retired, RETIRED);
+}
+
+#[test]
+fn five_models_are_offered_each_name_once() {
+    let manifest = Manifest::bundled().unwrap();
+
+    let names: Vec<_> = models(&manifest, None)
+        .into_iter()
+        .map(|model| model.name)
+        .collect();
+
+    assert_eq!(
+        names,
+        [
+            "Qwen3.5-4B",
+            "Qwen3.5-9B",
+            "Qwen3.8-27B",
+            "Qwen4-35B-A3B",
+            "Muse-Glimmer-1.5-30B",
+        ]
+    );
+}
+
+#[test]
+fn a_retired_profile_is_offered_to_the_user_who_recorded_it_and_to_no_one_else() {
+    let manifest = Manifest::bundled().unwrap();
+    let profile_names = |chosen: Option<&ModelProfileId>| -> Vec<String> {
+        size_profiles(&manifest, chosen)
+            .into_iter()
+            .map(|profile| profile.name.as_str().to_owned())
+            .collect()
+    };
+    let model_names = |chosen: Option<&ModelProfileId>| -> Vec<String> {
+        models(&manifest, chosen)
+            .into_iter()
+            .map(|model| model.profile.as_str().to_owned())
+            .collect()
+    };
+
+    for retired in RETIRED {
+        let id = chosen(retired);
+        let other = chosen("8gb");
+        for names in [profile_names(None), profile_names(Some(&other))] {
+            assert!(!names.iter().any(|name| name == retired), "{retired}");
+        }
+        for names in [model_names(None), model_names(Some(&other))] {
+            assert!(!names.iter().any(|name| name == retired), "{retired}");
+        }
+        for names in [profile_names(Some(&id)), model_names(Some(&id))] {
+            assert_eq!(names.len(), 6, "{retired}");
+            assert!(names.iter().any(|name| name == retired), "{retired}");
+        }
+    }
+    // What proposes a model never reads the choice.
+    let proposed: Vec<_> = tiers(&manifest)
+        .into_iter()
+        .map(|tier| tier.profile.as_str().to_owned())
+        .collect();
+    assert!(
+        RETIRED
+            .iter()
+            .all(|retired| !proposed.iter().any(|name| name == retired))
+    );
+}
+
+#[test]
+fn a_recorded_retired_choice_keeps_its_model_and_stays_active() {
+    let manifest = Manifest::bundled().unwrap();
+    for (retired, model_id) in [
+        ("12gb", "qwen3.5-9b-q8-0"),
+        ("16gb-qwen4", "qwen4-35b-a3b-gsq-iq3-xxs"),
+    ] {
+        let saved = SavedProfiles {
+            profiles: Vec::new(),
+            active: Some(chosen(retired)),
+        };
+
+        let seeded = or_catalogue(saved, &manifest, None);
+
+        assert_eq!(seeded.active, Some(chosen(retired)), "{retired}");
+        let kept = seeded
+            .profiles
+            .iter()
+            .find(|profile| profile.name.as_str() == retired)
+            .unwrap();
+        assert_eq!(kept.origin.catalogue_ids().unwrap().0, model_id);
+    }
+}
+
+#[test]
+fn without_that_choice_a_first_start_lists_no_retired_profile() {
+    let manifest = Manifest::bundled().unwrap();
+    let saved = SavedProfiles {
+        profiles: Vec::new(),
+        active: Some(chosen("16gb")),
+    };
+
+    let seeded = or_catalogue(saved, &manifest, None);
+
+    assert!(
+        seeded
+            .profiles
+            .iter()
+            .all(|profile| !RETIRED.contains(&profile.name.as_str()))
+    );
+    assert_eq!(seeded.active, Some(chosen("16gb")));
 }
 
 #[test]
 fn a_tier_missing_from_the_manifest_is_left_out() {
     let manifest = Manifest::from_toml("version = 1").unwrap();
-    assert_eq!(size_profiles(&manifest), Vec::new());
+    assert_eq!(size_profiles(&manifest, None), Vec::new());
     assert_eq!(tiers(&manifest), Vec::new());
 }
 
 #[test]
 fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
-    // One rung per card size of the research (ADR-0071), its profile's
-    // name saying the size. The onboarding's rule reads these, never a
-    // list of its own.
+    // One rung per model (ADR-0071), the profile of the two 24 GB ones
+    // still named `32gb` so a recorded choice keeps its model (ADR-0123).
+    // The onboarding's rule reads these, never a list of its own; the
+    // core's `tiers()` test repeats them.
     let sizes: Vec<_> = tiers(&Manifest::bundled().unwrap())
         .into_iter()
         .map(|tier| (tier.profile.as_str().to_owned(), tier.size_gib.get()))
@@ -122,24 +254,17 @@ fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
         [
             ("4gb".to_owned(), 4),
             ("8gb".to_owned(), 8),
-            ("12gb".to_owned(), 12),
-            ("16gb-qwen4".to_owned(), 16),
             ("16gb".to_owned(), 16),
-            ("32gb".to_owned(), 32),
-            ("32gb-glimmer".to_owned(), 32),
+            ("32gb".to_owned(), 24),
+            ("32gb-glimmer".to_owned(), 24),
         ]
     );
-    // The name starts with the card size; a second model for one size
-    // says which after it (ADR-0087).
-    for (name, size) in &sizes {
-        assert!(name.starts_with(&format!("{size}gb")), "{name}");
-    }
 }
 
 #[test]
 fn a_split_model_is_loaded_from_its_first_part() {
     let manifest = Manifest::bundled().unwrap();
-    let profiles = size_profiles(&manifest);
+    let profiles = size_profiles(&manifest, None);
     let big = profiles.iter().find(|p| p.name.as_str() == "32gb").unwrap();
     assert!(big.model.ends_with("-00001-of-00003.gguf"), "{}", big.model);
     assert_eq!(
@@ -154,7 +279,7 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
     // video memory at 32k with vision and what it does best come from
     // the catalogue's research note (ADR-0071); the sizes from `models.lock`.
     let manifest = Manifest::bundled().unwrap();
-    let models = models(&manifest);
+    let models = models(&manifest, None);
 
     let rows: Vec<_> = models
         .iter()
@@ -189,22 +314,6 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
                 ModelStrength::Balanced
             ),
             (
-                "12gb".to_owned(),
-                "Qwen3.5-9B".to_owned(),
-                9_527_502_048 + 918_166_080,
-                10_035,
-                12,
-                ModelStrength::Precision
-            ),
-            (
-                "16gb-qwen4".to_owned(),
-                "Qwen4-35B-A3B".to_owned(),
-                15_537_914_144 + 21_760_487_616 + 614_194_208,
-                15_360,
-                16,
-                ModelStrength::FastLarge
-            ),
-            (
                 "16gb".to_owned(),
                 "Qwen3.8-27B".to_owned(),
                 13_146_393_504 + 927_607_488,
@@ -217,7 +326,7 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
                 "Qwen4-35B-A3B".to_owned(),
                 10_948_032 + 27_989_660_224 + 4_897_230_240 + 614_194_208,
                 21_709,
-                32,
+                24,
                 ModelStrength::MostCapable
             ),
             (
@@ -225,13 +334,13 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
                 "Muse-Glimmer-1.5-30B".to_owned(),
                 19_246_235_712 + 2_055_298_080,
                 22_016,
-                32,
+                24,
                 ModelStrength::DenseCapable
             ),
         ]
     );
     // The GiB the research note gives, in tenths, is what the MiB holds.
-    for (model, tenths) in models.iter().zip([42, 67, 98, 150, 145, 212, 215]) {
+    for (model, tenths) in models.iter().zip([42, 67, 145, 212, 215]) {
         assert_eq!(
             (u64::from(model.vram_mib.get()) * 10 + 512) / 1024,
             tenths,
@@ -244,9 +353,49 @@ fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
 }
 
 #[test]
+fn a_retired_choice_keeps_the_row_it_had() {
+    let manifest = Manifest::bundled().unwrap();
+    let row = |retired: &str| {
+        let id = chosen(retired);
+        let model = models(&manifest, Some(&id))
+            .into_iter()
+            .find(|model| model.profile == id)
+            .unwrap();
+        (
+            model.name,
+            model.download_bytes.get(),
+            model.vram_mib.get(),
+            model.card_gib.get(),
+            model.strength,
+        )
+    };
+
+    assert_eq!(
+        row("12gb"),
+        (
+            "Qwen3.5-9B".to_owned(),
+            9_527_502_048 + 918_166_080,
+            10_035,
+            12,
+            ModelStrength::Precision
+        )
+    );
+    assert_eq!(
+        row("16gb-qwen4"),
+        (
+            "Qwen4-35B-A3B".to_owned(),
+            15_537_914_144 + 21_760_487_616 + 614_194_208,
+            15_360,
+            16,
+            ModelStrength::FastLarge
+        )
+    );
+}
+
+#[test]
 fn a_tier_missing_from_the_manifest_is_left_out_of_the_model_step() {
     let manifest = Manifest::from_toml("version = 1").unwrap();
-    assert_eq!(models(&manifest), Vec::new());
+    assert_eq!(models(&manifest, None), Vec::new());
 }
 
 #[test]
@@ -274,7 +423,7 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
 
     let seeded = or_catalogue(saved, &manifest, Some("/models/mine.gguf"));
 
-    assert_eq!(seeded.profiles.len(), TIERS.len() + 1);
+    assert_eq!(seeded.profiles.len(), 5 + 1);
     assert_eq!(seeded.active, Some(ModelProfileId::new(CUSTOM_PROFILE)));
     assert_eq!(
         seeded.profiles.last().unwrap().origin.brought_path(),
@@ -283,7 +432,7 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
     // A file of the user's own profiles keeps the catalogue out; the
     // brought file still sits beside it.
     let mine = SavedProfiles {
-        profiles: vec![size_profiles(&manifest).remove(0)],
+        profiles: vec![size_profiles(&manifest, None).remove(0)],
         active: None,
     };
     let with_custom = or_catalogue(mine.clone(), &manifest, Some("/models/mine.gguf"));

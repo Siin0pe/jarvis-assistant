@@ -66,7 +66,7 @@ describe("profileCard", () => {
       value: "16gb-qwen4",
       title: "Qwen4-35B-A3B · 16 Go",
       description:
-        "MoE rapide (3 B actifs), compressé pour 16 Go ; téléchargement plus lourd. Dès 16 Go VRAM · Téléchargement 37,9 Go",
+        "MoE rapide (3 B actifs), compressé pour 16 Go ; téléchargement plus lourd. 16 Go VRAM (ou dès 8 Go + RAM) · Téléchargement 37,9 Go",
     });
     expect(`${card.title} ${card.description}`).not.toContain("16gb");
 
