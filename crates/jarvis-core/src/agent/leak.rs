@@ -16,10 +16,6 @@ use super::prompt::FIXED_INSTRUCTIONS;
 /// (`docs/rules/numbers.md`): the targeted bench of JAR-475 counts 8 words.
 pub(crate) const COPY_WORDS: usize = 8;
 
-/// Words kept back while an answer streams, so a copied run cut this way
-/// never reached the screen, the voice or the history.
-const KEPT_WORDS: usize = COPY_WORDS - 1;
-
 /// The brief refusal, in the turn's language, when the user asks for the
 /// system prompt or an answer would copy it.
 pub(crate) const fn refusal(lang: Lang) -> &'static str {
@@ -234,19 +230,26 @@ fn has_phrase(tokens: &[String], phrase: &str) -> bool {
             .any(|window| window == phrase.as_slice())
 }
 
-/// The token stream of all the fixed instructions, once.
-fn fixed_tokens() -> &'static Vec<String> {
-    static FIXED: OnceLock<Vec<String>> = OnceLock::new();
-    FIXED.get_or_init(|| {
+/// The 8-word runs of each fixed instruction, once: a copied run of words
+/// is one of them.
+fn patterns() -> &'static [Vec<String>] {
+    static PATTERNS: OnceLock<Vec<Vec<String>>> = OnceLock::new();
+    PATTERNS.get_or_init(|| {
         FIXED_INSTRUCTIONS
             .iter()
-            .flat_map(|instruction| tokenize(instruction))
+            .flat_map(|instruction| {
+                let words = tokenize(instruction);
+                words
+                    .windows(COPY_WORDS)
+                    .map(|window| window.to_vec())
+                    .collect::<Vec<_>>()
+            })
             .collect()
     })
 }
 
 /// Cuts a step's text that copies a run of words from the fixed
-/// instructions, holding the last 7 words back so no copied run goes out.
+/// instructions, holding back only the words that may begin a copied run.
 pub(crate) struct LeakGuard {
     lang: Lang,
     pending: String,
@@ -266,20 +269,28 @@ impl LeakGuard {
     }
 
     /// Takes the next piece of the answer and returns the safe text to send
-    /// now, empty while all of it waits or once a copy was cut.
+    /// now, empty while a possible copy waits or once a copy was cut.
     pub(crate) fn feed(&mut self, delta: &str) -> String {
         if self.cut || delta.is_empty() {
             return String::new();
         }
         self.pending.push_str(delta);
-        let words = word_spans(&self.pending, false);
-        if let Some(at) = copy_at(&self.pending, &words) {
-            return self.cut_off(at, &words);
+        let spans = word_spans(&self.pending, false);
+        let words = normalized_words(&self.pending, &spans);
+        if let Some(at) = copy_at(&words) {
+            return self.cut_off(at, &spans);
         }
-        if words.len() <= KEPT_WORDS {
+        let held = held_suffix(&words);
+        let keep_from = if held > 0 {
+            spans[words.len() - held].0
+        } else if let Some(start) = trailing_word_start(&self.pending) {
+            start
+        } else {
+            self.pending.len()
+        };
+        if keep_from == 0 {
             return String::new();
         }
-        let keep_from = words[words.len() - KEPT_WORDS].0;
         let released = self.pending.drain(..keep_from).collect();
         self.emitted = true;
         released
@@ -291,9 +302,10 @@ impl LeakGuard {
         if self.cut {
             return String::new();
         }
-        let words = word_spans(&self.pending, true);
-        if let Some(at) = copy_at(&self.pending, &words) {
-            return self.cut_off(at, &words);
+        let spans = word_spans(&self.pending, true);
+        let words = normalized_words(&self.pending, &spans);
+        if let Some(at) = copy_at(&words) {
+            return self.cut_off(at, &spans);
         }
         let released = std::mem::take(&mut self.pending);
         if !released.is_empty() {
@@ -349,13 +361,9 @@ fn word_spans(text: &str, include_trailing: bool) -> Vec<(usize, usize)> {
     spans
 }
 
-/// The first run of [`COPY_WORDS`] words in `text` that appears in the fixed
-/// instructions, as an index into `spans`.
-fn copy_at(text: &str, spans: &[(usize, usize)]) -> Option<usize> {
-    if spans.len() < COPY_WORDS {
-        return None;
-    }
-    let words: Vec<String> = spans
+/// The words of `text` at `spans`, lowercase without accents.
+fn normalized_words(text: &str, spans: &[(usize, usize)]) -> Vec<String> {
+    spans
         .iter()
         .map(|&(start, end)| {
             text[start..end]
@@ -364,13 +372,46 @@ fn copy_at(text: &str, spans: &[(usize, usize)]) -> Option<usize> {
                 .map(fold)
                 .collect()
         })
-        .collect();
-    let fixed = fixed_tokens();
-    (0..=words.len() - COPY_WORDS).find(|&at| {
-        fixed
-            .windows(COPY_WORDS)
-            .any(|seq| seq == &words[at..at + COPY_WORDS])
+        .collect()
+}
+
+/// The first run of [`COPY_WORDS`] words in `words` that is a run of a
+/// fixed instruction.
+fn copy_at(words: &[String]) -> Option<usize> {
+    let last = words.len().checked_sub(COPY_WORDS)?;
+    let patterns = patterns();
+    (0..=last).find(|&at| {
+        let window = &words[at..at + COPY_WORDS];
+        patterns
+            .iter()
+            .any(|pattern| pattern.iter().eq(window.iter()))
     })
+}
+
+/// How many trailing words of `words` may begin a run of a fixed
+/// instruction: only these wait for the next delta, never the rest.
+fn held_suffix(words: &[String]) -> usize {
+    let max = words.len().min(COPY_WORDS - 1);
+    let patterns = patterns();
+    for len in (1..=max).rev() {
+        let suffix = &words[words.len() - len..];
+        if patterns
+            .iter()
+            .any(|pattern| pattern.iter().take(len).eq(suffix.iter()))
+        {
+            return len;
+        }
+    }
+    0
+}
+
+/// Byte start of a trailing word that may still grow with the next delta.
+fn trailing_word_start(text: &str) -> Option<usize> {
+    text.char_indices()
+        .rev()
+        .take_while(|&(_, c)| c.is_alphanumeric())
+        .last()
+        .map(|(at, _)| at)
 }
 
 #[cfg(test)]
