@@ -104,7 +104,9 @@
     }
     try {
       const outcome = await send(choice.command);
-      if (outcome.status === "rejected") menuError = texts.orb.menu.refused;
+      if (outcome.status === "rejected") {
+        menuError = outcome.error.code === "microphone_closed" ? texts.orb.menu.closed : texts.orb.menu.refused;
+      }
     } catch (e: unknown) {
       console.error(`${choice.command.type} did not reach the core`, e);
       menuError = texts.orb.menu.unsent;

@@ -439,6 +439,8 @@ impl Jarvis {
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
+        // Before the voice opens the microphone: push to talk is recorded.
+        self.orchestrator.follow_microphone().await;
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.

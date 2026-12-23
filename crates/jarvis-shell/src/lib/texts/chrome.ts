@@ -5,6 +5,7 @@
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
+import type { VoiceMode } from "../protocol/VoiceMode";
 import { UNREACHABLE } from "./shared";
 import type { BadgeState } from "./vocabulary";
 
@@ -114,6 +115,11 @@ export const chrome = {
       waiting: "Attend ta réponse",
       waking: "S'éveille",
     } satisfies Record<OrbState, string>,
+    /** At rest, while the microphone does not listen by itself. */
+    closed: {
+      muted: "Au repos, micro coupé",
+      ptt: "Au repos, appuyer pour parler",
+    } satisfies Record<Exclude<VoiceMode, "listen">, string>,
     /** What each state looks like, under the six orbs of the mockup's frame. */
     captions: {
       rest: "Au repos, attend « Jarvis »",
@@ -142,6 +148,8 @@ export const chrome = {
       quit: "Quitter Jarvis",
       /** The core refused an item. */
       refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+      /** « Écouter » while the microphone is cut, or in push to talk. */
+      closed: "Mon micro n'écoute pas : change-le en plein écran.",
       /** The item never reached the core. */
       unsent: "Jarvis ne répond pas : rien n'a changé.",
     },

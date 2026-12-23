@@ -34,6 +34,7 @@ import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
 import type { VoiceHealth } from "../protocol/VoiceHealth";
+import type { VoiceMode } from "../protocol/VoiceMode";
 import type { WakeSource } from "../protocol/WakeSource";
 
 /** The fields of one event type, without its tag. */
@@ -232,6 +233,8 @@ export interface HudState {
   update: UpdateState | null;
   /** `false` when answers are text only. */
   voiceOutput: boolean | null;
+  /** The microphone's mode, whether or not push to talk is held. */
+  voiceMode: VoiceMode | null;
   /** View the core asked to open last. */
   view: Since<HudView> | null;
   /** Global shortcuts. */
@@ -277,6 +280,7 @@ export function initialState(): HudState {
     version: null,
     update: null,
     voiceOutput: null,
+    voiceMode: null,
     view: null,
     shortcuts: null,
     models: null,

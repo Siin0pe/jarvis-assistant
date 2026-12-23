@@ -31,6 +31,7 @@ import type { UpdateState } from "./UpdateState";
 import type { UserDecision } from "./UserDecision";
 import type { UserInput } from "./UserInput";
 import type { VoiceHealth } from "./VoiceHealth";
+import type { VoiceMode } from "./VoiceMode";
 import type { WakeSource } from "./WakeSource";
 
 /**
@@ -242,7 +243,11 @@ view: HudView, } | { "type": "voice.output",
 /**
  * `false`: answers are text only.
  */
-enabled: boolean, } | { "type": "shortcuts.state", 
+enabled: boolean, } | { "type": "voice.mode", 
+/**
+ * The mode in use.
+ */
+mode: VoiceMode, } | { "type": "shortcuts.state", 
 /**
  * Each global shortcut, in
  * [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.

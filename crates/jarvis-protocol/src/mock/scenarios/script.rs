@@ -98,6 +98,7 @@ fn outside_turn(event: &Event) -> bool {
             | Event::ListenWoke { .. }
             | Event::ProfileChanged { .. }
             | Event::VoiceOutput { .. }
+            | Event::VoiceMode { .. }
             | Event::ShortcutsState { .. }
             | Event::VoiceLevel { .. }
             | Event::TelemetryTick { .. }

@@ -1,7 +1,7 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
 //! profiles, listening, the history and the settings (spec §6.7):
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
-//! `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
+//! `voice.set_mode`, `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
 //! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
 //! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
 //! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
@@ -9,7 +9,7 @@
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
-    UserInput, WakeSource,
+    UserInput,
 };
 
 use super::Orchestrator;
@@ -48,6 +48,7 @@ impl Orchestrator {
                 self.set_voice_output(enabled).await;
                 CommandOutcome::Accepted
             }
+            Command::VoiceSetMode { mode } => self.set_microphone(mode).await,
             // The push-to-talk key: held, it opens the
             // conversation without the wake word; released, the voice ends
             // the utterance where the audio stops.
@@ -82,10 +83,7 @@ impl Orchestrator {
             // The shortcuts' and the HUD's: a pause keeps the
             // session, which the next wake resumes (EF-26); a stop closes it
             // (EF-27).
-            Command::ListenWake => {
-                self.listen.wake(WakeSource::Shortcut).await;
-                CommandOutcome::Accepted
-            }
+            Command::ListenWake => self.wake_by_shortcut().await,
             Command::ListenPause => {
                 self.listen.pause().await;
                 CommandOutcome::Accepted

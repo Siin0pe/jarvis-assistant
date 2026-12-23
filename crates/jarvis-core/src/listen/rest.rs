@@ -4,6 +4,8 @@
 //! speech: without one of them nothing would end the listening but the
 //! automatic pause, a minute later, while the HUD shows that he listens.
 
+use std::sync::atomic::Ordering;
+
 use jarvis_protocol::ListenState;
 
 use super::ListenController;
@@ -25,6 +27,20 @@ impl ListenController {
         };
         if rest {
             self.apply_in_order(Request::Rest(Rest::WindowClosed)).await;
+        }
+    }
+
+    /// Whether the microphone listens by itself (`voice.set_mode`): cut, or
+    /// in push to talk, it hears nothing in a window. The open one closes
+    /// at once, the conversation kept and the turn that runs going on, and
+    /// an answer opens none, so the HUD never shows Jarvis listening while
+    /// the microphone is closed.
+    pub(crate) async fn set_hands_free(&self, hands_free: bool) {
+        let _order = self.order.lock().await;
+        self.hands_free.store(hands_free, Ordering::Release);
+        if !hands_free {
+            self.apply_in_order(Request::Rest(Rest::MicrophoneClosed))
+                .await;
         }
     }
 

@@ -203,6 +203,30 @@ describe("push to talk with Space", () => {
     ]);
   });
 
+  it("leaves a microphone the user cut alone", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, voiceMode: "muted" } });
+    const sent: Command[] = [];
+    const root = render(Fullscreen, {
+      nav: navigator(),
+      store,
+      send: async (command) => {
+        sent.push(command);
+        return noPlugins();
+      },
+    });
+    press("keydown");
+    press("keyup");
+    expect(sent.filter((c) => c.type === "voice.ptt")).toEqual([]);
+    expect(root.textContent).not.toContain("Parler, touche maintenue");
+
+    // Typing still works: a letter opens the field.
+    press("keydown", { key: "b" });
+    flushSync();
+    expect(find<HTMLInputElement>(root, "footer input").value).toBe("b");
+  });
+
   it("names the key in the help", () => {
     expect(fullscreen().root.textContent).toContain("Parler, touche maintenue");
   });

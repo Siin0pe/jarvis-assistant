@@ -88,7 +88,12 @@ impl Orchestrator {
                 );
             }
         };
-        tokio::join!(configure, self.record_settings());
+        let microphone = async {
+            if applied.push_to_talk != current.push_to_talk {
+                self.follow_microphone().await;
+            }
+        };
+        tokio::join!(configure, microphone, self.record_settings());
         CommandOutcome::Accepted
     }
 
@@ -98,7 +103,7 @@ impl Orchestrator {
     /// `settings.changed` goes out under the same lock, so clients get the
     /// changes in revision order. Returns the new settings, `None` when
     /// nothing changed.
-    fn change_settings<E>(
+    pub(super) fn change_settings<E>(
         &self,
         change: impl FnOnce(&mut CoreSettings) -> Result<bool, E>,
     ) -> Result<Option<CoreSettings>, E> {
@@ -257,7 +262,7 @@ impl Orchestrator {
     /// Records the settings in use: the store writes the keys that differ
     /// from what the file holds, so a failed record is written by the next
     /// change. One record at a time, as the voice output's.
-    async fn record_settings(&self) {
+    pub(super) async fn record_settings(&self) {
         let _one_at_a_time = self.settings_write.lock().await;
         let settings = self.settings();
         let language = settings.language;

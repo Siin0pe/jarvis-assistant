@@ -243,6 +243,7 @@
     autoPauseMs: 60_000,
     followUpMs: 20_000,
     wakeWord: true,
+    pushToTalk: false,
     inputDevice: null,
     voices: {},
     voiceOutput: true,

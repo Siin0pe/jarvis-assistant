@@ -40,6 +40,15 @@ export const conversation = {
     /** A turn that failed without saying why. */
     failed: "La réponse a échoué.",
   },
+  /** The microphone's buttons, by the keyboard entry. */
+  microphone: {
+    cut: "Couper le micro",
+    open: "Rétablir le micro",
+    /** Held to speak, in push to talk. */
+    hold: "Maintenir pour parler",
+    refused: "Le micro n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
+  },
   entry: {
     /** The button that opens the field. */
     open: "Écrire",

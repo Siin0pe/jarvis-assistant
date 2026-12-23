@@ -15,7 +15,7 @@ use jarvis_protocol::{
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
     OnboardingStep, ShortcutAction, ShortcutState, ShortcutStatus, Theme, Undo, UpdateState,
-    VoiceHealth, WakeSource,
+    VoiceHealth, VoiceMode, WakeSource,
 };
 use serde_json::json;
 
@@ -179,6 +179,12 @@ fn events_use_spec_names() {
             "model.health",
         ),
         (Event::VoiceOutput { enabled: false }, "voice.output"),
+        (
+            Event::VoiceMode {
+                mode: VoiceMode::Muted,
+            },
+            "voice.mode",
+        ),
         (
             Event::ShortcutsState {
                 shortcuts: vec![ShortcutStatus {

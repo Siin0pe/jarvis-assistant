@@ -96,7 +96,8 @@ impl Current {
             | Event::SettingsChanged { .. }
             | Event::VoiceLevel { .. }
             | Event::UiShow { .. }
-            | Event::VoiceOutput { .. } => {}
+            | Event::VoiceOutput { .. }
+            | Event::VoiceMode { .. } => {}
         }
     }
 

@@ -600,6 +600,27 @@ export default [
     tickets: ["JAR-150"],
   },
   {
+    // The microphone's button by « Écrire »: cut from 1 s to 2.5 s, then in
+    // push to talk from 4 s with the button to hold.
+    name: "microphone",
+    title: "Micro coupé, rétabli, puis appuyer pour parler (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 1500,
+    mockup: FULL_SCREEN,
+    animation: { fromMs: 0, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-510"],
+  },
+  {
+    name: "microphone-push-to-talk",
+    title: "Appuyer pour parler : le bouton à maintenir (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 4500,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-510"],
+  },
+  {
     // The voice column: waking on the name goes off and on, then
     // the voice is cut and given back, each from the core's events.
     name: "settings-voice",

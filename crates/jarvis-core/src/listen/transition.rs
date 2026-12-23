@@ -35,6 +35,8 @@ pub(super) enum Rest {
     /// The requests without « Jarvis » reached their bound: the answer
     /// opens no window.
     NoFollowUp,
+    /// The microphone no longer listens by itself: cut, or in push to talk.
+    MicrophoneClosed,
     /// A request was handled with no window, no turn and no speech left to
     /// hold the listening.
     NothingHolds,

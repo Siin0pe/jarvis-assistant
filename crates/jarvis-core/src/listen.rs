@@ -108,6 +108,8 @@ pub struct ListenController {
     /// published and changes no state. Set by [`sleep`](Self::sleep),
     /// cleared by [`awaken`](Self::awaken).
     asleep: AtomicBool,
+    /// See [`set_hands_free`](Self::set_hands_free); `true` at start.
+    hands_free: AtomicBool,
     /// The controller itself, for the timers' tasks.
     me: Weak<Self>,
 }
@@ -136,6 +138,7 @@ impl ListenController {
             session_ended: tokio::sync::Notify::new(),
             session_due: AtomicBool::new(false),
             asleep: AtomicBool::new(false),
+            hands_free: AtomicBool::new(true),
             me: me.clone(),
         })
     }
@@ -181,6 +184,10 @@ impl ListenController {
     /// with no window and no conversation.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         let _order = self.order.lock().await;
+        // The name heard just before the microphone was cut.
+        if source == WakeSource::WakeWord && !self.hands_free.load(Ordering::Acquire) {
+            return self.state();
+        }
         let state = if self.asleep.load(Ordering::Acquire) {
             self.state()
         } else {
@@ -417,7 +424,7 @@ impl ListenController {
             if self.state() != ListenState::Active {
                 return;
             }
-            if timers.follows_up() {
+            if timers.follows_up() && self.hands_free.load(Ordering::Acquire) {
                 let follow_up = self.timeouts.lock().follow_up;
                 self.arm(&mut timers, Deadline::Window, follow_up);
                 timers.opened_by = Opener::Answer;
