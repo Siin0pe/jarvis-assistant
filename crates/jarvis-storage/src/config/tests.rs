@@ -266,6 +266,24 @@ fn unknown_settings_key_is_refused() {
 }
 
 #[test]
+fn a_models_folder_is_absolute_ends_in_jarvis_models_and_has_no_parent_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path();
+    let valid = base.join("chosen").join("Jarvis").join("models");
+    let folded = base.join("chosen").join("jarvis").join("MODELS");
+    assert!(ModelsFolder::parse(valid.to_str().unwrap()).is_ok());
+    assert!(ModelsFolder::parse(folded.to_str().unwrap()).is_ok());
+    for bad in [
+        std::path::PathBuf::from("Jarvis").join("models"),
+        base.join("chosen").join("..").join("Jarvis").join("models"),
+        base.join("chosen").join("Jarvis").join("other"),
+        base.join("chosen").join("Jarvis"),
+    ] {
+        assert!(ModelsFolder::parse(bad.to_str().unwrap()).is_err(), "{bad:?} was accepted");
+    }
+}
+
+#[test]
 fn unknown_key_is_refused() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");
