@@ -20,15 +20,17 @@ const BUSY_PERCENT: &str = "gpu_busy_percent";
 /// Bytes in a MiB.
 const BYTES_PER_MIB: u64 = 1024 * 1024;
 
-/// The values of the first card under `drm` that gives any, or all `None`.
+/// The values of the card under `drm` with the most memory, the first of two
+/// equal ones, or all `None`: a graphics chip in the processor counts as a
+/// card here, with the little memory the machine sets aside for it.
 pub(crate) fn sample(drm: &Path) -> GpuSample {
-    for folder in cards(drm) {
-        let sample = card(&folder);
-        if sample != GpuSample::default() {
-            return sample;
-        }
-    }
-    GpuSample::default()
+    cards(drm)
+        .iter()
+        .rev()
+        .map(|folder| card(folder))
+        .filter(|sample| *sample != GpuSample::default())
+        .max_by_key(|sample| sample.vram_total_mib.map(jarvis_protocol::Mib::get))
+        .unwrap_or_default()
 }
 
 /// The card folders under `drm`, ignoring connectors such as `card0-DP-1`.
@@ -119,6 +121,20 @@ mod tests {
                 gpu_percent: Some(37.0),
                 name: None,
             }
+        );
+    }
+
+    #[test]
+    fn a_card_is_read_rather_than_the_processors_chip_listed_first() {
+        let drm = tempdir().unwrap();
+        for (card, total) in [("card0", "536870912"), ("card1", "17163091968")] {
+            let device = drm.path().join(card).join("device");
+            fs::create_dir_all(&device).unwrap();
+            fs::write(device.join(VRAM_TOTAL), total).unwrap();
+        }
+        assert_eq!(
+            sample(drm.path()).vram_total_mib,
+            Some(jarvis_protocol::Mib::new(16_368))
         );
     }
 

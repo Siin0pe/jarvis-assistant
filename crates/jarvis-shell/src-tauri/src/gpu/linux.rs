@@ -1,5 +1,6 @@
-//! Linux's graphics card reading: NVIDIA through NVML when its
-//! driver is loaded, AMD's counters under `/sys/class/drm` otherwise.
+//! Linux's graphics card reading: NVIDIA through NVML when its driver is
+//! loaded and Vulkan does not compute, AMD's counters under `/sys/class/drm`
+//! otherwise.
 //!
 //! Another vendor's card, or a machine without one, gives `None`: the
 //! reading of a driver that exposes no such counter is not built.
@@ -51,9 +52,8 @@ impl Probe {
 impl GpuProbe for Probe {
     async fn sample(&self) -> GpuSample {
         if let Some((nvml, server)) = &self.cards
-            && let Some(sample) = nvml
-                .sample(served::nvidia_index(server.running().as_ref()))
-                .await
+            && let Some(index) = served::nvidia_index(server.running().as_ref())
+            && let Some(sample) = nvml.sample(index).await
         {
             return sample;
         }

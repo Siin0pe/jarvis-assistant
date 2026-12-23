@@ -1,10 +1,11 @@
 //! Why a llama-server that exits while it loads often cannot use the
 //! graphics card it ships for (ADR-0070).
 //!
-//! The release carries the CUDA build of llama-server and the CUDA runtime
-//! DLLs it needs, so only the NVIDIA driver is the machine's. On a computer
-//! with no NVIDIA card, or a driver older than the build needs, the process
-//! exits while it loads, or never finds a library. Its exit status and last
+//! The release carries the CUDA build of llama-server with the CUDA runtime
+//! DLLs it needs, and the Vulkan backend beside it (ADR-0125), so only the
+//! graphics driver is the machine's. When CUDA computes with a driver older
+//! than the build needs, or without a library, the process exits while it
+//! loads. Its exit status and last
 //! error line say so only to someone who knows them: this turns the known
 //! ones into a sentence for the `down` reason shown in the HUD, so a start
 //! never fails in silence.

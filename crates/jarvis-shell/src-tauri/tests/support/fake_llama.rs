@@ -18,13 +18,15 @@
 
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_model::{DeviceListing, LaunchSpec, Launcher, ProcessExit, ServerProcess};
+use parking_lot::Mutex;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::task::{JoinHandle, JoinSet};
 
 /// The answer to an ordinary request, in two stream chunks.
@@ -48,18 +50,43 @@ pub(crate) type Answer = fn(&str) -> Vec<String>;
 /// The fake launcher: the manager starts it as it would llama-server. It
 /// checks the port is free before launching (ADR-0013), so the test cannot
 /// hold it meanwhile, as llama-server cannot either.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct FakeLlama {
     /// Still loading its model: `/health` answers 503 for ever.
     pub(crate) loading: bool,
     /// A fixed answer, instead of the replies scripted by [`Reply`].
     pub(crate) answer: Option<Answer>,
+    /// A graphics card, listed when the test says so; no card without it.
+    pub(crate) card: Option<Arc<HeldCard>>,
+    /// The arguments of the last launch.
+    pub(crate) launched: Arc<Mutex<Vec<String>>>,
+}
+
+/// A list of one card, held until the test lets it go.
+#[derive(Debug, Default)]
+pub(crate) struct HeldCard {
+    /// Told when the list is asked for.
+    pub(crate) asked: Notify,
+    /// What the list waits for.
+    pub(crate) given: Notify,
 }
 
 #[async_trait]
 impl Launcher for FakeLlama {
-    /// No graphics card, on any machine that runs the tests.
+    /// No graphics card unless the test gives one, on any machine that runs
+    /// the tests.
     async fn list_devices(&self, _program: &Path) -> io::Result<DeviceListing> {
+        if let Some(card) = &self.card {
+            card.asked.notify_one();
+            card.given.notified().await;
+            return Ok(DeviceListing {
+                stdout: "Available devices:\n  \
+                         Vulkan0: AMD Radeon RX 6800 XT (16368 MiB, 15000 MiB free)\n"
+                    .to_owned(),
+                stderr: "ggml_vulkan: 0 = AMD Radeon RX 6800 XT (AMD) | uma: 0 | rebar: 1\n"
+                    .to_owned(),
+            });
+        }
         Ok(DeviceListing {
             stdout: "Available devices:\n  (none)\n".to_owned(),
             stderr: String::new(),
@@ -67,6 +94,11 @@ impl Launcher for FakeLlama {
     }
 
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
+        *self.launched.lock() = spec
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
         // A previous server on this port may still be closing its sockets:
         // the manager starts the next one right after a stop. Retry briefly.
         let mut attempt = 0_u32;

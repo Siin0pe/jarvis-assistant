@@ -5,7 +5,9 @@
 //! on macOS yet.
 //!
 //! The model server says which card that is ([`RunningServer`](jarvis_model::RunningServer)), so on a
-//! machine with several the HUD shows the one the model is on.
+//! machine with several the HUD shows the one the model is on. On Linux,
+//! Vulkan's card is not found by its number: the AMD card with the most
+//! memory is read.
 //!
 //! Each system's adapter sits in its own submodule, compiled only there:
 //! `windows`, `linux` and `macos`; the core never names a system. The shell

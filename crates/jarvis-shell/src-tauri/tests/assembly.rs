@@ -17,12 +17,13 @@ mod port;
 mod shell;
 
 use std::fs;
+use std::sync::Arc;
 use std::time::Duration;
 
-use fake_llama::{ANSWER, FakeLlama};
+use fake_llama::{ANSWER, FakeLlama, HeldCard};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelHealth, OnboardingStep, TurnStatus,
-    VoiceHealth,
+    Command, CommandError, CommandOutcome, Event, GraphicsChoice, ModelHealth, OnboardingStep,
+    TurnStatus, VoiceHealth,
 };
 use jarvis_shell_lib::Jarvis;
 use shell::{Setup, assemble_with, setup, setup_at, until, until_health};
@@ -397,4 +398,37 @@ fn an_unopenable_database_is_named() {
         error.starts_with("history database: cannot open"),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn a_card_chosen_while_the_machine_is_read_is_the_first_launchs() {
+    let setup = setup();
+    let card = Arc::new(HeldCard::default());
+    let llama = FakeLlama {
+        card: Some(Arc::clone(&card)),
+        ..FakeLlama::default()
+    };
+    let launched = Arc::clone(&llama.launched);
+    let jarvis = Arc::new(assemble_with(&setup, llama).unwrap());
+    let starting = tokio::spawn({
+        let jarvis = Arc::clone(&jarvis);
+        async move { jarvis.start().await }
+    });
+    // The HUD is up already: llama-server is still listing the cards.
+    card.asked.notified().await;
+    let mut settings = jarvis.status().settings;
+    settings.graphics = GraphicsChoice::Processor;
+    jarvis
+        .handle(Command::SettingsUpdate {
+            settings: Box::new(settings),
+        })
+        .await
+        .unwrap();
+    card.given.notify_one();
+    starting.await.unwrap().unwrap();
+
+    let args = launched.lock().clone();
+    let device = args.iter().position(|arg| arg == "--device").unwrap();
+    assert_eq!(args[device + 1], "none", "{args:?}");
+    jarvis.stop().await;
 }

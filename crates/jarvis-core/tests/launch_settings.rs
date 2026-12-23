@@ -168,8 +168,9 @@ impl ModelServer for LoadingServer {
 }
 
 /// The cards launched on when the user makes `choices` one after the other,
-/// all but the first while the first one's model loads.
-async fn launched_on(choices: &[GraphicsChoice]) -> Vec<GraphicsChoice> {
+/// all but the first while the first one's model loads: `starts` are waited
+/// for, then a moment for one too many.
+async fn launched_on(choices: &[GraphicsChoice], starts: usize) -> Vec<GraphicsChoice> {
     let server = Arc::new(LoadingServer::default());
     let store = Arc::new(MockProfileStore::new(vec![profile()], None));
     let bus = EventBus::new();
@@ -198,6 +199,10 @@ async fn launched_on(choices: &[GraphicsChoice]) -> Vec<GraphicsChoice> {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     server.loading.send_replace(false);
+    assert!(
+        started(&server.inner, starts).await,
+        "no start after the load"
+    );
     tokio::time::sleep(Duration::from_millis(200)).await;
     let launched = server.inner.launched();
     launched.iter().map(|settings| settings.graphics).collect()
@@ -207,12 +212,12 @@ async fn launched_on(choices: &[GraphicsChoice]) -> Vec<GraphicsChoice> {
 async fn a_choice_made_while_the_model_loads_starts_the_server_again_after() {
     use GraphicsChoice::{Automatic, Processor, Vulkan};
     assert_eq!(
-        launched_on(&[Processor, Vulkan]).await,
+        launched_on(&[Processor, Vulkan], 3).await,
         [Automatic, Processor, Vulkan]
     );
     // Only the last of them is launched.
     assert_eq!(
-        launched_on(&[Processor, Automatic, Vulkan]).await,
+        launched_on(&[Processor, Automatic, Vulkan], 3).await,
         [Automatic, Processor, Vulkan]
     );
 }
@@ -221,7 +226,7 @@ async fn a_choice_made_while_the_model_loads_starts_the_server_again_after() {
 async fn a_choice_taken_back_while_the_model_loads_starts_nothing_again() {
     use GraphicsChoice::{Automatic, Processor, Vulkan};
     assert_eq!(
-        launched_on(&[Processor, Vulkan, Processor]).await,
+        launched_on(&[Processor, Vulkan, Processor], 2).await,
         [Automatic, Processor]
     );
 }

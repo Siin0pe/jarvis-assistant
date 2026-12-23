@@ -427,6 +427,9 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
+        // Before the machine is read, which can take seconds.
+        self.profiles
+            .follow_launch_settings(&self.bus, LaunchSettings::from(&self.settings));
         // The card, the processor and the memory, once: the journey's
         // machine step and the tier it proposes.
         self.onboarding
@@ -453,8 +456,6 @@ impl Jarvis {
         );
         // And the recognition model chosen in the settings (ADR-0100).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
-        self.profiles
-            .follow_launch_settings(&self.bus, LaunchSettings::from(&self.settings));
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {

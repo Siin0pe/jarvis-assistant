@@ -176,8 +176,9 @@ jobs:
           '
 
       # The model server the installer ships (ADR-0070): the CUDA
-      # build of llama.cpp at a pinned tag and the NVIDIA runtime files it
-      # loads, each archive checked by SHA-256. They become a Tauri sidecar and
+      # build of llama.cpp at a pinned tag, the NVIDIA runtime files it
+      # loads and the Vulkan backend for the other cards (ADR-0125), each
+      # archive checked by SHA-256. They become a Tauri sidecar and
       # resources of the Windows installer through the same `--config` file as
       # the updater: `tauri.conf.json` names none, so the CI builds of a pull
       # request, which have no such file, still build. The Linux AppImage ships

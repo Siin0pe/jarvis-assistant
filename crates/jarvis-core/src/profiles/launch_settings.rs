@@ -75,11 +75,14 @@ impl ProfileManager {
         self.inner.relaunch_owed.store(true, Ordering::Release);
         let inner = Arc::clone(&self.inner);
         let name = active.name.clone();
-        match self.spawn_switch(async move { inner.restart(active).await }) {
-            Ok(()) => self.inner.relaunch_owed.store(false, Ordering::Release),
-            Err(_running) => {
-                tracing::debug!(profile = %name, "the launch settings wait for the running switch");
-            }
+        let started = self.spawn_switch(async move {
+            // This launch reads every setting given so far. Taken here, never
+            // after `spawn_switch`: a change refused meanwhile owes its own.
+            inner.relaunch_owed.swap(false, Ordering::AcqRel);
+            inner.restart(active).await;
+        });
+        if started.is_err() {
+            tracing::debug!(profile = %name, "the launch settings wait for the running switch");
         }
     }
 }
