@@ -107,22 +107,19 @@ impl DataDir {
         for dir in [self.root.clone(), self.plugin_data_dir()] {
             fs::create_dir_all(&dir).map_err(|source| StorageError::Io { path: dir, source })?;
         }
-        match &self.models_folder {
-            Some(folder) => {
-                if !folder.path().is_dir() {
-                    tracing::warn!(
-                        folder = %folder.path().display(),
-                        "the models folder is missing: Jarvis starts without creating it"
-                    );
-                }
+        if let Some(folder) = &self.models_folder {
+            if !folder.path().is_dir() {
+                tracing::warn!(
+                    folder = %folder.path().display(),
+                    "the models folder is missing: Jarvis starts without creating it"
+                );
             }
-            None => {
-                let models = self.default_models_dir();
-                fs::create_dir_all(&models).map_err(|source| StorageError::Io {
-                    path: models,
-                    source,
-                })?;
-            }
+        } else {
+            let models = self.default_models_dir();
+            fs::create_dir_all(&models).map_err(|source| StorageError::Io {
+                path: models,
+                source,
+            })?;
         }
         let logs = self.logs_dir();
         fs::create_dir_all(&logs).map_err(|source| StorageError::Io { path: logs, source })?;
