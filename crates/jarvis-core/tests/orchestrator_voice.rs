@@ -19,8 +19,8 @@ use std::sync::Arc;
 use fakes::{Answer, FakeTools, profile, says, text};
 use jarvis_protocol::mock::{MockModelServer, MockVoiceLink};
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, Event, Lang, ListenState, ModelHealth, ModelServer, TurnStatus,
-    UserInput, VoiceError, VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, Command, CoreSettings, Event, Lang, ListenState, ModelHealth, ModelServer,
+    TurnStatus, UserInput, VoiceError, VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
 };
 use support::{NOW_MS, ask, next, said, setup, setup_with, until, until_ended, wake};
 use tokio::sync::{mpsc, watch};
@@ -330,11 +330,13 @@ async fn voice_health_is_published() {
 }
 
 /// A voice that holds each `speak` until the test opens it, to stop a turn
-/// while it is handing its sentences over.
+/// while it is handing its sentences over, and each `set_listen_state` while
+/// the test asks, to interrupt Jarvis in the middle of a transition.
 #[derive(Default)]
 struct HeldVoice {
     inner: MockVoiceLink,
     open: watch::Sender<bool>,
+    transition_held: watch::Sender<bool>,
 }
 
 #[async_trait::async_trait]
@@ -361,6 +363,8 @@ impl VoiceLink for HeldVoice {
     }
     async fn set_listen_state(&self, state: ListenState) {
         self.inner.set_listen_state(state).await;
+        let mut held = self.transition_held.subscribe();
+        held.wait_for(|held| !*held).await.expect("voice dropped");
     }
     async fn push_to_talk(&self, pressed: bool) {
         self.inner.push_to_talk(pressed).await;
@@ -420,4 +424,35 @@ async fn no_sentence_is_spoken_after_the_interruption() {
         .map(|(_, text, _)| text)
         .collect();
     assert_eq!(spoken, ["Première phrase du résumé."]);
+}
+
+#[tokio::test]
+async fn a_barge_in_silences_the_voice_before_a_listening_transition_ends() {
+    let s = setup_with(
+        Vec::new(),
+        FakeTools::new(&[]),
+        true,
+        Arc::new(HeldVoice::default()),
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    s.voice.transition_held.send_replace(true);
+
+    let barge_in = async {
+        // The wake is applied but not over: the listening is still changing.
+        while s.voice.inner.listen_state() != ListenState::Active {
+            tokio::task::yield_now().await;
+        }
+        s.voice.inner.emit(VoiceEvent::BargeIn);
+        let silenced = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while s.voice.inner.stops() == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        s.voice.transition_held.send_replace(false);
+        silenced
+    };
+    let (woken, silenced) = tokio::join!(s.orchestrator.try_handle(Command::ListenWake), barge_in);
+    woken.unwrap();
+    silenced.expect("the voice waited for the listening transition");
 }

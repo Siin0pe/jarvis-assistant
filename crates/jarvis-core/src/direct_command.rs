@@ -8,6 +8,7 @@
 use std::sync::LazyLock;
 
 use caseless::Caseless;
+use jarvis_protocol::spoken_name::is_spoken_name;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -107,6 +108,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::Pause,
         &[
             "pause",
+            // « pause » as a recognizer may write it, said alone.
+            "pose",
             "arrête de m'écouter",
             "stop listening to me",
             "arrête de me répondre",
@@ -179,10 +182,6 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
         .collect()
 });
 
-/// The name the user may say before or after a command: « Jarvis, stop »,
-/// « merci Jarvis ».
-const NAME: &str = "jarvis";
-
 impl DirectCommand {
     /// The command `text` asks for, or `None` when it is anything else, to
     /// be sent to the model.
@@ -237,7 +236,7 @@ fn only_interrupts(said: &[String]) -> bool {
                 *command == DirectCommand::Interrupt && rest.starts_with(phrase)
             })
             .map(|(phrase, _)| phrase.len())
-            .chain(rest.first().filter(|word| *word == NAME).map(|_| 1));
+            .chain(rest.first().filter(|word| is_spoken_name(word)).map(|_| 1));
         for length in lengths {
             if let Some(end) = ends.get_mut(start + length) {
                 *end = true;
@@ -277,15 +276,15 @@ fn is_apostrophe(c: char) -> bool {
 
 /// `words` without the assistant's name at the start and at the end, said
 /// once or more: the wake word may stay in a transcript that names Jarvis
-/// again (« Jarvis… Jarvis, stop »).
+/// again (« Jarvis… Jarvis, stop »), in any of its spellings (« Jarvisse »).
 fn without_name(mut words: &[String]) -> &[String] {
     while let [first, rest @ ..] = words
-        && first == NAME
+        && is_spoken_name(first)
     {
         words = rest;
     }
     while let [rest @ .., last] = words
-        && last == NAME
+        && is_spoken_name(last)
     {
         words = rest;
     }

@@ -87,6 +87,10 @@ impl Orchestrator {
                 self.listen.settle().await;
             }
             VoiceEvent::BargeIn => {
+                // First: the lines below wait, for a listening transition
+                // under way and for a turn being replaced, and he would
+                // speak meanwhile.
+                self.voice.stop().await;
                 self.listen.on_barge_in().await;
                 self.interrupt_current().await;
             }

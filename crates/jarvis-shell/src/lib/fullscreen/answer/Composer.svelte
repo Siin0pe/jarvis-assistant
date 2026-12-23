@@ -3,7 +3,8 @@
   // stays out of the composition until wanted: a small « Écrire » button,
   // or any character typed in the window, opens it with that character.
   // Enter sends `turn.submit`; Escape closes it (and does not reduce the
-  // window). While a turn runs, « Arrêter » sends `turn.interrupt`. While
+  // window). « Arrêter » silences the answer, then pauses listening and
+  // keeps the conversation: « Jarvis » resumes it (ADR-0127). While
   // the model cannot answer, the field and its buttons are disabled: the
   // core would refuse the request.
   import { tick, untrack } from "svelte";
@@ -16,11 +17,17 @@
 
   let {
     turn,
+    speaking = false,
+    listening = false,
     send,
     ready,
     draft: initialDraft,
   }: {
     turn: TurnView | null;
+    /** Whether Jarvis's voice sounds, which can outlast the turn. */
+    speaking?: boolean;
+    /** Whether Jarvis listens (`listen.state` is `active`). */
+    listening?: boolean;
     send: Send;
     /** Whether the model can answer a request (`canAnswer`). */
     ready: boolean;
@@ -35,7 +42,8 @@
   let field: HTMLInputElement | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
 
-  const stoppable = $derived(isRunning(turn) && turn.id !== null);
+  const running = $derived(isRunning(turn) ? turn.id : null);
+  const stoppable = $derived(running !== null || speaking || listening);
   const id = $props.id();
 
   $effect(() => {
@@ -80,7 +88,15 @@
   }
 
   async function stop(): Promise<void> {
-    if (turn?.id) await run({ type: "turn.interrupt", turnId: turn.id });
+    // The voice first: listening may take a moment to change. The turn's
+    // interruption cuts the voice too.
+    if (running !== null) await run({ type: "turn.interrupt", turnId: running });
+    else if (speaking) await run({ type: "speech.stop" });
+    // Whatever the first command answered, listening pauses; its refusal
+    // stays shown.
+    const refused = error;
+    await run({ type: "listen.pause" });
+    error ??= refused;
   }
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */

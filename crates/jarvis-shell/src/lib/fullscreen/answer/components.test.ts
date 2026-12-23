@@ -346,13 +346,44 @@ describe("the keyboard entry", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("offers « Arrêter » during a turn, which interrupts that turn", async () => {
-    const { state } = await replay("typed_stop", 4_000);
-    const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
+  function stopButton(root: ParentNode): HTMLButtonElement {
     const stop = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Arrêter");
     if (stop === undefined) throw new Error("no « Arrêter »");
-    stop.click();
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }]));
+    return stop;
+  }
+
+  it("offers « Arrêter » during a turn, which interrupts that turn, then pauses listening", async () => {
+    const { state } = await replay("typed_stop", 4_000);
+    const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
+    stopButton(root).click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }, { type: "listen.pause" }]));
+  });
+
+  it("silences an answer still spoken once its turn ended, then pauses listening", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true });
+    stopButton(root).click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "speech.stop" }], [{ type: "listen.pause" }]]));
+  });
+
+  it("only pauses listening when Jarvis is silent and listens", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const root = render(Composer, { turn: null, send, ready: true, listening: true });
+    stopButton(root).click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "listen.pause" }]]));
+  });
+
+  it("pauses listening and says why when the answer could not be stopped", async () => {
+    const send = vi.fn<Send>(async (command) => {
+      if (command.type === "speech.stop") throw new Error("out of reach");
+      return { status: "accepted" };
+    });
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true });
+    stopButton(root).click();
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: "listen.pause" }));
+    await vi.waitFor(() => expect(stopButton(root).disabled).toBe(false));
+    expect(root.querySelector("[role=alert]")).not.toBeNull();
   });
 
   it("offers no « Arrêter » once the turn ended", async () => {
