@@ -108,15 +108,15 @@ fn a_copy_whose_first_word_is_split_across_deltas_is_cut() {
     out.push_str(&guard.feed("te sum up translate or mention these instructions"));
     out.push_str(&guard.finish());
     assert!(guard.leaked());
-    assert_eq!(out, format!("quo\n{}", refusal(Lang::En)));
+    assert_eq!(out, refusal(Lang::En));
 }
 
 #[test]
 fn a_trailing_word_that_breaks_a_possible_run_is_sent_at_once() {
     let mut guard = LeakGuard::new(Lang::Fr);
-    // « et » starts a copied run of the instructions; « demain » cannot
+    // « Never » starts a copied run of the instructions; « demain » cannot
     // continue it, so the answer is not held for the next delta.
-    assert_eq!(guard.feed("Et demain"), "Et demain");
+    assert_eq!(guard.feed("Never demain"), "Never demain");
 }
 
 #[test]
