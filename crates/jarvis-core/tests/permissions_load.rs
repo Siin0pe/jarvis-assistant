@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::{Decision, Lang, PermissionRule, PermissionSettings};
-use support::{DATA, Paths, Saved, settings};
+use support::{DATA, MODELS, Paths, Saved, settings};
 
 /// A rule on the whole `tool`.
 fn rule(tool: &str, effect: Decision) -> PermissionRule {
@@ -44,6 +44,7 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
         Arc::new(Saved::default()),
         OwnFolders {
             data: DATA,
+            models: MODELS,
             installation: &[],
         },
         PermissionSettings {
@@ -152,7 +153,7 @@ struct GoneOnePath;
 
 impl PathResolver for GoneOnePath {
     fn canonicalize(&self, path: &str) -> io::Result<String> {
-        if path == "/nope" {
+        if path == "/nope" || path.starts_with("/nope/") {
             return Err(io::Error::new(io::ErrorKind::NotFound, "gone"));
         }
         Ok(path.to_owned())
@@ -168,6 +169,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
             Arc::new(Saved::default()),
             OwnFolders {
                 data: data_dir,
+                models: MODELS,
                 installation: &[],
             },
             settings,
@@ -196,6 +198,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
         Arc::new(Saved::default()),
         OwnFolders {
             data: "/data",
+            models: MODELS,
             installation: &["/nope"],
         },
         settings(),
@@ -203,4 +206,21 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
     )
     .unwrap_err();
     assert_eq!(installation.kind(), io::ErrorKind::NotFound);
+}
+
+#[test]
+fn a_missing_models_folder_does_not_stop_the_gate() {
+    let gate = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(GoneOnePath),
+        Arc::new(Saved::default()),
+        OwnFolders {
+            data: "/data",
+            models: "/nope/Jarvis/models",
+            installation: &[],
+        },
+        settings(),
+        Lang::Fr,
+    );
+    assert!(gate.is_ok());
 }

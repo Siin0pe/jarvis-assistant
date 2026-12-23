@@ -1,6 +1,6 @@
 //! The models the application installs itself, behind the core's
 //! [`ModelStore`] port: those of the manifest with an `app` part, in the
-//! models folder (`<data>/models/`).
+//! models folder (`<data>/models/` or the chosen one, ADR-0128).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -86,6 +86,15 @@ fn failure(error: &ModelsError) -> ModelFailure {
     }
 }
 
+/// The store's refusal when the models folder is not there: no folder is
+/// created on a disk that may be absent (ADR-0128).
+fn missing_folder(dest: &std::path::Path) -> ModelStoreError {
+    ModelStoreError {
+        failure: ModelFailure::Folder,
+        reason: format!("the models folder {} is missing", dest.display()),
+    }
+}
+
 fn join_error(error: &tokio::task::JoinError) -> ModelStoreError {
     ModelStoreError {
         failure: ModelFailure::Folder,
@@ -98,6 +107,9 @@ impl ModelStore for ModelsFolder {
     async fn needed(&self) -> Result<Vec<NeededModel>, ModelStoreError> {
         let (manifest, dest) = (Arc::clone(&self.manifest), self.dest.clone());
         tokio::task::spawn_blocking(move || {
+            if !dest.is_dir() {
+                return Err(missing_folder(&dest));
+            }
             manifest
                 .needed()
                 .map(|(model, part)| {
@@ -138,6 +150,15 @@ impl ModelStore for ModelsFolder {
         // downloads, never while Jarvis waits, so the `jarvis-models` tool
         // can run between two installs.
         let installer = tokio::task::spawn_blocking(move || {
+            if !dest.is_dir() {
+                return Err(ModelsError::Io {
+                    path: dest,
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "the models folder is missing",
+                    ),
+                });
+            }
             let installer = Installer::open_with(dest, timeouts)?;
             Ok(match free_space {
                 Some(free_space) => installer.with_free_space(free_space),

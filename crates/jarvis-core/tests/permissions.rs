@@ -415,6 +415,7 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
         Arc::new(Saved::default()),
         OwnFolders {
             data: "/link/jarvis",
+            models: "/data/jarvis/models",
             installation: &[],
         },
         settings(),
