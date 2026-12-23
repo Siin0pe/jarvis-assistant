@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking, TokenUsage,
-    ToolCall, ToolContent, TurnContext, TurnStatus,
+    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall,
+    Thinking, TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -53,6 +53,10 @@ pub(crate) async fn run(
     let mut usage = None;
     let outcome = match &context.action {
         Some(action) => action::run(&parts, &context.turn, action, &cancel, &events).await,
+        None if leak::asks_for_prompt(prompt::input_text(&context.turn.input)) => {
+            let text = leak::refusal(context.turn.lang).to_owned();
+            emit(&events, &cancel, EngineEvent::TextDelta(text)).await
+        }
         None => turn(&parts, &context, &cancel, &events, &mut usage).await,
     };
     let done = match outcome {
@@ -120,11 +124,7 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    if leak::asks_for_prompt(prompt::input_text(&context.turn.input)) {
-        let text = leak::refusal(context.turn.lang).to_owned();
-        emit(events, cancel, EngineEvent::TextDelta(text)).await?;
-        return Ok(());
-    }
+    let lang = context.turn.lang;
     let PreparedTurn {
         owners,
         mut deferred,
@@ -134,10 +134,9 @@ async fn turn(
         mut request,
         mut retry,
     } = prepare(parts, context, cancel).await?;
-    let mut retried = false;
-    // Whether a step's tools ran, and an answer asked again.
-    let mut acted = false;
-    let mut mail = MailWork::default();
+    // Whether a step's tools ran, an answer was asked again, and what they
+    // did for a mail.
+    let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
@@ -150,15 +149,10 @@ async fn turn(
             .map_err(Stop::ContextFull)?;
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
-        let Answer::Given {
-            text,
-            finish,
-            said,
-            leaked,
-        } = answer(parts, &request, step, context.turn.lang, cancel, events).await?
+        let Answer::Given { text, finish, said } =
+            answer(parts, &request, step, lang, cancel, events).await?
         else {
-            let Some(second) =
-                finish_no_calls(retry.after_cut(), context.turn.lang, cancel, events).await?
+            let Some(second) = finish_no_calls(retry.after_cut(), lang, cancel, events).await?
             else {
                 return Ok(());
             };
@@ -170,19 +164,15 @@ async fn turn(
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
-            return ending::say_cut(context.turn.lang, cancel, events).await;
+            return ending::say_cut(lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
-            if leaked {
-                return correct_mail(parts, &text, mail, context.turn.lang, cancel, events).await;
-            }
             let next = retry.after_answer(&text, thinking, acted, said);
             if next == Next::Finish {
-                return correct_mail(parts, &text, mail, context.turn.lang, cancel, events).await;
+                return correct_mail(parts, &text, mail, lang, cancel, events).await;
             }
-            let Some(second) = finish_no_calls(next, context.turn.lang, cancel, events).await?
-            else {
+            let Some(second) = finish_no_calls(next, lang, cancel, events).await? else {
                 return Ok(());
             };
             request.thinking = second;
@@ -194,10 +184,7 @@ async fn turn(
             .map(|call| seen::checked(&*parts.gate, reader.read(call)?, &request.messages))
             .collect();
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
-        request.messages.push(ChatMessage::Assistant {
-            text,
-            tool_calls: requested,
-        });
+        request.messages.push(assistant_answer(text, requested));
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
@@ -237,21 +224,33 @@ async fn turn(
         request.messages.extend(not_run(model_ids, read));
     }
 
-    let finish = wrap_up(
-        parts,
-        request,
-        history_turns,
-        budget,
-        context.turn.lang,
-        cancel,
-        events,
-    )
-    .await?;
-    *usage = finish.usage.or(*usage);
-    if finish.reason == FinishReason::Length {
-        ending::say_cut(context.turn.lang, cancel, events).await?;
-    }
+    let usage_end =
+        finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
+    *usage = usage_end.or(*usage);
     Ok(())
+}
+
+/// The assistant's answer with the calls it asks for.
+fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMessage {
+    ChatMessage::Assistant { text, tool_calls }
+}
+
+/// The end of a turn after its steps: the wrap-up, and the notice when the
+/// answer was cut at the length limit; returns the wrap-up's token usage.
+async fn finish_turn(
+    parts: &Parts,
+    request: ChatRequest,
+    history_turns: Vec<usize>,
+    budget: prompt::PromptBudget,
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<Option<TokenUsage>, Stop> {
+    let finish = wrap_up(parts, request, history_turns, budget, lang, cancel, events).await?;
+    if finish.reason == FinishReason::Length {
+        ending::say_cut(lang, cancel, events).await?;
+    }
+    Ok(finish.usage)
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`

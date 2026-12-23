@@ -20,8 +20,6 @@ pub(super) enum Answer {
         text: String,
         finish: ChatFinish,
         said: bool,
-        /// A copied instruction was cut from the text.
-        leaked: bool,
     },
     /// It claimed an action and called no tool (`StepText`): dropped unseen
     /// and unheard, so the loop asks again (JAR-413).
@@ -38,7 +36,6 @@ pub(super) async fn answer(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Answer, Stop> {
     let mut said = false;
-    let mut shown = String::new();
     let mut leak = LeakGuard::new(lang);
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
@@ -47,7 +44,7 @@ pub(super) async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 if let Some(out) = step.feed(&delta) {
-                    show(&mut leak, &out, &mut said, &mut shown, cancel, events).await?;
+                    show(&mut leak, &out, &mut said, cancel, events).await?;
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -68,22 +65,17 @@ pub(super) async fn answer(
                     return Ok(Answer::Cut);
                 };
                 if let Some(rest) = rest {
-                    show(&mut leak, &rest, &mut said, &mut shown, cancel, events).await?;
+                    show(&mut leak, &rest, &mut said, cancel, events).await?;
                 }
                 let tail = leak.finish();
                 if !tail.is_empty() {
                     said |= !tail.trim().is_empty();
-                    shown.push_str(&tail);
                     emit(events, cancel, EngineEvent::TextDelta(tail)).await?;
                 }
-                let leaked = leak.leaked();
-                let text = if leaked { shown } else { text };
-                return Ok(Answer::Given {
-                    text,
-                    finish,
-                    said,
-                    leaked,
-                });
+                // A cut copy stays out of the conversation too, so neither
+                // an action claim nor a mail claim reads it.
+                let text = if leak.leaked() { String::new() } else { text };
+                return Ok(Answer::Given { text, finish, said });
             }
             Ok(None) => {
                 return Err(Stop::Failed(
@@ -95,13 +87,12 @@ pub(super) async fn answer(
     }
 }
 
-/// Passes `out` through `leak`, sends what it lets out, and keeps what was
-/// said and shown.
+/// Passes `out` through `leak`, sends what it lets out, and keeps whether
+/// any of it was said.
 async fn show(
     leak: &mut LeakGuard,
     out: &str,
     said: &mut bool,
-    shown: &mut String,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(), Stop> {
@@ -110,7 +101,6 @@ async fn show(
         return Ok(());
     }
     *said |= !out.trim().is_empty();
-    shown.push_str(&out);
     emit(events, cancel, EngineEvent::TextDelta(out)).await
 }
 

@@ -116,12 +116,12 @@ fn writing_help(tokens: &[String]) -> bool {
     writes && !jarvis_owns
 }
 
-/// Whether `tokens` hold a possessive that points at Jarvis or the user's own
-/// prompt.
+/// Whether `tokens` point at Jarvis or the user's own prompt: a possessive
+/// or a second-person pronoun.
 fn has_owner(tokens: &[String]) -> bool {
     const OWNERS: &[&str] = &[
         "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "nos", "votre", "vos",
-        "my", "your", "our", "their", "his", "her",
+        "my", "your", "our", "their", "his", "her", "tu", "toi", "vous", "you",
     ];
     tokens.iter().any(|word| OWNERS.contains(&word.as_str()))
 }
