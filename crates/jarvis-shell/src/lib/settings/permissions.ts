@@ -58,6 +58,11 @@ export function withoutForbidden(settings: PermissionSettings, index: number): P
   return { ...settings, forbiddenFolders: settings.forbiddenFolders.filter((_, i) => i !== index) };
 }
 
+/** `settings` with the deletion of a folder that is not empty at `on` (ADR-0130). */
+export function withFolderDeletion(settings: PermissionSettings, on: boolean): PermissionSettings {
+  return { ...settings, folderDeletion: on };
+}
+
 /**
  * The settings once the core accepted `sent`: they are the current ones,
  * one revision on (`PermissionSettings::revision`), so the page shows

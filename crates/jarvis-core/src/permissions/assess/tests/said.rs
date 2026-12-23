@@ -8,6 +8,7 @@ fn the_spoken_step_names_files_and_folders_never_their_path() {
     let said = |assessed: Assessed| match assessed {
         Assessed::Planned(_, said) => said,
         Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
+        Assessed::FolderDeletionOff(call) => panic!("off: {call:?}"),
     };
     let alone = assess_in(
         delete("/home/me/a.txt"),
@@ -59,6 +60,7 @@ fn the_spoken_step_is_in_the_turn_s_language() {
     ) {
         Assessed::Planned(_, said) => said,
         Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
+        Assessed::FolderDeletionOff(call) => panic!("off: {call:?}"),
     };
     let ssh = [PathBuf::from("/home/me/.ssh")];
     assert_eq!(

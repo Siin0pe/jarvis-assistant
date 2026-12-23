@@ -104,6 +104,7 @@ fn send_policy() -> ToolPolicy {
         )),
         paths: Vec::new(),
         always_allow_by: Some("/to".to_owned()),
+        content_by: None,
         ..delete_policy()
     }
 }
@@ -153,4 +154,40 @@ fn a_mail_sent_or_an_invitation_takes_each_of_the_three_permissions() {
         let refused = assess_in(call, &policy, &never, &[], &Paths);
         assert!(matches!(refused, Assessed::Refused { .. }), "{tool}");
     }
+}
+
+#[test]
+fn confirm_when_asks_only_when_its_argument_is_given() {
+    let invite = ToolPolicy {
+        name: "agenda.create".to_owned(),
+        confirm: Some(PermissionReason::Invite),
+        confirm_when: Some("/attendees".to_owned()),
+        access: ToolAccess::Changes,
+        summary: Some(summary("Create {/title}", "Créer {/title}")),
+        paths: Vec::new(),
+        ids: Vec::new(),
+        always_allow_by: None,
+        content_by: None,
+        untrusted_output: false,
+        live_data: false,
+        slow: None,
+        label: None,
+    };
+    let event = |attendees: Value| ToolCall {
+        tool: "agenda.create".to_owned(),
+        arguments: json!({ "title": "Point", "attendees": attendees }),
+        ..delete("/x")
+    };
+    let rules = settings(&[]);
+    let alone = planned(assess_in(event(json!([])), &invite, &rules, &[], &Paths));
+    let with_paul = planned(assess_in(
+        event(json!(["paul@x.fr"])),
+        &invite,
+        &rules,
+        &[],
+        &Paths,
+    ));
+    assert!(!alone.needs_validation);
+    assert!(with_paul.needs_validation);
+    assert_eq!(with_paul.summary, "Créer Point");
 }

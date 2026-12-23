@@ -6,8 +6,8 @@ use proptest::sample::select;
 use super::*;
 
 use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Presence, Repeat,
-    Shorter, UnmuteVoice, Yes,
+    CloseFollowUp, ConfirmDeletion, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause,
+    Presence, Repeat, Shorter, UnmuteVoice, Yes,
 };
 
 #[test]
@@ -161,7 +161,6 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Non, l'autre fichier.",
         "Yes please send it to Paul.",
         "No idea.",
-        "Oui oui.",
         "Stop, stop, et cherche-moi la météo.",
         "Stop merci.",
         "Stop, au revoir.",
@@ -215,6 +214,69 @@ fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
         "Shut up, shut up!",
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(Interrupt), "{text}");
+    }
+}
+
+#[test]
+fn a_yes_in_everyday_words_said_once_or_more_is_one_yes() {
+    for text in [
+        "Ouais.",
+        "Vas-y !",
+        "Vas y.",
+        "Vasy",
+        "Je confirme.",
+        "Oui oui.",
+        "Ouais, vas-y.",
+        "Oui, je confirme.",
+        "Oui, Jarvis, vas-y, fais-le !",
+        "Yeah, go ahead.",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), Some(Yes), "{text}");
+    }
+}
+
+#[test]
+fn a_yes_that_says_to_delete_confirms_a_deletion_only() {
+    for text in [
+        "Vas-y supprime.",
+        "Vas-y, supprime-le !",
+        "Oui, supprime.",
+        "Ouais efface.",
+        "Supprime-les.",
+        "Supprime, je confirme.",
+        "Oui, tu peux le supprimer.",
+        "Yes, delete it.",
+    ] {
+        assert_eq!(
+            DirectCommand::recognize(text),
+            Some(ConfirmDeletion),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn what_is_not_plainly_a_yes_confirms_nothing() {
+    for text in [
+        // What Jarvis's own question may leave in the microphone.
+        "Supprime.",
+        "Supprime, supprime.",
+        "D'accord.",
+        "Je vais supprimer Vacances.",
+        "Supprimer Vacances et tout ce qu'il contient, d'accord ?",
+        // A refusal, a doubt, another request.
+        "Non, supprime pas.",
+        "Ne supprime pas.",
+        "Non, ne le supprime pas.",
+        "Oui, non.",
+        "Oui mais ne supprime pas tout.",
+        "Vas-y supprime l'autre dossier.",
+        "Supprime Vacances.",
+        "Je ne confirme pas.",
+        "Attends, supprime pas.",
+        "Don't delete it.",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }
 }
 

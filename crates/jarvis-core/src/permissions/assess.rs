@@ -11,6 +11,7 @@ use jarvis_protocol::{
 };
 use serde_json::Value;
 
+use super::content;
 use super::ports::PathResolver;
 use super::rules::Rules;
 use crate::connections_tool;
@@ -44,6 +45,9 @@ pub(super) enum Assessed {
         /// Why, for the model.
         reason: String,
     },
+    /// It never runs: it deletes a folder that is not empty, and the user has
+    /// not turned that on. The settings open on the switch (ADR-0130).
+    FolderDeletionOff(ToolCall),
 }
 
 /// Why a path at `place` is refused with no question, `None` when it is not.
@@ -69,20 +73,32 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
     }
 }
 
-/// Assesses `call` under `policy`, the `rules` and the `folders`, its
-/// summary in `lang`. Blocking: it resolves paths on the file system.
-pub(super) fn assess(
-    mut call: ToolCall,
-    policy: &ToolRules,
-    lang: Lang,
-    rules: &Rules,
+/// What rule 1 finds of a call's paths.
+struct Judged<'a> {
+    /// Each path argument's pointer, and its canonical path.
+    canonical: Vec<(&'a String, String)>,
+    /// A path is in a protected folder, or takes one along.
+    in_protected: bool,
+    /// The protected folders a path takes along or could return, for the
+    /// card.
+    held: Vec<String>,
+    /// The call deletes a folder that is not empty.
+    filled: bool,
+}
+
+/// Rule 1: judges the paths of `call` under `policy`. Blocking: it resolves them on
+/// the file system.
+///
+/// # Errors
+///
+/// Why the call is refused with no question, for the model.
+fn judge_paths<'a>(
+    call: &ToolCall,
+    policy: &'a ToolRules,
     folders: &Folders<'_>,
     resolver: &dyn PathResolver,
-) -> Assessed {
-    // The label comes from the tool's declaration alone, refused calls
-    // included.
-    call.label.clone_from(&policy.label);
-    // Rule 1, on the canonical paths, which are also what the tool gets.
+) -> Result<Judged<'a>, String> {
+    // On the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
     let mut in_protected = false;
     // The protected folders a path takes along or could return, for the card.
@@ -95,21 +111,17 @@ pub(super) fn assess(
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
         let Some(value) = call.arguments.pointer(pointer) else {
-            return refused(call, format!("the path argument {pointer} is missing"));
+            return Err(format!("the path argument {pointer} is missing"));
         };
         let Some(path) = value.as_str() else {
-            return refused(call, format!("the argument {pointer} is not a path"));
+            return Err(format!("the argument {pointer} is not a path"));
         };
-        let canonical = match resolver.canonicalize(path) {
-            Ok(canonical) => canonical,
-            Err(err) => {
-                let reason = format!("cannot resolve the path {path:?}: {err}");
-                return refused(call, reason);
-            }
-        };
+        let canonical = resolver
+            .canonicalize(path)
+            .map_err(|err| format!("cannot resolve the path {path:?}: {err}"))?;
         let place = folders.place(Path::new(&canonical), changes);
         if let Some(reason) = refusal(place, &canonical) {
-            return refused(call, reason);
+            return Err(reason);
         }
         match place {
             Place::Protected => in_protected = true,
@@ -133,7 +145,38 @@ pub(super) fn assess(
         }
         canonical_paths.push((pointer, canonical));
     }
-    for (pointer, canonical) in canonical_paths {
+    let filled = takes_content(call, policy, &canonical_paths, resolver)?;
+    Ok(Judged {
+        canonical: canonical_paths,
+        in_protected,
+        held,
+        filled,
+    })
+}
+
+/// Assesses `call` under `policy`, the `rules` and the `folders`, its
+/// summary in `lang`. Blocking: it resolves paths on the file system.
+pub(super) fn assess(
+    mut call: ToolCall,
+    policy: &ToolRules,
+    lang: Lang,
+    rules: &Rules,
+    folders: &Folders<'_>,
+    resolver: &dyn PathResolver,
+) -> Assessed {
+    // The label comes from the tool's declaration alone, refused calls
+    // included.
+    call.label.clone_from(&policy.label);
+    let Judged {
+        canonical,
+        in_protected,
+        held,
+        filled,
+    } = match judge_paths(&call, policy, folders, resolver) {
+        Ok(judged) => judged,
+        Err(reason) => return refused(call, reason),
+    };
+    for (pointer, canonical) in canonical {
         if let Some(value) = call.arguments.pointer_mut(pointer) {
             *value = Value::String(canonical);
         }
@@ -155,12 +198,33 @@ pub(super) fn assess(
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    // A protected folder or a sensitive setting is asked whatever a rule
-    // allows.
+    // Not a question while the user has not turned it on: Jarvis shows them
+    // the switch instead (ADR-0130).
+    if filled && !folders.filled_deletion {
+        call.decision = Some(Decision::Deny);
+        return Assessed::FolderDeletionOff(call);
+    }
+    // What the user approves is what the tool may do: a folder filled since,
+    // by an earlier call of this step even, is not deleted as an empty one.
+    if let Some(key) = policy
+        .content_by
+        .as_deref()
+        .and_then(|p| p.strip_prefix('/'))
+        && let Some(arguments) = call.arguments.as_object_mut()
+    {
+        arguments.insert(key.to_owned(), Value::Bool(filled));
+    }
+    if filled {
+        call.label = Some(content::label());
+    }
+    // A protected folder, a sensitive setting or a folder deleted with its
+    // content is asked whatever a rule allows.
     let reason = if in_protected {
         Some(PermissionReason::ProtectedFolder)
     } else if sensitive {
         Some(PermissionReason::SensitiveSetting)
+    } else if filled {
+        Some(PermissionReason::DeleteFolder)
     } else {
         confirm_reason(&call, policy)
     };
@@ -174,7 +238,7 @@ pub(super) fn assess(
             Some(Decision::Allow) => false,
             Some(Decision::Deny) | None => reason.is_some(),
         };
-    let (summary, said) = sentences(lang, &call, policy, &held);
+    let (summary, said) = sentences(lang, &call, policy, filled, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
         Decision::Ask
@@ -202,22 +266,64 @@ pub(super) fn assess(
     )
 }
 
+/// Whether `call` deletes, by the reason of its `policy`, a folder that is
+/// not empty among its canonical `paths`. Blocking: it reads the folder.
+///
+/// # Errors
+///
+/// Why, for the model, when a folder cannot be read: what goes with it is
+/// not known.
+fn takes_content(
+    call: &ToolCall,
+    policy: &ToolRules,
+    paths: &[(&String, String)],
+    resolver: &dyn PathResolver,
+) -> Result<bool, String> {
+    if !confirm_reason(call, policy).is_some_and(PermissionReason::deletes) {
+        return Ok(false);
+    }
+    for (_, path) in paths {
+        if resolver
+            .holds_entries(path)
+            .map_err(|err| format!("cannot read what {path} holds: {err}"))?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.
-fn sentences(lang: Lang, call: &ToolCall, policy: &ToolRules, held: &[String]) -> (String, String) {
+/// `filled`: it deletes a folder with its content, which both say.
+fn sentences(
+    lang: Lang,
+    call: &ToolCall,
+    policy: &ToolRules,
+    filled: bool,
+    held: &[String],
+) -> (String, String) {
+    let content = if filled { content::suffix(lang) } else { "" };
     let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),
     );
     (
-        with_held(lang, summary, held),
-        said(lang, policy, &call.arguments, held),
+        with_held(lang, summary + content, held),
+        said(lang, policy, &call.arguments, content, held),
     )
 }
 
 /// The step as Jarvis says it in `lang`: its template filled with each
-/// path's name, else the tool's label, else words; then the protected
-/// folders it takes along, each by its name.
-fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> String {
+/// path's name, else the tool's label, else words; then `content`, what a
+/// deleted folder takes along, and the protected folders among it, each by
+/// its name.
+fn said(
+    lang: Lang,
+    policy: &ToolRules,
+    arguments: &Value,
+    content: &str,
+    held: &[String],
+) -> String {
     let said = policy.summary.as_ref().map_or_else(
         || {
             policy.label.as_ref().map_or_else(
@@ -233,6 +339,7 @@ fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> S
         },
         |template| spoken(template.get(lang), arguments, &policy.paths),
     );
+    let said = said + content;
     let names: Vec<&str> = held.iter().map(|folder| last_name(folder)).collect();
     match (names.as_slice(), lang) {
         ([], _) => said,

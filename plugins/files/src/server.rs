@@ -94,6 +94,16 @@ struct PathArgs {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DeleteArgs {
+    path: String,
+    /// Written by the gate alone (`contentBy` of the manifest), so the
+    /// schema the model reads does not name it.
+    #[serde(default)]
+    with_content: bool,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SearchArgs {
     path: String,
@@ -222,8 +232,11 @@ fn tools() -> Vec<Tool> {
                     json!({ "from": path(), "to": path() }),
                 ),
                 FilesTool::Delete => (
-                    "Delete one file or one empty folder, for good. \
-                     Example: \"supprime brouillon.txt du bureau\" → {\"path\":\"bureau/brouillon.txt\"}.",
+                    "Delete one file or one folder. A folder that holds something goes to the \
+                     recycle bin with its content: call it once, on the folder, never on each \
+                     thing it holds. A file is deleted for good. \
+                     Example: \"supprime brouillon.txt du bureau\" → {\"path\":\"bureau/brouillon.txt\"}; \
+                     \"supprime le dossier Vacances du bureau\" → {\"path\":\"bureau/Vacances\"}.",
                     json!({ "path": path() }),
                 ),
                 FilesTool::Recent => (
@@ -318,8 +331,8 @@ fn run(
             })
         }
         FilesTool::Delete => {
-            let path = parse_json_object::<PathArgs>(arguments)?.path;
-            changed(delete(&path), || {
+            let DeleteArgs { path, with_content } = parse_json_object(arguments)?;
+            changed(delete(&path, with_content), || {
                 vec![Change::now(Action::Delete, path, None)]
             })
         }

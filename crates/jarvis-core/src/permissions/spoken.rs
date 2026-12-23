@@ -6,6 +6,7 @@
 
 use jarvis_protocol::{Lang, PlannedCall};
 
+use super::content;
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
 use crate::settings_tool::{self, wording};
@@ -54,6 +55,14 @@ pub(super) fn announcement(
     if whole.chars().count() <= ANNOUNCEMENT_CHARS {
         return whole;
     }
+    // Folders that go with their content are counted: a « oui » must not
+    // take more than what was heard (ADR-0130).
+    let with_content = content::label();
+    let folders = calls
+        .iter()
+        .filter(|planned| planned.call.label.as_ref() == Some(&with_content))
+        .count();
+    let folders = content::name(lang, folders);
     let mut names: Vec<&str> = Vec::new();
     for (planned, said) in calls.iter().zip(said) {
         let name = planned
@@ -61,6 +70,7 @@ pub(super) fn announcement(
             .label
             .as_ref()
             .map_or(said.as_str(), |label| match lang {
+                _ if *label == with_content => folders.as_str(),
                 Lang::Fr => label.fr.as_str(),
                 Lang::En => label.en.as_str(),
             });
@@ -221,6 +231,32 @@ mod tests {
         assert_eq!(
             spoken(Lang::Fr, &[long.clone(), long, other]),
             "Remplacer le texte sélectionné et supprimer a.txt, d'accord ?"
+        );
+    }
+
+    #[test]
+    fn past_its_bound_the_announcement_still_says_that_folders_go_with_their_content() {
+        let filled = |name: &str| {
+            let mut call = asked(delete(&format!(
+                "Supprimer {name}{}",
+                content::suffix(Lang::Fr)
+            )));
+            call.call.label = Some(content::label());
+            call
+        };
+        let long = "a".repeat(ANNOUNCEMENT_CHARS);
+        assert_eq!(
+            spoken(Lang::Fr, &[filled(&long)]),
+            "Supprimer un dossier et tout ce qu'il contient, d'accord ?"
+        );
+        let three = [filled(&long), filled("Vacances"), filled("Photos")];
+        assert_eq!(
+            spoken(Lang::Fr, &three),
+            "Supprimer 3 dossiers et tout ce qu'ils contiennent, d'accord ?"
+        );
+        assert_eq!(
+            spoken(Lang::En, &three),
+            "Delete 3 folders and everything in them, all right?"
         );
     }
 

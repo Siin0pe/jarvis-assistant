@@ -131,6 +131,10 @@ impl Cards for NoCards {
         SpokenAnswer::NoCard
     }
 
+    fn confirm_deletion(&self, _: &TurnId, _: &[PlanId]) -> SpokenAnswer {
+        SpokenAnswer::NoCard
+    }
+
     fn pending(&self) -> Vec<PermissionRequest> {
         Vec::new()
     }

@@ -5,7 +5,8 @@
   // Every change sends the settings whole with `permission.update`, on the
   // core's revision, and the core decides: a refusal leaves the page as the
   // core has it. Opened for the folders (`folders`, a function's window
-  // asking for them), it scrolls to them once they are drawn.
+  // asking for them, or a folder's deletion the core refused), it scrolls to
+  // them once they are drawn.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -14,7 +15,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
-  import { accepted, refusalText, withForbidden, withoutForbidden } from "./permissions";
+  import { accepted, refusalText, withFolderDeletion, withForbidden, withoutForbidden } from "./permissions";
 
   let {
     send,
@@ -124,6 +125,11 @@
     return update((s) => withoutForbidden(s, index), texts.permissions.forbiddenRemoved(folder));
   }
 
+  function allowDeletion(on: boolean): void {
+    const { folderDeletionOn, folderDeletionOff } = texts.permissions;
+    void update((s) => withFolderDeletion(s, on), on ? folderDeletionOn : folderDeletionOff);
+  }
+
   void load();
 </script>
 
@@ -176,6 +182,7 @@
         {busy}
         onforbid={forbid}
         onallow={allow}
+        ondeletion={allowDeletion}
       />
     {/if}
     <div role="status">

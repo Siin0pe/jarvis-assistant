@@ -12,6 +12,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         paths: Vec::new(),
         ids: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         slow: None,

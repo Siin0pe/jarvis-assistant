@@ -70,6 +70,14 @@ ids: Array<string>,
  */
 alwaysAllowBy: string | null, 
 /**
+ * The argument, as `/withContent`, where the gate writes whether the
+ * deletion was approved for a folder with its content (ADR-0130). The
+ * gate always writes it, over what the model sent: a tool that deletes
+ * takes a folder that is not empty only when it is `true`, whatever
+ * happened to the folder since the gate looked.
+ */
+contentBy?: string, 
+/**
  * `true` when the tool's result holds text from outside, which neither
  * Jarvis nor the user wrote: a mail, a web page, a file. A step the
  * model asks for after reading it is flagged on the card (ADR-0030).

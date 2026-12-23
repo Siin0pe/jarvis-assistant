@@ -683,7 +683,7 @@ export default [
     demo: "settings_privacy",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-155", "JAR-442"],
+    tickets: ["JAR-155", "JAR-442", "JAR-522"],
   },
   {
     name: "settings-functions",

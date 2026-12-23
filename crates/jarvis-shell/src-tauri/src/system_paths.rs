@@ -44,6 +44,22 @@ impl PathResolver for SystemPaths {
                 io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8")
             })
     }
+
+    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
+        match std::fs::read_dir(canonical) {
+            // One entry that cannot be read is still an entry.
+            Ok(mut entries) => Ok(entries.next().is_some()),
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    io::ErrorKind::NotADirectory | io::ErrorKind::NotFound
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(err) => Err(err),
+        }
+    }
 }
 
 /// The protected folders of this system when `permissions.toml` does not
@@ -149,6 +165,29 @@ mod tests {
         );
     }
 
+    #[test]
+    fn only_a_folder_with_something_in_it_holds_entries() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = canonical(temp.path());
+        std::fs::create_dir(dir.join("empty")).unwrap();
+        std::fs::create_dir_all(dir.join("full").join("sub")).unwrap();
+        std::fs::write(dir.join("a.txt"), "a").unwrap();
+        for (name, holds) in [
+            ("empty", false),
+            ("full", true),
+            ("a.txt", false),
+            ("missing", false),
+        ] {
+            assert_eq!(
+                SystemPaths
+                    .holds_entries(dir.join(name).to_str().unwrap())
+                    .unwrap(),
+                holds,
+                "{name}"
+            );
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn follows_a_link() {
@@ -214,6 +253,25 @@ mod tests {
         }
     }
 
+    /// A tool that writes the file at `/path` with no card.
+    fn write_policy() -> ToolPolicy {
+        ToolPolicy {
+            name: "files.write".to_owned(),
+            confirm: None,
+            confirm_when: None,
+            access: ToolAccess::Changes,
+            summary: None,
+            paths: vec!["/path".to_owned()],
+            ids: Vec::new(),
+            always_allow_by: None,
+            content_by: None,
+            untrusted_output: false,
+            live_data: false,
+            slow: None,
+            label: None,
+        }
+    }
+
     /// The real resolver keeps the given case for a file to create
     /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still asks
     /// for it, even with a tool that runs with no card, as Windows and macOS
@@ -240,28 +298,13 @@ mod tests {
                 rules: Vec::new(),
                 protected_folders: vec![ssh.to_string_lossy().into_owned()],
                 forbidden_folders: Vec::new(),
+                folder_deletion: false,
             },
             Lang::Fr,
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");
-        gate.register(
-            &plugin,
-            vec![ToolPolicy {
-                name: "files.write".to_owned(),
-                confirm: None,
-                confirm_when: None,
-                access: ToolAccess::Changes,
-                summary: None,
-                paths: vec!["/path".to_owned()],
-                ids: Vec::new(),
-                always_allow_by: None,
-                untrusted_output: false,
-                live_data: false,
-                slow: None,
-                label: None,
-            }],
-        );
+        gate.register(&plugin, vec![write_policy()]);
         let write = |path: PathBuf| ToolCall {
             id: ToolCallId::new("call"),
             plugin_id: plugin.clone(),

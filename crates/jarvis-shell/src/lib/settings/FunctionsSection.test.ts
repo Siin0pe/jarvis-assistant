@@ -83,6 +83,7 @@ const SETTINGS: PermissionSettings = {
   ],
   protectedFolders: [],
   forbiddenFolders: [],
+  folderDeletion: false,
 };
 
 const PERMISSIONS: CommandOutcome = { status: "permission_settings", settings: SETTINGS, dataFolder: "C:\\data" };

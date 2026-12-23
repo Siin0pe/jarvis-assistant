@@ -24,6 +24,7 @@ const settings = (rules: PermissionRule[] = []): PermissionSettings => ({
   rules,
   protectedFolders: [],
   forbiddenFolders: [],
+  folderDeletion: false,
 });
 
 const whole = (tool: string, effect: PermissionRule["effect"]): PermissionRule => ({

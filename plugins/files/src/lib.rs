@@ -9,6 +9,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+mod bin;
 mod change;
 mod drives;
 mod error;

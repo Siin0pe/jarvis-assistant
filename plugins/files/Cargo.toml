@@ -14,6 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 dirs.workspace = true
+# The system's recycle bin, for a folder deleted with its content (ADR-0130).
+# From the author of `trash`, which is unmaintained since 5.4.2.
+dua-trash = "0.1"
 renamore = "0.3"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).

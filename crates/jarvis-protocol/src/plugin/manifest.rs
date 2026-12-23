@@ -205,6 +205,14 @@ pub struct ToolPolicy {
     /// pointer to a string, for example `/with` for an invitation. Without
     /// it, the first of `paths`, else `confirm_when`.
     pub always_allow_by: Option<String>,
+    /// The argument, as `/withContent`, where the gate writes whether the
+    /// deletion was approved for a folder with its content (ADR-0130). The
+    /// gate always writes it, over what the model sent: a tool that deletes
+    /// takes a folder that is not empty only when it is `true`, whatever
+    /// happened to the folder since the gate looked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub content_by: Option<String>,
     /// `true` when the tool's result holds text from outside, which neither
     /// Jarvis nor the user wrote: a mail, a web page, a file. A step the
     /// model asks for after reading it is flagged on the card (ADR-0030).

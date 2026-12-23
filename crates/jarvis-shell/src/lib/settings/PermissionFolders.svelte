@@ -1,12 +1,15 @@
 <script lang="ts">
-  // The folders of « Confidentialité » (ADR-0028): the ones the user
-  // forbids, added and taken off here; the protected ones, asked every time;
+  // The folders of « Confidentialité » (ADR-0028): whether Jarvis may delete
+  // one with what it holds (ADR-0130, where a refused deletion brings the
+  // user); the ones the user forbids, added and taken off here; the protected
+  // ones, asked every time;
   // Jarvis's data folder, always refused. The section sends the changes.
   import { tick } from "svelte";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import TextField from "../ui/TextField.svelte";
+  import SwitchRow from "./SwitchRow.svelte";
   import { focusAfterRemoval } from "./focus";
   import { folderProblem } from "./permissions";
 
@@ -19,9 +22,11 @@
     onforbid: (folder: string) => Promise<boolean>;
     /** Takes the forbidden folder at `index` off the list; `true` once accepted. */
     onallow: (index: number, folder: string) => Promise<boolean>;
+    /** The user moved the switch of a filled folder's deletion to `on`. */
+    ondeletion: (on: boolean) => void;
   }
 
-  let { settings, dataFolder, busy, onforbid, onallow }: Props = $props();
+  let { settings, dataFolder, busy, onforbid, onallow, ondeletion }: Props = $props();
 
   let typed = $state("");
   let forbiddenList: HTMLElement | undefined = $state();
@@ -44,6 +49,15 @@
 
 <section aria-labelledby="folders-title">
   <h2 id="folders-title" class="text-title">{texts.permissions.foldersTitle}</h2>
+
+  <div class="group">
+    <SwitchRow
+      title={texts.permissions.folderDeletion}
+      description={texts.permissions.folderDeletionHelp}
+      checked={settings.folderDeletion}
+      onchange={ondeletion}
+    />
+  </div>
 
   <div class="group" bind:this={forbiddenList}>
     <h3>{texts.permissions.forbiddenTitle}</h3>

@@ -406,6 +406,10 @@ mod tests {
             SpokenAnswer::NoCard
         }
 
+        fn confirm_deletion(&self, _turn_id: &TurnId, _heard: &[PlanId]) -> SpokenAnswer {
+            SpokenAnswer::NoCard
+        }
+
         fn pending(&self) -> Vec<PermissionRequest> {
             Vec::new()
         }

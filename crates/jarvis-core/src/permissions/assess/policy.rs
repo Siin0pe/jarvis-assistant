@@ -12,6 +12,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         label: Some(core_label(tool)),
@@ -41,6 +42,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
+            content_by: None,
             ..reads(name)
         },
         CoreToolName::PluginsEnable => ToolRules {
@@ -65,6 +67,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             // No template: `settings_card` words each change.
             ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
+            content_by: None,
             ..reads(name)
         },
         // `listen.pause` and `turn.stop` only take a capability away, as

@@ -59,6 +59,9 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
     for tool in &engine.tools {
         let asked = (tool.name == "files.delete").then_some(PermissionReason::DeleteFile);
         assert_eq!(tool.confirm, asked, "{}", tool.name);
+        // The gate says whether a folder's content goes too (ADR-0130).
+        let by = (tool.name == "files.delete").then_some("/withContent");
+        assert_eq!(tool.content_by.as_deref(), by, "{}", tool.name);
         assert!(tool.untrusted_output, "{}", tool.name);
     }
 }

@@ -6,7 +6,8 @@ use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Event, HudView, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules,
+    TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -18,6 +19,18 @@ use super::{
     untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
+
+/// The place of the HUD's settings where the user lets Jarvis delete a
+/// folder that is not empty: « Accès aux dossiers », in « Confidentialité »
+/// (`FOLDERS_PAGE` of `nav/screen.ts`).
+const FOLDERS_PAGE: &str = "folders";
+
+/// What the model reads when such a deletion is off. The switch is named as
+/// the HUD writes it (`folderDeletion` of its texts).
+const FOLDER_DELETION_OFF: &str = "the folder is not empty, and the user has not allowed deleting \
+     a folder with its content. Nothing was deleted. Their settings are now open on the switch \
+     that allows it, « Supprimer les dossiers remplis »: tell them in one sentence to turn it on, \
+     then to ask again. Do not delete what the folder holds one by one";
 
 #[async_trait]
 impl PlanGate for PermissionGate {
@@ -32,6 +45,7 @@ impl PlanGate for PermissionGate {
         let mut planned = Vec::with_capacity(calls.len());
         // Each planned step as Jarvis says it, in the same order.
         let mut said = Vec::with_capacity(calls.len());
+        let mut folder_deletion_off = false;
         for assessed in self.assess(calls, facts.lang).await {
             match assessed {
                 Assessed::Planned(call, spoken) => {
@@ -42,7 +56,28 @@ impl PlanGate for PermissionGate {
                     call,
                     verdict: Verdict::Refuse { reason },
                 }),
+                Assessed::FolderDeletionOff(call) => {
+                    folder_deletion_off = true;
+                    reviewed.push(Reviewed {
+                        call,
+                        verdict: Verdict::Refuse {
+                            reason: FOLDER_DELETION_OFF.to_owned(),
+                        },
+                    });
+                }
             }
+        }
+        // The user reads the switch as Jarvis tells them of it, once for the
+        // step (ADR-0130).
+        if folder_deletion_off {
+            self.inner.bus.publish(
+                Some(turn_id.clone()),
+                Event::UiShow {
+                    view: HudView::Settings {
+                        page: Some(FOLDERS_PAGE.to_owned()),
+                    },
+                },
+            );
         }
         // A step that follows text from outside asks a card (ADR-0030): the
         // model may be carrying out that text.
@@ -122,7 +157,9 @@ impl PlanGate for PermissionGate {
             Assessed::Planned(planned, _) if planned.read_only && !planned.needs_validation => {
                 Some(planned.call)
             }
-            Assessed::Planned(..) | Assessed::Refused { .. } => None,
+            Assessed::Planned(..) | Assessed::Refused { .. } | Assessed::FolderDeletionOff(_) => {
+                None
+            }
         }
     }
 
@@ -180,5 +217,29 @@ impl PlanGate for PermissionGate {
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             Ok::<_, Infallible>(())
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_switch_is_where_and_as_the_hud_has_it() {
+        let screen = include_str!("../../../jarvis-shell/src/lib/nav/screen.ts");
+        assert!(
+            screen.contains(&format!("FOLDERS_PAGE = \"{FOLDERS_PAGE}\"")),
+            "the page the HUD opens on the folders"
+        );
+        let texts = include_str!("../../../jarvis-shell/src/lib/texts/settings.ts");
+        let label = texts
+            .split_once("folderDeletion: \"")
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(label, _)| label)
+            .expect("the HUD names the switch");
+        assert!(
+            FOLDER_DELETION_OFF.contains(&format!("« {label} »")),
+            "{label}"
+        );
     }
 }

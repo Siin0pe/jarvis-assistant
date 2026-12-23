@@ -10,6 +10,7 @@ mod always;
 mod assess;
 mod card;
 mod connections_card;
+mod content;
 mod named_card;
 mod own;
 mod plugins_card;
@@ -268,6 +269,7 @@ impl PermissionGate {
                             installation: &installation,
                             forbidden: &state.folders.forbidden,
                             protected: &state.folders.protected,
+                            filled_deletion: state.settings.folder_deletion,
                         },
                         resolver.as_ref(),
                     )
@@ -394,6 +396,10 @@ impl Cards for PermissionGate {
         heard: &[PlanId],
     ) -> SpokenAnswer {
         self.inner.open.decide_spoken(turn_id, decision, heard)
+    }
+
+    fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer {
+        self.inner.open.confirm_deletion(turn_id, heard)
     }
 
     /// A HUD that reloads shows these cards again.

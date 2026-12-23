@@ -28,6 +28,9 @@ pub struct ToolRules {
     /// The argument the card shows as the value approved
     /// (`ToolPolicy::always_allow_by`).
     pub always_allow_by: Option<String>,
+    /// The argument where the gate writes whether a folder goes with its
+    /// content (`ToolPolicy::content_by`).
+    pub content_by: Option<String>,
     /// Whether the result holds text from outside
     /// (`ToolPolicy::untrusted_output`).
     pub untrusted_output: bool,
@@ -156,6 +159,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             paths,
             ids,
             always_allow_by,
+            content_by,
             untrusted_output,
             live_data,
             slow,
@@ -178,6 +182,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             paths,
             ids,
             always_allow_by,
+            content_by,
             untrusted_output,
             live_data,
         })

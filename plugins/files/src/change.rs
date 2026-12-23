@@ -4,11 +4,13 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::Write as _;
+use std::path::{Path, PathBuf};
 
 use renamore::rename_exclusive;
 use serde::Deserialize;
 use similar::TextDiff;
 
+use crate::bin;
 use crate::error::FilesError;
 use crate::path::{READ_MAX_BYTES, absolute, found, free, name, text};
 
@@ -137,20 +139,44 @@ pub fn move_to(from: &str, to: &str) -> Result<String, FilesError> {
     Ok(format!("Moved to {to}."))
 }
 
-/// Deletes one file or one empty folder, never a tree.
+/// Deletes one file or one empty folder for good. A folder that holds
+/// something goes to the recycle bin with its content, and only
+/// `with_content`: the gate says so when the user approved it (ADR-0130),
+/// and a folder filled since is left as it is. Never a tree lost for good.
 ///
 /// # Errors
 ///
-/// The path is refused, the folder is not empty, or the system fails.
-pub fn delete(path: &str) -> Result<String, FilesError> {
-    let target = absolute(path)?;
-    let removed = if found(target)?.is_dir() {
-        fs::remove_dir(target)
-    } else {
-        fs::remove_file(target)
-    };
-    removed.map_err(FilesError::io(target))?;
-    Ok(format!("Deleted {path}."))
+/// The path is refused, the folder holds something and `with_content` is
+/// `false`, the recycle bin does not take the folder, or the
+/// system fails.
+pub fn delete(path: &str, with_content: bool) -> Result<String, FilesError> {
+    Ok(match remove(absolute(path)?, with_content)? {
+        None => format!("Deleted {path}."),
+        Some(_) => format!(
+            "Moved {path} and everything in it to the recycle bin, where the user can restore it."
+        ),
+    })
+}
+
+/// [`delete`], on a checked path: where the folder is in the recycle bin,
+/// `None` when the target is gone for good.
+fn remove(target: &Path, with_content: bool) -> Result<Option<PathBuf>, FilesError> {
+    if !found(target)?.is_dir() {
+        fs::remove_file(target).map_err(FilesError::io(target))?;
+        return Ok(None);
+    }
+    let mut entries = fs::read_dir(target).map_err(FilesError::io(target))?;
+    let filled = entries.next().is_some();
+    // Windows does not move a folder someone still lists.
+    drop(entries);
+    if filled && !with_content {
+        return Err(FilesError::NotEmpty(target.to_owned()));
+    }
+    if filled {
+        return bin::recycle(target).map(Some);
+    }
+    fs::remove_dir(target).map_err(FilesError::io(target))?;
+    Ok(None)
 }
 
 #[cfg(test)]

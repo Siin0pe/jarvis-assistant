@@ -12,6 +12,8 @@ pub(crate) struct FakeCards {
     decided: Mutex<Vec<(TurnId, UserDecision)>>,
     /// The plans said aloud that the last spoken answer came with.
     pub(crate) heard: Mutex<Vec<PlanId>>,
+    /// Whether the open card asks something else than to delete.
+    pub(crate) not_a_deletion: Mutex<bool>,
     /// What `pending` gives.
     pub(crate) pending: Mutex<Vec<PermissionRequest>>,
 }
@@ -43,6 +45,13 @@ impl Cards for FakeCards {
         *open = None;
         self.decided.lock().push((turn_id.clone(), decision));
         SpokenAnswer::Decided
+    }
+
+    fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer {
+        if *self.not_a_deletion.lock() || self.open.lock().as_ref() != Some(turn_id) {
+            return SpokenAnswer::NotADeletion;
+        }
+        self.decide_open(turn_id, UserDecision::AllowOnce, heard)
     }
 
     fn pending(&self) -> Vec<PermissionRequest> {
