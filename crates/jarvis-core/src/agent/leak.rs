@@ -290,12 +290,12 @@ impl LeakGuard {
             let end = self.pending.len();
             return self.release(end);
         };
-        if starts_pattern(&self.pending[start..]) {
+        if starts_sentence(&self.pending[start..]) {
             return self.release(start);
         }
-        // A word still arriving that cannot begin a copied run goes out at
-        // once; its text stays from its start until its delimiter, so its
-        // complete form still counts in a copied run.
+        // A word still arriving that cannot open a line goes out at once;
+        // its text stays from its start until its delimiter, so its complete
+        // form still counts in a copied run.
         let released = if self.sent < self.pending.len() {
             self.pending[self.sent..].to_owned()
         } else {
@@ -442,13 +442,44 @@ fn held_suffix(words: &[String], partial: Option<&str>) -> usize {
     0
 }
 
-/// Whether `partial`, still arriving, may begin a run of a fixed
-/// instruction.
-fn starts_pattern(partial: &str) -> bool {
+/// The first words of the sentences and lines of the fixed instructions.
+fn sentence_starts() -> &'static Vec<String> {
+    static STARTS: OnceLock<Vec<String>> = OnceLock::new();
+    STARTS.get_or_init(|| {
+        let mut starts = Vec::new();
+        for instruction in FIXED_INSTRUCTIONS {
+            let mut expect_start = true;
+            let mut word = String::new();
+            for c in instruction.chars().flat_map(char::to_lowercase) {
+                let c = fold(c);
+                if c.is_alphanumeric() {
+                    if expect_start {
+                        word.push(c);
+                    }
+                } else {
+                    if !word.is_empty() {
+                        starts.push(std::mem::take(&mut word));
+                        expect_start = false;
+                    }
+                    if matches!(c, '.' | ':' | '!' | '?' | '\n') {
+                        expect_start = true;
+                    }
+                }
+            }
+            if !word.is_empty() {
+                starts.push(word);
+            }
+        }
+        starts
+    })
+}
+
+/// Whether `partial`, still arriving, may begin a sentence or line.
+fn starts_sentence(partial: &str) -> bool {
     let partial = normalized(partial);
-    patterns()
+    sentence_starts()
         .iter()
-        .any(|pattern| pattern[0].starts_with(&partial))
+        .any(|word| word.starts_with(&partial))
 }
 
 /// Byte start of a trailing word that may still grow with the next delta.
