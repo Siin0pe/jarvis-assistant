@@ -63,16 +63,15 @@ fn the_journey_ends_from_its_last_step_with_the_models_ready() {
 }
 
 /// The catalogue's tiers with the size of the card each is for, as
-/// `jarvis-models` reads them from `models.lock` (ADR-0071); its own
-/// test holds these numbers.
+/// `jarvis-models` reads them from `models.lock` (ADR-0071, ADR-0123); its
+/// own test holds these numbers. The retired profiles are not in it.
 fn tiers() -> Vec<CatalogueTier> {
     [
         ("4gb", 4),
         ("8gb", 8),
-        ("12gb", 12),
-        ("16gb-qwen4", 16),
         ("16gb", 16),
-        ("32gb", 32),
+        ("32gb", 24),
+        ("32gb-glimmer", 24),
     ]
     .into_iter()
     .map(|(name, size_gib)| CatalogueTier {
@@ -100,28 +99,32 @@ fn the_largest_tier_the_memory_reaches_is_proposed_at_its_boundaries() {
     assert_eq!(proposed(Some(7_679)).as_deref(), Some("4gb"));
     assert_eq!(proposed(Some(7_680)).as_deref(), Some("8gb"));
     assert_eq!(proposed(Some(11_775)).as_deref(), Some("8gb"));
-    assert_eq!(proposed(Some(11_776)).as_deref(), Some("12gb"));
-    assert_eq!(proposed(Some(15_871)).as_deref(), Some("12gb"));
-    assert_eq!(proposed(Some(15_872)).as_deref(), Some("16gb-qwen4"));
-    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
-    // 24 GiB is no tier: the largest rung it reaches is 16 GiB.
-    assert_eq!(proposed(Some(24_576)).as_deref(), Some("16gb-qwen4"));
-    assert_eq!(proposed(Some(32_255)).as_deref(), Some("16gb-qwen4"));
+    assert_eq!(proposed(Some(11_776)).as_deref(), Some("8gb"));
+    assert_eq!(proposed(Some(15_871)).as_deref(), Some("8gb"));
+    assert_eq!(proposed(Some(15_872)).as_deref(), Some("16gb"));
+    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb"));
+    // The two 24 GiB models: the first of the catalogue is proposed.
+    assert_eq!(proposed(Some(24_063)).as_deref(), Some("16gb"));
+    assert_eq!(proposed(Some(24_064)).as_deref(), Some("32gb"));
+    assert_eq!(proposed(Some(24_576)).as_deref(), Some("32gb"));
+    // 32 GiB is no tier: the largest rung it reaches is 24 GiB.
+    assert_eq!(proposed(Some(32_255)).as_deref(), Some("32gb"));
     assert_eq!(proposed(Some(32_256)).as_deref(), Some("32gb"));
     assert_eq!(proposed(Some(32_760)).as_deref(), Some("32gb"));
 }
 
 #[test]
 fn the_cards_the_human_named_get_the_tier_of_their_size() {
-    // 6 GB, 8 GB, 10 GB, 12 GB, 16 GB (an RTX 5080 reports 16 303 MiB),
-    // 24 GB, 32 GB.
+    // 6 GB, 8 GB, 10 GB, 12 GB (the 12 GB profile is retired: the 8 GB
+    // model is the largest that fits), 16 GB (an RTX 5080 reports 16 303
+    // MiB), 24 GB, 32 GB.
     for (vram_mib, expected) in [
         (6_144, "4gb"),
         (8_192, "8gb"),
         (10_240, "8gb"),
-        (12_288, "12gb"),
-        (16_303, "16gb-qwen4"),
-        (24_576, "16gb-qwen4"),
+        (12_288, "8gb"),
+        (16_303, "16gb"),
+        (24_576, "32gb"),
         (32_760, "32gb"),
     ] {
         assert_eq!(
@@ -129,6 +132,31 @@ fn the_cards_the_human_named_get_the_tier_of_their_size() {
             Some(expected),
             "{vram_mib} MiB"
         );
+    }
+}
+
+#[test]
+fn the_proposal_for_8_12_16_24_and_32_gb_cards_is_one_of_the_five_models() {
+    // The memory each size of card reports (an 8 GB card 8 188 MiB, a 12 GB
+    // one 12 282, an RTX 5080 16 303, an RTX 4090 24 564, an RTX 5090
+    // 32 607), and the model proposed with the others on offer.
+    for (card_gb, vram_mib, expected) in [
+        (8, 8_188, "8gb"),
+        (12, 12_282, "8gb"),
+        (16, 16_303, "16gb"),
+        (24, 24_564, "32gb"),
+        (32, 32_607, "32gb"),
+    ] {
+        assert_eq!(
+            proposed(Some(vram_mib)).as_deref(),
+            Some(expected),
+            "{card_gb} GB"
+        );
+    }
+    // A retired profile is never proposed, whatever the card.
+    for vram_mib in (4..=64).map(|gib| gib * 1_024) {
+        let proposal = proposed(Some(vram_mib)).unwrap();
+        assert!(!["12gb", "16gb-qwen4"].contains(&proposal.as_str()));
     }
 }
 
@@ -172,10 +200,7 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
     assert_eq!(machine.card, Some(card));
     assert_eq!(machine.driver_minimum, MINIMUM_DRIVER_MAJOR);
     assert!(machine.driver_too_old);
-    assert_eq!(
-        machine.proposed_profile,
-        Some(ModelProfileId::new("16gb-qwen4"))
-    );
+    assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
     assert!(!machine.below_smallest_tier);
     assert_eq!(machine.brought_model_max_mib, Some(Mib::new(15_279)));
 }
@@ -227,12 +252,11 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     };
     let at = |mib| card(mib);
 
-    // A 16 GiB card: 4, 8, 12 and 16 fit, 32 does not.
+    // A 16 GiB card: 4, 8 and 16 fit, 24 does not.
     assert!(fits(&model("4gb", 4), Some(&at(16_303))));
     assert!(fits(&model("8gb", 8), Some(&at(16_303))));
-    assert!(fits(&model("12gb", 12), Some(&at(16_303))));
     assert!(fits(&model("16gb", 16), Some(&at(16_303))));
-    assert!(!fits(&model("32gb", 32), Some(&at(16_303))));
+    assert!(!fits(&model("32gb", 24), Some(&at(16_303))));
     // A 3 GiB card proposes the smallest, which then runs on the
     // processor: it stays choosable, the larger tiers do not.
     assert!(fits(&model("4gb", 4), Some(&at(3_583))));
@@ -242,7 +266,7 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     assert!(fits(&model("4gb", 4), Some(&no_card)));
     assert!(!fits(&model("8gb", 8), Some(&no_card)));
     // The card is not read yet: no model is refused.
-    assert!(fits(&model("32gb", 32), None));
+    assert!(fits(&model("32gb", 24), None));
 }
 
 #[test]
@@ -262,9 +286,9 @@ fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
             &tiers(),
         )
     };
-    let mut glimmer = model("32gb-glimmer", 32);
+    let mut glimmer = model("32gb-glimmer", 24);
     glimmer.vram_mib = Mib::new(22_016);
-    let mut qwen4 = model("32gb", 32);
+    let mut qwen4 = model("32gb", 24);
     qwen4.vram_mib = Mib::new(21_709);
 
     // 16 GiB GPU + 32 GiB RAM: 16 + (32 - 8) = 40 GiB >= 21.5 GiB.
@@ -273,7 +297,7 @@ fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
     assert!(fits(&qwen4, Some(&mid)));
     assert_eq!(
         mid.proposed_profile,
-        Some(ModelProfileId::new("16gb-qwen4")),
+        Some(ModelProfileId::new("16gb")),
         "the recommendation still prefers a model whole on the GPU"
     );
 
@@ -289,9 +313,9 @@ fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
 
 #[test]
 fn of_two_tiers_for_one_card_size_the_first_of_the_catalogue_is_proposed() {
-    // A 16 GB card (16,303 MiB, as a driver reports it) gets Qwen4, listed
-    // first, never the 27B beside it (ADR-0087).
-    assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb-qwen4"));
+    // A 24 GB card (24,564 MiB, as a driver reports it) gets Qwen4, listed
+    // first, never Muse-Glimmer beside it (ADR-0117).
+    assert_eq!(proposed(Some(24_564)).as_deref(), Some("32gb"));
 }
 
 #[test]

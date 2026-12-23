@@ -62,7 +62,11 @@ impl Journey {
             recognition,
             voice,
         } = parts;
-        let catalogue = jarvis_models::catalogue::models(manifest);
+        // A retired profile is listed and named only when it is the choice
+        // the file records, the active catalogue profile at start (ADR-0123).
+        let active = profiles.active();
+        let chosen = active.origin.is_catalogue().then_some(&active.name);
+        let catalogue = jarvis_models::catalogue::models(manifest, chosen);
         // A notice names a profile of the catalogue by its model (ADR-0087).
         profiles.catalogue_names(&catalogue);
         let onboarding = Arc::new(Onboarding::new(
