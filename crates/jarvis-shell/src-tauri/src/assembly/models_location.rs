@@ -5,10 +5,12 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use caseless::Caseless;
 use jarvis_protocol::{ModelsFolderPlace, ModelsFolderProblem, ModelsLocation};
 use jarvis_storage::{ConfigStore, ModelsFolder};
 use parking_lot::Mutex;
 use soft_canonicalize::soft_canonicalize;
+use unicode_normalization::UnicodeNormalization;
 
 /// Where the models live over `config.toml` and the file system.
 pub(super) struct ShellModelsLocation {
@@ -152,31 +154,33 @@ impl ModelsLocation for ShellModelsLocation {
     }
 }
 
-/// `path` in the canonical caseless form used for the folder comparisons:
-/// follows links and folds case, as the permission gate compares folders.
-fn folded(path: &Path) -> String {
-    soft_canonicalize(path)
-        .unwrap_or_else(|_missing| path.to_path_buf())
-        .to_string_lossy()
-        .to_lowercase()
+/// `path` resolved where it exists, as the folder comparisons read it.
+fn canonical(path: &Path) -> PathBuf {
+    soft_canonicalize(path).unwrap_or_else(|_missing| path.to_path_buf())
+}
+
+/// The components of `path`, each in the canonical caseless form the
+/// permission gate compares folder names with: `NFD(casefold(NFD(name)))`
+/// (Unicode D145).
+fn names(path: &Path) -> Vec<String> {
+    path.components()
+        .map(|part| fold(&part.as_os_str().to_string_lossy()))
+        .collect()
+}
+
+/// `name` folded as the canonical caseless match compares it.
+fn fold(name: &str) -> String {
+    name.nfd().default_case_fold().nfd().collect()
 }
 
 /// Whether `path` and `other` name the same folder.
 fn same_path(path: &Path, other: &Path) -> bool {
-    soft_canonicalize(path).unwrap_or_else(|_missing| path.to_path_buf())
-        == soft_canonicalize(other).unwrap_or_else(|_missing| other.to_path_buf())
+    names(&canonical(path)) == names(&canonical(other))
 }
 
 /// Whether `path` is `parent` or inside it.
 fn within(path: &Path, parent: &Path) -> bool {
-    let child = folded(path);
-    let parent = folded(parent);
-    let boundary = if parent.ends_with(std::path::MAIN_SEPARATOR) {
-        parent.clone()
-    } else {
-        format!("{parent}{}", std::path::MAIN_SEPARATOR)
-    };
-    child == parent || child.starts_with(&boundary)
+    names(&canonical(path)).starts_with(&names(&canonical(parent)))
 }
 
 #[cfg(test)]
@@ -246,5 +250,23 @@ mod tests {
             location.choose(inside.to_str().unwrap(), 0),
             Err(ModelsFolderProblem::OwnFolder)
         );
+    }
+
+    #[test]
+    fn folder_comparisons_fold_case_and_accents() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        assert!(within(
+            &root.join("Data").join("JARVIS").join("models"),
+            &root.join("data").join("Jarvis")
+        ));
+        assert!(same_path(
+            &root.join("Jarvis").join("models"),
+            &root.join("JARVIS").join("MODELS")
+        ));
+        assert!(within(
+            &root.join("Caf\u{e9}").join("Jarvis").join("models"),
+            &root.join("CAFE\u{301}").join("Jarvis")
+        ));
     }
 }
