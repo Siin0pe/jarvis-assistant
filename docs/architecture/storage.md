@@ -14,7 +14,7 @@ The models alone can live in `<chosen>/Jarvis/models` when `config.toml` records
 
 | Item | Where | Format |
 |---|---|---|
-| Core settings, model profiles, active profile, `modelsFolder` | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes; `modelsFolder` is an absolute path ending in `Jarvis/models`, written alone by `ConfigStore::save_models_folder` |
+| Core settings, model profiles, active profile, `modelsFolder` | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes; `modelsFolder` is an absolute path ending in `Jarvis/models`, written alone by `ConfigStore::save_models_folder`; the first-launch folder step records it there before any download ([ADR-0129](../decisions/ADR-0129-first-launch-models-folder.md)) |
 | Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
 | Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn`, written alone as it ends (`HistoryStore`) |
 | Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |

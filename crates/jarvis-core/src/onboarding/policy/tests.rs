@@ -12,7 +12,7 @@ const NOTHING: Facts = Facts {
 #[test]
 fn a_missing_key_opens_the_journey_at_its_start_and_done_keeps_it_closed() {
     let start = |step, open| JourneyStart { step, open };
-    assert_eq!(initial(None), start(OnboardingStep::Welcome, true));
+    assert_eq!(initial(None), start(OnboardingStep::Folder, true));
     assert_eq!(
         initial(Some(OnboardingProgress::Step(OnboardingStep::Voice))),
         start(OnboardingStep::Voice, true)
@@ -25,6 +25,7 @@ fn the_language_model_is_wanted_from_the_step_after_the_model_choice() {
     let at = |step| language_model_wanted(Some(OnboardingProgress::Step(step)));
     assert!(!language_model_wanted(None));
     for step in [
+        OnboardingStep::Folder,
         OnboardingStep::Welcome,
         OnboardingStep::Machine,
         OnboardingStep::Model,
@@ -43,7 +44,53 @@ fn the_language_model_is_wanted_from_the_step_after_the_model_choice() {
 }
 
 #[test]
+fn no_download_starts_before_the_folder_step_is_left() {
+    assert!(!downloads_allowed(None));
+    assert!(!downloads_allowed(Some(OnboardingProgress::Step(
+        OnboardingStep::Folder
+    ))));
+    for step in [
+        OnboardingStep::Welcome,
+        OnboardingStep::Machine,
+        OnboardingStep::Model,
+        OnboardingStep::Voice,
+        OnboardingStep::Microphone,
+        OnboardingStep::Download,
+        OnboardingStep::Ready,
+    ] {
+        assert!(
+            downloads_allowed(Some(OnboardingProgress::Step(step))),
+            "{step}"
+        );
+    }
+    assert!(downloads_allowed(Some(OnboardingProgress::Done)));
+}
+
+#[test]
+fn the_needed_bytes_are_the_catalogue_entry_of_the_profile() {
+    let models = [CatalogueModel {
+        profile: ModelProfileId::new("8gb"),
+        name: "Qwen3.5-9B".to_owned(),
+        download_bytes: jarvis_protocol::Bytes::new(6_598_688_544),
+        vram_mib: Mib::new(6_861),
+        card_gib: jarvis_protocol::Gib::new(8),
+        strength: jarvis_protocol::ModelStrength::Balanced,
+        fits: true,
+    }];
+    assert_eq!(
+        needed_bytes(&models, Some(&ModelProfileId::new("8gb"))),
+        Some(6_598_688_544)
+    );
+    assert_eq!(
+        needed_bytes(&models, Some(&ModelProfileId::new("other"))),
+        None
+    );
+    assert_eq!(needed_bytes(&models, None), None);
+}
+
+#[test]
 fn each_step_is_left_on_its_own_condition() {
+    assert!(may_leave(OnboardingStep::Folder, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Welcome, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Machine, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Voice, NOTHING).is_ok());

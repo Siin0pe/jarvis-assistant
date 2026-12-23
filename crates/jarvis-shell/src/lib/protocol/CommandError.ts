@@ -4,6 +4,7 @@ import type { ConnectionId } from "./ConnectionId";
 import type { MemoryId } from "./MemoryId";
 import type { Mib } from "./Mib";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { ModelsFolderProblem } from "./ModelsFolderProblem";
 import type { OnboardingStep } from "./OnboardingStep";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
@@ -99,7 +100,11 @@ step: OnboardingStep,
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "not_a_gguf", 
+reason: string, } | { "code": "models_folder_refused", 
+/**
+ * Why.
+ */
+reason: ModelsFolderProblem, } | { "code": "not_a_gguf", 
 /**
  * The file the user chose.
  */

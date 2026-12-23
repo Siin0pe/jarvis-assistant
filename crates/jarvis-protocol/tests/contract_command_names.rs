@@ -237,6 +237,12 @@ fn commands_use_spec_names() {
         (Command::OnboardingFinish, "onboarding.finish"),
         (Command::OnboardingRestart, "onboarding.restart"),
         (
+            Command::OnboardingModelsFolder {
+                folder: "/mnt/data/Jarvis/models".into(),
+            },
+            "onboarding.models_folder",
+        ),
+        (
             Command::FolderOpen {
                 folder: JarvisFolder::Logs,
             },
@@ -319,6 +325,7 @@ const fn variant(command: &Command) -> usize {
         Command::OnboardingGo { .. } => 48,
         Command::OnboardingFinish => 49,
         Command::OnboardingRestart => 50,
+        Command::OnboardingModelsFolder { .. } => 59,
         Command::FolderOpen { .. } => 51,
         Command::ConnectionList => 52,
         Command::ConnectionInspect { .. } => 53,
@@ -331,4 +338,4 @@ const fn variant(command: &Command) -> usize {
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 59;
+const COMMANDS: usize = 60;

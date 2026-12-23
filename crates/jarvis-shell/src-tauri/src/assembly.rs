@@ -28,7 +28,8 @@ use jarvis_core::{
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer,
-    ModelStore, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
+    VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -56,9 +57,11 @@ mod database;
 mod engine;
 mod journey;
 mod listening;
+mod models_location;
 mod permissions;
 mod plugins;
 mod sidecar;
+mod stop;
 mod telemetry;
 mod updates;
 
@@ -203,7 +206,9 @@ impl Jarvis {
             }
         };
         let store = Arc::new(store);
-        let permissions = permission_gate(data, &exe_dir()?, plugins, &bus, settings.language)?;
+        let exe_dir = exe_dir()?;
+        let installation = permissions::installation_folders(&exe_dir, plugins);
+        let permissions = permission_gate(data, &exe_dir, plugins, &bus, settings.language)?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
             Arc::clone(&store) as Arc<dyn ProfileStore>,
@@ -288,6 +293,16 @@ impl Jarvis {
             recognition: Arc::clone(&recognition),
             voice: &voice,
         });
+        // The first-launch screen reads the models folder and checks a new
+        // one before any download (ADR-0129).
+        journey
+            .onboarding
+            .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
+                Arc::clone(&store),
+                data.root().to_path_buf(),
+                models_dir.clone(),
+                installation,
+            )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
         if journey.onboarding.state().open {
@@ -436,6 +451,9 @@ impl Jarvis {
         self.onboarding
             .apply_machine(&self.profiles, &self.orchestrator)
             .await;
+        // The models folder the first-launch screen shows, and the space its
+        // disk has for the proposed profile's downloads (ADR-0129).
+        self.onboarding.refresh_models_folder().await;
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
@@ -470,29 +488,5 @@ impl Jarvis {
         };
         let (_voice, model) = tokio::join!(voice, model);
         model.context("model server")
-    }
-
-    /// At the end of Jarvis: stops the telemetry, closes the conversation (a running turn ends
-    /// as interrupted, its partial answer kept), stops the plugins and the model server,
-    /// then waits for the last turns and settings to be recorded.
-    pub async fn stop(&self) {
-        // Nothing is measured for a HUD that is gone.
-        self.telemetry.set_visible(false).await;
-        self.orchestrator.close_session().await;
-        // Independent: the last writes need no model.
-        let (server, (), (), (), (), ()) = tokio::join!(
-            self.server.stop(),
-            self.plugins.shutdown(),
-            self.connections.shutdown(),
-            self.sessions.flush(),
-            // After the history's writes, which it waits for itself.
-            self.memory.flush(),
-            self.orchestrator.flush_settings()
-        );
-        if let Err(err) = server {
-            tracing::warn!(error = %err, "model server did not stop cleanly");
-        }
-        // Last: on Windows the installer takes over and ends Jarvis.
-        self.updates.install_on_exit().await;
     }
 }

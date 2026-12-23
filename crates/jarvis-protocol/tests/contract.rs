@@ -263,6 +263,7 @@ fn events_use_spec_names() {
                     machine: None,
                     models: Vec::new(),
                     profile_chosen: false,
+                    models_folder: None,
                 },
             },
             "onboarding.state",
