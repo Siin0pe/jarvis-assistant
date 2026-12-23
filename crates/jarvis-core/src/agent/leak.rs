@@ -241,7 +241,7 @@ fn patterns() -> &'static [Vec<String>] {
                 let words = tokenize(instruction);
                 words
                     .windows(COPY_WORDS)
-                    .map(|window| window.to_vec())
+                    .map(<[String]>::to_vec)
                     .collect::<Vec<_>>()
             })
             .collect()
