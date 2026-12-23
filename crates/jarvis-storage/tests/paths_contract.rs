@@ -182,13 +182,12 @@ fn without_the_variable_the_folder_is_under_the_local_data_folder() {
     assert!(status.success(), "the child test failed: {status}");
 }
 
-fn write_chosen_models_folder(root: &Path, chosen: &Path) {
-    fs::create_dir_all(root).unwrap();
+fn write_chosen_models_folder(root: &Path, chosen: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(root)?;
     fs::write(
         root.join("config.toml"),
         format!("modelsFolder = {:?}\n", chosen.to_string_lossy()),
     )
-    .unwrap();
 }
 
 #[test]
@@ -196,7 +195,7 @@ fn open_reads_the_models_folder_from_config_and_keeps_the_default_without_the_ke
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("data");
     let chosen = temp.path().join("disk").join("Jarvis").join("models");
-    write_chosen_models_folder(&root, &chosen);
+    write_chosen_models_folder(&root, &chosen).unwrap();
 
     let dir = DataDir::open(&root).unwrap();
     assert_eq!(dir.models_dir(), chosen);
@@ -215,7 +214,7 @@ fn create_leaves_a_missing_chosen_folder_absent_and_writes_the_uninstaller_point
         .join("absent-disk")
         .join("Jarvis")
         .join("models");
-    write_chosen_models_folder(&root, &chosen);
+    write_chosen_models_folder(&root, &chosen).unwrap();
 
     let dir = DataDir::open(&root).unwrap();
     dir.create().unwrap();
@@ -227,10 +226,8 @@ fn create_leaves_a_missing_chosen_folder_absent_and_writes_the_uninstaller_point
     );
     let bytes = fs::read(root.join(MODELS_FOLDER_FILE)).unwrap();
     assert_eq!(&bytes[..2], &[0xFF, 0xFE], "a UTF-16LE BOM opens the file");
-    let units: Vec<u16> = bytes[2..]
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-        .collect();
+    let (pairs, _) = bytes[2..].as_chunks::<2>();
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     let text = String::from_utf16(&units).unwrap();
     assert_eq!(text, format!("{}\r\n", chosen.to_string_lossy()));
 }
