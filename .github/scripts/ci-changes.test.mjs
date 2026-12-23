@@ -14,6 +14,7 @@ import {
   requestAllJobs,
   writeOutputs,
 } from "./ci-changes.mjs";
+import { cleanGitEnv } from "./support/git-env.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./ci-changes.mjs", import.meta.url));
 
@@ -30,13 +31,12 @@ const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain
 const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, tauriBuildLinux: false, coverage: false };
 const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, tauriBuildLinux: false, coverage: false };
 
-const GIT_ENV = {
-  ...process.env,
+const GIT_ENV = cleanGitEnv({
   GIT_AUTHOR_NAME: "Jarvis CI",
   GIT_AUTHOR_EMAIL: "ci@example.invalid",
   GIT_COMMITTER_NAME: "Jarvis CI",
   GIT_COMMITTER_EMAIL: "ci@example.invalid",
-};
+});
 
 function git(cwd, args) {
   return execFileSync("git", args, {
@@ -112,7 +112,7 @@ function docsPullRequest(t) {
 }
 
 function runCli(cwd, args, extra = {}) {
-  const env = { ...process.env };
+  const env = cleanGitEnv();
   delete env.GITHUB_OUTPUT;
   const result = spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd,

@@ -278,7 +278,7 @@ jobs:
       - name: Install Rust stable
         if: steps.changes.outputs.supplyChain == 'true'
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component rustfmt
           rustup default stable
           rustc --version
 
