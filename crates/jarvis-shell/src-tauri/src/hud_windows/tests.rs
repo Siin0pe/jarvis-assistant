@@ -170,7 +170,9 @@ fn a_main_window_not_in_full_screen_comes_back_as_it_was() {
 #[test]
 fn a_look_tells_a_window_that_comes_on_screen_once() {
     let main = FakeWindow::default();
+    // Both windows count as on screen until they are looked at.
     let presence = HudPresence::new();
+    assert_eq!(look(MAIN_WINDOW, &main, &presence), Some(Look::Left));
     assert_eq!(look(MAIN_WINDOW, &main, &presence), None);
     main.shown.set(true);
     assert_eq!(look(MAIN_WINDOW, &main, &presence), Some(Look::Came));

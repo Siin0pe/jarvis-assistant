@@ -56,15 +56,16 @@ export function anchoredAt(at: Point, was: Point, size: Point): Point {
 export class WindowFit {
   #wanted: Point | null = null;
   /**
-   * The window as the last change left it: read from Tauri once, then kept,
-   * never read back. GTK resizes asynchronously, and a size read right after
-   * a change can still be the old one (tao 0.38 caches it until GTK's
-   * `configure` event). `null` until the first read and after a failure.
+   * The size the last change asked for, in logical pixels: never read back,
+   * since GTK resizes asynchronously and a size read right after a change can
+   * still be the old one (tao 0.38 caches it until GTK's `configure` event).
+   * `null` until the first change and after a failure. The place is read at
+   * each change: the shell and the system move this window too, off a screen
+   * that is unplugged for one. A late place under GTK is put right by the
+   * shell (`hud_windows/display.rs`).
    */
-  #known: { at: Point; size: Point; logical: Point } | null = null;
+  #known: Point | null = null;
   #running: Promise<void> | null = null;
-  /** Counts the calls to `forget`: a change under way then keeps nothing. */
-  #moves = 0;
 
   constructor(private readonly window: FitWindow) {}
 
@@ -83,15 +84,6 @@ export class WindowFit {
     return this.#running;
   }
 
-  /**
-   * The shell moves this window to another screen: where it was is no longer
-   * known, and is read again before the next change.
-   */
-  forget(): void {
-    this.#moves += 1;
-    this.#known = null;
-  }
-
   async #apply(): Promise<void> {
     let failure: unknown = null;
     for (let wanted = this.#wanted; wanted !== null; wanted = this.#wanted) {
@@ -108,26 +100,20 @@ export class WindowFit {
 
   async #change(wanted: Point): Promise<void> {
     const known = this.#known;
-    const moves = this.#moves;
-    if (known !== null && known.logical.x === wanted.x && known.logical.y === wanted.y) return;
-    const [scale, at, was] = await Promise.all([
+    if (known !== null && known.x === wanted.x && known.y === wanted.y) return;
+    const [scale, at, read] = await Promise.all([
       this.window.scaleFactor(),
-      known?.at ?? this.window.outerPosition(),
-      known?.size ?? this.window.outerSize(),
+      this.window.outerPosition(),
+      known === null ? this.window.outerSize() : null,
     ]);
-    const size = { x: Math.round(wanted.x * scale), y: Math.round(wanted.y * scale) };
-    if (size.x === was.x && size.y === was.y) {
-      this.#keep({ at, size, logical: wanted }, moves);
-      return;
+    const physical = (size: Point) => ({ x: Math.round(size.x * scale), y: Math.round(size.y * scale) });
+    const was = read ?? physical(known ?? wanted);
+    const size = physical(wanted);
+    if (size.x !== was.x || size.y !== was.y) {
+      const moved = anchoredAt(at, was, size);
+      await Promise.all([this.window.setSize(wanted.x, wanted.y), this.window.setPosition(moved)]);
     }
-    const moved = anchoredAt(at, was, size);
-    await Promise.all([this.window.setSize(wanted.x, wanted.y), this.window.setPosition(moved)]);
-    this.#keep({ at: moved, size, logical: wanted }, moves);
-  }
-
-  /** Keeps `known`, read when `moves` was counted, unless the shell moved the window since. */
-  #keep(known: { at: Point; size: Point; logical: Point }, moves: number): void {
-    if (moves === this.#moves) this.#known = known;
+    this.#known = wanted;
   }
 }
 

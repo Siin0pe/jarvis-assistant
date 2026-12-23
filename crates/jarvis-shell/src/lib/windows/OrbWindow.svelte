@@ -70,15 +70,6 @@
     return () => observer.disconnect();
   });
 
-  // The shell puts the orb on the screen the settings name, and may move it
-  // while it is hidden (a screen unplugged): its place is read again then.
-  const screen = $derived(store?.state.settings?.display.screen ?? null);
-  $effect(() => {
-    void screen;
-    void visible;
-    fit?.forget();
-  });
-
   /** Opens the menu, as a right click or the keyboard asks. */
   function openMenu(): void {
     if (send === undefined || menuOpen) return;

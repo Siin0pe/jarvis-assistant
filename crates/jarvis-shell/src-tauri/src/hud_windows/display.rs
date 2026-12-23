@@ -49,8 +49,9 @@ pub(crate) struct Display {
 /// What was last applied to the windows.
 #[derive(Debug, Default)]
 struct Applied {
-    /// To the main window; `None` when a step failed: all of them are run
-    /// again at the next occasion.
+    /// To the main window; `None` when Tauri refused a step: all of them are
+    /// run again at the next occasion. A zoom the webview refuses is only
+    /// logged by Tauri, and counts as applied.
     main: Option<Plan>,
     /// The screen the orb was placed on.
     orb: Option<Screen>,
@@ -199,12 +200,10 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
         DisplayMode::Windowed => screens.as_slice(),
         DisplayMode::Fullscreen | DisplayMode::Borderless => std::slice::from_ref(&screen),
     };
+    let now = main_now(&main, allowed);
     // Recorded before the windows change, the lock released: a change sends
     // the window's own events, which may come back here before it returns.
-    let changes = display
-        .applied
-        .lock()
-        .next(&screen, plan, main_now(&main, allowed));
+    let changes = display.applied.lock().next(&screen, plan, now);
     if changes.orb {
         place_orb(app, &screen, OrbSize::Current);
     }
