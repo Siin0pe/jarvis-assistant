@@ -361,10 +361,7 @@ impl LeakGuard {
         } else {
             String::new()
         };
-        let dropped = self
-            .pending
-            .len()
-            .saturating_sub(cut_at.max(self.sent));
+        let dropped = self.pending.len().saturating_sub(cut_at.max(self.sent));
         self.pending.clear();
         self.sent = 0;
         self.cut = true;
