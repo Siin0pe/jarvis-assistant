@@ -300,7 +300,7 @@ impl Jarvis {
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 data.root().to_path_buf(),
-                models_dir.clone(),
+                models_dir,
                 installation,
             )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no

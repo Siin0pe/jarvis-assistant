@@ -130,7 +130,7 @@ pub(crate) async fn command<R: Runtime>(
     }
     // A new models folder applies at the next start: leave cleanly once the
     // answer is built, and `run` relaunches after the core has stopped.
-    if changes_models_folder && matches!(outcome, CommandOutcome::Onboarding { .. }) {
+    if changes_models_folder && matches!(&outcome, CommandOutcome::Onboarding { .. }) {
         restart::request();
         app.exit(0);
     }

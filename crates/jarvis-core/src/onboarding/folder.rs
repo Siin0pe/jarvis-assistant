@@ -10,6 +10,13 @@ impl Onboarding {
     /// the models folder before any download (ADR-0129). Answered with the
     /// journey's state when the folder changed, `accepted` when it is the one
     /// already in use.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::OnboardingRefused`] when the journey is not on its
+    /// first folder step, [`CommandError::ModelsFolderRefused`] when the
+    /// chosen folder is refused, and [`CommandError::Unavailable`] without a
+    /// models folder adapter.
     pub(super) async fn choose_models_folder(
         &self,
         choice: String,

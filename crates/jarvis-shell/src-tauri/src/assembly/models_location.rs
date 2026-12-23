@@ -104,7 +104,7 @@ impl ModelsLocation for ShellModelsLocation {
             self.store
                 .save_models_folder(None)
                 .map_err(|_error| ModelsFolderProblem::Unavailable)?;
-            *self.current.lock() = self.default_models.clone();
+            (*self.current.lock()).clone_from(&self.default_models);
             return Ok(Self::place(&self.default_models));
         }
         if within(&target, &self.data_root)
@@ -123,7 +123,7 @@ impl ModelsLocation for ShellModelsLocation {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_nanos())
+                .map_or(0, std::time::Duration::as_nanos)
         ));
         let written = std::fs::OpenOptions::new()
             .write(true)
