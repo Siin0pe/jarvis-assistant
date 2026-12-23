@@ -117,8 +117,7 @@ async fn a_copy_never_reaches_the_screen_the_voice_the_history_or_the_log() {
         .spoken()
         .into_iter()
         .map(|(_, text, _)| text)
-        .collect::<Vec<_>>()
-        .join("");
+        .collect();
     assert_eq!(voice, FR_REFUSAL);
     let open = s.orchestrator.session();
     let recorded = s
