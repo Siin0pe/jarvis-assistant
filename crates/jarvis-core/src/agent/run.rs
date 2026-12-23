@@ -150,8 +150,12 @@ async fn turn(
             .map_err(Stop::ContextFull)?;
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
-        let Answer::Given { text, finish, said } =
-            answer(parts, &request, step, context.turn.lang, cancel, events).await?
+        let Answer::Given {
+            text,
+            finish,
+            said,
+            leaked,
+        } = answer(parts, &request, step, context.turn.lang, cancel, events).await?
         else {
             let Some(second) =
                 finish_no_calls(retry.after_cut(), context.turn.lang, cancel, events).await?
@@ -170,6 +174,9 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
+            if leaked {
+                return correct_mail(parts, &text, mail, context.turn.lang, cancel, events).await;
+            }
             let next = retry.after_answer(&text, thinking, acted, said);
             if next == Next::Finish {
                 return correct_mail(parts, &text, mail, context.turn.lang, cancel, events).await;

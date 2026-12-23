@@ -20,6 +20,8 @@ pub(super) enum Answer {
         text: String,
         finish: ChatFinish,
         said: bool,
+        /// A copied instruction was cut from the text.
+        leaked: bool,
     },
     /// It claimed an action and called no tool (`StepText`): dropped unseen
     /// and unheard, so the loop asks again (JAR-413).
@@ -74,8 +76,14 @@ pub(super) async fn answer(
                     shown.push_str(&tail);
                     emit(events, cancel, EngineEvent::TextDelta(tail)).await?;
                 }
-                let text = if leak.leaked() { shown } else { text };
-                return Ok(Answer::Given { text, finish, said });
+                let leaked = leak.leaked();
+                let text = if leaked { shown } else { text };
+                return Ok(Answer::Given {
+                    text,
+                    finish,
+                    said,
+                    leaked,
+                });
             }
             Ok(None) => {
                 return Err(Stop::Failed(
