@@ -2,6 +2,23 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.10
+
+- Google Agenda and Gmail link in one click, with no Google key of your own to create.
+- Office: Excel and PowerPoint files are read and changed without Office installed, on Windows and Linux.
+- Mail: Jarvis shows the whole message on one card before sending it, and never says a mail was sent when it was not.
+- Web search: recent news and facts are searched instead of answered from memory, the page is read when the results do not answer, and live figures (prices, markets, weather) come from public sources.
+- The time in another city is worked out from the time zone database instead of guessed.
+- Reminders: the date comes with its weekday, a date in the past is refused, and the card of each step names the reminder.
+- Jarvis no longer claims it changed, cancelled or saved something when it only looked, and a request asked again reads your things again.
+- "Laisse-moi tranquille", or a pause typed in the chat, now really pauses listening.
+- After a "non" on a card, Jarvis says it leaves it; the card goes away once answered.
+- Jarvis keeps your name apart from its own and remembers your preferences at every turn.
+- With many plugins on, a plugin that does not fit is loaded when needed instead of being left out.
+- The voice skips links, technical ids and pictograms, and spoken updates are paced so stale ones are dropped.
+- Settings: switching models shows the download progress and the real state of the switch, and the processed-microphone warning sits under its row.
+- Updating on Windows waits for a program that holds Jarvis's files instead of giving up.
+
 ## 0.1.0-beta.9
 
 - Models: Muse Glimmer 1.5 (30B) joins the catalogue beside Qwen4-35B-A3B. Screen reading runs on the graphics card, and larger models automatically offload part of their weights to system memory when the graphics card alone is too small.
