@@ -70,6 +70,36 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
     }
 }
 
+/// As the model wrote them on the tools bench, instead of looking (JAR-486).
+#[test]
+fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
+    for text in [
+        "Je ne vois pas d'écran. Peux-tu me décrire l'erreur ?",
+        "Je ne vois pas ton écran.",
+        "Je ne vois rien à l'écran. Pourriez-vous préciser ?",
+        "Je ne vois pas ce qui est affiché sur votre écran.",
+        "Je ne vois aucun texte affiché à traduire.",
+        "Désolé, je ne vois pas l’écran.",
+        "I don't see a screen.",
+        "I do not see your screen.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
+        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
+    }
+    for text in [
+        "Je ne vois pas de problème.",
+        "Je ne vois pas de quoi tu parles. L'écran est réglable.",
+        "Si je ne vois pas l'écran, je te le dis.",
+        "Tu vois bien ton écran.",
+        "I don't see why not.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+    // Held back while it may still say so, on the first try only.
+    assert!(could_begin("Je ne vois", Watch::Any));
+    assert!(!could_begin("Je ne vois pas", Watch::ActionOnly));
+}
+
 #[test]
 fn an_answer_that_says_no_action_is_no_claim() {
     for text in [
