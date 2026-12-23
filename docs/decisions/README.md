@@ -127,7 +127,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0121](ADR-0121-google-client-of-jarvis.md) | A Google account is linked in one click: Jarvis has one Google client, compiled into the official builds from the repository's secrets and never in the public code | Proposed |
 | [0122](ADR-0122-mail-sent-after-a-card.md) | A mail is sent after one card that shows all of it, asked each time; that « oui » answers Google's approval form for this call only | Proposed |
 | [0123](ADR-0123-one-quantization-per-model.md) | The language catalogue offers five models, one quantization per model; `12gb` and `16gb-qwen4` are retired (kept only when recorded in `config.toml`), `32gb` and `32gb-glimmer` move to the 24 GB tier under the same ids, and « ou dès 8 Go + RAM » shows above 8 GB | Proposed |
-| [0126](ADR-0126-attached-files.md) | A typed request carries the paths of its files, never their content; the model reads them with its tools; `files.read` shows a PNG or JPEG image; a pasted image is a file the user places | Proposed |
+| [0126](ADR-0126-attached-files.md) | A typed request carries the paths of its files, never their content; the model reads them with its tools; `files.read` shows an image and reads a long text in parts; a pasted image is a file the user places | Proposed |
 
 ## Template
 

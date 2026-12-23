@@ -56,6 +56,22 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
         };
         assert!(text.contains("hello"), "{text}");
     }
+    // A long text comes in parts, the first when the call names none.
+    let long = dir.path().join("long.txt");
+    std::fs::write(&long, "une ligne\n".repeat(2_000)).expect("written");
+    for (arguments, heading) in [
+        (json!({ "path": long }), "[Part 1 of 2 "),
+        (json!({ "path": long, "part": 2 }), "[Part 2 of 2 "),
+    ] {
+        let one = call("files.read", arguments);
+        let result = timeout(WAIT, session.call(&turn, &one, CancellationToken::new()))
+            .await
+            .expect("the call took too long");
+        let Some(ToolContent::Text { text }) = result.content.first() else {
+            panic!("no text in {result:?}");
+        };
+        assert!(text.starts_with(heading), "{}", &text[..60]);
+    }
     // An image comes back as one, whole.
     let photo = dir.path().join("photo.png");
     std::fs::write(&photo, b"\x89PNG\r\n\x1a\n").expect("written");

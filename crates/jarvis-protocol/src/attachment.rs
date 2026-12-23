@@ -21,6 +21,15 @@ impl AttachedFiles {
     pub fn paths(&self) -> &[String] {
         &self.0
     }
+
+    /// The files' names without their folders, on either system's paths.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|path| {
+            path.rsplit(['/', '\\'])
+                .find(|name| !name.is_empty())
+                .unwrap_or(path)
+        })
+    }
 }
 
 /// Why a list of paths is not [`AttachedFiles`].
@@ -64,6 +73,7 @@ mod tests {
         let read = |json: &str| serde_json::from_str::<AttachedFiles>(json);
         let two = read(r#"["C:\\a.pdf","/tmp/b.png"]"#).unwrap();
         assert_eq!(two.paths(), ["C:\\a.pdf", "/tmp/b.png"]);
+        assert_eq!(two.names().collect::<Vec<_>>(), ["a.pdf", "b.png"]);
         assert_eq!(
             serde_json::to_string(&two).unwrap(),
             r#"["C:\\a.pdf","/tmp/b.png"]"#

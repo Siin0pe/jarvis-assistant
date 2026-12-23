@@ -31,7 +31,7 @@ fn message_tokens(message: &ChatMessage) -> usize {
             .iter()
             .map(|part| match part {
                 ToolContent::Text { text } => estimated(text),
-                ToolContent::Image { .. } => 2_048,
+                ToolContent::Image { .. } => 1_280,
                 ToolContent::ResourceLink { uri, name, .. } => estimated(uri) + estimated(name),
             })
             .sum(),
@@ -210,8 +210,8 @@ async fn a_small_profile_bounds_every_request_tools_included() {
 
 #[tokio::test]
 async fn images_count_so_the_history_and_then_the_older_ones_go() {
-    // About 15,000 tokens of history: with 2,048 per capture, the budget of
-    // 24,000 holds it beside one capture, not beside five.
+    // About 15,000 tokens of history: with 1,280 per capture, the budget of
+    // 24,000 holds it beside one capture, not beside nine.
     let history = vec![turn(
         "t0",
         UserInput::Text {
@@ -253,9 +253,9 @@ async fn images_count_so_the_history_and_then_the_older_ones_go() {
             .iter()
             .any(|message| text_of(message).starts_with("ancien "))
     };
-    // Half the budget holds five captures: the newest stay.
-    assert_eq!(images(&requests[5]), 5);
-    assert_eq!(images(&requests[11]), 5);
+    // Half the budget holds nine captures: the newest stay.
+    assert_eq!(images(&requests[9]), 9);
+    assert_eq!(images(&requests[11]), 9);
     // Counted at nothing, the captures would never push the history out.
     assert!(has_history(&requests[1]));
     assert!(!has_history(&requests[11]));

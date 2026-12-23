@@ -20,8 +20,12 @@ mod other;
 #[cfg(not(windows))]
 use self::other as system;
 
-/// The largest file read, written or compared: 256 KiB, proposed (ADR-0063).
-pub const READ_MAX_BYTES: u64 = 256 * 1024;
+/// The largest text file written, or compared with what replaces it: 256 KiB,
+/// proposed (ADR-0063).
+pub const WRITE_MAX_BYTES: u64 = 256 * 1024;
+
+/// The largest file read, text or image: 8 MiB, proposed (ADR-0126).
+pub const READ_MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// `text` as a path, refused unless absolute and free of `..`.
 pub(crate) fn absolute(text: &str) -> Result<&Path, FilesError> {
@@ -183,7 +187,6 @@ fn verify_same_regular_file(handle: &same_file::Handle, path: &Path) -> Result<(
 pub(crate) struct Opened<'a> {
     handle: same_file::Handle,
     path: &'a Path,
-    bytes: Vec<u8>,
 }
 
 impl<'a> Opened<'a> {
@@ -197,49 +200,32 @@ impl<'a> Opened<'a> {
         let file = fs::File::open(path).map_err(FilesError::io(path))?;
         let handle = same_file::Handle::from_file(file).map_err(FilesError::io(path))?;
         verify_same_regular_file(&handle, path)?;
-        Ok(Self {
-            handle,
-            path,
-            bytes: Vec::new(),
-        })
-    }
-
-    /// Its first `len` bytes, or fewer when it is shorter.
-    pub(crate) fn first(&mut self, len: u64) -> Result<&[u8], FilesError> {
-        self.read_to(len)?;
-        Ok(&self.bytes)
+        Ok(Self { handle, path })
     }
 
     /// All of its bytes, at most `max`.
-    pub(crate) fn whole(mut self, max: u64) -> Result<Vec<u8>, FilesError> {
+    pub(crate) fn whole(self, max: u64) -> Result<Vec<u8>, FilesError> {
         // The bound is on what is read, not on a length that may change.
-        self.read_to(max + 1)?;
-        if self.bytes.len() as u64 > max {
-            return Err(FilesError::TooLarge(self.path.to_owned()));
-        }
-        Ok(self.bytes)
-    }
-
-    /// Goes on until `len` bytes are held or the file ends.
-    fn read_to(&mut self, len: u64) -> Result<(), FilesError> {
-        let left = len.saturating_sub(self.bytes.len() as u64);
+        let mut bytes = Vec::new();
         self.handle
             .as_file()
-            .take(left)
-            .read_to_end(&mut self.bytes)
+            .take(max + 1)
+            .read_to_end(&mut bytes)
             .map_err(FilesError::io(self.path))?;
-        Ok(())
+        if bytes.len() as u64 > max {
+            return Err(FilesError::TooLarge {
+                path: self.path.to_owned(),
+                max,
+            });
+        }
+        Ok(bytes)
     }
 }
 
-/// The text of the regular file at `path`, of at most [`READ_MAX_BYTES`].
+/// The text of the regular file at `path`, of at most [`WRITE_MAX_BYTES`].
 pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
-    as_text(path, Opened::at(path)?.whole(READ_MAX_BYTES)?)
-}
-
-/// `bytes`, read at `path`, as UTF-8 text.
-pub(crate) fn as_text(path: &Path, bytes: Vec<u8>) -> Result<String, FilesError> {
-    String::from_utf8(bytes).map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
+    String::from_utf8(Opened::at(path)?.whole(WRITE_MAX_BYTES)?)
+        .map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
 }
 
 #[cfg(test)]
@@ -276,9 +262,9 @@ mod tests {
     fn a_file_over_the_limit_or_not_text_is_not_read() {
         let dir = tempfile::tempdir().expect("a folder");
         let big = dir.path().join("big");
-        let length = usize::try_from(READ_MAX_BYTES).expect("small") + 1;
+        let length = usize::try_from(WRITE_MAX_BYTES).expect("small") + 1;
         fs::write(&big, "a".repeat(length)).expect("written");
-        assert!(matches!(text(&big), Err(FilesError::TooLarge(_))));
+        assert!(matches!(text(&big), Err(FilesError::TooLarge { .. })));
         let binary = dir.path().join("binary");
         fs::write(&binary, [0xff, 0xfe]).expect("written");
         assert!(matches!(text(&binary), Err(FilesError::NotText(_))));

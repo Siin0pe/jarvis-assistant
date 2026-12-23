@@ -149,3 +149,54 @@ fn a_short_result_is_never_made_longer() {
     assert_eq!(messages.len(), 4);
     assert!(matches!(&messages[3], ChatMessage::Tool { text, .. } if text == "ok"));
 }
+
+#[test]
+fn of_several_long_results_the_one_just_read_stays_whole() {
+    // Three parts of a file, each under half the budget (6,000 tokens at
+    // 8,192), a little longer each time, after a short result.
+    let result = |name: &str, length: usize| ChatMessage::Tool {
+        call_id: name.into(),
+        text: name.repeat(length),
+    };
+    let mut messages = turn_with("short", Vec::new());
+    messages.extend([result("a", 7_000), result("b", 7_100), result("c", 7_200)]);
+    let budget = PromptBudget::of_ctx_size(8_192);
+    bound(&mut messages, &mut vec![2], budget);
+    let texts: Vec<&str> = messages
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts[0], "short");
+    assert!(texts[1].ends_with(TRUNCATED), "the oldest part is cut");
+    assert_eq!(texts[2], "b".repeat(7_100));
+    assert_eq!(texts[3], "c".repeat(7_200));
+    let total: usize = messages.iter().map(message_tokens).sum();
+    assert!(total <= budget.tokens, "{total}");
+}
+
+/// Every image a request may be about is still there at the answer, even
+/// when the tools' definitions take all their half; one more is not.
+#[test]
+fn the_images_of_a_request_all_stay_until_the_answer() {
+    let image = || ToolContent::Image {
+        mime_type: "image/jpeg".to_owned(),
+        data: "A".repeat(1_000_000),
+    };
+    let budget = PromptBudget {
+        tokens: PROMPT_TOKENS / 2,
+    };
+    let left = |count: usize| {
+        let mut messages = turn_with("looked", (0..count).map(|_| image()).collect());
+        bound(&mut messages, &mut vec![2], budget);
+        let Some(ChatMessage::User(parts)) = messages.last() else {
+            panic!("the images are gone");
+        };
+        parts.iter().filter(|part| **part == image()).count()
+    };
+    assert_eq!(IMAGES_MAX, 4);
+    assert_eq!(left(IMAGES_MAX), IMAGES_MAX);
+    assert_eq!(left(IMAGES_MAX + 1), IMAGES_MAX);
+}

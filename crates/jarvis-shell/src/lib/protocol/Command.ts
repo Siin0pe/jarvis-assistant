@@ -33,7 +33,7 @@ import type { JsonValue } from "./serde_json/JsonValue";
  */
 export type Command = { "type": "status" } | { "type": "turn.submit", 
 /**
- * The request, as typed.
+ * The request, as typed; empty when files are sent alone.
  */
 text: string, 
 /**

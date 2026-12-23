@@ -51,15 +51,11 @@ export const conversation = {
     /** « + », read by a screen reader and shown under the pointer. */
     attach: "Joindre des fichiers",
     paste: "Coller",
-    /** The title of the dialog that saves a pasted image. */
-    saveImage: "Enregistrer l'image à joindre",
     pasteFailed: "Jarvis n'a pas pu coller. Essaie Ctrl + V.",
     pasteNothing: "Rien à coller : copie un texte ou une image.",
     pasteFile: "Seuls un texte ou une image PNG ou JPEG se collent. Joins ce fichier avec +.",
-    saveFailed: "Jarvis n'a pas pu enregistrer l'image. Colle-la encore et choisis un nouveau nom.",
+    saveFailed: "Jarvis n'a pas pu enregistrer l'image. Colle-la encore et choisis un autre dossier.",
     pickFailed: "Jarvis n'a pas pu ouvrir le choix des fichiers.",
-    /** The request sent when files are attached with no text. */
-    aboutFiles: (count: number) => (count === 1 ? "Que contient ce fichier ?" : "Que contiennent ces fichiers ?"),
     /** The field's name, read by a screen reader. */
     label: "Écrire à Jarvis",
     placeholder: "Écris ta demande, Entrée pour l'envoyer",

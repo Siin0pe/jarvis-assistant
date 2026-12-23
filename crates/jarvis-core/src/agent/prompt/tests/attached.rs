@@ -90,6 +90,14 @@ fn the_same_request_about_the_same_file_is_asked_again() {
     );
 }
 
+#[test]
+fn files_sent_alone_are_worded_by_the_core() {
+    assert_eq!(
+        after(with_file(QUESTION, COURSE), with_file("", SHEET))[2],
+        read_with_file(FILES_ALONE, SHEET)
+    );
+}
+
 /// A file's name is text from outside: it stays inside its JSON string.
 #[test]
 fn a_file_name_cannot_leave_its_string() {

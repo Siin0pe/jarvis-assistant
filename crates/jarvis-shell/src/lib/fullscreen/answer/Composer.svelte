@@ -192,7 +192,8 @@
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (empty || busy || !ready) return;
-    const text = draft.trim() || texts.entry.aboutFiles(files.length);
+    // Empty with files alone: the core words it for the model.
+    const text = draft.trim();
     const attachments = files.length > 0 ? { attachments: [...files] } : {};
     const outcome = await run({ type: "turn.submit", text, ...attachments });
     if (outcome !== null) await close();

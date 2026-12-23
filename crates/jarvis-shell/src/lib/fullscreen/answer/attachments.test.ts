@@ -12,9 +12,9 @@ import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
 
-const system = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), writeFile: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: system.open, save: system.save }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: system.writeFile }));
+const system = vi.hoisted(() => ({ open: vi.fn(), invoke: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: system.open }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: system.invoke }));
 
 const COURSE = "C:\\Users\\me\\Documents\\cours.pdf";
 const PHOTO = "/home/me/Images/photo.png";
@@ -83,14 +83,14 @@ describe("the files of a request", () => {
     expect(chips(root)).toEqual([]);
   });
 
-  it("can be sent with no text", async () => {
+  it("can be sent alone, with no word the user did not write", async () => {
     const { root, sent } = mountComposer("");
     system.open.mockResolvedValueOnce([COURSE]);
     button(root, "Joindre des fichiers").click();
     await vi.waitFor(() => expect(chips(root)).toEqual([COURSE]));
     submit(root);
     await vi.waitFor(() =>
-      expect(sent).toEqual([{ type: "turn.submit", text: "Que contient ce fichier ?", attachments: [COURSE] }]),
+      expect(sent).toEqual([{ type: "turn.submit", text: "", attachments: [COURSE] }]),
     );
   });
 
@@ -128,6 +128,15 @@ describe("the files of a request", () => {
     const root = render(Answer, { turn: state.turn, clock: systemClock });
     expect(find(root, ".request").textContent).toContain("cours.pdf");
     expect(root.querySelector(".request button")).toBeNull();
+  });
+
+  it("show alone when they came with no text", () => {
+    const state = initialState();
+    const input = { source: "text" as const, text: "", attachments: [COURSE] };
+    apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", input } });
+    const root = render(Answer, { turn: state.turn, clock: systemClock });
+    expect(find(root, ".request").textContent).toContain("cours.pdf");
+    expect(root.querySelector(".request p")).toBeNull();
   });
 });
 
@@ -189,32 +198,30 @@ describe("a paste", () => {
     const { root } = mountComposer();
     paste(document.body, "Total", [png()]);
     await vi.waitFor(() => expect(find<HTMLInputElement>(root, "input").value).toBe("Total"));
-    expect(system.save).not.toHaveBeenCalled();
+    expect(system.invoke).not.toHaveBeenCalled();
   });
 
-  it("saves an image where the user says, over no file, and attaches it", async () => {
+  it("has the shell save an image where the user says, and attaches it", async () => {
     const { root } = mountComposer();
-    system.save.mockResolvedValueOnce(PHOTO);
+    system.invoke.mockResolvedValueOnce(PHOTO);
     paste(document.body, "", [png()]);
     await vi.waitFor(() => expect(chips(root)).toEqual([PHOTO]));
-    expect(system.writeFile).toHaveBeenCalledWith(PHOTO, new TextEncoder().encode("image"), { createNew: true });
+    expect(system.invoke).toHaveBeenCalledExactlyOnceWith("save_image", new TextEncoder().encode("image"));
   });
 
-  it("writes and attaches nothing when the dialog is closed", async () => {
+  it("attaches nothing when the dialog is closed", async () => {
     const { root } = mountComposer();
-    system.save.mockResolvedValueOnce(null);
+    system.invoke.mockResolvedValueOnce(null);
     paste(document.body, "", [png()]);
     await idle(root);
-    expect(system.writeFile).not.toHaveBeenCalled();
     expect(chips(root)).toEqual([]);
   });
 
   it("says so when the image could not be saved", async () => {
     const { root } = mountComposer();
-    system.save.mockResolvedValueOnce(PHOTO);
-    system.writeFile.mockRejectedValueOnce("exists");
+    system.invoke.mockRejectedValueOnce("no space left");
     paste(document.body, "", [png()]);
-    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("un nouveau nom"));
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("un autre dossier"));
     expect(chips(root)).toEqual([]);
   });
 
@@ -222,7 +229,7 @@ describe("a paste", () => {
     const { root } = mountComposer();
     paste(document.body, "", [new Blob(["%PDF"], { type: "application/pdf" })]);
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("Joins ce fichier"));
-    expect(system.save).not.toHaveBeenCalled();
+    expect(system.invoke).not.toHaveBeenCalled();
   });
 
   it("reads the clipboard on a press of « Coller »", async () => {

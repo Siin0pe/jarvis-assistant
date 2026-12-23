@@ -11,7 +11,9 @@ mod asked_again;
 mod budget;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
-pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
+pub(crate) use budget::{
+    Conversation, IMAGES_MAX, PromptBudget, bound, estimated_tokens, fits, tool_tokens,
+};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -176,6 +178,11 @@ pub(crate) fn system_prompt(
 const ATTACHED: &str = "\n\n[Jarvis: the user attached these files. Only their paths are here: \
 read each one with the tool made for its type before answering about it. ";
 
+/// In place of the text of a request made of files alone: the user wrote
+/// nothing, so neither the history nor the memory holds these words.
+const FILES_ALONE: &str = "[Jarvis: the user sent these files without a word: tell them briefly \
+what the files hold.]";
+
 /// The conversation: system prompt (with the plugins `off` and the recalled
 /// `memories`), the
 /// session's previous turns (request and answer, including the part kept
@@ -253,16 +260,22 @@ fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), St
 ///
 /// The reason the paths cannot be written as JSON.
 fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
-    let mut parts = vec![text_part(input_text(input))];
-    if let Some(files) = input.attachments() {
-        // As JSON: a file's name is text from outside, and a quote or a new
-        // line in it stays inside its string.
-        let paths = serde_json::to_string(files).map_err(|err| err.to_string())?;
-        parts.push(ToolContent::Text {
-            text: format!("{ATTACHED}{paths}]"),
-        });
-    }
-    Ok(parts)
+    let text = input_text(input);
+    let Some(files) = input.attachments() else {
+        return Ok(vec![text_part(text)]);
+    };
+    let text = if text.trim().is_empty() {
+        FILES_ALONE
+    } else {
+        text
+    };
+    // As JSON: a file's name is text from outside, and a quote or a new
+    // line in it stays inside its string.
+    let paths = serde_json::to_string(files).map_err(|err| err.to_string())?;
+    let paths = ToolContent::Text {
+        text: format!("{ATTACHED}{paths}]"),
+    };
+    Ok(vec![text_part(text), paths])
 }
 
 fn text_part(text: &str) -> ToolContent {

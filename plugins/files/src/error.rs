@@ -3,6 +3,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use bytesize::ByteSize;
+
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum FilesError {
@@ -24,10 +26,41 @@ pub enum FilesError {
     /// A folder, a device or a pipe where a file is needed.
     #[error("{0:?} is not a regular file")]
     NotAFile(PathBuf),
-    /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES), or over
-    /// [`IMAGE_MAX_BYTES`](crate::IMAGE_MAX_BYTES) for an image.
-    #[error("{0:?} is too large")]
-    TooLarge(PathBuf),
+    /// Over the limit of what is read or written.
+    #[error("{path:?} is too large: {} at most", ByteSize(*max))]
+    TooLarge {
+        /// The file.
+        path: PathBuf,
+        /// The limit, in bytes.
+        max: u64,
+    },
+    /// A part past the end of the file, or part 0.
+    #[error("there is no part {number}: the file has {count}, from 1 to {count}")]
+    NoPart {
+        /// The part asked for.
+        number: usize,
+        /// How many the file has.
+        count: usize,
+    },
+    /// An image of a kind the model is not given.
+    #[error(
+        "{path:?} is an image of the kind {kind}, which cannot be shown: only PNG, JPEG, WebP, \
+         GIF and BMP can. The user can save it as one of them"
+    )]
+    NotShown {
+        /// The file.
+        path: PathBuf,
+        /// Its kind, a MIME type.
+        kind: &'static str,
+    },
+    /// An image that cannot be decoded.
+    #[error("{path:?} is a damaged image: {source}")]
+    Damaged {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong with it.
+        source: image::ImageError,
+    },
     /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),

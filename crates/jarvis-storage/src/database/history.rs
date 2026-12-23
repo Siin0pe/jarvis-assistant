@@ -1,9 +1,7 @@
 //! Sessions and turns: saving, loading and deleting the history (EF-15).
 //! Listing it is `listing.rs`'s.
 
-use jarvis_protocol::{
-    HISTORY_PREVIEW_CHARS, ModelProfileId, Session, SessionHead, SessionId, Turn,
-};
+use jarvis_protocol::{ModelProfileId, Session, SessionHead, SessionId, Turn};
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::Database;
@@ -24,13 +22,7 @@ impl Database {
         let preview: String = session
             .turns
             .first()
-            .map(|turn| {
-                turn.input
-                    .text()
-                    .chars()
-                    .take(HISTORY_PREVIEW_CHARS)
-                    .collect()
-            })
+            .map(|turn| turn.input.preview())
             .unwrap_or_default();
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
@@ -68,12 +60,7 @@ impl Database {
     /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn save_turn(&mut self, session: &SessionHead, turn: &Turn) -> Result<()> {
         let tx = self.conn.transaction().db()?;
-        let preview: String = turn
-            .input
-            .text()
-            .chars()
-            .take(HISTORY_PREVIEW_CHARS)
-            .collect();
+        let preview: String = turn.input.preview();
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)

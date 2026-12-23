@@ -63,3 +63,29 @@ async fn too_many_files_are_refused_with_the_reason_and_no_turn_starts() {
     );
     assert_eq!(s.orchestrator.session().turns.len(), 0);
 }
+
+#[tokio::test]
+async fn more_images_than_the_model_sees_together_are_refused() {
+    let photos = |count: usize| {
+        let mut paths: Vec<String> = (0..count).map(|n| format!("/photos/{n}.JPG")).collect();
+        paths.push("/home/me/notes.txt".to_owned());
+        Command::TurnSubmit {
+            text: String::new(),
+            attachments: Some(AttachedFiles::try_from(paths).unwrap()),
+        }
+    };
+    let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
+    assert_eq!(
+        s.orchestrator.try_handle(photos(5)).await.unwrap(),
+        CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument {
+                reason: "Je regarde 4 images au plus par demande.".to_owned()
+            }
+        }
+    );
+    let outcome = s.orchestrator.try_handle(photos(4)).await.unwrap();
+    assert!(
+        matches!(outcome, CommandOutcome::TurnStarted { .. }),
+        "{outcome:?}"
+    );
+}

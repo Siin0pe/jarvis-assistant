@@ -159,7 +159,7 @@
 
 {#if turn !== null}
   <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
-    {#if request !== null}
+    {#if request !== null || files.length > 0}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
@@ -172,7 +172,7 @@
         aria-label={texts.answer.request}
         tabindex={requestBelow || requestScrolled ? 0 : -1}
       >
-        <p>« {request} »</p>{#if files.length > 0}<FileChips paths={files} />{/if}
+        {#if request !== null}<p>« {request} »</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
       </div>
     {/if}
     {#if count > 0 || running || ending !== null}

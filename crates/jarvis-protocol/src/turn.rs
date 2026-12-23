@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::attachment::AttachedFiles;
+use crate::history::HISTORY_PREVIEW_CHARS;
 use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
 use crate::tool::{ToolCall, ToolResult};
 use crate::voice::Lang;
@@ -78,6 +79,19 @@ impl UserInput {
         match self {
             Self::Text { attachments, .. } => attachments.as_ref(),
             Self::Voice { .. } | Self::Action { .. } | Self::Notice { .. } => None,
+        }
+    }
+
+    /// What the history names the request by: its text, or the names of its
+    /// files when they were sent alone, cut to [`HISTORY_PREVIEW_CHARS`].
+    #[must_use]
+    pub fn preview(&self) -> String {
+        let cut = |text: &str| text.chars().take(HISTORY_PREVIEW_CHARS).collect();
+        match self.attachments() {
+            Some(files) if self.text().is_empty() => {
+                cut(&files.names().collect::<Vec<_>>().join(", "))
+            }
+            Some(_) | None => cut(self.text()),
         }
     }
 
@@ -256,6 +270,21 @@ mod tests {
         first_word_ms: None,
         total_ms: crate::Millis::new(50),
     };
+
+    #[test]
+    fn a_request_is_named_by_its_text_or_else_by_its_files() {
+        let input = |text: &str| UserInput::Text {
+            text: text.to_owned(),
+            attachments: Some(
+                AttachedFiles::try_from(vec![r"C:\a\cours.pdf".into(), "/b/fiche.txt".into()])
+                    .unwrap(),
+            ),
+        };
+        assert_eq!(input("Compare").preview(), "Compare");
+        assert_eq!(input("").preview(), "cours.pdf, fiche.txt");
+        let long = input(&"é".repeat(HISTORY_PREVIEW_CHARS + 1)).preview();
+        assert_eq!(long.chars().count(), HISTORY_PREVIEW_CHARS);
+    }
 
     #[test]
     fn a_running_turn_ends_once() {

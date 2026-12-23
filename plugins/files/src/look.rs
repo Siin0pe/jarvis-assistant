@@ -6,17 +6,14 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, as_text, found};
+use crate::part::part;
+use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
+use crate::picture::{Picture, picture};
 
 /// Search results at most, proposed (ADR-0063).
 pub const SEARCH_MAX_RESULTS: usize = 100;
 /// Entries one search visits at most, proposed (ADR-0063).
 pub const SEARCH_MAX_VISITED: usize = 100_000;
-/// The largest image read: 8 MiB, proposed (ADR-0126).
-pub const IMAGE_MAX_BYTES: u64 = 8 * 1024 * 1024;
-/// Bytes read to tell an image: a PNG's signature is 8 bytes long, a JPEG's
-/// is 3.
-const SIGNATURE_BYTES: u64 = 8;
 
 /// The entries of one folder, never deeper: a folder ends with `/`.
 ///
@@ -95,43 +92,30 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     Ok(hits.join("\n"))
 }
 
-/// A file's content, as [`read`] gives it.
+/// What a call gives the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Content {
-    /// A UTF-8 text file, whole.
+    /// A text: a file's or one of its parts, a list, what a change did.
     Text(String),
     /// An image the model can look at.
-    Image {
-        /// Its kind, `image/png` or `image/jpeg`.
-        mime_type: &'static str,
-        /// The file, whole.
-        bytes: Vec<u8>,
-    },
+    Image(Picture),
 }
 
-/// The content of a UTF-8 text file of at most
-/// [`READ_MAX_BYTES`](crate::READ_MAX_BYTES), or of a PNG or JPEG image of at
-/// most [`IMAGE_MAX_BYTES`]. The bytes say which it is, never the name.
+/// Part `number`, from 1, of the UTF-8 text file at `path`
+/// ([`PART_MAX_BYTES`](crate::PART_MAX_BYTES)), or the image there, which has
+/// no parts. What is valid text is text, whatever its first letters: « BMW »
+/// starts as a BMP image does.
 ///
 /// # Errors
 ///
-/// The path is refused, or the file is neither, or too large.
-pub fn read(path: &str) -> Result<Content, FilesError> {
+/// The path is refused, or the file is neither, has no such part, or is over
+/// [`READ_MAX_BYTES`].
+pub fn read(path: &str, number: usize) -> Result<Content, FilesError> {
     let path = absolute(path)?;
-    let mut file = Opened::at(path)?;
-    if let Some(mime_type) = image_type(file.first(SIGNATURE_BYTES)?) {
-        let bytes = file.whole(IMAGE_MAX_BYTES)?;
-        return Ok(Content::Image { mime_type, bytes });
+    match String::from_utf8(Opened::at(path)?.whole(READ_MAX_BYTES)?) {
+        Ok(text) => part(text, number).map(Content::Text),
+        Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
     }
-    as_text(path, file.whole(READ_MAX_BYTES)?).map(Content::Text)
-}
-
-/// The type of the image that starts with `head`, when it is one of the two
-/// kinds given to the model: a capture's and a photo's.
-fn image_type(head: &[u8]) -> Option<&'static str> {
-    infer::get(head)
-        .map(|kind| kind.mime_type())
-        .filter(|mime| matches!(*mime, "image/png" | "image/jpeg"))
 }
 
 #[cfg(test)]
@@ -239,48 +223,43 @@ mod tests {
         assert_eq!(found, "Nothing found.");
     }
 
-    /// A PNG's signature, then `len` bytes more.
-    fn png(len: usize) -> Vec<u8> {
-        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
-        bytes.resize(bytes.len() + len, 0);
-        bytes
-    }
-
     #[test]
-    fn an_image_is_told_by_its_bytes_whatever_its_name() {
+    fn a_file_is_told_by_its_bytes_whatever_its_name() {
         let dir = tempfile::tempdir().expect("a folder");
         let jpeg = vec![0xff, 0xd8, 0xff, 0xe0, 0, 16];
-        for (name, bytes, mime_type) in [
-            ("capture.txt", png(20), "image/png"),
-            ("photo", jpeg, "image/jpeg"),
-        ] {
-            let file = dir.path().join(name);
-            fs::write(&file, &bytes).expect("written");
+        let image = dir.path().join("photo.txt");
+        fs::write(&image, &jpeg).expect("written");
+        assert_eq!(
+            read(&image.to_string_lossy(), 1).expect("read"),
+            Content::Image(Picture {
+                mime_type: "image/jpeg",
+                bytes: jpeg
+            })
+        );
+        // A text that starts as a BMP, a GIF or a WebP image does.
+        for text in ["BMW 2024", "GIF animés", "Format: WEBP"] {
+            let file = dir.path().join("notes.png");
+            fs::write(&file, text).expect("written");
             assert_eq!(
-                read(&file.to_string_lossy()).expect("read"),
-                Content::Image { mime_type, bytes }
+                read(&file.to_string_lossy(), 1).expect("read"),
+                Content::Text(text.to_owned())
             );
         }
-        let text = dir.path().join("notes.png");
-        fs::write(&text, "bonjour").expect("written");
-        assert_eq!(
-            read(&text.to_string_lossy()).expect("read"),
-            Content::Text("bonjour".to_owned())
-        );
     }
 
     #[test]
-    fn an_image_has_a_limit_of_its_own_and_another_binary_is_refused() {
+    fn a_text_is_read_in_parts_up_to_the_limit() {
         let dir = tempfile::tempdir().expect("a folder");
-        let file = dir.path().join("photo.png");
+        let file = dir.path().join("long.txt");
         let path = file.to_string_lossy();
-        let largest = usize::try_from(IMAGE_MAX_BYTES).expect("small") - png(0).len();
-        fs::write(&file, png(largest)).expect("written");
-        assert!(matches!(read(&path), Ok(Content::Image { .. })));
-        fs::write(&file, png(largest + 1)).expect("written");
-        assert!(matches!(read(&path), Err(FilesError::TooLarge(_))));
-        // A GIF, which `infer` knows and Jarvis does not show.
-        fs::write(&file, b"GIF89a\xff\xff").expect("written");
-        assert!(matches!(read(&path), Err(FilesError::NotText(_))));
+        let largest = usize::try_from(READ_MAX_BYTES).expect("small");
+        fs::write(&file, "a".repeat(largest)).expect("written");
+        let Content::Text(second) = read(&path, 2).expect("read") else {
+            panic!("a text");
+        };
+        assert!(second.starts_with("[Part 2 of "), "{}", &second[..40]);
+        fs::write(&file, "a".repeat(largest + 1)).expect("written");
+        let refused = read(&path, 1).expect_err("over the limit").to_string();
+        assert!(refused.ends_with("too large: 8.0 MiB at most"), "{refused}");
     }
 }

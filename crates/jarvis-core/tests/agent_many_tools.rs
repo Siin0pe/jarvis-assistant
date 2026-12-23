@@ -44,7 +44,7 @@ fn sent_tokens(request: &ChatRequest) -> usize {
                 .iter()
                 .map(|part| match part {
                     ToolContent::Text { text } => estimated(text),
-                    ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => 2_048,
+                    ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => 1_280,
                 })
                 .sum(),
             ChatMessage::Assistant { text, tool_calls } => {

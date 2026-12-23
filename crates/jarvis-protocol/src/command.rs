@@ -66,7 +66,7 @@ pub enum Command {
     /// as a plugin's or as Jarvis's own words (ADR-0007 §6).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
-        /// The request, as typed.
+        /// The request, as typed; empty when files are sent alone.
         text: String,
         /// The files the user attached, their paths alone: left out when
         /// there is none. A request with files always starts a turn, its
