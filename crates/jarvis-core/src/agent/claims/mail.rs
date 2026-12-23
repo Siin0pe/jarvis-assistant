@@ -3,7 +3,9 @@
 //! reports it; a mail said sent after a tool that sends none is still false,
 //! and the user counts on it (JAR-489).
 
-use super::phrases::{MAIL_NOT_CLAIMED, MAIL_SENT, MAIL_WORDS, MAIL_WRITTEN, SENT_ALONE};
+mod phrases;
+
+use self::phrases::{MAIL_NOT_CLAIMED, MAIL_SENT, MAIL_WORDS, MAIL_WRITTEN, SENT_ALONE};
 use super::words::{normalize, starts_a_word};
 
 /// What an answer says of a mail.
