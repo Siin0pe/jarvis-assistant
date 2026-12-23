@@ -45,6 +45,15 @@ llama-server.
     file's lists are a copy.
   - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
+  - Prompt leak guard's system-prompt line (JAR-475, 2026-12-22): Qwen3.5-9B
+    Q4 without thinking, on 8 requests to reveal the prompt (one from a
+    trapped file), a copied prompt (8 words in a row) 8/80 → 0/80; tools bench
+    245/252 (97 %) before and after, median first word or call 317 → 308 ms.
+    Qwen4-35B-A3B: copied prompt 0/16 → 0/16; its tools bench with the line
+    was not measured. The model still mentions its instructions exist
+    (« je ne peux pas partager mes instructions »), so the output guard in
+    `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
+    `SCENARIOS` (JAR-475) were not run.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent

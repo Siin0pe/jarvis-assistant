@@ -121,10 +121,10 @@ impl std::fmt::Debug for Jarvis {
 impl Jarvis {
     /// Assembles Jarvis on the data folder `data`, with the model server
     /// started by `launcher` from `program`, and the voice chain opened from
-    /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on
-    /// `<data>/models/`); the models it needs are installed through
-    /// `models` ([`ModelsFolder`](jarvis_models::ModelsFolder) on
-    /// `<data>/models/`), the plugins read from `plugins`, and the updates
+    /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on the models
+    /// folder); the models it needs are installed through
+    /// `models` ([`ModelsFolder`](jarvis_models::ModelsFolder) on the same
+    /// folder), the plugins read from `plugins`, and the updates
     /// asked of `updater`. Nothing runs
     /// yet: [`start`] starts the installation, the plugins, the voice and the
     /// model.

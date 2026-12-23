@@ -52,6 +52,9 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
         // Jarvis's own settings: a « oui » obtained by a text the model read
         // would let it rewrite its own permissions.
         Place::Data => Some(format!("{canonical} is in Jarvis's data folder")),
+        // The models it runs: refused like the data folder, even absent
+        // (ADR-0128).
+        Place::Models => Some(format!("{canonical} is in Jarvis's models folder")),
         // Its programs and the manifests read at the next start: a write
         // there changes what runs without a card (ADR-0077).
         Place::Installation => Some(format!("{canonical} is in Jarvis's installation folder")),
@@ -59,6 +62,7 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
         Place::Forbidden => Some(format!("{canonical} is in a folder the user forbids")),
         // Deleting or moving the folder takes what it holds along.
         Place::HoldsData => Some(format!("{canonical} holds Jarvis's data folder")),
+        Place::HoldsModels => Some(format!("{canonical} holds Jarvis's models folder")),
         Place::HoldsInstallation => Some(format!("{canonical} holds Jarvis's installation folder")),
         Place::HoldsForbidden => Some(format!("{canonical} holds a folder the user forbids")),
         Place::Protected | Place::HoldsProtected | Place::Elsewhere => None,
@@ -118,9 +122,11 @@ pub(super) fn assess(
                 }
             }
             Place::Data
+            | Place::Models
             | Place::Installation
             | Place::Forbidden
             | Place::HoldsData
+            | Place::HoldsModels
             | Place::HoldsInstallation
             | Place::HoldsForbidden
             | Place::Elsewhere => {}

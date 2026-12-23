@@ -100,3 +100,26 @@ async fn a_full_disk_is_refused_with_a_reason_the_user_can_read() {
     assert!(err.reason.contains("2.0 GB free"), "{}", err.reason);
     assert!(!dest.path().join("fake-language-8gb").exists());
 }
+
+#[tokio::test]
+async fn a_missing_models_folder_is_not_created_and_refuses_a_download() {
+    let temp = tempfile::tempdir().unwrap();
+    let missing = temp
+        .path()
+        .join("absent-disk")
+        .join("Jarvis")
+        .join("models");
+    let manifest = Manifest::from_toml(FIXTURE).unwrap();
+    let store = ModelsFolder::new(manifest, &missing);
+
+    let err = store.needed().await.unwrap_err();
+    assert_eq!(err.failure, ModelFailure::Folder);
+    assert!(!missing.exists(), "the store created the missing folder");
+
+    let err = store
+        .install("fake-language-8gb", &|_| {}, CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(err.failure, ModelFailure::Folder);
+    assert!(!missing.exists(), "a download created the missing folder");
+}
