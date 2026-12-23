@@ -281,9 +281,8 @@ impl LeakGuard {
         if let Some(at) = copy_at(&words) {
             return self.cut_off(at, &spans);
         }
-        let held = held_suffix(&words);
-        if held > 0 {
-            return self.release(spans[words.len() - held].0);
+        if held_suffix(&words) > 0 {
+            return String::new();
         }
         let Some(start) = trailing_word_start(&self.pending) else {
             let end = self.pending.len();
