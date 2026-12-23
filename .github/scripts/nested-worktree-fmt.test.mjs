@@ -6,6 +6,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { cleanGitEnv } from "./support/git-env.mjs";
+
 const ROOT_MANIFEST = fileURLToPath(new URL("../../Cargo.toml", import.meta.url));
 
 function workspaceExclude(cargoToml) {
@@ -30,8 +32,9 @@ function writeFiles(root, files) {
 function runFmtInNestedWorktree(t, exclude) {
   const root = mkdtempSync(join(tmpdir(), "jarvis-nested-worktree-"));
   const worktree = join(root, ".claude", "worktrees", "nested");
+  const env = cleanGitEnv();
   t.after(() => {
-    spawnSync("git", ["worktree", "remove", "--force", worktree], { cwd: root, stdio: "ignore" });
+    spawnSync("git", ["worktree", "remove", "--force", worktree], { cwd: root, env, stdio: "ignore" });
     rmSync(root, { recursive: true, force: true, maxRetries: 3 });
   });
 
@@ -67,7 +70,7 @@ function runFmtInNestedWorktree(t, exclude) {
     "vendor/dep/src/lib.rs": "pub fn one() -> u8 {\n    1\n}\n",
   });
 
-  const git = (args) => execFileSync("git", args, { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+  const git = (args) => execFileSync("git", args, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   git(["init", "--quiet"]);
   git(["add", "."]);
   git([
@@ -86,6 +89,7 @@ function runFmtInNestedWorktree(t, exclude) {
 
   return spawnSync("cargo", ["fmt", "--all", "--", "--check"], {
     cwd: worktree,
+    env,
     encoding: "utf8",
   });
 }
