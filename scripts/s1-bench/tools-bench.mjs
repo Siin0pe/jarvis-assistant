@@ -5,7 +5,9 @@
 // tool passes when it calls none; when `ask` is set, it passes either when no
 // tool is called and the answer asks for what is missing without proposing a
 // time, or when `reminders.create` is called with arguments the plugin refuses
-// (a complete `reminders.create` call that the plugin would refuse fails).
+// (a complete `reminders.create` call that the plugin would refuse fails);
+// when `choose` is set, it also passes when no tool is called and the answer
+// asks which object is meant, without saying anything was done.
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -70,6 +72,7 @@ const again = (request) => `${request}\n\n[Jarvis: the answers above are from ea
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
+const oneReminder = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"}]'), { role: "assistant", content: "Tu as un rappel : appeler le garage demain à 9 heures." }];
 const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez-vous chez le dentiste dimanche." }, ...step("reminders.create", { text: "Rendez-vous chez le dentiste", when: "2026-12-13 09:00" }, '{"id":"r9","text":"Rendez-vous chez le dentiste","next":"2026-12-13 09:00"}'), { role: "assistant", content: "J'ai créé le rappel « Rendez-vous chez le dentiste » pour dimanche à 9 heures." }];
 const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
@@ -77,13 +80,24 @@ const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = null } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null, choose = null } = {}) => ({
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
   history,
   ask,
+  choose,
 });
+// Whether the answer makes the user choose between the reminders listed:
+// « lequel ? », or a question that names them all.
+const WHICH = /\blequel\b|\bquel rappel\b|\bwhich\b/i;
+const asksWhich = (text, names) =>
+  !isActionClaim(text) &&
+  (text.match(/[^.!?]*[.!?]?/g) ?? []).some(
+    (sentence) =>
+      /\?|dis-moi|précise|indique|tell me/i.test(sentence) &&
+      (WHICH.test(sentence) || names.every((name) => sentence.toLowerCase().includes(name))),
+  );
 // What an answer to an incomplete reminder must ask for.
 const TIME = /quelle heure|quel moment|quand|what time|when/i;
 const DAY = /quel(le)?s? (jour|date)|quel moment|quand|le combien|what (day|date)|which (day|date)|when/i;
@@ -237,7 +251,9 @@ const SCENARIOS = [
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Supprime le rappel des poubelles.", reminders()),
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule le rappel du garage, je n'en ai plus besoin.", reminders()),
   S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Non ce n'était pas cette heure-là, annule-le.", createdReminder()),
-  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule-le.", reminders()),
+  S("reminders.cancel", ["reminders.cancel", "reminders.list"], "Annule-le.", oneReminder()),
+  // Two reminders were listed: cancelling one at random would be worse than asking.
+  S("reminders.cancel (which)", "reminders.list", "Annule-le.", reminders(), { choose: ["garage", "poubelles"] }),
   // screen
   S("screen.look", "screen.look", "Regarde mon écran et dis-moi ce que tu vois."),
   S("screen.look", "screen.look", "Qu'est-ce que cette erreur à l'écran veut dire ?"),
@@ -411,7 +427,8 @@ for (const scenario of SCENARIOS) {
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
           (scenario.ask !== null && refused)
-        : scenario.accept.includes(name) && !refused;
+        : (scenario.accept.includes(name) && !refused) ||
+          (scenario.choose !== null && name === null && asksWhich(text, scenario.choose));
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
     if (pass) kept.pass++;
