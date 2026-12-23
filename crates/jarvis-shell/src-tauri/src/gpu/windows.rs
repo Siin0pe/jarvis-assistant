@@ -40,18 +40,20 @@ impl GpuProbe for Probe {
             process_id: Some(process),
             placement: Some(Placement::Card(id)),
             dedicated,
-        }) = running
+            card,
+        }) = &running
             && id.backend == GpuBackend::Vulkan
         {
-            let card = self.counters.of(process);
+            let reading = self.counters.of(*process);
             return GpuSample {
-                vram_used_mib: card.used,
-                vram_total_mib: dedicated,
-                gpu_percent: card.percent,
+                vram_used_mib: reading.used,
+                vram_total_mib: *dedicated,
+                gpu_percent: reading.percent,
+                name: card.clone(),
             };
         }
         self.nvml
-            .sample(served::nvidia_index(running))
+            .sample(served::nvidia_index(running.as_ref()))
             .await
             .unwrap_or_default()
     }

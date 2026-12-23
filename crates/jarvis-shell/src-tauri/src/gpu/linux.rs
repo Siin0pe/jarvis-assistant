@@ -51,7 +51,9 @@ impl Probe {
 impl GpuProbe for Probe {
     async fn sample(&self) -> GpuSample {
         if let Some((nvml, server)) = &self.cards
-            && let Some(sample) = nvml.sample(served::nvidia_index(server.running())).await
+            && let Some(sample) = nvml
+                .sample(served::nvidia_index(server.running().as_ref()))
+                .await
         {
             return sample;
         }

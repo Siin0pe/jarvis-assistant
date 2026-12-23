@@ -1,7 +1,9 @@
 <script lang="ts">
   // The footer's telemetry (EF-13): the processor, the
   // graphics card and the speed with the curve of their last minute, from
-  // `telemetry.tick`, in tabular figures. Only these three. A value the core does not know reads « — ».
+  // `telemetry.tick`, in tabular figures. Only these three. A value the core
+  // does not know reads « — ». The name of the card measured shows over its
+  // load while the pointer or the keyboard is on it.
   import type { Lang } from "../../protocol/Lang";
   import type { Reading, Telemetry } from "../../stores/hud";
   import { texts } from "../../texts";
@@ -22,10 +24,15 @@
 
 <dl class="telemetry num" aria-label={texts.telemetry.label}>
   {#each ["cpu", "gpu", "speed"] as const as name (name)}
-    <div class={name}>
+    {@const card = name === "gpu" ? (tick?.gpuName ?? null) : null}
+    <!-- The keyboard reaches the name as the pointer does (ENF-07); without
+         a name there is nothing to stop at. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class={name} tabindex={card === null ? undefined : 0}>
       <dt>{texts.telemetry[name]}</dt>
       <dd class="figure">{shown[name]}</dd>
       <dd><Sparkline path={curves[name]} /></dd>
+      {#if card !== null}<dd class="tooltip">{card}</dd>{/if}
     </div>
   {/each}
 </dl>
@@ -60,5 +67,40 @@
 
   .speed .figure {
     min-width: 7ch;
+  }
+
+  .gpu {
+    position: relative;
+  }
+
+  /* As the corner actions' tooltips, above the load: against it, so the
+     pointer can move onto it (WCAG 1.4.13). Transparent rather than hidden:
+     a screen reader still reads the name. */
+  .tooltip {
+    position: absolute;
+    z-index: 1;
+    bottom: 100%;
+    left: 0;
+    padding: var(--space-2) var(--space-8);
+    border: var(--stroke-hairline) solid var(--color-line);
+    background: var(--color-surface-raised);
+    font-family: var(--font-condensed);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-condensed);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-switch) var(--ease-fade);
+  }
+
+  .gpu:hover .tooltip,
+  .gpu:focus-visible .tooltip {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tooltip {
+      transition: none;
+    }
   }
 </style>

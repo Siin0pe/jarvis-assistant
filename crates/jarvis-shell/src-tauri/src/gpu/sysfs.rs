@@ -61,6 +61,8 @@ fn card(path: &Path) -> GpuSample {
         vram_used_mib: read_mib(&device.join(VRAM_USED)),
         vram_total_mib: read_mib(&device.join(VRAM_TOTAL)),
         gpu_percent: read_percent(&device.join(BUSY_PERCENT)),
+        // The kernel gives a PCI id here, not the card's name.
+        name: None,
     }
 }
 
@@ -115,6 +117,7 @@ mod tests {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(2_048)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(8_192)),
                 gpu_percent: Some(37.0),
+                name: None,
             }
         );
     }
@@ -130,6 +133,7 @@ mod tests {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(1_024)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(4_096)),
                 gpu_percent: None,
+                name: None,
             }
         );
     }
@@ -146,6 +150,7 @@ mod tests {
                 vram_used_mib: None,
                 vram_total_mib: Some(jarvis_protocol::Mib::new(4_096)),
                 gpu_percent: None,
+                name: None,
             }
         );
     }

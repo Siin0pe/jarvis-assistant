@@ -22,6 +22,7 @@ impl GpuProbe for FixedGpu {
             vram_used_mib: Some(jarvis_protocol::Mib::new(5_120)),
             vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             gpu_percent: Some(37.5),
+            name: Some("NVIDIA GeForce RTX 4060".to_owned()),
         }
     }
 

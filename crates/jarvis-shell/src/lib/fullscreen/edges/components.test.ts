@@ -123,6 +123,7 @@ describe("Telemetry", () => {
         vramUsedMib: null,
         vramTotalMib: null,
         gpuPercent: null,
+        gpuName: null,
         cpuPercent: null,
         tokensPerSecond: null,
         lastFirstWordMs: null,
@@ -137,6 +138,31 @@ describe("Telemetry", () => {
     expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent)).toEqual(["—", "—", "—"]);
     // The footer's three figures: CPU, GPU and speed.
     expect([...root.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["CPU", "GPU", "Débit"]);
+    // No name to show: the keyboard does not stop there.
+    expect(root.querySelector(".tooltip")).toBeNull();
+    expect(root.querySelector("[tabindex]")).toBeNull();
+  });
+
+  it("names the card measured over its load alone, reached by the keyboard too", () => {
+    const root = render(Telemetry, {
+      tick: {
+        vramUsedMib: 4_349,
+        vramTotalMib: 16_368,
+        gpuPercent: 93,
+        gpuName: "AMD Radeon RX 6800 XT",
+        cpuPercent: 12,
+        tokensPerSecond: 88,
+        lastFirstWordMs: null,
+        lastFirstTokenMs: null,
+        contextUsedTokens: 0,
+        contextMaxTokens: 32_768,
+      },
+      history: [],
+      lang: "fr",
+    });
+    expect([...root.querySelectorAll(".tooltip")].map((d) => d.textContent)).toEqual(["AMD Radeon RX 6800 XT"]);
+    expect(find(root, ".gpu .tooltip")).not.toBeNull();
+    expect([...root.querySelectorAll("[tabindex]")].map((d) => d.className.split(" ")[0])).toEqual(["gpu"]);
   });
 });
 

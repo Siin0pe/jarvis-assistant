@@ -90,7 +90,7 @@ async fn a_listing_that_never_ends_does_not_hold_the_start() {
 }
 
 #[tokio::test]
-async fn the_running_server_says_its_process_and_its_cards_memory() {
+async fn the_running_server_says_its_process_its_card_and_the_cards_memory() {
     let s = on_radeon(GraphicsChoice::Automatic);
     assert_eq!(s.manager.running(), None);
     s.manager.start(&s.profile).await.unwrap();
@@ -98,6 +98,7 @@ async fn the_running_server_says_its_process_and_its_cards_memory() {
     assert_eq!(running.process_id, Some(FAKE_PROCESS));
     assert_eq!(running.placement, Some(Placement::Card(RADEON)));
     assert_eq!(running.dedicated, Some(Mib::new(16_368)));
+    assert_eq!(running.card.as_deref(), Some("AMD Radeon RX 6800 XT"));
     s.manager.stop().await.unwrap();
     assert_eq!(s.manager.running(), None);
 }

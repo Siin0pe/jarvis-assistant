@@ -38,7 +38,7 @@ pub struct LlamaServerManager {
 
 /// A server that answers, for the telemetry
 /// ([`LlamaServerManager::running`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunningServer {
     /// Its process, for the system.
     pub process_id: Option<u32>,
@@ -47,6 +47,9 @@ pub struct RunningServer {
     /// The memory of its card; `None` on the processor, on a card that
     /// shares the machine's memory, or when it is not known.
     pub dedicated: Option<Mib>,
+    /// The name of its card, as the card's driver reports it; `None` on the
+    /// processor, or when it is not known.
+    pub card: Option<String>,
 }
 
 /// What the manager holds of the running server. The lock is never held while
@@ -117,20 +120,19 @@ impl LlamaServerManager {
             let serving = serving.as_ref()?;
             (serving.process_id, serving.placement)
         };
-        let dedicated = match placement {
-            Some(Placement::Card(id)) => self
-                .inner
-                .devices
-                .get()
-                .and_then(|devices| devices.get(id))
-                .filter(|device| !device.shared)
-                .map(|device| device.total),
+        let device = match placement {
+            Some(Placement::Card(id)) => {
+                self.inner.devices.get().and_then(|devices| devices.get(id))
+            }
             Some(Placement::Processor) | None => None,
         };
         Some(RunningServer {
             process_id,
             placement,
-            dedicated,
+            dedicated: device
+                .filter(|device| !device.shared)
+                .map(|device| device.total),
+            card: device.map(|device| device.name.clone()),
         })
     }
 }

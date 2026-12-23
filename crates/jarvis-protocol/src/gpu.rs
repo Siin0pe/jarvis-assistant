@@ -74,7 +74,7 @@ pub struct GraphicsCard {
 /// One reading of the graphics card. A value the system did not give is
 /// `None`, never zero: a machine without a graphics card, or a system whose
 /// reading is not built, shows nothing rather than an empty card.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct GpuSample {
     /// Video memory used, in MiB.
     pub vram_used_mib: Option<crate::Mib>,
@@ -82,6 +82,8 @@ pub struct GpuSample {
     pub vram_total_mib: Option<crate::Mib>,
     /// Load of the card, 0 to 100.
     pub gpu_percent: Option<f32>,
+    /// The name of the card read, as its driver reports it.
+    pub name: Option<String>,
 }
 
 /// Reads the graphics card, once a second while the HUD is visible.

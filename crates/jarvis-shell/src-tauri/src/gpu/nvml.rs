@@ -93,6 +93,7 @@ fn read(nvml: &Nvml, index: u32) -> Option<GpuSample> {
             .and_then(|memory| mib(memory.total))
             .map(jarvis_protocol::Mib::new),
         gpu_percent: usage.and_then(|usage| percent(usage.gpu)),
+        name: device.name().ok(),
     })
 }
 

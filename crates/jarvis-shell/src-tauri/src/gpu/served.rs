@@ -32,7 +32,7 @@ fn described(device: Device, driver_version: Option<String>) -> GraphicsCard {
 
 /// The number of the NVIDIA card to read: the server's when CUDA computes,
 /// the first one otherwise.
-pub(crate) fn nvidia_index(running: Option<RunningServer>) -> u32 {
+pub(crate) fn nvidia_index(running: Option<&RunningServer>) -> u32 {
     match running.and_then(|running| running.placement) {
         Some(Placement::Card(id)) if id.backend == GpuBackend::Cuda => id.index,
         Some(Placement::Card(_) | Placement::Processor) | None => 0,
@@ -51,16 +51,17 @@ mod tests {
             process_id: Some(42),
             placement: Some(placement),
             dedicated: None,
+            card: None,
         }
     }
 
     #[test]
     fn the_nvidia_card_read_is_the_servers() {
         let card = |backend, index| Placement::Card(DeviceId { backend, index });
-        assert_eq!(nvidia_index(Some(on(card(GpuBackend::Cuda, 1)))), 1);
+        assert_eq!(nvidia_index(Some(&on(card(GpuBackend::Cuda, 1)))), 1);
         // Vulkan's numbers are not NVIDIA's.
-        assert_eq!(nvidia_index(Some(on(card(GpuBackend::Vulkan, 1)))), 0);
-        assert_eq!(nvidia_index(Some(on(Placement::Processor))), 0);
+        assert_eq!(nvidia_index(Some(&on(card(GpuBackend::Vulkan, 1)))), 0);
+        assert_eq!(nvidia_index(Some(&on(Placement::Processor))), 0);
         assert_eq!(nvidia_index(None), 0);
     }
 
