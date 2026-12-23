@@ -1,6 +1,6 @@
 //! The models the application installs itself, behind the core's
 //! [`ModelStore`] port: those of the manifest with an `app` part, in the
-//! models folder (`<data>/models/`).
+//! models folder (`<data>/models/` or the chosen one, ADR-0128).
 
 use std::path::PathBuf;
 use std::sync::Arc;

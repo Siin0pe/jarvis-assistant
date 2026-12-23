@@ -1,5 +1,6 @@
 //! The real parts of the voice chain: the voices and the speech detector
-//! of `models.lock`, installed under `<data>/models/`, the system's
+//! of `models.lock`, installed under the models folder (`<data>/models/` or
+//! the chosen one, ADR-0128), the system's
 //! loudspeaker and microphones, or other devices (a file, for the end-to-end
 //! test of the whole chain on a machine without sound).
 
@@ -39,7 +40,7 @@ impl std::fmt::Debug for SystemVoice {
 }
 
 impl SystemVoice {
-    /// The voice chain on the models of `models_dir` (`<data>/models/`)
+    /// The voice chain on the models of `models_dir` (the models folder)
     /// resolved through `models`, the system's microphones and default
     /// loudspeaker.
     #[must_use]
