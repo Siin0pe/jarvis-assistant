@@ -140,7 +140,7 @@ impl ExercisesArgs {
                     labels.source,
                     &mut exercise_parts,
                 )?;
-                exercise.answer_parts(&name, &mut answers, &mut answer_parts)?;
+                exercise.answer_parts(name, &mut answers, &mut answer_parts)?;
             }
         }
         let exercises = Document {
@@ -173,6 +173,7 @@ impl ExerciseArgs {
         let statement = budget
             .optional(Some(self.statement.as_str()))?
             .ok_or_else(|| StudyError::Invalid(format!("{name} has no statement")))?;
+        // A copy: `answer_parts` takes the name after this.
         parts.push(Part::Subheading(name.to_owned()));
         parts.extend(paragraphs(&statement));
         if let Some(code) = self.code_example(budget, self.code.as_deref())? {
@@ -187,7 +188,7 @@ impl ExerciseArgs {
     /// Appends the exercise's heading, answer and answer code.
     fn answer_parts(
         &self,
-        name: &str,
+        name: String,
         budget: &mut Budget,
         parts: &mut Vec<Part>,
     ) -> Result<(), StudyError> {
@@ -196,7 +197,7 @@ impl ExerciseArgs {
         if answer.is_none() && code.is_none() {
             return Err(StudyError::Invalid(format!("{name} has no answer")));
         }
-        parts.push(Part::Subheading(name.to_owned()));
+        parts.push(Part::Subheading(name));
         if let Some(answer) = answer {
             parts.extend(paragraphs(&answer));
         }

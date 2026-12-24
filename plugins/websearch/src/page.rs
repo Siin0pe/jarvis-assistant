@@ -72,7 +72,7 @@ impl WebSearch {
         if text.is_empty() {
             return Err(crate::Error::NoText);
         }
-        let (text, text_cut) = truncate(&text, self.config.max_text_bytes);
+        let (text, text_cut) = truncate(text, self.config.max_text_bytes);
         let site = article
             .site_name
             .map(|name| one_line(&name))
@@ -97,7 +97,7 @@ impl WebSearch {
 /// A plain-text page: its text as it is, no readability pass.
 fn plain(body: &str, url: &Url, cut: bool, max_text: usize) -> Page {
     let text = normalize_text(body);
-    let (text, text_cut) = truncate(&text, max_text);
+    let (text, text_cut) = truncate(text, max_text);
     let site = site_of(url);
     Page {
         url: url.to_string(),
@@ -157,13 +157,15 @@ fn normalize_text(text: &str) -> String {
 }
 
 /// `text` cut to `max_bytes`, on a character boundary, and whether it was.
-pub(crate) fn truncate(text: &str, max_bytes: usize) -> (String, bool) {
+pub(crate) fn truncate(mut text: String, max_bytes: usize) -> (String, bool) {
     if text.len() <= max_bytes {
-        return (text.to_owned(), false);
+        return (text, false);
     }
     let mut end = max_bytes;
     while end > 0 && !text.is_char_boundary(end) {
         end -= 1;
     }
-    (text[..end].trim_end().to_owned(), true)
+    text.truncate(end);
+    text.truncate(text.trim_end().len());
+    (text, true)
 }

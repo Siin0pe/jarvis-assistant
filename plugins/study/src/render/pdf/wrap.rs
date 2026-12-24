@@ -67,7 +67,7 @@ pub(super) fn wrap(pieces: &[Piece<'_>], size: f32, width: f32) -> Vec<Vec<Run>>
             };
             let fits = word.font.width(&text, size);
             if x + space + fits <= width {
-                push(&mut current, word.font, word.color, size, x, space, &text);
+                push(&mut current, word.font, word.color, size, x, space, text);
                 x += space + fits;
                 break;
             }
@@ -83,7 +83,7 @@ pub(super) fn wrap(pieces: &[Piece<'_>], size: f32, width: f32) -> Vec<Vec<Run>>
                 .last()
                 .unwrap_or(1);
             let rest = text.split_off(cut);
-            push(&mut current, word.font, word.color, size, 0.0, 0.0, &text);
+            push(&mut current, word.font, word.color, size, 0.0, 0.0, text);
             lines.push(std::mem::take(&mut current));
             x = 0.0;
             if rest.is_empty() {
@@ -100,20 +100,20 @@ pub(super) fn wrap(pieces: &[Piece<'_>], size: f32, width: f32) -> Vec<Vec<Run>>
 
 /// Appends `text` to the line, merged into the last run when it has the same
 /// font and colour.
-fn push(line: &mut Vec<Run>, font: Font, color: Rgb, size: f32, x: f32, space: f32, text: &[u8]) {
+fn push(line: &mut Vec<Run>, font: Font, color: Rgb, size: f32, x: f32, space: f32, text: Vec<u8>) {
     match line.last_mut() {
         Some(last) if last.font == font && last.color == color => {
             if space > 0.0 {
                 last.text.push(b' ');
             }
-            last.text.extend_from_slice(text);
+            last.text.extend(text);
         }
         _ => line.push(Run {
             font,
             size,
             color,
             x: x + space,
-            text: text.to_vec(),
+            text,
         }),
     }
 }
