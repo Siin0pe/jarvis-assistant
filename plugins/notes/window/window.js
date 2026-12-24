@@ -168,6 +168,8 @@ export function start(doc, port) {
     element.dataset.id = note.id;
     const text = doc.createElement("div");
     text.append(line("text", note.extract), line("date muted", dayText(note.date, w.locale)));
+    // Jarvis's card names no note removed from here: the list marks it.
+    if (landing?.id === note.id) text.append(line("question", w.removing));
     const actions = doc.createElement("div");
     actions.className = "actions";
     if (removing === note.id) {
@@ -302,6 +304,7 @@ export function start(doc, port) {
       if (editing === note.id) reset();
     } else {
       landing = null;
+      render();
       if (doc.activeElement === doc.body) focusIn(note.id, "remove");
     }
   }

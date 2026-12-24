@@ -19,6 +19,7 @@ const NO_NOTE = "The user has no note.";
  *   addButton: string, saveButton: string, cancelButton: string,
  *   editButton: string, removeButton: string, confirmButton: string, keepButton: string,
  *   editFor: Phrase, removeFor: Phrase, confirmFor: Phrase, keepFor: Phrase, question: string,
+ *   removing: string,
  *   none: string, noMatch: string, loading: string, failed: string, unread: string,
  *   refused: string, missing: string, unsaved: string,
  *   moved: string, reloaded: string, cut: (count: number) => string }} Words
@@ -96,6 +97,7 @@ const WORDS = {
     confirmFor: (text) => `Effacer la note « ${text} » pour de bon`,
     keepFor: (text) => `Garder la note « ${text} »`,
     question: "Effacer cette note ?",
+    removing: "Effacement demandé pour cette note.",
     none: "Aucune note pour l'instant.",
     noMatch: "Aucune note ne contient ces mots.",
     loading: "Lecture des notes…",
@@ -134,6 +136,7 @@ const WORDS = {
     confirmFor: (text) => `Delete the note "${text}" for good`,
     keepFor: (text) => `Keep the note "${text}"`,
     question: "Delete this note?",
+    removing: "Removal asked for this note.",
     none: "No note yet.",
     noMatch: "No note holds these words.",
     loading: "Reading the notes…",

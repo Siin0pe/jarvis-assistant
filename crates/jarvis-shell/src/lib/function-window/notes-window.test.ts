@@ -367,6 +367,8 @@ describe("the notes' window", () => {
     const hud = await listed();
     press("Effacer la note « Pointure de Sam : 38 »");
     press("Effacer la note « Pointure de Sam : 38 » pour de bon");
+    // The note asked about stays marked while Jarvis's card is open.
+    expect(document.querySelector("#list .question")!.closest("li")!.dataset.id).toBe("n1");
     // A second press while the first runs sends nothing.
     press("Modifier la note « Le code du local est 4821 »");
     expect(hud.posted).toHaveLength(2);
@@ -376,6 +378,7 @@ describe("the notes' window", () => {
     expect(focused()).toBe("Effacer la note « Pointure de Sam : 38 »");
     expect(texts()).toHaveLength(3);
     expect(status()).toBe("Jarvis n'a pas pu faire ce changement.");
+    expect(document.querySelector("#list .question")).toBeNull();
   });
 
   it("shows a note added by voice, keeping the search, the text being written and the focus", async () => {
