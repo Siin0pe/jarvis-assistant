@@ -2,8 +2,11 @@
 //! (`context_size.rs`), apart so the manager and it do not import each other.
 
 use std::collections::HashMap;
+use std::sync::Weak;
 
-use jarvis_protocol::{Bytes, ContextSize, Mib, ModelProfileId};
+use jarvis_protocol::{Bytes, ContextSize, Mib, ModelProfileId, TurnId};
+
+use crate::orchestrator::BetweenAnswers;
 
 /// What sizes the context of the next launch.
 #[derive(Debug, Default)]
@@ -15,8 +18,13 @@ pub(super) struct ContextSizing {
     /// what each token of context takes. A profile not listed keeps its
     /// `ctxSize`.
     pub(super) models: HashMap<ModelProfileId, (Mib, Bytes)>,
-    /// The size the last launch asked for, whatever it got.
-    pub(super) asked: Option<u32>,
+    /// The choice and the size of the last launch, whatever it got: the
+    /// same choice giving the same size is not tried again after a fall back.
+    pub(super) asked: Option<(ContextSize, u32)>,
+    /// The last answer seen ending.
+    pub(super) ended: Option<TurnId>,
+    /// Where a restart waits for its turn, set at assembly.
+    pub(super) answers: Option<Weak<dyn BetweenAnswers>>,
     /// The first load of Jarvis runs: a size chosen meanwhile is launched
     /// after it, rather than cancelling it.
     pub(super) first_load: bool,

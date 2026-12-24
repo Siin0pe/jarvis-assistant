@@ -274,6 +274,7 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
+        profiles.restart_between_answers(Arc::downgrade(&orchestrator));
         let (plugins, windows) = plugin_host(HostPorts {
             sources: plugins,
             choices: &plugin_choices,

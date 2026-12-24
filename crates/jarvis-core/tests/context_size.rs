@@ -11,12 +11,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{EventBus, ModelReady, ModelsMoveGate, ProfileManager, Profiles};
+use jarvis_core::{BetweenAnswers, EventBus, ModelReady, ModelsMoveGate, ProfileManager, Profiles};
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
     Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, Lang,
     LatencyStats, Mib, ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId,
-    ModelServer, ModelStrength, ProfileOrigin, ScreenReading, TurnId, TurnStatus, UserInput,
+    ModelServer, ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState,
+    ProfileOrigin, ScreenReading, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, watch};
@@ -414,6 +415,58 @@ async fn a_size_chosen_during_a_models_move_starts_nothing() {
     s.manager.start().await.unwrap();
     assert!(gate.begin());
     choose(&s.bus, ContextSize::K128);
+    pause().await;
+    assert_eq!(s.server.sizes(), [K32]);
+    // The move given up, the size chosen meanwhile is launched.
+    gate.end();
+    s.bus.publish(
+        None,
+        Event::ModelsFolderState {
+            state: ModelsFolderState {
+                folder: ModelsFolderInfo {
+                    folder: "models".to_owned(),
+                    size_bytes: Bytes::new(0),
+                    free_bytes: None,
+                    present: true,
+                    is_default: true,
+                },
+                moving: ModelsFolderMove::Cancelled,
+            },
+        },
+    );
+    assert!(until(|| s.manager.active().ctx_size == K128).await);
+}
+
+#[tokio::test]
+async fn choosing_a_size_by_hand_tries_again_the_one_automatic_fell_back_from() {
+    let s = setup(Launch::OnlySmall, ContextSize::Automatic, Some(12_282));
+    s.manager.start().await.unwrap();
+    assert_eq!(s.server.sizes(), [K128, K32]);
+    choose(&s.bus, ContextSize::K128);
+    assert!(until(|| s.server.sizes() == [K128, K32, K128, K32]).await);
+}
+
+/// Refuses every restart, as the orchestrator does during an answer, and
+/// counts those asked for.
+#[derive(Debug, Default)]
+struct Busy(Mutex<usize>);
+
+#[async_trait]
+impl BetweenAnswers for Busy {
+    async fn between_answers(&self, _ended: Option<TurnId>, _restart: Box<dyn FnOnce() + Send>) {
+        *self.0.lock() += 1;
+    }
+}
+
+#[tokio::test]
+async fn a_restart_refused_between_answers_starts_nothing() {
+    let s = setup(Launch::Ready, ContextSize::K32, None);
+    let busy = Arc::new(Busy::default());
+    s.manager
+        .restart_between_answers(Arc::<Busy>::downgrade(&busy));
+    s.manager.start().await.unwrap();
+    choose(&s.bus, ContextSize::K128);
+    assert!(until(|| *busy.0.lock() == 1).await);
     pause().await;
     assert_eq!(s.server.sizes(), [K32]);
 }

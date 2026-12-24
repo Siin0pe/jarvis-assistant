@@ -13,6 +13,17 @@ use crate::clock::Clock;
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
 
+/// The place between two answers, owned by the
+/// [`Orchestrator`](crate::Orchestrator): what restarts the model server of
+/// its own accord asks for it, so no request is cut.
+#[async_trait]
+pub trait BetweenAnswers: Send + Sync {
+    /// Runs `restart` while no request can start. Not run while an answer
+    /// other than `ended`, the last one seen ending, is under way: an end is
+    /// published before its task is over.
+    async fn between_answers(&self, ended: Option<TurnId>, restart: Box<dyn FnOnce() + Send>);
+}
+
 /// What an [`Orchestrator`](crate::Orchestrator) drives, given by the
 /// application (`Jarvis::assemble`, ADR-0022).
 pub struct OrchestratorPorts {

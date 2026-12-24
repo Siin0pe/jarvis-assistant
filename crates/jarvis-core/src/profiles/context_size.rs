@@ -3,18 +3,19 @@
 //! when the server does not start above it. A change of the size starts the
 //! active profile's server again, through the restart a profile choice uses.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Weak};
 
 use jarvis_protocol::{
     CATALOGUE_CONTEXT, CatalogueModel, ContextSize, Event, Mib, ModelError, ModelHealth,
-    ModelProfile, NoticeLevel,
+    ModelProfile, ModelsFolderMove, NoticeLevel,
 };
 use tokio::sync::broadcast::error::RecvError;
 
 use super::{Inner, ProfileManager, texts};
 use crate::events::EventBus;
 use crate::onboarding::policy;
+use crate::orchestrator::BetweenAnswers;
 
 impl ProfileManager {
     /// The first load of the model, then the size chosen while it ran. A
@@ -56,6 +57,12 @@ impl ProfileManager {
         self.inner.context.lock().card = vram_mib;
     }
 
+    /// Makes a change of size wait for its place between two answers.
+    /// Without it, the server is started again at once.
+    pub fn restart_between_answers(&self, answers: Weak<dyn BetweenAnswers>) {
+        self.inner.context.lock().answers = Some(answers);
+    }
+
     /// Takes `choice`, the one the settings read at start hold, then follows
     /// `settings.changed` on `bus`: a choice that changes the size starts the
     /// server again on the active profile, after the answer under way, which
@@ -72,11 +79,27 @@ impl ProfileManager {
                     Ok(envelope) => {
                         if matches!(envelope.event, Event::TurnStarted { .. }) {
                             answering = envelope.turn_id;
-                        } else if matches!(envelope.event, Event::TurnEnded { .. })
-                            && envelope.turn_id == answering
+                        } else if matches!(envelope.event, Event::TurnEnded { .. }) {
+                            manager
+                                .inner
+                                .context
+                                .lock()
+                                .ended
+                                .clone_from(&envelope.turn_id);
+                            if envelope.turn_id == answering {
+                                answering = None;
+                                manager.relaunch_for_context().await;
+                            }
+                        } else if let Event::ModelsFolderState { state } = &envelope.event
+                            && matches!(
+                                state.moving,
+                                ModelsFolderMove::Cancelled | ModelsFolderMove::Failed { .. }
+                            )
                         {
-                            answering = None;
-                            manager.relaunch_for_context().await;
+                            // A size chosen during the move was held back.
+                            if answering.is_none() {
+                                manager.relaunch_for_context().await;
+                            }
                         } else if let Event::SettingsChanged { settings } = envelope.event
                             && settings.context_size != manager.inner.context.lock().choice
                         {
@@ -98,16 +121,18 @@ impl ProfileManager {
         });
     }
 
-    /// Starts the server again when the active profile's size is no longer
-    /// the one its last launch asked for. A server not started reads the
-    /// choice at its start, as does the next start after a models folder
-    /// move; a running switch, or the first load, calls this again once over.
+    /// Starts the server again when the choice or the size it gives the
+    /// active profile is no longer the one of its last launch. A server not
+    /// started reads the choice at its start, as does the next start after a
+    /// models folder move; a running switch, or the first load, calls this
+    /// again once over.
     pub(super) async fn relaunch_for_context(&self) {
         let active = self.inner.state.lock().active.clone();
+        let choice = self.inner.context.lock().choice;
         let wanted = self.inner.context_of(&active);
         {
             let sizing = self.inner.context.lock();
-            if sizing.first_load || sizing.asked.is_none_or(|asked| asked == wanted) {
+            if sizing.first_load || sizing.asked.is_none_or(|asked| asked == (choice, wanted)) {
                 return;
             }
         }
@@ -120,7 +145,7 @@ impl ProfileManager {
             ModelHealth::Ready | ModelHealth::Degraded { .. }
                 if active.ctx_size == wanted && !self.inner.switching.load(Ordering::Acquire) =>
             {
-                self.inner.context.lock().asked = Some(wanted);
+                self.inner.context.lock().asked = Some((choice, wanted));
                 return;
             }
             ModelHealth::Ready
@@ -129,13 +154,29 @@ impl ProfileManager {
             | ModelHealth::Down { .. }
             | ModelHealth::Downloading { .. } => {}
         }
-        let inner = Arc::clone(&self.inner);
-        let name = active.name.clone();
-        if self
-            .spawn_switch(async move { inner.restart(active).await })
-            .is_err()
-        {
-            tracing::debug!(profile = %name, "the context size waits for the running switch");
+        let manager = self.clone();
+        let restart = move || {
+            let inner = Arc::clone(&manager.inner);
+            let name = active.name.clone();
+            if manager
+                .spawn_switch(async move { inner.restart(active).await })
+                .is_err()
+            {
+                tracing::debug!(profile = %name, "the context size waits for the running switch");
+            }
+        };
+        let (answers, ended) = {
+            let sizing = self.inner.context.lock();
+            (sizing.answers.clone(), sizing.ended.clone())
+        };
+        match answers {
+            None => restart(),
+            // The orchestrator gone, Jarvis is closing: nothing to restart.
+            Some(answers) => {
+                if let Some(answers) = answers.upgrade() {
+                    answers.between_answers(ended, Box::new(restart)).await;
+                }
+            }
         }
     }
 }
@@ -156,8 +197,9 @@ impl Inner {
     /// does not start above 32k, once more at 32k with a notice. Returns the
     /// profile as launched. A cancelled launch is never asked again.
     pub(super) async fn launch(&self, profile: &ModelProfile) -> Result<ModelProfile, ModelError> {
+        let choice = self.context.lock().choice;
         let size = self.context_of(profile);
-        self.context.lock().asked = Some(size);
+        self.context.lock().asked = Some((choice, size));
         let mut sized = ModelProfile {
             ctx_size: size,
             ..profile.clone()
