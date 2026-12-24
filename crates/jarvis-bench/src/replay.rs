@@ -97,31 +97,16 @@ pub enum Pace {
     Unpaced,
 }
 
-/// The command-line switch that chooses a [`Pace`]: the speech recognizer's
-/// `--unpaced`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pacing {
-    /// Real time: each frame when a microphone would have given it.
-    Real,
-    /// As fast as the engine takes it: the real-time factor only.
-    Fast,
-}
-
-impl Pacing {
-    /// Reads `stt`'s `--unpaced`, a flag whose name says the fast replay.
+impl Pace {
+    /// Reads `stt`'s `--unpaced`: real time, `speed` times faster than a
+    /// microphone, unless the replay is unpaced, which ignores `speed` (the
+    /// command line refuses both together).
     #[must_use]
-    pub const fn from_unpaced(unpaced: bool) -> Self {
-        if unpaced { Self::Fast } else { Self::Real }
-    }
-
-    /// The replay pace of this choice, the real-time one `speed` times
-    /// faster than a microphone; a fast replay ignores `speed`, which the
-    /// command line refuses beside `--unpaced`.
-    #[must_use]
-    pub const fn pace(self, speed: f64) -> Pace {
-        match self {
-            Self::Real => Pace::Paced { speed },
-            Self::Fast => Pace::Unpaced,
+    pub const fn from_unpaced(unpaced: bool, speed: f64) -> Self {
+        if unpaced {
+            Self::Unpaced
+        } else {
+            Self::Paced { speed }
         }
     }
 }
@@ -365,12 +350,9 @@ mod tests {
     }
 
     #[test]
-    fn the_pacing_switch_asks_for_one_of_two_paces() {
-        assert_eq!(Pacing::from_unpaced(true).pace(4.0), Pace::Unpaced);
-        assert_eq!(
-            Pacing::from_unpaced(false).pace(4.0),
-            Pace::Paced { speed: 4.0 }
-        );
+    fn the_unpaced_switch_drops_the_speed() {
+        assert_eq!(Pace::from_unpaced(true, 4.0), Pace::Unpaced);
+        assert_eq!(Pace::from_unpaced(false, 4.0), Pace::Paced { speed: 4.0 });
     }
 
     #[test]

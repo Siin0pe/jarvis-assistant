@@ -8,6 +8,7 @@ use std::path::Path;
 use jarvis_voice::{
     StreamingTransducer, SttEngine, Transcript, TransducerFiles, TransducerSettings,
 };
+use sherpa_onnx::version;
 
 use crate::metrics::normalize::Lang;
 use crate::replay::{EngineError, EngineInfo, Hypothesis, Recognizer};
@@ -15,7 +16,7 @@ use crate::replay::{EngineError, EngineInfo, Hypothesis, Recognizer};
 /// The sherpa-onnx library the engines run, for the report.
 #[must_use]
 fn sherpa_onnx_version() -> String {
-    format!("sherpa-onnx {}", sherpa_onnx::version())
+    format!("sherpa-onnx {}", version())
 }
 
 /// Name of a model, from its folder.
