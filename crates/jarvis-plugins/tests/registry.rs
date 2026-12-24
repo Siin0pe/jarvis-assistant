@@ -10,14 +10,22 @@ use tokio::task::JoinHandle;
 /// A registry that answers one request with `status` and `body`; the handle
 /// gives the request's first line.
 async fn fake(status: &'static str, body: String) -> (McpRegistry, JoinHandle<String>) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
+    let Ok(listener) = TcpListener::bind("127.0.0.1:0").await else {
+        panic!("the fake registry has no loopback port");
+    };
+    let Ok(address) = listener.local_addr() else {
+        panic!("the fake registry's port has no address");
+    };
     let served = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.unwrap();
+        let Ok((mut stream, _)) = listener.accept().await else {
+            panic!("the fake registry got no connection");
+        };
         let mut request = Vec::new();
         let mut buffer = [0_u8; 4096];
         while !request.windows(4).any(|window| window == b"\r\n\r\n") {
-            let read = stream.read(&mut buffer).await.unwrap();
+            let Ok(read) = stream.read(&mut buffer).await else {
+                panic!("the request cannot be read");
+            };
             assert_ne!(read, 0, "the request is cut short");
             request.extend_from_slice(&buffer[..read]);
         }
@@ -42,7 +50,7 @@ const EMPTY: &str = r#"{"servers":[],"metadata":{"count":0}}"#;
 #[tokio::test]
 async fn asks_for_the_latest_versions_of_the_name_alone() {
     let (registry, served) = fake("200 OK", EMPTY.to_owned()).await;
-    assert!(registry.search("com.notion/").await.unwrap().is_empty());
+    assert_eq!(registry.search("com.notion/").await, Ok(Vec::new()));
     assert_eq!(
         served.await.unwrap(),
         "GET /v0.1/servers?search=com.notion%2F&version=latest&limit=100 HTTP/1.1"
