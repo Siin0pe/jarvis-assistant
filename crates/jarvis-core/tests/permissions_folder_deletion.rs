@@ -81,6 +81,33 @@ async fn off_the_settings_open_on_the_switch_once_and_nothing_is_asked_or_run() 
 }
 
 #[tokio::test]
+async fn off_after_text_from_outside_the_settings_do_not_open() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/notes.txt"}"#)]),
+            calls(&[("files.delete", r#"{"path":"/real/a/full"}"#)]),
+            says(&["ok"]),
+        ],
+        settings(),
+    )
+    .await;
+    run(&s.engine, context("lis mes notes", vec![])).await;
+    assert_eq!(ran(&s.tools), ["/real/notes.txt"]);
+    let result = text_of(s.model.requests()[2].messages.last().unwrap());
+    assert!(result.contains("Nothing was deleted"), "{result}");
+    assert!(
+        !result.contains("Supprimer les dossiers remplis"),
+        "{result}"
+    );
+    while let Ok(envelope) = s.events.try_recv() {
+        assert!(
+            !matches!(envelope.event, Event::UiShow { .. }),
+            "{envelope:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn once_the_user_turns_it_on_the_same_request_is_asked() {
     let mut s = deleting(&["/real/a/full"], settings()).await;
     let outcome = s

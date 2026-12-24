@@ -138,7 +138,10 @@ fn a_filled_folder_goes_to_the_recycle_bin_whole_and_comes_back() {
     fs::write(folder.join("sub").join("a.txt"), "A").expect("written");
     fs::write(dir.path().join("beside.txt"), "B").expect("written");
 
-    let binned = remove(&folder, true).expect("moved").expect("in the bin");
+    let removed = remove(&folder, true).expect("moved");
+    let Removed::Recycled(Recycled::InBin(binned)) = removed else {
+        panic!("{removed:?}");
+    };
     assert!(!folder.exists());
     assert!(dir.path().join("beside.txt").exists());
 
@@ -150,11 +153,30 @@ fn a_filled_folder_goes_to_the_recycle_bin_whole_and_comes_back() {
 }
 
 #[test]
-fn what_the_bin_does_not_take_is_an_error_that_says_nothing_is_deleted() {
-    let dir = tempfile::tempdir().expect("a folder");
-    let refused = bin::recycle(&dir.path().join("missing"));
-    let Err(error @ FilesError::NoBin { .. }) = refused else {
-        panic!("{refused:?}");
-    };
-    assert!(error.to_string().contains("was not deleted"), "{error}");
+fn what_became_of_a_folder_is_read_on_the_disk_not_in_the_bins_answer() {
+    let dir = folder_with(&[]);
+    let folder = dir.path().join("photos");
+    let binned = dir.path().join("$R1");
+    let failed = || Err(std::io::Error::other("refused"));
+    fs::create_dir(&folder).expect("a folder");
+
+    // Still in its place, whatever the bin answers: nothing is deleted.
+    let missing = dir.path().join("$R2");
+    for answer in [failed(), Ok(missing.clone())] {
+        let refused = bin::outcome(&folder, answer);
+        let Err(error @ FilesError::NoBin { .. }) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(error.to_string().contains("was not deleted"), "{error}");
+    }
+
+    // Moved, then an error or a path that holds nothing: neither « not
+    // deleted » nor « can be restored ».
+    fs::rename(&folder, &binned).expect("moved");
+    for answer in [failed(), Ok(missing)] {
+        let seen = bin::outcome(&folder, answer).expect("moved");
+        assert_eq!(seen, Recycled::Unseen);
+    }
+    let seen = bin::outcome(&folder, Ok(binned.clone())).expect("moved");
+    assert_eq!(seen, Recycled::InBin(binned));
 }
