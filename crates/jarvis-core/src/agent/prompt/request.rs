@@ -21,6 +21,10 @@ const SHOWN: &str = "You see these images right after this note, in this order: 
 const READ: &str = "Jarvis just opened these: what each one holds, or why it could not be \
 opened, is in the results below. ";
 
+/// Before the paths of the images the model cannot see.
+const UNSEEN: &str = "You cannot see these images, and Jarvis just told the user so: describe \
+none of them, and do not say it again: ";
+
 /// [`UNREAD`], after files that were read.
 const OTHERS_UNREAD: &str = "Of these, only the paths are here: read each one with the tool made \
 for its type before answering about it. ";
@@ -60,6 +64,8 @@ pub(in crate::agent) struct OpenedFiles<'a> {
     pub(in crate::agent) shown: Vec<&'a str>,
     /// The files whose reading, done or refused, follows the request.
     pub(in crate::agent) read: Vec<&'a str>,
+    /// The images nothing opens, or that the model could not see.
+    pub(in crate::agent) unseen: Vec<&'a str>,
     /// The files no running tool says it opens.
     pub(in crate::agent) unread: Vec<&'a str>,
 }
@@ -71,7 +77,7 @@ impl OpenedFiles<'_> {
     ///
     /// The reason the paths cannot be written as JSON.
     fn note(&self) -> Result<String, String> {
-        let unread = if self.shown.is_empty() && self.read.is_empty() {
+        let unread = if self.shown.is_empty() && self.read.is_empty() && self.unseen.is_empty() {
             UNREAD
         } else {
             OTHERS_UNREAD
@@ -79,6 +85,7 @@ impl OpenedFiles<'_> {
         let groups = [
             (SHOWN, &self.shown),
             (READ, &self.read),
+            (UNSEEN, &self.unseen),
             (unread, &self.unread),
         ];
         let mut note = ATTACHED.to_owned();

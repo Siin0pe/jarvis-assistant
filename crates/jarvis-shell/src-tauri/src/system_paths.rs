@@ -214,6 +214,26 @@ mod tests {
         }
     }
 
+    /// `files.write`, which runs with no card.
+    fn files_write() -> ToolPolicy {
+        ToolPolicy {
+            name: "files.write".to_owned(),
+            confirm: None,
+            confirm_when: None,
+            access: ToolAccess::Changes,
+            summary: None,
+            paths: vec!["/path".to_owned()],
+            ids: Vec::new(),
+            always_allow_by: None,
+            untrusted_output: false,
+            live_data: false,
+            opens: Vec::new(),
+            shows_screen: false,
+            slow: None,
+            label: None,
+        }
+    }
+
     /// The real resolver keeps the given case for a file to create
     /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still asks
     /// for it, even with a tool that runs with no card, as Windows and macOS
@@ -245,24 +265,7 @@ mod tests {
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");
-        gate.register(
-            &plugin,
-            vec![ToolPolicy {
-                name: "files.write".to_owned(),
-                confirm: None,
-                confirm_when: None,
-                access: ToolAccess::Changes,
-                summary: None,
-                paths: vec!["/path".to_owned()],
-                ids: Vec::new(),
-                always_allow_by: None,
-                untrusted_output: false,
-                live_data: false,
-                opens: Vec::new(),
-                slow: None,
-                label: None,
-            }],
-        );
+        gate.register(&plugin, vec![files_write()]);
         let write = |path: PathBuf| ToolCall {
             id: ToolCallId::new("call"),
             plugin_id: plugin.clone(),

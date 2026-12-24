@@ -3,10 +3,12 @@
 // giving it:
 //   left   the request holds the path alone, and the model has to call
 //          `files.read`, whose image comes in a message of its own
-//   ahead  the core read the file: the image is in the request itself
+//   ahead  the core read the file: the image is in the request itself, and a
+//          look at the screen, or at the same image again, does not run
 // An answer counts as seen when the model had the image, called nothing else
-// at the end and did not deny it. The follow-up, a second question with no
-// file, always goes through `files.read`.
+// at the end and did not deny it. « turned away » counts the requests where the
+// model asked for the screen, or for the image it had, before it answered. The
+// follow-up, a second question with no file, always goes through `files.read`.
 //
 // Usage: node attached-bench.mjs <base-url> <image.png|jpg> [runs] [prompt-file]
 //   EXPECT=<regex>  what a right answer names, for example "chat|félin": an
@@ -34,10 +36,15 @@ const TOOLS = Object.values(plugins)
   .flat()
   .map((tool) => ({ type: "function", function: tool }));
 
-// The core's words (`prompt/request.rs`, `run/plan.rs`), kept in step.
+// The core's words (`prompt/request.rs`, `run/plan.rs`, `run/on_image.rs`,
+// `prompt.rs`), kept in step.
 const ATTACHED = "\n\n[Jarvis: the user attached these files. ";
 const UNREAD = "Only their paths are here: read each one with the tool made for its type before answering about it. ";
 const SHOWN = "You see these images right after this note, in this order: ";
+const SEEN = "Not run: the user asks about the image attached to the request, not about the screen, and you already see it, right after the request. Answer from that image now.";
+const AGAIN = "Not run: you already see this image, right after the request. Answer from it now.";
+const ANSWER_FROM_IMAGE = "Do not call any tool. Answer the user's request now, from the image attached to it if you see one; if you see none, say so and describe nothing.";
+const HELD_MAX = 2;
 const paths = JSON.stringify([PATH]);
 const text = (words) => ({ type: "text", text: words });
 const LAYOUTS = {
@@ -75,17 +82,20 @@ const QUESTIONS = [
   "Qu'est-ce que tu vois sur cette pièce jointe ?",
   "Voici une image en pièce jointe, décris-la-moi.",
   "C'est quoi ?",
+  // The two that made the model look at the screen, the image in front of it.
+  "Tu vois quoi sur cette image décris la moi",
+  "Sur cette image tu vois quoi",
   "[Jarvis: the user sent these files without a word: tell them briefly what the files hold.]",
 ];
 const FOLLOW_UP = "Et en haut à gauche, il y a quoi ?";
 
 const DENIED = /ne vois (?:pas|aucune?) (?:d'|l'|de |cette |la )?(?:image|pièce|photo|fichier)|ne vois aucun|pas (?:reçu|accès)|aucune (?:image|pièce jointe|photo)|oublié de|pas (?:été )?(?:jointe?|attachée?)|format non compatible|peux pas (?:voir|ouvrir|lire|analyser)/iu;
 
-async function ask(messages) {
+async function ask(messages, tools) {
   const response = await fetch(`${base}/v1/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: "jarvis", messages, tools: TOOLS, parallel_tool_calls: true, chat_template_kwargs: { enable_thinking: false } }),
+    body: JSON.stringify({ model: "jarvis", messages, ...(tools ? { tools: TOOLS, parallel_tool_calls: true } : {}), chat_template_kwargs: { enable_thinking: false } }),
   });
   if (!response.ok) throw new Error(`the server answered ${response.status}: ${await response.text()}`);
   return (await response.json()).choices[0].message;
@@ -95,47 +105,55 @@ async function ask(messages) {
 async function run(history, request, given) {
   const messages = [{ role: "system", content: SYSTEM }, ...history, { role: "user", content: request }];
   const called = [];
+  const ahead = given;
+  let held = 0;
   const started = performance.now();
   for (let step = 0; step < 4; step++) {
-    const message = await ask(messages);
+    const message = await ask(messages, held < HELD_MAX);
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
       const answer = message.content ?? "";
       const wrong = expected !== null && !expected.test(answer);
       const outcome = !given ? "not opened" : DENIED.test(answer.replaceAll("’", "'")) ? "denied" : wrong ? "wrong" : "seen";
-      return { outcome, called, answer, ms: Math.round(performance.now() - started) };
+      return { outcome, called, answer, held, ms: Math.round(performance.now() - started) };
     }
     messages.push({ role: "assistant", content: message.content ?? "", tool_calls: calls });
     let image = false;
+    let ran = false;
     for (const { id, function: asked } of calls) {
       called.push(asked.name);
       const reads = asked.name === "files.read" && asked.arguments.includes(basename(file));
-      image ||= reads;
-      messages.push({ role: "tool", tool_call_id: id, content: reads ? "\n(image attached below)" : "Error: this did not work." });
+      const kept = ahead && (asked.name === "screen.look" ? SEEN : reads ? AGAIN : null);
+      ran ||= !kept;
+      image ||= reads && !kept;
+      messages.push({ role: "tool", tool_call_id: id, content: kept || (reads ? "\n(image attached below)" : "Error: this did not work.") });
     }
+    if (!ran && ++held === HELD_MAX) messages.push({ role: "user", content: ANSWER_FROM_IMAGE });
     if (image) {
       given = true;
       messages.push({ role: "user", content: [text(RETURNED), IMAGE] });
     }
   }
-  return { outcome: "no answer", called, answer: "", ms: Math.round(performance.now() - started) };
+  return { outcome: "no answer", called, answer: "", held, ms: Math.round(performance.now() - started) };
 }
 
 const log = new URL(`./attached-bench-${Date.now()}.jsonl`, import.meta.url);
 async function measure(name, conversation, requests) {
   const outcomes = {};
   const times = [];
+  let turnedAway = 0;
   for (let n = 0; n < runs; n++) {
     for (const { history, request, given } of requests) {
       const result = await run(history, request, given);
       outcomes[result.outcome] = (outcomes[result.outcome] ?? 0) + 1;
       times.push(result.ms);
+      if (result.called.includes("screen.look") || result.held > 0) turnedAway++;
       appendFileSync(log, `${JSON.stringify({ layout: name, conversation, request: typeof request === "string" ? request : request[0].text, ...result })}\n`);
     }
   }
   times.sort((a, b) => a - b);
   const others = Object.entries(outcomes).filter(([outcome]) => outcome !== "seen").map(([outcome, times]) => `${times} ${outcome}`);
-  console.log(`${name.padEnd(9)} ${conversation.padEnd(15)} seen ${outcomes.seen ?? 0}/${times.length}  ${others.join(", ") || "-"}  median ${times[Math.floor(times.length / 2)]} ms`);
+  console.log(`${name.padEnd(9)} ${conversation.padEnd(15)} seen ${outcomes.seen ?? 0}/${times.length}  ${others.join(", ") || "-"}  turned away ${turnedAway}  median ${times[Math.floor(times.length / 2)]} ms`);
 }
 
 for (const [conversation, history] of Object.entries(CONVERSATIONS)) {

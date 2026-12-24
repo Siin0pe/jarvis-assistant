@@ -138,3 +138,17 @@ fn each_kind_of_attached_file_has_one_tool_that_opens_it() {
         );
     }
 }
+
+/// The core keeps these from answering a question about an attached image
+/// (ADR-0126): one left out would show the screen in its place.
+#[test]
+fn the_tool_that_looks_at_the_screen_says_so() {
+    let mut showing = Vec::new();
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
+        let tools = manifest.engine.into_iter().flat_map(|engine| engine.tools);
+        showing.extend(tools.filter(|tool| tool.shows_screen).map(|tool| tool.name));
+    }
+    assert_eq!(showing, ["screen.look"]);
+}

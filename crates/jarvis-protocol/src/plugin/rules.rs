@@ -35,6 +35,8 @@ pub struct ToolRules {
     pub live_data: bool,
     /// The attached files it opens, if any (`ToolPolicy::opens`).
     pub opens: Option<FileOpener>,
+    /// Whether it gives an image of the screen (`ToolPolicy::shows_screen`).
+    pub shows_screen: bool,
 }
 
 /// The files a tool opens when the user attaches one (ADR-0126).
@@ -198,6 +200,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             untrusted_output,
             live_data,
             opens,
+            shows_screen,
             slow,
         } = policy;
         let opens = path_argument(&paths)
@@ -227,6 +230,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             untrusted_output,
             live_data,
             opens,
+            shows_screen,
         })
     }
 }

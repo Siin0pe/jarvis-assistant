@@ -153,14 +153,26 @@ fn part_tokens(part: &ToolContent) -> usize {
 const IMAGE_REMOVED: &str = "[An older image was removed to fit the context: you cannot see it \
 any more. Tell the user which images your answer is about.]";
 
-/// Keeps the newest images of the turn, attached to its request or returned
-/// by its tools, as many as half the budget holds and one at least (proposed),
-/// and replaces the older ones by a note: they would otherwise push the whole
-/// history and every result out. `turn` is the current request and the
-/// messages that follow it.
+/// Keeps as many images of the turn as half the budget holds, and one at
+/// least (proposed), and replaces the others by a note: they would otherwise
+/// push the whole history and every result out. The images of the request,
+/// the first message of `turn`, are what the user asks about, so they keep
+/// their place and the tools' older ones leave first. The newest of the tools'
+/// always stays, or the model would never see what it just asked for.
 fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
-    let mut left = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
-    for message in turn.iter_mut().rev() {
+    let Some((request, after)) = turn.split_first_mut() else {
+        return;
+    };
+    let most = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
+    let attached = keep_newest_images(std::slice::from_mut(request), most);
+    keep_newest_images(after, (most - attached).max(1));
+}
+
+/// Keeps the newest `most` images of `messages` and replaces the older ones by
+/// a note; returns how many it kept.
+fn keep_newest_images(messages: &mut [ChatMessage], most: usize) -> usize {
+    let mut kept = 0;
+    for message in messages.iter_mut().rev() {
         let ChatMessage::User(parts) = message else {
             continue;
         };
@@ -168,8 +180,8 @@ fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
             if !matches!(part, ToolContent::Image { .. }) {
                 continue;
             }
-            if left > 0 {
-                left -= 1;
+            if kept < most {
+                kept += 1;
             } else {
                 *part = ToolContent::Text {
                     text: IMAGE_REMOVED.to_owned(),
@@ -177,6 +189,7 @@ fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
             }
         }
     }
+    kept
 }
 
 /// Tells the model that a tool result was cut to fit the context.

@@ -44,7 +44,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "websearch.read",
@@ -61,7 +62,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             }
           ]
         },
@@ -116,7 +118,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "files.read",
@@ -133,7 +136,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "files.write",
@@ -150,7 +154,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "files.delete",
@@ -167,7 +172,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "system.run",
@@ -184,7 +190,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "files.recent",
@@ -201,7 +208,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             }
           ]
         },
@@ -260,7 +268,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "docx.edit",
@@ -277,7 +286,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             }
           ]
         },
@@ -330,7 +340,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "reminders.create",
@@ -347,7 +358,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "reminders.update",
@@ -364,7 +376,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "reminders.done",
@@ -381,7 +394,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             }
           ]
         },
@@ -438,7 +452,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "mail_templates.add",
@@ -455,7 +470,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "mail_templates.update",
@@ -472,7 +488,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             },
             {
               "name": "mail_templates.remove",
@@ -489,7 +506,8 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "showsScreen": false
             }
           ]
         },

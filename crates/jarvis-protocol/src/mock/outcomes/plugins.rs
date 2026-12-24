@@ -30,6 +30,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         untrusted_output: false,
         live_data: false,
         opens: Vec::new(),
+        shows_screen: false,
         slow: None,
     }
 }

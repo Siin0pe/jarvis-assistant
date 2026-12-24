@@ -70,14 +70,14 @@ llama-server.
   `NOTE=<text>` appends a line to each result of a tool that changes
   something, to compare wordings.
 - `attached-bench.mjs <base-url> <image> [runs] [prompt-file]`: is an attached
-  image seen (ADR-0126)? Four questions about it, in a new conversation, a long
+  image seen (ADR-0126)? Six questions about it, in a new conversation, a long
   one, and a long one where the model already denied an image, with the path
   alone (`left`, the model has to call `files.read`) and with the image in the
   request (`ahead`, what the app does), then a follow-up question. It counts
-  the answers that saw the image, denied it or never opened it, and writes
-  them all to `attached-bench-<time>.jsonl`. `EXPECT=<regex>` names what a
-  right answer says. The server needs `--mmproj <file> --image-max-tokens 1280`.
-  Not run yet.
+  the answers that saw the image, denied it or never opened it, and the
+  requests where the model first asked for the screen, and writes them all to
+  `attached-bench-<time>.jsonl`. `EXPECT=<regex>` names what a right answer
+  says. The server needs `--mmproj <file> --image-max-tokens 1280`. Not run yet.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the

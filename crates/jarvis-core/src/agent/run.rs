@@ -22,6 +22,7 @@ mod deferred;
 mod ending;
 mod execute;
 mod mail;
+mod on_image;
 mod parts;
 mod plan;
 mod retry;
@@ -32,8 +33,9 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
-use attached::{Opening, open};
+use attached::open;
 use mail::MailWork;
+use on_image::OnImage;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use retry::Next;
@@ -142,15 +144,8 @@ async fn turn(
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
     let messages = &mut request.messages;
-    // `untrusted_sources`: the tools whose results, text from outside, the
-    // model has read in this turn (ADR-0030).
-    let Opening {
-        end: opened,
-        mut untrusted_sources,
-    } = open(parts, context, &mut reader, messages, cancel, events).await?;
-    if let Some(end) = opened {
-        retry.after_opening(end);
-    }
+    let mut opening = open(parts, context, &mut reader, messages, cancel, events).await?;
+    retry.after_opening(opening.end);
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
@@ -197,16 +192,19 @@ async fn turn(
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let (calls, not_given) = given::split(calls.collect(), &request.messages);
+            let on_image = &mut opening.on_image;
+            let (calls, kept_back) = held_back(parts, on_image, calls, &request.messages);
             // A call that never ran backs no claim.
             acted |= !calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
             let (calls, held) = deferred.hold(calls);
             let within = Within::new(&context.turn, &deferred);
-            let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
+            let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
+            // Before the images of the calls that run, which a message of
+            // the user's holds: every call is answered first.
+            messages.extend(held.into_iter().chain(kept_back));
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            request.messages.extend(held.into_iter().chain(not_given));
             mail = mail.max(outcome.mail);
             retry.after_plan(outcome.end, outcome.changed);
             if outcome.plugins_enabled {
@@ -219,7 +217,10 @@ async fn turn(
                 with_tools = budget.less_tools(&request.tools);
             }
             match outcome.quiet {
-                None => continue,
+                None => {
+                    opening.on_image.settle(&mut request);
+                    continue;
+                }
                 Some(quiet) => {
                     return ending::end_quietly(quiet, context, said, cancel, events).await;
                 }
@@ -242,6 +243,21 @@ async fn turn(
 /// The assistant's answer with the calls it asks for.
 fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMessage {
     ChatMessage::Assistant { text, tool_calls }
+}
+
+/// Splits the `calls` of one answer into those that may run and the answers to
+/// those held back: they hold what nobody gave (`given.rs`), or turn away from
+/// the image the request is about (`on_image.rs`).
+fn held_back(
+    parts: &Parts,
+    on_image: &mut OnImage,
+    calls: impl Iterator<Item = (String, ToolCall)>,
+    messages: &[ChatMessage],
+) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>) {
+    let (calls, mut answers) = given::split(calls.collect(), messages);
+    let (calls, off_image) = on_image.split(&*parts.gate, calls, messages);
+    answers.extend(off_image);
+    (calls, answers)
 }
 
 /// The end of a turn after its steps: the wrap-up, and the notice when the

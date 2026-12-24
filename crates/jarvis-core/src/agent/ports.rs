@@ -187,6 +187,12 @@ pub trait PlanGate: Send + Sync {
         None
     }
 
+    /// Whether `call` gives an image of the screen (its manifest's
+    /// `showsScreen`, ADR-0126). By default, no.
+    fn shows_screen(&self, _call: &ToolCall) -> bool {
+        false
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {

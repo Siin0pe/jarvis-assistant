@@ -201,32 +201,44 @@ fn the_images_of_a_request_all_stay_until_the_answer() {
     assert_eq!(left(IMAGES_MAX + 1), IMAGES_MAX);
 }
 
-/// An image attached to the request counts with those the tools return: the
-/// oldest of the turn leaves first.
+/// The question is about them: the captures the model took since leave first,
+/// the newest one excepted.
 #[test]
-fn an_attached_image_leaves_its_place_to_newer_ones() {
+fn the_images_attached_to_the_request_outlast_those_of_the_tools() {
     let image = |data: &str| ToolContent::Image {
         mime_type: "image/png".to_owned(),
         data: data.to_owned(),
     };
-    let request = ToolContent::Text {
-        text: "Compare".to_owned(),
+    let images = |message: &ChatMessage| -> Vec<String> {
+        let ChatMessage::User(parts) = message else {
+            return Vec::new();
+        };
+        let data = parts.iter().filter_map(|part| match part {
+            ToolContent::Image { data, .. } => Some(data.clone()),
+            _ => None,
+        });
+        data.collect()
     };
-    let mut messages = vec![
-        ChatMessage::System("s".to_owned()),
-        ChatMessage::User(vec![request.clone(), image("attached")]),
-        ChatMessage::User((0..IMAGES_MAX).map(|n| image(&n.to_string())).collect()),
-    ];
-    let budget = PromptBudget {
-        tokens: PROMPT_TOKENS / 2,
-    };
-    bound(&mut messages, &mut Vec::new(), budget);
-    let removed = ToolContent::Text {
-        text: IMAGE_REMOVED.to_owned(),
-    };
-    assert_eq!(messages[1], ChatMessage::User(vec![request, removed]));
-    assert!(
-        matches!(&messages[2], ChatMessage::User(parts) if parts.len() == IMAGES_MAX
-            && parts.iter().all(|part| matches!(part, ToolContent::Image { .. })))
-    );
+    for (attached, taken, kept) in [
+        (vec!["a"], vec!["0", "1", "2", "3"], vec!["1", "2", "3"]),
+        (vec!["a", "b", "c", "d"], vec!["0", "1"], vec!["1"]),
+        (
+            Vec::new(),
+            vec!["0", "1", "2", "3", "4"],
+            vec!["1", "2", "3", "4"],
+        ),
+    ] {
+        let of = |names: &[&str]| ChatMessage::User(names.iter().map(|name| image(name)).collect());
+        let mut messages = vec![
+            ChatMessage::System("s".to_owned()),
+            of(&attached),
+            of(&taken),
+        ];
+        let budget = PromptBudget {
+            tokens: PROMPT_TOKENS / 2,
+        };
+        bound(&mut messages, &mut Vec::new(), budget);
+        assert_eq!(images(&messages[1]), attached);
+        assert_eq!(images(&messages[2]), kept);
+    }
 }

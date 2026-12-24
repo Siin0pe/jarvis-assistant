@@ -6,6 +6,7 @@ use jarvis_protocol::{EngineEvent, Lang, TurnContext};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use super::super::attached::file_name;
 use super::stop::{Stop, emit};
 use crate::quiet_tool::{self, Quiet};
 
@@ -85,6 +86,50 @@ pub(super) async fn say_refused(
         Lang::En => "Okay, I won't do it.",
     };
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
+/// Why the model does not see an attached image, as far as the core knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unseen {
+    /// The model in use has no vision projector.
+    BlindModel,
+    /// No running tool opens it.
+    NoTool,
+}
+
+/// Says that the images at `paths` cannot be seen, and why, in the turn's
+/// language. Jarvis says it, before the model answers: left to itself, the
+/// model described something else.
+pub(super) async fn say_unseen(
+    lang: Lang,
+    why: Unseen,
+    paths: &[&str],
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // A name came with its file: on one line, whatever it holds.
+    let names: String = paths
+        .iter()
+        .map(|path| file_name(path))
+        .collect::<Vec<_>>()
+        .join(", ")
+        .replace(char::is_control, " ");
+    let text = match (lang, why) {
+        (Lang::Fr, Unseen::BlindModel) => {
+            format!("Je ne peux pas voir {names} : le modèle choisi ne lit pas les images.\n")
+        }
+        (Lang::Fr, Unseen::NoTool) => format!(
+            "Je n'ai pas pu ouvrir {names} : vérifie dans Fonctions que la lecture des fichiers \
+             est activée.\n"
+        ),
+        (Lang::En, Unseen::BlindModel) => {
+            format!("I can't see {names}: the chosen model does not read images.\n")
+        }
+        (Lang::En, Unseen::NoTool) => format!(
+            "I couldn't open {names}: check in Functions that reading files is turned on.\n"
+        ),
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the

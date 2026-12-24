@@ -15,6 +15,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         untrusted_output: false,
         live_data: false,
         opens: None,
+        shows_screen: false,
         label: Some(core_label(tool)),
     }
 }

@@ -85,6 +85,11 @@ impl State {
             .map(|opener| opener.argument.clone())
     }
 
+    /// Whether `call` gives an image of the screen (ADR-0126).
+    pub(super) fn shows_screen(&self, call: &ToolCall) -> bool {
+        self.policy(call).is_some_and(|rules| rules.shows_screen)
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
@@ -181,6 +186,7 @@ mod tests {
                 untrusted_output: true,
                 live_data: false,
                 opens: None,
+                shows_screen: false,
                 ids: Vec::new(),
                 always_allow_by: None,
                 ..assess::core_policy("settings.set").expect("a core tool")
@@ -265,6 +271,23 @@ mod tests {
         // No manifest: not known. A core read may act (« pause »).
         assert!(!nothing("jarvis.some", "other.tool"));
         assert!(!nothing(CORE_PLUGIN, "listen.pause"));
+    }
+
+    #[test]
+    fn a_tool_shows_the_screen_when_its_manifest_says_so() {
+        let mut state = state();
+        for (tool, shows_screen) in [("screen.look", true), ("screen.list", false)] {
+            state.policies.insert(
+                (PluginId::new("jarvis.screen"), tool.to_owned()),
+                ToolRules {
+                    shows_screen,
+                    ..assess::core_policy("ui.show").expect("a core tool")
+                },
+            );
+        }
+        assert!(state.shows_screen(&call("jarvis.screen", "screen.look")));
+        assert!(!state.shows_screen(&call("jarvis.screen", "screen.list")));
+        assert!(!state.shows_screen(&call("jarvis.other", "screen.look")));
     }
 
     #[test]

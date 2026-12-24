@@ -146,11 +146,11 @@ impl Retry {
     /// ticket »), so it is no longer taken for one from memory; and what the
     /// model says of files the user refused to open is not shown, as for its
     /// own calls. Files a rule refused change nothing else.
-    pub(super) fn after_opening(&mut self, end: PlanEnd) {
+    pub(super) fn after_opening(&mut self, end: Option<PlanEnd>) {
         match end {
-            PlanEnd::Ran if self.state == State::Checking => self.state = State::Idle,
-            PlanEnd::UserRefused => self.state = State::UserRefused,
-            PlanEnd::Ran | PlanEnd::Refused | PlanEnd::Empty => {}
+            Some(PlanEnd::Ran) if self.state == State::Checking => self.state = State::Idle,
+            Some(PlanEnd::UserRefused) => self.state = State::UserRefused,
+            Some(PlanEnd::Ran | PlanEnd::Refused | PlanEnd::Empty) | None => {}
         }
     }
 

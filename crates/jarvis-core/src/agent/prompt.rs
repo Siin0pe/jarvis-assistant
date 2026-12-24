@@ -27,6 +27,11 @@ pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for thi
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
 
+/// Ends a turn whose model kept asking for the screen, or for the image it
+/// has, in place of an answer about the image attached (ADR-0126).
+pub(crate) const ANSWER_FROM_IMAGE: &str = "Do not call any tool. Answer the user's request now, \
+from the image attached to it if you see one; if you see none, say so and describe nothing.";
+
 /// Introduces what the memory recalled (EF-29), requests and preferences:
 /// context, never a request to carry out now. « Je » in them is the user:
 /// asked « comment je m'appelle ? », the model took « je veux être appelé

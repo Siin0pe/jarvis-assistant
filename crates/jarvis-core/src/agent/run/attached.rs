@@ -2,11 +2,11 @@
 //! (ADR-0126).
 //!
 //! Left to the model, a file may never be opened: it calls another tool first,
-//! or answers at once. The core opens
-//! each file with the tool whose manifest says it opens its kind, as a call
-//! like any other: reviewed by the gate, shown, recorded. An image goes in the
-//! user's own message, beside the question; anything else is the result of its
-//! call, which is never taken for the user's words (`agent/given.rs`).
+//! or answers at once. The core opens each file with the tool whose manifest
+//! says it opens its kind, as a call like any other: reviewed by the gate,
+//! shown, recorded. An image goes in the user's own message, beside the
+//! question; anything else is the result of its call, which is never taken for
+//! the user's words (`agent/given.rs`).
 
 use jarvis_protocol::{
     ChatMessage, EngineEvent, RequestedToolCall, ToolCall, ToolContent, TurnContext,
@@ -18,6 +18,8 @@ use super::super::attached::is_image;
 use super::super::calls::CallReader;
 use super::super::prompt::OpenedFiles;
 use super::deferred::Deferred;
+use super::ending::{Unseen, say_unseen};
+use super::on_image::OnImage;
 use super::parts::Parts;
 use super::plan::{PlanEnd, Within, push_answers, run_calls};
 use super::stop::Stop;
@@ -27,16 +29,19 @@ use super::stop::Stop;
 pub(super) struct Opening {
     /// How the plan of these reads ended; `None` when nothing was to open.
     pub(super) end: Option<PlanEnd>,
-    /// The tools whose results, text from outside, the model reads from the
-    /// start (ADR-0030).
+    /// The tools whose results, text from outside, the model has read in the
+    /// turn: the steps after add theirs (ADR-0030).
     pub(super) untrusted_sources: Vec<String>,
+    /// What keeps the turn on the images attached.
+    pub(super) on_image: OnImage,
 }
 
 /// Opens the files attached to the request of `context`, the last of
 /// `messages`, and gives them to the model there.
 ///
-/// A file no running tool opens stays a path, as does an image for a model
-/// with no vision projector: the server would refuse the whole request.
+/// A file no running tool opens stays a path. An image is then one the model
+/// cannot see, as any is for a model with no vision projector, whose server
+/// would refuse the whole request: Jarvis tells the user.
 pub(super) async fn open(
     parts: &Parts,
     context: &TurnContext,
@@ -62,11 +67,29 @@ pub(super) async fn open(
                 paths.push(path.as_str());
                 calls.push((call.id.as_str().to_owned(), call));
             }
+            None if is_image(path) => opened.unseen.push(path),
             None => opened.unread.push(path),
         }
     }
+    if !opened.unseen.is_empty() {
+        let why = if sees {
+            Unseen::NoTool
+        } else {
+            Unseen::BlindModel
+        };
+        tracing::warn!(
+            images = opened.unseen.len(),
+            ?why,
+            "attached images not opened"
+        );
+        say_unseen(context.turn.lang, why, &opened.unseen, cancel, events).await?;
+    }
     if calls.is_empty() {
-        return Ok(Opening::default());
+        put_in(&opened, messages, Vec::new())?;
+        return Ok(Opening {
+            on_image: OnImage::new(&context.turn.input, &[], 0),
+            ..Opening::default()
+        });
     }
     let asked: Vec<RequestedToolCall> = calls.iter().map(|(_, call)| requested(call)).collect();
     // The core names the tool: nothing waits to be loaded.
@@ -99,9 +122,8 @@ pub(super) async fn open(
             }
         }
     }
-    if let Some(ChatMessage::User(request)) = messages.last_mut() {
-        opened.put_in(request, images).map_err(Stop::Failed)?;
-    }
+    let on_image = OnImage::new(&context.turn.input, &opened.shown, images.len());
+    put_in(&opened, messages, images)?;
     if !tool_calls.is_empty() {
         messages.push(ChatMessage::Assistant {
             text: String::new(),
@@ -112,7 +134,21 @@ pub(super) async fn open(
     Ok(Opening {
         end: Some(outcome.end),
         untrusted_sources,
+        on_image,
     })
+}
+
+/// Puts `images` and the note of `opened` in the request, the last of
+/// `messages`.
+fn put_in(
+    opened: &OpenedFiles<'_>,
+    messages: &mut [ChatMessage],
+    images: Vec<ToolContent>,
+) -> Result<(), Stop> {
+    match messages.last_mut() {
+        Some(ChatMessage::User(request)) => opened.put_in(request, images).map_err(Stop::Failed),
+        _ => Ok(()),
+    }
 }
 
 /// `call` as the model would have asked for it.

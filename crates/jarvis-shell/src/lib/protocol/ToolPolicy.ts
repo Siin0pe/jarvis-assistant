@@ -90,6 +90,12 @@ liveData: boolean,
  */
 opens: Array<string>, 
 /**
+ * Whether it gives an image of the screen: it does not run when the user
+ * asks about an image attached to the request, whose words do not name
+ * the screen (ADR-0126).
+ */
+showsScreen: boolean, 
+/**
  * The sentence Jarvis says as the tool starts, in each language, when
  * the tool takes long enough for the user to wonder, for example
  * `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.

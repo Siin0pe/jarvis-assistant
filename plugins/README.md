@@ -12,7 +12,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   reads a long text in parts and shows the model an image
   ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)). A tool that
   reads one file lists in `opens` the kinds the core opens with it when the
-  user attaches one: no kind may have two.
+  user attaches one: no kind may have two. A tool that gives an image of the
+  screen says `showsScreen`: it never answers a question about an attached
+  image.
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
   page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
