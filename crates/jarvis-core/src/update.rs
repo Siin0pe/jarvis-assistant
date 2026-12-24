@@ -395,12 +395,13 @@ impl Shared {
             let mut events = self.bus.subscribe();
             let mut result = None;
             let work: BoxFuture<'_, ()> = Box::pin(async {
-                // None starts in the middle of the end of Jarvis, which ends
-                // the running turn: `install_on_exit` installs.
+                (self.ports.before_exit)().await;
+                // Looked at after the flush, which a quit can overtake: no
+                // install starts in the middle of the end of Jarvis, where
+                // `install_on_exit` does it.
                 if self.stop.is_cancelled() {
                     return;
                 }
-                (self.ports.before_exit)().await;
                 let installed = self.install_once().await;
                 // Not once Jarvis is quitting: the user closed it.
                 if matches!(installed, Ok(true)) && !self.stop.is_cancelled() {

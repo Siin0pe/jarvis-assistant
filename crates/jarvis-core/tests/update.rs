@@ -268,7 +268,7 @@ async fn no_install_starts_once_jarvis_is_quitting() {
     rig.manager.quitting();
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
     settle().await;
-    assert!(rig.log.lock().is_empty(), "{:?}", rig.log.lock());
+    assert_eq!(*rig.log.lock(), ["flush"]);
 }
 
 #[tokio::test(start_paused = true)]
