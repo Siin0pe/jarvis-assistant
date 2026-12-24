@@ -2,6 +2,7 @@
   "status": "onboarding",
   "onboarding": {
     "steps": [
+      "folder",
       "welcome",
       "machine",
       "model",
@@ -82,6 +83,7 @@
         "fits": false
       }
     ],
-    "profileChosen": false
+    "profileChosen": false,
+    "modelsFolder": null
   }
 }

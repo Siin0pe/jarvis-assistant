@@ -18,10 +18,12 @@ use parking_lot::Mutex;
 
 use crate::events::{Delivery, EventBus};
 use crate::model_install::ModelReady;
+use crate::models_move::{ModelsMoveGate, moving_error};
 use crate::orchestrator::Profiles;
 
 mod custom;
 mod launch_settings;
+mod move_gate;
 mod texts;
 
 /// Why the profiles cannot be used at start.
@@ -78,6 +80,8 @@ struct Inner {
     /// The model's name of each profile of the catalogue, set at assembly:
     /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
+    /// Held by a models folder move, set at assembly (ADR-0128).
+    move_gate: OnceLock<Arc<ModelsMoveGate>>,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -142,6 +146,7 @@ impl ProfileManager {
                 model_files: OnceLock::new(),
                 brought_max_mib: Mutex::new(None),
                 catalogue_names: OnceLock::new(),
+                move_gate: OnceLock::new(),
             }),
         })
     }
@@ -349,6 +354,9 @@ impl Profiles for ProfileManager {
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
+        if self.inner.moving() {
+            return Err(moving_error());
+        }
         let (previous, next) = {
             let state = self.inner.state.lock();
             let next = state

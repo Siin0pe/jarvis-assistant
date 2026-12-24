@@ -1,7 +1,8 @@
-//! The first-launch journey ([ADR-0072]): its seven steps, the
+//! The first-launch journey ([ADR-0072], [ADR-0129]): its eight steps, the
 //! state the core publishes, and the progress `config.toml` keeps.
 //!
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
+//! [ADR-0129]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0129-first-launch-models-folder.md
 
 use std::fmt;
 
@@ -14,6 +15,7 @@ use ts_rs::TS;
 use crate::gpu::GraphicsCard;
 use crate::ids::ModelProfileId;
 use crate::model::CatalogueModel;
+use crate::models_folder::ModelsFolderReport;
 
 /// A step of the journey. The order is the core's: the HUD draws its rail
 /// from [`OnboardingState::steps`], never from a list of its own.
@@ -24,6 +26,8 @@ use crate::model::CatalogueModel;
 #[wire_name(get = "id", from = "from_id")]
 #[ts(export)]
 pub enum OnboardingStep {
+    /// Where the heavy models go, before any download.
+    Folder,
     /// What Jarvis does, what stays on the computer.
     Welcome,
     /// The graphics card, the processor, the memory.
@@ -42,7 +46,8 @@ pub enum OnboardingStep {
 
 impl OnboardingStep {
     /// Every step, in the journey's order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
+        Self::Folder,
         Self::Welcome,
         Self::Machine,
         Self::Model,
@@ -60,13 +65,14 @@ impl OnboardingStep {
     #[must_use]
     pub const fn index(self) -> usize {
         match self {
-            Self::Welcome => 0,
-            Self::Machine => 1,
-            Self::Model => 2,
-            Self::Voice => 3,
-            Self::Microphone => 4,
-            Self::Download => 5,
-            Self::Ready => 6,
+            Self::Folder => 0,
+            Self::Welcome => 1,
+            Self::Machine => 2,
+            Self::Model => 3,
+            Self::Voice => 4,
+            Self::Microphone => 5,
+            Self::Download => 6,
+            Self::Ready => 7,
         }
     }
 
@@ -170,6 +176,9 @@ pub struct OnboardingState {
     /// (ADR-0072 point 2). The model step preselects the proposed profile
     /// until this is true, and the recorded one after.
     pub profile_chosen: bool,
+    /// Where the models go on a first launch, the free space of its disk and
+    /// the space the proposed profile needs; `None` until the core read it.
+    pub models_folder: Option<ModelsFolderReport>,
 }
 
 /// What `config.toml` keeps of the journey, under the one key `onboarding`:
@@ -208,8 +217,8 @@ impl<'de> Deserialize<'de> for OnboardingProgress {
         }
         OnboardingStep::from_id(&id).map(Self::Step).ok_or_else(|| {
             de::Error::custom(format!(
-                "`onboarding` is {id:?}: a step id (welcome, machine, model, voice, \
-                 microphone, download, ready) or \"done\" was expected"
+                "`onboarding` is {id:?}: a step id (folder, welcome, machine, \
+                 model, voice, microphone, download, ready) or \"done\" was expected"
             ))
         })
     }
@@ -225,6 +234,7 @@ mod tests {
         assert_eq!(
             ids,
             [
+                "folder",
                 "welcome",
                 "machine",
                 "model",
@@ -234,6 +244,7 @@ mod tests {
                 "ready"
             ]
         );
+        assert_eq!(OnboardingStep::Folder.next(), Some(OnboardingStep::Welcome));
         assert_eq!(
             OnboardingStep::Welcome.next(),
             Some(OnboardingStep::Machine)

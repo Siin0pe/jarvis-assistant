@@ -1,10 +1,11 @@
-// The first-launch journey's texts (ADR-0072): the
-// seven steps' names, a short lead where one is needed, the welcome step's
-// line, the machine step's facts and advice, the ready step's shortcuts and example, and the frame's way
-// through. The core sends the list and the current step; these are the words
-// it is shown with.
+// The first-launch journey's texts (ADR-0072, ADR-0129): the
+// eight steps' names, a short lead where one is needed, the folder step's
+// words, the welcome step's line, the machine step's facts and advice, the
+// ready step's shortcuts and example, and the frame's way through. The core
+// sends the list and the current step; these are the words it is shown with.
 
 import type { Lang } from "../protocol/Lang";
+import type { ModelsFolderProblem } from "../protocol/ModelsFolderProblem";
 import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { UNREACHABLE } from "./shared";
@@ -24,6 +25,7 @@ export const onboardingTexts = {
   /** The rail's accessible name. */
   rail: "Étapes de l'accueil",
   steps: {
+    folder: "Le dossier",
     welcome: "Bienvenue",
     machine: "La machine",
     model: "Le modèle",
@@ -37,6 +39,7 @@ export const onboardingTexts = {
    * the HUD; `null` where the step's title and content are enough.
    */
   leads: {
+    folder: "Choisis où Jarvis range ses modèles d'IA.",
     welcome: null,
     machine: null,
     model: "Choisis le modèle de langage.",
@@ -45,6 +48,29 @@ export const onboardingTexts = {
     download: "Tu peux fermer Jarvis : le téléchargement reprendra.",
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
+  /**
+   * The first step: where the heavy models go, the folder's disk, its free
+   * space and the space the proposed model needs (ADR-0129).
+   */
+  folderStep: {
+    reading: "Lecture du dossier…",
+    disk: "Disque",
+    folder: "Dossier",
+    free: "Place libre",
+    needed: "Place nécessaire",
+    unknown: "Inconnue",
+    change: "Changer de dossier",
+    pickTitle: "Choisis un dossier pour les modèles",
+    note: "Un autre dossier redémarre Jarvis.",
+    locked: "Le dossier se choisit au premier lancement.",
+    refused: {
+      invalid: "Jarvis n'accepte pas ce dossier : choisis-en un autre.",
+      own_folder: "Ce dossier est réservé à Jarvis : choisis-en un autre.",
+      not_writable: "Jarvis ne peut pas écrire dans ce dossier.",
+      disk_full: "Il n'y a pas assez de place sur ce disque.",
+      unavailable: "Jarvis n'a pas pu enregistrer le dossier.",
+    } satisfies Record<ModelsFolderProblem, string>,
+  },
   /** The welcome step: what Jarvis does, in one line. */
   welcome: {
     what: "Jarvis répond à ta voix et agit pour toi.",

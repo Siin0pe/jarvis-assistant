@@ -6,11 +6,11 @@ use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
     EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
-    ModelInstall, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
-    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
-    PopupId, PopupSurface, PrivacyNote, ProfileOrigin, ScreenLookPopup, ToolCall, ToolCallId,
-    ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
-    check_version,
+    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
+    PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
+    ProfileOrigin, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult,
+    TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -264,6 +264,7 @@ fn events_use_spec_names() {
                     machine: None,
                     models: Vec::new(),
                     profile_chosen: false,
+                    models_folder: None,
                 },
             },
             "onboarding.state",
@@ -306,6 +307,20 @@ fn events_use_spec_names() {
                 },
             },
             "models.state",
+        ),
+        (
+            Event::ModelsFolderState {
+                state: ModelsFolderState {
+                    folder: ModelsFolderInfo {
+                        folder: "/models/Jarvis/models".into(),
+                        size_bytes: jarvis_protocol::Bytes::new(4_000),
+                        free_bytes: Some(jarvis_protocol::Bytes::new(10_000)),
+                        present: true,
+                    },
+                    moving: ModelsFolderMove::Idle,
+                },
+            },
+            "modelsFolder.state",
         ),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();

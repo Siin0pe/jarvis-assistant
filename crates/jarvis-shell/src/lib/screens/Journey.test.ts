@@ -26,6 +26,7 @@ import Journey from "./Journey.svelte";
 import JourneyFixture from "./test/JourneyFixture.svelte";
 
 const STEPS: OnboardingStep[] = [
+  "folder",
   "welcome",
   "machine",
   "model",
@@ -36,7 +37,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open = true, relaunched = false): OnboardingState {
-  return { steps: STEPS, step, open, relaunched, machine: null, models: [], profileChosen: false };
+  return { steps: STEPS, step, open, relaunched, machine: null, models: [], profileChosen: false, modelsFolder: null };
 }
 
 /** The journey on a 16 GiB card, its catalogue proposed `16gb`. */
@@ -201,6 +202,25 @@ describe("the journey's frame", () => {
     expect(root.querySelector(".lead")).toBeNull();
   });
 
+  it("mounts the folder step inside the frame, on the core's folder", () => {
+    const root = render(Journey, {
+      journey: {
+        ...journey("folder"),
+        modelsFolder: {
+          folder: "/data/Jarvis/models",
+          disk: "/",
+          freeBytes: 50_000_000_000,
+          neededBytes: 14_074_000_992,
+        },
+      },
+      pickFolder: async () => null,
+    });
+
+    expect(find(root, "h1").textContent).toBe("Le dossier");
+    expect(root.textContent).toContain("Choisis où Jarvis range ses modèles d'IA.");
+    expect(root.textContent).toContain("/data/Jarvis/models");
+  });
+
   it("shows the card, the processor and the memory, each with its figures", () => {
     const root = render(Journey, { journey: machineStep(machine()) });
 
@@ -290,6 +310,7 @@ describe("the journey's frame", () => {
 
     const labels = [...root.querySelectorAll("nav .step")].map((one) => one.textContent?.trim());
     expect(labels).toEqual([
+      "Le dossier",
       "Bienvenue",
       "La machine",
       "Le modèle",
@@ -340,7 +361,7 @@ describe("the journey's frame", () => {
 
     expect(find(target, "h1").textContent).toBe("Bienvenue");
     expect(document.activeElement).toBe(find(target, "h1"));
-    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 1 sur 7 : Bienvenue");
+    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 2 sur 8 : Bienvenue");
 
     const shown = fixture as unknown as { show: (next: OnboardingState) => void };
     shown.show(journey("machine"));
@@ -348,7 +369,7 @@ describe("the journey's frame", () => {
 
     expect(find(target, "h1").textContent).toBe("La machine");
     expect(document.activeElement).toBe(find(target, "h1"));
-    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 2 sur 7 : La machine");
+    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 3 sur 8 : La machine");
     void unmount(fixture);
   });
 
@@ -450,7 +471,7 @@ describe("the journey's frame", () => {
     const root = render(Journey, { journey: journey("voice"), send });
 
     const railButtons = [...root.querySelectorAll("nav button")].map((one) => one.textContent?.trim());
-    expect(railButtons).toEqual(["Bienvenue", "La machine", "Le modèle"]);
+    expect(railButtons).toEqual(["Le dossier", "Bienvenue", "La machine", "Le modèle"]);
 
     button(root, "Le modèle").click();
     await settled();
@@ -468,6 +489,7 @@ describe("the journey's frame", () => {
 
     const controls = [...root.querySelectorAll("button")] as HTMLButtonElement[];
     expect(controls.map((one) => one.textContent?.trim())).toEqual([
+      "Le dossier",
       "Bienvenue",
       "La machine",
       "Utiliser ton propre modèle",
@@ -486,6 +508,7 @@ describe("the journey's frame", () => {
 
     expect(sent).toEqual([
       { type: "profile.list" },
+      { type: "onboarding.go", step: "folder" },
       { type: "onboarding.go", step: "welcome" },
       { type: "onboarding.go", step: "machine" },
       { type: "onboarding.go", step: "machine" },
@@ -538,7 +561,7 @@ describe("the journey's frame", () => {
   });
 
   it("has nothing after the last step, nor before the first", () => {
-    const first = render(Journey, { journey: journey("welcome") });
+    const first = render(Journey, { journey: journey("folder") });
     expect(button(first, "Précédent").disabled).toBe(true);
     const last = render(Journey, {
       journey: journey("ready"),
@@ -646,7 +669,7 @@ describe("the journey's frame", () => {
   });
 
   it("carries the download bar under the steps at every step but the download's own", () => {
-    for (const step of ["welcome", "model", "voice", "microphone", "ready"] as const) {
+    for (const step of ["folder", "welcome", "model", "voice", "microphone", "ready"] as const) {
       const root = render(Journey, { journey: journey(step), install: downloading() });
       const bar = find(root, '.rail [role="progressbar"]');
       expect(bar.getAttribute("aria-valuetext"), step).toBe("58 %, 7,4 Go sur 12,7 Go");

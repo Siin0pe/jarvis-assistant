@@ -41,7 +41,7 @@
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import type { WakeSource } from "../protocol/WakeSource";
-  import type { PickFile } from "../screens/pick";
+  import type { PickFile, PickFolder } from "../screens/pick";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
   import shortcutsFixture from "../protocol/fixtures/outcomes/shortcut.list.json";
   import Journey from "../screens/Journey.svelte";
@@ -53,6 +53,7 @@
   // The demo plays the core: the order is the one `OnboardingStep` declares
   // (`jarvis-protocol`), and the HUD receives it, never owning it.
   const STEPS: OnboardingStep[] = [
+    "folder",
     "welcome",
     "machine",
     "model",
@@ -215,6 +216,12 @@
     machine,
     models: catalogue,
     profileChosen,
+    modelsFolder: {
+      folder: "/home/user/.local/share/Jarvis/models",
+      disk: "/",
+      freeBytes: 84_000_000_000,
+      neededBytes: 14_074_000_992,
+    },
   });
 
   /** The shortcut list of the core's own fixture, as the HUD keeps it. */
@@ -298,6 +305,8 @@
   const pick: PickFile = async () =>
     bad ? "/home/user/Models/notes.txt" : broughtPath;
 
+  const pickFolder: PickFolder = async () => "/mnt/data";
+
   const send: Send = async (command) => {
     switch (command.type) {
       case "onboarding.get":
@@ -333,6 +342,19 @@
         return moved(journey);
       case "onboarding.restart":
         return moved(journey);
+      case "onboarding.models_folder": {
+        const folder = `${command.folder}/Jarvis/models`;
+        journey = {
+          ...journey,
+          modelsFolder: {
+            folder,
+            disk: "/",
+            freeBytes: 120_000_000_000,
+            neededBytes: journey.modelsFolder?.neededBytes ?? null,
+          },
+        };
+        return moved(journey);
+      }
       // The microphone step's two commands: the list, as the system gives it
       // (or empty, or unreadable), and the settings, where the choice lives.
       case "audio.devices":
@@ -380,5 +402,6 @@
   {shortcuts}
   {send}
   {pick}
+  {pickFolder}
   waitMs={mic === "timeout" ? 0 : undefined}
 />
