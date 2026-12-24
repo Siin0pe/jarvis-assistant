@@ -25,6 +25,7 @@ mod custom;
 mod installed;
 mod move_gate;
 mod screen_reading;
+mod sizing;
 mod texts;
 
 /// Why the profiles cannot be used at start.
@@ -81,7 +82,7 @@ struct Inner {
     /// Held by a models folder move, set at assembly (ADR-0128).
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
     /// What sizes the context of the next launch (`context_size.rs`).
-    context: Mutex<context_size::ContextSizing>,
+    context: Mutex<sizing::ContextSizing>,
     /// The last launch above 32k says its own failure: raised by it, lowered
     /// when it succeeds or the next one begins.
     falling_back: AtomicBool,

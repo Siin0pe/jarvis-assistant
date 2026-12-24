@@ -3,36 +3,18 @@
 //! when the server does not start above it. A change of the size starts the
 //! active profile's server again, through the restart a profile choice uses.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use jarvis_protocol::{
-    Bytes, CATALOGUE_CONTEXT, CatalogueModel, ContextSize, Event, Mib, ModelError, ModelHealth,
-    ModelProfile, ModelProfileId, NoticeLevel,
+    CATALOGUE_CONTEXT, CatalogueModel, ContextSize, Event, Mib, ModelError, ModelHealth,
+    ModelProfile, NoticeLevel,
 };
 use tokio::sync::broadcast::error::RecvError;
 
 use super::{Inner, ProfileManager, texts};
 use crate::events::EventBus;
 use crate::onboarding::policy;
-
-/// What sizes the context of the next launch.
-#[derive(Debug, Default)]
-pub(super) struct ContextSizing {
-    choice: ContextSize,
-    /// The card's video memory, `None` while unknown.
-    card: Option<Mib>,
-    /// The video memory of each model of the built-in catalogue at 32k, and
-    /// what each token of context takes. A profile not listed keeps its
-    /// `ctxSize`.
-    models: HashMap<ModelProfileId, (Mib, Bytes)>,
-    /// The size the last launch asked for, whatever it got.
-    asked: Option<u32>,
-    /// The first load of Jarvis runs: a size chosen meanwhile is launched
-    /// after it, rather than cancelling it.
-    first_load: bool,
-}
 
 impl ProfileManager {
     /// The first load of the model, then the size chosen while it ran. A
