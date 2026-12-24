@@ -31,11 +31,13 @@
     processedMicrophone,
     refusalText,
     SYSTEM_MICROPHONE,
+    testLine,
     testRefusalText,
     voiceInUse,
     voiceOptions,
     withVoice,
     type VoiceChange,
+    type VoiceTest,
   } from "./voice";
 
   let {
@@ -56,8 +58,8 @@
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
-  /** Why the last « Tester la voix » failed, for the live region. */
-  let tested: string | null = $state(null);
+  /** How the last « Tester la voix » went, for the live region. */
+  let tested: VoiceTest | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
   let refusal: string | null = $state(null);
@@ -88,6 +90,7 @@
   const voice = $derived(
     shown === null ? null : listed === null ? (shown.voices[shown.language] ?? null) : voiceInUse(listed, shown),
   );
+  const testSaid = $derived(testLine(tested, voice, shown?.language));
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
   const voiceHelp = $derived(
     voices === "failed"
@@ -108,18 +111,19 @@
   }
 
   async function testVoice(): Promise<void> {
-    if (shown === null) return;
+    if (shown === null || voice === null) return;
     tested = null;
+    const started: VoiceTest = { kind: "started", voice, lang: shown.language };
     const chosen = listed?.find((one) => one.id === voice);
     if (chosen !== undefined && !chosen.installed) {
-      tested = (await playSample(chosen.id)) ? null : texts.voice.testNotDownloaded;
+      tested = (await playSample(chosen.id)) ? started : { kind: "failed", text: texts.voice.testNotDownloaded };
       return;
     }
     try {
-      const outcome = await send({ type: "voice.test", lang: shown.language });
-      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
+      const outcome = await send({ type: "voice.test", lang: started.lang });
+      tested = outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
     } catch {
-      tested = texts.voice.testUnreachable;
+      tested = { kind: "failed", text: texts.voice.testUnreachable };
     }
   }
 
@@ -276,8 +280,8 @@
     {#if refusal !== null}
       <p class="note problem">{refusal}</p>
     {/if}
-    {#if tested !== null}
-      <p class="note problem">{tested}</p>
+    {#if testSaid !== null}
+      <p class="note" class:problem={testSaid.failed}>{testSaid.text}</p>
     {/if}
   </div>
 </section>

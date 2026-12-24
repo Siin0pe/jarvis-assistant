@@ -15,7 +15,7 @@
   import type { Lang } from "../../protocol/Lang";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { VoiceInfo } from "../../protocol/VoiceInfo";
-  import { refusalText, testRefusalText } from "../../settings/voice";
+  import { refusalText, testLine, testRefusalText, type VoiceTest } from "../../settings/voice";
   import { playSample as playShippedSample, type PlaySample } from "../../settings/voice-sample";
   import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
@@ -53,8 +53,8 @@
   let putting = $state(false);
   /** Why the last change did not work, for the user. */
   let problem = $state<string | null>(null);
-  /** What the last test listen said, for the live region. */
-  let tested = $state<string | null>(null);
+  /** How the last test listen went, for the live region. */
+  let tested = $state<VoiceTest | null>(null);
 
   // The `settings.changed` that follows an accepted change may come after the
   // answer; the newer of the two is shown (as the settings screen does).
@@ -62,6 +62,7 @@
   const listed = $derived(Array.isArray(voices) ? voices : null);
   const rows = $derived(current === null || listed === null ? [] : voiceChoices(listed, current));
   const chosen = $derived(current === null || listed === null ? null : chosenVoice(listed, current));
+  const testSaid = $derived(testLine(tested, chosen?.id ?? null, current?.language));
   const hint = $derived(
     chosen === null
       ? null
@@ -153,19 +154,20 @@
     if (current === null || putting || !canTest) return;
     tested = null;
     if (chosen === null) {
-      tested = texts.journey.voiceStep.noVoice;
+      tested = { kind: "failed", text: texts.journey.voiceStep.noVoice };
       return;
     }
+    const started: VoiceTest = { kind: "started", voice: chosen.id, lang: current.language };
     if (!chosen.installed) {
       const played = await playSample(chosen.id);
-      tested = played ? null : texts.journey.voiceStep.notDownloaded(chosen.name);
+      tested = played ? started : { kind: "failed", text: texts.journey.voiceStep.notDownloaded(chosen.name) };
       return;
     }
     try {
-      const outcome = await send({ type: "voice.test", lang: current.language });
-      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
+      const outcome = await send({ type: "voice.test", lang: started.lang });
+      tested = outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
     } catch {
-      tested = texts.voice.testUnreachable;
+      tested = { kind: "failed", text: texts.voice.testUnreachable };
     }
   }
 
@@ -261,8 +263,8 @@
 <div class="live" role="status">
   {#if current === null}
     <p class="note">{texts.voice.loading}</p>
-  {:else if tested !== null}
-    <p class="note">{tested}</p>
+  {:else if testSaid !== null}
+    <p class="note">{testSaid.text}</p>
   {/if}
 </div>
 {#if problem !== null}
