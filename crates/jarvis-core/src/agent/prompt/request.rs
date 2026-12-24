@@ -4,10 +4,26 @@ use jarvis_protocol::{ToolContent, UserInput};
 
 use super::messages::{input_text, text_part};
 
-/// Before the paths of the files attached to a request. It names no tool: the
-/// core knows no plugin, and each tool's description says what it reads.
-pub(super) const ATTACHED: &str = "\n\n[Jarvis: the user attached these files. Only their paths are here: \
-read each one with the tool made for its type before answering about it. ";
+/// What the note on the files attached to a request starts with, whatever it
+/// says next: how [`is_attached_paths`] knows it.
+pub(super) const ATTACHED: &str = "\n\n[Jarvis: the user attached these files. ";
+
+/// Before the paths of files nobody read yet. It names no tool: the core knows
+/// no plugin, and each tool's description says what it reads.
+pub(super) const UNREAD: &str = "Only their paths are here: read each one with the tool made \
+for its type before answering about it. ";
+
+/// Before the paths of the images that follow the note in the request.
+const SHOWN: &str = "You see these images right after this note, in this order: ";
+
+/// Before the paths of the files whose reading follows the request, done or
+/// not: a refusal is told there too.
+const READ: &str = "Jarvis just opened these: what each one holds, or why it could not be \
+opened, is in the results below. ";
+
+/// [`UNREAD`], after files that were read.
+const OTHERS_UNREAD: &str = "Of these, only the paths are here: read each one with the tool made \
+for its type before answering about it. ";
 
 /// In place of the text of a request made of files alone: the user wrote
 /// nothing, so neither the history nor the memory holds these words.
@@ -30,13 +46,79 @@ pub(in crate::agent) fn request_parts(input: &UserInput) -> Result<Vec<ToolConte
     } else {
         text
     };
-    // As JSON: a file's name is text from outside, and a quote or a new
-    // line in it stays inside its string.
-    let paths = serde_json::to_string(files).map_err(|err| err.to_string())?;
-    Ok(vec![
-        text_part(text),
-        text_part(&format!("{ATTACHED}{paths}]")),
-    ])
+    let unread = OpenedFiles {
+        unread: files.paths().iter().map(String::as_str).collect(),
+        ..OpenedFiles::default()
+    };
+    Ok(vec![text_part(text), text_part(&unread.note()?)])
+}
+
+/// What became of a request's files before the model reads it, by path.
+#[derive(Debug, Default)]
+pub(in crate::agent) struct OpenedFiles<'a> {
+    /// The images put in the request.
+    pub(in crate::agent) shown: Vec<&'a str>,
+    /// The files whose reading, done or refused, follows the request.
+    pub(in crate::agent) read: Vec<&'a str>,
+    /// The files no running tool says it opens.
+    pub(in crate::agent) unread: Vec<&'a str>,
+}
+
+impl OpenedFiles<'_> {
+    /// The note that tells the model where each file is.
+    ///
+    /// # Errors
+    ///
+    /// The reason the paths cannot be written as JSON.
+    fn note(&self) -> Result<String, String> {
+        let unread = if self.shown.is_empty() && self.read.is_empty() {
+            UNREAD
+        } else {
+            OTHERS_UNREAD
+        };
+        let groups = [
+            (SHOWN, &self.shown),
+            (READ, &self.read),
+            (unread, &self.unread),
+        ];
+        let mut note = ATTACHED.to_owned();
+        for (index, (says, paths)) in groups
+            .into_iter()
+            .filter(|(_, paths)| !paths.is_empty())
+            .enumerate()
+        {
+            if index > 0 {
+                note.push_str(". ");
+            }
+            note.push_str(says);
+            // As JSON: a file's name is text from outside, and a quote or a
+            // new line in it stays inside its string.
+            note.push_str(&serde_json::to_string(paths).map_err(|err| err.to_string())?);
+        }
+        note.push(']');
+        Ok(note)
+    }
+
+    /// Rewrites the note of `request`, the parts of the user's message, and
+    /// puts `images` right after it, in the message that asks about them: the
+    /// model denied an image it was given in a message of its own (ADR-0126).
+    ///
+    /// # Errors
+    ///
+    /// The reason the paths cannot be written as JSON.
+    pub(in crate::agent) fn put_in(
+        &self,
+        request: &mut Vec<ToolContent>,
+        images: Vec<ToolContent>,
+    ) -> Result<(), String> {
+        let note = text_part(&self.note()?);
+        let at = request
+            .iter()
+            .position(|part| matches!(part, ToolContent::Text { text } if is_attached_paths(text)));
+        let range = at.map_or(request.len()..request.len(), |at| at..at + 1);
+        request.splice(range, std::iter::once(note).chain(images));
+        Ok(())
+    }
 }
 
 /// Whether `text` of a request is the paths of its files. They came from

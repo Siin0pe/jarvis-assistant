@@ -43,7 +43,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "websearch.read",
@@ -59,7 +60,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -113,7 +115,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.read",
@@ -129,7 +132,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.write",
@@ -145,7 +149,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.delete",
@@ -161,7 +166,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "system.run",
@@ -177,7 +183,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.recent",
@@ -193,7 +200,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -251,7 +259,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "docx.edit",
@@ -267,7 +276,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -319,7 +329,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.create",
@@ -335,7 +346,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.update",
@@ -351,7 +363,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.done",
@@ -367,7 +380,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -423,7 +437,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.add",
@@ -439,7 +454,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.update",
@@ -455,7 +471,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.remove",
@@ -471,7 +488,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },

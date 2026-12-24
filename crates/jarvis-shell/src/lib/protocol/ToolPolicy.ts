@@ -82,6 +82,14 @@ untrustedOutput: boolean,
  */
 liveData: boolean, 
 /**
+ * The extensions of the files the tool opens, lowercase and without
+ * their dot, for example `["docx"]`: the core reads such a file with it
+ * as soon as the user attaches it to a request, before the model answers
+ * (ADR-0126). Only for a tool that only reads and whose one path, in
+ * `paths`, is an argument of its own.
+ */
+opens: Array<string>, 
+/**
  * The sentence Jarvis says as the tool starts, in each language, when
  * the tool takes long enough for the user to wonder, for example
  * `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.

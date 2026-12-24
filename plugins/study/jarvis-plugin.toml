@@ -7,6 +7,9 @@
 # permission gate canonicalizes it and applies the protected folders. The
 # quiz keeps its questions and score in memory only and writes nothing: none
 # of its tools has a confirmation reason, so none asks a card by default.
+# A PDF attached to a request is read with `study.read_course` (`opens`,
+# ADR-0126); a Word or a PowerPoint file with Bureautique, or by the model's
+# own call when Bureautique was turned off.
 # The revision cards are its own record, `cards.json` in its folder: decks of
 # questions and answers reviewed on the Leitner system, through its tools and
 # its window (`window/`), which lists the decks and the cards due today,
@@ -34,7 +37,7 @@ mcp = [{ name = "study", bin = "jarvis-study" }]
 # How its tools chain with Bureautique's, read by the model on demand.
 skills = "skills"
 tools = [
-  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
+  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["pdf"], summary = { en = "Read the course {/path}", fr = "Lire le cours {/path}" } },
   { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the revision sheet {/path}", fr = "Écrire la fiche {/path}" } },
   { name = "study.write_exercises", label = { en = "Write exercises", fr = "Écrire des exercices" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write the exercises {/path} and their answers", fr = "Écrire les exercices {/path} et leur corrigé" } },
   { name = "study.quiz_start", label = { en = "Start a quiz", fr = "Démarrer un quiz" }, summary = { en = "Start a quiz", fr = "Démarrer un quiz" } },

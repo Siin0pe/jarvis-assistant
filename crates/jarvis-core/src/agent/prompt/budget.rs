@@ -153,10 +153,11 @@ fn part_tokens(part: &ToolContent) -> usize {
 const IMAGE_REMOVED: &str = "[An older image was removed to fit the context: you cannot see it \
 any more. Tell the user which images your answer is about.]";
 
-/// Keeps the newest images the turn's tools returned, as many as half the
-/// budget holds and one at least (proposed), and replaces the older ones by a
-/// note: they would otherwise push the whole history and every result out.
-/// `turn` is the messages that follow the current request.
+/// Keeps the newest images of the turn, attached to its request or returned
+/// by its tools, as many as half the budget holds and one at least (proposed),
+/// and replaces the older ones by a note: they would otherwise push the whole
+/// history and every result out. `turn` is the current request and the
+/// messages that follow it.
 fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
     let mut left = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
     for message in turn.iter_mut().rev() {
@@ -208,7 +209,7 @@ pub(crate) fn bound(
 ) {
     // The system prompt, the history, then the current request.
     let request = 1 + history_turns.iter().sum::<usize>();
-    if let Some(turn) = messages.get_mut(request + 1..) {
+    if let Some(turn) = messages.get_mut(request..) {
         drop_old_images(turn, budget);
     }
     let most = budget.tokens / 2;

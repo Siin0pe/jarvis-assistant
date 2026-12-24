@@ -17,6 +17,7 @@ use super::seen;
 
 mod action;
 mod answer;
+mod attached;
 mod deferred;
 mod ending;
 mod execute;
@@ -31,6 +32,7 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+use attached::{Opening, open};
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
@@ -139,9 +141,16 @@ async fn turn(
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
-    // The tools whose results, text from outside, the model has read in
-    // this turn (ADR-0030).
-    let mut untrusted_sources = Vec::new();
+    let messages = &mut request.messages;
+    // `untrusted_sources`: the tools whose results, text from outside, the
+    // model has read in this turn (ADR-0030).
+    let Opening {
+        end: opened,
+        mut untrusted_sources,
+    } = open(parts, context, &mut reader, messages, cancel, events).await?;
+    if let Some(end) = opened {
+        retry.after_opening(end);
+    }
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);

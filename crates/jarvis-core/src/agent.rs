@@ -21,6 +21,7 @@ use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
+mod attached;
 mod calls;
 mod claims;
 mod given;
@@ -32,6 +33,7 @@ mod run;
 mod seen;
 mod unseen;
 
+pub(crate) use attached::is_image;
 pub(crate) use calls::error_result;
 pub(crate) use prompt::IMAGES_MAX;
 pub(crate) use run::TOOL_TIMEOUT;

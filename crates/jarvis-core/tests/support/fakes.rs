@@ -221,6 +221,13 @@ pub(crate) struct FakeGate {
     pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
+    /// The tools whose result is text from outside.
+    pub(crate) untrusted: Vec<String>,
+    /// The tools of outside text each plan was told were read before it.
+    pub(crate) sources: Mutex<Vec<Vec<String>>>,
+    /// The tool that opens the attached files of each extension, by its
+    /// argument `path`.
+    pub(crate) opens: Vec<(&'static str, &'static str)>,
 }
 
 impl FakeGate {
@@ -251,6 +258,7 @@ impl PlanGate for FakeGate {
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());
+        self.sources.lock().push(facts.untrusted_sources.to_vec());
         self.plugins_off
             .lock()
             .extend(facts.plugins_off.values().cloned());
@@ -286,6 +294,16 @@ impl PlanGate for FakeGate {
 
     fn live_data(&self, _plugin: &PluginId, tool: &str) -> bool {
         self.live.iter().any(|live| live == tool)
+    }
+
+    fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.opens
+            .contains(&(extension, tool))
+            .then(|| "path".to_owned())
+    }
+
+    fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.untrusted.contains(&call.tool)
     }
 
     fn never(&self, tool: &str) -> bool {

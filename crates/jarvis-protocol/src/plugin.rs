@@ -29,7 +29,7 @@ pub use manifest::{
     PluginManifest, PluginMeta, PluginPermission, ToolPolicy,
 };
 pub use requirements::{RequirementError, Requirements};
-pub use rules::{ToolConfirmation, ToolEffect, ToolRules};
+pub use rules::{FileOpener, ToolConfirmation, ToolEffect, ToolRules};
 pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Lifecycle of a plugin, published with `plugin.state`.

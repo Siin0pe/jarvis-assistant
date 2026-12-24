@@ -142,6 +142,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().live_data(plugin, tool)
     }
 
+    fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.inner.state.load().opens(plugin, tool, extension)
+    }
+
     fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         self.inner.state.load().slow(call, lang)
     }

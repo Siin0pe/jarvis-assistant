@@ -99,6 +99,7 @@ mod tests {
             always_allow_by: by.map(str::to_owned),
             untrusted_output: false,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
             label: None,
         }

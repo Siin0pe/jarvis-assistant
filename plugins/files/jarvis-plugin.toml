@@ -6,6 +6,9 @@
 # (ADR-0063), and it says it changes nothing, which the HUD shows (ADR-0107).
 # `files.read` is a file: a tool that is read-only without being shallow is
 # judged on a parent folder as a change would be (ADR-0054).
+# `opens` lists the kinds of files the core reads with it as soon as the user
+# attaches one (ADR-0126): the images it shows, and the usual texts. Another
+# text is still read, when the model asks.
 # `files.recent` reads the plugin's own journal of the changes it made (paths
 # and kind of change, never a content, the last 50, on this computer only),
 # which its window (`window/`) shows (ADR-0110).
@@ -29,7 +32,7 @@ mcp = [{ name = "files", bin = "jarvis-files" }]
 tools = [
   { name = "files.list", label = { en = "List a folder", fr = "Lister un dossier" }, access = "readsShallow", untrustedOutput = true, paths = ["/path"], summary = { en = "List {/path}", fr = "Lister {/path}" } },
   { name = "files.search", label = { en = "Search files", fr = "Chercher des fichiers" }, access = "changesNothing", untrustedOutput = true, paths = ["/path"], summary = { en = 'Search {/path} for "{/query}"', fr = "Chercher « {/query} » dans {/path}" } },
-  { name = "files.read", label = { en = "Read a file", fr = "Lire un fichier" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
+  { name = "files.read", label = { en = "Read a file", fr = "Lire un fichier" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "txt", "md", "csv", "tsv", "json", "xml", "yaml", "yml", "toml", "ini", "log", "html", "htm", "css", "js", "ts", "py", "rs", "java", "c", "h", "cpp", "cs", "sh", "ps1", "bat", "sql", "tex", "srt"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "files.write", label = { en = "Write a file", fr = "Écrire un fichier" }, untrustedOutput = true, paths = ["/path"], summary = { en = "Write {/path}", fr = "Écrire {/path}" } },
   { name = "files.rename", label = { en = "Rename files", fr = "Renommer des fichiers" }, untrustedOutput = true, paths = ["/folder"], summary = { en = "Rename files in {/folder}", fr = "Renommer des fichiers dans {/folder}" } },
   { name = "files.move", label = { en = "Move a file", fr = "Déplacer un fichier" }, untrustedOutput = true, paths = ["/from", "/to"], summary = { en = "Move {/from} to {/to}", fr = "Déplacer {/from} vers {/to}" } },

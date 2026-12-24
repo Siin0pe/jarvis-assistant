@@ -80,6 +80,59 @@ fn stronger(one: Option<Quiet>, other: Option<Quiet>) -> Option<Quiet> {
     }
 }
 
+/// What the model reads of one call.
+pub(super) struct CallAnswer {
+    /// The model's id for the call.
+    call_id: String,
+    text: String,
+    /// The images of the result, which `text` announces.
+    images: Vec<ToolContent>,
+    /// Whether the call succeeded and gave nothing but images.
+    images_alone: bool,
+}
+
+impl CallAnswer {
+    fn of(call_id: String, result: &ToolResult) -> Self {
+        let is_image = |part: &&ToolContent| matches!(part, ToolContent::Image { .. });
+        // The result itself goes to the HUD: only its images are copied.
+        let images: Vec<_> = result.content.iter().filter(is_image).cloned().collect();
+        Self {
+            call_id,
+            text: result_text(result),
+            images_alone: result.outcome == ToolOutcome::Done
+                && !images.is_empty()
+                && images.len() == result.content.len(),
+            images,
+        }
+    }
+
+    /// The images, when the call gave nothing else; the whole answer
+    /// otherwise.
+    pub(super) fn into_images(self) -> Result<Vec<ToolContent>, Self> {
+        if self.images_alone {
+            Ok(self.images)
+        } else {
+            Err(self)
+        }
+    }
+}
+
+/// Gives the model `answers`: a tool message each, then their images.
+pub(super) fn push_answers(
+    messages: &mut Vec<ChatMessage>,
+    answers: impl IntoIterator<Item = CallAnswer>,
+) {
+    let mut images = Vec::new();
+    for answer in answers {
+        images.extend(answer.images);
+        messages.push(ChatMessage::Tool {
+            call_id: answer.call_id,
+            text: answer.text,
+        });
+    }
+    messages.extend(images_message(images));
+}
+
 /// The message that gives the model `images`, if any: chat tool messages
 /// carry text only, so images follow as a user message.
 fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
@@ -92,29 +145,55 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
     })
 }
 
-/// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model. A
-/// call whose result is text from outside joins `untrusted_sources`, which
-/// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+/// Runs the calls of one answer ([`run_calls`]) and gives every result to the
+/// model.
 pub(super) async fn run_plan(
     parts: &Parts,
-    Within { turn, deferred }: Within<'_>,
+    within: Within<'_>,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
     untrusted_sources: &mut Vec<String>,
 ) -> Result<PlanOutcome, Stop> {
+    let (outcome, answers) = run_calls(
+        parts,
+        within,
+        calls,
+        cancel,
+        events,
+        messages,
+        untrusted_sources,
+    )
+    .await?;
+    push_answers(messages, answers);
+    Ok(outcome)
+}
+
+/// Has `calls` reviewed together, then runs the allowed ones in order, one at
+/// a time, and returns what the model reads of each, in the same order. A
+/// call whose result is text from outside joins `untrusted_sources`, which
+/// the next steps' plans carry. Returns how an allowed `listen.pause` or
+/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+pub(super) async fn run_calls(
+    parts: &Parts,
+    Within { turn, deferred }: Within<'_>,
+    calls: Vec<(String, ToolCall)>,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+    messages: &[ChatMessage],
+    untrusted_sources: &mut Vec<String>,
+) -> Result<(PlanOutcome, Vec<CallAnswer>), Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome {
+        let outcome = PlanOutcome {
             end: PlanEnd::Empty,
             quiet: None,
             plugins_enabled: false,
             changed: false,
             mail: MailWork::Nothing,
-        });
+        };
+        return Ok((outcome, Vec::new()));
     }
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
@@ -135,7 +214,7 @@ pub(super) async fn run_plan(
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 
-    let mut images = Vec::new();
+    let mut answers = Vec::with_capacity(calls.len());
     for (model_id, call) in calls {
         let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
             Some(Reviewed {
@@ -189,27 +268,15 @@ pub(super) async fn run_plan(
                 (refuse(&call, reason, cancel, events).await?, None)
             }
         };
-        let text = result_text(&result);
-        images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
-        // The result moves into its event: only its images were copied.
+        answers.push(CallAnswer::of(model_id, &result));
         emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
-        messages.push(ChatMessage::Tool {
-            call_id: model_id,
-            text,
-        });
     }
-    messages.extend(images_message(images));
-    Ok(PlanOutcome {
+    let outcome = PlanOutcome {
         end,
         quiet,
         plugins_enabled,
         changed,
         mail,
-    })
+    };
+    Ok((outcome, answers))
 }

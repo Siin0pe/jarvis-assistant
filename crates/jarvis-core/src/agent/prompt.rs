@@ -19,7 +19,7 @@ pub(crate) use budget::{
 };
 pub(crate) use messages::input_text;
 use messages::text_part;
-pub(super) use request::{is_attached_paths, request_parts};
+pub(super) use request::{OpenedFiles, is_attached_paths, request_parts};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -273,7 +273,8 @@ pub(crate) fn conversation(
     }
     let mut parts = request_parts(&context.turn.input)?;
     if out_of_date {
-        parts.push(text_part(EARLIER_ANSWERS));
+        // Before the files, which are not out of date.
+        parts.insert(1, text_part(EARLIER_ANSWERS));
     }
     messages.push(ChatMessage::User(parts));
     Ok(Conversation {

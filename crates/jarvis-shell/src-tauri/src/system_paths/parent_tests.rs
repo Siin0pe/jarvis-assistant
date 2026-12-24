@@ -41,6 +41,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         label: None,
     }

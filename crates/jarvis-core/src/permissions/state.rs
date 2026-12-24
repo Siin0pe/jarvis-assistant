@@ -74,6 +74,17 @@ impl State {
             .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
     }
 
+    /// The argument of `tool` of `plugin` that takes the path of a file with
+    /// this `extension`, when it opens such a file (ADR-0126).
+    pub(super) fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.policies
+            .iter()
+            .find(|((owner, name), _)| owner == plugin && name == tool)
+            .and_then(|(_, rules)| rules.opens.as_ref())
+            .filter(|opener| opener.extensions.iter().any(|known| known == extension))
+            .map(|opener| opener.argument.clone())
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
@@ -138,7 +149,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, Localized, PluginId, ToolEffect};
+    use jarvis_protocol::{CORE_PLUGIN, FileOpener, Localized, PluginId, ToolEffect};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -169,6 +180,7 @@ mod tests {
             ToolRules {
                 untrusted_output: true,
                 live_data: false,
+                opens: None,
                 ids: Vec::new(),
                 always_allow_by: None,
                 ..assess::core_policy("settings.set").expect("a core tool")
@@ -253,6 +265,28 @@ mod tests {
         // No manifest: not known. A core read may act (« pause »).
         assert!(!nothing("jarvis.some", "other.tool"));
         assert!(!nothing(CORE_PLUGIN, "listen.pause"));
+    }
+
+    #[test]
+    fn a_tool_opens_the_kinds_its_manifest_lists_for_its_own_plugin() {
+        let mut state = state();
+        let files = PluginId::new("jarvis.files");
+        state.policies.insert(
+            (files.clone(), "files.read".to_owned()),
+            ToolRules {
+                opens: Some(FileOpener {
+                    argument: "path".to_owned(),
+                    extensions: vec!["png".to_owned(), "txt".to_owned()],
+                }),
+                ..assess::core_policy("ui.show").expect("a core tool")
+            },
+        );
+        let opens = |plugin: &PluginId, tool, extension| state.opens(plugin, tool, extension);
+        assert_eq!(opens(&files, "files.read", "txt").as_deref(), Some("path"));
+        assert_eq!(opens(&files, "files.read", "docx"), None);
+        assert_eq!(opens(&files, "files.list", "txt"), None);
+        let other = PluginId::new("jarvis.other");
+        assert_eq!(opens(&other, "files.read", "txt"), None);
     }
 
     #[test]

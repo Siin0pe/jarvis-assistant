@@ -112,6 +112,7 @@ fn delete_policy() -> ToolPolicy {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         label: None,
     }
@@ -352,6 +353,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         label: None,
     };
@@ -484,6 +486,7 @@ fn plain(name: &str) -> ToolPolicy {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         label: None,
     }

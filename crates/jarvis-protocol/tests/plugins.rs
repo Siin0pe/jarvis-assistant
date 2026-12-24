@@ -100,3 +100,41 @@ fn a_look_at_the_screen_says_its_wait_in_each_language() {
         "{slow:?}"
     );
 }
+
+/// The core reads an attached file with the tool that opens its kind
+/// (ADR-0126): the images and the course's PDF have one, and no kind has two,
+/// or turning a function on would change how a file is read.
+#[test]
+fn each_kind_of_attached_file_has_one_tool_that_opens_it() {
+    let mut openers = std::collections::BTreeMap::new();
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
+        for tool in manifest.engine.into_iter().flat_map(|engine| engine.tools) {
+            for extension in tool.opens {
+                let other = openers.insert(extension.clone(), tool.name.clone());
+                assert_eq!(other, None, "{extension} is also opened by {}", tool.name);
+            }
+        }
+    }
+    for (extension, tool) in [
+        ("png", "files.read"),
+        ("jpg", "files.read"),
+        ("jpeg", "files.read"),
+        ("webp", "files.read"),
+        ("gif", "files.read"),
+        ("bmp", "files.read"),
+        ("txt", "files.read"),
+        ("csv", "files.read"),
+        ("pdf", "study.read_course"),
+        ("docx", "docx.read_file"),
+        ("xlsx", "xlsx.read_file"),
+        ("pptx", "pptx.read_file"),
+    ] {
+        assert_eq!(
+            openers.get(extension).map(String::as_str),
+            Some(tool),
+            "{extension}"
+        );
+    }
+}

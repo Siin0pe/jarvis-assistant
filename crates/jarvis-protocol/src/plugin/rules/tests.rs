@@ -14,6 +14,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
     }
 }
@@ -110,4 +111,54 @@ fn each_access_becomes_its_effect() {
         ToolEffect::Changes { confirm: None }
     );
     assert!(effect(ToolAccess::ReadsShallow).shallow());
+}
+
+#[test]
+fn only_a_read_of_one_path_opens_attached_files() {
+    let opens = |access, paths: &[&str], extension: &str| {
+        ToolRules::try_from(ToolPolicy {
+            opens: vec![extension.to_owned()],
+            paths: paths.iter().map(|&path| path.to_owned()).collect(),
+            ..policy(access)
+        })
+    };
+    assert_eq!(
+        opens(ToolAccess::Reads, &["/path"], "docx").unwrap().opens,
+        Some(FileOpener {
+            argument: "path".to_owned(),
+            extensions: vec!["docx".to_owned()],
+        })
+    );
+    // A change must never run because a file was attached, and a path that is
+    // not one argument cannot be filled in.
+    for (access, paths) in [
+        (ToolAccess::Changes, &["/path"][..]),
+        (ToolAccess::ChangesNothing, &["/path"]),
+        (ToolAccess::Reads, &[]),
+        (ToolAccess::Reads, &["/from", "/to"]),
+        (ToolAccess::Reads, &["/file/path"]),
+        (ToolAccess::Reads, &["/"]),
+    ] {
+        assert!(
+            matches!(
+                opens(access, paths, "docx"),
+                Err(ManifestError::OpensMoreThanAFile(_))
+            ),
+            "{access:?} {paths:?}"
+        );
+    }
+    for bad in ["", ".docx", "DOCX", "tar.gz", "*"] {
+        assert!(
+            matches!(
+                opens(ToolAccess::Reads, &["/path"], bad),
+                Err(ManifestError::BadExtension(_))
+            ),
+            "{bad:?}"
+        );
+    }
+    let none = ToolPolicy {
+        paths: vec!["/path".to_owned()],
+        ..policy(ToolAccess::Reads)
+    };
+    assert_eq!(ToolRules::try_from(none).unwrap().opens, None);
 }

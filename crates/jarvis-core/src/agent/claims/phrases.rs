@@ -417,12 +417,19 @@ pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
     "te répondre",
     "te donner",
     "te résumer",
+    // « Je vais te la décrire : un chat dort. », of an attached image.
+    "décrire",
+    "te décrire",
+    "te la décrire",
+    "te le décrire",
+    "te les décrire",
     "tell you",
     "explain",
     "answer",
     "give you",
     "summarize",
     "summarise",
+    "describe",
 ];
 
 /// Words right before a claim that make it a condition or a reported

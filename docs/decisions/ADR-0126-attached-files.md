@@ -1,4 +1,4 @@
-# ADR-0126: A typed request carries the paths of its files, and the model reads them with its tools
+# ADR-0126: A typed request carries the paths of its files, and the core opens them with the tools that read them
 
 - Status: Proposed
 - Date: 2026-12-23
@@ -12,9 +12,17 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 
 1. **A typed field, paths alone.** `turn.submit { text, attachments }` and `UserInput::Text` hold `AttachedFiles`: at least one path, none empty, each once. The user's text stays as written. A request with no file is written as before, so a stored conversation still opens and no migration is needed.
 2. **A path gives no right.** The gate judges each read as any other call: a protected folder is asked, a forbidden one refused.
-3. **The core tells the model, the model picks the tool.** The paths follow the request in a part of their own, as JSON, so a file's name cannot leave its string. A name came with its file: an address in it was not given by the user (`agent/given.rs`). The part names no tool: each tool's description says what it reads. It comes back with the request in the next turns, since « et la deuxième partie ? » is about the same file. The same words about other files are another request.
+3. **The core opens each file before the model reads the request** (`agent/run/attached.rs`), whatever its words. Left to the model, a file was opened only when it thought of it: tried with the 4B model in one long conversation, the same image was once not opened (another tool was called first), once opened and denied (« Je ne vois pas d'image attachée dans le message »), once described.
+   - **The manifest says which tool opens what**: `opens` lists the extensions a tool reads (`files.read` the images and the usual texts, `docx.read_file`, `xlsx.read_file` and `pptx.read_file` theirs, `study.read_course` a PDF). It is accepted only for a tool that only reads and whose one path is an argument of its own (`ToolRules::check`), so attaching a file never changes anything. A connection's tools have no manifest: none is ever sent a file this way.
+   - **It is a call like any other**: one plan for all the files, judged by the gate, shown in the turn, its output from outside flagged for the next steps (ADR-0030). It takes none of the model's 12 steps and needs no `tools.load`.
+   - **An image goes in the user's own message**, right after the note that names it, which is where a vision model is given one. It came before as a message of its own after the tool's empty text, while the request still said that only paths were there.
+   - **A text or a document is the result of its call**, never a part of the user's message: what it holds is not the user's words. An Excel file gives its sheets and their sizes, and the model asks for the cells.
+   - **The rest stays a path**, with the note that asks the model to read it: a function that is off or set to « Jamais », a kind no tool lists, an image for a model with no vision projector.
+   - **The core's reads are no act of the model** (`Retry::after_opening`): « je déplace la photo » with no call is asked again as in any request. A figure that changes, asked beside an opened file, may come from it and is told. « Je ne vois pas d'image » is asked again once (`claims/unseen.rs`), and kept the second time.
+   - The note holds the paths as JSON, so a file's name cannot leave its string. A name came with its file: an address in it was not given by the user (`agent/given.rs`). The core names no tool in it.
+   - In the next turns the request comes back with its paths and the call that read them, not the content: « et la deuxième partie ? » or another question about the image makes the model read the file again. The same words about other files are another request.
 4. **A text sent with files is always a request**, never an answer to a card nor a command said without the model: « oui » beside a document answers nothing.
-5. **10 files at most in a request** (`FILES_MAX`), refused by the core with its reason. A turn has 12 steps (spec §6.2): one file read per step leaves two to answer. **Of these, 4 images at most** (`IMAGES_MAX`), told by their extension: the images a turn read take half of the conversation's room at most, which holds 4 at 1,280 tokens each when the tools take all their half. Past it, the older ones leave the request before the answer. When that still happens (an image under another name, a smaller context, tools loaded on the way), the note left in its place asks the model to say which images it answers about.
+5. **10 files at most in a request** (`FILES_MAX`), refused by the core with its reason. A turn has 12 steps (spec §6.2): files the model has to read itself, one per step, leave two to answer. **Of these, 4 images at most** (`IMAGES_MAX`), told by their extension: the images of a turn, attached or read, take half of the conversation's room at most, which holds 4 at 1,280 tokens each when the tools take all their half. Past it, the older ones leave the request before the answer. When that still happens (an image under another name, a smaller context, tools loaded on the way), the note left in its place asks the model to say which images it answers about.
 6. **The HUD holds no limit and no list of types.** A file too large or of an unknown kind is refused by the tool that opens it, in the answer.
 7. **`files.read` also shows an image**: PNG, JPEG, WebP, GIF (its first frame) or BMP. What is valid UTF-8 is text; the rest is told by its bytes (`infer`), never by its name. Every image is decoded there, within the library's memory limit, turned upright as the phone that took it says, put on white where it is transparent, and brought within the 1,280 visual tokens the projector reads at most (`PIXELS_MAX`). It goes as a PNG, or as a JPEG past 1 MiB (`PNG_MAX_BYTES`, proposed): the history keeps what is sent, and llama-server decodes a picture whole before it makes it smaller. It also reads a WebP only when built with a video decoder. Another kind (HEIC, AVIF, TIFF) is refused with its name and the kinds that work, so the answer can tell the user what to do.
 8. **A long text is read in parts.** `files.read` takes an optional `part`, from 1, and opens files up to 8 MiB (`READ_MAX_BYTES`); a text past 12 KiB (`PART_MAX_BYTES`) comes with a note: which part, of how many, how to ask for the next, and never to write the file back from a part. 12 KiB is what always reaches the model whole at 32,768 tokens: half of what the conversation keeps once the tools have their half and `tools.load` its tenth, 4,362 estimated tokens or 13,086 bytes, the note included.
@@ -24,6 +32,9 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 
 ## Options rejected
 
+- **The opening left to the model**, with a firmer note: it was the first version, and no wording makes a model call a tool every time.
+- **A table of kinds and tools in the core**: the core knows no plugin.
+- **Only asking again an answer that denies the image**: a denial has many wordings, and the user waits twice. It is kept as a net, for the usual wordings.
 - **The content in the command**: megabytes through the webview and the history, and a second way to read a file that the gate would not see.
 - **Paths inside the text**: the first version, for the reasons above.
 - **A plugin chosen by the HUD from the extension**: a copy of what each manifest says, wrong as soon as a plugin changes.
@@ -36,6 +47,9 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 
 ## Consequences
 
+- Every attached file is read, even when the request does not need it (« déplace cette photo »). Encoding one image took about 8 seconds on an RX 6800 XT with Vulkan, measured on two turns; a model that read the image paid it already.
+- A step asked in a turn with a file that was read is always flagged as coming after text from outside.
+- Whether the image is now seen every time is not measured: `scripts/s1-bench/attached-bench.mjs` compares the two layouts in a new and in a long conversation, and a follow-up question, where the model still has to read the file again.
 - `PROTOCOL_VERSION` is 55.
 - The page writes no file, and `tauri-plugin-fs` is not registered: the scope it would check is shared by the paths chosen to open and to save ([security rules](../rules/security.md)).
 - The plugins that read files are off by default: with « Fichiers » off, the model says so.

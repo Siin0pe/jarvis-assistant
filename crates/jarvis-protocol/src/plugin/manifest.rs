@@ -215,6 +215,13 @@ pub struct ToolPolicy {
     /// request for one of these is never answered from memory.
     #[serde(default)]
     pub live_data: bool,
+    /// The extensions of the files the tool opens, lowercase and without
+    /// their dot, for example `["docx"]`: the core reads such a file with it
+    /// as soon as the user attaches it to a request, before the model answers
+    /// (ADR-0126). Only for a tool that only reads and whose one path, in
+    /// `paths`, is an argument of its own.
+    #[serde(default)]
+    pub opens: Vec<String>,
     /// The sentence Jarvis says as the tool starts, in each language, when
     /// the tool takes long enough for the user to wonder, for example
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
@@ -415,6 +422,13 @@ pub enum ManifestError {
     /// says the step.
     #[error("tool {0} is slow but not read-only: its plan says the step")]
     SlowAnnounced(String),
+    /// A tool that opens attached files and does not only read, or whose path
+    /// is not one argument.
+    #[error("tool {0} opens files: it must only read, with one argument for the path")]
+    OpensMoreThanAFile(String),
+    /// An extension that is not lowercase letters and digits.
+    #[error("extension {0:?} is not lowercase letters and digits, without a dot")]
+    BadExtension(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),

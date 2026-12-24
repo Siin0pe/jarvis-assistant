@@ -255,3 +255,24 @@ fn how_jarvis_is_claims_no_action() {
         assert_eq!(claim(text), Some(Claim::Action), "{text}");
     }
 }
+
+/// The words of a model that had the image (ADR-0126): asked again once, and
+/// kept the second time, when there may be none.
+#[test]
+fn an_answer_that_says_no_file_came_is_a_refusal() {
+    for text in [
+        "Je ne vois pas d'image attachée dans le message.",
+        "Désolé, je ne vois aucune pièce jointe.",
+        "I don't see any image in your message.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
+        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
+    }
+    for text in [
+        "Je ne vois pas de chat sur l'image.",
+        "Je vais te la décrire : un chat dort.",
+        "I'll describe it: a cat sleeps.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}

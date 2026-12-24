@@ -200,3 +200,33 @@ fn the_images_of_a_request_all_stay_until_the_answer() {
     assert_eq!(left(IMAGES_MAX), IMAGES_MAX);
     assert_eq!(left(IMAGES_MAX + 1), IMAGES_MAX);
 }
+
+/// An image attached to the request counts with those the tools return: the
+/// oldest of the turn leaves first.
+#[test]
+fn an_attached_image_leaves_its_place_to_newer_ones() {
+    let image = |data: &str| ToolContent::Image {
+        mime_type: "image/png".to_owned(),
+        data: data.to_owned(),
+    };
+    let request = ToolContent::Text {
+        text: "Compare".to_owned(),
+    };
+    let mut messages = vec![
+        ChatMessage::System("s".to_owned()),
+        ChatMessage::User(vec![request.clone(), image("attached")]),
+        ChatMessage::User((0..IMAGES_MAX).map(|n| image(&n.to_string())).collect()),
+    ];
+    let budget = PromptBudget {
+        tokens: PROMPT_TOKENS / 2,
+    };
+    bound(&mut messages, &mut Vec::new(), budget);
+    let removed = ToolContent::Text {
+        text: IMAGE_REMOVED.to_owned(),
+    };
+    assert_eq!(messages[1], ChatMessage::User(vec![request, removed]));
+    assert!(
+        matches!(&messages[2], ChatMessage::User(parts) if parts.len() == IMAGES_MAX
+            && parts.iter().all(|part| matches!(part, ToolContent::Image { .. })))
+    );
+}

@@ -25,7 +25,8 @@ tools = [
   { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
   # A file that is not open: its `path` is declared, so the gate canonicalizes
   # it and applies the protected folders before the plugin sees it (ADR-0065).
-  { name = "docx.read_file", label = { en = "Read a Word file", fr = "Lire un fichier Word" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
+  # `opens`: the core reads such a file as soon as it is attached (ADR-0126).
+  { name = "docx.read_file", label = { en = "Read a Word file", fr = "Lire un fichier Word" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["docx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "docx.edit_file", label = { en = "Edit a Word file", fr = "Modifier un fichier Word" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" } },
   { name = "pptx.read", label = { en = "Read a PowerPoint presentation", fr = "Lire une présentation PowerPoint" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
   { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
@@ -33,8 +34,8 @@ tools = [
   { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = "Write in {/document}", fr = "Écrire dans {/document}" } },
   # An Excel or a PowerPoint file that is not open, reached by its path as a
   # Word one is.
-  { name = "xlsx.read_file", label = { en = "Read an Excel file", fr = "Lire un fichier Excel" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
+  { name = "xlsx.read_file", label = { en = "Read an Excel file", fr = "Lire un fichier Excel" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["xlsx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write in {/path}", fr = "Écrire dans {/path}" } },
-  { name = "pptx.read_file", label = { en = "Read a PowerPoint file", fr = "Lire un fichier PowerPoint" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
+  { name = "pptx.read_file", label = { en = "Read a PowerPoint file", fr = "Lire un fichier PowerPoint" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["pptx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "pptx.edit_file", label = { en = "Edit a PowerPoint file", fr = "Modifier un fichier PowerPoint" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" } },
 ]

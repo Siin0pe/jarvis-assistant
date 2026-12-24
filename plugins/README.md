@@ -10,7 +10,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)), and
   reads a long text in parts and shows the model an image
-  ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)).
+  ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)). A tool that
+  reads one file lists in `opens` the kinds the core opens with it when the
+  user attaches one: no kind may have two.
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
   page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted

@@ -180,6 +180,13 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
+    /// The argument that takes the path of a file whose name ends with
+    /// `extension` (lowercase, without its dot), when `tool` of `plugin` opens
+    /// such a file (its manifest's `opens`, ADR-0126). By default, none.
+    fn opens(&self, _plugin: &PluginId, _tool: &str, _extension: &str) -> Option<String> {
+        None
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
