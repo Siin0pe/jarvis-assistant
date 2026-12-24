@@ -30,6 +30,7 @@ function model(
     cardGib,
     strength: "balanced",
     fits,
+    fitsDisk: true,
   };
 }
 

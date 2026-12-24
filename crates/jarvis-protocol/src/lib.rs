@@ -109,7 +109,10 @@ pub use model_install::{
     ModelItemStatus, ModelPart, ModelStore, ModelStoreError, NeededModel,
 };
 pub use models_folder::{
-    ModelsFolderPlace, ModelsFolderProblem, ModelsFolderReport, ModelsLocation,
+    MissingModels, ModelsFolder, ModelsFolderCheck, ModelsFolderCopy, ModelsFolderDestination,
+    ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderPlace,
+    ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
+    ModelsLocation, ModelsPath, ModelsRelocation, WantedModels,
 };
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,

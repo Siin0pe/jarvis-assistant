@@ -141,6 +141,15 @@
     if (outcome.error.code === "onboarding_refused") {
       return texts.journey.refused(texts.journey.steps[step]);
     }
+    // The disk has no room for the downloads (ADR-0129).
+    if (outcome.error.code === "models_folder_refused") {
+      if (outcome.error.reason !== "disk_full") {
+        return texts.journey.folderStep.refused[outcome.error.reason];
+      }
+      return journey.step === "model"
+        ? texts.journey.modelStep.chosenNoRoom
+        : texts.journey.folderStep.noRoom;
+    }
     return command.type === "profile.select"
       ? texts.journey.profileRefused
       : texts.journey.unreachable;

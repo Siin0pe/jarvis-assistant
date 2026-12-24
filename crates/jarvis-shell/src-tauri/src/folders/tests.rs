@@ -10,6 +10,7 @@ fn service(broken: bool) -> (Arc<FolderService>, Arc<Mutex<Vec<String>>>) {
     let service = FolderService::new(
         PathBuf::from("/data/jarvis"),
         PathBuf::from("/data/jarvis/logs"),
+        PathBuf::from("/data/jarvis/models"),
         Box::new(move |path: &str| {
             anyhow::ensure!(!broken, "no file manager");
             seen.lock().push(path.to_owned());
@@ -34,7 +35,14 @@ async fn each_folder_opens_its_own_path() {
         service.try_handle(open(JarvisFolder::Logs)).await,
         Ok(CommandOutcome::Accepted)
     );
-    assert_eq!(*opened.lock(), ["/data/jarvis", "/data/jarvis/logs"]);
+    assert_eq!(
+        service.try_handle(open(JarvisFolder::Models)).await,
+        Ok(CommandOutcome::Accepted)
+    );
+    assert_eq!(
+        *opened.lock(),
+        ["/data/jarvis", "/data/jarvis/logs", "/data/jarvis/models"]
+    );
 }
 
 #[tokio::test]

@@ -12,6 +12,7 @@ import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryItem } from "./MemoryItem";
 import type { ModelProfile } from "./ModelProfile";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { ModelsFolderCheck } from "./ModelsFolderCheck";
 import type { OnboardingState } from "./OnboardingState";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
@@ -110,7 +111,11 @@ dataFolder: string, } | { "status": "shortcuts",
 /**
  * Each global shortcut, in [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
  */
-shortcuts: Array<ShortcutStatus>, } | { "status": "autostart", 
+shortcuts: Array<ShortcutStatus>, } | { "status": "models_folder", 
+/**
+ * Where the models folder stands and, when asked, the destination.
+ */
+check: ModelsFolderCheck, } | { "status": "autostart", 
 /**
  * Jarvis's start with the computer.
  */

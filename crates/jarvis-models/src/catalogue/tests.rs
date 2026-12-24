@@ -4,6 +4,7 @@
 use jarvis_protocol::ModelPart;
 
 use super::*;
+use jarvis_protocol::WantedModels;
 
 /// The retired profiles of the catalogue: a user who recorded one keeps it.
 const RETIRED: [&str; 2] = ["12gb", "16gb-qwen4"];
@@ -442,4 +443,55 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
         CUSTOM_PROFILE
     );
     assert_eq!(with_custom.active, mine.active);
+}
+
+#[test]
+fn listening_and_the_voices_count_only_the_light_recognition_model() {
+    let manifest = Manifest::bundled().unwrap();
+    let every: u64 = manifest
+        .needed()
+        .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
+        .flat_map(|(model, _)| &model.files)
+        .map(|file| file.size)
+        .sum();
+    let chosen_later: u64 = RecognitionModel::ALL
+        .iter()
+        .filter(|model| **model != RecognitionModel::Light)
+        .filter_map(|model| download_bytes(&manifest, model.model_id()))
+        .sum();
+    assert!(chosen_later > 0);
+    let empty = tempfile::tempdir().unwrap();
+    let missing = missing(&manifest, empty.path());
+    assert_eq!(missing.speech, every - chosen_later);
+    let others: u64 = missing.recognition.iter().map(|(_, bytes)| bytes).sum();
+    assert_eq!(others, chosen_later);
+}
+
+#[test]
+fn a_model_the_folder_holds_is_not_missing_and_another_one_counts_for_nothing() {
+    let manifest = Manifest::bundled().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let wanted = WantedModels {
+        profile: Some(ModelProfileId::new("8gb")),
+        recognition: RecognitionModel::Light,
+    };
+    let needed = |dest: &Path| missing(&manifest, dest).needed(&wanted).unwrap();
+    let all = needed(dest.path());
+    let install = |id: &str| {
+        let model = manifest.model(id).unwrap();
+        let dir = model.dir_in(dest.path());
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in &model.files {
+            let placed = std::fs::File::create(dir.join(&file.name)).unwrap();
+            placed.set_len(file.size).unwrap();
+        }
+    };
+
+    install("qwen3.5-4b-mmproj");
+    assert_eq!(needed(dest.path()), all, "another profile's model");
+    install("qwen3.5-9b-mmproj");
+    assert_eq!(
+        needed(dest.path()),
+        all - download_bytes(&manifest, "qwen3.5-9b-mmproj").unwrap()
+    );
 }
