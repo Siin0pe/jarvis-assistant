@@ -10,14 +10,23 @@
 //!    jours », « lundi », « tomorrow », « in three days ») with no time mark
 //!    means no time was given. When in doubt, the call is accepted.
 //!
+//! A delay (« dans dix minutes ») counts from now, whatever date the model
+//! worked out, and a delay with no unit is asked for (`delay`).
+//!
+//! An hour given with no day is for the next time it comes (`next_time`).
+//!
 //! The weekday they name is checked against the date of a one-time reminder.
 
+mod delay;
+mod next_time;
 mod weekday;
 mod words;
 
-use jiff::civil::{DateTime, Weekday};
+use jiff::ZonedDateTime;
+use jiff::civil::{Date, DateTime, Weekday};
 use serde::Deserialize;
 
+use self::delay::Delay;
 use self::words::normalize;
 
 /// Which part of the reminder's date or time the user left out.
@@ -35,6 +44,49 @@ pub enum MissingWhen {
         "Not created: the user gave no day and no time. Ask the user for it, and propose none."
     )]
     DayAndTime,
+    /// A delay is a number alone: « un minuteur de dix ».
+    #[error(
+        "Not created: the user gave a number alone. Ask the user whether it is minutes or hours, \
+         and create nothing until they answer."
+    )]
+    Unit,
+    /// The time of a timer is neither a delay nor an hour.
+    #[error(
+        "Not created: timeSaid gives no delay that can be read. Call the tool again now with the \
+         delay the user gave and its unit, such as \"10 minutes\" or \"1 h 30\"; if they gave \
+         none, ask them how long."
+    )]
+    Unread,
+}
+
+/// Why the date the model worked out is not the day the user's words give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WrongDay {
+    /// The date is not on the weekday the user said.
+    #[error(
+        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
+         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
+         tool again now, without asking."
+    )]
+    Weekday {
+        /// The date the model gave.
+        at: Date,
+        /// The weekday of that date.
+        found: Weekday,
+        /// The weekday the user said.
+        said: Weekday,
+    },
+    /// The user gave an hour and no day, and the date is not the next time
+    /// that hour comes: the model chose the day alone.
+    #[error(
+        "nothing was changed: \"at\" is another day than the next time that hour comes, and \
+         daySaid is empty. Call the tool again now, without asking: if the user gave a day, copy \
+         their words for it in daySaid; if they gave none, \"at\" is {next}."
+    )]
+    NotNext {
+        /// The next time the hour comes, in the reminder's time zone.
+        next: DateTime,
+    },
 }
 
 /// The user's own words for the day, copied by the model (`daySaid`).
@@ -47,7 +99,33 @@ impl SaidDay {
     fn is_empty(&self) -> bool {
         self.0.trim().is_empty()
     }
+
+    /// Whether the words leave a delay counted from now: none, « aujourd'hui »
+    /// or « maintenant ».
+    fn is_now(&self) -> bool {
+        let text = normalize(&self.0);
+        split(&text).iter().all(|word| NOW_WORDS.contains(word))
+    }
 }
+
+/// Words of a day that is the present: « là, maintenant », « tout de suite ».
+const NOW_WORDS: &[&str] = &[
+    "aujourd",
+    "hui",
+    "là",
+    "maintenant",
+    "tout",
+    "de",
+    "suite",
+    "dès",
+    "à",
+    "partir",
+    "immédiatement",
+    "today",
+    "right",
+    "now",
+    "immediately",
+];
 
 /// The user's own words for the time of day or delay, copied by the model
 /// (`timeSaid`).
@@ -59,17 +137,41 @@ impl SaidTime {
     /// Whether the words carry no time of day and no delay in minutes or hours:
     /// either empty, or naming only a day with no time mark.
     fn is_missing(&self) -> bool {
-        let trimmed = self.0.trim();
-        if trimmed.is_empty() {
-            return true;
-        }
-        let text = normalize(trimmed);
-        let words: Vec<&str> = text
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty())
-            .collect();
-        names_a_day(&words) && !has_time_mark(&text, &words)
+        let text = normalize(self.0.trim());
+        let words = split(&text);
+        words.is_empty() || (names_a_day(&words) && !has_time_mark(&text, &words))
     }
+
+    /// Whether the words give an hour of the clock and no day.
+    fn is_hour_alone(&self) -> bool {
+        let text = normalize(&self.0);
+        !names_a_day(&split(&text)) && next_time::is_clock_hour(&text)
+    }
+}
+
+/// Whether a normalized text gives a day or an hour a timer may start or end
+/// at, or a delay before it starts (« dix minutes dans une heure »).
+fn gives_a_start(text: &str) -> bool {
+    let words = split(text);
+    names_a_day(&words)
+        || has_colon_time(text)
+        || next_time::is_clock_hour(text)
+        || words.iter().skip(1).any(|word| STARTS.contains(word))
+        || words
+            .first()
+            .is_some_and(|word| ["jusqu", "until", "à", "at"].contains(word))
+}
+
+/// Words that say when a timer starts or ends, after its length or its hour.
+const STARTS: &[&str] = &[
+    "dans", "in", "ici", "jusqu", "until", "clock", "après", "avant", "after", "before",
+];
+
+/// The words of a normalized text.
+fn split(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect()
 }
 
 /// The day and time words supplied on a `reminders.create` call, if any.
@@ -103,11 +205,74 @@ impl<'a> SaidWhen<'a> {
         }
     }
 
-    /// The weekday the user named, when `at` falls on another one.
-    pub(crate) fn other_weekday(self, at: DateTime) -> Option<Weekday> {
+    /// The moment a delay ends, counted from `now`, when that is what the user
+    /// gave to be reminded of `text`: the date `at` the model worked out was up
+    /// to a minute short, and nothing checked it (JAR-526). `None` when they
+    /// gave an hour or a day: `at` is then the date.
+    ///
+    /// # Errors
+    ///
+    /// [`MissingWhen::Unit`] when the delay is a number alone, and
+    /// [`MissingWhen::Unread`] when a timer has neither a delay nor a start.
+    pub(crate) fn delayed(
+        self,
+        text: &str,
+        at: Option<DateTime>,
+        now: &ZonedDateTime,
+    ) -> Result<Option<ZonedDateTime>, MissingWhen> {
+        let Some(time) = self.time else {
+            return Ok(None);
+        };
+        let time = normalize(&time.0);
+        let timer = delay::names_a_timer(&normalize(text)) || delay::names_a_timer(&time);
+        let read = delay::read(&time, timer);
+        let now_or_soon = self.day.is_none_or(SaidDay::is_now);
+        // « Demain à neuf » is an hour of the clock.
+        if read == Some(Delay::NoUnit) && (timer || now_or_soon) {
+            return Err(MissingWhen::Unit);
+        }
+        if !now_or_soon {
+            return Ok(None);
+        }
+        let length = match read {
+            Some(Delay::Of(length)) => length,
+            Some(Delay::OrClock(length))
+                if timer
+                    && !at.is_some_and(|at| delay::is_the_clock_of(length, at, now.datetime())) =>
+            {
+                length
+            }
+            None if timer && !gives_a_start(&time) => return Err(MissingWhen::Unread),
+            Some(Delay::OrClock(_) | Delay::NoUnit) | None => return Ok(None),
+        };
+        Ok(delay::after(now, length))
+    }
+
+    /// Checks the date `at` the model worked out for a one-time reminder
+    /// against the user's words, at the local time `now`.
+    ///
+    /// # Errors
+    ///
+    /// [`WrongDay::Weekday`] when the user named another weekday,
+    /// [`WrongDay::NotNext`] when they gave an hour with no day and `at`
+    /// is not the next time it comes.
+    pub(crate) fn check_date(self, at: DateTime, now: DateTime) -> Result<(), WrongDay> {
         let day = self.day.map(|day| day.0.as_str());
         let time = self.time.map(|time| time.0.as_str());
-        weekday::contradicted(day.into_iter().chain(time), at)
+        if let Some(said) = weekday::contradicted(day.into_iter().chain(time), at) {
+            return Err(WrongDay::Weekday {
+                at: at.date(),
+                found: at.weekday(),
+                said,
+            });
+        }
+        if self.day.is_some_and(SaidDay::is_empty)
+            && self.time.is_some_and(SaidTime::is_hour_alone)
+            && let Some(next) = next_time::contradicted(at, now)
+        {
+            return Err(WrongDay::NotNext { next });
+        }
+        Ok(())
     }
 }
 

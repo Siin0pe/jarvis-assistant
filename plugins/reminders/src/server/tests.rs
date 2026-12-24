@@ -204,3 +204,162 @@ async fn create_accepts_a_call_without_said_fields_and_one_with_valid_said_field
     assert!(!is_error, "{text}");
     assert!(text.contains("appeler le garage"), "{text}");
 }
+
+/// Thursday 24 December 2026, 13:07 in Paris.
+struct Afternoon;
+
+impl ring::Clock for Afternoon {
+    fn now_ms(&self) -> u64 {
+        1_798_114_020_000
+    }
+}
+
+/// « Rappelle-moi à quinze heures », said at 13:07, was kept for the next
+/// day (JAR-526).
+#[tokio::test]
+async fn an_hour_with_no_day_is_kept_for_the_next_time_it_comes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut server = RemindersServer::open(dir.path()).expect("server opens");
+    server.reminders =
+        Arc::new(Reminders::open(dir.path().into(), Arc::new(Afternoon)).expect("opened"));
+    let cancel = CancellationToken::new();
+    let call = |day: &str, time: &str, at: &str| {
+        arguments(&json!({
+            "daySaid": day,
+            "timeSaid": time,
+            "text": "sortir le chien",
+            "at": at,
+            "timeZone": "Europe/Paris"
+        }))
+    };
+    let hour = "à quinze heures";
+
+    let refused = server
+        .create(call("", hour, "2026-12-25T15:00"), &cancel)
+        .await
+        .expect("a tool error");
+    let (is_error, text) = response_text(&refused);
+    assert!(is_error, "{text}");
+    assert!(text.contains("\"at\" is 2026-12-24T15:00:00"), "{text}");
+
+    for (day, time, at) in [
+        ("", hour, "2026-12-24T15:00"),
+        ("demain", hour, "2026-12-25T15:00"),
+        ("", "vendredi à 15 h", "2026-12-25T15:00"),
+        ("", "dans 30 heures", "2026-12-25T19:07"),
+        ("", "30 heures", "2026-12-25T19:07"),
+        ("", "une heure avant", "2027-01-08T13:00"),
+    ] {
+        let kept = server.create(call(day, time, at), &cancel).await;
+        let (is_error, text) = response_text(&kept.expect("created"));
+        assert!(!is_error, "{day} {time}: {text}");
+    }
+}
+
+/// The timers tried in the application: the model's date was up to a minute
+/// short, « dix heures » was kept beside a date ten minutes away, and Jarvis
+/// said the date of another reminder (JAR-526).
+#[tokio::test]
+async fn a_timer_starts_now_whatever_date_the_model_wrote() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut server = RemindersServer::open(dir.path()).expect("server opens");
+    server.reminders =
+        Arc::new(Reminders::open(dir.path().into(), Arc::new(Afternoon)).expect("opened"));
+    let cancel = CancellationToken::new();
+    let call = |day: &str, time: &str, text: &str, at: &str| {
+        arguments(&json!({
+            "daySaid": day,
+            "timeSaid": time,
+            "text": text,
+            "at": at,
+            "timeZone": "Europe/Paris"
+        }))
+    };
+    let tomorrow = "2026-12-25T18:00";
+    for (day, time, text, at, rings) in [
+        ("", "dix minutes", "Minuteur", tomorrow, "2026-12-24 13:17"),
+        (
+            "maintenant",
+            "2 heures",
+            "Minuteur thé",
+            tomorrow,
+            "2026-12-24 15:07",
+        ),
+        (
+            "",
+            "dans une heure et demie",
+            "le four",
+            "",
+            "2026-12-24 14:37",
+        ),
+        (
+            "",
+            "de deux heures",
+            "Minuteur four",
+            "2026-12-25T02:00",
+            "2026-12-24 15:07",
+        ),
+        (
+            "",
+            "3 heures",
+            "Minuteur four",
+            "2026-12-25T03:00",
+            "2026-12-24 16:07",
+        ),
+        // The user says when it starts, or an hour: the date is the model's.
+        (
+            "",
+            "à 18 h, un minuteur de dix minutes",
+            "Minuteur",
+            "2026-12-24T18:10",
+            "2026-12-24 18:10",
+        ),
+        (
+            "",
+            "pour 18 h 30",
+            "Minuteur",
+            "2026-12-24T18:30",
+            "2026-12-24 18:30",
+        ),
+        (
+            "demain",
+            "dix minutes à 18 h",
+            "Minuteur",
+            "2026-12-25T18:10",
+            "2026-12-25 18:10",
+        ),
+    ] {
+        let made = server.create(call(day, time, text, at), &cancel).await;
+        let (is_error, said) = response_text(&made.expect("created"));
+        assert!(!is_error, "{time}: {said}");
+        assert!(said.contains(&format!("next {rings}")), "{time}: {said}");
+        assert_eq!(
+            said.contains("list nothing"),
+            at != rings.replace(' ', "T"),
+            "{said}"
+        );
+        assert!(!said.contains("there are two"), "{said}");
+    }
+
+    let twin = server.create(call("", "10 minutes", "minuteur", tomorrow), &cancel);
+    let (_, said) = response_text(&twin.await.expect("created"));
+    assert!(said.contains("there are two"), "{said}");
+
+    for (day, time, text, told) in [
+        ("", "dix", "Minuteur", "minutes or hours"),
+        ("demain", "dix", "Minuteur", "minutes or hours"),
+        ("", "dans 1,5 heure", "Minuteur", "1 h 30"),
+    ] {
+        let refused = server.create(call(day, time, text, tomorrow), &cancel);
+        let (is_error, said) = response_text(&refused.await.expect("a tool error"));
+        assert!(is_error && said.contains(told), "{time}: {said}");
+    }
+
+    // The next to ring comes first, whatever the order they were made in.
+    let listed = server.list(arguments(&json!({})), &cancel).await;
+    let (_, listed) = response_text(&listed.expect("listed"));
+    let first = listed.lines().next().unwrap_or_default();
+    assert!(first.contains("13:17"), "{listed}");
+    let last = listed.lines().last().unwrap_or_default();
+    assert!(last.contains("tomorrow"), "{listed}");
+}
