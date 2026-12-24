@@ -260,6 +260,9 @@
           }
         : { type: "connection.add", name: name.trim(), url: service.url, publisher: null },
     );
+    // Added since the page read its list, by Jarvis say: its name is read again.
+    const twin = outcome?.status === "rejected" && outcome.error.code === "connection_exists" ? outcome.error : null;
+    const listed = twin === null ? null : await ask({ type: "connection.list" });
     working = false;
     const recorded = outcome?.status === "connection" ? outcome.connection : null;
     if (recorded !== null) onadded(recorded);
@@ -268,10 +271,13 @@
     if (recorded !== null) {
       view = { kind: "follow", service, info: recorded };
       connecting = connect(recorded.connection.id);
-    } else if (outcome?.status === "rejected" && outcome.error.code === "connection_exists") {
-      // Added since the page read its list: by Jarvis, say.
+    } else if (twin !== null) {
       const entry = service.kind === "known" ? service.entry : null;
-      added(entry?.id ?? null, entry?.name ?? name.trim(), outcome.error.connectionId);
+      const found =
+        listed?.status === "connections"
+          ? listed.connections.find((info) => info.connection.id === twin.connectionId)
+          : undefined;
+      added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
     } else problem = refusalOf(outcome);
   }
 

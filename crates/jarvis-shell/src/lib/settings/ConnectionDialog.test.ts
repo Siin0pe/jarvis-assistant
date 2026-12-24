@@ -298,6 +298,7 @@ describe("the window that adds a connection", () => {
     button(dialog(), "Se connecter").click();
     await settle();
     expect(dialog().textContent).toContain(texts.connections.dialog.added);
+    expect(dialog().textContent).toContain("Gmail de Jarvis");
     button(dialog(), "Voir sa page").click();
     await settle();
     expect(find(root, ".card h3").textContent).toBe("Gmail de Jarvis");
