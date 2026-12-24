@@ -4,6 +4,7 @@ import type { ConnectionId } from "./ConnectionId";
 import type { MemoryId } from "./MemoryId";
 import type { Mib } from "./Mib";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { ModelsFolderFailure } from "./ModelsFolderFailure";
 import type { ModelsFolderProblem } from "./ModelsFolderProblem";
 import type { OnboardingStep } from "./OnboardingStep";
 import type { PlanId } from "./PlanId";
@@ -128,7 +129,11 @@ maxMib: Mib, } | { "code": "voice_unavailable",
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "model_unavailable" } | { "code": "unavailable", 
+reason: string, } | { "code": "model_unavailable" } | { "code": "models_folder_failed", 
+/**
+ * Why.
+ */
+failure: ModelsFolderFailure, } | { "code": "unavailable", 
 /**
  * The command's `type`, as `plugin.list`.
  */

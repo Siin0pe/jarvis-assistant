@@ -52,6 +52,8 @@ mod installed;
 pub mod manifest;
 mod record;
 #[cfg(feature = "download")]
+pub mod relocate;
+#[cfg(feature = "download")]
 pub mod space;
 #[cfg(feature = "download")]
 pub mod store;
@@ -69,6 +71,8 @@ pub use error::{ModelsError, Result};
 pub use install::{Installer, Outcome, Timeouts};
 pub use installed::installed;
 pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Unpack};
+#[cfg(feature = "download")]
+pub use relocate::DiskModelsLocation;
 #[cfg(feature = "download")]
 pub use space::{FreeSpace, RESERVE, system_free_space};
 #[cfg(feature = "download")]
