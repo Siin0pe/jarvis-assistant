@@ -119,12 +119,19 @@ export function contentProblems(name, expected, entries) {
   ];
 }
 
-/** The last published list among a Release's assets that has its signature. */
+/**
+ * The last published list among a Release's assets that has its signature, or
+ * null when nothing was published. A current list with no numbered one beside
+ * it fails: the numbers would start again.
+ */
 export function latestSignedList(assets) {
   const numbered = assets.flatMap((name) => {
     const found = /^plugins-(\d+)\.json$/.exec(name);
     return found && assets.includes(`${name}.sig`) ? [{ name, number: Number(found[1]) }] : [];
   });
+  if (numbered.length === 0 && assets.includes("plugins.json")) {
+    throw new Error("the Release has a plugins.json and no signed plugins-<number>.json: put them back");
+  }
   return numbered.sort((a, b) => b.number - a.number)[0]?.name ?? null;
 }
 

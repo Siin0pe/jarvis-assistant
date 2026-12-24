@@ -217,6 +217,7 @@ test("the list to follow is the highest one that has its signature", () => {
   const assets = ["plugins.json", "plugins-9.json", "plugins-9.json.sig", "plugins-10.json", "plugins-10.json.sig", "plugins-11.json"];
   assert.equal(latestSignedList(assets), "plugins-10.json");
   assert.equal(latestSignedList(["plugins-1.json.sig"]), null);
+  assert.throws(() => latestSignedList(["plugins.json", "plugins.json.sig"]), /put them back/);
 });
 
 test("a system with no package fails the list", () => {

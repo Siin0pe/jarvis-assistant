@@ -141,7 +141,9 @@ jobs:
         run: |
           releases="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
           if ! grep -qx plugins <<< "$releases"; then exit 0; fi
-          assets="$(gh release view plugins --json assets --jq '.assets[].name')"
+          # Paginated: the Release gains files at each publication.
+          id="$(gh api "repos/$GH_REPO/releases/tags/plugins" --jq .id)"
+          assets="$(gh api --paginate "repos/$GH_REPO/releases/$id/assets" --jq '.[].name')"
           latest="$(node .github/scripts/plugins-release.mjs latest $assets)"
           if [ -z "$latest" ]; then exit 0; fi
           gh release download plugins --pattern "$latest" --pattern "$latest.sig" --dir "$RUNNER_TEMP/previous"
