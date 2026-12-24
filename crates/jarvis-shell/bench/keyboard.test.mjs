@@ -4,7 +4,7 @@ import { test } from "node:test";
 import list from "./keyboard.list.mjs";
 import { checkWalks, verdict } from "./keyboard.rules.mjs";
 
-const clean = { name: "a", walked: true, stops: [{ id: "1", name: "b", inView: true, covered: null, marked: true }], missed: [], missedBack: [], mouseOnly: [], flows: [{ name: "f", failed: null }], errors: [] };
+const clean = { name: "a", walked: true, stops: [{ id: "1", name: "b", inView: true, covered: null, marked: true }], missed: [], missedBack: [], mouseOnly: [], trapped: [], flows: [{ name: "f", failed: null }], errors: [] };
 
 test("the keyboard list is well formed", () => {
   assert.equal(checkWalks(list), list);
@@ -37,6 +37,7 @@ test("each finding gives its line", () => {
     { ...clean, stops: [{ ...stop, covered: "div" }] },
     { ...clean, stops: [{ ...stop, marked: false }] },
     { ...clean, mouseOnly: ["x"] },
+    { ...clean, trapped: ["x"] },
     { ...clean, flows: [{ name: "f", failed: "x" }] },
     { ...clean, errors: ["x"] },
     { ...clean, stops: [] },

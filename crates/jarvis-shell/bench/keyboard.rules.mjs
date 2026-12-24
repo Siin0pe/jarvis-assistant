@@ -23,6 +23,7 @@
  * @property {string[]} missedBack Controls Shift+Tab never reached.
  * @property {string[]} mouseOnly Drawn as clickable, with no control.
  * @property {{ name: string, failed: string | null }[]} flows
+ * @property {string[]} trapped Controls a key did not leave.
  * @property {string[]} errors Uncaught errors of the page.
  */
 
@@ -71,6 +72,7 @@ export function verdict(report) {
     ...report.stops.filter((s) => !s.inView).map((s) => `focused outside the window: ${s.name}`),
     ...report.stops.filter((s) => s.inView && s.covered !== null).map((s) => `focused under ${s.covered}: ${s.name}`),
     ...report.stops.filter((s) => !s.marked).map((s) => `focus not drawn: ${s.name}`),
+    ...report.trapped.map((where) => `focus trapped: ${where}`),
     ...report.mouseOnly.map((name) => `clickable for a mouse only: ${name}`),
     ...report.flows.filter((f) => f.failed !== null).map((f) => `flow « ${f.name} » stops at ${f.failed}`),
     ...report.errors.map((error) => `page error: ${error}`),

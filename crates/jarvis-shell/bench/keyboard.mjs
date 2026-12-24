@@ -23,6 +23,8 @@ const RENDER_TIMEOUT_MS = 15_000;
 const MAX_TABS = 120;
 const NATIVE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary';
 const FOCUSABLE = `${NATIVE}, iframe, [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])`;
+/** Fields that `Tab` crosses a segment at a time, keeping the focus. */
+const SEGMENTED = /^input\[(date|datetime-local|month|time|week)\]/;
 /** Widgets whose items the arrows reach, so `tabindex="-1"` on them is right. */
 const ROVING = "[role=menu], [role=tablist], [role=radiogroup], [role=listbox]";
 const ROVING_ITEM = "[role=menuitem], [role=tab], [role=radio], [role=option]";
@@ -84,7 +86,7 @@ async function play(entry, report) {
 
 /** @returns {import("./keyboard.rules.mjs").Report} */
 function empty(name) {
-  return { name, walked: false, stops: [], missed: [], missedBack: [], mouseOnly: [], flows: [], errors: [] };
+  return { name, walked: false, stops: [], missed: [], missedBack: [], mouseOnly: [], flows: [], trapped: [], errors: [] };
 }
 
 async function withPage(entry, report, play) {
@@ -203,6 +205,7 @@ function describe(element) {
 async function controls(page) {
   const found = [];
   const mouse = [];
+  const closed = [];
   for (const frame of page.frames()) {
     const part = await frame.evaluate(({ selector, native, roving, item }) => {
       const visible = (element) => {
@@ -236,12 +239,20 @@ async function controls(page) {
             element.querySelector(`${selector}, ${native}`) === null,
         )
         .map((element) => `${element.tagName.toLowerCase()}.${element.getAttribute("class")} « ${element.textContent.replace(/\s+/g, " ").trim().slice(0, 40)} »`);
-      return { list, pointer };
+      // The arrows move inside these groups only once Tab has entered them.
+      const closed = [...scope.querySelectorAll("[role=tablist], [role=radiogroup]")]
+        .filter((group) => {
+          const items = [...group.querySelectorAll(item)].filter(visible);
+          return items.length > 0 && items.every((one) => one.getAttribute("tabindex") === "-1");
+        })
+        .map((group) => group.getAttribute("aria-label") ?? group.getAttribute("role"));
+      return { list, pointer, closed };
     }, { selector: FOCUSABLE, native: NATIVE, roving: ROVING, item: ROVING_ITEM });
     found.push(...part.list);
     mouse.push(...part.pointer);
+    closed.push(...part.closed);
   }
-  return { found, mouse };
+  return { found, mouse, closed };
 }
 
 /** Whether focusing the element changes what is drawn around it. */
@@ -257,32 +268,56 @@ async function marked(page, stop) {
   if (clip.width <= 0 || clip.height <= 0) return false;
   const shoot = () => page.screenshot({ clip, animations: "disabled", caret: "hide" });
   const on = await shoot();
-  await stop.element.evaluate((element) => element.blur());
+  // `blur()` leaves the focus on a date field's picker button, inside it:
+  // the focus goes to an element added beside it, removed at once.
+  await stop.element.evaluate((element) => {
+    // A closed `<details>` draws only its summary: an element added in it
+    // would take no focus.
+    const host = element.tagName === "SUMMARY" ? element.parentElement.parentElement : element.parentElement;
+    const away = host.appendChild(document.createElement("span"));
+    away.tabIndex = -1;
+    away.style.position = "fixed";
+    away.focus({ preventScroll: true });
+    away.remove();
+  });
   const off = await shoot();
   await stop.element.evaluate((element) => element.focus({ preventScroll: true }));
   return !on.equals(off);
 }
 
 async function walk(page, report) {
-  const { found, mouse } = await controls(page);
+  const { found, mouse, closed } = await controls(page);
   report.mouseOnly = mouse;
   const presses = found.length * 2 + 10;
   for (const [key, into] of [["Tab", "missed"], ["Shift+Tab", "missedBack"]]) {
     const seen = new Set();
+    const checked = new Set();
+    let previous = null;
     for (let i = 0; i < presses; i++) {
       await page.keyboard.press(key);
       await settle(page);
       const stop = await focused(page);
+      // The same control twice in a row: the key no longer moves the focus.
+      if (stop !== null && stop.id === previous && seen.size > 1 && !SEGMENTED.test(stop.name) && !report.trapped.includes(`${key} on ${stop.name}`)) {
+        report.trapped.push(`${key} on ${stop.name}`);
+      }
+      previous = stop?.id ?? null;
       if (stop === null) continue;
       seen.add(stop.id);
       // A frame holding the focus is reached through its content.
       const host = await stop.frame.frameElement().catch(() => null);
       if (host !== null) seen.add(await host.evaluate((element) => element.dataset.kb));
-      if (key === "Tab" && !report.stops.some((s) => s.id === stop.id)) {
-        report.stops.push({ id: stop.id, name: stop.name, inView: stop.inView, covered: stop.covered, marked: await marked(page, stop) });
+      // Checked in both directions: scrolling backwards can hide a row. A stop
+      // is listed again only when the second direction shows it otherwise.
+      if (!checked.has(stop.id)) {
+        checked.add(stop.id);
+        const shown = { id: stop.id, name: stop.name, inView: stop.inView, covered: stop.covered, marked: await marked(page, stop) };
+        const same = (s) => s.id === shown.id && s.inView === shown.inView && s.covered === shown.covered && s.marked === shown.marked;
+        if (!report.stops.some(same)) report.stops.push(shown);
       }
     }
     const groups = new Set(found.filter((c) => c.group !== null && seen.has(c.id)).map((c) => c.group));
     report[into] = found.filter((c) => !seen.has(c.id) && !(c.group !== null && groups.has(c.group))).map((c) => c.name);
   }
+  report.missed.push(...closed.map((name) => `the group « ${name} », no item of which is a Tab stop`));
 }

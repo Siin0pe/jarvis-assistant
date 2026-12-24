@@ -31,6 +31,15 @@ export default [
     query: { step },
     t: step === "ready" ? 5000 : 1600,
   })),
+  // The steps' other states.
+  ...[
+    ["machine", "machine", "none"],
+    ["model", "gguf", "bad"],
+    ["voice", "voice", "missing"],
+    ["microphone", "mic", "empty"],
+    ["microphone", "mic", "failed"],
+    ["microphone", "mic", "timeout"],
+  ].map(([step, key, value]) => ({ name: `journey-${step}-${value}`, demo: "journey", query: { step, [key]: value }, t: 1600 })),
   screen("onboarding", 3000),
   screen("autostart_question", 800),
   {
@@ -79,8 +88,8 @@ export default [
     t: 0,
     walk: false,
     flows: [
-      { name: "réglages puis Échap", steps: [{ tab: "Réglages" }, { press: "Enter" }, { shown: SETTINGS }, { press: "Escape" }, { gone: SETTINGS }, { kept: true }] },
-      { name: "historique puis Échap", steps: [{ tab: "Historique" }, { press: "Enter" }, { shown: HISTORY }, { press: "Escape" }, { gone: HISTORY }, { kept: true }] },
+      { name: "réglages puis Échap", steps: [{ tab: "Réglages" }, { press: "Enter" }, { shown: SETTINGS }, { press: "Escape" }, { gone: SETTINGS }, { focus: "h1 « Jarvis" }] },
+      { name: "historique puis Échap", steps: [{ tab: "Historique" }, { press: "Enter" }, { shown: HISTORY }, { press: "Escape" }, { gone: HISTORY }, { focus: "h1 « Jarvis" }] },
       {
         name: "Échap vers l'orbe puis retour",
         steps: [{ press: "Escape" }, { shown: ".orb-window" }, { tab: "plein écran" }, { press: "Enter" }, { gone: ".orb-window" }, { tab: "Réglages" }],
@@ -118,6 +127,7 @@ export default [
   }),
   screen("settings_voice", 3000),
   screen("settings_listening", 0),
+  screen("settings_listening_wayland", 0),
   screen("settings_memory_edit", 0, {
     flows: [{ name: "annuler la correction", steps: [{ tab: "Annuler" }, { press: "Enter" }, { gone: "textarea" }, { kept: true }] }],
   }),
@@ -131,22 +141,29 @@ export default [
   screen("settings_connection_rights", 2000),
   screen("settings_connection_address", 2000),
   screen("settings_connection_waiting", 2000),
+  screen("settings_connection_ready", 2000),
 
   // History.
   screen("history", 0, {
     flows: [
-      { name: "supprimer puis annuler", steps: [{ tab: "Supprimer" }, { press: "Enter" }, { tab: "Annuler" }, { press: "Enter" }, { gone: "button:has-text('Annuler')" }, { kept: true }] },
+      { name: "supprimer puis annuler", steps: [{ tab: "Supprimer" }, { press: "Enter" }, { tab: "Annuler" }, { press: "Enter" }, { gone: "button:has-text('Annuler')" }, { focus: "Supprimer" }] },
     ],
   }),
   screen("history_empty", 0),
   screen("history_unavailable", 0),
-  screen("history_resume", 0),
+  screen("history_resume", 1500),
   screen("history_delete", 1500),
 
-  // The functions' windows.
-  ...["function_window", "files_window", "mail_templates_window", "notes_window", "function_window_study"].map((demo) =>
+  // The functions' windows, each with the name of the icon that opens it.
+  ...[
+    ["function_window", "Rappels"],
+    ["files_window", "Fichiers et écran"],
+    ["mail_templates_window", "Modèles de mails"],
+    ["notes_window", "Mes notes"],
+    ["function_window_study", "Révisions"],
+  ].map(([demo, icon]) =>
     screen(demo, 0, {
-      flows: [{ name: "fermer la fenêtre rend le focus à son icône", steps: [{ tab: "Fermer" }, { press: "Enter" }, { gone: "[role=dialog]" }, { kept: true }] }],
+      flows: [{ name: "fermer la fenêtre rend le focus à son icône", steps: [{ tab: "Fermer" }, { press: "Enter" }, { gone: "[role=dialog]" }, { focus: icon }] }],
     }),
   ),
   screen("function_window_top", 0),
