@@ -513,7 +513,9 @@ describe("the window that adds a connection", () => {
     const window = await ready(service, { "turn.submit": { status: "accepted" } });
     expect(window.dialog().textContent).toContain(`« ${example} »`);
     const described = button(window.dialog(), "Essayer").getAttribute("aria-describedby") ?? "";
-    expect(window.dialog().querySelector(`[id="${described}"]`)?.textContent).toContain(example);
+    const description = described.split(" ").map((id) => window.dialog().querySelector(`[id="${id}"]`)?.textContent);
+    expect(description.join(" ")).toContain("C'est prêt");
+    expect(description.join(" ")).toContain(example);
 
     button(window.dialog(), "Essayer").click();
     await settle();

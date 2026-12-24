@@ -38,7 +38,7 @@
   }
 </script>
 
-<p class="ready" role="status">{dialog.ready}</p>
+<p class="ready" role="status" id="{id}-ready">{dialog.ready}</p>
 <div {id}>
   {#if example !== null}
     <p class="note">{dialog.forExample}</p>
@@ -52,12 +52,12 @@
 {/if}
 <Actions>
   {#if example !== null}
-    <Button variant="primary" aria-describedby={id} aria-disabled={working} onclick={() => void send(example)}>
+    <Button variant="primary" aria-describedby="{id}-ready {id}" aria-disabled={working} onclick={() => void send(example)}>
       {dialog.try}
     </Button>
     <Button onclick={onfinish}>{dialog.finish}</Button>
   {:else}
-    <Button variant="primary" aria-describedby={id} onclick={onfinish}>{dialog.finish}</Button>
+    <Button variant="primary" aria-describedby="{id}-ready {id}" onclick={onfinish}>{dialog.finish}</Button>
   {/if}
 </Actions>
 <p class="later">{dialog.rightsLater}</p>
