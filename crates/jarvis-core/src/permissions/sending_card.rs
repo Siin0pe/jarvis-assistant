@@ -35,20 +35,10 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
     }
 }
 
-/// The step of `call`, a connection's, as its receipt says it (ADR-0132): a
-/// mail when it `sends`, as its card's title, else words without the tool's name.
-pub(super) fn step(call: &ToolCall, sends: bool, lang: Lang) -> String {
-    let mail = sends
-        .then(|| call.arguments.as_object())
-        .flatten()
-        .and_then(|arguments| mail(&call.tool, arguments, lang));
-    mail.unwrap_or_else(|| {
-        match lang {
-            Lang::Fr => "Une action en ligne",
-            Lang::En => "An action online",
-        }
-        .to_owned()
-    })
+/// The mail `call` sends and to whom, as its card's title, for its receipt
+/// (ADR-0132); `None` without a recipient.
+pub(super) fn mail_of(call: &ToolCall, lang: Lang) -> Option<String> {
+    mail(&call.tool, call.arguments.as_object()?, lang)
 }
 
 /// What the call does, on one line.

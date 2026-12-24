@@ -193,49 +193,72 @@ fn a_step_that_failed_shows_a_file_by_its_name() {
 }
 
 #[test]
-fn a_connection_has_a_receipt_for_what_it_changes_and_never_its_tools_name() {
-    let said = |tool: &str, confirm, outcome| {
+fn a_connection_never_shows_its_tools_name() {
+    let said = |tool: &str, confirm, words: Option<&str>, to, outcome| {
         let rules = ToolRules {
             effect: ToolEffect::Changes {
                 confirm: Some(ToolConfirmation {
                     reason: confirm,
                     when: None,
                 }),
-                receipt: None,
+                receipt: words.map(|fr| Localized {
+                    en: "Done".to_owned(),
+                    fr: fr.to_owned(),
+                }),
             },
             label: None,
             ..cancel()
         };
         let mut online = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), tool);
         online.summary = Some(format!("Utiliser « {tool} » en ligne"));
-        online.arguments = json!({ "to": ["paul@example.com"] });
+        online.arguments = json!({ "to": to });
         receipt(&online, &rules, outcome, None, Lang::Fr)
     };
     let (service, sends) = (
         PermissionReason::OnlineService,
         PermissionReason::OnlineIrreversible,
     );
-    for tool in ["search_threads", "listEvents", "get"] {
-        assert_eq!(said(tool, service, Done), None, "{tool}");
+    let paul = || json!(["paul@example.com"]);
+    // A lookup Jarvis knows, whatever became of it.
+    for outcome in [Done, Failed, Refused] {
+        assert_eq!(said("search_threads", service, None, paul(), outcome), None);
     }
-    for (tool, confirm, words) in [
-        ("create_draft", service, "Fait : Une action en ligne"),
-        ("getaway_book", service, "Fait : Une action en ligne"),
+    for (tool, confirm, to, outcome, shown) in [
+        ("create_draft", service, paul(), Done, "Brouillon créé"),
+        (
+            "create_draft",
+            service,
+            paul(),
+            Failed,
+            "Une action en ligne",
+        ),
         (
             "send_message",
             sends,
+            paul(),
+            Done,
             "Fait : Envoyer un mail à paul@example.com",
         ),
         (
-            "get_and_delete",
+            "send_message",
             sends,
-            "Fait : Envoyer un mail à paul@example.com",
+            paul(),
+            Failed,
+            "Envoyer un mail à paul@example.com",
+        ),
+        ("delete_event", sends, json!([]), Done, "Brouillon créé"),
+        (
+            "delete_event",
+            sends,
+            json!([]),
+            Refused,
+            "Une action en ligne",
         ),
     ] {
-        assert_eq!(said(tool, confirm, Done).as_deref(), Some(words), "{tool}");
+        assert_eq!(
+            said(tool, confirm, Some("Brouillon créé"), to, outcome).as_deref(),
+            Some(shown),
+            "{tool} {outcome:?}"
+        );
     }
-    assert_eq!(
-        said("create_draft", service, Failed).as_deref(),
-        Some("Une action en ligne")
-    );
 }

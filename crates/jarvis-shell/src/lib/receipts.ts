@@ -3,7 +3,7 @@
 // HUD adds only how it ended, read from the result's `outcome`.
 
 import type { ToolResult } from "./protocol/ToolResult";
-import type { TurnView } from "./stores/hud";
+import type { ToolStep, TurnView } from "./stores/hud";
 import type { ActionOutcome } from "./texts";
 
 /** One action's receipt. */
@@ -27,11 +27,38 @@ export function outcomeOf(result: ToolResult): ActionOutcome {
   }
 }
 
-/** The receipts of `turn`, in the order of its steps; none for a step that changes nothing. */
-export function receiptsOf(turn: TurnView | null): Receipt[] {
-  return (turn?.steps ?? []).flatMap(({ id, result }) =>
-    result?.receipt === undefined ? [] : [{ id, text: result.receipt, outcome: outcomeOf(result) }],
+/** Whether `step` failed and `later`, the same tool on the same object, then did it. */
+function corrects(later: ToolStep, step: ToolStep): boolean {
+  const { call, summary, label } = step;
+  // A summary that names no object (the tool's label or its name) may be of
+  // another action: both stay.
+  const named = call !== null && summary !== call.tool && summary !== label?.fr && summary !== label?.en;
+  return (
+    named &&
+    later.result?.outcome === "done" &&
+    later.call?.pluginId === call.pluginId &&
+    later.call.tool === call.tool &&
+    later.summary === summary
   );
+}
+
+/**
+ * The receipts of `turn`, in the order of its steps; none for a step that
+ * changes nothing. A failure shows once the turn ended, since the model may
+ * correct its own mistake and call again, and not at all when it did: the
+ * action went well. The history keeps both.
+ */
+export function receiptsOf(turn: TurnView | null): Receipt[] {
+  if (turn === null) return [];
+  const { steps } = turn;
+  const going = turn.status === "running" || turn.status === "waiting_permission";
+  return steps.flatMap((step, i) => {
+    const { id, result } = step;
+    if (result?.receipt === undefined) return [];
+    const outcome = outcomeOf(result);
+    if (outcome === "failed" && (going || steps.slice(i + 1).some((later) => corrects(later, step)))) return [];
+    return [{ id, text: result.receipt, outcome }];
+  });
 }
 
 /** The lines the answer's box gives the receipts, so its words stay in view. */

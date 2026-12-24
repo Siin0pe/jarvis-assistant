@@ -29,6 +29,7 @@ mod policy;
 mod proposed;
 mod run;
 mod state;
+mod words;
 
 #[cfg(test)]
 mod tests;

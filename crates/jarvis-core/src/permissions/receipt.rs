@@ -14,7 +14,7 @@ use crate::{connections_tool, settings_tool};
 /// The receipt of `call`, which ended as `outcome`, in `lang`: what was done,
 /// else the step that was not. `name` is the object the call names by its id
 /// alone, when a listing gave it. `None` for a tool that changes nothing, and
-/// for a connection's that is named as a lookup.
+/// for a lookup of a connection Jarvis knows.
 pub(super) fn receipt(
     call: &ToolCall,
     rules: &ToolRules,
@@ -30,17 +30,19 @@ pub(super) fn receipt(
     let sends = confirm
         .as_ref()
         .is_some_and(|confirm| confirm.reason == PermissionReason::OnlineIrreversible);
-    if online && !sends && looks_up(&call.tool) {
+    // A lookup of a server Jarvis knows (`connections/words.rs`).
+    if online && receipt.is_none() {
         return None;
     }
     if let Some(said) = connections_tool::receipt(call, done, lang) {
         return Some(said);
     }
-    let step = if online {
-        sending_card::step(call, sends, lang)
-    } else {
-        step(call, rules, name, lang)
-    };
+    // A mail names who gets it, as its card did.
+    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
+    if let Some(mail) = mail {
+        return Some(if done { finished(&mail, lang) } else { mail });
+    }
+    let step = step(call, rules, name, lang);
     if !done {
         return Some(step);
     }
@@ -51,28 +53,15 @@ pub(super) fn receipt(
         }
         return Some(said);
     }
-    Some(
-        settings_tool::changed(call, lang).unwrap_or_else(|| match lang {
-            Lang::Fr => format!("Fait : {step}"),
-            Lang::En => format!("Done: {step}"),
-        }),
-    )
+    Some(settings_tool::changed(call, lang).unwrap_or_else(|| finished(&step, lang)))
 }
 
-/// The first words of a tool that only looks something up.
-const LOOKUPS: [&str; 8] = [
-    "get", "list", "search", "read", "find", "fetch", "query", "view",
-];
-
-/// Whether `tool`, a connection's, is named as a lookup: `search_threads`,
-/// `listEvents`. The server's word, trusted for the receipt alone, never for
-/// a permission (`connections/policy.rs`).
-fn looks_up(tool: &str) -> bool {
-    let first = tool
-        .split(|letter: char| !letter.is_ascii_lowercase())
-        .next()
-        .unwrap_or_default();
-    LOOKUPS.contains(&first)
+/// `step`, once done, for a call with no receipt of its own.
+fn finished(step: &str, lang: Lang) -> String {
+    match lang {
+        Lang::Fr => format!("Fait : {step}"),
+        Lang::En => format!("Done: {step}"),
+    }
 }
 
 /// The step as its card names it, a file by its name, else the tool's label,
@@ -85,12 +74,20 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
         }
         return step;
     }
-    if let Some(summary) = call.summary.as_ref().filter(|said| **said != call.tool) {
+    let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
+    // A connection's card may name the tool.
+    if let Some(summary) = call
+        .summary
+        .as_ref()
+        .filter(|said| !online && **said != call.tool)
+    {
         return summary.clone();
     }
     match (&rules.label, lang) {
         (Some(label), Lang::Fr) => label.fr.clone(),
         (Some(label), Lang::En) => label.en.clone(),
+        (None, Lang::Fr) if online => "Une action en ligne".to_owned(),
+        (None, Lang::En) if online => "An action online".to_owned(),
         (None, Lang::Fr) => "Une action".to_owned(),
         (None, Lang::En) => "An action".to_owned(),
     }

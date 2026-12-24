@@ -26,6 +26,33 @@ const ended = (callId: string, outcome: ToolResult["outcome"], receipt?: string)
   durationMs: 1,
 });
 
+/** The turn's end, after which a failure shows. */
+const over: Event = {
+  type: "turn.ended",
+  status: "done",
+  latency: { firstTokenMs: null, firstWordMs: null, totalMs: 1 },
+  error: null,
+};
+
+/** A `reminders.create` that ran, then its result. */
+const creates = (id: string, summary: string, outcome: ToolResult["outcome"]): Event[] => [
+  {
+    type: "tool.call",
+    call: {
+      id,
+      pluginId: "jarvis.reminders",
+      tool: "reminders.create",
+      arguments: {},
+      decision: "allow",
+      summary,
+      label: { en: "Create a reminder", fr: "Créer un rappel" },
+    },
+  },
+  ended(id, outcome, outcome === "done" ? "Rappel créé" : summary),
+];
+
+const outcomes = (...events: Event[]) => receiptsOf(turnWith(...events)).map(({ id, outcome }) => [id, outcome]);
+
 const lines = (root: HTMLElement) =>
   [...root.querySelectorAll(".receipts li")].map((li) => li.textContent.replace(/\s+/g, " ").trim());
 
@@ -62,10 +89,49 @@ describe("the receipts of a turn", () => {
       ended("a", "done", "Un"),
       ended("b", "failed", "Deux"),
       ended("c", "done", "Trois"),
+      over,
     );
     expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual([
       "✓ Trois",
       "et 2 autres actions, dont 1 en échec ou refusées",
+    ]);
+  });
+
+  it("say nothing of a mistake the model corrected by itself", () => {
+    const garage = "Créer le rappel « garage »";
+    const corrected = [...creates("a", garage, "failed"), ...creates("b", garage, "failed"), ...creates("c", garage, "done")];
+    expect(outcomes(...corrected, over)).toEqual([["c", "done"]]);
+    // Not yet corrected: it may be, until the turn ends.
+    expect(outcomes(...creates("a", garage, "failed"))).toEqual([]);
+    expect(outcomes(...creates("a", garage, "failed"), over)).toEqual([["a", "failed"]]);
+  });
+
+  it("keep a failure that no later call on the same object made good", () => {
+    const both = [
+      ["a", "failed"],
+      ["b", "done"],
+    ];
+    // Another reminder, then two whose summary names none.
+    for (const [failed, done] of [
+      ["Créer le rappel « garage »", "Créer le rappel « pain »"],
+      ["Créer un rappel", "Créer un rappel"],
+      ["reminders.create", "reminders.create"],
+    ]) {
+      expect(outcomes(...creates("a", failed, "failed"), ...creates("b", done, "done"), over)).toEqual(both);
+    }
+    // Done first, failed after: the failure is the last word.
+    const garage = "Créer le rappel « garage »";
+    expect(outcomes(...creates("a", garage, "done"), ...creates("b", garage, "failed"), over)).toEqual([
+      ["a", "done"],
+      ["b", "failed"],
+    ]);
+  });
+
+  it("keep a step the user refused, even once done", () => {
+    const garage = "Créer le rappel « garage »";
+    expect(outcomes(...creates("a", garage, "refused"), ...creates("b", garage, "done"))).toEqual([
+      ["a", "refused"],
+      ["b", "done"],
     ]);
   });
 

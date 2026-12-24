@@ -80,6 +80,14 @@ pub(crate) fn entries() -> Vec<CatalogueEntry> {
     KNOWN.iter().filter_map(entry).collect()
 }
 
+/// The catalogue's server at `url`, if it is one.
+pub(super) fn server(url: &ConnectionUrl) -> Option<CatalogueId> {
+    KNOWN
+        .iter()
+        .find(|known| known.url == url.as_str())
+        .map(|known| known.id)
+}
+
 /// `connection` at its server's address of today: the account, its id and
 /// its sign-in stay the same.
 pub(super) fn moved(mut connection: Connection) -> Connection {
@@ -135,6 +143,19 @@ mod tests {
         assert_eq!(moved(now.clone()), now);
         let other = at("https://mcp.example.com/mcp/v1self");
         assert_eq!(moved(other.clone()), other);
+    }
+
+    #[test]
+    fn a_server_is_the_catalogues_by_its_whole_address() {
+        let at = |url: &str| server(&ConnectionUrl::parse(url).expect("an address"));
+        for entry in entries() {
+            assert_eq!(server(&entry.url), Some(entry.id));
+        }
+        assert_eq!(at("https://mcp.example.com/mcp/v1"), None);
+        assert_eq!(
+            at("https://gmailmcp.googleapis.com.example.com/mcp/v1"),
+            None
+        );
     }
 
     #[test]
