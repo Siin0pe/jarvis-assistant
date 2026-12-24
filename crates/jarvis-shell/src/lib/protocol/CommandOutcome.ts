@@ -5,6 +5,7 @@ import type { CatalogueEntry } from "./CatalogueEntry";
 import type { CommandError } from "./CommandError";
 import type { ConnectionInfo } from "./ConnectionInfo";
 import type { ConnectionMetadata } from "./ConnectionMetadata";
+import type { ConnectionSearch } from "./ConnectionSearch";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
 import type { HistoryCursor } from "./HistoryCursor";
@@ -149,7 +150,11 @@ connection: ConnectionInfo, } | { "status": "connection_metadata",
 /**
  * What the server publishes about its sign-in.
  */
-metadata: ConnectionMetadata, } | { "status": "rejected", 
+metadata: ConnectionMetadata, } | { "status": "connection_search", 
+/**
+ * What the search ended with.
+ */
+search: ConnectionSearch, } | { "status": "rejected", 
 /**
  * Why.
  */
