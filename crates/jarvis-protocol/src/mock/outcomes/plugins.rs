@@ -204,7 +204,7 @@ fn notes() -> PluginInfo {
                 "notes.remove",
                 "Effacer une note",
                 ToolAccess::Changes,
-                None,
+                Some(PermissionReason::DeleteData),
             ),
         ],
     );

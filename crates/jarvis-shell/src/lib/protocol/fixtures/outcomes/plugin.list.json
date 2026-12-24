@@ -579,7 +579,7 @@
             },
             {
               "name": "notes.remove",
-              "confirm": null,
+              "confirm": "delete_data",
               "confirmWhen": null,
               "access": "changes",
               "summary": null,
