@@ -1,14 +1,15 @@
 <script lang="ts">
   // The first step: one field for a service's name or a server's address,
-  // over the services Jarvis knows or what came of what was typed. Arrows
-  // move the choice in the list, Enter applies it.
+  // over the services Jarvis knows, the servers a search found, or what came
+  // of what was typed. Arrows move the choice in a list, Enter applies it.
   import type { Snippet } from "svelte";
   import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
   import type { ConnectionInfo } from "../../protocol/ConnectionInfo";
+  import type { FoundServer } from "../../protocol/FoundServer";
   import { menuTarget } from "../../nav/menu";
   import { texts } from "../../texts";
   import TextField from "../../ui/TextField.svelte";
-  import CatalogueList from "../CatalogueList.svelte";
+  import ChoiceList from "../ChoiceList.svelte";
   import { addedAt, looksLikeAddress, matching } from "../connections";
 
   let {
@@ -19,6 +20,8 @@
     onedit,
     onpick,
     onenter,
+    servers = null,
+    onserver,
     children,
   }: {
     value?: string;
@@ -28,18 +31,48 @@
     /** The field changed: what came of the last text goes. */
     onedit: () => void;
     onpick: (entry: CatalogueEntry) => void;
-    /** Enter with no service of the list to choose. */
+    /** Enter with nothing in a list to choose. */
     onenter: (typed: string) => void;
-    /** What came of what was typed, in place of the list. */
+    /** The servers to choose from, when a search found several. */
+    servers?: readonly FoundServer[] | null;
+    onserver: (server: FoundServer) => void;
+    /** What came of what was typed, in place of the known services or under the servers. */
     children?: Snippet;
   } = $props();
 
   const id = $props.id();
   let selected = $state(0);
   const shown = $derived(matching(entries, value));
-  const listed = $derived(children === undefined && shown.length > 0);
-  const choice = $derived(Math.min(selected, shown.length - 1));
-  const added = $derived(new Set(shown.filter((entry) => addedAt(connections, entry.url)).map((entry) => entry.id)));
+  const dialog = texts.connections.dialog;
+  const choices = $derived(
+    servers !== null
+      ? servers.map((server) => ({
+          key: server.url,
+          service: null,
+          letter: server.publisher.charAt(0),
+          name: server.publisher,
+          what: server.official ? server.url : `${dialog.unofficial} · ${server.url}`,
+          warned: !server.official,
+          go: dialog.choose,
+        }))
+      : children === undefined
+        ? shown.map((entry) => ({
+            key: entry.id,
+            service: entry.id,
+            name: entry.name,
+            what: dialog.summary[entry.id],
+            done: addedAt(connections, entry.url) !== null,
+            go: addedAt(connections, entry.url) !== null ? dialog.added : dialog.choose,
+          }))
+        : [],
+  );
+  const listed = $derived(choices.length > 0);
+  const choice = $derived(Math.min(selected, choices.length - 1));
+
+  function pick(index: number): void {
+    if (servers !== null) onserver(servers[index]);
+    else onpick(shown[index]);
+  }
 
   function oninput(): void {
     selected = 0;
@@ -50,10 +83,10 @@
     if (event.isComposing) return;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && listed) {
       event.preventDefault();
-      selected = menuTarget(event.key, choice, shown.length) ?? choice;
+      selected = menuTarget(event.key, choice, choices.length) ?? choice;
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (listed) onpick(shown[choice]);
+      if (listed) pick(choice);
       else if (children !== undefined || value.trim() !== "") onenter(value.trim());
     }
   }
@@ -67,22 +100,27 @@
   role="combobox"
   aria-expanded={listed}
   aria-controls="{id}-list"
-  aria-activedescendant={listed ? `${id}-list-${shown[choice].id}` : undefined}
+  aria-activedescendant={listed ? `${id}-list-${choices[choice].key}` : undefined}
   autocomplete="off"
   spellcheck={false}
   bind:value
   {oninput}
   {onkeydown}
 />
+{#if listed}
+  <ChoiceList
+    id="{id}-list"
+    title={servers !== null ? dialog.serversFound : value.trim() !== "" ? dialog.knownOne : dialog.knownMany}
+    {choices}
+    selected={choice}
+    onpick={pick}
+  />
+  <p class="hint">{dialog.keys}</p>
+{/if}
 {#if children !== undefined}
   {@render children()}
-{:else if listed}
-  <CatalogueList id="{id}-list" entries={shown} filtered={value.trim() !== ""} selected={choice} {added} {onpick} />
-  <p class="hint">{texts.connections.dialog.keys}</p>
-{:else if value.trim() !== ""}
-  <p class="hint">
-    {looksLikeAddress(value) ? texts.connections.dialog.enterAddress : texts.connections.dialog.enterName}
-  </p>
+{:else if !listed && value.trim() !== ""}
+  <p class="hint">{looksLikeAddress(value) ? dialog.enterAddress : dialog.enterName(value.trim())}</p>
 {/if}
 
 <style>

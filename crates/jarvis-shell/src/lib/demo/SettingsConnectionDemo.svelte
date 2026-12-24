@@ -8,7 +8,9 @@
   import { tick } from "svelte";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { ConnectionSearch } from "../protocol/ConnectionSearch";
   import type { ConnectionState } from "../protocol/ConnectionState";
+  import type { FoundServer } from "../protocol/FoundServer";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import SettingsDemo from "./SettingsDemo.svelte";
@@ -18,6 +20,34 @@
   const screen = demo.replace(/^settings_connection_?/, "").replace(/_?light$/, "");
 
   const ADDRESS = "https://mcp.atelier.example/mcp";
+  const FOUND = "https://mcp.notion.com/mcp";
+  const found = (url: string, publisher: string, official: boolean): FoundServer => ({
+    url,
+    publisher,
+    origin: "registry",
+    official,
+  });
+  // What each search screen types, and what the search answers.
+  const SEARCHES: Partial<Record<string, { typed: string; search: ConnectionSearch }>> = {
+    found: { typed: "Notion", search: { result: "found", servers: [found(FOUND, "notion.com", true)] } },
+    unofficial: {
+      typed: "Carnet Plus",
+      search: { result: "found", servers: [found("https://carnet-mcp.example/mcp", "carnet-mcp.example", false)] },
+    },
+    servers: {
+      typed: "Carnet Plus",
+      search: {
+        result: "found",
+        servers: [
+          found("https://carnet-mcp.example/mcp", "carnet-mcp.example", false),
+          found("https://mcp.carnet.example/mcp", "carnet.example", false),
+          found("https://notes.atelier.example/mcp", "atelier.example", false),
+        ],
+      },
+    },
+    none: { typed: "Zorglub", search: { result: "not_found" } },
+    unreachable: { typed: "Notion", search: { result: "registry_unreachable" } },
+  };
   const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
 
   const ANSWERS: Partial<Record<Command["type"], CommandOutcome>> = {
@@ -63,7 +93,22 @@
     "connection.disconnect": { status: "accepted" },
   };
 
-  function answer(command: Command, store: HudStore): CommandOutcome | null {
+  function answer(command: Command, store: HudStore): CommandOutcome | Promise<CommandOutcome> | null {
+    if (command.type === "connection.search") {
+      const search = SEARCHES[screen]?.search;
+      // The search screen itself: no answer comes.
+      return search === undefined ? new Promise(() => {}) : { status: "connection_search", search };
+    }
+    // The server read is the one asked for.
+    if (command.type === "connection.inspect" && command.url !== ADDRESS) {
+      return {
+        status: "connection_metadata",
+        metadata: {
+          url: command.url,
+          authorization: { issuer: new URL(command.url).origin, scopes: [], registration: "dynamic" },
+        },
+      };
+    }
     if (command.type === "connection.connect") {
       const seq = (store.state.seq ?? 0) + 1;
       const state: ConnectionState =
@@ -93,12 +138,27 @@
     (await button(texts.connections.add)).click();
     const field = await drawn(() => root?.querySelector<HTMLInputElement>('input[role="combobox"]'));
     const gmail = await drawn(() => root?.querySelector<HTMLElement>('[role="option"][id$="-gmail"]'));
-    if (screen === "address") {
-      field.value = ADDRESS;
+    const enter = async (value: string) => {
+      field.value = value;
       field.dispatchEvent(new Event("input", { bubbles: true }));
       await tick();
       field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    };
+    const dialog = texts.connections.dialog;
+    const searched = SEARCHES[screen]?.typed;
+    if (screen === "address") {
+      await enter(ADDRESS);
       await button(texts.connections.connect);
+    } else if (screen === "searching") {
+      await enter("Notion");
+      await button(dialog.stop);
+    } else if (searched !== undefined) {
+      await enter(searched);
+      if (screen === "found") await button(dialog.proceed);
+      else if (screen === "unofficial") await button(dialog.proceedAnyway);
+      else if (screen === "servers") await drawn(() => root?.querySelector('[role="option"]:nth-child(3)'));
+      else if (screen === "none") await button(dialog.searchAgain);
+      else await button(texts.connections.retry);
     } else if (screen === "rights" || screen === "waiting" || screen === "ready") {
       gmail.click();
       const connect = await button(texts.connections.connect);

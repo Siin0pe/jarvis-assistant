@@ -1,58 +1,67 @@
-<script lang="ts">
-  // The servers of the catalogue (ADR-0104) as the choices of the window's
-  // field: the field keeps the focus and names the selected one.
-  import type { CatalogueEntry } from "../protocol/CatalogueEntry";
+<script lang="ts" module>
   import type { CatalogueId } from "../protocol/CatalogueId";
-  import { texts } from "../texts";
+
+  /** One choice of the list. */
+  export interface Choice {
+    /** Names the choice's id, `{list id}-{key}`. */
+    key: string;
+    service: CatalogueId | null;
+    /** The letter drawn for a service with no icon. */
+    letter?: string;
+    name: string;
+    what: string;
+    go: string;
+    /** The choice is done already. */
+    done?: boolean;
+    /** The choice is one to be wary of. */
+    warned?: boolean;
+  }
+</script>
+
+<script lang="ts">
+  // The choices of the window's field: the known services (ADR-0104) or the
+  // servers a search found (ADR-0140). The field keeps the focus and names
+  // the selected one.
   import ServiceIcon from "./connect/ServiceIcon.svelte";
 
   let {
     id,
-    entries,
-    filtered,
+    title,
+    choices,
     selected,
-    added,
     onpick,
   }: {
-    /** The list's id; each choice's is `{id}-{entry.id}`. */
     id: string;
-    entries: readonly CatalogueEntry[];
-    /** The field narrows the list. */
-    filtered: boolean;
+    title: string;
+    choices: readonly Choice[];
     selected: number;
-    /** The servers already among the connections. */
-    added: ReadonlySet<CatalogueId>;
-    onpick: (entry: CatalogueEntry) => void;
+    onpick: (index: number) => void;
   } = $props();
 
-  function onkeydown(event: KeyboardEvent, entry: CatalogueEntry): void {
+  function onkeydown(event: KeyboardEvent, index: number): void {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    onpick(entry);
+    onpick(index);
   }
 </script>
 
-<p id="{id}-title" class="title">
-  {filtered ? texts.connections.dialog.knownOne : texts.connections.dialog.knownMany}
-</p>
+<p id="{id}-title" class="title">{title}</p>
 <ul {id} role="listbox" aria-labelledby="{id}-title">
-  {#each entries as entry, index (entry.id)}
+  {#each choices as choice, index (choice.key)}
     <li
-      id="{id}-{entry.id}"
+      id="{id}-{choice.key}"
       role="option"
       tabindex="-1"
       aria-selected={index === selected}
-      onclick={() => onpick(entry)}
-      onkeydown={(event) => onkeydown(event, entry)}
+      onclick={() => onpick(index)}
+      onkeydown={(event) => onkeydown(event, index)}
     >
-      <ServiceIcon service={entry.id} />
+      <ServiceIcon service={choice.service} letter={choice.letter} />
       <div class="about">
-        <p class="name">{entry.name}</p>
-        <p class="what">{texts.connections.dialog.summary[entry.id]}</p>
+        <p class="name">{choice.name}</p>
+        <p class="what" class:warned={choice.warned}>{choice.what}</p>
       </div>
-      <span class:done={added.has(entry.id)} class="go">
-        {added.has(entry.id) ? texts.connections.dialog.added : texts.connections.dialog.choose}
-      </span>
+      <span class:done={choice.done} class="go">{choice.go}</span>
     </li>
   {/each}
 </ul>
@@ -107,6 +116,11 @@
   .what {
     font-size: var(--text-small);
     color: var(--color-text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .warned {
+    color: var(--color-warning);
   }
 
   .go {

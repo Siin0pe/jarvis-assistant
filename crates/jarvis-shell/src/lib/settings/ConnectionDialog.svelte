@@ -1,7 +1,9 @@
 <script lang="ts">
-  // The window that adds a connection (ADR-0103): one field for a known
-  // service's name or a server's address, then its rights, the sign-in in
-  // the browser and how it ended. Connected, a known service offers a request
+  // The window that adds a connection (ADR-0103): one field for a service's
+  // name or a server's address, then its rights, the sign-in in the browser
+  // and how it ended. A name the catalogue does not hold is searched for
+  // (`connection.search`, ADR-0140), and the server chosen is read before it
+  // is shown. Connected, a known service offers a request
   // that « Essayer » sends. Nothing is recorded before « Se
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
@@ -19,7 +21,9 @@
   import type { ConnectionFailure } from "../protocol/ConnectionFailure";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
+  import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
   import type { ConnectionState } from "../protocol/ConnectionState";
+  import type { FoundServer } from "../protocol/FoundServer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
@@ -28,6 +32,8 @@
   import AlertBox from "./connect/AlertBox.svelte";
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
+  import FoundStep from "./connect/FoundStep.svelte";
+  import { isOfficial } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
   import ServiceHeader from "./connect/ServiceHeader.svelte";
@@ -40,6 +46,7 @@
     following,
     isConnected,
     looksLikeAddress,
+    NAME_MAX,
     proposal,
     proposedName,
     refusalOf,
@@ -75,8 +82,10 @@
   type View =
     | { kind: "choose" }
     | { kind: "reading" }
-    | { kind: "unknown"; typed: string }
-    | { kind: "unread"; title: string; advice: string | null; again: { url: string; label: string } | null }
+    | { kind: "searching"; typed: string }
+    | { kind: "servers"; typed: string; servers: readonly FoundServer[] }
+    | { kind: "found"; service: Service }
+    | { kind: "unread"; title: string; advice: string | null; again: { run: () => void; label: string } | null }
     | { kind: "added"; service: CatalogueId | null; name: string; connectionId: ConnectionId }
     | { kind: "rights"; service: Service }
     | { kind: "unsupported"; name: string }
@@ -99,8 +108,11 @@
   let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
-  // The last address read, whose answer alone counts.
+  // The last address read or name searched, whose answer alone counts.
   let reading = 0;
+  // The stop of the last search, which the next one waits for: the core would
+  // stop a search that reached it first.
+  let stopping: Promise<unknown> = Promise.resolve();
   // The connect or reopen under way, which a cancel waits for.
   let connecting: Promise<void> = Promise.resolve();
   let cancelled = false;
@@ -149,6 +161,7 @@
     node.showModal();
     return {
       destroy() {
+        abandon();
         gone = true;
         window.removeEventListener("keydown", escape, true);
         node.removeEventListener("keydown", held, true);
@@ -188,14 +201,20 @@
     if (outcome?.status === "connection_catalogue") known = outcome.entries;
   });
 
-  function home(): void {
+  /** Whatever is being read or searched for no longer counts, and the search stops. */
+  function abandon(): void {
     reading += 1;
+    if (view.kind === "searching") stopping = ask({ type: "connection.search_cancel" });
+  }
+
+  function home(): void {
+    abandon();
     address = "";
     view = { kind: "choose" };
   }
 
   function edited(): void {
-    reading += 1;
+    abandon();
     view = { kind: "choose" };
   }
 
@@ -216,10 +235,85 @@
 
   function entered(typed: string): void {
     if (view.kind === "added") return show(view.connectionId);
+    if (view.kind === "searching") return;
+    // Enter never passes the warning of another server than the service's.
+    if (view.kind === "found") {
+      if (isOfficial(view.service)) rights(view.service);
+      return;
+    }
     const url = typedAddress(typed);
     if (url !== null) void read(url);
     else if (looksLikeAddress(typed)) view = { kind: "unread", title: dialog.badUrl, advice: null, again: null };
-    else view = { kind: "unknown", typed };
+    else void search(typed);
+  }
+
+  async function search(typed: string): Promise<void> {
+    abandon();
+    const asked = reading;
+    // No connection could bear a longer name.
+    if ([...typed].length > NAME_MAX) {
+      view = nothing(typed);
+      return;
+    }
+    view = { kind: "searching", typed };
+    await stopping;
+    if (asked !== reading) return;
+    const outcome = await ask({ type: "connection.search", service: typed });
+    if (asked !== reading) return;
+    const again = { run: () => void search(typed), label: texts.connections.retry };
+    if (outcome?.status !== "connection_search") {
+      view = { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
+      return;
+    }
+    const { search: result } = outcome;
+    switch (result.result) {
+      case "found":
+        if (result.servers.length === 1) void choose(typed, result.servers[0]);
+        else view = { kind: "servers", typed, servers: result.servers };
+        break;
+      case "not_found":
+        view = nothing(typed);
+        break;
+      case "registry_unreachable":
+        view = {
+          kind: "unread",
+          title: heading(texts.connections.failures.unreachable),
+          advice: texts.connections.adviceBeforeAdding.unreachable,
+          again,
+        };
+        break;
+      case "cancelled":
+        view = { kind: "choose" };
+        break;
+    }
+  }
+
+  function nothing(typed: string): View {
+    return {
+      kind: "unread",
+      title: dialog.nothing(typed),
+      advice: dialog.nothingAdvice,
+      again: { run: () => void search(typed), label: dialog.searchAgain },
+    };
+  }
+
+  /** Shows the server found, read first so that the account it asks is known. */
+  async function choose(typed: string, server: FoundServer): Promise<void> {
+    const existing = addedAt(connections, server.url);
+    const entry = entryAt(known, server.url);
+    if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    if (entry !== undefined) {
+      view = { kind: "found", service: { kind: "known", entry } };
+      return;
+    }
+    view = { kind: "searching", typed };
+    await inspect(server.url, () => void choose(typed, server), (metadata) => {
+      name = typed;
+      view = {
+        kind: "found",
+        service: { kind: "typed", url: metadata.url, proposal: proposal(metadata), found: server },
+      };
+    });
   }
 
   async function read(url: string): Promise<void> {
@@ -227,30 +321,36 @@
     const entry = entryAt(known, url);
     if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
     if (entry !== undefined) return rights({ kind: "known", entry });
-    const asked = ++reading;
     view = { kind: "reading" };
+    await inspect(url, () => void read(url), (metadata) => {
+      name = proposedName(metadata.url);
+      rights({ kind: "typed", url: metadata.url, proposal: proposal(metadata), found: null });
+    });
+  }
+
+  /** Reads the server at `url`; `show`s it when Jarvis can connect to it, else says why not. */
+  async function inspect(url: string, again: () => void, show: (metadata: ConnectionMetadata) => void): Promise<void> {
+    const asked = ++reading;
     const outcome = await ask({ type: "connection.inspect", url });
     if (asked !== reading) return;
     if (outcome?.status === "connection_metadata") {
       const { metadata } = outcome;
-      const found = proposal(metadata);
-      name = proposedName(metadata.url);
-      if (found.unsupported) view = { kind: "unsupported", name };
-      else rights({ kind: "typed", url: metadata.url, proposal: found });
+      if (proposal(metadata).unsupported) view = { kind: "unsupported", name: proposedName(metadata.url) };
+      else show(metadata);
     } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
       view = { kind: "unsupported", name: proposedName(url) };
-    } else view = unread(url, outcome);
+    } else view = unread(again, outcome);
   }
 
-  function unread(url: string, outcome: CommandOutcome | null): View {
-    const again = { url, label: texts.connections.retry };
+  function unread(run: () => void, outcome: CommandOutcome | null): View {
+    const again = { run, label: texts.connections.retry };
     const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
     if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
     return {
       kind: "unread",
       title: heading(texts.connections.failures[failure]),
       advice: texts.connections.adviceBeforeAdding[failure],
-      again: failure === "not_mcp" ? { url, label: dialog.readAgain } : again,
+      again: failure === "not_mcp" ? { run, label: dialog.readAgain } : again,
     };
   }
 
@@ -275,7 +375,13 @@
             url: service.entry.url,
             publisher: service.entry.publisher,
           }
-        : { type: "connection.add", name: name.trim(), url: service.url, publisher: null },
+        : {
+            type: "connection.add",
+            name: name.trim(),
+            url: service.url,
+            // The domain the registry checked; none when the user gave the address.
+            publisher: publisherOf(service.found),
+          },
     );
     // Added since the page read its list, by Jarvis say: its name is read again.
     const twin = outcome?.status === "rejected" && outcome.error.code === "connection_exists" ? outcome.error : null;
@@ -296,6 +402,10 @@
           : undefined;
       added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
     } else problem = refusalOf(outcome);
+  }
+
+  function publisherOf(server: FoundServer | null): string | null {
+    return server !== null && server.publisher.length <= NAME_MAX ? server.publisher : null;
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
@@ -387,7 +497,11 @@
     {@const service = view.service}
     {@const connection = view.info.connection}
     {@const catalogued = entryAt(known, connection.url)?.id ?? null}
-    <ServiceHeader service={catalogued} name={connection.name} />
+    <ServiceHeader
+      service={catalogued}
+      name={connection.name}
+      letter={service.kind === "typed" && service.found !== null ? connection.name.charAt(0) : undefined}
+    />
     {#if refusal !== null}
       <FailureStep
         title={heading(refusal.why)}
@@ -421,10 +535,12 @@
       bind:value={address}
       entries={known}
       {connections}
-      invalid={view.kind === "unknown" || view.kind === "unread"}
+      invalid={view.kind === "unread"}
       onedit={edited}
       onpick={pick}
       onenter={entered}
+      servers={view.kind === "servers" ? view.servers : null}
+      onserver={(server) => view.kind === "servers" && void choose(view.typed, server)}
       children={view.kind === "choose" ? undefined : came}
     />
     {#if view.kind === "choose"}
@@ -437,15 +553,23 @@
   {#if view.kind === "reading"}
     <Spinner text={dialog.reading} {reducedMotion} />
     <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
-  {:else if view.kind === "unknown"}
-    <AlertBox title={dialog.unknown(view.typed)} advice={dialog.unknownAdvice} />
-    <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
+  {:else if view.kind === "searching"}
+    <Spinner text={dialog.searching(view.typed)} {reducedMotion} />
+    <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
+  {:else if view.kind === "servers"}
+    <Actions>
+      <Button onclick={home}>{dialog.searchOther}</Button>
+      <Button onclick={onclose}>{dialog.close}</Button>
+    </Actions>
+  {:else if view.kind === "found"}
+    {@const service = view.service}
+    <FoundStep {service} {name} onproceed={() => rights(service)} onanother={home} />
   {:else if view.kind === "unread"}
     {@const again = view.again}
     <AlertBox title={view.title} advice={view.advice} />
     <Actions>
       {#if again !== null}
-        <Button variant="primary" onclick={() => void read(again.url)}>{again.label}</Button>
+        <Button variant="primary" onclick={again.run}>{again.label}</Button>
       {/if}
       <Button onclick={onclose}>{dialog.close}</Button>
     </Actions>

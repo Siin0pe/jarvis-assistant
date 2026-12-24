@@ -1,10 +1,11 @@
 <script lang="ts">
   // A service's icon, drawn in the stroke of `ui/FunctionIcon.svelte`, never
-  // its brand's logo; a server given by its address has a globe.
+  // its brand's logo; a server found by a search has the letter it is given,
+  // one given by its address a globe.
   // Decorative: the service's name is written beside it.
   import type { CatalogueId } from "../../protocol/CatalogueId";
 
-  let { service }: { service: CatalogueId | null } = $props();
+  let { service, letter }: { service: CatalogueId | null; letter?: string } = $props();
 
   const DRAWINGS = {
     google_calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M13 14h3M8 17h3",
@@ -15,9 +16,13 @@
 </script>
 
 <span class="icon">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d={service === null ? GLOBE : DRAWINGS[service]}></path>
-  </svg>
+  {#if service === null && letter}
+    <span class="letter" aria-hidden="true">{letter}</span>
+  {:else}
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={service === null ? GLOBE : DRAWINGS[service]}></path>
+    </svg>
+  {/if}
 </span>
 
 <style>
@@ -30,6 +35,11 @@
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     color: var(--color-accent);
+  }
+
+  .letter {
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
   }
 
   svg {

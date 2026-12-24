@@ -8,20 +8,24 @@
     name,
     tag = null,
     trusted = false,
+    warned = false,
+    letter,
   }: {
     service: CatalogueId | null;
     name: string;
     tag?: string | null;
     trusted?: boolean;
+    warned?: boolean;
+    letter?: string;
   } = $props();
 </script>
 
 <div class="who">
-  <ServiceIcon {service} />
+  <ServiceIcon {service} {letter} />
   <div class="about">
     <p class="name">{name}</p>
     {#if tag !== null}
-      <p class="tag" class:trusted>{tag}</p>
+      <p class="tag" class:trusted class:warned>{tag}</p>
     {/if}
   </div>
 </div>
@@ -55,5 +59,9 @@
 
   .trusted {
     color: var(--color-success);
+  }
+
+  .warned {
+    color: var(--color-warning);
   }
 </style>

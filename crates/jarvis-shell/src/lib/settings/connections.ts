@@ -10,6 +10,7 @@ import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
 import type { ConnectionState } from "../protocol/ConnectionState";
+import type { FoundServer } from "../protocol/FoundServer";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
@@ -191,8 +192,10 @@ export function following(state: ConnectionState, before: ConnectionState | null
   return { kind: "waiting", signingIn: state.status === "authorizing" };
 }
 
-/** The server the window is about to add: of the catalogue, or given by its address. */
-export type Service = { kind: "known"; entry: CatalogueEntry } | { kind: "typed"; url: string; proposal: Proposal };
+/** The server the window is about to add: of the catalogue, or reached by its address. */
+export type Service =
+  | { kind: "known"; entry: CatalogueEntry }
+  | { kind: "typed"; url: string; proposal: Proposal; found: FoundServer | null };
 
 /** What the window shows of a server before it is added. */
 export interface Proposal {

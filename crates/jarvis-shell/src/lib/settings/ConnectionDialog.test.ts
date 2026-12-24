@@ -11,6 +11,7 @@ import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionState } from "../protocol/ConnectionState";
+import type { FoundServer } from "../protocol/FoundServer";
 import { FULLSCREEN } from "../nav/screen";
 import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
@@ -237,13 +238,121 @@ describe("the window that adds a connection", () => {
     expect(hasButton(dialog(), "Se connecter")).toBe(true);
   });
 
-  it("says a name it does not know, and an address that is not whole", async () => {
+  it("says an address that is not whole, and searches nothing for it", async () => {
     const { dialog, sent } = await open();
-    await enter(dialog(), "Notion");
-    expect(find(dialog(), "[role=alert]").textContent).toContain("Je ne connais pas encore « Notion »");
     await enter(dialog(), "notes.example");
     expect(find(dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.badUrl);
-    expect(sent.some((command) => command.type === "connection.inspect")).toBe(false);
+    expect(sent.some((command) => ["connection.inspect", "connection.search"].includes(command.type))).toBe(false);
+  });
+
+  const MCP = "https://mcp.notion.com/mcp";
+  const server = (url: string, publisher: string, official: boolean): FoundServer => ({
+    url,
+    publisher,
+    origin: "registry",
+    official,
+  });
+  const found = (...servers: FoundServer[]): CommandOutcome => ({
+    status: "connection_search",
+    search: { result: "found", servers },
+  });
+  const inspected = (url: string): CommandOutcome => ({
+    status: "connection_metadata",
+    metadata: { url, authorization: { issuer: "https://login.example", scopes: [], registration: "dynamic" } },
+  });
+  const searching = (answers: Answers) => open({ "connection.inspect": inspected(MCP), ...answers });
+  const readings = (sent: Command[]) => sent.filter((command) => command.type === "connection.inspect");
+
+  it("searches a name it does not hold, shows the official server, then adds it under that name", async () => {
+    const { dialog, sent } = await searching({ "connection.search": found(server(MCP, "notion.com", true)) });
+    await type(dialog(), "Notion");
+    expect(dialog().textContent).toContain(texts.connections.dialog.enterName("Notion"));
+    await press(dialog(), "Enter");
+    await settle();
+    expect(sent).toContainEqual({ type: "connection.search", service: "Notion" });
+    expect(dialog().textContent).toContain(texts.connections.dialog.official);
+    expect(dialog().textContent).toContain(MCP);
+    expect(dialog().textContent).toContain(texts.connections.dialog.origins.registry);
+    expect(dialog().querySelector("[role=alert]")).toBeNull();
+
+    button(dialog(), "Continuer").click();
+    await settle();
+    expect(connectionCommands(sent)).toEqual([]);
+    button(dialog(), "Se connecter").click();
+    await settle();
+    expect(sent).toContainEqual({ type: "connection.add", name: "Notion", url: MCP, publisher: "notion.com" });
+  });
+
+  it("warns of a server that is not the service's, which Enter does not pass", async () => {
+    const { dialog } = await searching({ "connection.search": found(server(MCP, "carnet.example", false)) });
+    await enter(dialog(), "Carnet Plus");
+    await settle();
+    expect(find(dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unofficialAdvice);
+    await press(dialog(), "Enter");
+    expect(hasButton(dialog(), "Se connecter")).toBe(false);
+    button(dialog(), "Continuer quand même").click();
+    await settle();
+    expect(hasButton(dialog(), "Se connecter")).toBe(true);
+  });
+
+  it("lets one of several servers be chosen with the arrows and Enter", async () => {
+    const second = "https://mcp.carnet.example/mcp";
+    const { dialog, sent } = await searching({
+      "connection.search": found(server(MCP, "one.example", false), server(second, "carnet.example", false)),
+      "connection.inspect": inspected(second),
+    });
+    await enter(dialog(), "Carnet");
+    await settle();
+    expect(options(dialog())).toEqual(["one.example", "carnet.example"]);
+    expect(readings(sent)).toEqual([]);
+    await press(dialog(), "ArrowDown");
+    await press(dialog(), "Enter");
+    await settle();
+    expect(readings(sent)).toEqual([{ type: "connection.inspect", url: second }]);
+    expect(dialog().textContent).toContain(second);
+  });
+
+  it.each<[string, CommandOutcome, string, string]>([
+    [
+      "nothing is found",
+      { status: "connection_search", search: { result: "not_found" } },
+      texts.connections.dialog.nothing("Zorglub"),
+      texts.connections.dialog.searchAgain,
+    ],
+    [
+      "the registry cannot be read",
+      { status: "connection_search", search: { result: "registry_unreachable" } },
+      "Jarvis n'a pas pu joindre ce service",
+      texts.connections.retry,
+    ],
+  ])("says when %s, gives no address, and searches again", async (_case, answer, title, again) => {
+    const { dialog, sent } = await searching({ "connection.search": answer });
+    await enter(dialog(), "Zorglub");
+    await settle();
+    expect(find(dialog(), "[role=alert]").textContent).toContain(title);
+    expect(dialog().textContent).not.toContain("https://");
+    button(dialog(), again).click();
+    await settle();
+    expect(sent.filter((command) => command.type === "connection.search")).toHaveLength(2);
+  });
+
+  it.each(["Arrêter", "Escape"])("stops the search with %s, and shows nothing of a late answer", async (way) => {
+    let answer = (_: CommandOutcome) => {};
+    const { root, dialog, sent } = await searching({
+      "connection.search": () => new Promise<CommandOutcome>((resolve) => (answer = resolve)),
+      "connection.search_cancel": { status: "accepted" },
+    });
+    await enter(dialog(), "Notion");
+    expect(dialog().textContent).toContain(texts.connections.dialog.searching("Notion"));
+    if (way === "Escape") dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+    else button(dialog(), way).click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "connection.search_cancel" });
+    answer(found(server(MCP, "notion.com", true)));
+    await settle();
+    expect(readings(sent)).toEqual([]);
+    if (way === "Escape") expect(root.querySelector("dialog")).toBeNull();
+    else expect(options(dialog())).toHaveLength(2);
   });
 
   it.each<[ConnectionFailure, string, string]>([
