@@ -1,50 +1,79 @@
 //! A calculation worked out by `fend-core`, units included: the model never
 //! counts in its head (JAR-567).
-//!
-//! `fend-core` reads `2349,90 * 2` as 469980, `1 250 / 7` as 1 × 250 / 7 and
-//! `2349 + 20%` as 2349.2. What it would misread in silence is refused here,
-//! with how to write it, and the model tries again.
 
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-use fend_core::{Context, Interrupt, evaluate_with_interrupt};
+use fend_core::{Context, CustomUnitAttribute, Interrupt, evaluate_with_interrupt};
+use regex::{Regex, RegexSet};
 
-/// Characters of a calculation at most, proposed: far above a spoken one.
-const EXPRESSION_MAX: usize = 120;
-/// Stack of the thread that calculates: `fend-core` calls itself at each
-/// parenthesis or sign, and [`EXPRESSION_MAX`] of them overflow the usual 2 MiB.
-const STACK_BYTES: usize = 64 * 1024 * 1024;
+use crate::error::SystemError;
+
+/// What `fend-core` reads as something else than its writer meant, or for
+/// ever, and what the model is told to write instead. From its manual:
+/// <https://github.com/printfn/fend/blob/main/documentation/chapters/expressions.md>.
+const REFUSED: [(&str, &str); 7] = [
+    // Read again at each parenthesis inside another: 2 s for 18 of them.
+    // Eight in all is simpler to count, and enough.
+    (r"(?s)^.{121}|(\(.*){9}", "too long: do it in several calls"),
+    // A comma separates thousands, and `1 250/7` is 1 + 250/7.
+    (
+        r",|\d\s+\d|\d\.\d*\.",
+        "write numbers with one point and no space: 2349.90, 1250000",
+    ),
+    (r"\d{4}-\d\d-\d\d", "it does not count between dates"),
+    (
+        r"\d\s*%\s*([^\so]|$)",
+        "write \"17% of 2349\"; to add 20%, write \"2349 * 1.2\"",
+    ),
+    // A degree is an angle.
+    (r"(?i)\bdeg(ree)?s?\s+[cfk]", "write \"20 °C to °F\""),
+    // Read in radians.
+    (
+        r"(?i)\b(sin|cos|tan)[\s(]*[\d.][\d.\s+*/-]*(\)|$)|\ba(rc)?(sin|cos|tan)[^t]*$",
+        "write the angle's unit: \"sin(30°)\", \"asin(0.5) to degrees\"",
+    ),
+    // Functions and variables, which can call themselves for ever.
+    (
+        r#"[^\w\s+*/^%().°×÷−'"!-]"#,
+        "a sign is not part of a calculation",
+    ),
+];
+static WRITTEN_WRONG: LazyLock<Result<RegexSet, regex::Error>> =
+    LazyLock::new(|| RegexSet::new(REFUSED.map(|(pattern, _)| pattern)));
+
+/// What a quantity is divided by, unit included: `fend-core` reads
+/// `437 km / 5 hours` as `(437 km / 5) * hours`. A word after a number is its
+/// unit, but for `to`, `in`, `as` and the `e` of `1e5`.
+static DIVISOR: LazyLock<Result<Regex, regex::Error>> = LazyLock::new(|| {
+    let unit =
+        r"(?:[b-df-hj-su-z°]|a[a-rt-z]|t[a-np-z]|(?:in|to)[a-z])[a-z]*(?:/[a-z]+)?(?:\^?\d\b)?";
+    Regex::new(&format!(
+        r"(?i)([a-z)][\^\d]*\s*(?:/|÷|\bper\b)\s*)((?:[\d.]+\s*{unit}\s*)+)"
+    ))
+});
+
+/// Units the model writes in French, although asked for English.
+const FRENCH: [(&str, &str, &str); 10] = [
+    ("seconde", "secondes", "second"),
+    ("heure", "heures", "hour"),
+    ("jour", "jours", "day"),
+    ("semaine", "semaines", "week"),
+    ("livre", "livres", "pound"),
+    ("once", "onces", "ounce"),
+    ("pouce", "pouces", "inch"),
+    ("pied", "pieds", "foot"),
+    ("tasse", "tasses", "cup"),
+    ("degré", "degrés", "degree"),
+];
+
 /// Characters of a result at most, proposed: past it, nobody reads it.
 const RESULT_MAX: usize = 60;
 /// Time a calculation may take, proposed: an ordinary one takes under 1 ms.
 const TIME_MAX: Duration = Duration::from_secs(1);
-/// Signs a calculation may hold beside letters, digits and spaces. The
-/// others write functions and variables, which can call themselves for ever.
-const SIGNS: &str = "+-*/^%().°×÷−'\"";
-
-/// Why a calculation was not worked out, as the model reads it.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum CalculationError {
-    /// `2349,90` or `1 250`.
-    #[error("write each number with a point and no space: 2349.90, 1250")]
-    Number,
-    /// `2349 + 20%`, whose meaning is not the one people give it.
-    #[error("write a percentage as \"17% of 2349\"; to add 20%, write \"2349 * 1.2\"")]
-    Percentage,
-    /// A sign no calculation needs.
-    #[error("{0:?} is not part of a calculation")]
-    Sign(char),
-    /// Over 120 characters, or 60 for its result.
-    #[error("the calculation or its result is too long")]
-    TooLong,
-    /// What `fend-core` answered: a division by zero, an unknown unit, a
-    /// currency (it has no rate), a calculation stopped after a second.
-    #[error("not worked out: {0}")]
-    Refused(String),
-    /// The system gave no thread to calculate on.
-    #[error("the calculation could not start")]
-    NotStarted,
-}
+/// Stack of the thread that calculates: `fend-core` calls itself at each
+/// sign, and 120 of them overflow the usual 2 MiB.
+const STACK_BYTES: usize = 64 * 1024 * 1024;
 
 /// The time at which a calculation is stopped.
 struct Deadline(Instant);
@@ -59,164 +88,39 @@ impl Interrupt for Deadline {
 ///
 /// # Errors
 ///
-/// A [`CalculationError`] that says how to write it, or why it has no result.
-pub fn calculate(expression: &str) -> Result<String, CalculationError> {
-    check(expression)?;
+/// [`SystemError::Calculation`], which says how to write it or why it has no
+/// result.
+pub fn calculate(expression: &str) -> Result<String, SystemError> {
+    let refused = |why: &str| SystemError::Calculation(why.to_owned());
+    let broken = |error: &regex::Error| refused(&error.to_string());
+    let wrong = WRITTEN_WRONG.as_ref().map_err(broken)?;
+    if let Some(rule) = wrong.matches(expression).iter().next() {
+        return Err(refused(REFUSED[rule].1));
+    }
+    let divisor = DIVISOR.as_ref().map_err(broken)?;
+    let expression = divisor.replace_all(expression, "$1($2)");
+    let mut context = Context::new();
+    for (one, many, english) in FRENCH {
+        context.define_custom_unit_v1(one, many, english, &CustomUnitAttribute::Alias);
+    }
+    let deadline = Deadline(Instant::now() + TIME_MAX);
     let result = std::thread::scope(|scope| {
         std::thread::Builder::new()
-            .name("calculation".to_owned())
             .stack_size(STACK_BYTES)
-            .spawn_scoped(scope, || evaluate(expression))
-            .map_err(|_refused| CalculationError::NotStarted)?
+            .spawn_scoped(scope, || {
+                evaluate_with_interrupt(&expression, &mut context, &deadline)
+            })
+            .map_err(|error| refused(&error.to_string()))?
             .join()
-            .map_err(|_panic| CalculationError::Refused("the calculator failed".to_owned()))?
+            .map_err(|_panic| refused("the calculator failed"))?
+            .map_err(SystemError::Calculation)
     })?;
-    if result.chars().count() > RESULT_MAX {
-        return Err(CalculationError::TooLong);
+    match result.get_main_result() {
+        "" => Err(refused("nothing to calculate")),
+        result if result.chars().count() > RESULT_MAX => Err(refused("the result is too long")),
+        result => Ok(format!("{expression} = {result}")),
     }
-    Ok(format!("{expression} = {result}"))
-}
-
-/// What `fend-core` answers, within [`TIME_MAX`].
-fn evaluate(expression: &str) -> Result<String, CalculationError> {
-    let deadline = Deadline(Instant::now() + TIME_MAX);
-    let result = evaluate_with_interrupt(expression, &mut Context::new(), &deadline)
-        .map_err(CalculationError::Refused)?;
-    if result.output_is_empty() {
-        return Err(CalculationError::Refused("nothing to calculate".to_owned()));
-    }
-    Ok(result.get_main_result().to_owned())
-}
-
-/// Refuses what `fend-core` would misread, or never finish.
-fn check(expression: &str) -> Result<(), CalculationError> {
-    if expression.chars().count() > EXPRESSION_MAX {
-        return Err(CalculationError::TooLong);
-    }
-    let words: Vec<&str> = expression.split_whitespace().collect();
-    let spaced = words.windows(2).any(|pair| {
-        pair[0].ends_with(|c: char| c.is_ascii_digit())
-            && pair[1].starts_with(|c: char| c.is_ascii_digit())
-    });
-    if spaced || expression.contains(',') {
-        return Err(CalculationError::Number);
-    }
-    if let Some(sign) = expression
-        .chars()
-        .find(|&c| !c.is_alphanumeric() && !c.is_whitespace() && !SIGNS.contains(c))
-    {
-        return Err(CalculationError::Sign(sign));
-    }
-    let parts: Vec<&str> = expression.split('%').collect();
-    let bare = parts.windows(2).any(|around| {
-        around[0].trim_end().ends_with(|c: char| c.is_ascii_digit())
-            && around[1].split_whitespace().next() != Some("of")
-    });
-    if bare {
-        return Err(CalculationError::Percentage);
-    }
-    Ok(())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn percentages_units_and_divisions_are_exact() {
-        for (expression, result) in [
-            ("17% of 2349", "399.33"),
-            ("17.5% of 2349.90", "411.2325"),
-            ("2349 - 35% of 2349", "1526.85"),
-            ("1250 / 7", "approx. 178.5714285714"),
-            ("3 feet 5 inches to cm", "104.14 cm"),
-            ("26 miles to km", "41.842944 km"),
-            ("98 °F to °C", "approx. 36.6666666667 °C"),
-            ("12 × 3 ÷ 4", "9"),
-            ("0.1 + 0.2", "0.3"),
-            ("15000 * 1.03^10", "20158.74569016182880735"),
-        ] {
-            assert_eq!(
-                calculate(expression),
-                Ok(format!("{expression} = {result}"))
-            );
-        }
-    }
-
-    #[test]
-    fn a_number_written_the_french_way_is_refused_not_misread() {
-        for expression in ["2349,90 * 2", "1 250 / 7", "1\u{202f}250 / 7", "1,250 / 7"] {
-            assert_eq!(calculate(expression), Err(CalculationError::Number));
-        }
-    }
-
-    #[test]
-    fn a_percentage_of_nothing_is_refused_not_misread() {
-        for expression in ["2349 + 20%", "(100% - 35%) * 89.90", "17 % * 2349"] {
-            assert_eq!(calculate(expression), Err(CalculationError::Percentage));
-        }
-    }
-
-    #[test]
-    fn a_huge_calculation_stops_in_time() {
-        for expression in ["9^9^9", "2^9^9^9", "10^1000000"] {
-            let started = Instant::now();
-            let _ended = calculate(expression);
-            assert!(started.elapsed() < TIME_MAX * 3, "{expression}");
-        }
-        assert!(matches!(
-            calculate("9^9^9"),
-            Err(CalculationError::Refused(_))
-        ));
-        assert_eq!(calculate("10^300"), Err(CalculationError::TooLong));
-    }
-
-    #[test]
-    fn no_calculation_fills_the_stack() {
-        for (open, close) in [
-            ("(", ")"),
-            ("-", ""),
-            ("2^", ""),
-            ("sin ", ""),
-            ("1/(", ")"),
-        ] {
-            let depth = EXPRESSION_MAX / (open.len() + close.len());
-            let expression = format!(
-                "{}1{}",
-                open.repeat(depth.saturating_sub(1)),
-                close.repeat(depth.saturating_sub(1))
-            );
-            assert_eq!(check(&expression), Ok(()), "{expression}");
-            let _ended = calculate(&expression);
-        }
-        // A function that calls itself never starts.
-        assert_eq!(
-            calculate(r"(\x.x x)(\x.x x)"),
-            Err(CalculationError::Sign('\\'))
-        );
-        for sign in ["x: x", "x = 5", "x => x", "1; 2", "@noapprox pi"] {
-            assert!(
-                matches!(calculate(sign), Err(CalculationError::Sign(_))),
-                "{sign}"
-            );
-        }
-    }
-
-    #[test]
-    fn what_has_no_result_is_an_error() {
-        for expression in [
-            "1 / 0",
-            "100 USD to EUR",
-            "3 kg to km",
-            "bonjour",
-            "",
-            "12 +",
-        ] {
-            assert!(
-                matches!(calculate(expression), Err(CalculationError::Refused(_))),
-                "{expression:?}: {:?}",
-                calculate(expression)
-            );
-        }
-    }
-}
+mod tests;

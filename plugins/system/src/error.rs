@@ -4,14 +4,15 @@ use std::path::PathBuf;
 
 use jarvis_desktop::DesktopError;
 
-use crate::calculate::CalculationError;
-
 /// A refused or failed command, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum SystemError {
-    /// A calculation without a result.
-    #[error(transparent)]
-    Calculation(#[from] CalculationError),
+    /// A calculation written wrong, or without a result.
+    #[error(
+        "your expression was not worked out: {0}. Call again with a corrected one, without \
+         asking the user; if it has no result, say so and never give one from memory"
+    )]
+    Calculation(String),
     /// The system did not give its disks, memory or programs.
     #[error("the computer could not be read: {0}")]
     Reading(#[source] Box<dyn std::error::Error + Send + Sync>),

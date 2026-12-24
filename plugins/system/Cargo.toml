@@ -17,6 +17,7 @@ path = "src/main.rs"
 jarvis-desktop.workspace = true
 jiff.workspace = true
 fend-core.workspace = true
+regex.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true

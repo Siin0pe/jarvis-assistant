@@ -134,7 +134,8 @@ fn tools() -> Vec<Tool> {
                         "type": "string",
                         "description": "Numbers with a point and no space, units in English: \
                                         \"1250 / 7\", \"2349 * 1.2\" to add 20%, \
-                                        \"3 feet 5 inches to cm\".",
+                                        \"3 feet 5 inches to cm\", \
+                                        \"437 km / (5 hours) to km/h\", \"20 °C to °F\".",
                     } }),
                 ),
                 SystemTool::Disks => (
@@ -203,7 +204,6 @@ fn run(
         ),
         SystemTool::Calculate => {
             calculate(&parse_json_object::<ExpressionArgs>(arguments)?.expression)
-                .map_err(SystemError::from)
         }
         SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| disks())?,
         SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| machine())?,
