@@ -7,6 +7,9 @@ use jarvis_desktop::DesktopError;
 /// A refused or failed command, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum SystemError {
+    /// The system did not give its disks, memory or programs.
+    #[error("the computer could not be read: {0}")]
+    Reading(#[source] Box<dyn std::error::Error + Send + Sync>),
     /// The computer refused, or has no way to do it.
     #[error(transparent)]
     Desktop(#[from] DesktopError),

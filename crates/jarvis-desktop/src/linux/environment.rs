@@ -62,8 +62,7 @@ fn outside(value: &OsStr, image: &Path) -> Option<OsString> {
     }
     // The scripts leave an empty path when the user had no list: it would
     // mean the current folder.
-    let kept =
-        env::split_paths(value).filter(|path| !in_image(path) && !path.as_os_str().is_empty());
+    let kept = env::split_paths(value).filter(|path| !in_image(path) && !path.is_empty());
     // Paths split on the separator never hold it.
     Some(env::join_paths(kept).unwrap_or_default())
 }

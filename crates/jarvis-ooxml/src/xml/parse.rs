@@ -17,7 +17,7 @@ use super::tree::{Document, Element, MAX_DEPTH, Node, XmlError};
 /// [`XmlError::Unbalanced`] when the document is not one element tree.
 pub fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
     let text = std::str::from_utf8(bytes).map_err(|_invalid_utf8| XmlError::Utf8)?;
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let text = text.trim_prefix('\u{feff}');
     let mut reader = Reader::from_str(text);
     let mut open: Vec<Element> = Vec::new();
     let mut nodes: Vec<Node> = Vec::new();
