@@ -297,3 +297,45 @@ async fn a_tool_that_waits_to_be_loaded_still_opens_the_file() {
     assert!(!tool_names(&sent).contains(&"files.look"));
     assert_eq!(user(&sent.messages[1]).1, [image("PIXELS")]);
 }
+
+/// What the file says is no claim of Jarvis's, nor is telling that it was
+/// opened: the core did open it.
+#[tokio::test]
+async fn a_summary_that_tells_what_became_of_the_document_is_kept_whole() {
+    for answer in [
+        "Il parle d'un litige. Le document a été modifié le 3 mars.",
+        "Le rendez-vous a été annulé par le client.",
+        "J'ai ouvert le document : il parle de pain.",
+        "Paul écrit : « J'ai annulé la réunion. »",
+    ] {
+        let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
+        let events = run(
+            &agent(&model, &files(), &Arc::new(opening())),
+            with_files("Résume", &[NOTES]),
+        )
+        .await;
+        assert_eq!(said(&events), answer);
+        assert_eq!(model.requests().len(), 1, "{answer}");
+    }
+}
+
+/// The files opened back no other act.
+#[tokio::test]
+async fn an_act_claimed_after_the_file_was_opened_is_told_as_not_done() {
+    for claim in [
+        "J'ai déplacé le document.",
+        "J'ai ouvert Spotify.",
+        "Il parle de pain. J'ai supprimé le fichier.",
+    ] {
+        let model = fakes::model(vec![says(&[claim]), says(&[claim])]);
+        let events = run(
+            &agent(&model, &files(), &Arc::new(opening())),
+            with_files("Fais-le", &[NOTES]),
+        )
+        .await;
+        assert!(
+            said(&events).ends_with("Je ne l'ai pas encore fait."),
+            "{claim}"
+        );
+    }
+}

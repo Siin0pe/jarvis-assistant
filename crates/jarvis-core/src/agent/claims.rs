@@ -21,6 +21,7 @@
 
 use jarvis_protocol::Thinking;
 
+mod files;
 mod mail;
 mod own;
 mod passive;
@@ -67,19 +68,36 @@ pub(super) enum Watch {
     ActionOnly,
 }
 
+/// What the model was given before it answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Given {
+    /// The request alone.
+    #[default]
+    Request,
+    /// Files too, which the core opened: the answer also tells what they say.
+    /// « Le document a été modifié le 3 mars » is then a fact of the file's,
+    /// as is a sentence it quotes, and « j'ai ouvert le document » is true.
+    Files,
+}
+
 /// The thinking to ask an answer again with, when it claimed an action or a
 /// refusal, called no tool, and nothing ran or was asked again this turn;
 /// `None` otherwise. After a tool ran, « c'est noté » reports it, and a
 /// second try could run it twice; with thinking on, the model already
 /// thought.
-pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
+pub(super) fn second_try(
+    text: &str,
+    given: Given,
+    thinking: Thinking,
+    acted_or_asked: bool,
+) -> Option<Thinking> {
+    (!acted_or_asked && thinking == Thinking::Off && claim(text, given).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
 /// claims nothing, and an action claim wins over a refusal.
-pub(super) fn claim(text: &str) -> Option<Claim> {
+pub(super) fn claim(text: &str, given: Given) -> Option<Claim> {
     let text = normalize(text);
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
@@ -92,7 +110,11 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
         {
             continue;
         }
-        if action_in(sentence) {
+        let acts = match given {
+            Given::Request => action_in(sentence) || passive::claimed(sentence),
+            Given::Files => action_in(&files::own_words(sentence)),
+        };
+        if acts {
             return Some(Claim::Action);
         }
         refusal |= REFUSAL_CLAIMS
@@ -103,11 +125,11 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
     refusal.then_some(Claim::Refusal)
 }
 
-/// Whether `sentence`, normalized, claims an action.
+/// Whether `sentence`, normalized, claims an action in the first person, or
+/// as a whole (« C'est fait »).
 fn action_in(sentence: &str) -> bool {
     let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
     whole_sentence(bare)
-        || passive::claimed(sentence)
         || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
@@ -203,10 +225,10 @@ fn acts_after(rest: &str) -> bool {
 }
 
 /// Whether `text` makes a claim that `watch` watches for.
-pub(super) fn matches(text: &str, watch: Watch) -> bool {
+pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
     match watch {
-        Watch::Any => claim(text).is_some(),
-        Watch::ActionOnly => claim(text) == Some(Claim::Action),
+        Watch::Any => claim(text, given).is_some(),
+        Watch::ActionOnly => claim(text, given) == Some(Claim::Action),
     }
 }
 

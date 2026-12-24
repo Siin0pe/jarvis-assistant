@@ -107,9 +107,11 @@ async function run(history, request, given) {
   const called = [];
   const ahead = given;
   let held = 0;
+  // In a row, as the core counts them: a call that runs starts over.
+  let inARow = 0;
   const started = performance.now();
   for (let step = 0; step < 4; step++) {
-    const message = await ask(messages, held < HELD_MAX);
+    const message = await ask(messages, inARow < HELD_MAX);
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
       const answer = message.content ?? "";
@@ -128,7 +130,9 @@ async function run(history, request, given) {
       image ||= reads && !kept;
       messages.push({ role: "tool", tool_call_id: id, content: kept || (reads ? "\n(image attached below)" : "Error: this did not work.") });
     }
-    if (!ran && ++held === HELD_MAX) messages.push({ role: "user", content: ANSWER_FROM_IMAGE });
+    held += ran ? 0 : 1;
+    inARow = ran ? 0 : inARow + 1;
+    if (inARow === HELD_MAX) messages.push({ role: "user", content: ANSWER_FROM_IMAGE });
     if (image) {
       given = true;
       messages.push({ role: "user", content: [text(RETURNED), IMAGE] });

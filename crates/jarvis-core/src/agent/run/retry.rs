@@ -5,7 +5,7 @@
 
 use jarvis_protocol::Thinking;
 
-use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
+use super::super::claims::{self, Claim, Given, SECOND_TRY_THINKING_TOKENS, Watch};
 use super::plan::PlanEnd;
 use super::said::StepText;
 
@@ -65,6 +65,8 @@ pub(super) struct Retry {
     state: State,
     /// Whether a call that may change something ran in the turn.
     changed: bool,
+    /// What the model was given before it answers.
+    given: Given,
 }
 
 impl Retry {
@@ -72,7 +74,7 @@ impl Retry {
     pub(super) fn checking() -> Self {
         Self {
             state: State::Checking,
-            changed: false,
+            ..Self::default()
         }
     }
 
@@ -91,6 +93,11 @@ impl Retry {
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+        self.watched(acted, second, thinking).given(self.given)
+    }
+
+    /// What [`step`](Self::step) lets out and watches for.
+    fn watched(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
         if matches!(self.state, State::UserRefused | State::SecondAfterRead) {
             return StepText::held();
         }
@@ -142,11 +149,15 @@ impl Retry {
 
     /// The core opened the request's files, before the model's first step. It
     /// is no act of the model: « je déplace la photo » with no call is still
-    /// asked again. A figure may now come from a file (« le prix sur ce
-    /// ticket »), so it is no longer taken for one from memory; and what the
-    /// model says of files the user refused to open is not shown, as for its
-    /// own calls. Files a rule refused change nothing else.
+    /// asked again, but not what it tells of a file ([`Given::Files`]). A
+    /// figure may now come from a file (« le prix sur ce ticket »), so it is
+    /// no longer taken for one from memory; and what the model says of files
+    /// the user refused to open is not shown, as for its own calls. Files a
+    /// rule refused change nothing else.
     pub(super) fn after_opening(&mut self, end: Option<PlanEnd>) {
+        if end == Some(PlanEnd::Ran) {
+            self.given = Given::Files;
+        }
         match end {
             Some(PlanEnd::Ran) if self.state == State::Checking => self.state = State::Idle,
             Some(PlanEnd::UserRefused) => self.state = State::UserRefused,
@@ -205,10 +216,10 @@ impl Retry {
         }
         match self.state {
             State::Idle => {
-                let Some(second) = claims::second_try(text, thinking, false) else {
+                let Some(second) = claims::second_try(text, self.given, thinking, false) else {
                     return Next::Finish;
                 };
-                let claimed_action = claims::claim(text) == Some(Claim::Action);
+                let claimed_action = claims::claim(text, self.given) == Some(Claim::Action);
                 self.state = State::SecondAfterSaid { claimed_action };
                 Next::AskAgain {
                     thinking: second,
@@ -217,7 +228,7 @@ impl Retry {
             }
             State::SecondAfterCut | State::Refused => {
                 self.state = State::Done;
-                if claims::claim(text) == Some(Claim::Action) {
+                if claims::claim(text, self.given) == Some(Claim::Action) {
                     Next::SayNotDone { after_text: said }
                 } else {
                     Next::Finish
@@ -225,7 +236,7 @@ impl Retry {
             }
             State::SecondAfterSaid { claimed_action } => {
                 self.state = State::Done;
-                if claimed_action || claims::claim(text) == Some(Claim::Action) {
+                if claimed_action || claims::claim(text, self.given) == Some(Claim::Action) {
                     // The newline was already emitted after the first answer.
                     Next::SayNotDone { after_text: false }
                 } else {

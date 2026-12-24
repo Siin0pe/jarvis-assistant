@@ -169,3 +169,41 @@ async fn every_call_of_an_answer_is_answered_before_the_images() {
         "{tail:?}"
     );
 }
+
+/// A kind nothing shows is an image all the same.
+#[tokio::test]
+async fn an_image_of_a_kind_nothing_opens_is_not_replaced_by_the_screen() {
+    let model = fakes::model(vec![
+        calls(&[("screen.look", "{}")]),
+        says(&["Je ne peux pas l'ouvrir."]),
+        says(&["Je ne peux pas l'ouvrir."]),
+    ]);
+    let tools = files();
+    run(
+        &agent(&model, &tools, &Arc::new(opening())),
+        with_files("Décris cette image", &["/home/me/photo.HEIC"]),
+    )
+    .await;
+    assert_eq!(tools.called(), [] as [&str; 0]);
+    let answers = tool_answers(&model);
+    assert!(answers[0].contains("Read its file"), "{answers:?}");
+}
+
+/// A useful step between two held calls: the model does not insist.
+#[tokio::test]
+async fn a_model_that_acts_in_between_keeps_its_tools() {
+    let look = || calls(&[("screen.look", "{}")]);
+    let model = fakes::model(vec![
+        look(),
+        calls(&[("system.open_app", r#"{"name":"Spotify"}"#)]),
+        look(),
+        says(&["C'est ouvert."]),
+    ]);
+    run(
+        &agent(&model, &files(), &Arc::new(opening())),
+        with_files("Ouvre l'application de cette affiche", &[PHOTO]),
+    )
+    .await;
+    let last = model.requests().pop().expect("a request");
+    assert_ne!(last.tools, []);
+}

@@ -1,21 +1,27 @@
 use jarvis_protocol::Thinking;
 
-use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, claim, could_begin, second_try};
+use super::{Claim, Given, SECOND_TRY_THINKING_TOKENS, Watch, claim, could_begin, second_try};
 
 #[test]
 fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
     let answer = "Je vais mettre en pause l'écoute.";
     assert_eq!(
-        second_try(answer, Thinking::Off, false),
+        second_try(answer, Given::Request, Thinking::Off, false),
         Some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
     );
     assert_eq!(
-        second_try(answer, Thinking::Off, true),
+        second_try(answer, Given::Request, Thinking::Off, true),
         None,
         "a tool ran, or asked already"
     );
-    assert_eq!(second_try(answer, Thinking::Unlimited, false), None);
-    assert_eq!(second_try("Il est 19 h 30.", Thinking::Off, false), None);
+    assert_eq!(
+        second_try(answer, Given::Request, Thinking::Unlimited, false),
+        None
+    );
+    assert_eq!(
+        second_try("Il est 19 h 30.", Given::Request, Thinking::Off, false),
+        None
+    );
 }
 
 #[test]
@@ -58,7 +64,7 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
         "Très bien, je ne réponds plus.",
         "Okay, I'm paused.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Action), "{text}");
     }
     for text in [
         "Je ne peux pas déplacer un fichier PDF directement avec les outils disponibles.",
@@ -66,7 +72,7 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
         "I can't see your screen.",
         "I cannot open that application.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Refusal), "{text}");
     }
 }
 
@@ -80,14 +86,14 @@ fn a_whole_claim_before_a_comma_is_a_claim() {
         "C'est fait, ton rappel est supprimé.",
         "Done, I'll keep it short.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Action), "{text}");
     }
     for text in [
         "Ce bouton, c'est fait pour changer de thème, pas de langue.",
         "D'accord, on en parle demain.",
         "Le film est terminé, tu peux dormir.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
 }
 
@@ -106,8 +112,11 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "I don't see your screen.",
         "I do not see your screen.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
-        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Refusal), "{text}");
+        assert!(
+            !super::matches(text, Given::Request, Watch::ActionOnly),
+            "{text}"
+        );
     }
     for text in [
         "Je ne vois pas de problème.",
@@ -118,7 +127,7 @@ fn an_answer_that_says_it_sees_no_screen_is_a_refusal() {
         "Tu vois bien ton écran.",
         "I don't see why not.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
     // Held back while it may still say so, on the first try only.
     assert!(could_begin("Je ne vois", Watch::Any));
@@ -164,7 +173,7 @@ fn an_answer_that_says_no_action_is_no_claim() {
         "Tu as noté 12 sur 20 à ce film.",
         "Je me souviendrai toujours de ce film, dit la chanson.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
 }
 
@@ -209,7 +218,7 @@ fn claims_that_slipped_through_the_narrow_lists_are_caught() {
         "J'annule ce rappel.",
         "I've turned off the listening.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Action), "{text}");
     }
 }
 
@@ -225,7 +234,7 @@ fn the_new_patterns_leave_ordinary_answers_alone() {
         "Tu veux que je t'ai mis un rappel ?",
         "Si j'ai mis la musique trop fort, dis-le.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
 }
 
@@ -244,7 +253,7 @@ fn how_jarvis_is_claims_no_action() {
         "Je vais mieux depuis la mise à jour.",
         "I'll be fine, thanks.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
     for text in [
         "Je vais bientôt annuler ce rappel.",
@@ -252,7 +261,7 @@ fn how_jarvis_is_claims_no_action() {
         "Je vais bien sûr annuler ce rappel.",
         "Je vais mieux faire la prochaine fois : je crée le rappel.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Action), "{text}");
     }
 }
 
@@ -265,14 +274,17 @@ fn an_answer_that_says_no_file_came_is_a_refusal() {
         "Désolé, je ne vois aucune pièce jointe.",
         "I don't see any image in your message.",
     ] {
-        assert_eq!(claim(text), Some(Claim::Refusal), "{text}");
-        assert!(!super::matches(text, Watch::ActionOnly), "{text}");
+        assert_eq!(claim(text, Given::Request), Some(Claim::Refusal), "{text}");
+        assert!(
+            !super::matches(text, Given::Request, Watch::ActionOnly),
+            "{text}"
+        );
     }
     for text in [
         "Je ne vois pas de chat sur l'image.",
         "Je vais te la décrire : un chat dort.",
         "I'll describe it: a cat sleeps.",
     ] {
-        assert_eq!(claim(text), None, "{text}");
+        assert_eq!(claim(text, Given::Request), None, "{text}");
     }
 }

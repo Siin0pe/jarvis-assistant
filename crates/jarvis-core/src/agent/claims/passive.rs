@@ -63,7 +63,7 @@ fn after_lead(sentence: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Claim, Watch, claim, could_begin};
+    use super::super::{Claim, Given, Watch, claim, could_begin};
 
     #[test]
     fn an_action_said_in_the_passive_is_a_claim() {
@@ -78,7 +78,7 @@ mod tests {
             "The reminder has been deleted.",
             "Your files have been moved.",
         ] {
-            assert_eq!(claim(text), Some(Claim::Action), "{text}");
+            assert_eq!(claim(text, Given::Request), Some(Claim::Action), "{text}");
         }
     }
 
@@ -98,7 +98,7 @@ mod tests {
             "The event is now closed to the public.",
             "The reminder has not been deleted.",
         ] {
-            assert_eq!(claim(text), None, "{text}");
+            assert_eq!(claim(text, Given::Request), None, "{text}");
         }
     }
 
