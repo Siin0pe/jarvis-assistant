@@ -7,8 +7,8 @@
 //! checks them.
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, ModelProfile, ModelProfileId, ModelStrength, ProfileOrigin,
-    SavedProfiles,
+    CatalogueModel, CatalogueTier, ModelPart, ModelProfile, ModelProfileId, ModelStrength,
+    ProfileOrigin, RecognitionModel, SavedProfiles,
 };
 
 /// The name of the profile a GGUF file the user brought is recorded as
@@ -216,6 +216,25 @@ pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
 fn download_bytes(manifest: &Manifest, id: &str) -> Option<u64> {
     let model = manifest.model(id).ok()?;
     Some(model.files.iter().map(|file| file.size).sum())
+}
+
+/// The bytes a first launch downloads for listening and the voices: every
+/// such model of `manifest` but the recognition models other than the light
+/// one, which the user chooses later.
+#[must_use]
+pub fn speech_bytes(manifest: &Manifest) -> u64 {
+    let chosen_later = |id: &str| {
+        RecognitionModel::ALL
+            .iter()
+            .any(|model| *model != RecognitionModel::Light && model.model_id() == id)
+    };
+    manifest
+        .needed()
+        .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
+        .filter(|(model, _)| !chosen_later(&model.id))
+        .flat_map(|(model, _)| &model.files)
+        .map(|file| file.size)
+        .sum()
 }
 
 /// The language models the journey's « Le modèle » step offers,

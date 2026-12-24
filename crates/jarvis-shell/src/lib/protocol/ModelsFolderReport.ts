@@ -19,7 +19,11 @@ disk: string,
  */
 freeBytes: Bytes | null, 
 /**
- * Bytes the first launch downloads for the active or proposed profile;
- * `None` when no profile is known yet.
+ * Bytes the first launch downloads for the active or proposed profile,
+ * listening and the voices; `None` when no profile is known yet.
  */
-neededBytes: Bytes | null, };
+neededBytes: Bytes | null, 
+/**
+ * Another folder may still be chosen: nothing was downloaded yet.
+ */
+changeable: boolean, };

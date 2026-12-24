@@ -51,8 +51,9 @@ pub struct Onboarding {
     /// `fits` is judged from `machine` when the state is built.
     models: Vec<CatalogueModel>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
-    /// Where the models live, set once at assembly.
-    location: OnceLock<Arc<dyn ModelsLocation>>,
+    /// Where the models live, and the bytes listening and the voices
+    /// download there, set once at assembly.
+    location: OnceLock<(Arc<dyn ModelsLocation>, u64)>,
     journey: Mutex<Journey>,
     /// Whether the journey is open, as last published: [`closed`](Onboarding::closed)
     /// waits on it.
@@ -186,9 +187,10 @@ impl Onboarding {
         }
     }
 
-    /// Gives the journey where the models live: set once, at assembly.
-    pub fn set_models_location(&self, location: Arc<dyn ModelsLocation>) {
-        if self.location.set(location).is_err() {
+    /// Gives the journey where the models live, and the bytes listening and
+    /// the voices download there: set once, at assembly.
+    pub fn set_models_location(&self, location: Arc<dyn ModelsLocation>, speech_bytes: u64) {
+        if self.location.set((location, speech_bytes)).is_err() {
             tracing::warn!("the journey already has its models location");
         }
     }
@@ -196,7 +198,7 @@ impl Onboarding {
     /// Reads the models folder in use and the free space of its disk, on the
     /// blocking pool, then publishes the journey's state with them.
     pub async fn refresh_models_folder(&self) {
-        let Some(location) = self.location.get().cloned() else {
+        let Some((location, _)) = self.location.get().cloned() else {
             return;
         };
         match tokio::task::spawn_blocking(move || location.status()).await {
@@ -419,8 +421,7 @@ impl Onboarding {
     }
 
     /// The bytes the first launch downloads for the active or proposed
-    /// profile: its catalogue entry carries the language model and its vision
-    /// projector.
+    /// profile, listening and the voices ([`policy::needed_bytes`]).
     fn needed_bytes(&self, journey: &Journey) -> Option<u64> {
         let host = self.host.get();
         let chosen = if host.is_some_and(|host| host.profile_chosen()) {
@@ -434,7 +435,8 @@ impl Onboarding {
                 .as_ref()
                 .and_then(|machine| machine.proposed_profile.clone())
         });
-        policy::needed_bytes(&self.models, profile.as_ref())
+        let speech = self.location.get().map_or(0, |(_, speech)| *speech);
+        policy::needed_bytes(&self.models, profile.as_ref(), speech)
     }
 
     fn state_of(&self, journey: Journey) -> OnboardingState {
@@ -448,11 +450,14 @@ impl Onboarding {
             })
             .collect();
         let needed_bytes = self.needed_bytes(&journey).map(Bytes::new);
+        let changeable =
+            policy::folder_may_change(journey.open, journey.relaunched, journey.stored);
         let models_folder = journey.models_folder.map(|place| ModelsFolderReport {
             folder: place.folder,
             disk: place.disk,
             free_bytes: place.free_bytes.map(Bytes::new),
             needed_bytes,
+            changeable,
         });
         OnboardingState {
             steps: OnboardingStep::ALL.to_vec(),

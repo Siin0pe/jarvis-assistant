@@ -1,10 +1,14 @@
 use super::budget::estimated_tokens;
-use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileOrigin, SessionId, TurnId, TurnStatus};
+use jarvis_protocol::{
+    ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserInput,
+};
 
+use super::messages::assistant;
 use super::*;
 
 mod asked_again;
 mod attached;
+mod past_tools;
 
 const PARIS: &str = "Europe/Paris";
 
@@ -353,7 +357,7 @@ fn refuses_an_unknown_time_zone() {
 
 fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
     let mut messages = Vec::new();
-    push_past_turn(
+    past_turn::push(
         &mut messages,
         &Turn {
             input,

@@ -3,8 +3,14 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{AttachedFiles, ToolCallId, ToolOutcome, ToolResult};
+use jarvis_protocol::{
+    AttachedFiles, PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult,
+};
+use serde_json::json;
 
+use super::super::past_turn::RAN;
+use super::super::request::{ATTACHED, FILES_ALONE};
 use super::*;
 
 const QUESTION: &str = "Résume ce document";
@@ -66,6 +72,55 @@ fn a_follow_up_still_has_the_files_of_the_request_before() {
                 text_part("Et la deuxième partie ?"),
                 text_part(EARLIER_ANSWERS),
             ]),
+        ]
+    );
+}
+
+/// The call that read the file comes back without what it gave: the paths
+/// beside it are how the model reads the file again.
+#[test]
+fn a_past_request_has_its_files_and_the_call_that_read_them() {
+    let id = ToolCallId::new("t1.1");
+    let arguments = json!({ "path": COURSE });
+    let past = Turn {
+        input: with_file(QUESTION, COURSE),
+        output: "Voilà.".to_owned(),
+        tool_calls: vec![ToolCall {
+            id: id.clone(),
+            plugin_id: PluginId::new("jarvis.files"),
+            tool: "files.read".to_owned(),
+            arguments: arguments.clone(),
+            decision: None,
+            summary: None,
+            label: None,
+        }],
+        tool_results: vec![ToolResult {
+            call_id: id,
+            content: vec![text_part("Le cours")],
+            outcome: ToolOutcome::Done,
+            undo: None,
+        }],
+        ..context().turn
+    };
+    let mut messages = Vec::new();
+    past_turn::push(&mut messages, &past).unwrap();
+    assert_eq!(
+        messages,
+        [
+            read_with_file(QUESTION, COURSE),
+            ChatMessage::Assistant {
+                text: String::new(),
+                tool_calls: vec![RequestedToolCall {
+                    id: "t1.1".to_owned(),
+                    name: "files.read".to_owned(),
+                    arguments: arguments.to_string(),
+                }],
+            },
+            ChatMessage::Tool {
+                call_id: "t1.1".to_owned(),
+                text: RAN.to_owned(),
+            },
+            assistant("Voilà."),
         ]
     );
 }

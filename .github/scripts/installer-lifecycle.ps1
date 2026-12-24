@@ -3,8 +3,8 @@
 # plugin Jarvis was starting when it was killed stays (`jarvis-process`), and
 # while the folder holds the program of a plugin an earlier version shipped
 # and this one does not. Fails when such a process survives, when a program
-# or a file it held stays, or when the data folder is not kept, or not
-# deleted, as the uninstaller's choice says.
+# or a file it held stays, or when the data folder and the models folder the
+# user chose are not kept, or not deleted, as the uninstaller's choice says.
 #
 # It installs into Jarvis's default folder, `Jarvis` in the local application
 # data folder, which is also Jarvis's data folder: it refuses to run where
@@ -171,8 +171,15 @@ foreach ($program in $programs + (Join-Path $dir 'jarvis-shell.exe')) {
 Assert-Exists (Join-Path $models 'model.gguf')
 Assert-Exists (Join-Path $dir 'config.toml')
 
-Write-Output 'Uninstall, deleting the data'
+Write-Output 'Uninstall, deleting the data and the models folder the user chose'
 Invoke-Program $Setup @('/S')
+# As `DataDir::create` writes it (`jarvis-storage`): UTF-16LE, a BOM, a line end.
+$chosen = Join-Path ([System.IO.Path]::GetTempPath()) "jarvis-chosen-$PID"
+$chosenModels = Join-Path $chosen 'Jarvis\models'
+New-Item -ItemType Directory -Path $chosenModels | Out-Null
+Set-Content -Path (Join-Path $chosenModels 'model.gguf') -Value 'model'
+Set-Content -Path (Join-Path $chosen 'mine.txt') -Value 'mine'
+[System.IO.File]::WriteAllText((Join-Path $dir 'models-folder.txt'), "$chosenModels`r`n", [System.Text.Encoding]::Unicode)
 $null = Add-RetiredPlugin
 $ids = Start-SuspendedPlugins
 Invoke-Uninstaller @('/S', '/DELETEAPPDATA')
@@ -184,5 +191,8 @@ if ($left.Count -gt 0) {
     throw "the uninstaller left $($left -join ', ')"
 }
 Remove-Item -Path $dir -Recurse -Force
+Assert-Missing (Join-Path $chosen 'Jarvis')
+Assert-Exists (Join-Path $chosen 'mine.txt')
+Remove-Item -Path $chosen -Recurse -Force
 
 Write-Output 'The installer stops the plugins and deletes the retired ones, and the uninstaller keeps or deletes the data as asked'

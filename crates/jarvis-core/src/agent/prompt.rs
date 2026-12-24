@@ -1,7 +1,7 @@
 //! What the model reads at each turn: the system prompt and the conversation
 //! (spec §6.2, step 1).
 
-use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnContext, UserInput};
+use jarvis_protocol::{ChatMessage, Lang, MemoryItem, TurnContext};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
 use crate::connections_tool::KnownConnection;
@@ -9,11 +9,17 @@ use crate::plugins_tool::OffPlugin;
 
 mod asked_again;
 mod budget;
+mod messages;
+mod past_turn;
+mod request;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
 pub(crate) use budget::{
     Conversation, IMAGES_MAX, PromptBudget, bound, estimated_tokens, fits, tool_tokens,
 };
+pub(crate) use messages::input_text;
+use messages::text_part;
+pub(super) use request::{is_attached_paths, request_parts};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -228,23 +234,12 @@ pub(crate) fn system_prompt(
     Ok(prompt)
 }
 
-/// Before the paths of the files attached to a request. It names no tool: the
-/// core knows no plugin, and each tool's description says what it reads.
-const ATTACHED: &str = "\n\n[Jarvis: the user attached these files. Only their paths are here: \
-read each one with the tool made for its type before answering about it. ";
-
-/// In place of the text of a request made of files alone: the user wrote
-/// nothing, so neither the history nor the memory holds these words.
-const FILES_ALONE: &str = "[Jarvis: the user sent these files without a word: tell them briefly \
-what the files hold.]";
-
 /// The conversation: system prompt (with the plugins `off` and the recalled
-/// `memories`), the
-/// session's previous turns (request and answer, including the part kept
-/// from an interrupted turn), then the current request. A turn it asks again
-/// is left out, or the request says its answer is out of date
-/// ([`AskedAgain`]). [`bound`] cuts it to
-/// the profile's budget before each request.
+/// `memories`), the session's previous turns (request, tools that ran and
+/// answer, including the part kept from an interrupted turn), then the
+/// current request. A turn it asks again is left out, or the request says its
+/// answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the profile's
+/// budget before each request.
 ///
 /// # Errors
 ///
@@ -273,7 +268,7 @@ pub(crate) fn conversation(
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        push_past_turn(&mut messages, past)?;
+        past_turn::push(&mut messages, past)?;
         history_turns.push(messages.len() - before);
     }
     let mut parts = request_parts(&context.turn.input)?;
@@ -285,81 +280,6 @@ pub(crate) fn conversation(
         messages,
         history_turns,
     })
-}
-
-/// A past turn as the model reads it, pushed into the conversation: the
-/// request, then the answer kept so far. A notice was said by Jarvis itself:
-/// it is an answer alone. The files attached to it stay with it: the next
-/// request may go on about them.
-///
-/// # Errors
-///
-/// See [`request_parts`].
-fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), String> {
-    match &turn.input {
-        UserInput::Notice { text, .. } => messages.push(assistant(text)),
-        input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(ChatMessage::User(request_parts(input)?));
-            if !turn.output.is_empty() {
-                messages.push(assistant(&turn.output));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// A request as the model reads it: what the user wrote, then the paths of
-/// the files attached to it, in a part of their own.
-///
-/// # Errors
-///
-/// The reason the paths cannot be written as JSON.
-pub(super) fn request_parts(input: &UserInput) -> Result<Vec<ToolContent>, String> {
-    let text = input_text(input);
-    let Some(files) = input.attachments() else {
-        return Ok(vec![text_part(text)]);
-    };
-    let text = if text.trim().is_empty() {
-        FILES_ALONE
-    } else {
-        text
-    };
-    // As JSON: a file's name is text from outside, and a quote or a new
-    // line in it stays inside its string.
-    let paths = serde_json::to_string(files).map_err(|err| err.to_string())?;
-    let paths = ToolContent::Text {
-        text: format!("{ATTACHED}{paths}]"),
-    };
-    Ok(vec![text_part(text), paths])
-}
-
-/// Whether `text` of a request is the paths of its files. They came from
-/// outside with the files: what a name holds was not given by the user.
-pub(super) fn is_attached_paths(text: &str) -> bool {
-    text.starts_with(ATTACHED)
-}
-
-fn text_part(text: &str) -> ToolContent {
-    ToolContent::Text {
-        text: text.to_owned(),
-    }
-}
-
-fn assistant(text: &str) -> ChatMessage {
-    ChatMessage::Assistant {
-        text: text.to_owned(),
-        tool_calls: Vec::new(),
-    }
-}
-
-/// What the user asked, as text.
-pub(crate) fn input_text(input: &UserInput) -> &str {
-    match input {
-        UserInput::Text { text, .. }
-        | UserInput::Voice { text, .. }
-        | UserInput::Action { text, .. }
-        | UserInput::Notice { text, .. } => text,
-    }
 }
 
 /// The date and time in `zone`, with its offset from UTC, for example

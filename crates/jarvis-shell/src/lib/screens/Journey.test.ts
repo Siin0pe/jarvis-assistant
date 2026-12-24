@@ -209,6 +209,7 @@ describe("the journey's frame", () => {
           disk: "/",
           freeBytes: 50_000_000_000,
           neededBytes: 14_074_000_992,
+          changeable: true,
         },
       },
       pickFolder: async () => null,

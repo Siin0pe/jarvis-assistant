@@ -1,5 +1,6 @@
 //! Copying and verifying a move, and cleaning the folder it left behind.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -75,26 +76,72 @@ pub(super) fn copy(
         chosen.is_some(),
         forbidden,
         free_space,
-        source.total,
+        source.missing_from(&target),
         Some(&source),
     )?;
     if cancel.is_cancelled() {
         return Ok(ModelsFolderCopy::Cancelled);
     }
+    let kept = target.ancestors().find(|folder| folder.is_dir());
     create_target(&target)?;
-    if !copy_entries(current, &target, &source, progress, cancel)? {
-        return Ok(ModelsFolderCopy::Cancelled);
+    let mut placed = Vec::new();
+    // Cancelled after the last file: nothing is moved either.
+    let whole = copy_entries(current, &target, &source, &mut placed, progress, cancel)
+        .map(|whole| whole && !cancel.is_cancelled());
+    if !matches!(whole, Ok(true)) {
+        undo(&target, kept, &source, &placed);
     }
-    Ok(ModelsFolderCopy::Moved {
-        folder: folder_name,
-        copied: true,
+    Ok(if whole? {
+        ModelsFolderCopy::Moved {
+            folder: folder_name,
+            copied: true,
+        }
+    } else {
+        ModelsFolderCopy::Cancelled
     })
+}
+
+/// Takes back a copy cancelled or failed: the files it `placed`, then the
+/// folders it leaves empty, up to `kept`, which was there before. A file the
+/// destination already held stays.
+fn undo(target: &Path, kept: Option<&Path>, source: &Tree, placed: &[PathBuf]) {
+    for file in placed {
+        if let Err(error) = remove_if_present(file) {
+            tracing::warn!(reason = %error.reason, "a copied file was left in place");
+        }
+    }
+    let paths: Vec<_> = source
+        .entries
+        .iter()
+        .map(|entry| target.join(&entry.relative))
+        .collect();
+    let folders: BTreeSet<_> = paths
+        .iter()
+        .flat_map(|path| path.ancestors().skip(1))
+        .chain(target.ancestors())
+        .filter(|folder| kept.is_some_and(|kept| *folder != kept && folder.starts_with(kept)))
+        .collect();
+    // A folder sorts before those it holds: the deepest go first.
+    for folder in folders.into_iter().rev() {
+        // Refused by the system when it is not empty: it stays then.
+        if let Err(error) = fs::remove_dir(folder) {
+            tracing::debug!(%error, folder = %folder.display(), "a folder of the copy stays");
+        }
+    }
+}
+
+/// Whether `previous`, not found, was deleted: the folder the user had chosen
+/// (`<chosen>/Jarvis/models`) is still there. When it is gone too, its disk
+/// may only be unplugged.
+fn was_deleted(previous: &Path) -> bool {
+    previous.ancestors().nth(2).is_some_and(Path::is_dir)
 }
 
 fn copy_entries(
     current: &Path,
     target: &Path,
     source: &Tree,
+    placed: &mut Vec<PathBuf>,
     progress: &(dyn Fn(ModelsFolderProgress) + Send + Sync),
     cancel: &CancellationToken,
 ) -> Result<bool, ModelsFolderError> {
@@ -134,6 +181,7 @@ fn copy_entries(
         else {
             return Ok(false);
         };
+        placed.push(to);
         done = next;
     }
     Ok(true)
@@ -290,6 +338,9 @@ pub(super) fn cleanup(current: &Path, previous: &str) -> Result<(), ModelsFolder
     }
     let meta = match fs::symlink_metadata(previous) {
         Ok(meta) => meta,
+        Err(err) if err.kind() == io::ErrorKind::NotFound && was_deleted(previous) => {
+            return Ok(());
+        }
         Err(err) => return Err(failure_io(previous, &err)),
     };
     if meta.file_type().is_symlink() {

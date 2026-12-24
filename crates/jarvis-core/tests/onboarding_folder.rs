@@ -121,10 +121,13 @@ async fn the_folder_step_shows_the_folder_and_records_a_new_one() {
         disk: "/".to_owned(),
         free_bytes: Some(90_000_000_000),
     };
-    onboarding.set_models_location(Arc::new(FakeLocation {
-        status: place.clone(),
-        choice: chosen.clone(),
-    }));
+    onboarding.set_models_location(
+        Arc::new(FakeLocation {
+            status: place.clone(),
+            choice: chosen.clone(),
+        }),
+        500,
+    );
     onboarding.refresh_models_folder().await;
 
     let state = onboarding.state();
@@ -134,10 +137,12 @@ async fn the_folder_step_shows_the_folder_and_records_a_new_one() {
         report.free_bytes,
         Some(jarvis_protocol::Bytes::new(50_000_000_000))
     );
-    // The machine's proposed profile (16gb) is the catalogue's only model.
+    assert!(report.changeable);
+    // The machine's proposed profile (16gb) is the catalogue's only model,
+    // and listening and the voices take 500.
     assert_eq!(
         report.needed_bytes,
-        Some(jarvis_protocol::Bytes::new(4_000))
+        Some(jarvis_protocol::Bytes::new(4_500))
     );
 
     let outcome = onboarding

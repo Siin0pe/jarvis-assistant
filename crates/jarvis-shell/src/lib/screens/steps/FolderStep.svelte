@@ -86,10 +86,12 @@
     {/if}
   </dl>
 
-  <div class="actions">
-    <Button onclick={() => void change()} aria-disabled={busy}>{texts.journey.folderStep.change}</Button>
-    <p class="note">{texts.journey.folderStep.note}</p>
-  </div>
+  {#if report.changeable}
+    <div class="actions">
+      <Button onclick={() => void change()} aria-disabled={busy}>{texts.journey.folderStep.change}</Button>
+      <p class="note">{texts.journey.folderStep.note}</p>
+    </div>
+  {/if}
 {/if}
 
 {#if problem !== null}
