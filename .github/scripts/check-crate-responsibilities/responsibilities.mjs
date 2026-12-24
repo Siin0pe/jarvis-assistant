@@ -379,6 +379,20 @@ export const RESPONSIBILITIES = [
     reason: "the Windows clipboard, read, written and put back without unsafe code of the plugin's own",
   },
   {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::clipboard",
+    platforms: ["windows"],
+    reason: "the copy keys sent to the application that holds the selection",
+  },
+  {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::focus",
+    platforms: ["windows"],
+    reason: "the focus given back to the window that holds the selection",
+  },
+  {
     pkg: "jarvis-desktop",
     crate: "known_folders",
     module: "jarvis_desktop::windows::apps",

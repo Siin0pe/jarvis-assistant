@@ -205,6 +205,7 @@ mod tests {
             program: app.to_owned(),
             title: "A title".to_owned(),
             place: Place::Minimized,
+            pinned: false,
         };
         // What is said, then what was done.
         let asked = |name: &str, menu: &[&str], raised: bool| {

@@ -15,6 +15,7 @@
 
 mod apps;
 mod battery;
+mod behind;
 mod contract;
 mod error;
 mod volume;
@@ -53,6 +54,7 @@ use contract::{
 
 pub use apps::{APPS_MAX, App};
 pub use battery::Battery;
+pub use behind::{hidden_by_jarvis, screen_before_jarvis};
 pub use error::DesktopError;
 pub use volume::{Level, Volume};
 pub use window::{AppName, Place, Window};

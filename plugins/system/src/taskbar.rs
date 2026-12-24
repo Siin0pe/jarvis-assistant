@@ -120,6 +120,7 @@ mod tests {
                 screen: 1,
                 covers: false,
             },
+            pinned: false,
         }
     }
 

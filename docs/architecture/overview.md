@@ -138,7 +138,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-ooxml`** (7 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `pptx`, `relationships`, `xml`.
 
-**`jarvis-desktop`** (9 modules; `src/lib.rs`): `apps`, `area`, `battery`, `contract`, `error`, `scalar`, `volume`, `window`, and the system's own (`windows`, `linux` or `macos`).
+**`jarvis-desktop`** (10 modules; `src/lib.rs`): `apps`, `area`, `battery`, `behind`, `contract`, `error`, `scalar`, `volume`, `window`, and the system's own (`windows`, `linux` or `macos`).
 
 **`jarvis-models`** (13 modules; `src/lib.rs`): `catalogue`, `digest`, `download`, `error`, `install`, `installed`, `manifest`, `record`, `relocate`, `space`, `store`, `unpack`, `voice`.
 

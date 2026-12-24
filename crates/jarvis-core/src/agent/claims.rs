@@ -21,6 +21,7 @@
 
 use jarvis_protocol::Thinking;
 
+mod announcements;
 mod mail;
 mod own;
 mod passive;
@@ -31,10 +32,10 @@ pub(super) mod words;
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 
+use announcements::{ANNOUNCEMENTS, NOTHING_TO_CALL, WAITS_FOR_THE_USER, announces_after};
 use phrases::{
-    ACTION_CLAIMS, ACTION_PARTICIPLES, ANNOUNCEMENTS, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE,
-    NOTHING_TO_CALL, PRONOUN_ADVERBS, PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS,
-    SENTENCE_LEADS, WAITS_FOR_THE_USER, WHOLE_SENTENCE_CLAIMS,
+    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
+    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
 };
 use words::{normalize, starts_a_word, subordinate};
 
@@ -132,7 +133,8 @@ pub(super) fn announces(answer: &str) -> bool {
     ANNOUNCEMENTS.iter().any(|pattern| {
         found(last, pattern, Future::NoAction)
             && last.split_once(pattern).is_some_and(|(before, after)| {
-                !before.contains(['«', '"', '“'])
+                announces_after(before, pattern)
+                    && !before.contains(['«', '"', '“'])
                     && !NOTHING_TO_CALL.iter().any(|words| {
                         after.strip_prefix(words).is_some_and(|rest| {
                             !rest.chars().next().is_some_and(char::is_alphanumeric)

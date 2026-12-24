@@ -9,6 +9,8 @@
 //! [`SetForegroundWindow`]: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::sync_channel;
 use std::time::{Duration, Instant};
 
 use winsafe::{
@@ -55,33 +57,10 @@ impl WindowManager for SystemWindows {
     }
 
     fn raise(&self, window: &Window) -> Result<(), DesktopError> {
-        let refused = |message: &str| DesktopError::System {
-            what: "the window could not be brought to the front",
-            message: message.to_owned(),
-        };
-        let handle = handle_of(window.id).ok_or_else(|| refused("it was closed"))?;
-        {
-            let _attached = Attached::to_foreground();
-            if handle.IsIconic() {
-                // Asked, not waited for: a program that no longer answers
-                // would hold this thread.
-                handle
-                    .ShowWindowAsync(co::SW::RESTORE)
-                    .map_err(|error| refused(&error.to_string()))?;
-            }
-            handle
-                .SetWindowPos(
-                    HwndPlace::Place(co::HWND_PLACE::TOP),
-                    POINT::default(),
-                    SIZE::default(),
-                    co::SWP::ASYNCWINDOWPOS | co::SWP::NOMOVE | co::SWP::NOSIZE,
-                )
-                .map_err(|error| refused(&error.to_string()))?;
-            // A refusal is read below: the window never comes to the front.
-            let _foreground: bool = handle.SetForegroundWindow();
-        }
         let deadline = Instant::now() + FRONT_WAIT;
-        while HWND::GetForegroundWindow().is_none_or(|front| front.ptr().addr() != window.id) {
+        let id = window.id;
+        within(&RAISING, FRONT_WAIT, move || ask_front(id))??;
+        while !is_in_front(id) {
             if Instant::now() >= deadline {
                 return Err(refused("the system kept another one in front"));
             }
@@ -89,6 +68,87 @@ impl WindowManager for SystemWindows {
         }
         Ok(())
     }
+}
+
+/// The refusal to bring a window to the front, for the reason `message`.
+fn refused(message: &str) -> DesktopError {
+    DesktopError::System {
+        what: "the window could not be brought to the front",
+        message: message.to_owned(),
+    }
+}
+
+/// Whether a window is being brought to the front: one at a time, so a
+/// program that never answers holds one thread at most.
+static RAISING: AtomicBool = AtomicBool::new(false);
+
+/// Runs `ask` on a thread of its own, waited for at most `limit`, unless one
+/// is already `busy`: once the inputs are attached, the system may wait for
+/// the program in front, and one that no longer answers would hold the
+/// caller for ever. The thread ends when that program answers or closes.
+fn within<T: Send + 'static>(
+    busy: &'static AtomicBool,
+    limit: Duration,
+    ask: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, DesktopError> {
+    /// Frees `busy` once the thread is done, a panic included.
+    struct Done(&'static AtomicBool);
+    impl Drop for Done {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::Release);
+        }
+    }
+    let silent = || refused("the program in front does not answer");
+    if busy.swap(true, Ordering::AcqRel) {
+        return Err(silent());
+    }
+    let done = Done(busy);
+    let (sender, receiver) = sync_channel(1);
+    std::thread::Builder::new()
+        .name("raise-window".to_owned())
+        .spawn(move || {
+            let answer = ask();
+            drop(done);
+            // Nobody waits any more when it comes too late.
+            let _late: Result<(), _> = sender.send(answer);
+        })
+        .map_err(|error| refused(&error.to_string()))?;
+    receiver.recv_timeout(limit).map_err(|_late| silent())
+}
+
+/// Asks the system to put the window numbered `id` in front, restored when
+/// it is minimized.
+fn ask_front(id: usize) -> Result<(), DesktopError> {
+    let handle = handle_of(id).ok_or_else(|| refused("it was closed"))?;
+    let _attached = Attached::to_foreground();
+    if handle.IsIconic() {
+        // Asked, not waited for: the program may no longer answer.
+        handle
+            .ShowWindowAsync(co::SW::RESTORE)
+            .map_err(|error| refused(&error.to_string()))?;
+    }
+    handle
+        .SetWindowPos(
+            HwndPlace::Place(co::HWND_PLACE::TOP),
+            POINT::default(),
+            SIZE::default(),
+            co::SWP::ASYNCWINDOWPOS | co::SWP::NOMOVE | co::SWP::NOSIZE,
+        )
+        .map_err(|error| refused(&error.to_string()))?;
+    // A refusal is read by the caller: the window never comes to the front.
+    let _foreground: bool = handle.SetForegroundWindow();
+    Ok(())
+}
+
+/// Whether the window numbered `id`, or a dialog it owns, has the focus.
+fn is_in_front(id: usize) -> bool {
+    let is_it = |handle: &HWND| handle.ptr().addr() == id;
+    HWND::GetForegroundWindow().is_some_and(|front| {
+        is_it(&front)
+            || front
+                .GetAncestor(co::GA::ROOTOWNER)
+                .is_some_and(|owner| is_it(&owner))
+    })
 }
 
 /// The system's handle of the window numbered `id`, found among the windows
@@ -166,6 +226,7 @@ fn shown(handle: &HWND) -> Option<Window> {
         program,
         title,
         place: place(handle),
+        pinned: handle.style_ex().has(co::WS_EX::TOPMOST),
     })
 }
 
@@ -303,6 +364,22 @@ mod tests {
     }
 
     #[test]
+    fn a_program_that_never_answers_holds_one_thread_at_most() {
+        static BUSY: AtomicBool = AtomicBool::new(false);
+        let (release, blocked) = sync_channel::<()>(0);
+        let limit = Duration::from_millis(20);
+        assert!(within(&BUSY, limit, move || blocked.recv().is_ok()).is_err());
+        assert!(within(&BUSY, limit, || ()).is_err());
+        assert!(BUSY.load(Ordering::Acquire));
+        drop(release);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while within(&BUSY, limit, || ()).is_err() {
+            assert!(Instant::now() < deadline, "never free again");
+            std::thread::sleep(FRONT_POLL);
+        }
+    }
+
+    #[test]
     fn a_closed_window_is_never_brought_to_the_front() {
         let closed = Window {
             id: usize::MAX,
@@ -310,6 +387,7 @@ mod tests {
             program: "notes".to_owned(),
             title: "Notes".to_owned(),
             place: Place::Minimized,
+            pinned: false,
         };
         assert!(SystemWindows.raise(&closed).is_err());
     }

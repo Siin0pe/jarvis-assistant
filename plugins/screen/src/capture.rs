@@ -3,10 +3,6 @@
 
 mod ports;
 
-// Windows alone captures so far.
-#[cfg(any(windows, test))]
-mod behind;
-
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]

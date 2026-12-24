@@ -1,13 +1,14 @@
 //! What the user means by « the screen » while they talk to Jarvis: its own
 //! window has the focus then, and often hides everything else.
 
-use jarvis_desktop::Window;
+use crate::window::Window;
 
 /// The window Jarvis hides on `screen`: the first one behind Jarvis's, when
 /// Jarvis's is in front there and covers it. `None` when something else is
 /// visible on that screen, which a capture of the screen shows. `windows` go
 /// from the front to the back.
-pub(super) fn hidden_by_jarvis(windows: &[Window], screen: usize) -> Option<&Window> {
+#[must_use]
+pub fn hidden_by_jarvis(windows: &[Window], screen: usize) -> Option<&Window> {
     let mut there = windows
         .iter()
         .filter(|window| window.is_on(screen))
@@ -20,23 +21,27 @@ pub(super) fn hidden_by_jarvis(windows: &[Window], screen: usize) -> Option<&Win
 
 /// The screen of the window the user worked in before turning to Jarvis,
 /// when `focused`, the window that has the focus, is Jarvis's; `None` when
-/// it is not, or when Jarvis is alone.
-pub(super) fn screen_before_jarvis(windows: &[Window], focused: usize) -> Option<usize> {
+/// it is not, or when Jarvis is alone. A pinned window is in front whether
+/// it was used or not, so it counts only when there is no other.
+#[must_use]
+pub fn screen_before_jarvis(windows: &[Window], focused: usize) -> Option<usize> {
     windows
         .iter()
         .find(|window| window.id == focused)
         .filter(|window| window.is_jarvis())?;
-    windows
-        .iter()
-        .filter(|window| !window.is_jarvis())
-        .find_map(Window::screen)
+    let front = |pinned: bool| {
+        windows
+            .iter()
+            .filter(|window| !window.is_jarvis() && window.pinned == pinned)
+            .find_map(Window::screen)
+    };
+    front(false).or_else(|| front(true))
 }
 
 #[cfg(test)]
 mod tests {
-    use jarvis_desktop::{AppName, Place};
-
     use super::*;
+    use crate::window::{AppName, Place};
 
     const JARVIS: &str = "jarvis-shell";
 
@@ -51,6 +56,7 @@ mod tests {
                 screen,
                 covers,
             }),
+            pinned: false,
         }
     }
 
@@ -104,5 +110,13 @@ mod tests {
         assert_eq!(screen_before_jarvis(&windows, 3), None);
         assert_eq!(screen_before_jarvis(&windows[..2], 1), None);
         assert_eq!(screen_before_jarvis(&windows, 9), None);
+        // A pinned player, on another screen, is not the one used.
+        let player = Window {
+            pinned: true,
+            ..window(4, "player", Some(3), false)
+        };
+        let pinned: Vec<Window> = std::iter::once(player).chain(windows).collect();
+        assert_eq!(screen_before_jarvis(&pinned, 1), Some(1));
+        assert_eq!(screen_before_jarvis(&pinned[..3], 1), Some(3));
     }
 }

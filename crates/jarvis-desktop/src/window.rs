@@ -15,6 +15,9 @@ pub struct Window {
     pub title: String,
     /// Where it is.
     pub place: Place,
+    /// Whether it stays above the others, used or not: a pinned player, the
+    /// Task Manager.
+    pub pinned: bool,
 }
 
 /// What a window's application is called, and who says so.

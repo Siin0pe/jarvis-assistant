@@ -9,7 +9,7 @@ use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 use display_info::DisplayInfo;
-use jarvis_desktop::open_windows;
+use jarvis_desktop::{hidden_by_jarvis, open_windows, screen_before_jarvis};
 use tokio_util::sync::CancellationToken;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame as CapturedFrame;
@@ -21,7 +21,6 @@ use windows_capture::settings::{
 };
 use windows_capture::window::Window;
 
-use super::behind::{hidden_by_jarvis, screen_before_jarvis};
 use super::ports::{Capturer, Shot};
 use crate::frame::{CaptureError, Frame};
 use crate::screens::Display;
