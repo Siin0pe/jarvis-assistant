@@ -45,7 +45,7 @@ Rules for work on the HUD (Svelte 5, TypeScript), Tauri and the shell of the app
 - **Never act on a radio group's `change` when an arrow key caused it**: the arrows move the focus and check each radio on the way, so acting on `change` sends a command at every key (for the model cards, a `profile.select` and a model restart of tens of seconds). Arrows move the choice; Enter or a button applies it; a click applies at once.
 - **A control that reads the keyboard focuses itself**: WebKit (macOS) does not focus a button on a click, so a « Modifier » that records keys on its button hears nothing there. While it records it swallows every key, also while its keys are being sent, or Escape leaves the screen.
 - **Write a run of inline parts on one template line in Svelte**: a newline between `{#if}` blocks inside a `<p>` renders as a space (« mensuel ¹ . »).
-- **A modal dialog stops the `keydown` of Escape, without preventing its default**: `MainWindow` hears every key of the window and Escape leaves the settings under the dialog before its `cancel` event; preventing the default would drop `cancel` (`ConnectionDialog.svelte`, `ConnectionDialog.test.ts`).
+- **A dialog that relies on its native `cancel` event stops the `keydown` of Escape, without preventing its default**: `MainWindow` hears every key of the window, so Escape would leave the screen under the dialog first, and preventing the default would drop `cancel`; a dialog that acts on the `keydown` itself prevents the default instead, which `MainWindow` skips (`ConnectionDialog.svelte`, `popups/PopupFrame.svelte`).
 - **Close a dialog before its node leaves the page, then give the focus back yourself**: a `<dialog>` removed while open loses the focus to `<body>`.
 
 ### Layout, style and accessibility

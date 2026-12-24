@@ -123,22 +123,28 @@
 
   function present(node: HTMLDialogElement) {
     const previous = document.activeElement;
-    // Stopped on the way down, before any step's own handler. Escape is this
-    // window's alone: the page's would leave the settings under it. Its
-    // default stays, which sends `cancel`. A key held down on one screen must
-    // not press the next screen's button.
-    const keys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") event.stopPropagation();
+    // Escape is this window's alone: the page's would leave the settings under
+    // it. Its default stays, which sends `cancel`. Heard from `window`, since
+    // the focus may have fallen to `body`; a key from another layer passes.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !(event.target instanceof Node)) return;
+      if (event.target === document.body || node.contains(event.target)) event.stopPropagation();
+    };
+    // A key held down on one screen must not press the next screen's button.
+    // Stopped on the way down, before any step's own handler.
+    const held = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !event.repeat) return;
       event.preventDefault();
       event.stopPropagation();
     };
-    node.addEventListener("keydown", keys, true);
+    window.addEventListener("keydown", escape, true);
+    node.addEventListener("keydown", held, true);
     node.showModal();
     return {
       destroy() {
         gone = true;
-        node.removeEventListener("keydown", keys, true);
+        window.removeEventListener("keydown", escape, true);
+        node.removeEventListener("keydown", held, true);
         if (node.open) node.close();
         if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
       },
