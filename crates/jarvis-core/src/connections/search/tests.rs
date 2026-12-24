@@ -24,6 +24,8 @@ enum Server {
     Account,
     /// Asks for a sign-in and publishes nothing.
     AccountUnpublished,
+    /// Asks for a sign-in no client can register for.
+    AccountUnregistrable,
     /// Not an MCP server: an ordinary site, or a dead path, whose host may
     /// still publish a sign-in page.
     NotMcp,
@@ -77,16 +79,19 @@ impl McpConnector for Servers {
     }
 
     async fn inspect(&self, url: &ConnectionUrl) -> Result<ConnectionMetadata, ConnectError> {
-        let publishes = !matches!(
-            self.by_url.get(url.as_str()),
-            Some(Server::AccountUnpublished)
-        );
+        let server = self.by_url.get(url.as_str()).copied().unwrap_or_default();
+        let publishes = !matches!(server, Server::AccountUnpublished);
+        let registration = if matches!(server, Server::AccountUnregistrable) {
+            ClientRegistration::Unsupported
+        } else {
+            ClientRegistration::Dynamic
+        };
         Ok(ConnectionMetadata {
             url: url.clone(),
             authorization: publishes.then(|| ConnectionAuthorization {
                 issuer: None,
                 scopes: Vec::new(),
-                registration: ClientRegistration::Dynamic,
+                registration,
             }),
         })
     }
@@ -101,7 +106,7 @@ impl McpConnector for Servers {
                 self.sessions.lock().push(gone.clone());
                 Ok(Box::new(Session(gone)))
             }
-            Server::Account | Server::AccountUnpublished => {
+            Server::Account | Server::AccountUnpublished | Server::AccountUnregistrable => {
                 Err(ConnectError::AuthorizationRequired)
             }
             Server::NotMcp => Err(ConnectError::Failed {
@@ -199,33 +204,40 @@ fn urls(result: ConnectionSearch) -> Vec<String> {
 
 #[tokio::test]
 async fn a_listed_service_gives_its_official_server_alone() {
-    for (service, namespace, url, publisher) in [
+    for (service, name, url, publisher) in [
         (
             "Notion",
-            "com.notion",
+            "com.notion/mcp",
             "https://mcp.notion.com/mcp",
             "notion.com",
         ),
         (
             "Linear",
-            "app.linear",
+            "app.linear/linear",
             "https://mcp.linear.app/mcp",
             "linear.app",
         ),
         (
             "Airtable",
-            "com.airtable",
+            "com.airtable/mcp",
             "https://mcp.airtable.com/mcp",
             "airtable.com",
         ),
+        (
+            "Todoist",
+            "net.todoist/mcp",
+            "https://ai.todoist.net/mcp",
+            "todoist.net",
+        ),
     ] {
-        let lower = service.to_lowercase();
         let setup = listing(vec![
+            // Both hold the name asked, and neither is the entry listed.
+            entry(&format!("x{name}"), "https://someone.example/mcp"),
             entry(
-                &format!("io.github.someone/{lower}"),
-                "https://someone.example/mcp",
+                &format!("{name}-automations"),
+                &format!("{url}/automations"),
             ),
-            entry(&format!("{namespace}/mcp"), url),
+            entry(name, url),
         ]);
         assert_eq!(
             search(&setup, service).await,
@@ -233,7 +245,7 @@ async fn a_listed_service_gives_its_official_server_alone() {
                 servers: vec![from_registry(url, publisher, true)]
             },
         );
-        assert_eq!(setup.registry.asked(), [format!("{namespace}/")]);
+        assert_eq!(setup.registry.asked(), [name]);
     }
 }
 
@@ -253,7 +265,7 @@ async fn a_look_alike_is_never_official_and_never_stands_for_a_listed_service() 
 async fn an_unlisted_service_gives_three_servers_named_after_it_marked_unofficial() {
     let titled = RegistryEntry {
         title: Some("Slack".to_owned()),
-        ..entry("io.github.d/chat", "https://d.example/mcp")
+        ..entry("io.github.slack/chat", "https://d.example/mcp")
     };
     let setup = listing(vec![
         entry("io.github.a/slack", "https://a.example/mcp"),
@@ -270,10 +282,39 @@ async fn an_unlisted_service_gives_three_servers_named_after_it_marked_unofficia
         [
             from_registry("https://a.example/mcp", "a.github.io", false),
             from_registry("https://c.example/mcp", "c.github.io", false),
-            from_registry("https://d.example/mcp", "d.github.io", false),
+            from_registry("https://d.example/mcp", "slack.github.io", false),
         ]
     );
-    assert_eq!(setup.registry.asked(), ["Slack"]);
+    assert_eq!(setup.registry.asked(), ["slack"]);
+}
+
+#[tokio::test]
+async fn a_name_of_several_words_is_asked_as_the_registry_writes_names() {
+    let setup = listing(vec![RegistryEntry {
+        title: Some("Google Drive".to_owned()),
+        ..entry("click.someone/google-drive", "https://drive.example/mcp")
+    }]);
+    assert_eq!(
+        urls(search(&setup, "Google Drive").await),
+        ["https://drive.example/mcp"]
+    );
+    assert_eq!(setup.registry.asked(), ["google-drive"]);
+}
+
+#[tokio::test]
+async fn dead_entries_listed_first_do_not_hide_a_live_one() {
+    let dead = ["a", "b", "c"].map(|host| format!("https://{host}.example/mcp"));
+    let mut entries: Vec<RegistryEntry> = dead
+        .iter()
+        .map(|url| entry("io.github.a/slack", url))
+        .collect();
+    entries.push(entry("io.github.a/slack", "https://live.example/mcp"));
+    let behaviours = dead.each_ref().map(|url| (url.as_str(), Server::NotMcp));
+    let setup = setup(MockServerRegistry::listing(entries), servers(&behaviours));
+    assert_eq!(
+        urls(search(&setup, "slack").await),
+        ["https://live.example/mcp"]
+    );
 }
 
 #[tokio::test]
@@ -315,6 +356,7 @@ async fn a_server_is_given_only_when_it_answers_in_mcp() {
         (Server::Open, true),
         (Server::Account, true),
         (Server::AccountUnpublished, false),
+        (Server::AccountUnregistrable, false),
         (Server::NotMcp, false),
         (Server::Silent, false),
     ] {

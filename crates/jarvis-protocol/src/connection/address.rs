@@ -153,8 +153,9 @@ impl ConnectionUrl {
     }
 
     /// Whether the address may be an online server found by a search:
-    /// `https`, to a domain name of two labels or more that is not under
-    /// `localhost`, never an IP address.
+    /// `https`, to a domain name of two labels or more that is not one of a
+    /// local network's (`localhost`, `local` of multicast DNS, `internal`, `lan`,
+    /// `home.arpa`), never an IP address.
     #[must_use]
     pub fn is_public(&self) -> bool {
         let Ok(url) = url::Url::parse(&self.0) else {
@@ -164,7 +165,11 @@ impl ConnectionUrl {
             return false;
         };
         let domain = domain.trim_end_matches('.');
-        url.scheme() == "https" && domain.contains('.') && !domain.ends_with(".localhost")
+        let local = matches!(
+            domain.rsplit('.').next(),
+            Some("localhost" | "local" | "internal" | "lan")
+        ) || domain.ends_with(".home.arpa");
+        url.scheme() == "https" && domain.contains('.') && !local
     }
 
     /// The server's host, as the address names it: `mcp.example.com`,

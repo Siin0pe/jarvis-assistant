@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use futures::future::join_all;
 use jarvis_protocol::{
-    Command, CommandOutcome, ConnectError, Connection, ConnectionId, ConnectionSearch,
-    ConnectionText, ConnectionUrl, FoundServer, McpConnector, RegistryEntry, ServerOrigin,
-    ServerRegistry,
+    ClientRegistration, Command, CommandOutcome, ConnectError, Connection, ConnectionId,
+    ConnectionSearch, ConnectionText, ConnectionUrl, FoundServer, McpConnector, RegistryEntry,
+    ServerOrigin, ServerRegistry,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -24,8 +24,16 @@ use super::{catalogue, official, run};
 /// (spec §6.2, `docs/rules/numbers.md`).
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// How many servers a search gives at most, checked at once.
+/// How long closing the session a server opened may take; past it, the
+/// session is dropped, which cancels it.
+const STOP_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// How many servers a search gives at most.
 const SERVERS_MAX: usize = 3;
+
+/// How many of the registry's servers are asked at once, so that dead
+/// entries listed first do not hide the live ones.
+const CHECKED_MAX: usize = 10;
 
 /// The shortest name the registry searches for.
 const QUERY_MIN_CHARS: usize = 3;
@@ -101,8 +109,8 @@ impl ServerSearch {
         }
         let name = service.as_str();
         let official = official::of(name);
-        // A listed service is asked by its namespace, never by the word.
-        let query = official.map_or_else(|| name.to_owned(), |line| format!("{}/", line.namespace));
+        // A listed service is asked by its entry's name, never by the word.
+        let query = official.map_or_else(|| name_shaped(name), |line| line.entry.to_owned());
         if query.chars().count() < QUERY_MIN_CHARS {
             return ConnectionSearch::NotFound;
         }
@@ -119,7 +127,7 @@ impl ServerSearch {
                 continue;
             };
             let wanted = match official {
-                Some(line) => namespace == line.namespace,
+                Some(line) => entry.name == line.entry,
                 None => named(entry, short_name, name),
             };
             let Some(publisher) = publisher(namespace).filter(|_publisher| wanted) else {
@@ -132,7 +140,7 @@ impl ServerSearch {
             {
                 candidates.push(Candidate { url, publisher });
             }
-            if candidates.len() == SERVERS_MAX {
+            if candidates.len() == CHECKED_MAX {
                 break;
             }
         }
@@ -147,6 +155,7 @@ impl ServerSearch {
                 .into_iter()
                 .zip(answers)
                 .filter(|(_candidate, answers)| *answers)
+                .take(SERVERS_MAX)
                 .map(|(candidate, _answers)| FoundServer {
                     url: candidate.url,
                     publisher: candidate.publisher,
@@ -184,8 +193,8 @@ impl ServerSearch {
     }
 
     /// Whether the server at `url` speaks MCP: it opens a session, or asks
-    /// for an account and publishes where to sign in. Metadata alone proves
-    /// nothing: a host publishes it for any path.
+    /// for an account and publishes a sign-in Jarvis can do. Metadata alone
+    /// proves nothing: a host publishes it for any path.
     async fn answers(&self, service: &ConnectionText, url: &ConnectionUrl) -> bool {
         // An id of its own: no token is kept under it, none is written.
         let connection = Connection {
@@ -195,27 +204,35 @@ impl ServerSearch {
             publisher: None,
         };
         let check = async {
-            let checked: Result<bool, ConnectError> =
-                match self.connector.connect(&connection).await {
-                    Ok(session) => {
-                        session.stop().await;
-                        Ok(true)
-                    }
-                    Err(ConnectError::AuthorizationRequired) => self
-                        .connector
-                        .inspect(url)
-                        .await
-                        .map(|metadata| metadata.authorization.is_some()),
-                    Err(err) => Err(err),
-                };
-            checked.unwrap_or_else(|err| {
-                run::log_failure(&err, "verify");
-                false
-            })
+            match self.connector.connect(&connection).await {
+                Ok(session) => Ok((true, Some(session))),
+                Err(ConnectError::AuthorizationRequired) => {
+                    self.connector.inspect(url).await.map(|metadata| {
+                        let can_sign_in = metadata.authorization.is_some_and(|sign_in| {
+                            sign_in.registration != ClientRegistration::Unsupported
+                        });
+                        (can_sign_in, None)
+                    })
+                }
+                Err(err) => Err(err),
+            }
         };
-        tokio::time::timeout(VERIFY_TIMEOUT, check)
-            .await
-            .unwrap_or(false)
+        let (answers, session) = match tokio::time::timeout(VERIFY_TIMEOUT, check).await {
+            Ok(Ok(checked)) => checked,
+            Ok(Err(err)) => {
+                run::log_failure(&err, "verify");
+                return false;
+            }
+            Err(_elapsed) => return false,
+        };
+        if let Some(session) = session
+            && tokio::time::timeout(STOP_TIMEOUT, session.stop())
+                .await
+                .is_err()
+        {
+            tracing::debug!("a checked server's session did not close in time");
+        }
+        answers
     }
 }
 
@@ -235,15 +252,25 @@ const fn other_names(id: jarvis_protocol::CatalogueId) -> &'static [&'static str
     }
 }
 
+/// `text` as a registry name writes it: lowercase, words joined by a
+/// hyphen (« Google Drive » is `google-drive`).
+fn name_shaped(text: &str) -> String {
+    text.to_lowercase()
+        .split([' ', '_', '-'])
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 /// Whether an unlisted `service` is what `entry` says it is: its title, or
 /// the end of its name, is exactly it.
 fn named(entry: &RegistryEntry, short_name: &str, service: &str) -> bool {
-    let service = service.to_lowercase();
-    short_name.to_lowercase() == service
+    let service = name_shaped(service);
+    name_shaped(short_name) == service
         || entry
             .title
             .as_ref()
-            .is_some_and(|title| title.trim().to_lowercase() == service)
+            .is_some_and(|title| name_shaped(title) == service)
 }
 
 /// A namespace read back as the domain that publishes it (`com.notion` is

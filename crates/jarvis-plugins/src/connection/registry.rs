@@ -6,6 +6,7 @@
 //! are ignored, and an entry that lacks a field Jarvis reads is left out.
 
 use std::collections::HashMap;
+use std::error::Error;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -67,7 +68,7 @@ impl McpRegistry {
             .build()
             .map_err(|err| failed(&format!("the HTTP client cannot be built: {err}")))?;
         // The URL of an error holds the name searched: it is left out.
-        let unreachable = |err: reqwest::Error| failed(&err.without_url().to_string());
+        let unreachable = |err: reqwest::Error| failed(&causes(&err.without_url()));
         let mut response = client.get(url).send().await.map_err(unreachable)?;
         if response.status() != reqwest::StatusCode::OK {
             return Err(failed(&format!("it answered {}", response.status())));
@@ -88,6 +89,18 @@ impl ServerRegistry for McpRegistry {
     async fn search(&self, name: &str) -> Result<Vec<RegistryEntry>, RegistryError> {
         read(&self.body(name).await?)
     }
+}
+
+/// `err` and what caused it: reqwest's own message says only that the
+/// request failed.
+fn causes(err: &dyn Error) -> String {
+    let mut told = err.to_string();
+    let mut next = err.source();
+    while let Some(cause) = next {
+        told = format!("{told}: {cause}");
+        next = cause.source();
+    }
+    told
 }
 
 fn failed(detail: &str) -> RegistryError {

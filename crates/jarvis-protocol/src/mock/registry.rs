@@ -1,13 +1,13 @@
-//! The mock registry of MCP servers: lists what it is given and records
-//! what it is asked.
+//! The mock registry of MCP servers: searches what it is given by name, as
+//! the real one does, and records what it is asked.
 
 use async_trait::async_trait;
 use parking_lot::Mutex;
 
 use crate::connection::{RegistryEntry, RegistryError, ServerRegistry};
 
-/// A registry that answers every search with the same list, or none when it
-/// is down.
+/// A registry that searches a list of entries, or gives nothing when it is
+/// down.
 #[derive(Debug, Default)]
 pub struct MockServerRegistry {
     entries: Vec<RegistryEntry>,
@@ -16,7 +16,7 @@ pub struct MockServerRegistry {
 }
 
 impl MockServerRegistry {
-    /// A registry that lists `entries` for every search.
+    /// A registry that holds `entries`.
     #[must_use]
     pub fn listing(entries: Vec<RegistryEntry>) -> Self {
         Self {
@@ -50,6 +50,12 @@ impl ServerRegistry for MockServerRegistry {
                 detail: "the mock is down".to_owned(),
             });
         }
-        Ok(self.entries.clone())
+        let name = name.to_lowercase();
+        Ok(self
+            .entries
+            .iter()
+            .filter(|entry| entry.name.to_lowercase().contains(&name))
+            .cloned()
+            .collect())
     }
 }

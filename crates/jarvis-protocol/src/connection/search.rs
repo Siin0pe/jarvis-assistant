@@ -102,7 +102,9 @@ pub enum ConnectionSearch {
         /// The servers, never empty.
         servers: Vec<FoundServer>,
     },
-    /// The registry answered, and no server of it passed the checks.
+    /// No server to give: none of the registry's passed the checks, the
+    /// name is too short for it, or the catalogue's server is one this
+    /// build cannot sign in to.
     NotFound,
     /// The registry could not be read: nothing is known of the service.
     RegistryUnreachable,

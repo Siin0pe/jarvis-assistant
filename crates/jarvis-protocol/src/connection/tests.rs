@@ -183,6 +183,10 @@ fn only_an_https_domain_name_is_a_public_address() {
         "https://3232235777/mcp",
         "https://[::1]/mcp",
         "https://router/mcp",
+        "https://nas.local/mcp",
+        "https://nas.internal/mcp",
+        "https://nas.lan/mcp",
+        "https://nas.home.arpa/mcp",
     ] {
         assert!(!public(local), "{local}");
     }
