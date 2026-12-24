@@ -191,7 +191,10 @@ mod tests {
 
     #[test]
     fn a_search_does_not_want_the_elided_words() {
-        assert_eq!(words("l'entree qu’il d'aujourd'hui"), ["entree", "il", "aujourd", "hui"]);
+        assert_eq!(
+            words("l'entree qu’il d'aujourd'hui"),
+            ["entree", "il", "aujourd", "hui"]
+        );
         assert!(note("code d'entrée").holds_all(&words(&folded("L’entrée"))));
     }
 }
