@@ -299,5 +299,10 @@ test("publishing the plugins never moves the application's update files", async 
   assert.match(plugins, /gh release create plugins .*--prerelease --latest=false/);
   assert.deepEqual([...new Set([...plugins.matchAll(/gh release (?:create|upload) (\S+)/g)].map((match) => match[1]))], ["plugins"]);
   assert.match(plugins, /tags: \["plugins-v\*"\]/);
+  // A tag older than the published list stops before anything is uploaded.
+  const publish = plugins.slice(plugins.indexOf("\n  publish:"), plugins.indexOf("- name: Publish to the plugins Release"));
+  assert.match(publish, /fetch-depth: 0/);
+  assert.match(publish, /--commit "\$GITHUB_SHA"/);
+  assert.match(publish, /if ! git merge-base --is-ancestor "\$published" "\$GITHUB_SHA"; then\n.*\n +exit 1/);
   assert.match(await workflow("release.yml"), /tags: \["v\*"\]/);
 });

@@ -299,7 +299,7 @@ For each publication:
 2. Tag the commit of `main` and push the tag: `git tag plugins-v1`, then `git push origin plugins-v1`. The tag's number is only a name; the list's own number follows the published one.
 3. Approve the `publish` job in the `release` environment. It stops when a plugin changed under the same version, when a folder or an identifier changed alone, when the tag does not contain the commit of the published list, or when the private key does not match `TAURI_UPDATER_PUBKEY`.
 
-`plugins.json` is the current list; each one is also kept as `plugins-<number>.json`. Deleting those from the Release makes the numbers start again, which installed copies will refuse. The CI of every pull request that builds the application packages the plugins and checks their list with a throwaway key.
+`plugins.json` is the current list; each one is also kept as `plugins-<number>.json`. Keep them: without the latest ones the numbers go back, which installed copies will refuse, and with none left the publication stops until they are put back. The CI of every pull request that builds the application packages the plugins and checks their list with a throwaway key.
 
 ## Code conventions
 
