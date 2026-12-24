@@ -35,6 +35,7 @@ import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
+import SettingsWaitingDemo from "./SettingsWaitingDemo.svelte";
 import { SETTINGS_SECTIONS } from "../nav/screen";
 import FileChangeDemo from "./FileChangeDemo.svelte";
 import ScreenLookDemo from "./ScreenLookDemo.svelte";
@@ -75,6 +76,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_restart: SettingsRestartDemo,
   // The update found, downloaded and ready.
   settings_updates: SettingsUpdatesDemo,
+  // The settings with the waiting layer (approval card, notice and answer line).
+  settings_waiting: SettingsWaitingDemo,
   // The light theme turned on and off, on each section.
   settings_theme: SettingsThemeDemo,
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [`settings_theme_${section}`, SettingsThemeDemo])),

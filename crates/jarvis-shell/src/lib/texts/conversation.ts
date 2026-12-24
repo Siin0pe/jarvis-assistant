@@ -39,6 +39,12 @@ export const conversation = {
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
     failed: "La réponse a échoué.",
+    /** Shown on the settings or history while Jarvis answers. */
+    answering: "Jarvis répond",
+    /** Shown on the settings or history once Jarvis finished answering. */
+    answered: "Jarvis a répondu",
+    /** Opens the full screen to read the answer. */
+    show: "Voir la réponse",
   },
   entry: {
     /** The button that opens the field. */

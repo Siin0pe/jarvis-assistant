@@ -7,7 +7,7 @@
 Status: **built**: the window, the design tokens, the store and demo mode, the commands' bridge and its typed client `send`, the capture bench `npm run screens` (captures beside the mockups, GIFs stepped on the demo clock), the base components;
 navigation and the two windows, the main window full screen with its central core, its request and answer word by word, keyboard entry, header, bar of functions and the functions' windows, telemetry, Activity and Sources panels;
 the orb and its seven states, the notices, the orb's right-click menu, usable from the keyboard;
-the settings (functions and the light theme, model and voice, listening and memory, « Confidentialité », updates), the history screen;
+the settings (functions and the light theme, model and voice, listening and memory, « Confidentialité », updates), the history screen, and the waiting layer over both (approval card, notices and answer line);
 the first-launch journey and its steps, the model download;
 the plugin popups' frame and their surfaces (web search, screen look, changed file, Office), drawn from the core's `popup.shown`. Screens: project 03 · Interface HUD.
 Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design/mockups/`](../design/README.md).
@@ -201,12 +201,17 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   « — » for what the core does not know, a hole in a curve for a value or a tick that is missing, hidden by the `showTelemetry` setting. The footer sits 12 px above the bottom, under the longest answer's box.
   The store keeps the ticks of the last minute (`HISTORY_MS`); the curves are SVG paths redrawn every second, with no animation. Demo: `?demo=edges`, `edges_bare`, `edges_starting`, `edges_down`, `edges_indicators`.
 - Notices (built): the orb stands alone in its window, its animation and colour saying what Jarvis does; a model starting or down shows on the full screen's header.
-  The core's notices pile up above the orb and at the top right of the full screen (`src/lib/notices/`): three at most, the newest nearest the orb, the oldest of them folded to one line, a count of the older ones.
-  « Fermer » sends `notice.dismiss` and the notice leaves on the core's `notice.closed`; a plugin's buttons (`tool.run`) are shown on the full screen only, since the orb's window may not run a tool.
+  The core's notices pile up above the orb and at the top right of the full screen (`src/lib/notices/`), and on the settings and history through `Waiting.svelte`: three at most, the newest nearest the orb, the oldest of them folded to one line, a count of the older ones.
+  « Fermer » sends `notice.dismiss` and the notice leaves on the core's `notice.closed`; a plugin's buttons (`tool.run`) are shown in the main window only, since the orb's window may not run a tool.
   On the full screen too, a downloaded update (`update.state` `ready`) has the newest notice, « Version 0.2.0 prête » with « Redémarrer et installer » (`update.install`); its « Fermer » keeps that version in the webview's storage (`src/lib/notices/update.ts`), so the notice does not come back for it. While the update waits, the header's gear carries a small square in the accent and opens « Mises à jour ».
   Both are `aria-live` regions and take no focus.
   The orb's window grows to hold what it shows, then shrinks back to 96 × 96, its bottom right corner kept (`src/lib/windows/fit.ts`, with the `outer-position`, `outer-size`, `scale-factor`, `set-size` and `set-position` window permissions);
   Tauri resizes a window that is not resizable by the user on each system (tao 0.38: `SetWindowPos`, `setContentSize`, `gtk_window_resize`), and on Wayland, which lets no application place a window (ADR-0044), it grows from its top left corner.
+- Waiting layer over settings and history (built, `src/lib/screens/Waiting.svelte`): mounted once by `MainWindow.svelte` for both screens, under `Popups`, when `store` is given; it stays mounted when switching between settings and history.
+  It draws `NoticeStack` with plugin actions at the top right (without the update notice, which has its own settings section), and `Approval` above an answer line at the bottom right, leaving « Revenir à Jarvis » free at the bottom left.
+  The approval card passes `keepTypingFocus` so a filled focused text field or a shortcut being recorded (`ShortcutCard`'s `data-recording-shortcut`) keeps focus and Enter never runs the step; an empty search field (such as history on arrival) still yields focus, and when focus stays on the input the mounted `role="status"` region announces « J'attends ta réponse » for screen readers only.
+  The answer line sits in that mounted `role="status"` region and shows « Jarvis répond » while a turn with text runs, « Jarvis a répondu » once it ends with text, or « La réponse a échoué. » on failure, with « Voir la réponse » opening the full screen directly (`nav.open(FULLSCREEN)`, even when the screen opened from the orb); a turn already ended before the screen opened is ignored.
+  Demo: `?demo=settings_waiting` and `?demo=settings_waiting&theme=light`.
 - Accessibility: fully keyboard-driven, reduced-motion option, contrast ≥ 4.5:1.
 - Settings (built): the side menu moves with the arrows (Home and End to its ends; Enter opens), « Revenir à Jarvis » at its foot.
   « Modèle et voix » lists `profile.list`'s profiles as radio cards (by `ProfileOrigin`: catalogue profiles from the catalogue, a brought file by its name, a manual profile by its own name and model), `profile.select` on a choice;

@@ -739,6 +739,23 @@ export default [
     t: 0,
     tickets: ["JAR-154", "JAR-269", "JAR-351", "JAR-368"],
   },
+  // The settings while Jarvis asks for approval, sends a notice and answers:
+  // the waiting layer over the screen, in both themes.
+  {
+    name: "settings-waiting",
+    title: "Réglages : carte d'accord, message et réponse en attente (?demo=settings_waiting)",
+    demo: "settings_waiting",
+    t: 500,
+    tickets: ["JAR-624"],
+  },
+  {
+    name: "settings-waiting-light",
+    title: "Réglages en thème clair : carte d'accord, message et réponse en attente (?demo=settings_waiting&theme=light)",
+    demo: "settings_waiting",
+    query: { theme: "light" },
+    t: 500,
+    tickets: ["JAR-624"],
+  },
   {
     // « Relancer l'accueil » sits below the other rows: the demo scrolls to
     // it, as the bench captures no scrolling.
