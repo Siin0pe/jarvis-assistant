@@ -122,6 +122,13 @@ fn commands_use_spec_names() {
         (Command::ConnectionList, "connection.list"),
         (Command::ConnectionCatalogue, "connection.catalogue"),
         (
+            Command::ConnectionSearch {
+                service: ConnectionText::new("Notion").unwrap(),
+            },
+            "connection.search",
+        ),
+        (Command::ConnectionSearchCancel, "connection.search_cancel"),
+        (
             Command::ConnectionInspect { url: url() },
             "connection.inspect",
         ),
@@ -348,8 +355,10 @@ const fn variant(command: &Command) -> usize {
         Command::ModelsFolderCheck { .. } => 60,
         Command::ModelsFolderMove { .. } => 61,
         Command::ModelsFolderCancel => 62,
+        Command::ConnectionSearch { .. } => 63,
+        Command::ConnectionSearchCancel => 64,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 63;
+const COMMANDS: usize = 65;

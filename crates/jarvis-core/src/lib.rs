@@ -56,7 +56,7 @@ pub use agent::{
     Verdict,
 };
 pub use clock::Clock;
-pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
+pub use connections::{CONNECT_TIMEOUT, ConnectionHost, ServerSearch};
 pub use connections_tool::ConnectionLink;
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};

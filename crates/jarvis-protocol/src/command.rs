@@ -435,6 +435,18 @@ pub enum Command {
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
     },
+    /// Look for a service's MCP server (ADR-0140): Jarvis's catalogue, then
+    /// the public registry, which receives the service's name alone. Each
+    /// server is asked in MCP before it is given; nothing is recorded and no
+    /// browser opens.
+    #[serde(rename = "connection.search")]
+    ConnectionSearch {
+        /// The service's name (« Notion »).
+        service: ConnectionText,
+    },
+    /// Stop every `connection.search` under way; each answers `cancelled`.
+    #[serde(rename = "connection.search_cancel")]
+    ConnectionSearchCancel,
     /// Record a connection, disconnected; `connection.state` follows.
     /// Refused when a connection already has this address.
     #[serde(rename = "connection.add")]

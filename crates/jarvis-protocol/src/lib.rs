@@ -81,8 +81,9 @@ pub use connection::{
     CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
     CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
     ConnectionAuthorization, ConnectionChange, ConnectionFailure, ConnectionInfo,
-    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionState, ConnectionStore,
-    ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
+    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionState,
+    ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
+    McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
 };
 pub use cpu::{CpuProbe, Hardware};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
