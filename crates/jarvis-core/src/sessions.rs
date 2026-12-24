@@ -449,7 +449,7 @@ pub(crate) async fn read<T: Send + 'static>(
 
 /// Runs a call of the store on a blocking thread. A panic there is the
 /// call's failure, made by `failed`, not a panic of the caller.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
     failed: fn(String) -> StoreError,
 ) -> Result<T, StoreError> {

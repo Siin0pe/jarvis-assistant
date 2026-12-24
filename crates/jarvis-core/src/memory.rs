@@ -24,7 +24,7 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::direct_command::DirectCommand;
-use crate::sessions::read;
+use crate::sessions::{blocking, read};
 
 mod text;
 
@@ -307,27 +307,27 @@ impl Memory {
                 });
             }
         };
+        let changed = content != old.content;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
-        let written = read(move || {
-            store
-                .update(&asked, &content)
-                .map(|rewrite| (rewrite, content))
-        })
-        .await;
-        match written {
-            Ok((MemoryRewrite::Done, content)) => {
-                if content != old.content {
-                    self.failed
-                        .lock()
-                        .retain(|item| item.content != old.content);
+        let write = move || store.update(&asked, &content);
+        match blocking(write, StoreError::Write).await {
+            Ok(MemoryRewrite::Done) => {
+                if changed {
+                    self.drop_failed(&old.content);
                 }
                 CommandOutcome::Accepted
             }
-            Ok((MemoryRewrite::Unknown, _)) => unknown(id),
-            Ok((MemoryRewrite::Duplicate, _)) => rejected(CommandError::MemoryItemExists),
+            Ok(MemoryRewrite::Unknown) => unknown(id),
+            Ok(MemoryRewrite::Duplicate) => rejected(CommandError::MemoryItemExists),
             Err(err) => unavailable(&err),
         }
+    }
+
+    /// Drops `text` from the failed writes: corrected or forgotten, it must
+    /// not be written back. Called under `changing`.
+    fn drop_failed(&self, text: &str) {
+        self.failed.lock().retain(|item| item.content != text);
     }
 
     /// Erases the item `id` (`memory.forget`), its text also leaving the
@@ -338,16 +338,13 @@ impl Memory {
         let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
-        let erased = read(move || {
+        let erase = move || {
             let item = store.item(&asked)?;
             Ok(if store.forget(&asked)? { item } else { None })
-        })
-        .await;
-        match erased {
+        };
+        match blocking(erase, StoreError::Write).await {
             Ok(Some(old)) => {
-                self.failed
-                    .lock()
-                    .retain(|item| item.content != old.content);
+                self.drop_failed(&old.content);
                 CommandOutcome::Accepted
             }
             Ok(None) => unknown(id),

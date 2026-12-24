@@ -632,7 +632,7 @@ export default [
     name: "settings-memory-edit",
     title: "Réglages · Mémoire, un souvenir en cours de correction (?demo=settings_memory_edit)",
     demo: "settings_memory_edit",
-    t: 500,
+    t: 0,
     tickets: ["JAR-548"],
   },
   {
