@@ -141,6 +141,8 @@ describe("connections", () => {
   it("tells an address from a service's name, and finds one already recorded", () => {
     expect(looksLikeAddress("https://mcp.example.com")).toBe(true);
     expect(looksLikeAddress("mcp.example.com/mcp")).toBe(true);
+    expect(looksLikeAddress("localhost:3000")).toBe(true);
+    expect(looksLikeAddress("localhost/mcp")).toBe(true);
     expect(looksLikeAddress("Carnet Plus")).toBe(false);
     expect(looksLikeAddress("Notion")).toBe(false);
     expect(addedAt([AGENDA], "https://agenda.example/mcp")).toBe(AGENDA);

@@ -12,6 +12,7 @@
   import type { CatalogueId } from "../protocol/CatalogueId";
   import type { CommandError } from "../protocol/CommandError";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { ConnectionFailure } from "../protocol/ConnectionFailure";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { ConnectionState } from "../protocol/ConnectionState";
@@ -121,24 +122,28 @@
   function present(node: HTMLDialogElement) {
     const previous = document.activeElement;
     // A key held down on one screen must not press the next screen's button.
+    // Stopped on the way down, before any step's own handler.
     const held = (event: KeyboardEvent) => {
-      if (event.key === "Enter" && event.repeat) event.preventDefault();
+      if (event.key !== "Enter" || !event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
     };
-    node.addEventListener("keydown", held);
+    node.addEventListener("keydown", held, true);
     node.showModal();
     return {
       destroy() {
         gone = true;
-        node.removeEventListener("keydown", held);
+        node.removeEventListener("keydown", held, true);
         if (node.open) node.close();
         if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
       },
     };
   }
 
-  /** Escape: as « Annuler » while the connection is under way, else it closes. */
+  /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
   function oncancel(event: Event): void {
     event.preventDefault();
+    if (view.kind === "rights" && working) return;
     if (shown?.kind === "waiting" && refusal === null) void cancel();
     else onclose();
   }
@@ -206,6 +211,8 @@
       name = proposedName(metadata.url);
       if (found.unsupported) view = { kind: "unsupported", name };
       else rights({ kind: "typed", url: metadata.url, proposal: found });
+    } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
+      view = { kind: "unsupported", name: proposedName(url) };
     } else view = unread(url, outcome);
   }
 
@@ -225,7 +232,13 @@
     if (error.failure === "not_mcp") {
       return { kind: "unread", title, advice: dialog.notMcpAdvice, again: { url, label: dialog.readAgain } };
     }
-    return { kind: "unread", title, advice: texts.connections.advice[error.failure], again };
+    // Nothing is added yet: only the advice that holds before that applies.
+    const holds = ["unreachable", "client_missing", "timed_out"].includes(error.failure);
+    return { kind: "unread", title, advice: holds ? texts.connections.advice[error.failure] : dialog.unreadAdvice, again };
+  }
+
+  function failureOf(error: CommandError): ConnectionFailure | null {
+    return error.code === "connection_failed" ? error.failure : null;
   }
 
   /** A failure's sentence as a title. */
@@ -237,7 +250,6 @@
     if (working) return;
     working = true;
     problem = null;
-    const started = view;
     const outcome = await ask(
       service.kind === "known"
         ? {
@@ -251,8 +263,8 @@
     working = false;
     const recorded = outcome?.status === "connection" ? outcome.connection : null;
     if (recorded !== null) onadded(recorded);
-    // The window was closed, or left this screen: nothing to connect.
-    if (gone || view !== started) return;
+    // The page went away: nothing to connect.
+    if (gone) return;
     if (recorded !== null) {
       refusal = null;
       view = { kind: "follow", service, info: recorded };

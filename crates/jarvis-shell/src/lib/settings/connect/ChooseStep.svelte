@@ -53,7 +53,7 @@
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (listed) onpick(shown[choice]);
-      else if (value.trim() !== "") onenter(value.trim());
+      else if (children !== undefined || value.trim() !== "") onenter(value.trim());
     }
   }
 </script>

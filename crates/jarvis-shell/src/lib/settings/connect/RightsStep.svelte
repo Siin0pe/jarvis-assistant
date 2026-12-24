@@ -93,7 +93,7 @@
   <Button variant="primary" aria-disabled={blocked} onclick={() => !blocked && onconnect()}>
     {working ? dialog.adding : texts.connections.connect}
   </Button>
-  <Button onclick={onback}>{dialog.back}</Button>
+  <Button aria-disabled={working} onclick={() => !working && onback()}>{dialog.back}</Button>
 </Actions>
 
 <style>

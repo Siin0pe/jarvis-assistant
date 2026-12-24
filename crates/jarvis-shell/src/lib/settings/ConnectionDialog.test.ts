@@ -350,4 +350,58 @@ describe("the window that adds a connection", () => {
     expect(sent.at(-1)).toEqual({ type: "connection.disconnect", connectionId: "c2" });
     expect(root.querySelector("dialog")).toBeNull();
   });
+
+  it("adds nothing on an Enter held down from the screen before", async () => {
+    const { dialog, sent } = await open();
+    await enter(dialog(), NOTES);
+    const name = find<HTMLInputElement>(dialog(), "input");
+    name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }));
+    await settle();
+    expect(connectionCommands(sent)).toEqual([]);
+  });
+
+  it("speaks of no added connection when reading the address fails on sign-in", async () => {
+    const refused = (failure: ConnectionFailure): Answers => ({
+      "connection.inspect": { status: "rejected", error: { code: "connection_failed", failure } },
+    });
+    const first = await open(refused("authorization_unsupported"));
+    await enter(first.dialog(), NOTES);
+    expect(find(first.dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unsupportedAdvice);
+    expect(hasButton(first.dialog(), "Réessayer")).toBe(false);
+
+    const second = await open(refused("authorization_refused"));
+    await enter(second.dialog(), NOTES);
+    expect(find(second.dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unreadAdvice);
+  });
+
+  it("cannot be left while the connection is being added", async () => {
+    const { root, dialog } = await open({ "connection.add": () => new Promise<CommandOutcome>(() => {}) });
+    await enter(dialog(), "gmail");
+    button(dialog(), "Se connecter").click();
+    await settle();
+    button(dialog(), "Retour").click();
+    dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+    await settle();
+    expect(root.querySelector("dialog")).not.toBeNull();
+    expect(hasButton(dialog(), "Retour")).toBe(true);
+  });
+
+  it("opens the page of an added service on Enter, with an empty field", async () => {
+    const { root, dialog } = await open({
+      "connection.list": { status: "connections", connections: [info("c1", "Mon courrier", GMAIL.url)] },
+    });
+    await press(dialog(), "ArrowDown");
+    await press(dialog(), "Enter");
+    await press(dialog(), "Enter");
+    expect(root.querySelector("dialog")).toBeNull();
+    expect(find(root, ".card h3").textContent).toBe("Mon courrier");
+  });
+
+  it("keeps the focus on a button while the page opens again", async () => {
+    const { dialog } = await signingIn();
+    button(dialog(), "Rouvrir la page").focus();
+    button(dialog(), "Rouvrir la page").click();
+    flushSync();
+    expect(document.activeElement).toBe(button(dialog(), "Annuler"));
+  });
 });

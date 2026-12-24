@@ -24,6 +24,15 @@
     onreopen: () => void;
     oncancel: () => void;
   } = $props();
+
+  let stop: HTMLButtonElement | undefined = $state();
+
+  // « Rouvrir la page » leaves the screen until the new page is open: the focus moves on first.
+  function reopen(): void {
+    if (working) return;
+    stop?.focus();
+    onreopen();
+  }
 </script>
 
 <Spinner text={signingIn ? texts.connections.authorizingHint : texts.connections.connecting} {reducedMotion} />
@@ -32,9 +41,9 @@
 {/if}
 <Actions>
   {#if signingIn}
-    <Button aria-disabled={working} onclick={() => !working && onreopen()}>{texts.connections.dialog.reopen}</Button>
+    <Button aria-disabled={working} onclick={reopen}>{texts.connections.dialog.reopen}</Button>
   {/if}
-  <Button onclick={oncancel}>{texts.connections.cancel}</Button>
+  <Button bind:ref={stop} onclick={oncancel}>{texts.connections.cancel}</Button>
 </Actions>
 
 <style>

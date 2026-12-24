@@ -134,7 +134,7 @@ export function typedAddress(input: string): string | null {
 /** Whether what was typed is meant as an address rather than a service's name. */
 export function looksLikeAddress(input: string): boolean {
   const text = input.trim();
-  return text.includes("://") || /^[^\s/]+\.[^\s./]{2,}(\/\S*)?$/.test(text);
+  return text.includes("://") || /^([^\s/]+\.[^\s./]{2,}|localhost|[^\s/:]+:\d+)(\/\S*)?$/.test(text);
 }
 
 /** The catalogue's servers whose name, publisher or summary holds `query`; all of them when it is empty. */
