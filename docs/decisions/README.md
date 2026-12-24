@@ -132,6 +132,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
 | [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
+| [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
 
 ## Template
 

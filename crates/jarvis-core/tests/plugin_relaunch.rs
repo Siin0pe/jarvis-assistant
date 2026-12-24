@@ -172,7 +172,10 @@ async fn ask_the_model_to_turn_mail_on(plugins: &plugin_host::Setup) {
     let (orchestrator, mut events) = setup_engine(Arc::new(engine));
     orchestrator.answer_plugins(&plugins.host, &link);
 
-    let turn = orchestrator.submit(ask("Réactive le plugin Mail.")).await;
+    let turn = orchestrator
+        .submit(ask("Réactive le plugin Mail."))
+        .await
+        .unwrap();
     until_ended(&mut events, &turn).await;
 }
 
@@ -231,7 +234,8 @@ async fn ask_for_a_file(
 
     let turn = orchestrator
         .submit(ask("Écris ma liste de courses dans un fichier."))
-        .await;
+        .await
+        .unwrap();
     until_ended(&mut events, &turn).await;
     model
 }
@@ -328,7 +332,8 @@ async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request
 
     let turn = orchestrator
         .submit(ask("Écris ma liste de courses dans un fichier."))
-        .await;
+        .await
+        .unwrap();
     until_ended(&mut events, &turn).await;
 
     let requests = scripted.requests();
@@ -462,7 +467,8 @@ async fn asking_for_the_plugins_calls_the_listing_tool_which_changes_nothing() {
 
     let turn = orchestrator
         .submit(ask("Liste les plugins installés sur ta machine."))
-        .await;
+        .await
+        .unwrap();
     until_ended(&mut events, &turn).await;
 
     let requests = model.requests();

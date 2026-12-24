@@ -58,7 +58,7 @@ async fn driven() -> (
 ) {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, events, voice) = setup_engine_with_voice(engine.clone(), true);
-    let turn_id = orchestrator.submit(ask("aide-moi")).await;
+    let turn_id = orchestrator.submit(ask("aide-moi")).await.unwrap();
     (engine, orchestrator, events, voice, turn_id)
 }
 
@@ -213,7 +213,7 @@ async fn what_waits_is_written_before_a_plan_is_said() {
     let bus = EventBus::new();
     let mut events = bus.subscribe();
     let orchestrator = setup_engine_on(engine.clone(), voice, bus.clone(), true);
-    let turn_id = orchestrator.submit(ask("aide-moi")).await;
+    let turn_id = orchestrator.submit(ask("aide-moi")).await.unwrap();
     writes(&engine, "Je passe par ui.show.");
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
 
@@ -257,7 +257,7 @@ async fn what_waits_is_written_when_the_turn_is_interrupted() {
     writes(&engine, "Avec ui.sh");
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
     // A new request interrupts the running turn.
-    orchestrator.submit(ask("autre chose")).await;
+    orchestrator.submit(ask("autre chose")).await.unwrap();
     let seen = until_ended(&mut events, &first).await;
     assert_eq!(deltas(&seen), ["ui.sh"]);
     assert_eq!(orchestrator.session().turns[0].output, "Avec ui.sh");
@@ -272,7 +272,7 @@ async fn the_end_of_a_sentence_read_counts_the_label() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
-    let turn_id = s.orchestrator.submit(ask("aide-moi")).await;
+    let turn_id = s.orchestrator.submit(ask("aide-moi")).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
 
     // « Avec « Afficher une vue ». » ends at 26, « Voilà. » at 33.

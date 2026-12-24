@@ -100,7 +100,11 @@ async fn a_copy_never_reaches_the_screen_the_voice_the_history_or_the_log() {
     let (first, second) = NEVER_QUOTE.split_at(split);
     let (captured, _guard) = Captured::start();
     let mut s = setup(vec![says(&[first, second])], FakeTools::new(&[]), true);
-    let turn = s.orchestrator.submit(ask("raconte-moi une histoire")).await;
+    let turn = s
+        .orchestrator
+        .submit(ask("raconte-moi une histoire"))
+        .await
+        .unwrap();
     let seen = until_ended(&mut s.events, &turn).await;
     s.sessions.flush().await;
 

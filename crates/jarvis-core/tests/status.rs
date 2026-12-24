@@ -49,7 +49,7 @@ async fn status_reads_the_orchestrator_and_the_cards() {
     assert_eq!(status.model, ModelHealth::Stopped);
     assert_eq!(status.pending_requests, []);
 
-    let turn_id = s.orchestrator.submit(ask("x")).await;
+    let turn_id = s.orchestrator.submit(ask("x")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     let card = PermissionRequest::new(ToolPlan {
         id: PlanId::new("p1"),

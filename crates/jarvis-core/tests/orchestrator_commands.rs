@@ -129,7 +129,7 @@ async fn turn_interrupt_accepts_a_known_turn_and_refuses_an_unknown_one() {
         FakeTools::new(&[]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("x")).await;
+    let turn_id = s.orchestrator.submit(ask("x")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
     let outcome = s
@@ -326,7 +326,7 @@ async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile()
         FakeTools::new(&[]),
         false,
     );
-    let first = s.orchestrator.submit(ask("x")).await;
+    let first = s.orchestrator.submit(ask("x")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
     let outcome = s
@@ -348,7 +348,7 @@ async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile()
     ));
     assert_eq!(s.profiles.selected(), [ModelProfileId::new("light")]);
 
-    let second = s.orchestrator.submit(ask("y")).await;
+    let second = s.orchestrator.submit(ask("y")).await.unwrap();
     until_ended(&mut s.events, &second).await;
     let models: Vec<String> = s.model.requests().into_iter().map(|r| r.model).collect();
     assert_eq!(models, ["standard", "light"]);
@@ -362,7 +362,7 @@ async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
         FakeTools::new(&[]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("x")).await;
+    let turn_id = s.orchestrator.submit(ask("x")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     let unknown = ModelProfileId::new("huge");
     let outcome = s

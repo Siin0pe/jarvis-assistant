@@ -40,6 +40,8 @@ pub(super) enum Confirmation {
     /// A typed request with more images than the model can look at together:
     /// no turn starts.
     TooManyImages,
+    /// A spoken request while an update is installed: no turn starts.
+    UpdateInstalling,
 }
 
 impl Confirmation {
@@ -73,6 +75,10 @@ impl Confirmation {
             (Self::TooManyFiles, Lang::En) => "I take 10 files at most per request.",
             (Self::TooManyImages, Lang::Fr) => "Je regarde 4 images au plus par demande.",
             (Self::TooManyImages, Lang::En) => "I look at 4 images at most per request.",
+            (Self::UpdateInstalling, Lang::Fr) => {
+                "Jarvis se met à jour : redemande dans un instant."
+            }
+            (Self::UpdateInstalling, Lang::En) => "Jarvis is updating: ask again in a moment.",
         }
     }
 }
@@ -141,6 +147,11 @@ mod tests {
                 Confirmation::TooManyImages,
                 "Je regarde 4 images au plus par demande.",
                 "I look at 4 images at most per request.",
+            ),
+            (
+                Confirmation::UpdateInstalling,
+                "Jarvis se met à jour : redemande dans un instant.",
+                "Jarvis is updating: ask again in a moment.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

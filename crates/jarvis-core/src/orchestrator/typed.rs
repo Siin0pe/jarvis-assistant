@@ -3,6 +3,7 @@
 use jarvis_protocol::{AttachedFiles, CommandError, CommandOutcome, UserInput};
 
 use super::Orchestrator;
+use super::commands::started;
 use super::confirmation::Confirmation;
 use crate::agent::{IMAGES_MAX, is_image};
 
@@ -50,9 +51,7 @@ impl Orchestrator {
             return outcome;
         }
         match self.model_ready() {
-            Ok(()) => CommandOutcome::TurnStarted {
-                turn_id: self.submit(UserInput::Text { text, attachments }).await,
-            },
+            Ok(()) => started(self.submit(UserInput::Text { text, attachments }).await),
             Err(error) => CommandOutcome::Rejected { error },
         }
     }

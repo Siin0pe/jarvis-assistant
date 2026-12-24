@@ -117,7 +117,7 @@ async fn run_for(elapsed: Duration) {
 /// Ends a turn whose model counted `prompt` tokens, answered 20, at
 /// `speed`.
 async fn answered(f: &mut Feed, prompt: u32, speed: Option<f32>) {
-    let turn = f.orchestrator.submit(ask("et demain ?")).await;
+    let turn = f.orchestrator.submit(ask("et demain ?")).await.unwrap();
     f.engine.send(EngineEvent::Done {
         status: TurnStatus::Done,
         error: None,
@@ -185,7 +185,11 @@ async fn shown_twice_the_hud_still_gets_one_tick_a_second() {
 async fn a_tick_reads_each_value_where_it_is_measured() {
     let mut f = feed(Arc::new(FixedGpu));
     let _listener = f.orchestrator.listen().unwrap();
-    let turn = f.orchestrator.submit(ask("quelle heure est-il ?")).await;
+    let turn = f
+        .orchestrator
+        .submit(ask("quelle heure est-il ?"))
+        .await
+        .unwrap();
     f.engine
         .send(EngineEvent::TextDelta("Il est neuf heures.".into()));
     // The voice speaks 700 ms after the request (ENF-01).
@@ -259,7 +263,11 @@ async fn the_first_load_after_each_show_is_dropped() {
 async fn the_speed_follows_the_answer_being_written() {
     let mut f = feed(Arc::new(NoGpu));
     answered(&mut f, 900, Some(21.0)).await;
-    let turn = f.orchestrator.submit(ask("et après-demain ?")).await;
+    let turn = f
+        .orchestrator
+        .submit(ask("et après-demain ?"))
+        .await
+        .unwrap();
     f.engine.send(EngineEvent::Speed(33.5));
     eventually(|| f.orchestrator.measures().tokens_per_second == Some(33.5)).await;
     f.telemetry.try_handle(shown()).await.unwrap();
@@ -292,7 +300,7 @@ async fn the_speed_follows_the_answer_being_written() {
 #[tokio::test(start_paused = true)]
 async fn the_first_token_is_known_while_the_answer_is_written() {
     let f = feed(Arc::new(NoGpu));
-    f.orchestrator.submit(ask("et demain ?")).await;
+    f.orchestrator.submit(ask("et demain ?")).await.unwrap();
     // `first_token_ms` runs on `Instant`, which no paused clock moves.
     std::thread::sleep(Duration::from_millis(30));
     f.engine.send(EngineEvent::TextDelta("Demain".into()));
