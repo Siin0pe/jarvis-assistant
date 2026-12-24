@@ -21,9 +21,25 @@ use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
 const MIB: u64 = 1024 * 1024;
 
 /// The whole machine's load.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct SystemCpu {
-    system: Arc<Mutex<System>>,
+    /// `None` on a system `sysinfo` cannot read.
+    system: Arc<Mutex<Option<System>>>,
+}
+
+impl Default for SystemCpu {
+    fn default() -> Self {
+        Self {
+            system: Arc::new(Mutex::new(opened(System::new()))),
+        }
+    }
+}
+
+/// What `sysinfo` opened, or `None` and a line in the log.
+fn opened(system: Result<System, sysinfo::Error>) -> Option<System> {
+    system
+        .inspect_err(|err| tracing::warn!(error = %err, "the processor and memory cannot be read"))
+        .ok()
 }
 
 #[async_trait]
@@ -32,6 +48,7 @@ impl CpuProbe for SystemCpu {
         let system = Arc::clone(&self.system);
         let read = tokio::task::spawn_blocking(move || {
             let mut system = system.lock();
+            let system = system.as_mut()?;
             system.refresh_cpu_usage();
             // No processor listed: a system `sysinfo` cannot read, whose
             // global load would be a made-up zero.
@@ -62,18 +79,20 @@ impl CpuProbe for SystemCpu {
 /// carries the same), its physical cores, its logical processors, and the
 /// total memory.
 fn hardware() -> Hardware {
-    let system = System::new_with_specifics(
+    let Some(system) = opened(System::new_with_specifics(
         RefreshKind::nothing()
             .with_cpu(CpuRefreshKind::nothing())
             .with_memory(MemoryRefreshKind::nothing().with_ram()),
-    );
+    )) else {
+        return Hardware::default();
+    };
     let cpus = system.cpus();
     let name = cpus
         .first()
         .map(|cpu| cpu.brand().trim())
         .filter(|name| !name.is_empty())
         .map(str::to_owned);
-    let cores = System::physical_core_count().and_then(positive);
+    let cores = System::physical_core_count().ok().and_then(positive);
     let threads = positive(cpus.len());
     let processor = (name.is_some() || cores.is_some() || threads.is_some()).then_some(Processor {
         name,

@@ -403,17 +403,13 @@ impl SessionStore for MockSessionStore {
             })
             .map(|session| SessionSummary {
                 id: session.id.clone(),
-                preview: session
-                    .turns
-                    .first()
-                    .map(|turn| {
-                        turn.input
-                            .text()
-                            .chars()
-                            .take(HISTORY_PREVIEW_CHARS)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                preview: session.turns.first().map_or_default(|turn| {
+                    turn.input
+                        .text()
+                        .chars()
+                        .take(HISTORY_PREVIEW_CHARS)
+                        .collect()
+                }),
                 turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,

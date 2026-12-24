@@ -56,7 +56,7 @@ pub(crate) fn tar_bz2(name: &str, archive: &Path, into: &Path) -> Result<()> {
         let target = into.join(&rest);
         match kind {
             EntryType::Directory => fs::create_dir_all(&target).map_err(io_error(&target))?,
-            EntryType::Regular | EntryType::Continuous if !rest.as_os_str().is_empty() => {
+            EntryType::Regular | EntryType::Continuous if !rest.is_empty() => {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent).map_err(io_error(parent))?;
                 }

@@ -9,7 +9,7 @@
 | macOS | aarch64 (Apple silicon) | Not checked by CI and not released ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)): the code is kept but may not compile; a build needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload, **MSVC 14.50 or newer** (Visual Studio 2026 Build Tools, v145) | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)). The prebuilt sherpa-onnx libraries the build downloads are built with MSVC 14.50, and the linker must be at least as recent as the newest tools that built its inputs ([Microsoft: C++ binary compatibility](https://learn.microsoft.com/cpp/porting/binary-compat-2015-2017#restrictions-on-binary-compatibility)): an older MSVC (14.4x, Visual Studio 2022) fails the link with unresolved symbols. Update it with the Visual Studio Installer, then `cargo clean` before building again. |
-| Rust | Stable via rustup, **1.94 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | MSRV set by `tauri-plugin-dialog` 2.9 (Tauri 2.13 needs 1.92). `rust-toolchain.toml` installs rustfmt and clippy |
+| Rust | Stable via rustup, **1.101 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | The MSRV ([ADR-0008](decisions/ADR-0008-dependency-version-policy.md)): `rustup update stable` when yours is older. `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
 
@@ -247,7 +247,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
-| MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
+| MSRV | `cargo +1.101 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, the files agents read (`check-agent-docs.mjs`; a change to an `AGENTS.md`, a `CLAUDE.md` or `docs/rules/` runs only this job), Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
