@@ -11,7 +11,7 @@ The spec (§6.8, EF-17) asks for an update that is downloaded in the background,
 ## Decision
 
 - **No `jarvis-update` crate.** The same split as the models' installation (ADR-0047):
-  - the port `Updater` (`check`, `download(progress, cancel)`, `install(restart)`) in `jarvis-protocol`, with the `UpdateNotes` port (the notes a version leaves for its first start);
+  - the port `Updater` (`check`, `download(progress, cancel)`, `install`, `restart`) in `jarvis-protocol`, with the `UpdateNotes` port (the notes a version leaves for its first start);
   - its adapter in `jarvis-shell` (`updates.rs`), the only code that touches `tauri-plugin-updater`, which needs the Tauri application;
   - the service `UpdateManager` in `jarvis-core`: when to check, when to install, what to publish, what the HUD may ask.
 - **Approach.** The endpoint is `https://github.com/Siin0pe/jarvis-assistant/releases/latest/download/latest.json`. It only sees published Releases that are not pre-releases, so a draft is never installed. A rollback is a later version that fixes the previous one: the updater never goes down (`allowDowngrades` is off). The beta channel is deferred: a second file, `latest-beta.json`, joined to a fixed `beta` Release and chosen by a setting, will not break this address.
