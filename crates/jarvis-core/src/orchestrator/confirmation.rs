@@ -35,6 +35,8 @@ pub(super) enum Confirmation {
     Relaunching,
     /// A spoken request while the model cannot answer it: no turn starts.
     ModelNotReady,
+    /// A spoken request while an update is installed: no turn starts.
+    UpdateInstalling,
 }
 
 impl Confirmation {
@@ -64,6 +66,10 @@ impl Confirmation {
             (Self::Relaunching, Lang::En) => "Restarting it.",
             (Self::ModelNotReady, Lang::Fr) => "Le modèle n'est pas encore prêt.",
             (Self::ModelNotReady, Lang::En) => "The model isn't ready yet.",
+            (Self::UpdateInstalling, Lang::Fr) => {
+                "Jarvis se met à jour : redemande dans un instant."
+            }
+            (Self::UpdateInstalling, Lang::En) => "Jarvis is updating: ask again in a moment.",
         }
     }
 }
@@ -122,6 +128,11 @@ mod tests {
                 Confirmation::ModelNotReady,
                 "Le modèle n'est pas encore prêt.",
                 "The model isn't ready yet.",
+            ),
+            (
+                Confirmation::UpdateInstalling,
+                "Jarvis se met à jour : redemande dans un instant.",
+                "Jarvis is updating: ask again in a moment.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

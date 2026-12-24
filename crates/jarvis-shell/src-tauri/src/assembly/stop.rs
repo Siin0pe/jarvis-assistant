@@ -10,6 +10,8 @@ impl Jarvis {
     /// as interrupted, its partial answer kept), stops the plugins and the model server,
     /// then waits for the last turns and settings to be recorded.
     pub async fn stop(&self) {
+        // First: an install that ends from here on restarts nothing.
+        self.updates.quitting();
         // Nothing is measured for a HUD that is gone.
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;

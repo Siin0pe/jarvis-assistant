@@ -108,9 +108,18 @@ impl Orchestrator {
                 // Held until the switch is accepted, so no turn starts on a
                 // model about to stop.
                 let running = self.running.lock().await;
+                // Given up, and said: a failed install leaves Jarvis running.
+                if running.installing() {
+                    drop(running);
+                    self.pending_profile.lock().cancel();
+                    let lang = self.settings().language;
+                    self.bus
+                        .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+                    return;
+                }
                 let next = running
-                    .as_ref()
-                    .filter(|next| next.is_live() && next.turn_id != waited)
+                    .live_turn()
+                    .filter(|next| next.turn_id != waited)
                     .map(|next| next.turn_id.clone());
                 if let Some(next) = next {
                     drop(running);
