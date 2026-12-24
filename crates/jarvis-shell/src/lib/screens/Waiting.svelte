@@ -29,9 +29,12 @@
   // A turn already ended when the settings or history opened was already
   // seen on the full screen; a turn still running, or any turn that starts
   // afterwards, is shown.
-  const seen = untrack(() => {
+  const seen: TurnView | null = untrack(() => {
     const current = store.state.turn;
-    return current !== null && !isRunning(current) ? current : null;
+    if (current === null) return null;
+    // `isRunning` is a `turn is TurnView` guard, so checking a copy keeps `current` typed.
+    const check: TurnView | null = current;
+    return isRunning(check) ? null : current;
   });
 
   function alreadySeen(turn: TurnView): boolean {
@@ -62,7 +65,7 @@
     <NoticeStack notices={store.state.notices} {send} actions />
   </div>
   <div class="bottom">
-    <Approval {store} {send} keepTypingFocus onunfocused={(value) => (cardUnfocused = value)} />
+    <div class="approval"><Approval {store} {send} keepTypingFocus onunfocused={(value) => (cardUnfocused = value)} /></div>
     <div class="status" role="status">
       {#if waitingAnnounced}
         <span class="visually-hidden">{texts.approval.waiting}</span>
@@ -100,13 +103,17 @@
     max-width: calc(100% - 2 * var(--space-28));
   }
 
-  .top > :global(*),
-  .bottom > :global(:not(.status)),
+  .top,
+  .approval,
   .answer {
     pointer-events: auto;
   }
 
-  .bottom > :global(.card) + .status .answer {
+  .approval:empty {
+    display: none;
+  }
+
+  .approval:not(:empty) + .status .answer {
     margin-top: var(--space-12);
   }
 
