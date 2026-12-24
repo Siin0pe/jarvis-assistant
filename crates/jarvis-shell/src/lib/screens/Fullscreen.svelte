@@ -35,6 +35,7 @@
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudStore } from "../stores/hud.svelte";
+  import { processorName } from "./journey/machine";
   import { stillMotion } from "../still";
 
   let {
@@ -214,6 +215,8 @@
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
+  // Read once by the core at start; shown as the journey's machine step does.
+  const processor = $derived(processorName(hud?.onboarding?.machine?.processor?.name ?? ""));
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
 </script>
 
@@ -290,7 +293,7 @@
 
   <footer class="text-caption">
     {#if showTelemetry}
-      <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {lang} />
+      <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {processor} {lang} />
     {:else}
       <span></span>
     {/if}

@@ -132,6 +132,7 @@ describe("Telemetry", () => {
         contextMaxTokens: 32_768,
       },
       history: [],
+      processor: null,
       lang: "fr",
     });
     expect(find(root, "dl").classList).toContain("num");
@@ -143,7 +144,7 @@ describe("Telemetry", () => {
     expect(root.querySelector("[tabindex]")).toBeNull();
   });
 
-  it("names the card measured over its load alone, reached by the keyboard too", () => {
+  it("names the processor and the card measured over their loads, reached by the keyboard too", () => {
     const root = render(Telemetry, {
       tick: {
         vramUsedMib: 4_349,
@@ -158,11 +159,12 @@ describe("Telemetry", () => {
         contextMaxTokens: 32_768,
       },
       history: [],
+      processor: "AMD Ryzen 7 7800X3D",
       lang: "fr",
     });
-    expect([...root.querySelectorAll(".tooltip")].map((d) => d.textContent)).toEqual(["AMD Radeon RX 6800 XT"]);
-    expect(find(root, ".gpu .tooltip")).not.toBeNull();
-    expect([...root.querySelectorAll("[tabindex]")].map((d) => d.className.split(" ")[0])).toEqual(["gpu"]);
+    expect([...root.querySelectorAll(".tooltip")].map((d) => d.textContent)).toEqual(["AMD Ryzen 7 7800X3D", "AMD Radeon RX 6800 XT"]);
+    expect(find(root, ".cpu .tooltip").textContent).toBe("AMD Ryzen 7 7800X3D");
+    expect([...root.querySelectorAll("[tabindex]")].map((d) => d.className.split(" ")[0])).toEqual(["cpu", "gpu"]);
   });
 });
 

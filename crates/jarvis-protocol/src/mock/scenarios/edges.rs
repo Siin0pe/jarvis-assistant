@@ -4,8 +4,10 @@
 
 use serde_json::json;
 
+use crate::command::CommandOutcome;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PluginId, ToolCallId};
+use crate::mock::outcomes::onboarding;
 use crate::model::ModelHealth;
 use crate::permission::Decision;
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
@@ -187,6 +189,11 @@ fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u64, context: u32) ->
 #[must_use]
 pub fn indicators() -> Vec<EventEnvelope> {
     let mut script = with_model(ModelHealth::Ready);
+    if let CommandOutcome::Onboarding { mut onboarding } = onboarding() {
+        // The journey is over: the footer names the processor it read.
+        onboarding.open = false;
+        script = script.after(0, Event::OnboardingState { state: onboarding });
+    }
     for second in 0..55_u8 {
         let wobble = f32::from(second % 5);
         script = script.after(

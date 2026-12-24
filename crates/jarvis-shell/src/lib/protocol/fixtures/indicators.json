@@ -35,6 +35,105 @@
     "tsMs": 10000,
     "turnId": null,
     "event": {
+      "type": "onboarding.state",
+      "state": {
+        "steps": [
+          "folder",
+          "welcome",
+          "machine",
+          "model",
+          "voice",
+          "microphone",
+          "download",
+          "ready"
+        ],
+        "step": "model",
+        "open": false,
+        "relaunched": false,
+        "machine": {
+          "card": {
+            "name": "NVIDIA GeForce RTX 5080",
+            "backend": "cuda",
+            "vramTotalMib": 16303,
+            "vramFreeMib": 14100,
+            "driverVersion": "580.65.06"
+          },
+          "processor": {
+            "name": "AMD Ryzen 9 9950X 16-Core Processor",
+            "cores": 16,
+            "threads": 32,
+            "avx2": true
+          },
+          "memoryTotalMib": 65536,
+          "driverMinimum": 580,
+          "driverTooOld": false,
+          "proposedProfile": "16gb",
+          "belowSmallestTier": false,
+          "broughtModelMaxMib": 15279,
+          "recommendedRecognition": "medium"
+        },
+        "models": [
+          {
+            "profile": "4gb",
+            "name": "Qwen3.5-4B",
+            "downloadBytes": 3413361504,
+            "vramMib": 4301,
+            "cardGib": 4,
+            "strength": "toolUse",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "8gb",
+            "name": "Qwen3.5-9B",
+            "downloadBytes": 6598688544,
+            "vramMib": 6861,
+            "cardGib": 8,
+            "strength": "balanced",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "12gb",
+            "name": "Qwen3.5-9B",
+            "downloadBytes": 10445668128,
+            "vramMib": 10035,
+            "cardGib": 12,
+            "strength": "precision",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "16gb",
+            "name": "Qwen3.8-27B",
+            "downloadBytes": 14074000992,
+            "vramMib": 14848,
+            "cardGib": 16,
+            "strength": "largeDense",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "32gb",
+            "name": "Qwen4-35B-A3B",
+            "downloadBytes": 33512032704,
+            "vramMib": 21709,
+            "cardGib": 32,
+            "strength": "mostCapable",
+            "fits": false,
+            "fitsDisk": true
+          }
+        ],
+        "profileChosen": false,
+        "modelsFolder": null
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
@@ -49,7 +148,7 @@
     }
   },
   {
-    "seq": 5,
+    "seq": 6,
     "tsMs": 11000,
     "turnId": null,
     "event": {
@@ -67,7 +166,7 @@
     }
   },
   {
-    "seq": 6,
+    "seq": 7,
     "tsMs": 12000,
     "turnId": null,
     "event": {
@@ -85,7 +184,7 @@
     }
   },
   {
-    "seq": 7,
+    "seq": 8,
     "tsMs": 13000,
     "turnId": null,
     "event": {
@@ -103,7 +202,7 @@
     }
   },
   {
-    "seq": 8,
+    "seq": 9,
     "tsMs": 14000,
     "turnId": null,
     "event": {
@@ -121,7 +220,7 @@
     }
   },
   {
-    "seq": 9,
+    "seq": 10,
     "tsMs": 15000,
     "turnId": null,
     "event": {
@@ -139,7 +238,7 @@
     }
   },
   {
-    "seq": 10,
+    "seq": 11,
     "tsMs": 16000,
     "turnId": null,
     "event": {
@@ -157,7 +256,7 @@
     }
   },
   {
-    "seq": 11,
+    "seq": 12,
     "tsMs": 17000,
     "turnId": null,
     "event": {
@@ -175,7 +274,7 @@
     }
   },
   {
-    "seq": 12,
+    "seq": 13,
     "tsMs": 18000,
     "turnId": null,
     "event": {
@@ -193,7 +292,7 @@
     }
   },
   {
-    "seq": 13,
+    "seq": 14,
     "tsMs": 19000,
     "turnId": null,
     "event": {
@@ -211,7 +310,7 @@
     }
   },
   {
-    "seq": 14,
+    "seq": 15,
     "tsMs": 20000,
     "turnId": null,
     "event": {
@@ -229,7 +328,7 @@
     }
   },
   {
-    "seq": 15,
+    "seq": 16,
     "tsMs": 21000,
     "turnId": null,
     "event": {
@@ -247,7 +346,7 @@
     }
   },
   {
-    "seq": 16,
+    "seq": 17,
     "tsMs": 22000,
     "turnId": null,
     "event": {
@@ -265,7 +364,7 @@
     }
   },
   {
-    "seq": 17,
+    "seq": 18,
     "tsMs": 23000,
     "turnId": null,
     "event": {
@@ -283,7 +382,7 @@
     }
   },
   {
-    "seq": 18,
+    "seq": 19,
     "tsMs": 24000,
     "turnId": null,
     "event": {
@@ -301,7 +400,7 @@
     }
   },
   {
-    "seq": 19,
+    "seq": 20,
     "tsMs": 25000,
     "turnId": null,
     "event": {
@@ -319,7 +418,7 @@
     }
   },
   {
-    "seq": 20,
+    "seq": 21,
     "tsMs": 26000,
     "turnId": null,
     "event": {
@@ -337,7 +436,7 @@
     }
   },
   {
-    "seq": 21,
+    "seq": 22,
     "tsMs": 27000,
     "turnId": null,
     "event": {
@@ -355,7 +454,7 @@
     }
   },
   {
-    "seq": 22,
+    "seq": 23,
     "tsMs": 28000,
     "turnId": null,
     "event": {
@@ -373,7 +472,7 @@
     }
   },
   {
-    "seq": 23,
+    "seq": 24,
     "tsMs": 29000,
     "turnId": null,
     "event": {
@@ -391,7 +490,7 @@
     }
   },
   {
-    "seq": 24,
+    "seq": 25,
     "tsMs": 30000,
     "turnId": null,
     "event": {
@@ -409,7 +508,7 @@
     }
   },
   {
-    "seq": 25,
+    "seq": 26,
     "tsMs": 31000,
     "turnId": null,
     "event": {
@@ -427,7 +526,7 @@
     }
   },
   {
-    "seq": 26,
+    "seq": 27,
     "tsMs": 32000,
     "turnId": null,
     "event": {
@@ -445,7 +544,7 @@
     }
   },
   {
-    "seq": 27,
+    "seq": 28,
     "tsMs": 33000,
     "turnId": null,
     "event": {
@@ -463,7 +562,7 @@
     }
   },
   {
-    "seq": 28,
+    "seq": 29,
     "tsMs": 34000,
     "turnId": null,
     "event": {
@@ -481,7 +580,7 @@
     }
   },
   {
-    "seq": 29,
+    "seq": 30,
     "tsMs": 35000,
     "turnId": null,
     "event": {
@@ -499,7 +598,7 @@
     }
   },
   {
-    "seq": 30,
+    "seq": 31,
     "tsMs": 36000,
     "turnId": null,
     "event": {
@@ -517,7 +616,7 @@
     }
   },
   {
-    "seq": 31,
+    "seq": 32,
     "tsMs": 37000,
     "turnId": null,
     "event": {
@@ -535,7 +634,7 @@
     }
   },
   {
-    "seq": 32,
+    "seq": 33,
     "tsMs": 38000,
     "turnId": null,
     "event": {
@@ -553,7 +652,7 @@
     }
   },
   {
-    "seq": 33,
+    "seq": 34,
     "tsMs": 39000,
     "turnId": null,
     "event": {
@@ -571,7 +670,7 @@
     }
   },
   {
-    "seq": 34,
+    "seq": 35,
     "tsMs": 40000,
     "turnId": null,
     "event": {
@@ -589,7 +688,7 @@
     }
   },
   {
-    "seq": 35,
+    "seq": 36,
     "tsMs": 41000,
     "turnId": null,
     "event": {
@@ -607,7 +706,7 @@
     }
   },
   {
-    "seq": 36,
+    "seq": 37,
     "tsMs": 42000,
     "turnId": null,
     "event": {
@@ -625,7 +724,7 @@
     }
   },
   {
-    "seq": 37,
+    "seq": 38,
     "tsMs": 43000,
     "turnId": null,
     "event": {
@@ -643,7 +742,7 @@
     }
   },
   {
-    "seq": 38,
+    "seq": 39,
     "tsMs": 44000,
     "turnId": null,
     "event": {
@@ -661,7 +760,7 @@
     }
   },
   {
-    "seq": 39,
+    "seq": 40,
     "tsMs": 45000,
     "turnId": null,
     "event": {
@@ -679,7 +778,7 @@
     }
   },
   {
-    "seq": 40,
+    "seq": 41,
     "tsMs": 46000,
     "turnId": null,
     "event": {
@@ -697,7 +796,7 @@
     }
   },
   {
-    "seq": 41,
+    "seq": 42,
     "tsMs": 47000,
     "turnId": null,
     "event": {
@@ -715,7 +814,7 @@
     }
   },
   {
-    "seq": 42,
+    "seq": 43,
     "tsMs": 48000,
     "turnId": null,
     "event": {
@@ -733,7 +832,7 @@
     }
   },
   {
-    "seq": 43,
+    "seq": 44,
     "tsMs": 49000,
     "turnId": null,
     "event": {
@@ -751,7 +850,7 @@
     }
   },
   {
-    "seq": 44,
+    "seq": 45,
     "tsMs": 50000,
     "turnId": null,
     "event": {
@@ -769,7 +868,7 @@
     }
   },
   {
-    "seq": 45,
+    "seq": 46,
     "tsMs": 51000,
     "turnId": null,
     "event": {
@@ -787,7 +886,7 @@
     }
   },
   {
-    "seq": 46,
+    "seq": 47,
     "tsMs": 52000,
     "turnId": null,
     "event": {
@@ -805,7 +904,7 @@
     }
   },
   {
-    "seq": 47,
+    "seq": 48,
     "tsMs": 53000,
     "turnId": null,
     "event": {
@@ -823,7 +922,7 @@
     }
   },
   {
-    "seq": 48,
+    "seq": 49,
     "tsMs": 54000,
     "turnId": null,
     "event": {
@@ -841,7 +940,7 @@
     }
   },
   {
-    "seq": 49,
+    "seq": 50,
     "tsMs": 55000,
     "turnId": null,
     "event": {
@@ -859,7 +958,7 @@
     }
   },
   {
-    "seq": 50,
+    "seq": 51,
     "tsMs": 56000,
     "turnId": null,
     "event": {
@@ -877,7 +976,7 @@
     }
   },
   {
-    "seq": 51,
+    "seq": 52,
     "tsMs": 57000,
     "turnId": null,
     "event": {
@@ -895,7 +994,7 @@
     }
   },
   {
-    "seq": 52,
+    "seq": 53,
     "tsMs": 58000,
     "turnId": null,
     "event": {
@@ -913,7 +1012,7 @@
     }
   },
   {
-    "seq": 53,
+    "seq": 54,
     "tsMs": 59000,
     "turnId": null,
     "event": {
@@ -931,7 +1030,7 @@
     }
   },
   {
-    "seq": 54,
+    "seq": 55,
     "tsMs": 60000,
     "turnId": null,
     "event": {
@@ -949,7 +1048,7 @@
     }
   },
   {
-    "seq": 55,
+    "seq": 56,
     "tsMs": 61000,
     "turnId": null,
     "event": {
@@ -967,7 +1066,7 @@
     }
   },
   {
-    "seq": 56,
+    "seq": 57,
     "tsMs": 62000,
     "turnId": null,
     "event": {
@@ -985,7 +1084,7 @@
     }
   },
   {
-    "seq": 57,
+    "seq": 58,
     "tsMs": 63000,
     "turnId": null,
     "event": {
@@ -1003,7 +1102,7 @@
     }
   },
   {
-    "seq": 58,
+    "seq": 59,
     "tsMs": 64000,
     "turnId": null,
     "event": {
@@ -1021,7 +1120,7 @@
     }
   },
   {
-    "seq": 59,
+    "seq": 60,
     "tsMs": 64500,
     "turnId": "turn-21",
     "event": {
@@ -1033,7 +1132,7 @@
     }
   },
   {
-    "seq": 60,
+    "seq": 61,
     "tsMs": 65000,
     "turnId": null,
     "event": {
@@ -1051,7 +1150,7 @@
     }
   },
   {
-    "seq": 61,
+    "seq": 62,
     "tsMs": 65500,
     "turnId": "turn-21",
     "event": {
@@ -1060,7 +1159,7 @@
     }
   },
   {
-    "seq": 62,
+    "seq": 63,
     "tsMs": 66000,
     "turnId": null,
     "event": {
@@ -1078,7 +1177,7 @@
     }
   },
   {
-    "seq": 63,
+    "seq": 64,
     "tsMs": 66500,
     "turnId": "turn-21",
     "event": {
@@ -1087,7 +1186,7 @@
     }
   },
   {
-    "seq": 64,
+    "seq": 65,
     "tsMs": 67000,
     "turnId": null,
     "event": {
@@ -1105,7 +1204,7 @@
     }
   },
   {
-    "seq": 65,
+    "seq": 66,
     "tsMs": 67500,
     "turnId": "turn-21",
     "event": {
@@ -1114,7 +1213,7 @@
     }
   },
   {
-    "seq": 66,
+    "seq": 67,
     "tsMs": 68000,
     "turnId": null,
     "event": {
@@ -1132,7 +1231,7 @@
     }
   },
   {
-    "seq": 67,
+    "seq": 68,
     "tsMs": 68500,
     "turnId": "turn-21",
     "event": {
@@ -1141,7 +1240,7 @@
     }
   },
   {
-    "seq": 68,
+    "seq": 69,
     "tsMs": 69000,
     "turnId": null,
     "event": {
@@ -1159,7 +1258,7 @@
     }
   },
   {
-    "seq": 69,
+    "seq": 70,
     "tsMs": 69500,
     "turnId": "turn-21",
     "event": {
@@ -1168,7 +1267,7 @@
     }
   },
   {
-    "seq": 70,
+    "seq": 71,
     "tsMs": 70000,
     "turnId": null,
     "event": {
@@ -1186,7 +1285,7 @@
     }
   },
   {
-    "seq": 71,
+    "seq": 72,
     "tsMs": 70500,
     "turnId": "turn-21",
     "event": {
@@ -1195,7 +1294,7 @@
     }
   },
   {
-    "seq": 72,
+    "seq": 73,
     "tsMs": 70800,
     "turnId": "turn-21",
     "event": {
@@ -1210,7 +1309,7 @@
     }
   },
   {
-    "seq": 73,
+    "seq": 74,
     "tsMs": 71800,
     "turnId": null,
     "event": {
@@ -1228,7 +1327,7 @@
     }
   },
   {
-    "seq": 74,
+    "seq": 75,
     "tsMs": 72800,
     "turnId": null,
     "event": {
@@ -1246,7 +1345,7 @@
     }
   },
   {
-    "seq": 75,
+    "seq": 76,
     "tsMs": 73800,
     "turnId": null,
     "event": {
