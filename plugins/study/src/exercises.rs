@@ -216,6 +216,8 @@ impl ExerciseArgs {
         let Some(code) = code else {
             return Ok(None);
         };
+        // Copies: the exercise, borrowed here, keeps its code, and its language
+        // serves both the statement and the answer.
         budget.example(&ExampleArgs {
             code: code.to_owned(),
             code_language: self.code_language.clone(),
