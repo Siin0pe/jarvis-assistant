@@ -376,6 +376,9 @@
       onenter={entered}
       children={view.kind === "choose" ? undefined : came}
     />
+    {#if view.kind === "choose"}
+      <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
+    {/if}
   {/if}
 </dialog>
 

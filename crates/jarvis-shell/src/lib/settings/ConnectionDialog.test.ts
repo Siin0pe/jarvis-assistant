@@ -397,6 +397,13 @@ describe("the window that adds a connection", () => {
     expect(find(root, ".card h3").textContent).toBe("Mon courrier");
   });
 
+  it("closes from its first screen with « Fermer »", async () => {
+    const { root, dialog } = await open();
+    button(dialog(), "Fermer").click();
+    flushSync();
+    expect(root.querySelector("dialog")).toBeNull();
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();
