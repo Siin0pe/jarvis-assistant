@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
-    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput,
-    VoiceLink,
+    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnContext,
+    TurnId, UserInput, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -354,6 +354,11 @@ impl Orchestrator {
             .extra_context
             .extend(instruction.filter(|_| answered).map(str::to_owned));
         context.action = action;
+        self.launch(&mut running, context).await
+    }
+
+    /// Runs the turn of `context`, the previous one ended, in `running`.
+    async fn launch(&self, running: &mut Option<Running>, context: TurnContext) -> TurnId {
         let turn_id = context.turn.id.clone();
         let started_at_ms = context.turn.started_at_ms;
         let lang = context.turn.lang;

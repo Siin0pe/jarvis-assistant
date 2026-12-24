@@ -5,7 +5,7 @@
 use jarvis_protocol::{ListenState, WakeSource};
 
 use super::ListenController;
-use super::follow_up::Said;
+use super::follow_up::{Heard, Said};
 use super::journal::{self, Marks, OnTranscript};
 use super::schedule::Timers;
 
@@ -38,18 +38,19 @@ impl ListenController {
     /// heard whenever Jarvis is awake, even when that request was the last
     /// one heard without « Jarvis » and closed the window, and not counted
     /// as another. Consumes the utterance.
-    pub async fn hears_rest(&self, said: Said) -> bool {
+    pub(crate) async fn hears_rest(&self, said: Said) -> Heard {
         let _order = self.order.lock().await;
         let state = self.state();
-        let heard = state == ListenState::Active;
         let mut timers = self.timers.lock();
         let marks = Marks::of(&timers, tokio::time::Instant::now());
-        timers.utterance = None;
+        let started_in_window = (timers.utterance.take()).is_some_and(|said| said.in_window);
         timers.transcript = None;
-        let decision = if heard {
-            OnTranscript::Rest
+        let (heard, decision) = if state != ListenState::Active {
+            (Heard::No, OnTranscript::Outside)
+        } else if started_in_window || timers.window.is_some() {
+            (Heard::Request, OnTranscript::Rest)
         } else {
-            OnTranscript::Outside
+            (Heard::AsRest, OnTranscript::Rest)
         };
         journal::transcript(state, &marks, &said, decision);
         heard

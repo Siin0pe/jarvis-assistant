@@ -76,6 +76,17 @@ impl Orchestrator {
         }
     }
 
+    /// The rest of the last request, said in `lang` at `spoken` outside the
+    /// listening window.
+    pub(super) async fn on_rest(&self, text: String, lang: Lang, spoken: SpokenAt) {
+        if self.model_ready().is_err() {
+            self.confirm(Confirmation::ModelNotReady, lang);
+            return;
+        }
+        self.start_rest(UserInput::Voice { text, lang }, spoken)
+            .await;
+    }
+
     /// Runs `command`, said in `lang` with its speech ended at
     /// `speech_end_ms`, or says that the model handles it.
     async fn run(

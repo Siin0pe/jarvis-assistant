@@ -23,6 +23,10 @@ use uuid::Uuid;
 pub(crate) struct OpenSession {
     head: SessionHead,
     turns: Vec<Arc<Turn>>,
+    /// The turns whose request a later one holds whole (ADR-0133): shown in
+    /// the history, and never read by the model, which would do both. Not
+    /// recorded: a conversation opened again shows them to the model.
+    replaced: Vec<TurnId>,
 }
 
 impl OpenSession {
@@ -38,6 +42,7 @@ impl OpenSession {
                 updated_at_ms: session.updated_at_ms,
             },
             turns: session.turns.into_iter().map(Arc::new).collect(),
+            replaced: Vec::new(),
         }
     }
 
@@ -51,6 +56,7 @@ impl OpenSession {
                 updated_at_ms: now,
             },
             turns: Vec::new(),
+            replaced: Vec::new(),
         }
     }
 
@@ -63,9 +69,19 @@ impl OpenSession {
         &self.head
     }
 
-    /// The turns so far, for the next turn's history: one pointer each.
-    pub(crate) fn history(&self) -> Vec<Arc<Turn>> {
-        self.turns.clone()
+    /// The turns the next one reads as history, and the memory: those not
+    /// replaced, one pointer each.
+    pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
+        self.turns
+            .iter()
+            .filter(|turn| !self.replaced.contains(&turn.id))
+            .cloned()
+            .collect()
+    }
+
+    /// The turn `id` is replaced: the next one holds its request.
+    pub(crate) fn replace(&mut self, id: TurnId) {
+        self.replaced.push(id);
     }
 
     /// Adds `turn` on `profile` at `now`.
@@ -140,7 +156,7 @@ impl OpenSession {
     pub(crate) fn snapshot(&self) -> Snapshot {
         Snapshot {
             head: self.head.clone(),
-            turns: self.history(),
+            turns: self.turns.clone(),
         }
     }
 }

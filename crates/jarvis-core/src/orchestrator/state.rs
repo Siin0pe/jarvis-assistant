@@ -106,8 +106,8 @@ pub(super) struct OpenRequest {
     pub(super) turn_id: TurnId,
     /// When its answer's first text came, `None` before.
     pub(super) answered_at_ms: Option<jarvis_protocol::Timestamp>,
-    /// How many utterances were joined to its first one.
-    pub(super) joined: u8,
+    /// How many utterances went on with its first one.
+    pub(super) rests: u8,
 }
 
 impl Shared {
@@ -161,7 +161,7 @@ impl Shared {
             ended_at_ms: None,
         };
         // The history the engine reads: the turns before this one.
-        let history = self.session.history();
+        let history = self.session.context();
         self.session.push(turn.clone(), profile.name.clone(), now);
         self.heard = Some(FirstWord {
             turn_id: turn.id.clone(),

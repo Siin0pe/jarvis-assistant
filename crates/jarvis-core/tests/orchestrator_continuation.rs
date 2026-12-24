@@ -134,6 +134,18 @@ impl Rig {
     }
 }
 
+fn timer() -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new("jarvis.clock"),
+        label: None,
+        summary: None,
+        decision: None,
+        tool: "clock.timer".to_owned(),
+        arguments: json!({}),
+    }
+}
+
 #[tokio::test]
 async fn speech_that_resumes_before_the_answer_goes_on_with_the_request() {
     let (mut rig, first) = Rig::started().await;
@@ -195,16 +207,7 @@ async fn a_cough_before_the_answer_joins_nothing() {
 #[tokio::test]
 async fn a_request_whose_tool_ran_is_never_sent_again() {
     let (mut rig, _) = Rig::started().await;
-    let call = ToolCall {
-        id: ToolCallId::new("c1"),
-        plugin_id: PluginId::new("jarvis.clock"),
-        label: None,
-        summary: None,
-        decision: None,
-        tool: "clock.timer".to_owned(),
-        arguments: json!({}),
-    };
-    rig.engine(EngineEvent::ToolUse(call), |event| {
+    rig.engine(EngineEvent::ToolUse(timer()), |event| {
         matches!(event, Event::ToolCall { .. })
     })
     .await;
@@ -282,4 +285,63 @@ async fn a_request_takes_three_rests_at_most() {
         rig.says("et").await;
     }
     assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn a_correction_replaces_the_request_it_takes_back() {
+    for correction in [
+        "Non, plutôt dans vingt minutes",
+        "Euh non, laisse, mets de la musique",
+        "En fait à Paris",
+        "Attends, cinq minutes",
+    ] {
+        let (mut rig, first) = Rig::started().await;
+        assert_eq!(rig.says(correction).await.1, correction);
+        assert_eq!(rig.status(&first), TurnStatus::Interrupted);
+        // What is taken back stays before the model's eyes.
+        assert_eq!(rig.engine.history(), [START]);
+    }
+    let (mut rig, _) = Rig::started().await;
+    let rest = "en faisant attention";
+    assert_eq!(rig.says(rest).await.1, format!("{START} {rest}"));
+}
+
+#[tokio::test]
+async fn the_model_never_reads_the_start_of_a_joined_request() {
+    let (mut rig, _) = Rig::started().await;
+    rig.says(REST).await;
+    assert_eq!(rig.engine.history(), Vec::<String>::new());
+    let (_, whole) = rig.says("à Paris").await;
+    assert_eq!(rig.engine.history(), Vec::<String>::new());
+    // The user still sees each of them.
+    assert_eq!(rig.orchestrator.session().turns.len(), 3);
+
+    rig.answers().await;
+    rig.ends().await;
+    rig.says("Quelle heure est-il ?").await;
+    assert_eq!(rig.engine.history(), [whole]);
+}
+
+#[tokio::test]
+async fn a_rest_whose_request_calls_a_tool_as_it_is_stopped_is_judged_by_itself() {
+    // In the window, a request of its own.
+    let (mut rig, _) = Rig::started().await;
+    rig.engine.last_words(EngineEvent::ToolUse(timer()));
+    let (_, request) = rig.says("de").await;
+    assert_eq!(request, format!("{START} de"));
+    assert_eq!(rig.says(REST).await.1, REST);
+
+    // Outside it, another voice: nothing starts.
+    let (mut rig, _) = Rig::started().await;
+    for asked in 1..=3 {
+        rig.answers().await;
+        rig.ends().await;
+        if asked == 3 {
+            rig.engine.last_words(EngineEvent::ToolUse(timer()));
+        }
+        rig.says(START).await;
+    }
+    let turns = rig.orchestrator.session().turns.len();
+    rig.hears(said(REST, Lang::Fr)).await;
+    assert_eq!(rig.orchestrator.session().turns.len(), turns);
 }

@@ -17,16 +17,20 @@ Nemotron gives no sign that a sentence is over: it seldom writes a final punctua
 2. **The rest of a closed request is joined to it by the core.** `voice.final` carries when its speech started (`speech_start_ms`). When that is within 3 s of the last spoken turn's start and before the first text of its answer, the transcript is added to that turn's request: the turn is interrupted if it still runs, and a new one starts with the whole request (`orchestrator/continuation.rs`). A short answer written to its end while the user went on speaking is replaced too. This covers the word cut in its middle (« à com »), which no list can tell.
 3. **A rest is heard even when its request closed the listening window**, and does not count towards the 3 requests heard without « Jarvis »: it is the same request. A request takes 3 rests at most, so a television cannot lengthen it for ever.
 4. **What is never joined**: a direct command (« stop »), and what is said after one, after « Jarvis », the listening shortcut or the push-to-talk key, or after a turn cut by hand; the rest of a turn that called a tool (a second turn would do it again), waits on a card or failed; and anything said after a typed request.
-5. `PROTOCOL_VERSION` is 62: `voice.final` has `speechStartMs`.
+5. **A rest that takes the request back replaces it.** « Non, plutôt dans vingt minutes » opens on a word of correction (« non », « laisse », « attends », « en fait »…, one short list per language in `continuation.rs`): it starts a turn of its own, and the model reads the request it corrects in the history. Joined, the model did both one time in five ([stt-bench.md](../research/stt-bench.md), « What the model makes of a joined request »).
+6. **The model never reads a start that was joined**: the turn stays in the user's history, and neither the next requests nor the memory read it (`OpenSession::context`).
+7. **A rest outside the listening window is nothing by itself.** When the turn it goes on with calls a tool before it is replaced, the rest is dropped, and that turn stays stopped if the call came while it was being stopped; inside the window, it is a request of its own (`Orchestrator::start_rest`).
+8. `PROTOCOL_VERSION` is 62: `voice.final` has `speechStartMs`.
 
 ## Consequences
 
 - A finished request that ends on a listed word (« ouvre-le », « éteins-les ») is answered 1.2 s later. The recognizer writes « ouvre le » with the hyphen too, so the two cannot be told apart. So is one that ends on a lone « E » (« vitamine E »), which is how it often writes « euh ».
 - On synthetic French with a pause of 1.1 to 2 s in the sentence, 19 requests of 30 reach the model whole, against 2, and the median delay of finished sentences does not move ([stt-bench.md](../research/stt-bench.md), « A sentence cut by a hesitation »). Spontaneous speech is not measured: 2 s and 3 s stay proposed until it is.
-- The interrupted turn stays in the history, with the start of the request alone.
+- The interrupted turn stays in the history the user sees, with the start of the request alone. That it was replaced is not recorded: once the conversation is resumed from the history, the model reads it again.
 - With the medium and heavy recognition models, the second pass reads the whole audio of a request the endpointer held (point 1), up to its 8 s. For a request joined by the core (point 2), each part was read on its own.
 - A rest that is a direct command by itself runs as one: « mets la musique en… » then « pause » pauses listening.
-- Another person who speaks within those 3 s, before the answer, is joined to the request. Without the join they already started a turn that replaced it.
+- Another person who speaks within those 3 s, before the answer, is joined to the request, and so is a second request (« quelle heure est-il », « ouvre la calculatrice »): the models then did what was asked. Without the join, the second sentence replaced the first.
+- A correction that opens on no listed word (« à Paris, je veux dire ») is joined, and the model may do both.
 - Once Jarvis is back to rest or paused, a rest is another voice (EF-25).
 
 ## Rejected

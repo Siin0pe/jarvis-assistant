@@ -27,7 +27,7 @@ use super::Orchestrator;
 use super::state::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
-use crate::listen::{Cue, Exchange, FollowUp, Said};
+use crate::listen::{Cue, Exchange, FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -81,7 +81,10 @@ impl Orchestrator {
                     start_ms: speech_start_ms,
                     end_ms: speech_end_ms,
                 };
-                if self.hears(&text, spoken).await {
+                let heard = self.hears(&text, spoken).await;
+                if heard == Heard::AsRest {
+                    self.on_rest(text, lang, spoken).await;
+                } else if heard == Heard::Request {
                     self.on_said(text, lang, spoken).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
@@ -146,9 +149,9 @@ impl Orchestrator {
         }
     }
 
-    /// Whether `text`, said at `spoken`, is a request to Jarvis: the rest of
-    /// the last one, or one the listening window hears.
-    async fn hears(&self, text: &str, spoken: SpokenAt) -> bool {
+    /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
+    /// request, or one the listening window hears.
+    async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
         if DirectCommand::recognize(text).is_some() {
             self.close_request();
         }
@@ -156,8 +159,10 @@ impl Orchestrator {
         // A flow of speech or a sound is left to the window's own rules.
         if matches!(said.follow_up, FollowUp::Answers(_)) && self.goes_on(spoken.start_ms) {
             self.listen.hears_rest(said).await
+        } else if self.listen.hears_final(said).await {
+            Heard::Request
         } else {
-            self.listen.hears_final(said).await
+            Heard::No
         }
     }
 
