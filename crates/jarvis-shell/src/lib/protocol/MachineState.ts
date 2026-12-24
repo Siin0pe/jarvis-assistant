@@ -34,7 +34,9 @@ driverTooOld: boolean,
 /**
  * The catalogue tier the card's memory proposes: the largest whose
  * card size it reaches, the smallest of the catalogue when none does or
- * when there is no card. `None` when the catalogue has no tier.
+ * when there is no card. In the journey's state, a lighter tier when the
+ * models' disk has no room for that one. `None` when the catalogue has
+ * no tier.
  */
 proposedProfile: ModelProfileId | null, 
 /**

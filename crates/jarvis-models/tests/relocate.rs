@@ -438,3 +438,52 @@ async fn models_moved_elsewhere_go_back_to_the_default_folder() {
     ));
     assert_eq!(fs::read(default.join("model.gguf")).unwrap(), b"weights");
 }
+
+#[tokio::test]
+async fn the_jarvis_folder_left_empty_goes_with_the_old_models() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    write(&current.join("same.gguf"), b"same");
+    let old = |disk: &str| {
+        let models = temp.path().join(disk).join("Jarvis").join("models");
+        write(&models.join("same.gguf"), b"same");
+        models
+    };
+    let (alone, beside, default) = (old("alone"), old("beside"), old("default"));
+    write(&beside.with_file_name("mine.txt"), b"mine");
+    let location = disk_location(&current, &default, &[]);
+
+    for previous in [&alone, &beside, &default] {
+        location.cleanup(&previous.to_string_lossy()).await.unwrap();
+        assert!(!previous.exists(), "{}", previous.display());
+    }
+
+    assert!(!temp.path().join("alone/Jarvis").exists());
+    assert!(temp.path().join("alone").exists(), "the user's own folder");
+    assert!(temp.path().join("beside/Jarvis/mine.txt").exists());
+    assert!(
+        temp.path().join("default/Jarvis").exists(),
+        "the data folder"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_jarvis_link_above_the_old_models_stays() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    write(&current.join("same.gguf"), b"same");
+    let real = temp.path().join("real");
+    write(&real.join("models").join("same.gguf"), b"same");
+    let link = temp.path().join("Jarvis");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let location = disk_location(&current, &current, &[]);
+
+    location
+        .cleanup(&link.join("models").to_string_lossy())
+        .await
+        .unwrap();
+
+    assert!(!real.join("models").exists());
+    assert!(fs::symlink_metadata(&link).is_ok(), "the user's link");
+}

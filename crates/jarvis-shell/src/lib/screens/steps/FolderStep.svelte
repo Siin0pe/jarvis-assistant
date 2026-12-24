@@ -81,10 +81,16 @@
     {#if report.neededBytes !== null}
       <div class="part">
         <dt class="label">{texts.journey.folderStep.needed}</dt>
-        <dd class="value">{volumeText(report.neededBytes)}</dd>
+        <dd class="value">
+          {report.neededBytes === 0 ? texts.journey.folderStep.nothing : volumeText(report.neededBytes)}
+        </dd>
       </div>
     {/if}
   </dl>
+
+  {#if report.lighterModel}
+    <p class="lighter" role="status">{texts.journey.folderStep.lighter}</p>
+  {/if}
 
   {#if report.changeable}
     <div class="actions">
@@ -149,6 +155,14 @@
     font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
+  }
+
+  .lighter {
+    max-width: 560px;
+    margin: var(--space-16) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-list);
+    color: var(--color-warning);
   }
 
   .reading {

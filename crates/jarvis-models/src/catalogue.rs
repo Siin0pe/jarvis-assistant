@@ -6,9 +6,11 @@
 //! The picks come from the research of 2026-12-09; the S1 spike
 //! checks them.
 
+use std::path::Path;
+
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, ModelPart, ModelProfile, ModelProfileId, ModelStrength,
-    ProfileOrigin, RecognitionModel, SavedProfiles,
+    CatalogueModel, CatalogueTier, MissingModels, ModelPart, ModelProfile, ModelProfileId,
+    ModelStrength, ProfileOrigin, RecognitionModel, SavedProfiles,
 };
 
 /// The name of the profile a GGUF file the user brought is recorded as
@@ -16,7 +18,8 @@ use jarvis_protocol::{
 /// replaces it.
 pub use jarvis_protocol::CUSTOM_PROFILE;
 
-use crate::manifest::Manifest;
+use crate::installed::bytes_to_download;
+use crate::manifest::{Manifest, Model};
 
 /// The address llama-server listens on for a local profile.
 const BASE_URL: &str = jarvis_protocol::LOCAL_MODEL_SERVER;
@@ -218,11 +221,10 @@ fn download_bytes(manifest: &Manifest, id: &str) -> Option<u64> {
     Some(model.files.iter().map(|file| file.size).sum())
 }
 
-/// The bytes a first launch downloads for listening and the voices: every
+/// The models a first launch downloads for listening and the voices: every
 /// such model of `manifest` but the recognition models other than the light
 /// one, which the user chooses later.
-#[must_use]
-pub fn speech_bytes(manifest: &Manifest) -> u64 {
+fn speech_models(manifest: &Manifest) -> impl Iterator<Item = &Model> {
     let chosen_later = |id: &str| {
         RecognitionModel::ALL
             .iter()
@@ -231,17 +233,40 @@ pub fn speech_bytes(manifest: &Manifest) -> u64 {
     manifest
         .needed()
         .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
-        .filter(|(model, _)| !chosen_later(&model.id))
-        .flat_map(|(model, _)| &model.files)
-        .map(|file| file.size)
-        .sum()
+        .map(|(model, _)| model)
+        .filter(move |model| !chosen_later(&model.id))
+}
+
+/// What the models folder `dest` does not hold yet, for listening, the voices
+/// and each profile of the catalogue, a retired one included: a recorded
+/// choice may name it. Blocking.
+#[must_use]
+pub fn missing(manifest: &Manifest, dest: &Path) -> MissingModels {
+    let entry = |id: &str| Some(bytes_to_download(dest, manifest.model(id).ok()?));
+    MissingModels {
+        speech: speech_models(manifest)
+            .map(|model| bytes_to_download(dest, model))
+            .sum(),
+        recognition: RecognitionModel::ALL
+            .into_iter()
+            .filter(|model| *model != RecognitionModel::Light)
+            .filter_map(|model| Some((model, entry(model.model_id())?)))
+            .collect(),
+        profiles: TIERS
+            .iter()
+            .filter_map(|tier| {
+                let needed = entry(tier.model_id)? + entry(tier.mmproj_id)?;
+                Some((ModelProfileId::new(tier.name), needed))
+            })
+            .collect(),
+    }
 }
 
 /// The language models the journey's « Le modèle » step offers,
 /// from `models.lock`: each tier's name, the bytes it downloads (its model
 /// and its vision projector), the video memory the research note estimates
-/// and what it does best. `fits` starts `true`; the core judges the card it
-/// found. A tier whose entries are not in `manifest` is left out, and so is a
+/// and what it does best. `fits` and `fits_disk` start `true`; the core
+/// judges the card and the disk it found. A tier whose entries are not in `manifest` is left out, and so is a
 /// retired one unless it is `chosen`.
 #[must_use]
 pub fn models(manifest: &Manifest, chosen: Option<&ModelProfileId>) -> Vec<CatalogueModel> {
@@ -259,6 +284,7 @@ pub fn models(manifest: &Manifest, chosen: Option<&ModelProfileId>) -> Vec<Catal
                 card_gib: jarvis_protocol::Gib::new(tier.size_gib),
                 strength: tier.strength,
                 fits: true,
+                fits_disk: true,
             })
         })
         .collect()

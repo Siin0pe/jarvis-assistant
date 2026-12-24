@@ -69,6 +69,12 @@ export function cardMemory(journey: OnboardingState): string | null {
   return mib === null ? null : `${gigabytes(mib)} ${texts.telemetry.units.gigabytes}`;
 }
 
+/** Why a model cannot be chosen, the card first; `null` when it can. */
+function refusalReason(model: CatalogueModel, memory: string | null): string | null {
+  if (!model.fits) return texts.journey.modelStep.tooBig(model.cardGib, memory);
+  return model.fitsDisk ? null : texts.journey.modelStep.noRoom;
+}
+
 /**
  * The row of a model of the catalogue, as the core judged it. A model the
  * card cannot hold says the card it asks for, beside the memory of the
@@ -86,7 +92,7 @@ export function catalogueRow(
     memory: texts.journey.modelStep.memory(model.cardGib),
     download: volumeText(model.downloadBytes),
     strength: texts.journey.modelStep.strengths[model.strength],
-    reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib, memory),
+    reason: refusalReason(model, memory),
     proposed: model.profile === proposed,
     custom: false,
   };
