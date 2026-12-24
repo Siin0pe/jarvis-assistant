@@ -1,14 +1,15 @@
 //! Windows screen capture, through Windows Graphics Capture (`windows-capture`,
-//! MIT): one frame of the chosen monitor, then the plugin cuts the requested
-//! zone out of it. The monitors, their names and their places on the desktop
-//! come from `display-info` (Apache-2.0), which reads them with
-//! `GetMonitorInfoW` and `EnumDisplaySettingsW`, so the plugin keeps no
-//! `unsafe` of its own.
+//! MIT): one frame of the chosen monitor, or of the window Jarvis's own hides
+//! there, then the plugin cuts the requested zone out of it. The monitors,
+//! their names and their places on the desktop come from `display-info`
+//! (Apache-2.0), which reads them with `GetMonitorInfoW` and
+//! `EnumDisplaySettingsW`, so the plugin keeps no `unsafe` of its own.
 
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 use display_info::DisplayInfo;
+use jarvis_desktop::open_windows;
 use tokio_util::sync::CancellationToken;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame as CapturedFrame;
@@ -16,17 +17,23 @@ use windows_capture::graphics_capture_api::InternalCaptureControl;
 use windows_capture::monitor::Monitor;
 use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
-    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
+    GraphicsCaptureItemType, MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 use windows_capture::window::Window;
 
-use super::ports::Capturer;
+use super::behind::{hidden_by_jarvis, screen_before_jarvis};
+use super::ports::{Capturer, Shot};
 use crate::frame::{CaptureError, Frame};
 use crate::screens::Display;
 
 /// The 30 s a tool gets (§6.2): a capture that has sent no frame by then is
 /// given up.
 const CAPTURE_LIMIT: Duration = Duration::from_secs(30);
+
+/// How long the window behind Jarvis's has to give its frame, proposed: a
+/// frame comes within a few of the screen's refreshes, and a program that
+/// draws nothing while it is hidden leaves the screen itself to capture.
+const HIDDEN_LIMIT: Duration = Duration::from_secs(2);
 
 /// How often the wait looks at the call's cancel token. Short enough that a
 /// « stop » frees the capture thread and its frame well within the 200 ms a
@@ -40,16 +47,18 @@ pub(crate) struct SystemCapturer;
 impl Capturer for SystemCapturer {
     fn screens(&self) -> Result<Vec<Display>, CaptureError> {
         let displays = DisplayInfo::all().map_err(|err| CaptureError::Capture(err.to_string()))?;
-        // The monitor holding most of the foreground window; none when no
-        // window has the focus (the desktop, a locked session).
-        let active = Window::foreground()
-            .ok()
-            .and_then(|window| window.monitor())
-            .map(|monitor| monitor.as_raw_hmonitor());
+        // The monitor holding most of the foreground window, or of the one
+        // used before it when it is Jarvis's; none when no window has the
+        // focus (the desktop, a locked session).
+        let active = Window::foreground().ok().and_then(|window| {
+            let focused = window.as_raw_hwnd().addr();
+            screen_before_jarvis(&open_windows().unwrap_or_default(), focused)
+                .or_else(|| Some(window.monitor()?.as_raw_hmonitor().addr()))
+        });
         Ok(displays
             .into_iter()
             .map(|display| Display {
-                active: active == Some(display.raw_handle.0),
+                active: active == Some(display.raw_handle.0.addr()),
                 name: if display.friendly_name.trim().is_empty() {
                     display.name.clone()
                 } else {
@@ -65,7 +74,7 @@ impl Capturer for SystemCapturer {
             .collect())
     }
 
-    fn capture(&self, screen: &Display, cancel: &CancellationToken) -> Result<Frame, CaptureError> {
+    fn capture(&self, screen: &Display, cancel: &CancellationToken) -> Result<Shot, CaptureError> {
         if cancel.is_cancelled() {
             return Err(CaptureError::Cancelled);
         }
@@ -74,54 +83,87 @@ impl Capturer for SystemCapturer {
         let display = DisplayInfo::from_name(&screen.id)
             .map_err(|err| CaptureError::Capture(format!("{}: {err}", screen.id)))?;
         let monitor = Monitor::from_raw_hmonitor(display.raw_handle.0);
-        let (sender, receiver) = sync_channel(1);
-        let settings = Settings::new(
-            monitor,
-            CursorCaptureSettings::Default,
-            DrawBorderSettings::Default,
-            SecondaryWindowSettings::Default,
-            MinimumUpdateIntervalSettings::Default,
-            DirtyRegionSettings::Default,
-            ColorFormat::Rgba8,
-            sender,
-        );
-        let control = OneFrame::start_free_threaded(settings)
-            .map_err(|err| CaptureError::Capture(err.to_string()))?;
-        let deadline = Instant::now() + CAPTURE_LIMIT;
-        loop {
-            let waited = deadline
-                .saturating_duration_since(Instant::now())
-                .min(CANCEL_POLL);
-            match receiver.recv_timeout(waited) {
-                Ok(Ok(frame)) => {
-                    join(control)?;
-                    return Ok(frame);
+        let windows = open_windows().unwrap_or_default();
+        if let Some(hidden) = hidden_by_jarvis(&windows, display.raw_handle.0.addr()) {
+            // A number the system reads as a handle, never an address read.
+            let window = Window::from_raw_hwnd(std::ptr::without_provenance_mut(hidden.id));
+            match one_frame(window, HIDDEN_LIMIT, cancel) {
+                Ok(frame) => {
+                    return Ok(Shot {
+                        frame,
+                        behind_jarvis: Some(hidden.app.as_str().to_owned()),
+                    });
                 }
-                Ok(Err(err)) => {
-                    join(control)?;
-                    return Err(err);
-                }
-                Err(RecvTimeoutError::Timeout) if cancel.is_cancelled() => {
-                    control
-                        .stop()
-                        .map_err(|err| CaptureError::Capture(err.to_string()))?;
-                    return Err(CaptureError::Cancelled);
-                }
-                Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
-                    control
-                        .stop()
-                        .map_err(|err| CaptureError::Capture(err.to_string()))?;
-                    return Err(CaptureError::Capture(
-                        "no frame arrived within 30 s".to_owned(),
-                    ));
-                }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => {
-                    join(control)?;
-                    return Err(CaptureError::Capture(
-                        "the capture stopped before a frame arrived".to_owned(),
-                    ));
-                }
+                Err(CaptureError::Cancelled) => return Err(CaptureError::Cancelled),
+                // Closed meanwhile, or it draws nothing while hidden.
+                Err(_) => {}
+            }
+        }
+        Ok(Shot {
+            frame: one_frame(monitor, CAPTURE_LIMIT, cancel)?,
+            behind_jarvis: None,
+        })
+    }
+}
+
+/// The first frame of `item`, a monitor or a window, waited for at most
+/// `limit`.
+fn one_frame<Item>(
+    item: Item,
+    limit: Duration,
+    cancel: &CancellationToken,
+) -> Result<Frame, CaptureError>
+where
+    Item: TryInto<GraphicsCaptureItemType> + Send + 'static,
+{
+    let (sender, receiver) = sync_channel(1);
+    let settings = Settings::new(
+        item,
+        CursorCaptureSettings::Default,
+        DrawBorderSettings::Default,
+        SecondaryWindowSettings::Default,
+        MinimumUpdateIntervalSettings::Default,
+        DirtyRegionSettings::Default,
+        ColorFormat::Rgba8,
+        sender,
+    );
+    let control = OneFrame::start_free_threaded(settings)
+        .map_err(|err| CaptureError::Capture(err.to_string()))?;
+    let deadline = Instant::now() + limit;
+    loop {
+        let waited = deadline
+            .saturating_duration_since(Instant::now())
+            .min(CANCEL_POLL);
+        match receiver.recv_timeout(waited) {
+            Ok(Ok(frame)) => {
+                join(control)?;
+                return Ok(frame);
+            }
+            Ok(Err(err)) => {
+                join(control)?;
+                return Err(err);
+            }
+            Err(RecvTimeoutError::Timeout) if cancel.is_cancelled() => {
+                control
+                    .stop()
+                    .map_err(|err| CaptureError::Capture(err.to_string()))?;
+                return Err(CaptureError::Cancelled);
+            }
+            Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
+                control
+                    .stop()
+                    .map_err(|err| CaptureError::Capture(err.to_string()))?;
+                return Err(CaptureError::Capture(format!(
+                    "no frame arrived within {} s",
+                    limit.as_secs()
+                )));
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                join(control)?;
+                return Err(CaptureError::Capture(
+                    "the capture stopped before a frame arrived".to_owned(),
+                ));
             }
         }
     }

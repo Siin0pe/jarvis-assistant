@@ -425,6 +425,60 @@ pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
     "summarise",
 ];
 
+/// How an answer says what it is about to do.
+pub(super) const ANNOUNCEMENTS: &[&str] = &[
+    "je vais ",
+    "j'essaie de ",
+    "j'essaie d'",
+    "laisse-moi ",
+    "je regarde ",
+    "i will ",
+    "i'll ",
+    "i'm going to ",
+    "let me ",
+];
+
+/// What « je vais » announces, after a tool ran, that asks for no other one.
+pub(super) const NOTHING_TO_CALL: &[&str] = &[
+    "attendre",
+    "avoir besoin",
+    "devoir",
+    "essayer de te répondre",
+    "essayer de t'expliquer",
+    "essayer de t'aider",
+    "essayer d'être",
+    "être",
+    "garder",
+    "laisser",
+    "m'arrêter là",
+    "rester",
+    "te laisser",
+    "be",
+    "have to",
+    "keep",
+    "leave",
+    "let you",
+    "need",
+    "stop there",
+    "try to be",
+    "wait",
+];
+
+/// What makes an announcement wait for the user's answer (« dis-moi laquelle
+/// et je vais l'ouvrir »).
+pub(super) const WAITS_FOR_THE_USER: &[&str] = &[
+    "dis-moi",
+    "dis moi",
+    "si tu ",
+    "quand tu ",
+    "dès que tu ",
+    "tell me",
+    "let me know",
+    "if you ",
+    "once you ",
+    "when you ",
+];
+
 /// Words right before a claim that make it a condition or a reported
 /// clause, not a claim (« Si je supprime… », « tu veux que je note »).
 pub(super) const SUBORDINATORS: &[&str] = &["si", "que", "qu'", "if", "whether"];

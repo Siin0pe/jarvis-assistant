@@ -130,6 +130,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
+| [0139](ADR-0139-open-windows.md) | The open windows are listed with their application and title, an open application is brought to the front, the Store's are opened, and a look at the screen goes past Jarvis's own window | Proposed |
 
 ## Template
 

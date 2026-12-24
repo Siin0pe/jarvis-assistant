@@ -32,8 +32,9 @@ pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 
 use phrases::{
-    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
-    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
+    ACTION_CLAIMS, ACTION_PARTICIPLES, ANNOUNCEMENTS, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE,
+    NOTHING_TO_CALL, PRONOUN_ADVERBS, PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS,
+    SENTENCE_LEADS, WAITS_FOR_THE_USER, WHOLE_SENTENCE_CLAIMS,
 };
 use words::{normalize, starts_a_word, subordinate};
 
@@ -101,6 +102,44 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
             || unseen::claimed(sentence);
     }
     refusal.then_some(Claim::Refusal)
+}
+
+/// Whether `answer`, given after a tool ran, ends by announcing a step and
+/// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
+/// nothing follows (JAR-527). Only its last sentence counts: what comes
+/// before tells what the tool read, and a question hands over to the user. Nor
+/// does a colon announce a step: what follows it is the answer (« Je vais
+/// faire simple : … »), and what comes after one is reported.
+pub(super) fn announces(answer: &str) -> bool {
+    let answer = normalize(answer);
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(&answer);
+    sentences.extend(splitter.flush());
+    let Some(last) = sentences
+        .iter()
+        .map(|sentence| sentence.trim())
+        .rfind(|sentence| sentence.contains(char::is_alphabetic))
+    else {
+        return false;
+    };
+    let told = last.trim_end_matches(['»', '"', '”', ')', ' ']);
+    if told.ends_with('?')
+        || told.contains(": ")
+        || WAITS_FOR_THE_USER.iter().any(|words| last.contains(words))
+    {
+        return false;
+    }
+    ANNOUNCEMENTS.iter().any(|pattern| {
+        found(last, pattern, Future::NoAction)
+            && last.split_once(pattern).is_some_and(|(before, after)| {
+                !before.contains(['«', '"', '“'])
+                    && !NOTHING_TO_CALL.iter().any(|words| {
+                        after.strip_prefix(words).is_some_and(|rest| {
+                            !rest.chars().next().is_some_and(char::is_alphanumeric)
+                        })
+                    })
+            })
+    })
 }
 
 /// Whether `sentence`, normalized, claims an action.
@@ -173,9 +212,10 @@ fn found(sentence: &str, pattern: &str, future: Future) -> bool {
         let end = at + pattern.len();
         let after = &sentence[end..];
         let whole = starts_a_word(sentence, at)
-            && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
+            && (pattern.ends_with([' ', '\''])
+                || !after.chars().next().is_some_and(char::is_alphanumeric));
         let no_action = future == Future::NoAction
-            && ["je vais ", "i will ", "i'll "].contains(&pattern)
+            && ANNOUNCEMENTS.contains(&pattern)
             && NO_ACTION_AFTER_FUTURE.iter().any(|words| {
                 // Whole words (« bien » is not the start of « bientôt »), and
                 // no verb after them: « Je vais bien noter » acts.

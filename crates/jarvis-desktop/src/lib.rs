@@ -1,5 +1,5 @@
 //! The computer Jarvis runs on, the same on every system: its battery, its
-//! sound volume, its applications and its folders.
+//! sound volume, its applications, its open windows and its folders.
 //!
 //! A caller never names a system: it calls the functions below. The system is
 //! chosen once, here, for the whole crate. Each one is a folder that
@@ -18,6 +18,7 @@ mod battery;
 mod contract;
 mod error;
 mod volume;
+mod window;
 
 // The one place that chooses the system.
 #[cfg(windows)]
@@ -39,14 +40,22 @@ use self::macos as system;
 #[cfg(any(windows, target_os = "macos"))]
 mod scalar;
 
+// Only Windows reads its windows' places so far.
+#[cfg(any(windows, test))]
+mod area;
+
 use std::path::Path;
 
-use contract::{AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _};
+use contract::{
+    AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _,
+    WindowManager as _,
+};
 
 pub use apps::{APPS_MAX, App};
 pub use battery::Battery;
 pub use error::DesktopError;
 pub use volume::{Level, Volume};
+pub use window::{AppName, Place, Window};
 
 /// The battery of this computer, `None` without one.
 #[must_use]
@@ -94,6 +103,25 @@ pub fn open_application(app: &App) -> Result<(), DesktopError> {
             what: format!("{} could not be opened", app.name),
             source,
         })
+}
+
+/// The windows the taskbar shows, the front one first.
+///
+/// # Errors
+///
+/// The system has no way to list them here yet, or refuses.
+pub fn open_windows() -> Result<Vec<Window>, DesktopError> {
+    system::SystemWindows.windows()
+}
+
+/// Brings `window`, one of [`open_windows`], to the front, restored when it
+/// is minimized.
+///
+/// # Errors
+///
+/// The window was closed, or the system kept another one in front.
+pub fn raise_window(window: &Window) -> Result<(), DesktopError> {
+    system::SystemWindows.raise(window)
 }
 
 /// Opens `folder` in the system's file manager; its window lives on when

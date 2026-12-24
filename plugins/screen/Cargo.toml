@@ -14,6 +14,8 @@ path = "src/main.rs"
 
 [dependencies]
 base64.workspace = true
+# The open windows, to look past Jarvis's own.
+jarvis-desktop.workspace = true
 png.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).

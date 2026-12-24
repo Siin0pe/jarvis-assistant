@@ -3111,6 +3111,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "windows",
+ "winsafe",
 ]
 
 [[package]]
@@ -3344,6 +3345,7 @@ version = "0.1.0-beta.11"
 dependencies = [
  "base64 0.22.1",
  "display-info",
+ "jarvis-desktop",
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "parking_lot",

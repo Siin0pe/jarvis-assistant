@@ -51,7 +51,7 @@ Design principles (spec §5):
 | `jarvis-process` | lib | Child processes that die with Jarvis, with their whole tree: job object on Windows, process group on Unix, `PR_SET_PDEATHSIG` on Linux; the error output's last line kept apart from the status, never logged | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
 | `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, crash and stop. `HttpConnector`: reaches a connection's MCP server online over Streamable HTTP and signs in in the browser (the `McpConnector` port) | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md), [ADR-0102](../decisions/ADR-0102-connections.md)) |
 | `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), the links between parts, a presentation's slides in order, a `.docx` read page by page and a new Word sheet written from blocks. Shared by the office plugin's closed files and the study plugin | Built |
-| `jarvis-desktop` | lib | The computer, the same on every system: battery, sound volume read and set, applications listed and opened, folders opened. The system is chosen once, in `lib.rs`; `windows/`, `linux/` and `macos/` each implement the traits of `contract.rs` ([ADR-0137](../decisions/ADR-0137-one-crate-for-the-computer.md)) | Built; macOS never run on a Mac |
+| `jarvis-desktop` | lib | The computer, the same on every system: battery, sound volume read and set, applications listed and opened, windows listed and brought to the front ([ADR-0139](../decisions/ADR-0139-open-windows.md)), folders opened. The system is chosen once, in `lib.rs`; `windows/`, `linux/` and `macos/` each implement the traits of `contract.rs` ([ADR-0137](../decisions/ADR-0137-one-crate-for-the-computer.md)) | Built; macOS never run on a Mac |
 | `jarvis-echo` (`plugins/echo`) | lib + bin `jarvis-echo` | Test plugin, never shipped: a minimal MCP server whose tools answer, report the turn id, wait for a cancel, send a notice or crash | Built |
 | `jarvis-screen` (`plugins/screen`) | bin `jarvis-screen` | Screen plugin: `screen.look { x, y, width, height }` captures a zone of the primary screen (the whole screen when the arguments are left out) and returns it as an MCP image for the model's vision projector (EF-09). Read-only, its text untrusted | Built: Windows Graphics Capture through `windows-capture`; Linux and macOS capture and an interactive selector are planned |
 | `jarvis-system` (`plugins/system`) | bin `jarvis-system` | Plugin `jarvis.system`: a closed list of typed commands: date and time, disks, processor, memory and battery, programs running, volume read and set, an application of the system's menu or a folder opened; never a shell | Built and shipped ([ADR-0092](../decisions/ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md)) |
@@ -96,7 +96,7 @@ Normal and build dependencies; development ones are in the script's second list.
 | `jarvis-bench` | `jarvis-models`, `jarvis-protocol`, `jarvis-voice` |
 | `jarvis-ooxml` | none |
 | `jarvis-desktop` | none |
-| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `system` also `jarvis-desktop`; every plugin also `jarvis-protocol-derive`, its tools' names |
+| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `system` and `screen` also `jarvis-desktop`; every plugin also `jarvis-protocol-derive`, its tools' names |
 | `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
 
 The plugins speak MCP through `rmcp` and need no crate of the workspace to run: their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.
@@ -138,7 +138,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-ooxml`** (7 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `pptx`, `relationships`, `xml`.
 
-**`jarvis-desktop`** (7 modules; `src/lib.rs`): `apps`, `battery`, `contract`, `error`, `scalar`, `volume`, and the system's own (`windows`, `linux` or `macos`).
+**`jarvis-desktop`** (9 modules; `src/lib.rs`): `apps`, `area`, `battery`, `contract`, `error`, `scalar`, `volume`, `window`, and the system's own (`windows`, `linux` or `macos`).
 
 **`jarvis-models`** (13 modules; `src/lib.rs`): `catalogue`, `digest`, `download`, `error`, `install`, `installed`, `manifest`, `record`, `relocate`, `space`, `store`, `unpack`, `voice`.
 

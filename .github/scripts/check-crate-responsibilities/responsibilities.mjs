@@ -386,6 +386,13 @@ export const RESPONSIBILITIES = [
     reason: "the Start menu's folders from the Known Folders API, never an environment variable",
   },
   {
+    pkg: "jarvis-desktop",
+    crate: "winsafe",
+    module: "jarvis_desktop::windows::window",
+    platforms: ["windows"],
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0139)",
+  },
+  {
     pkg: "jarvis-system",
     crate: "sysinfo",
     module: "jarvis_system::readings",

@@ -3,6 +3,10 @@
 
 mod ports;
 
+// Windows alone captures so far.
+#[cfg(any(windows, test))]
+mod behind;
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -10,7 +14,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-pub(crate) use ports::Capturer;
+pub(crate) use ports::{Capturer, Shot};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::SystemCapturer;

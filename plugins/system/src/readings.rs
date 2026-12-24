@@ -4,7 +4,10 @@
 use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
+use jarvis_desktop::open_windows;
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
+
+use crate::taskbar::listed;
 
 /// Programs listed at most, proposed: the largest by memory, enough to name
 /// what is open, short enough for a small model's context.
@@ -80,10 +83,30 @@ pub fn machine() -> String {
     lines.join("\n")
 }
 
-/// The programs running, each name once with the memory of all its
-/// processes, the largest first, at most [`PROGRAMS_MAX`].
+/// The windows open, the front one first, then the programs running. The
+/// windows tell what the user calls an open application; most programs have
+/// none, and only the largest are named.
 #[must_use]
 pub fn programs() -> String {
+    // Without Jarvis's own: the user talks to it, and asks about the others.
+    let others = open_windows().map(|mut windows| {
+        windows.retain(|window| !window.is_jarvis());
+        windows
+    });
+    let windows = match others {
+        Ok(windows) if windows.is_empty() => "Open windows: none.".to_owned(),
+        Ok(windows) => format!("Open windows, the front one first:\n{}", listed(&windows)),
+        Err(error) => format!("Open windows: unknown ({error})."),
+    };
+    format!(
+        "{windows}\n\nPrograms running, the largest in memory first:\n{}",
+        running()
+    )
+}
+
+/// The programs running, each name once with the memory of all its
+/// processes, the largest first, at most [`PROGRAMS_MAX`].
+fn running() -> String {
     let mut system = System::new();
     system.refresh_processes_specifics(
         ProcessesToUpdate::All,
@@ -124,9 +147,19 @@ mod tests {
     #[test]
     fn the_machine_names_its_memory_and_the_programs_their_size() {
         assert!(machine().contains("Memory: "), "{}", machine());
-        let listed = programs();
-        assert!(listed.lines().count() <= PROGRAMS_MAX + 1, "{listed}");
+        let named = running();
+        assert!(named.lines().count() <= PROGRAMS_MAX + 1, "{named}");
         // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
-        assert!(listed.contains("iB"), "{listed}");
+        assert!(named.contains("iB"), "{named}");
+    }
+
+    #[test]
+    fn the_open_windows_come_before_the_programs() {
+        let told = programs();
+        let (windows, running) = told
+            .split_once("\n\nPrograms running, ")
+            .expect("both parts");
+        assert!(windows.starts_with("Open windows"), "{told}");
+        assert!(running.contains("iB"), "{told}");
     }
 }

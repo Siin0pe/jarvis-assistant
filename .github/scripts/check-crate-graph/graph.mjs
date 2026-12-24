@@ -47,6 +47,7 @@ export const ALLOWED = [
   { from: "jarvis-system", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-mail-templates", to: "jarvis-protocol-derive", reason: "its tools' names written once, read by the list and the dispatch" },
   { from: "jarvis-system", to: "jarvis-desktop", reason: "the battery, the volume and the applications, the same on every system (ADR-0137)" },
+  { from: "jarvis-screen", to: "jarvis-desktop", reason: "the open windows, to look past Jarvis's own when it hides the screen (ADR-0139)" },
   { from: "jarvis-office", to: "jarvis-ooxml", reason: "reads and writes the closed files of Word, PowerPoint and Excel" },
   { from: "jarvis-study", to: "jarvis-ooxml", reason: "reads a course's .docx and .pptx" },
   { from: "jarvis-shell", to: "jarvis-core", reason: "the composition root assembles the core" },
