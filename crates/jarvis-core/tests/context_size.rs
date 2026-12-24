@@ -447,14 +447,14 @@ async fn choosing_a_size_by_hand_tries_again_the_one_automatic_fell_back_from() 
 }
 
 /// Refuses every restart, as the orchestrator does during an answer, and
-/// counts those asked for.
+/// records the ended answer given with each.
 #[derive(Debug, Default)]
-struct Busy(Mutex<usize>);
+struct Busy(Mutex<Vec<Option<TurnId>>>);
 
 #[async_trait]
 impl BetweenAnswers for Busy {
-    async fn between_answers(&self, _ended: Option<TurnId>, _restart: Box<dyn FnOnce() + Send>) {
-        *self.0.lock() += 1;
+    async fn between_answers(&self, ended: Option<TurnId>, _restart: Box<dyn FnOnce() + Send>) {
+        self.0.lock().push(ended);
     }
 }
 
@@ -466,7 +466,19 @@ async fn a_restart_refused_between_answers_starts_nothing() {
         .restart_between_answers(Arc::<Busy>::downgrade(&busy));
     s.manager.start().await.unwrap();
     choose(&s.bus, ContextSize::K128);
-    assert!(until(|| *busy.0.lock() == 1).await);
+    assert!(until(|| busy.0.lock().len() == 1).await);
     pause().await;
     assert_eq!(s.server.sizes(), [K32]);
+    // The end of an answer whose start was missed asks again, and names it.
+    let turn = TurnId::new("turn");
+    s.bus.publish(
+        Some(turn.clone()),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    assert!(until(|| busy.0.lock().len() == 2).await);
+    assert_eq!(*busy.0.lock(), [None, Some(turn)]);
 }

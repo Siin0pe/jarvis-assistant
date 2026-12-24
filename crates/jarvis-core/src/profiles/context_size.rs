@@ -64,9 +64,9 @@ impl ProfileManager {
     }
 
     /// Takes `choice`, the one the settings read at start hold, then follows
-    /// `settings.changed` on `bus`: a choice that changes the size starts the
-    /// server again on the active profile, after the answer under way, which
-    /// the model still has to give. Runs until the bus closes; spawned inside
+    /// `settings.changed` on `bus`: a choice that changes the size of the
+    /// running server starts it again on the active profile, after the answer
+    /// under way, which the model still has to give. Runs until the bus closes; spawned inside
     /// the async runtime, before the model starts.
     pub fn follow_context_size(&self, bus: &EventBus, choice: ContextSize) {
         self.inner.context.lock().choice = choice;
@@ -86,7 +86,9 @@ impl ProfileManager {
                                 .lock()
                                 .ended
                                 .clone_from(&envelope.turn_id);
-                            if envelope.turn_id == answering {
+                            // With none followed, its start was among missed
+                            // events.
+                            if answering.is_none() || envelope.turn_id == answering {
                                 answering = None;
                                 manager.relaunch_for_context().await;
                             }
