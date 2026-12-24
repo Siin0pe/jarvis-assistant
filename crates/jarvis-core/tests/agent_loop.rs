@@ -106,6 +106,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
 
     assert_eq!(gate.plans(), [vec!["files.search", "files.delete"]]);
     assert_eq!(tools.called(), ["files.search", "files.delete"]);
+    assert_eq!(tools.calls.lock()[0].arguments["query"], "brouillon");
     let kinds: Vec<&str> = events
         .iter()
         .map(|event| match event {
@@ -181,6 +182,7 @@ async fn a_refused_call_does_not_run_and_the_model_is_told() {
     let events = run(&agent(&model, &tools, &gate), context("x", vec![])).await;
 
     assert_eq!(tools.called(), ["files.search"]);
+    assert_eq!(status(&events).0, TurnStatus::Done);
     let refused = events
         .iter()
         .find_map(|event| match event {
