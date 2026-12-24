@@ -65,6 +65,13 @@ pub fn downloads_allowed(stored: Option<OnboardingProgress>) -> bool {
     }
 }
 
+/// Whether the models folder may still be chosen, given what `config.toml`
+/// says: only on the journey's first run, before anything is downloaded.
+#[must_use]
+pub fn folder_may_change(open: bool, relaunched: bool, stored: Option<OnboardingProgress>) -> bool {
+    open && !relaunched && !downloads_allowed(stored)
+}
+
 /// Whether the language model is wanted, given what `config.toml` says: a
 /// journey that is over wants it, and one that has reached
 /// [`LANGUAGE_MODEL_FROM`]. A journey not started, or still before it,
@@ -227,15 +234,20 @@ pub fn recommended_recognition(processor: Option<&Processor>) -> RecognitionMode
 }
 
 /// The bytes the first launch downloads for the active or proposed profile:
-/// its catalogue entry carries the language model and its vision projector.
+/// its catalogue entry carries the language model and its vision projector,
+/// and `speech` is what listening and the voices take.
 /// `None` when the profile is not in the catalogue, or still unknown.
 #[must_use]
-pub fn needed_bytes(models: &[CatalogueModel], profile: Option<&ModelProfileId>) -> Option<u64> {
+pub fn needed_bytes(
+    models: &[CatalogueModel],
+    profile: Option<&ModelProfileId>,
+    speech: u64,
+) -> Option<u64> {
     let profile = profile?;
     models
         .iter()
         .find(|model| &model.profile == profile)
-        .map(|model| model.download_bytes.get())
+        .map(|model| model.download_bytes.get().saturating_add(speech))
 }
 
 /// What the core found of the machine: the card, whether its

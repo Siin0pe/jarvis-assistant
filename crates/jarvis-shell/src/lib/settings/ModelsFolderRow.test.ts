@@ -20,6 +20,7 @@ const STATE: ModelsFolderState = {
     sizeBytes: 1_500_000_000,
     freeBytes: 250_000_000_000,
     present: true,
+    isDefault: true,
   },
   moving: { phase: "idle" },
 };
@@ -160,13 +161,35 @@ describe("ModelsFolderRow", () => {
     expect(retries).toHaveLength(1);
   });
 
+  it("offers the default folder only when the models live elsewhere", async () => {
+    const at = (isDefault: boolean) =>
+      mount({
+        "modelsFolder.check": {
+          status: "models_folder",
+          check: {
+            state: { folder: { ...STATE.folder, isDefault }, moving: { phase: "idle" } },
+            destination: null,
+          },
+        },
+      });
+    const home = at(true);
+    await settle();
+    expect(home.root.textContent).not.toContain(texts.modelsFolder.default);
+
+    const { root, sent } = at(false);
+    await settle();
+    button(root, texts.modelsFolder.default).click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "modelsFolder.move", folder: null });
+  });
+
   it("offers retry, another folder and the default when the folder is missing", async () => {
     const { root } = mount({
       "modelsFolder.check": {
         status: "models_folder",
         check: {
           state: {
-            folder: { ...STATE.folder, present: false, sizeBytes: 0 },
+            folder: { ...STATE.folder, present: false, isDefault: false, sizeBytes: 0 },
             moving: { phase: "idle" },
           },
           destination: null,

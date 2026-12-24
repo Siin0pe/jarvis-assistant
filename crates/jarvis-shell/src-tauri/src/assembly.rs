@@ -300,14 +300,15 @@ impl Jarvis {
         });
         // The first-launch screen reads the models folder and checks a new
         // one before any download (ADR-0129).
-        journey
-            .onboarding
-            .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
+        journey.onboarding.set_models_location(
+            Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 data.root().to_path_buf(),
                 models_dir.clone(),
                 installation,
-            )) as Arc<dyn ModelsLocation>);
+            )) as Arc<dyn ModelsLocation>,
+            jarvis_models::catalogue::speech_bytes(&manifest),
+        );
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
         if journey.onboarding.state().open {
@@ -449,7 +450,8 @@ impl Jarvis {
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
-        self.models_folder.start().await;
+        // Returns at once: the folder a move left is cleaned on its own task.
+        drop(self.models_folder.start());
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.

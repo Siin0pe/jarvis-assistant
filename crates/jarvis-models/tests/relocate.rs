@@ -304,3 +304,137 @@ async fn a_read_only_destination_and_symbolic_links_are_refused() {
         .await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
 }
+
+/// Windows marks « Documents » or the desktop so, and anyone writes there.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_folder_windows_marks_read_only_is_taken_when_it_can_be_written() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let documents = temp.path().join("Documents");
+    fs::create_dir_all(&documents).unwrap();
+    let mut marked = fs::metadata(&documents).unwrap().permissions();
+    marked.set_readonly(true);
+    fs::set_permissions(&documents, marked).unwrap();
+
+    let checked = disk_location(&current, &current, &[])
+        .check(Some(documents.to_str().unwrap()))
+        .await;
+
+    assert_eq!(checked.failure, None);
+}
+
+#[tokio::test]
+async fn a_cancelled_copy_takes_back_its_files_and_keeps_those_already_there() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    write(&current.join("a").join("first.gguf"), b"first");
+    write(&current.join("b.gguf"), b"already there");
+    write(&current.join("c.gguf"), b"third");
+    let location = disk_location(&current, &current, &[]);
+    // Stopped once `first.gguf` is placed and `b.gguf` found identical.
+    let copy = |chosen: PathBuf, stop_at: u64| {
+        let cancel = CancellationToken::new();
+        let trigger = cancel.clone();
+        let progress = Arc::new(move |now: jarvis_protocol::ModelsFolderProgress| {
+            if now.done_bytes.get() >= stop_at {
+                trigger.cancel();
+            }
+        });
+        let location = location.clone();
+        async move {
+            location
+                .copy(Some(chosen.to_str().unwrap()), progress, cancel)
+                .await
+                .unwrap()
+        }
+    };
+
+    let held = temp.path().join("held");
+    write(&held.join("Jarvis/models/b.gguf"), b"already there");
+    assert_eq!(copy(held.clone(), 18).await, ModelsFolderCopy::Cancelled);
+    assert_eq!(
+        tree(&held),
+        vec![("Jarvis/models/b.gguf".to_owned(), b"already there".to_vec())]
+    );
+    assert!(!held.join("Jarvis/models/a").exists());
+
+    // Cancelled at the very end, once the last file is found identical.
+    let ended = temp.path().join("ended");
+    write(&ended.join("Jarvis/models/c.gguf"), b"third");
+    assert_eq!(copy(ended.clone(), 23).await, ModelsFolderCopy::Cancelled);
+    assert_eq!(
+        tree(&ended),
+        vec![("Jarvis/models/c.gguf".to_owned(), b"third".to_vec())]
+    );
+
+    // Nothing was there: the chosen folder is left as it was.
+    let empty = temp.path().join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    assert_eq!(copy(empty.clone(), 18).await, ModelsFolderCopy::Cancelled);
+    assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn only_the_missing_files_need_room() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let chosen = temp.path().join("disk");
+    write(&current.join("there.gguf"), b"0123456789");
+    write(&current.join("missing.gguf"), b"012");
+    write(&chosen.join("Jarvis/models/there.gguf"), b"0123456789");
+    let location = DiskModelsLocation::new(current.clone(), current, Vec::new())
+        .with_free_space(Arc::new(|_: &Path| Some(jarvis_models::RESERVE + 3)));
+
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+
+    assert_eq!(checked.failure, None);
+    assert_eq!(checked.needed_bytes, jarvis_protocol::Bytes::new(3));
+}
+
+#[tokio::test]
+async fn a_previous_folder_deleted_by_hand_is_done_an_absent_disk_is_not() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let location = disk_location(&current, &current, &[]);
+
+    let deleted = temp.path().join("Jarvis").join("models");
+    location.cleanup(deleted.to_str().unwrap()).await.unwrap();
+
+    let unplugged = temp.path().join("disk").join("Jarvis").join("models");
+    let error = location
+        .cleanup(unplugged.to_str().unwrap())
+        .await
+        .unwrap_err();
+    assert_eq!(error.failure, ModelsFolderFailure::Folder);
+}
+
+#[tokio::test]
+async fn models_moved_elsewhere_go_back_to_the_default_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let default = data.join("models");
+    let current = temp.path().join("disk").join("Jarvis").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let location = disk_location(&current, &default, std::slice::from_ref(&data));
+    assert!(!location.info().await.unwrap().is_default);
+    let at_default = disk_location(&default, &default, std::slice::from_ref(&data));
+    assert!(at_default.info().await.unwrap().is_default);
+
+    let moved = location
+        .copy(
+            None,
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+    assert!(matches!(
+        moved,
+        ModelsFolderCopy::Moved { copied: true, .. }
+    ));
+    assert_eq!(fs::read(default.join("model.gguf")).unwrap(), b"weights");
+}

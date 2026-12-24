@@ -90,6 +90,11 @@ test('deleting the data reads the models pointer first and removes only its Jarv
     'the pointer is opened in the data folder',
   );
   assert.match(chosen, /FileReadUTF16LE \$3 \$0/, 'the pointer is UTF-16LE');
+  const trimmed = chosen.indexOf('${TrimNewLines} "$0" $0');
+  assert.ok(
+    trimmed > chosen.indexOf('FileReadUTF16LE') && trimmed < chosen.indexOf('StrCpy $1 $0 "" -14'),
+    'the line end is taken off before the path is compared',
+  );
   assert.ok(
     chosen.includes('StrCpy $2 $0 1 2') &&
       chosen.includes('${If} $2 != "\\\\"'),

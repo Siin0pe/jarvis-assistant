@@ -247,12 +247,14 @@ void check(null);
         <Button size="compact" aria-disabled={blocked} onclick={() => void choose()}>
           {texts.modelsFolder.other}
         </Button>
-        <Button size="compact" aria-disabled={blocked} onclick={() => void move(null)}>
-          {texts.modelsFolder.default}
-        </Button>
       {:else}
         <Button size="compact" aria-disabled={blocked} onclick={() => void choose()}>
           {texts.modelsFolder.move}
+        </Button>
+      {/if}
+      {#if info !== null && !info.isDefault}
+        <Button size="compact" aria-disabled={blocked} onclick={() => void move(null)}>
+          {texts.modelsFolder.default}
         </Button>
       {/if}
       {#if moving !== null}

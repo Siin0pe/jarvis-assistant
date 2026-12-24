@@ -35,9 +35,11 @@ pub struct ModelsFolderReport {
     pub disk: String,
     /// Free bytes on the disk that holds the folder; `None` when unknown.
     pub free_bytes: Option<Bytes>,
-    /// Bytes the first launch downloads for the active or proposed profile;
-    /// `None` when no profile is known yet.
+    /// Bytes the first launch downloads for the active or proposed profile,
+    /// listening and the voices; `None` when no profile is known yet.
     pub needed_bytes: Option<Bytes>,
+    /// Another folder may still be chosen: nothing was downloaded yet.
+    pub changeable: bool,
 }
 
 /// The models folder and its disk's free space, as the adapter reads them.
@@ -62,7 +64,8 @@ pub trait ModelsLocation: Send + Sync {
     /// launch: it must be an existing folder, not inside Jarvis's data or
     /// installation folder, writable, with room for `needed_bytes` plus the
     /// downloads' reserve. Creates `<choice>/Jarvis/models` (or
-    /// `<choice>/models` when `choice` is already named `Jarvis`), records it
+    /// `<choice>/models` when `choice` is already named `Jarvis`, `choice`
+    /// itself when it is a `Jarvis/models`), records it
     /// as `modelsFolder`, and answers the folder kept.
     ///
     /// # Errors
