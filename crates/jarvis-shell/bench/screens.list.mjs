@@ -592,6 +592,21 @@ export default [
     tickets: ["JAR-441"],
   },
   {
+    // « Contexte » sits below the profile cards: the demo scrolls to it.
+    name: "settings-context",
+    title: "Réglages · Modèle : « Contexte » (?demo=settings_context)",
+    demo: "settings_context",
+    t: 500,
+    tickets: ["JAR-586"],
+  },
+  {
+    name: "settings-context-light",
+    title: "Réglages · Modèle : « Contexte », en thème clair (?demo=settings_context)",
+    demo: "settings_context",
+    t: 2000,
+    tickets: ["JAR-586"],
+  },
+  {
     // A switch from Standard to Léger: the server restarts (`model.health`),
     // the graphics memory follows `telemetry.tick`, then `profile.changed`
     // moves « Actif ».

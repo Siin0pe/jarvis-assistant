@@ -133,6 +133,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
 | [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
 | [0140](ADR-0140-mcp-server-search.md) | Jarvis looks for a service's MCP server in its catalogue, then in the official MCP registry (`connection.search`); « officiel » comes from a list in the core, any other server is marked and three at most; each is asked in MCP before it is given | Proposed |
+| [0141](ADR-0141-context-size-chosen.md) | « Contexte »: Automatic, 32k, 128k or 256k, computed at each launch of the model server; 128k only when it fits the card, one retry at 32k with a notice, the tools' room kept as at 32k | Proposed |
 | [0142](ADR-0142-voice-benches-retired.md) | The voice benches whose choice is made are removed (`vad`, `chain`, the sliding window, the sherpa-onnx voices) with the models only they read; the results stay in research/ | Accepted |
 
 ## Template

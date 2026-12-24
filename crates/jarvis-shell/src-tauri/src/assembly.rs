@@ -172,6 +172,8 @@ impl Jarvis {
         // without writing one, so the journey still records the user's
         // (ADR-0072).
         let profile_chosen = saved_profiles.active.is_some();
+        let chosen_profile = saved_profiles.active.clone();
+        let builtin_catalogue = saved_profiles.profiles.is_empty();
         // A first start has no profile: the catalogue, one per card size,
         // and the GGUF file the user brought beside it.
         let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
@@ -224,6 +226,14 @@ impl Jarvis {
             settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // « Contexte » sizes the built-in catalogue only: the `ctxSize` of
+        // a profile of `config.toml` is the user's.
+        if builtin_catalogue {
+            profiles.size_context_of(&jarvis_models::catalogue::models(
+                &manifest,
+                chosen_profile.as_ref(),
+            ));
+        }
         // The model file the user brings is read by the models' adapter,
         // never by the core.
         profiles.model_files(Arc::new(jarvis_models::DiskModelFiles));
@@ -264,6 +274,7 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
+        profiles.restart_between_answers(Arc::<Orchestrator>::downgrade(&orchestrator));
         let (plugins, windows) = plugin_host(HostPorts {
             sources: plugins,
             choices: &plugin_choices,
@@ -467,6 +478,8 @@ impl Jarvis {
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         self.profiles
             .follow_screen_reading(&self.bus, self.settings.screen_reading);
+        self.profiles
+            .follow_context_size(&self.bus, self.settings.context_size);
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {
