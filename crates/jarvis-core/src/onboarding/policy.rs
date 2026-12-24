@@ -93,8 +93,9 @@ pub fn language_model_wanted(stored: Option<OnboardingProgress>) -> bool {
 /// The reason the step cannot be left now.
 pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str> {
     match step {
-        // Where the models live, welcome and the machine inform; no result
-        // blocks the journey. The voice step accepts what is preselected.
+        // Welcome and the machine inform; no result blocks the journey. The
+        // room on the models' disk is checked apart (`check_room`), as it
+        // reads the disk. The voice step accepts what is preselected.
         OnboardingStep::Folder
         | OnboardingStep::Welcome
         | OnboardingStep::Machine
@@ -151,6 +152,26 @@ pub fn propose_profile(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> Option
             .max_by_key(|tier| tier.size_gib)
     });
     Some(fits.unwrap_or(smallest).profile.clone())
+}
+
+/// What may be downloaded for a card the catalogue proposes `proposed` for,
+/// the best first: `proposed`, then the tiers for cards no larger, down to
+/// the smallest. A disk without room for the first may hold a later one.
+#[must_use]
+pub fn proposals(proposed: &ModelProfileId, tiers: &[CatalogueTier]) -> Vec<ModelProfileId> {
+    let size = tiers
+        .iter()
+        .find(|tier| &tier.profile == proposed)
+        .map(|tier| tier.size_gib);
+    let mut lighter: Vec<_> = tiers
+        .iter()
+        .filter(|tier| &tier.profile != proposed && Some(tier.size_gib) <= size)
+        .collect();
+    // Stable: of two tiers for one card size, the first of the catalogue.
+    lighter.sort_by_key(|tier| std::cmp::Reverse(tier.size_gib));
+    std::iter::once(proposed.clone())
+        .chain(lighter.into_iter().map(|tier| tier.profile.clone()))
+        .collect()
 }
 
 /// The card's video memory is below the smallest tier of the catalogue:
@@ -231,23 +252,6 @@ pub fn recommended_recognition(processor: Option<&Processor>) -> RecognitionMode
     } else {
         RecognitionModel::Light
     }
-}
-
-/// The bytes the first launch downloads for the active or proposed profile:
-/// its catalogue entry carries the language model and its vision projector,
-/// and `speech` is what listening and the voices take.
-/// `None` when the profile is not in the catalogue, or still unknown.
-#[must_use]
-pub fn needed_bytes(
-    models: &[CatalogueModel],
-    profile: Option<&ModelProfileId>,
-    speech: u64,
-) -> Option<u64> {
-    let profile = profile?;
-    models
-        .iter()
-        .find(|model| &model.profile == profile)
-        .map(|model| model.download_bytes.get().saturating_add(speech))
 }
 
 /// What the core found of the machine: the card, whether its

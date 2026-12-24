@@ -19,11 +19,17 @@ disk: string,
  */
 freeBytes: Bytes | null, 
 /**
- * Bytes the first launch downloads for the active or proposed profile,
- * listening and the voices; `None` when no profile is known yet.
+ * Bytes the first launch downloads there for the active or proposed
+ * profile, listening and the voices, less the models the folder already
+ * holds; `None` when no profile is known yet.
  */
 neededBytes: Bytes | null, 
 /**
  * Another folder may still be chosen: nothing was downloaded yet.
  */
-changeable: boolean, };
+changeable: boolean, 
+/**
+ * The disk has no room for the model the card proposes, and a lighter
+ * one is proposed instead: `needed_bytes` is that one's.
+ */
+lighterModel: boolean, };

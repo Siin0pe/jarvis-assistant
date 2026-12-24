@@ -14,7 +14,8 @@ use crate::units::Bytes;
 
 mod first_launch;
 pub use first_launch::{
-    ModelsFolderPlace, ModelsFolderProblem, ModelsFolderReport, ModelsLocation,
+    MissingModels, ModelsFolderPlace, ModelsFolderProblem, ModelsFolderReport, ModelsLocation,
+    WantedModels,
 };
 
 /// A models folder the user chose (`modelsFolder`, ADR-0128): an absolute

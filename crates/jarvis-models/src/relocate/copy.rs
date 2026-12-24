@@ -319,7 +319,11 @@ fn existing_identical(
     }
 }
 
-pub(super) fn cleanup(current: &Path, previous: &str) -> Result<(), ModelsFolderError> {
+pub(super) fn cleanup(
+    current: &Path,
+    default: &Path,
+    previous: &str,
+) -> Result<(), ModelsFolderError> {
     let models = ModelsPath::parse(previous)
         .map_err(|reason| ModelsFolderError::new(ModelsFolderFailure::Folder, reason))?;
     let previous = models.path();
@@ -409,5 +413,26 @@ pub(super) fn cleanup(current: &Path, previous: &str) -> Result<(), ModelsFolder
             }
         }
     }
+    if !same_path(&canonical_previous, &resolve_path(default)) {
+        remove_empty_parent(previous);
+    }
     Ok(())
+}
+
+/// Removes the `Jarvis` folder a move made above `previous`, once `previous`
+/// is gone and nothing else is in it. The uninstaller does the same.
+fn remove_empty_parent(previous: &Path) {
+    let jarvis = previous.parent().filter(|parent| {
+        parent
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("Jarvis"))
+    });
+    // A link is not a folder a move made: removing it would unlink what the
+    // user set up. The system refuses a folder that is not empty: it stays.
+    if let Some(jarvis) = jarvis
+        && fs::symlink_metadata(jarvis).is_ok_and(|meta| meta.is_dir())
+        && let Err(error) = fs::remove_dir(jarvis)
+    {
+        tracing::debug!(%error, folder = %jarvis.display(), "the folder above the old models stays");
+    }
 }
