@@ -105,9 +105,10 @@ describe("connections", () => {
         url: "https://mcp.example.com/mcp",
         authorization: { issuer: "https://accounts.example.com", scopes: ["calendar", "mail"], registration: "dynamic" },
       }),
-    ).toEqual({ signIn: "accounts.example.com", scopes: "calendar, mail", unsupported: false });
+    ).toEqual({ signIn: "accounts.example.com", account: true, scopes: "calendar, mail", unsupported: false });
     expect(proposal({ url: "https://mcp.example.com/mcp", authorization: null })).toEqual({
       signIn: texts.connections.dialog.noSignIn,
+      account: false,
       scopes: null,
       unsupported: false,
     });

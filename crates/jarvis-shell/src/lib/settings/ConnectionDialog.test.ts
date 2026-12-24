@@ -207,6 +207,7 @@ describe("the window that adds a connection", () => {
     });
     await enter(dialog(), NOTES);
     expect(dialog().textContent).toContain(texts.connections.dialog.noSignIn);
+    expect(dialog().textContent).toContain(texts.connections.dialog.opensWithoutAccount);
     expect(dialog().textContent).not.toContain("Droits demandés");
   });
 

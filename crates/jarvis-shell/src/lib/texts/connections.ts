@@ -88,6 +88,8 @@ export const connectionTexts = {
       opens: "Ce que ça ouvre",
       opensText:
         "Jarvis pourra lire et modifier ce à quoi ton compte lui donne accès. Il te demandera avant d'utiliser chaque outil.",
+      opensWithoutAccount:
+        "Jarvis pourra lire et modifier ce que ce service lui ouvre. Il te demandera avant d'utiliser chaque outil.",
       name: "Nom",
       signIn: "Compte",
       yourAccount: (publisher: string) => `Ton compte ${publisher}`,

@@ -70,7 +70,7 @@
   <div class="can">
     <div>
       <h3>{dialog.opens}</h3>
-      <p>{dialog.opensText}</p>
+      <p>{service.proposal.account ? dialog.opensText : dialog.opensWithoutAccount}</p>
     </div>
   </div>
   <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />

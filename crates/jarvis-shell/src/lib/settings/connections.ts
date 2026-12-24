@@ -193,6 +193,8 @@ export type Service = { kind: "known"; entry: CatalogueEntry } | { kind: "typed"
 export interface Proposal {
   /** Who signs the user in: the authorization server's host, or no sign-in. */
   signIn: string;
+  /** It asks for an account. */
+  account: boolean;
   /** The rights it asks, joined; `null` when it gives none. */
   scopes: string | null;
   /** Jarvis cannot register with its authorization server. */
@@ -202,10 +204,11 @@ export interface Proposal {
 export function proposal(metadata: ConnectionMetadata): Proposal {
   const authorization = metadata.authorization;
   if (authorization === null) {
-    return { signIn: texts.connections.dialog.noSignIn, scopes: null, unsupported: false };
+    return { signIn: texts.connections.dialog.noSignIn, account: false, scopes: null, unsupported: false };
   }
   return {
     signIn: issuerHost(authorization.issuer) ?? texts.connections.dialog.unknownSignIn,
+    account: true,
     scopes: authorization.scopes.length > 0 ? authorization.scopes.join(", ") : null,
     unsupported: authorization.registration === "unsupported",
   };
