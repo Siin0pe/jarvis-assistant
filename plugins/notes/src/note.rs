@@ -109,13 +109,27 @@ fn checked(mut text: String) -> Result<String, NotesError> {
     Ok(text)
 }
 
+/// The French words cut before an apostrophe: a note need not hold them.
+const ELIDED: [&str; 12] = [
+    "c", "d", "j", "l", "m", "n", "s", "t", "qu", "jusqu", "lorsqu", "puisqu",
+];
+
 /// The words of a [`folded`] query: punctuation and apostrophes separate them,
-/// so « l'entrée ? » is found in « l’entrée ».
+/// and an elided word is left out, so « l'entrée ? » is found in « d’entrée ».
 pub(crate) fn words(query: &str) -> Vec<&str> {
     query
-        .split(|letter: char| !letter.is_alphanumeric())
+        .split(|letter: char| !letter.is_alphanumeric() && !is_apostrophe(letter))
+        .map(|piece| match piece.split_once(is_apostrophe) {
+            Some((head, rest)) if ELIDED.contains(&head) => rest,
+            _ => piece,
+        })
+        .flat_map(|piece| piece.split(is_apostrophe))
         .filter(|word| !word.is_empty())
         .collect()
+}
+
+fn is_apostrophe(letter: char) -> bool {
+    matches!(letter, '\'' | '’')
 }
 
 /// `text` as a search compares it: no case, no accent.
@@ -173,5 +187,11 @@ mod tests {
             assert!(note.holds_all(&words(&folded(found))), "{found}");
         }
         assert!(!note.holds_all(&words("code garage")));
+    }
+
+    #[test]
+    fn a_search_does_not_want_the_elided_words() {
+        assert_eq!(words("l'entree qu’il d'aujourd'hui"), ["entree", "il", "aujourd", "hui"]);
+        assert!(note("code d'entrée").holds_all(&words(&folded("L’entrée"))));
     }
 }
