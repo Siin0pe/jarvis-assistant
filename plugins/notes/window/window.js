@@ -224,12 +224,13 @@ export function start(doc, port) {
         : { id: at.dataset.id ?? "", action: active?.dataset.action ?? "", index: [...list.children].indexOf(at) };
     const notes = listing?.notes ?? [];
     list.replaceChildren(...notes.map(item));
-    more.hidden = listing?.cut == null;
-    more.textContent = listing?.cut == null ? "" : w.cut(listing.cut);
+    const cut = listing?.cut ?? null;
+    more.hidden = cut === null;
+    more.textContent = cut === null ? "" : w.cut(cut);
     showStatus();
     const landed = landing !== null && !notes.some((note) => note.id === landing?.id);
     // Only a focus the removed note held, or one Jarvis's card took, moves.
-    const lost = active === null || active === doc.body || !active.isConnected;
+    const lost = active === null || active === doc.body;
     if (landed && (held !== null ? held.id === landing?.id : lost)) {
       focusAt(landing?.index ?? 0);
     } else if (held !== null) {

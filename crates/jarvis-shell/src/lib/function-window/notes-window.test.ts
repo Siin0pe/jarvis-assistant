@@ -7,9 +7,9 @@
 // action is a button or a field of the page, pressed as the keyboard does.
 import { beforeEach, describe, expect, it } from "vitest";
 import page from "../../../../../plugins/notes/window/index.html?raw";
-import layout from "../../../../../plugins/notes/window/window.css?raw";
 import { parseList, parseNote, short } from "../../../../../plugins/notes/window/notes.js";
 import { start } from "../../../../../plugins/notes/window/window.js";
+import kit from "./kit.css?raw";
 
 /** `notes.list`'s text, as the plugin writes it. */
 const LIST = [
@@ -235,7 +235,7 @@ describe("the notes' window", () => {
   });
 
   it("hides « Annuler » while adding, whatever the HUD's sheet gives a button", () => {
-    expect(layout).toMatch(/button\[hidden\]\s*\{\s*display: none;/);
+    expect(kit).toMatch(/button\[hidden\]\s*\{\s*display: none;/);
   });
 
   it("keeps what the user wrote when a change is refused, and says so", async () => {
