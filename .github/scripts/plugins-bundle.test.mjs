@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { HELD, PLUGINS, SHIPPED, filesUnder, packageArguments, shippedPlugins, stage } from "./plugins-bundle.mjs";
+import { OFFERED } from "./plugins-bundle/shipped.mjs";
 import { manifestIdentity, manifestNeeds, missingFrom, stagingPlan, unshippedRequirements, withPlugins } from "./plugins-bundle/plan.mjs";
 
 const WINDOWS = "x86_64-pc-windows-msvc";
@@ -20,16 +21,14 @@ async function temp(run) {
   }
 }
 
-test("every folder of plugins/ is shipped or held back, with a reason", async () => {
+test("every folder of plugins/ is shipped, offered or held back, with a reason", async () => {
   const folders = (await readdir(PLUGINS, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
-  const decided = [...SHIPPED, ...Object.keys(HELD)].sort();
-  assert.deepEqual(decided, folders, "a new plugin is shipped or held by a decision, never by omission");
-  for (const folder of SHIPPED) {
-    assert.equal(HELD[folder], undefined, `${folder} is both shipped and held`);
-  }
+  // A folder in two lists is twice in `decided`, so it fails here too.
+  const decided = [...SHIPPED, ...OFFERED, ...Object.keys(HELD)].sort();
+  assert.deepEqual(decided, folders, "a new plugin is shipped, offered or held by a decision, never by omission");
   for (const reason of Object.values(HELD)) {
     assert.ok(reason.length > 0);
   }

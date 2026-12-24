@@ -56,7 +56,7 @@ pub(crate) fn edit(
     plan: &EditPlan,
     cancel: &CancellationToken,
 ) -> Result<Vec<String>, OfficeError> {
-    edit_at(path, plan, cancel, &jiff::Timestamp::now().to_string())
+    edit_at(path, plan, cancel, jiff::Timestamp::now().to_string())
 }
 
 /// [`edit()`] with the date every revision carries, for a test to know.
@@ -64,7 +64,7 @@ fn edit_at(
     path: &str,
     plan: &EditPlan,
     cancel: &CancellationToken,
-    date: &str,
+    date: String,
 ) -> Result<Vec<String>, OfficeError> {
     let path = jarvis_ooxml::docx::document_path(path)?;
     let document = jarvis_ooxml::docx::load(&path)?;

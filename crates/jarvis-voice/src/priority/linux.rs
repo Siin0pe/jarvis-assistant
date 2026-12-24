@@ -15,9 +15,24 @@ use rustix::io::Errno;
 use rustix::process::{Resource, getpriority_process, getrlimit, setpriority_process};
 use rustix::thread::gettid;
 
+use super::contract::{PriorityError, ThreadPriority};
 use super::level::{Priority, Raised, VOICE_NICE};
 
-pub(super) fn raise_current() -> io::Result<Raised> {
+/// The system's thread priority.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SystemPriority;
+
+impl ThreadPriority for SystemPriority {
+    fn raise_current(&self) -> Result<Raised, PriorityError> {
+        raise_current().map_err(PriorityError)
+    }
+
+    fn current(&self) -> Result<Priority, PriorityError> {
+        current().map_err(PriorityError)
+    }
+}
+
+fn raise_current() -> io::Result<Raised> {
     let thread = Some(gettid());
     let before = getpriority_process(thread)?;
     if before > VOICE_NICE {
@@ -33,7 +48,7 @@ pub(super) fn raise_current() -> io::Result<Raised> {
     })
 }
 
-pub(super) fn current() -> io::Result<Priority> {
+fn current() -> io::Result<Priority> {
     Ok(Priority::Nice(getpriority_process(Some(gettid()))?))
 }
 

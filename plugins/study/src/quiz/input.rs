@@ -55,6 +55,7 @@ pub(super) fn checked_id(id: &str) -> Result<String, StudyError> {
             "the quiz id holds a control character".to_owned(),
         ));
     }
+    // A copy of the trimmed id only: the caller keeps what it was given.
     Ok(id.to_owned())
 }
 

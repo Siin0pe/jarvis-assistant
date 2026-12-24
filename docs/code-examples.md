@@ -256,6 +256,34 @@ mod unsupported;
 mod windows; // job object
 ```
 
+A need of the crate itself takes the same shape, its trait in a leaf both the parent and each system's file import, and a struct of one name in every file:
+
+```rust
+// crates/jarvis-desktop/src/contract.rs: a trait per need
+pub(crate) trait VolumeControl {
+    fn read(&self) -> Result<Volume, DesktopError>;
+    fn set(&self, level: Level) -> Result<Volume, DesktopError>;
+}
+
+// crates/jarvis-desktop/src/windows/volume.rs (linux/ and macos/ declare the same struct)
+pub(crate) struct SystemVolume;
+impl VolumeControl for SystemVolume { /* Core Audio */ }
+
+// crates/jarvis-desktop/src/lib.rs: the system chosen once, for every need
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use self::linux as system;
+
+pub fn read_volume() -> Result<Volume, DesktopError> {
+    system::SystemVolume.read()
+}
+```
+
 When a library already describes the capability, pick its implementation behind one constructor instead of adding a trait: `Secrets::system()` chooses the credential store with one `#[cfg]` function per system.
 
 ## Ports and adapters

@@ -6,12 +6,13 @@
 use bytesize::ByteSize;
 use sysinfo::Disks;
 
+use crate::FilesError;
+
 /// One line per drive, sorted by its path: its path, its name, whether it is
 /// removable, and its space.
-pub(crate) fn listed() -> String {
-    let disks = Disks::new_with_refreshed_list();
-    let mut lines: Vec<String> = disks
-        .list()
+pub(crate) fn listed() -> Result<String, FilesError> {
+    let mut lines: Vec<String> = Disks::new_with_refreshed_list()
+        .map_err(|err| FilesError::Drives(err.into()))?
         .iter()
         .filter(|disk| disk.total_space() > 0)
         .map(|disk| {
@@ -37,9 +38,9 @@ pub(crate) fn listed() -> String {
     lines.sort();
     lines.dedup();
     if lines.is_empty() {
-        return "No drive was found.".to_owned();
+        return Ok("No drive was found.".to_owned());
     }
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 /// `bytes` in binary units, one decimal (« 12.3 GiB »).
@@ -53,7 +54,7 @@ mod tests {
 
     #[test]
     fn every_drive_says_its_path_kind_and_space() {
-        let text = listed();
+        let text = listed().expect("the drives are read");
         // The machine running the tests has at least its system drive.
         assert_ne!(text, "No drive was found.");
         for line in text.lines() {
