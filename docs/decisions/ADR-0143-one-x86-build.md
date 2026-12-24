@@ -16,7 +16,7 @@
 
 ## Consequences
 
-An x86 processor with AVX2 speaks in f32 in the released application, as it did without the second program. Shipping that program one day takes the launch's choice back from git at commit `9e2ca7d0`: `launch.rs` and `launch/` in `crates/jarvis-shell/src-tauri/src/`, the start entry's use of them in `autostart/system.rs`, and `CpuFeatures::runs_avx2_build` in `crates/jarvis-voice/src/kernels.rs`, which requires every `x86-64-v3` feature, not AVX2 and FMA alone.
+An x86 processor with AVX2 speaks in f32 in the released application, as it did without the second program. Shipping that program one day takes the launch's choice back from git at commit `9e2ca7d0`: `launch.rs` and `launch/` in `crates/jarvis-shell/src-tauri/src/`, `mod launch`, the call to `launch::relaunch_if_faster` and its warning in `lib.rs`, the start entry's use of them in `autostart/system.rs`, and `CpuFeatures::rest_of_v3` (with its detection) and `CpuFeatures::runs_avx2_build` in `crates/jarvis-voice/src/kernels.rs`, which requires every `x86-64-v3` feature, not AVX2 and FMA alone.
 
 ## Sources
 
