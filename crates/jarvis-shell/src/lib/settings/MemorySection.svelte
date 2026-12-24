@@ -49,8 +49,11 @@
   let announced = $state("");
   let confirming = $state(false);
   let clearing = $state(false);
-  /** The item being corrected, with the text typed and why the core refused it. */
-  let editing = $state<{ id: MemoryId; draft: string; refusal: string } | null>(null);
+  /** The item being corrected, if one is. */
+  let editing = $state<MemoryId | null>(null);
+  /** The text typed for it, and why the core refused it. */
+  let draft = $state("");
+  let refusal = $state("");
   let saving = $state(false);
   let section: HTMLElement;
   /** Bumped by a clear: a page asked before it would list erased items again. */
@@ -177,7 +180,9 @@
   function edit(item: MemoryItem): void {
     if (saving) return;
     announced = "";
-    editing = { id: item.id, draft: item.content, refusal: "" };
+    editing = item.id;
+    draft = item.content;
+    refusal = "";
     void focusRow("input", item.id);
   }
 
@@ -189,19 +194,20 @@
 
   async function save(): Promise<void> {
     if (editing === null || saving) return;
-    const { id, draft } = editing;
+    const id = editing;
+    const content = draft;
     saving = true;
     announced = "";
-    editing.refusal = "";
+    refusal = "";
     let outcome: CommandOutcome | null = null;
     try {
-      outcome = await send({ type: "memory.update", id, content: draft });
+      outcome = await send({ type: "memory.update", id, content });
     } catch {
       // Said below: nothing changed.
     }
     saving = false;
     if (outcome?.status === "accepted") {
-      items = items.map((item) => (item.id === id ? { ...item, content: draft.trim() } : item));
+      items = items.map((item) => (item.id === id ? { ...item, content: content.trim() } : item));
       editing = null;
       announced = texts.memory.corrected;
       void focusRow("[data-edit]", id);
@@ -218,9 +224,9 @@
       focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
       return;
     }
-    if (editing?.id !== id) return;
-    if (outcome === null) editing.refusal = texts.memory.refused.unreachable;
-    else editing.refusal = error === null ? texts.memory.refused.other : memoryRefusal(error);
+    if (editing !== id) return;
+    if (outcome === null) refusal = texts.memory.refused.unreachable;
+    else refusal = error === null ? texts.memory.refused.other : memoryRefusal(error);
   }
 
   /** Escape on the field or its buttons cancels the correction only. */
@@ -310,16 +316,16 @@
     <ul class="items">
       {#each items as item (item.id)}
         <li class="item" data-item={item.id}>
-          {#if editing?.id === item.id}
+          {#if editing === item.id}
             <div class="text">
               <TextField
                 label={texts.memory.editField}
-                bind:value={editing.draft}
-                error={editing.refusal || undefined}
+                bind:value={draft}
+                error={refusal || undefined}
                 readonly={saving}
                 onkeydown={(event) => onFieldKey(event, item.id)}
               />
-              <span class="visually-hidden" role="alert">{editing.refusal}</span>
+              <span class="visually-hidden" role="alert">{refusal}</span>
             </div>
             <span class="actions">
               <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>

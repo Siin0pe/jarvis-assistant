@@ -338,7 +338,7 @@ impl Memory {
         let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
-        let erase = move || {
+        let erase = move || -> Result<_, StoreError> {
             let item = store.item(&asked)?;
             Ok(if store.forget(&asked)? { item } else { None })
         };

@@ -71,27 +71,7 @@ impl Orchestrator {
                 profiles: self.profiles.all(),
                 active: self.profiles.active().name,
             },
-            Command::ProfileSelect { profile } => {
-                // Checked first: a mistyped name never cuts the answer in
-                // progress. A real switch ends the running turn, as any new
-                // request does.
-                if self.moving() {
-                    CommandOutcome::Rejected {
-                        error: crate::models_move::moving_error(),
-                    }
-                } else if self.has_profile(&profile) {
-                    // Held until the switch is accepted: no install starts
-                    // in between.
-                    match self.interrupt_for_change().await {
-                        Ok(_running) => accepted(self.profiles.select(&profile).await),
-                        Err(error) => CommandOutcome::Rejected { error },
-                    }
-                } else {
-                    CommandOutcome::Rejected {
-                        error: CommandError::UnknownProfile { profile },
-                    }
-                }
-            }
+            Command::ProfileSelect { profile } => self.select_profile(profile).await,
             // A GGUF file the user brought: checked and recorded,
             // not chosen; `profile.select` chooses it. Adding one ends no
             // turn: the model in use does not change.
@@ -166,6 +146,28 @@ impl Orchestrator {
             other => return Err(other),
         };
         Ok(outcome)
+    }
+
+    /// `profile.select`. Checked first: a mistyped name never cuts the answer
+    /// in progress. A real switch ends the running turn, as any new request
+    /// does.
+    async fn select_profile(&self, profile: ModelProfileId) -> CommandOutcome {
+        if self.moving() {
+            CommandOutcome::Rejected {
+                error: crate::models_move::moving_error(),
+            }
+        } else if self.has_profile(&profile) {
+            // Held until the switch is accepted: no install starts in
+            // between.
+            match self.interrupt_for_change().await {
+                Ok(_running) => accepted(self.profiles.select(&profile).await),
+                Err(error) => CommandOutcome::Rejected { error },
+            }
+        } else {
+            CommandOutcome::Rejected {
+                error: CommandError::UnknownProfile { profile },
+            }
+        }
     }
 
     /// `tool.run`: a read the gate lets run unseen runs at once and its
