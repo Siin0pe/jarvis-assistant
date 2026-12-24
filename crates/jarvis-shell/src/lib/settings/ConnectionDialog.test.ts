@@ -571,6 +571,9 @@ describe("the window that adds a connection", () => {
     publish(store, { status: "connected", tools: [] });
     expect(dialog().textContent).toContain(texts.connections.dialog.askAnything("notes.example"));
     expect(hasButton(dialog(), "Essayer")).toBe(false);
-    expect(hasButton(dialog(), "Terminer")).toBe(true);
+    const described = button(dialog(), "Terminer").getAttribute("aria-describedby") ?? "";
+    const description = described.split(" ").map((id) => dialog().querySelector(`[id="${id}"]`)?.textContent);
+    expect(description.join(" ")).toContain("C'est prêt");
+    expect(description.join(" ")).toContain(texts.connections.dialog.askAnything("notes.example"));
   });
 });
