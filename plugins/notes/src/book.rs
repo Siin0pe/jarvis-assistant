@@ -91,6 +91,11 @@ impl Book {
             .collect()
     }
 
+    /// How many notes are kept.
+    pub(crate) fn len(&self) -> usize {
+        self.notes.len()
+    }
+
     /// Whether no note is kept.
     pub(crate) fn is_empty(&self) -> bool {
         self.notes.is_empty()

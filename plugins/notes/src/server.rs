@@ -112,13 +112,18 @@ impl NotesServer {
             return Ok("No note holds every word of the query: call notes.list without `query` to see them all."
                 .to_owned());
         }
-        let mut text = if found.len() > MAX_LISTED {
-            format!(
-                "{} notes; the {MAX_LISTED} newest, search with `query` for the others:",
-                found.len()
-            )
+        let (count, total) = (found.len(), book.len());
+        let plural = if total == 1 { "" } else { "s" };
+        // A search's count is said apart from the total of the notes.
+        let counted = if count < total {
+            format!("{count} of {total} note{plural} match the query")
         } else {
-            format!("{} notes, the newest first:", found.len())
+            format!("{total} note{plural}")
+        };
+        let mut text = if count > MAX_LISTED {
+            format!("{counted}; the {MAX_LISTED} newest, search with `query` for the others:")
+        } else {
+            format!("{counted}, the newest first:")
         };
         for note in found.into_iter().take(MAX_LISTED) {
             text.extend(["\n", note.line().as_str()]);
@@ -273,6 +278,19 @@ mod tests {
             text.contains("« un »") && text.contains("« deux »"),
             "{text}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_search_s_count_is_not_said_as_the_total() {
+        let data = tempfile::tempdir().unwrap();
+        let server = NotesServer::open(data.path()).unwrap();
+        server.add(add("le local")).await.unwrap();
+        let text = listed(&server).await;
+        assert!(text.starts_with("1 note, the newest first:"), "{text}");
+        server.add(add("le garage")).await.unwrap();
+        let query = Some("local".to_owned());
+        let text = server.list(ListArgs { query }).await.unwrap();
+        assert!(text.starts_with("1 of 2 notes match the query,"), "{text}");
     }
 
     #[tokio::test]
