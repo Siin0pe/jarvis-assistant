@@ -123,19 +123,22 @@
 
   function present(node: HTMLDialogElement) {
     const previous = document.activeElement;
-    // A key held down on one screen must not press the next screen's button.
-    // Stopped on the way down, before any step's own handler.
-    const held = (event: KeyboardEvent) => {
+    // Stopped on the way down, before any step's own handler. Escape is this
+    // window's alone: the page's would leave the settings under it. Its
+    // default stays, which sends `cancel`. A key held down on one screen must
+    // not press the next screen's button.
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === "Escape") event.stopPropagation();
       if (event.key !== "Enter" || !event.repeat) return;
       event.preventDefault();
       event.stopPropagation();
     };
-    node.addEventListener("keydown", held, true);
+    node.addEventListener("keydown", keys, true);
     node.showModal();
     return {
       destroy() {
         gone = true;
-        node.removeEventListener("keydown", held, true);
+        node.removeEventListener("keydown", keys, true);
         if (node.open) node.close();
         if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
       },

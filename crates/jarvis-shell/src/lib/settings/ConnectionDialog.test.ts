@@ -472,6 +472,17 @@ describe("the window that adds a connection", () => {
     ]);
   });
 
+  it("keeps Escape from the page, and lets the window have its cancel", async () => {
+    const { dialog } = await open();
+    const page = vi.fn();
+    window.addEventListener("keydown", page);
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    find(dialog(), 'input[role="combobox"]').dispatchEvent(escape);
+    window.removeEventListener("keydown", page);
+    expect(page).not.toHaveBeenCalled();
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();
