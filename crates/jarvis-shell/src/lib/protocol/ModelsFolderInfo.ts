@@ -22,4 +22,9 @@ freeBytes: Bytes | null,
  * Whether the folder is there. A missing chosen disk leaves this
  * `false` and Jarvis starts without creating it.
  */
-present: boolean, };
+present: boolean, 
+/**
+ * Whether it is the default `<data>/models/`, which a move to `None`
+ * returns to.
+ */
+isDefault: boolean, };

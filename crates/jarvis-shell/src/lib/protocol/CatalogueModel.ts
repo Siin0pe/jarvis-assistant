@@ -46,4 +46,9 @@ strength: ModelStrength,
  * tier still fits its proposed model, which then runs partly on the
  * processor.
  */
-fits: boolean, };
+fits: boolean, 
+/**
+ * The models' disk has room for it, with what else a first launch
+ * still downloads.
+ */
+fitsDisk: boolean, };

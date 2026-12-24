@@ -166,8 +166,8 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
-    /// `onboarding.models_folder`: the folder cannot hold the models.
-    /// Nothing was recorded.
+    /// `onboarding.models_folder`, or `onboarding.go` leaving the folder
+    /// or model step: the folder cannot hold the models. Nothing was recorded.
     #[error("the models folder is refused: {reason:?}")]
     ModelsFolderRefused {
         /// Why.

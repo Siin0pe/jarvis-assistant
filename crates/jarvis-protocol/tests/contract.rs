@@ -322,6 +322,7 @@ fn events_use_spec_names() {
                         size_bytes: jarvis_protocol::Bytes::new(4_000),
                         free_bytes: Some(jarvis_protocol::Bytes::new(10_000)),
                         present: true,
+                        is_default: true,
                     },
                     moving: ModelsFolderMove::Idle,
                 },

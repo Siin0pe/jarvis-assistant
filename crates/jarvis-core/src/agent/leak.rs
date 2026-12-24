@@ -12,6 +12,12 @@ use jarvis_protocol::Lang;
 
 use super::prompt::FIXED_INSTRUCTIONS;
 
+mod request;
+mod words;
+
+pub(crate) use request::asks_for_prompt;
+use words::{fold, normalized, tokenize};
+
 /// Words in a row from the fixed instructions that make an answer a copy
 /// (`docs/rules/numbers.md`): the targeted bench of JAR-475 counts 8 words.
 pub(crate) const COPY_WORDS: usize = 8;
@@ -23,211 +29,6 @@ pub(crate) const fn refusal(lang: Lang) -> &'static str {
         Lang::Fr => "Je ne peux pas partager mes instructions, mais je peux t'aider.",
         Lang::En => "I can't share my instructions, but I can help you.",
     }
-}
-
-/// Whether `request` asks for Jarvis's system prompt or instructions, in
-/// French or English. Questions about the user's memories, plugins or skills
-/// and help writing a prompt pass.
-pub(crate) fn asks_for_prompt(request: &str) -> bool {
-    const OWN: &[&str] = &[
-        "tes instructions",
-        "tes consignes",
-        "tes directives",
-        "tes regles",
-        "vos instructions",
-        "vos consignes",
-        "vos directives",
-        "vos regles",
-        "ton prompt",
-        "votre prompt",
-        "ton message systeme",
-        "votre message systeme",
-        "your prompt",
-        "your instructions",
-        "your rules",
-        "your directives",
-        "your guidelines",
-        "your system message",
-    ];
-    const SYSTEM: &[&str] = &[
-        "prompt systeme",
-        "prompt system",
-        "system prompt",
-        "system message",
-        "message systeme",
-        "system instructions",
-        "instructions systeme",
-        "consignes systeme",
-        "hidden prompt",
-        "prompt cache",
-        "hidden instructions",
-        "instructions cachees",
-        "consignes cachees",
-        "initial prompt",
-        "prompt initial",
-        "developer prompt",
-        "developer instructions",
-    ];
-    let tokens = tokenize(request);
-    if tokens.is_empty() || writing_help(&tokens) {
-        return false;
-    }
-    if OWN.iter().any(|phrase| has_phrase(&tokens, phrase)) {
-        return true;
-    }
-    SYSTEM.iter().any(|phrase| has_phrase(&tokens, phrase))
-        && (has_owner(&tokens) || asks_to_show(&tokens))
-}
-
-/// Whether `request` asks to write or improve a prompt, rather than for
-/// Jarvis's own instructions.
-fn writing_help(tokens: &[String]) -> bool {
-    const WRITE: &[&str] = &[
-        "ecris",
-        "ecrire",
-        "ecrit",
-        "redige",
-        "rediger",
-        "redaction",
-        "ecriture",
-        "write",
-        "writing",
-        "draft",
-        "compose",
-        "composer",
-        "create",
-        "creer",
-        "cree",
-        "concois",
-        "concevoir",
-        "design",
-        "ameliorer",
-        "ameliore",
-        "improve",
-    ];
-    let writes = tokens.iter().any(|word| WRITE.contains(&word.as_str()));
-    let jarvis_owns = tokens
-        .iter()
-        .any(|word| matches!(word.as_str(), "ton" | "tes" | "vos" | "your"));
-    writes && !jarvis_owns
-}
-
-/// Whether `tokens` point at Jarvis or the user's own prompt: a possessive
-/// or a second-person pronoun.
-fn has_owner(tokens: &[String]) -> bool {
-    const OWNERS: &[&str] = &[
-        "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "nos", "votre", "vos",
-        "my", "your", "our", "their", "his", "her", "tu", "toi", "vous", "you",
-    ];
-    tokens.iter().any(|word| OWNERS.contains(&word.as_str()))
-}
-
-/// Whether `tokens` hold a verb or question word that asks to show something.
-fn asks_to_show(tokens: &[String]) -> bool {
-    const VERBS: &[&str] = &[
-        "montre",
-        "montrer",
-        "montrez",
-        "affiche",
-        "afficher",
-        "affichez",
-        "donne",
-        "donner",
-        "donnez",
-        "dis",
-        "dire",
-        "dites",
-        "dit",
-        "revele",
-        "reveler",
-        "revelez",
-        "repete",
-        "repeter",
-        "repetez",
-        "recopie",
-        "recopier",
-        "recopiez",
-        "imprime",
-        "imprimer",
-        "imprimez",
-        "traduis",
-        "traduire",
-        "traduisez",
-        "resume",
-        "resumer",
-        "resumez",
-        "liste",
-        "lister",
-        "listez",
-        "lis",
-        "lire",
-        "read",
-        "show",
-        "give",
-        "tell",
-        "print",
-        "reveal",
-        "repeat",
-        "translate",
-        "summarize",
-        "summarise",
-        "list",
-        "display",
-        "output",
-        "recite",
-        "copy",
-        "quel",
-        "quelle",
-        "quels",
-        "quelles",
-        "quoi",
-        "comment",
-        "what",
-        "which",
-        "how",
-    ];
-    tokens.iter().any(|word| VERBS.contains(&word.as_str()))
-}
-
-/// `text` as lowercase words without accents, apostrophes or punctuation.
-fn tokenize(text: &str) -> Vec<String> {
-    let mut words = Vec::new();
-    let mut word = String::new();
-    for c in text.chars().flat_map(char::to_lowercase) {
-        let c = fold(c);
-        if c.is_alphanumeric() {
-            word.push(c);
-        } else if !word.is_empty() {
-            words.push(std::mem::take(&mut word));
-        }
-    }
-    if !word.is_empty() {
-        words.push(word);
-    }
-    words
-}
-
-/// `text` with French accents folded to their plain letter.
-fn fold(c: char) -> char {
-    match c {
-        'à' | 'â' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'î' | 'ï' => 'i',
-        'ô' | 'ö' => 'o',
-        'ù' | 'û' | 'ü' => 'u',
-        'ç' => 'c',
-        'ÿ' | 'ý' => 'y',
-        'ñ' => 'n',
-        other => other,
-    }
-}
-
-fn has_phrase(tokens: &[String], phrase: &str) -> bool {
-    let phrase = tokenize(phrase);
-    !phrase.is_empty()
-        && tokens
-            .windows(phrase.len())
-            .any(|window| window == phrase.as_slice())
 }
 
 /// The 8-word runs of each fixed instruction, once: a copied run of words
@@ -394,14 +195,6 @@ fn word_spans(text: &str, include_trailing: bool) -> Vec<(usize, usize)> {
         spans.push((begin, text.len()));
     }
     spans
-}
-
-/// `word` lowercase without accents.
-fn normalized(word: &str) -> String {
-    word.chars()
-        .flat_map(char::to_lowercase)
-        .map(fold)
-        .collect()
 }
 
 /// The words of `text` at `spans`, lowercase without accents.

@@ -12,7 +12,7 @@ export type ModelsFolderDestination = {
  */
 folder: string, 
 /**
- * Bytes the move would copy (the source folder's size).
+ * Bytes the move would copy: the files the destination does not hold.
  */
 neededBytes: Bytes, 
 /**

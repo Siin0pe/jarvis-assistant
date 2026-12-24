@@ -304,6 +304,7 @@ impl Jarvis {
             .onboarding
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
+                manifest,
                 data.root().to_path_buf(),
                 models_dir.clone(),
                 installation,
@@ -451,7 +452,8 @@ impl Jarvis {
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
-        self.models_folder.start().await;
+        // Returns at once: the folder a move left is cleaned on its own task.
+        drop(self.models_folder.start());
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.
