@@ -9,9 +9,8 @@
 //!
 //! Precision: int8 only where the build and the processor have AVX2 and
 //! FMA, f32 otherwise (ADR-0042). xn chooses its int8 kernels when it is
-//! compiled, so a build without AVX2 has slow ones on any processor; the
-//! application picks the `x86-64-v3` build at launch on such a processor
-//! ([`CpuFeatures`](crate::kernels::CpuFeatures)).
+//! compiled, so a build without AVX2 has slow ones on any processor, and the
+//! x86 build that ships speaks in f32 (ADR-0143).
 //!
 //! Threads: xn's own, one per processor. Its `set_num_threads` sets the
 //! process's environment (`RAYON_NUM_THREADS`), which is not sound once
