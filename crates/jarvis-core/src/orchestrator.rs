@@ -352,6 +352,9 @@ impl Orchestrator {
         }
         if let Some(previous) = running.take_turn() {
             self.stop(previous).await;
+        } else if matches!(*running, Slot::Installing(_)) {
+            // The turn before a failed install may still be sounding.
+            self.voice.stop().await;
         }
         let profile = self.profiles.active();
         let mut context = self.shared.lock().begin(input, profile, speech_end_ms);

@@ -92,8 +92,7 @@ impl Orchestrator {
     /// never recorded.
     pub(super) async fn history_delete(&self, session_id: SessionId) -> CommandOutcome {
         let _change = self.history_change.lock().await;
-        // What an install records is already written: nothing is deleted
-        // under it, the open session or another.
+        // Refused while an update installs, the open session or another.
         if self.running.lock().await.installing() {
             return CommandOutcome::Rejected {
                 error: CommandError::UpdateInstalling,

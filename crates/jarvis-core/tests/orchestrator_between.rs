@@ -220,7 +220,7 @@ async fn a_spoken_request_during_an_install_is_told_and_a_stop_is_taken() {
 #[tokio::test]
 async fn a_request_is_taken_again_once_the_install_ends_or_is_abandoned() {
     let engine = Arc::new(DrivenEngine::default());
-    let (orchestrator, mut events) = setup_engine(engine.clone());
+    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), true);
 
     // The work returns, as an install that failed does.
     install(&orchestrator).await.end().await;
@@ -231,7 +231,9 @@ async fn a_request_is_taken_again_once_the_install_ends_or_is_abandoned() {
     let abandoned = install(&orchestrator).await;
     abandoned.task.abort();
     assert!(abandoned.task.await.unwrap_err().is_cancelled());
+    let stops = voice.stops();
     orchestrator.submit(ask("deux")).await.unwrap();
+    assert_eq!(voice.stops(), stops + 1, "the answer before is cut");
 }
 
 /// A model change asked by the assistant, still waiting when an install
@@ -285,6 +287,11 @@ async fn an_install_gives_up_a_pending_model_change() {
     interrupt.await.unwrap().unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
+    until(&mut s.events, |envelope| {
+        matches!(&envelope.event, Event::Notice { notice }
+            if notice.text == "Je n'ai pas pu changer de modèle.")
+    })
+    .await;
     release.send(()).unwrap();
     assert!(installing.await.unwrap(), "the work ran");
 

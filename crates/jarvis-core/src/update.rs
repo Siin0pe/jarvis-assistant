@@ -3,7 +3,8 @@
 //! asked for a newer version, which downloads in the background and is
 //! verified. It is installed when Jarvis quits, or at once when the user asks
 //! (`update.install`), and then only between two turns: the install waits for
-//! the running turn to end, and holds the next one back until it is done.
+//! the running turn to end, and new ones are refused until it is done. The
+//! end of Jarvis waits for an install under way.
 //! `update.state` tells the HUD where it stands, and the notes of the version
 //! just installed show once, at its first start.
 //!
@@ -39,8 +40,8 @@ pub const PROGRESS_TICK: Duration = TELEMETRY_TICK;
 /// The turns, as the update needs them (implemented by the orchestrator).
 #[async_trait]
 pub trait Turns: Send + Sync {
-    /// Runs `work` if no turn is running, holding back every new turn until
-    /// it ends, and says `true`; says `false`, without running it, when a
+    /// Runs `work` if no turn is running, refusing every new turn until it
+    /// ends, and says `true`; says `false`, without running it, when a
     /// turn is running.
     async fn between_turns(&self, work: BoxFuture<'_, ()>) -> bool;
 }
@@ -95,6 +96,9 @@ struct Shared {
     ports: UpdatePorts,
     stop: CancellationToken,
     inner: Mutex<Inner>,
+    /// Held while the package installs, so the end of Jarvis waits for it;
+    /// `true` once installed, so it installs once.
+    installed: tokio::sync::Mutex<bool>,
 }
 
 /// Where the update work stands: one at a time, so a check cannot start while
@@ -153,6 +157,7 @@ impl UpdateManager {
                 phase: Phase::Idle,
                 unavailable: None,
             }),
+            installed: tokio::sync::Mutex::new(false),
         });
         Self {
             shared,
@@ -203,12 +208,15 @@ impl UpdateManager {
 
     /// At the end of Jarvis, with no turn running and the writes flushed:
     /// installs the version downloaded, if any, without restarting, so it
-    /// runs at the next launch. On Windows the installer takes over.
+    /// runs at the next launch. An install under way is waited for, and
+    /// restarts nothing. On Windows the installer takes over.
     pub async fn install_on_exit(&self) {
+        // Jarvis is quitting: no check, and no restart.
+        self.shared.stop.cancel();
         if !self.shared.inner.lock().phase.downloaded() {
             return;
         }
-        if let Err(err) = self.shared.ports.updater.install(false).await {
+        if let Err(err) = self.shared.install_once().await {
             tracing::warn!(error = %err, "the update could not be installed at exit");
         }
     }
@@ -353,9 +361,20 @@ impl Shared {
         }
     }
 
+    /// Installs the package unless it already is: says whether this call did.
+    async fn install_once(&self) -> Result<bool, UpdaterError> {
+        let mut installed = self.installed.lock().await;
+        if *installed {
+            return Ok(false);
+        }
+        self.ports.updater.install().await?;
+        *installed = true;
+        Ok(true)
+    }
+
     /// `update.install`: installs the downloaded version and restarts, as
-    /// soon as no turn runs. A turn running now ends first; a new turn waits
-    /// while the install flushes and starts.
+    /// soon as no turn runs. A turn running now ends first; a new one is
+    /// refused while the install flushes and runs.
     async fn install_when_idle(self: Arc<Self>) {
         {
             let mut inner = self.inner.lock();
@@ -370,7 +389,12 @@ impl Shared {
             let mut result = None;
             let work: BoxFuture<'_, ()> = Box::pin(async {
                 (self.ports.before_exit)().await;
-                result = Some(self.ports.updater.install(true).await);
+                let installed = self.install_once().await;
+                // Not once Jarvis is quitting: the user closed it.
+                if matches!(installed, Ok(true)) && !self.stop.is_cancelled() {
+                    self.ports.updater.restart();
+                }
+                result = Some(installed);
             });
             if self.ports.turns.between_turns(work).await {
                 break result;

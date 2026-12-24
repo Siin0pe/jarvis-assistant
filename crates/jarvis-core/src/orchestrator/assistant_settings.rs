@@ -108,10 +108,13 @@ impl Orchestrator {
                 // Held until the switch is accepted, so no turn starts on a
                 // model about to stop.
                 let running = self.running.lock().await;
-                // Jarvis restarts: the change is given up.
+                // Given up, and said: a failed install leaves Jarvis running.
                 if running.installing() {
+                    drop(running);
                     self.pending_profile.lock().cancel();
-                    tracing::info!("an update is being installed: the profile stays");
+                    let lang = self.settings().language;
+                    self.bus
+                        .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
                     return;
                 }
                 let next = running

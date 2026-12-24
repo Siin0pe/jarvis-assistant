@@ -14,7 +14,7 @@ use jarvis_protocol::{
     UpdateState, Updater, UpdaterError,
 };
 use parking_lot::Mutex;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, oneshot};
 use tokio_util::sync::CancellationToken;
 /// What the fake does at each call, in order, then repeats the last.
 #[derive(Clone)]
@@ -32,8 +32,10 @@ pub(crate) struct FakeUpdater {
     pub(crate) checks: AtomicUsize,
     /// The channel of the latest check.
     pub(crate) channel: Mutex<Option<UpdateChannel>>,
-    /// What the calls did, in order: `flush`, `install(restart)`.
+    /// What the calls did, in order: `flush`, `install`, `restart`.
     pub(crate) log: Arc<Mutex<Vec<String>>>,
+    /// Holds the next install until the test lets it go.
+    hold: Mutex<Option<oneshot::Receiver<()>>>,
 }
 
 impl FakeUpdater {
@@ -44,7 +46,15 @@ impl FakeUpdater {
             checks: AtomicUsize::new(0),
             channel: Mutex::new(None),
             log,
+            hold: Mutex::new(None),
         })
+    }
+
+    /// Holds the next install; a send on the result lets it end.
+    pub(crate) fn hold_install(&self) -> oneshot::Sender<()> {
+        let (release, released) = oneshot::channel();
+        *self.hold.lock() = Some(released);
+        release
     }
 
     pub(crate) fn checks(&self) -> usize {
@@ -103,9 +113,17 @@ impl Updater for FakeUpdater {
         Ok(DownloadOutcome::Done)
     }
 
-    async fn install(&self, restart: bool) -> Result<(), UpdaterError> {
-        self.log.lock().push(format!("install({restart})"));
+    async fn install(&self) -> Result<(), UpdaterError> {
+        self.log.lock().push("install".to_owned());
+        let hold = self.hold.lock().take();
+        if let Some(released) = hold {
+            released.await.unwrap();
+        }
         Ok(())
+    }
+
+    fn restart(&self) {
+        self.log.lock().push("restart".to_owned());
     }
 }
 

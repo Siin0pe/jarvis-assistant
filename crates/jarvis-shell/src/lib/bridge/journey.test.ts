@@ -59,6 +59,12 @@ describe("what the HUD says of the core's answers", () => {
     expect(modelNotice({ state: "ready" })).toBeNull();
   });
 
+  it("an update being installed is said", () => {
+    expect(refusal({ status: "rejected", error: { code: "update_installing" } })).toBe(
+      refusalTexts.update_installing,
+    );
+  });
+
   it("a « oui » that answers no card says the core's reason", () => {
     const reason = "Je ne t'avais rien demandé.";
     expect(refusal({ status: "rejected", error: { code: "invalid_argument", reason } })).toContain(

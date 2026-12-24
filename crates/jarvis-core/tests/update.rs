@@ -170,7 +170,7 @@ async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
         },
     );
     settle().await;
-    assert_eq!(*rig.log.lock(), ["flush", "install(true)"]);
+    assert_eq!(*rig.log.lock(), ["flush", "install", "restart"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -205,7 +205,7 @@ async fn two_install_requests_while_one_waits_install_once() {
         },
     );
     settle().await;
-    assert_eq!(*rig.log.lock(), ["flush", "install(true)"]);
+    assert_eq!(*rig.log.lock(), ["flush", "install", "restart"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -224,7 +224,24 @@ async fn a_downloaded_version_is_installed_at_exit_without_a_restart() {
     rig.manager.start().await;
     until_ready(&rig).await;
     rig.manager.install_on_exit().await;
-    assert_eq!(*rig.log.lock(), ["install(false)"]);
+    assert_eq!(*rig.log.lock(), ["install"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_end_of_jarvis_waits_for_the_install_under_way_and_restarts_nothing() {
+    let rig = rig(vec![Found::Version("0.1.1")]);
+    rig.manager.start().await;
+    until_ready(&rig).await;
+    let release = rig.updater.hold_install();
+    rig.manager.try_handle(Command::UpdateInstall).unwrap();
+    settle().await;
+    let mut exit = std::pin::pin!(rig.manager.install_on_exit());
+    let early = tokio::time::timeout(Duration::from_secs(1), &mut exit).await;
+    assert!(early.is_err(), "quit while the package is written");
+    release.send(()).unwrap();
+    exit.await;
+    settle().await;
+    assert_eq!(*rig.log.lock(), ["flush", "install"]);
 }
 
 #[tokio::test(start_paused = true)]
