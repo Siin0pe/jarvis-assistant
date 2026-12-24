@@ -64,7 +64,7 @@ impl Book {
         // so a file edited by hand holds no template the plugin refuses.
         let mut book = Book::default();
         for stored in file.templates {
-            let checked = Template::new(&stored.name, &stored.subject, &stored.body)
+            let checked = Template::new(&stored.name, &stored.subject, stored.body)
                 .and_then(|template| book.add(template).map(drop));
             if let Err(error) = checked {
                 return Err(TemplatesError::Unreadable {
@@ -134,8 +134,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         assert_eq!(Book::load(folder.path()).unwrap(), Book::default());
         let mut book = Book::default();
-        book.add(Template::new("Relance", "Devis {numéro}", "Bonjour {prénom}").unwrap())
-            .unwrap();
+        book.add(
+            Template::new("Relance", "Devis {numéro}", "Bonjour {prénom}".to_owned()).unwrap(),
+        )
+        .unwrap();
         book.save(folder.path()).unwrap();
         assert_eq!(Book::load(folder.path()).unwrap(), book);
         fs::write(

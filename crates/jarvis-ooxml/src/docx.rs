@@ -99,6 +99,7 @@ pub fn read_pages(path: &Path) -> Result<Vec<Page>, Error> {
 /// is not a `ZIP` archive, has no `word/document.xml`, or that part is not a
 /// Word body.
 pub fn load(path: &Path) -> Result<XmlDocument, Error> {
+    // A copy: the package owns its path, the caller keeps using its own.
     let package = Package::new(path.to_path_buf());
     let bytes = package.read_part(WORD_PART)?;
     let document = xml::parse(&bytes).map_err(|error| Error::Document {

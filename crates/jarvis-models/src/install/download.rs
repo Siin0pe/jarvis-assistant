@@ -71,8 +71,9 @@ impl Installer {
         tokio::fs::rename(&part, &target)
             .await
             .map_err(io_error(&target))?;
-        let (folder, checked) = (dir.clone(), file.clone());
-        blocking(&target, move || record::write(&folder, &checked)).await?;
+        // A copy: the blocking task takes its own, the model keeps its file.
+        let checked = file.clone();
+        blocking(&target, move || record::write(&dir, &checked)).await?;
         self.clean_partial(model).await;
         info!(model = %model.id, file = %file.name, "installed");
         Ok(Outcome::Installed)
@@ -106,6 +107,7 @@ impl Installer {
             return Ok(Outcome::Stopped);
         };
 
+        // Copies: the blocking task takes its own; `file` and `part` are read after it.
         let (dest, name, sha256) = (self.dest.clone(), file.name.clone(), file.sha256);
         let archive = part.clone();
         tokio::task::spawn_blocking(move || {

@@ -70,7 +70,7 @@ fn word(path: &Path, cancel: &CancellationToken) -> Result<Extracted, StudyError
     let mut used = 0;
     let mut truncated = false;
     for page in pages {
-        let Taken { text, cut } = take(&page.text, MAX_TEXT_BYTES.saturating_sub(used));
+        let Taken { text, cut } = take(page.text, MAX_TEXT_BYTES.saturating_sub(used));
         used = used.saturating_add(text.len());
         out.push(Page {
             number: page.number,
