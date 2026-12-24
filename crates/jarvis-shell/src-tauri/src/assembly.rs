@@ -22,8 +22,8 @@ use anyhow::{Context, bail};
 use jarvis_core::{
     ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
     ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, SessionManager,
-    StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -112,6 +112,8 @@ pub struct Jarvis {
     windows: PluginWindows,
     /// The connections to MCP servers online (`connection.*`).
     connections: ConnectionHost,
+    /// The search for a service's server (`connection.search`).
+    search: ServerSearch,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -273,7 +275,8 @@ impl Jarvis {
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
-        let connections = connection_host(servers, &store, &bus, settings.language, recorded);
+        let (connections, search) =
+            connection_host(servers, &store, &bus, settings.language, recorded);
         connections.answer_tool(&links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(
@@ -351,6 +354,7 @@ impl Jarvis {
             plugins,
             windows,
             connections,
+            search,
         })
     }
 
