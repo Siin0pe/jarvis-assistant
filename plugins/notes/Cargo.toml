@@ -1,0 +1,36 @@
+[package]
+name = "jarvis-notes"
+description = "Jarvis's notes plugin: keeps the user's notes on this computer, and lists, searches, reads, changes and removes them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-notes"
+path = "src/main.rs"
+
+[dependencies]
+dirs.workspace = true
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+jiff.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+# A search that ignores accents.
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+jarvis-protocol.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio-util.workspace = true
+
+[lints]
+workspace = true
