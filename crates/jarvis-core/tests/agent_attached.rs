@@ -7,94 +7,24 @@
     reason = "test support code outside #[test] functions"
 )]
 
+#[path = "support/attached.rs"]
+mod attached;
 #[path = "support/fakes.rs"]
 mod fakes;
 
 use std::sync::Arc;
 
-use fakes::{
-    Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, context, returns, run, says,
-    status, tool_names,
-};
-use jarvis_protocol::{
-    AttachedFiles, ChatMessage, EngineEvent, ToolContent, ToolOutcome, TurnContext, TurnStatus,
-    UserInput,
-};
+use attached::{NOTES, PHOTO, files, image, opening, said, user, with_files};
+use fakes::{FakeGate, MockChatModel, agent, calls, run, says, status, tool_names};
+use jarvis_protocol::{ChatMessage, EngineEvent, ToolOutcome, TurnStatus};
 
-const PHOTO: &str = r"C:\Users\me\Pictures\Photo.PNG";
-const NOTES: &str = r"C:\Users\me\Documents\notes.txt";
 const COURSE: &str = r"C:\Users\me\Documents\cours.pdf";
-
-fn image(data: &str) -> ToolContent {
-    ToolContent::Image {
-        data: data.to_owned(),
-        mime_type: "image/png".to_owned(),
-    }
-}
-
-/// `request` sent with the files at `paths`, to a model that sees images.
-fn with_files(request: &str, paths: &[&str]) -> TurnContext {
-    let mut context = context(request, vec![]);
-    let paths: Vec<_> = paths.iter().map(|&path| path.to_owned()).collect();
-    context.turn.input = UserInput::Text {
-        text: request.to_owned(),
-        attachments: Some(AttachedFiles::try_from(paths).expect("valid paths")),
-    };
-    context.profile.mmproj = Some("mmproj.gguf".to_owned());
-    context
-}
-
-/// « Fichiers » on: an image and a text, each opened by a tool of its own so
-/// that one double answers each.
-fn files() -> Arc<FakeTools> {
-    FakeTools::new(&[
-        (
-            "jarvis.files",
-            "files.look",
-            Behavior::Returns(vec![image("PIXELS")]),
-        ),
-        ("jarvis.files", "files.read", returns("Acheter du pain.")),
-        ("jarvis.system", "system.open_app", returns("Opened.")),
-        (
-            "jarvis.screen",
-            "screen.look",
-            Behavior::Returns(vec![image("SCREEN")]),
-        ),
-    ])
-}
-
-fn opening() -> FakeGate {
-    FakeGate {
-        opens: vec![("png", "files.look"), ("txt", "files.read")],
-        shows_screen: vec!["screen.look"],
-        ..FakeGate::default()
-    }
-}
 
 /// The messages of the model's first request, after the system prompt.
 fn first_request(model: &MockChatModel) -> Vec<ChatMessage> {
     let mut messages = model.requests().swap_remove(0).messages;
     messages.remove(0);
     messages
-}
-
-/// The text of the user's message `message`, and its images.
-fn user(message: &ChatMessage) -> (String, Vec<ToolContent>) {
-    let ChatMessage::User(parts) = message else {
-        panic!("a user message: {message:?}");
-    };
-    let (texts, images): (Vec<_>, Vec<_>) = parts
-        .iter()
-        .cloned()
-        .partition(|part| matches!(part, ToolContent::Text { .. }));
-    let text = texts
-        .iter()
-        .filter_map(|part| match part {
-            ToolContent::Text { text } => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
-    (text, images)
 }
 
 #[tokio::test]
@@ -269,121 +199,6 @@ async fn an_image_nobody_can_open_is_told_by_jarvis_with_the_reason() {
     assert_eq!(said(&events), "Voilà.");
 }
 
-/// What the tools answered to the model, in order.
-fn tool_answers(model: &MockChatModel) -> Vec<String> {
-    let last = model.requests().pop().expect("a request");
-    let answers = last
-        .messages
-        .into_iter()
-        .filter_map(|message| match message {
-            ChatMessage::Tool { text, .. } => Some(text),
-            _ => None,
-        });
-    answers.collect()
-}
-
-/// Given the image, the model still looked at the screen and described it.
-#[tokio::test]
-async fn a_question_about_an_attached_image_never_shows_the_screen() {
-    let look = || calls(&[("screen.look", r#"{"screen":1}"#)]);
-    for request in [
-        "Tu vois quoi sur cette image décris la moi",
-        "Décris cette capture d'écran",
-    ] {
-        let model = fakes::model(vec![look(), says(&["Un chat dort."])]);
-        let (tools, gate) = (files(), Arc::new(opening()));
-        let events = run(&agent(&model, &tools, &gate), with_files(request, &[PHOTO])).await;
-        assert_eq!(said(&events), "Un chat dort.", "{request}");
-        assert_eq!(tools.called(), ["files.look"], "{request}");
-        let answers = tool_answers(&model);
-        assert!(answers[0].contains("you already see it"), "{answers:?}");
-        // The tools stay the same: another list makes the server read the
-        // whole conversation again.
-        let sent = model.requests();
-        assert_eq!(sent[0].tools, sent[1].tools);
-    }
-}
-
-#[tokio::test]
-async fn an_image_that_could_not_be_opened_is_not_replaced_by_the_screen() {
-    let model = fakes::model(vec![
-        calls(&[("screen.look", "{}")]),
-        says(&["Active « Fichiers »."]),
-    ]);
-    let (tools, gate) = (files(), Arc::new(opening()));
-    ask_a_blind_model(&model, &tools, &gate).await;
-    assert_eq!(tools.called(), [] as [&str; 0]);
-    let answers = tool_answers(&model);
-    assert!(answers[0].contains("could not be opened"), "{answers:?}");
-}
-
-/// The same photo, for a model with no projector: nothing opens it.
-async fn ask_a_blind_model(
-    model: &Arc<MockChatModel>,
-    tools: &Arc<FakeTools>,
-    gate: &Arc<FakeGate>,
-) {
-    let mut blind = with_files("Décris cette image", &[PHOTO]);
-    blind.profile.mmproj = None;
-    run(&agent(model, tools, gate), blind).await;
-}
-
-#[tokio::test]
-async fn the_screen_is_looked_at_when_the_request_names_it_or_holds_no_image() {
-    for (request, file) in [
-        ("Compare cette image avec mon écran", PHOTO),
-        ("Compare the picture with the screen", PHOTO),
-        ("Qu'est-ce que je regarde ?", NOTES),
-    ] {
-        let model = fakes::model(vec![calls(&[("screen.look", "{}")]), says(&["Voilà."])]);
-        let tools = files();
-        run(
-            &agent(&model, &tools, &Arc::new(opening())),
-            with_files(request, &[file]),
-        )
-        .await;
-        assert!(
-            tools.called().contains(&"screen.look".to_owned()),
-            "{request}"
-        );
-    }
-}
-
-/// The model opened again the image it had, then looked three times.
-#[tokio::test]
-async fn a_model_that_insists_answers_without_tools_from_the_image() {
-    let again = format!(r#"{{"path":{}}}"#, serde_json::json!(PHOTO));
-    let model = fakes::model(vec![
-        calls(&[("files.look", &again)]),
-        calls(&[("screen.look", "{}")]),
-        says(&["Un chat dort."]),
-    ]);
-    let (tools, gate) = (files(), Arc::new(opening()));
-    let events = run(
-        &agent(&model, &tools, &gate),
-        with_files("Sur cette image tu vois quoi", &[PHOTO]),
-    )
-    .await;
-    assert_eq!(tools.called(), ["files.look"]);
-    assert_eq!(said(&events), "Un chat dort.");
-    assert_eq!(status(&events).0, TurnStatus::Done);
-    let last = model.requests().pop().expect("a request");
-    assert_eq!(last.tools, []);
-    let (_, images) = user(&last.messages[1]);
-    assert_eq!(images, [image("PIXELS")]);
-}
-
-/// Everything the turn shows and says, in order.
-fn said(events: &[EngineEvent]) -> String {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect()
-}
-
 /// Sends `request` with a photo to a model that answers `answers`, in order;
 /// returns what the turn says and how many times the model was asked.
 async fn answered(gate: FakeGate, request: &str, answers: &[&str]) -> (String, usize) {
@@ -481,52 +296,4 @@ async fn a_tool_that_waits_to_be_loaded_still_opens_the_file() {
     let sent = model.requests().swap_remove(0);
     assert!(!tool_names(&sent).contains(&"files.look"));
     assert_eq!(user(&sent.messages[1]).1, [image("PIXELS")]);
-}
-
-/// What the model says after « non » is never shown, held calls or not.
-#[tokio::test]
-async fn a_refused_image_stays_refused_when_the_model_insists() {
-    let look = || calls(&[("screen.look", "{}")]);
-    let model = fakes::model(vec![look(), look(), says(&["Un chat dort."])]);
-    let gate = Arc::new(FakeGate {
-        refuse: vec!["files.look".to_owned()],
-        ..opening()
-    });
-    let events = run(
-        &agent(&model, &files(), &gate),
-        with_files("Décris", &[PHOTO]),
-    )
-    .await;
-    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
-}
-
-/// A held call is answered before the message that holds the images of the
-/// calls that ran: a tool's answer after it would belong to no call.
-#[tokio::test]
-async fn every_call_of_an_answer_is_answered_before_the_images() {
-    let model = fakes::model(vec![
-        calls(&[
-            ("files.look", r#"{"path":"other.png"}"#),
-            ("screen.look", "{}"),
-        ]),
-        says(&["Deux chats."]),
-    ]);
-    run(
-        &agent(&model, &files(), &Arc::new(opening())),
-        with_files("Compare avec other.png", &[PHOTO]),
-    )
-    .await;
-    let last = model.requests().pop().expect("a request").messages;
-    let tail = &last[last.len() - 3..];
-    assert!(
-        matches!(
-            tail,
-            [
-                ChatMessage::Tool { .. },
-                ChatMessage::Tool { .. },
-                ChatMessage::User(_)
-            ]
-        ),
-        "{tail:?}"
-    );
 }
