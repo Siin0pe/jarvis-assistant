@@ -245,12 +245,15 @@ fn found(servers: Vec<FoundServer>) -> ConnectionSearch {
 }
 
 /// Whether `url` is on a catalogue server's host. A registry entry there is
-/// left out: a server with a registered client asks for a sign-in before any
-/// request, so nothing would prove the address speaks MCP.
+/// left out: Jarvis asks for the sign-in of a registered client before it
+/// sends anything, so the check would not prove the address speaks MCP.
 fn catalogued(url: &ConnectionUrl) -> bool {
+    // `host.` is the same host as `host`.
+    let host = url.host();
+    let host = host.trim_end_matches('.');
     catalogue::entries()
         .iter()
-        .any(|entry| entry.url.host() == url.host())
+        .any(|entry| entry.url.host() == host)
 }
 
 /// What a catalogue server is also called, [`name_shaped`].

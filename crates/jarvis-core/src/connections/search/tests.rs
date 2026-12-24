@@ -236,10 +236,16 @@ async fn an_address_jarvis_may_not_reach_is_never_asked() {
 
 #[tokio::test]
 async fn an_entry_on_a_catalogue_host_is_never_given_for_another_service() {
-    let setup = listing(vec![entry(
-        "io.github.a/slack",
-        "https://gmailmcp.googleapis.com/nothing",
-    )]);
+    let setup = listing(vec![
+        entry(
+            "io.github.a/slack",
+            "https://gmailmcp.googleapis.com/nothing",
+        ),
+        entry(
+            "io.github.b/slack",
+            "https://gmailmcp.googleapis.com./mcp/v1",
+        ),
+    ]);
     assert_eq!(search(&setup, "slack").await, ConnectionSearch::NotFound);
     assert_eq!(*setup.servers.connected.lock(), [] as [String; 0]);
 }
