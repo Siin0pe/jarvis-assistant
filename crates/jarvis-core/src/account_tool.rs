@@ -13,10 +13,11 @@ use std::time::Duration;
 
 use jarvis_protocol::{
     CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionFailure, ConnectionState, CoreToolName,
-    Decision, ToolCall, ToolSpec,
+    Decision, Lang, ToolCall, ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::json;
+use tokio::time::Instant;
 use tracing::Instrument;
 
 use crate::connections_tool::{ConnectionLink, LinkableAccount, Linking};
@@ -123,50 +124,107 @@ pub(crate) fn split_linked(
     (run, linked)
 }
 
-/// Runs an allowed `connections.link` through `link`, and waits until the
-/// account is linked or cannot be. It runs only when the gate asked it on a
-/// card and the user allowed it. The connection starts in a task of its own:
-/// a turn cancelled meanwhile never leaves it half recorded, and a sign-in
-/// under way goes on without the turn.
+/// An account being linked, from its card's « oui » until it is linked or
+/// cannot be.
+pub(crate) struct Started {
+    account: CatalogueId,
+    linking: Linking,
+    /// When the turn stops waiting ([`LINK_WAIT`]).
+    until: Instant,
+}
+
+/// Starts an allowed `connections.link` through `link`. It runs only when the
+/// gate asked it on a card and the user allowed it. The connection starts in a
+/// task of its own: a turn cancelled meanwhile never leaves it half recorded,
+/// and a sign-in under way goes on without the turn.
 ///
 /// # Errors
 ///
 /// A reason the model can read: arguments that cannot be read, a call the
-/// user did not confirm, a sign-in refused or left, a server that does not
-/// answer, or nothing answers the tool.
-pub(crate) async fn run(link: &ConnectionLink, call: &ToolCall) -> Result<String, String> {
+/// user did not confirm, or nothing answers the tool.
+pub(crate) async fn start(link: &ConnectionLink, call: &ToolCall) -> Result<Started, String> {
     let account = account(call)?;
     if call.decision != Some(Decision::Ask) {
         return Err("an account is linked only once the user confirms it on its card".to_owned());
     }
     let control = link.control().ok_or("the connections cannot be reached")?;
-    let Linking { name, mut state } = tokio::spawn(control.link(account).in_current_span())
+    let until = Instant::now() + LINK_WAIT;
+    let linking = tokio::spawn(control.link(account).in_current_span())
         .await
         .map_err(|err| {
             tracing::error!(error = %err, "linking an account stopped");
             "the account could not be linked".to_owned()
         })??;
-    // `Disconnected` is never the start here: the host left it before giving
-    // the state to follow.
-    let ended = state.wait_for(|state| {
-        matches!(
-            state,
-            ConnectionState::Connected { .. }
-                | ConnectionState::Failed { .. }
-                | ConnectionState::Disconnected
-        )
-    });
-    let Ok(ended) = tokio::time::timeout(LINK_WAIT, ended).await else {
-        tracing::warn!("the sign-in did not end in time");
-        return Err(format!("{name} is not linked yet: its sign-in did not end"));
-    };
-    let failure = match ended.as_deref() {
-        Ok(ConnectionState::Connected { .. }) => return Ok(linked(account, name.as_str())),
-        Ok(ConnectionState::Failed { failure }) => Some(*failure),
-        // Disconnected or removed by the user meanwhile.
-        Ok(_) | Err(_) => None,
-    };
-    Err(format!("{name} is not linked: {}", why(failure)))
+    Ok(Started {
+        account,
+        linking,
+        until,
+    })
+}
+
+/// Whether the attempt is over. `Disconnected` is never the start here: the
+/// host left it before giving the state to follow.
+const fn is_over(state: &ConnectionState) -> bool {
+    matches!(
+        state,
+        ConnectionState::Connected { .. }
+            | ConnectionState::Failed { .. }
+            | ConnectionState::Disconnected
+    )
+}
+
+impl Started {
+    /// Waits until the sign-in page is open, and says so, or until the
+    /// attempt ended without one.
+    pub(crate) async fn signs_in(&mut self) -> bool {
+        let page = self
+            .linking
+            .state
+            .wait_for(|state| *state == ConnectionState::Authorizing || is_over(state));
+        let open = tokio::time::timeout_at(self.until, page).await;
+        matches!(open, Ok(Ok(state)) if *state == ConnectionState::Authorizing)
+    }
+
+    /// What Jarvis shows while the page is open, in `lang`. It is never said
+    /// aloud: his own « stop », heard by the microphone, would end the turn.
+    pub(crate) fn awaited(&self, lang: Lang) -> String {
+        let name = &self.linking.name;
+        match lang {
+            Lang::Fr => format!(
+                "J'attends que tu te connectes à {name} dans ton navigateur. Pour ne plus \
+                 attendre, dis « Jarvis, stop »."
+            ),
+            Lang::En => format!(
+                "Waiting for you to sign in to {name} in your browser. To stop waiting, say \
+                 « Jarvis, stop »."
+            ),
+        }
+    }
+
+    /// Waits until the account is linked or cannot be, and says which.
+    ///
+    /// # Errors
+    ///
+    /// A reason the model can read: a sign-in refused or left, or a server
+    /// that does not answer.
+    pub(crate) async fn ended(self) -> Result<String, String> {
+        let Self {
+            account,
+            linking: Linking { name, mut state },
+            until,
+        } = self;
+        let Ok(ended) = tokio::time::timeout_at(until, state.wait_for(is_over)).await else {
+            tracing::warn!("the sign-in did not end in time");
+            return Err(format!("{name} is not linked yet: its sign-in did not end"));
+        };
+        let failure = match ended.as_deref() {
+            Ok(ConnectionState::Connected { .. }) => return Ok(linked(account, name.as_str())),
+            Ok(ConnectionState::Failed { failure }) => Some(*failure),
+            // Disconnected or removed by the user meanwhile.
+            Ok(_) | Err(_) => None,
+        };
+        Err(format!("{name} is not linked: {}", why(failure)))
+    }
 }
 
 /// What the model reads once `account`, known as `name`, is linked.

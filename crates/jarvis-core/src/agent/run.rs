@@ -18,6 +18,7 @@ use crate::account_tool;
 
 mod action;
 mod answer;
+mod declined;
 mod deferred;
 mod ending;
 mod execute;
@@ -186,7 +187,7 @@ async fn turn(
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let aside = set_aside(parts, calls.collect(), &request.messages);
+            let aside = set_aside(parts, context, calls.collect(), &request.messages);
             // A call that never ran backs no claim.
             acted |= !aside.calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
@@ -261,12 +262,19 @@ struct SetAside {
 }
 
 /// Sets aside the calls with an address nobody gave (`given`) and those that
-/// link an account already linked (`account_tool`).
-fn set_aside(parts: &Parts, calls: Vec<(String, ToolCall)>, messages: &[ChatMessage]) -> SetAside {
+/// link an account already linked (`account_tool`) or one the user said « not
+/// now » to (`declined`).
+fn set_aside(
+    parts: &Parts,
+    context: &TurnContext,
+    calls: Vec<(String, ToolCall)>,
+    messages: &[ChatMessage],
+) -> SetAside {
     let (calls, mut answers) = given::split(calls, messages);
     let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
     let already_linked = !linked.is_empty();
-    answers.extend(linked);
+    let (calls, refused) = declined::split(calls, context, messages);
+    answers.extend(linked.into_iter().chain(refused));
     SetAside {
         calls,
         answers,

@@ -156,7 +156,7 @@ pub(super) async fn run_plan(
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
+                let result = execute(parts, deferred, turn, allowed, cancel, events)
                     .await
                     .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();

@@ -6,7 +6,7 @@ use jarvis_protocol::{CORE_PLUGIN, Decision, PluginId, ToolCall, ToolCallId};
 use tokio::sync::Notify;
 
 use super::*;
-use crate::account_tool::{CONNECTIONS_LINK, run};
+use crate::account_tool::{CONNECTIONS_LINK, start};
 use crate::connections_tool::ConnectionLink;
 
 fn link_call(account: &str, decision: Decision) -> ToolCall {
@@ -19,6 +19,11 @@ fn link_call(account: &str, decision: Decision) -> ToolCall {
         summary: None,
         label: None,
     }
+}
+
+/// Links the account of `call` through `link`, to the end.
+async fn run(link: &ConnectionLink, call: &ToolCall) -> Result<String, String> {
+    start(link, call).await?.ended().await
 }
 
 fn bound(setup: &Setup) -> ConnectionLink {

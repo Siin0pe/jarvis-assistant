@@ -24,7 +24,7 @@ use jarvis_protocol::{
     AttachedServer, CatalogueId, ChatMessage, Command, CommandOutcome, ConnectError, Connection,
     ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionUrl, EngineError,
     EngineEvent, Lang, McpConnector, McpSession, PluginId, ProcessExit, ServerHost, StoreError,
-    ToolCall, ToolResult, ToolSpec, TurnId,
+    ToolCall, ToolResult, ToolSpec, Turn, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -242,6 +242,131 @@ async fn not_now_links_nothing() {
 
     assert_eq!(host.list(), []);
     assert_eq!(tools.called(), Vec::<String>::new());
+}
+
+/// A turn that asked `request`, whose card to link Gmail the user refused,
+/// then answered.
+async fn refused_turn(request: &str) -> Turn {
+    let model = fakes::model(vec![calls(&[LINK]), says(&["D'accord, pas maintenant."])]);
+    let gate = refusing();
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+    let mut past = context(request, vec![]).turn;
+    for event in run(&engine, context(request, vec![])).await {
+        match event {
+            EngineEvent::ToolRefused(call) => past.tool_calls.push(call),
+            EngineEvent::ToolResult { result, .. } => past.tool_results.push(result),
+            _ => {}
+        }
+    }
+    past.id = TurnId::new("t8");
+    past
+}
+
+fn refusing() -> Arc<FakeGate> {
+    Arc::new(FakeGate {
+        refuse: vec!["connections.link".to_owned()],
+        ..FakeGate::default()
+    })
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_not_now_the_next_request_about_mail_opens_no_card() {
+    let past = refused_turn("Lis mes mails.").await;
+    let answer = "Ta boîte Gmail n'est pas liée. Demande-moi de la lier quand tu veux.";
+    let model = fakes::model(vec![calls(&[LINK]), says(&[answer])]);
+    let gate = FakeGate::allowing();
+    let (engine, host, _tools) = unlinked(&model, &gate);
+
+    let events = run(&engine, context("Et mes derniers mails ?", vec![past])).await;
+
+    assert_eq!(gate.plans(), Vec::<Vec<String>>::new(), "no card");
+    assert_eq!(host.list(), []);
+    assert_eq!(said(&events), answer);
+    let told = &model.requests()[1].messages;
+    assert!(
+        told.iter().any(|message| matches!(
+            message,
+            ChatMessage::Tool { text, .. } if text.contains("Do not offer it again")
+        )),
+        "{told:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_not_now_asking_to_link_the_mailbox_opens_the_card() {
+    let past = refused_turn("Lis mes mails.").await;
+    let model = fakes::model(vec![calls(&[LINK]), says(&["C'est fait."])]);
+    let gate = Arc::new(FakeGate {
+        confirm: true,
+        ..FakeGate::default()
+    });
+    let (engine, host, _tools) = unlinked(&model, &gate);
+
+    run(&engine, context("Lie ma boîte mail.", vec![past])).await;
+
+    assert_eq!(gate.plans(), [["connections.link"]]);
+    assert_eq!(host.list().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_card_refused_for_the_mailbox_leaves_the_agenda_to_offer() {
+    let past = refused_turn("Lis mes mails.").await;
+    let agenda = ("connections.link", r#"{"account":"google_calendar"}"#);
+    let model = fakes::model(vec![calls(&[agenda]), says(&["Voilà."])]);
+    let gate = FakeGate::allowing();
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+
+    run(&engine, context("Qu'ai-je demain ?", vec![past])).await;
+
+    assert_eq!(gate.plans(), [["connections.link"]]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_not_now_the_same_turn_opens_no_second_card() {
+    let model = fakes::model(vec![calls(&[LINK]), calls(&[LINK]), says(&["D'accord."])]);
+    let gate = refusing();
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+
+    run(&engine, context("Lie ma boîte mail.", vec![])).await;
+
+    assert_eq!(gate.plans(), [["connections.link"]]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_wait_for_the_sign_in_is_shown_once_its_page_is_open() {
+    let model = fakes::model(vec![calls(&[LINK]), says(&["Voilà."])]);
+    let gate = Arc::new(FakeGate {
+        confirm: true,
+        ..FakeGate::default()
+    });
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
+
+    let shown: Vec<&EngineEvent> = events
+        .iter()
+        .filter(|event| {
+            matches!(
+                event,
+                EngineEvent::ToolUse(_)
+                    | EngineEvent::ToolAwaitsUser(_)
+                    | EngineEvent::ToolResult { .. }
+            )
+        })
+        .collect();
+    let [
+        EngineEvent::ToolUse(_),
+        EngineEvent::ToolAwaitsUser(text),
+        EngineEvent::ToolResult { .. },
+    ] = shown[..]
+    else {
+        panic!("{shown:?}");
+    };
+    assert_eq!(
+        text,
+        "J'attends que tu te connectes à Gmail dans ton navigateur. Pour ne plus attendre, \
+         dis « Jarvis, stop »."
+    );
 }
 
 #[tokio::test(start_paused = true)]
