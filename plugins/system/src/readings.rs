@@ -6,8 +6,6 @@ use std::collections::BTreeMap;
 use bytesize::ByteSize;
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
-use crate::battery;
-
 /// Programs listed at most, proposed: the largest by memory, enough to name
 /// what is open, short enough for a small model's context.
 pub const PROGRAMS_MAX: usize = 30;
@@ -75,7 +73,7 @@ pub fn machine() -> String {
         ),
     ];
     lines.push(
-        battery::read()
+        jarvis_desktop::read_battery()
             .as_ref()
             .map_or_else(|| "Battery: none".to_owned(), ToString::to_string),
     );

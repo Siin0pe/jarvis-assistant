@@ -4,9 +4,9 @@ use std::path::Path;
 
 use known_folders::{KnownFolder, get_known_folder_path};
 
-use super::contract::AppList;
 use crate::apps::{APPS_MAX, App};
-use crate::error::SystemError;
+use crate::contract::AppCatalogue;
+use crate::error::DesktopError;
 
 /// Folders of the Start menu gone down at most: its groups are one or two
 /// levels deep.
@@ -16,10 +16,10 @@ const DEPTH_MAX: usize = 4;
 const REMOVERS: [&str; 3] = ["uninstall", "désinstall", "desinstall"];
 
 /// The system's applications.
-pub(super) struct SystemApps;
+pub(crate) struct SystemApps;
 
-impl AppList for SystemApps {
-    fn apps(&self) -> Result<Vec<App>, SystemError> {
+impl AppCatalogue for SystemApps {
+    fn apps(&self) -> Result<Vec<App>, DesktopError> {
         let mut apps = Vec::new();
         for folder in [KnownFolder::Programs, KnownFolder::CommonPrograms]
             .into_iter()
@@ -28,12 +28,10 @@ impl AppList for SystemApps {
             gather(&folder, 0, &mut apps);
         }
         if apps.is_empty() {
-            return Err(SystemError::Unavailable(
+            return Err(DesktopError::Unavailable(
                 "the Start menu's list of applications",
             ));
         }
-        apps.sort_by(|a, b| a.name.cmp(&b.name));
-        apps.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
         Ok(apps)
     }
 }

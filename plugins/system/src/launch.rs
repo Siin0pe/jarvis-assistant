@@ -1,31 +1,17 @@
-//! What opens: an application chosen among the Start menu's shortcuts, or a
-//! folder the gate checked. Nothing the model writes is run: an
-//! application's name only picks one of the shortcuts the system lists, and
+//! What opens: an application chosen among those the system's menu
+//! shows, or a folder the gate checked. Nothing the model writes is run: an
+//! application's name only picks one of those the system lists, and
 //! a folder is opened only when it is a folder.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use jarvis_desktop::{App, applications, open_application};
 use unicode_normalization::UnicodeNormalization as _;
 use unicode_normalization::char::is_combining_mark;
 
-use crate::apps::App;
 use crate::error::SystemError;
-
-mod contract;
-use contract::AppList;
-
-// One module per system (ADR-0014): where the applications are listed.
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use self::windows::SystemApps;
-
-#[cfg(not(windows))]
-mod other;
-#[cfg(not(windows))]
-use self::other::SystemApps;
 
 /// Closest names given at most when no application has the name asked.
 const NEAR_MAX: usize = 5;
@@ -43,12 +29,9 @@ const ENTRIES_MAX: usize = 1_000;
 /// No application has a name close to it, several are heard the same, this
 /// system lists none, or the system refuses to open it.
 pub fn open_app(name: &str) -> Result<String, SystemError> {
-    let apps = SystemApps.apps()?;
+    let apps = applications()?;
     let app = choose(&apps, name)?;
-    open::that_detached(&app.shortcut).map_err(|source| SystemError::Io {
-        what: format!("{} could not be opened", app.name),
-        source,
-    })?;
+    open_application(app)?;
     Ok(format!("{} is opening.", app.name))
 }
 
@@ -201,10 +184,7 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
             near,
         });
     }
-    open::that_detached(folder).map_err(|source| SystemError::Io {
-        what: format!("{} could not be opened", folder.display()),
-        source,
-    })?;
+    jarvis_desktop::open_folder(folder)?;
     Ok(format!("{} is open.", folder.display()))
 }
 
