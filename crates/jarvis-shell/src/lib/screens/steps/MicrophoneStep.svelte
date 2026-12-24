@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The journey's fifth step (ADR-0072): the microphones of the
+  // The journey's microphone step (ADR-0072): the microphones of the
   // system with the default preselected and the choice recorded by the core
   // (`audio.devices`, `settings.update`), the level in real time while the
   // step is shown (`voice.level`, §6.7: the core measures it only while the

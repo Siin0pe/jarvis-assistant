@@ -225,6 +225,17 @@ fn commands_use_spec_names() {
         (Command::HudVisibility { visible: false }, "hud.visibility"),
         (Command::ModelsDownload, "models.download"),
         (Command::ModelsPause, "models.pause"),
+        (
+            Command::ModelsFolderCheck { folder: None },
+            "modelsFolder.check",
+        ),
+        (
+            Command::ModelsFolderMove {
+                folder: Some("/models".into()),
+            },
+            "modelsFolder.move",
+        ),
+        (Command::ModelsFolderCancel, "modelsFolder.cancel"),
         (Command::AutostartGet, "autostart.get"),
         (Command::AutostartSet { enabled: true }, "autostart.set"),
         (Command::DisplayScreens, "display.screens"),
@@ -237,6 +248,12 @@ fn commands_use_spec_names() {
         ),
         (Command::OnboardingFinish, "onboarding.finish"),
         (Command::OnboardingRestart, "onboarding.restart"),
+        (
+            Command::OnboardingModelsFolder {
+                folder: "/mnt/data/Jarvis/models".into(),
+            },
+            "onboarding.models_folder",
+        ),
         (
             Command::FolderOpen {
                 folder: JarvisFolder::Logs,
@@ -328,9 +345,13 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionDisconnect { .. } => 56,
         Command::ConnectionRemove { .. } => 57,
         Command::ConnectionCatalogue => 58,
-        Command::DisplayScreens => 59,
+        Command::OnboardingModelsFolder { .. } => 59,
+        Command::ModelsFolderCheck { .. } => 60,
+        Command::ModelsFolderMove { .. } => 61,
+        Command::ModelsFolderCancel => 62,
+        Command::DisplayScreens => 63,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 60;
+const COMMANDS: usize = 64;

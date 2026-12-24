@@ -1,4 +1,4 @@
-//! The settings « Affichage » applied to the windows (ADR-0129): the main
+//! The settings « Affichage » applied to the windows (ADR-0136): the main
 //! window's mode, screen, size and enlargement, and the screen the orb sits
 //! on. `display.screens` answers what they choose from.
 //!

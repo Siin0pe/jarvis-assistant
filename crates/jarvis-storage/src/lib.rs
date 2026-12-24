@@ -45,11 +45,12 @@ pub mod skills;
 mod toml_file;
 pub mod update_notes;
 
-pub use config::{Config, ModelsFolder};
+pub use config::Config;
 pub use config_store::ConfigStore;
 pub use database::Database;
 pub use error::{Result, StorageError, TomlErrorKind, TomlPlace};
 pub use history_store::HistoryStore;
+pub use jarvis_protocol::{ModelsFolder, ModelsPath};
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use memory_store::MemoryBank;
 pub use paths::{DATA_DIR_ENV, DataDir, MODELS_FOLDER_FILE};

@@ -1,4 +1,4 @@
-# ADR-0129: The settings « Affichage »: mode, screen and resolution of the main window
+# ADR-0136: The settings « Affichage »: mode, screen and resolution of the main window
 
 - Status: Proposed
 - Date: 2026-12-23

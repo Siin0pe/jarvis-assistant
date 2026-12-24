@@ -1,4 +1,4 @@
-// The choices of « Affichage » (`CoreSettings::display`, ADR-0129): the mode
+// The choices of « Affichage » (`CoreSettings::display`, ADR-0136): the mode
 // of the main window, its screen, its resolution and its size. One change at
 // a time, sent whole with `settings.update` at the revision read last, shown
 // until the core reports a newer one; the settings are read again after it,

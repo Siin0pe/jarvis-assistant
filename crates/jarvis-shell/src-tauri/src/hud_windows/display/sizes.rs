@@ -8,7 +8,7 @@ use tauri::PhysicalSize;
 use super::screen::Screen;
 
 /// The common screen sizes, largest first: VESA's and the consumer ones
-/// from 1024 × 768 to 4K, 16:9, 16:10, 4:3 and 21:9 (ADR-0129).
+/// from 1024 × 768 to 4K, 16:9, 16:10, 4:3 and 21:9 (ADR-0136).
 const COMMON: [(u32, u32); 14] = [
     (3840, 2160),
     (3440, 1440),

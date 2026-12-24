@@ -1,6 +1,6 @@
-//! `folder.open`: opens Jarvis's data folder or its logs in the system's
-//! file manager. The HUD names the folder, never a path, so a page in the
-//! webview cannot have anything else opened.
+//! `folder.open`: opens Jarvis's data folder, its logs or its models folder
+//! in the system's file manager. The HUD names the folder, never a path, so
+//! a page in the webview cannot have anything else opened.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,19 +17,32 @@ pub(crate) type OpenFolder = dyn Fn(&str) -> anyhow::Result<()> + Send + Sync;
 pub(crate) struct FolderService {
     data: PathBuf,
     logs: PathBuf,
+    models: PathBuf,
     open: Box<OpenFolder>,
 }
 
 impl FolderService {
-    /// The service over the data folder `data` and its logs `logs`.
-    pub(crate) fn new(data: PathBuf, logs: PathBuf, open: Box<OpenFolder>) -> Arc<Self> {
-        Arc::new(Self { data, logs, open })
+    /// The service over the data folder `data`, its logs `logs` and its
+    /// models folder `models`.
+    pub(crate) fn new(
+        data: PathBuf,
+        logs: PathBuf,
+        models: PathBuf,
+        open: Box<OpenFolder>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            data,
+            logs,
+            models,
+            open,
+        })
     }
 
     fn path(&self, folder: JarvisFolder) -> &Path {
         match folder {
             JarvisFolder::Data => &self.data,
             JarvisFolder::Logs => &self.logs,
+            JarvisFolder::Models => &self.models,
         }
     }
 

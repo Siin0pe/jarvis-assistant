@@ -192,7 +192,16 @@ action: ShortcutAction,
 /**
  * Its new keys, as in [`Shortcuts`](crate::Shortcuts).
  */
-keys: string, } | { "type": "models.download" } | { "type": "models.pause" } | { "type": "autostart.get" } | { "type": "autostart.set", 
+keys: string, } | { "type": "models.download" } | { "type": "models.pause" } | { "type": "modelsFolder.check", 
+/**
+ * A folder the user chose to check, or `None` for the current
+ * folder alone.
+ */
+folder: string | null, } | { "type": "modelsFolder.move", 
+/**
+ * The folder the user chose, `None` to return to the default.
+ */
+folder: string | null, } | { "type": "modelsFolder.cancel" } | { "type": "autostart.get" } | { "type": "autostart.set", 
 /**
  * `true` to start with the computer.
  */
@@ -200,7 +209,11 @@ enabled: boolean, } | { "type": "display.screens" } | { "type": "onboarding.get"
 /**
  * The step to go to.
  */
-step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" } | { "type": "folder.open", 
+step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" } | { "type": "onboarding.models_folder", 
+/**
+ * The folder the user picked, absolute.
+ */
+folder: string, } | { "type": "folder.open", 
 /**
  * Which folder.
  */

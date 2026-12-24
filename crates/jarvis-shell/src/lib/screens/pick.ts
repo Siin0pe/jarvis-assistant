@@ -8,6 +8,9 @@ import { texts } from "../texts";
 /** Asks for one file and answers its absolute path, `null` when cancelled. */
 export type PickFile = () => Promise<string | null>;
 
+/** Asks for one folder and answers its absolute path, `null` when cancelled. */
+export type PickFolder = () => Promise<string | null>;
+
 /** The system's picker, limited to GGUF files. */
 export const pickGguf: PickFile = async () => {
   const picked = await open({
@@ -15,6 +18,16 @@ export const pickGguf: PickFile = async () => {
     directory: false,
     title: texts.journey.modelStep.pickTitle,
     filters: [{ name: texts.journey.modelStep.pickFilter, extensions: ["gguf"] }],
+  });
+  return typeof picked === "string" ? picked : null;
+};
+
+/** The system's picker, limited to one folder. */
+export const pickFolder: PickFolder = async () => {
+  const picked = await open({
+    multiple: false,
+    directory: true,
+    title: texts.journey.folderStep.pickTitle,
   });
   return typeof picked === "string" ? picked : null;
 };
