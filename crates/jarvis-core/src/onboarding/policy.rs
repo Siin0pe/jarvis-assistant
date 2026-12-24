@@ -6,8 +6,8 @@
 
 use jarvis_protocol::{
     Bytes, CATALOGUE_CONTEXT, CatalogueModel, CatalogueTier, ContextSize, Gib, Hardware,
-    MINIMUM_DRIVER_MAJOR, MachineState, Mib, ModelProfileId, NvidiaCard, OnboardingProgress,
-    OnboardingStep, Processor, RecognitionModel,
+    LARGE_CONTEXT, MINIMUM_DRIVER_MAJOR, MachineState, Mib, ModelProfileId, NvidiaCard,
+    OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
 };
 
 /// What the core knows of the machine when it judges a step.
@@ -213,15 +213,13 @@ pub fn context_size(
     if let Some(tokens) = choice.tokens() {
         return tokens;
     }
-    let large = 4 * CATALOGUE_CONTEXT;
-    let extra_mib = u64::from(large - CATALOGUE_CONTEXT)
-        .saturating_mul(bytes_per_token.get())
-        .div_ceil(1 << 20);
+    let extra = u64::from(LARGE_CONTEXT - CATALOGUE_CONTEXT);
+    let extra_mib = Bytes::new(extra.saturating_mul(bytes_per_token.get())).mib_rounded_up();
     let needed = u64::from(model_mib.get())
-        .saturating_add(extra_mib)
+        .saturating_add(u64::from(extra_mib.get()))
         .saturating_add(u64::from(FIT_FREE_MIB.get()));
     match vram_mib {
-        Some(card) if needed <= u64::from(card.get()) => large,
+        Some(card) if needed <= u64::from(card.get()) => LARGE_CONTEXT,
         _ => CATALOGUE_CONTEXT,
     }
 }

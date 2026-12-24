@@ -202,6 +202,10 @@ pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
 /// model are sized for (spec §6.3).
 pub const CATALOGUE_CONTEXT: u32 = 32_768;
 
+/// The « 128k » of the context setting, which Automatic takes when the card
+/// holds it (ADR-0141).
+pub const LARGE_CONTEXT: u32 = 4 * CATALOGUE_CONTEXT;
+
 impl ModelProfile {
     /// The profile of a GGUF file the user brought, at an
     /// absolute path on their disk: read where it is, never copied, with

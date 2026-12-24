@@ -35,6 +35,27 @@ pub(super) struct ContextSizing {
 }
 
 impl ProfileManager {
+    /// The first load of the model, then the size chosen while it ran. A
+    /// failure above 32k is said here: the health relay is held meanwhile.
+    pub(super) async fn first_load(&self, profile: &ModelProfile) -> Result<(), ModelError> {
+        self.inner.context.lock().first_load = true;
+        let launched = self.inner.launch(profile).await;
+        self.inner.context.lock().first_load = false;
+        if launched
+            .as_ref()
+            .is_err_and(|err| !matches!(err, ModelError::Cancelled))
+            && self.inner.falling_back.load(Ordering::Acquire)
+        {
+            self.inner.notify(
+                NoticeLevel::Error,
+                texts::start_failed(self.inner.language, &self.inner.named(profile)),
+            );
+        }
+        let loaded = launched.map(|launched| self.inner.ran(launched));
+        self.relaunch_for_context().await;
+        loaded
+    }
+
     /// Gives the manager the models of the built-in catalogue, whose context
     /// « Contexte » chooses. Not for the profiles of `config.toml`: their
     /// `ctxSize` is the user's.
@@ -63,7 +84,6 @@ impl ProfileManager {
         let mut events = bus.subscribe();
         let manager = self.clone();
         tokio::spawn(async move {
-            let mut current = choice;
             let mut answering = None;
             loop {
                 match events.recv().await {
@@ -76,10 +96,9 @@ impl ProfileManager {
                             answering = None;
                             manager.relaunch_for_context().await;
                         } else if let Event::SettingsChanged { settings } = envelope.event
-                            && settings.context_size != current
+                            && settings.context_size != manager.inner.context.lock().choice
                         {
-                            current = settings.context_size;
-                            manager.inner.context.lock().choice = current;
+                            manager.inner.context.lock().choice = settings.context_size;
                             if answering.is_none() {
                                 manager.relaunch_for_context().await;
                             }
@@ -139,18 +158,6 @@ impl ProfileManager {
     }
 }
 
-impl ProfileManager {
-    /// The first load of the model, then the size chosen while it ran.
-    pub(super) async fn first_load(&self, profile: &ModelProfile) -> Result<(), ModelError> {
-        self.inner.context.lock().first_load = true;
-        let launched = self.inner.launch(profile).await;
-        self.inner.context.lock().first_load = false;
-        let loaded = launched.map(|launched| self.inner.ran(launched));
-        self.relaunch_for_context().await;
-        loaded
-    }
-}
-
 impl Inner {
     /// The context `profile` is to be launched with.
     fn context_of(&self, profile: &ModelProfile) -> u32 {
@@ -184,23 +191,11 @@ impl Inner {
                 tracing::warn!(profile = %profile.name, context = size, error = %err, "starting again at 32k");
                 sized.ctx_size = CATALOGUE_CONTEXT;
                 let retried = self.server.start(&sized).await;
-                match &retried {
-                    Ok(()) => self.notify(
+                if retried.is_ok() {
+                    self.notify(
                         NoticeLevel::Warning,
                         texts::smaller_context(self.language, &self.named(profile), size),
-                    ),
-                    // A switch says its own failure. The start of Jarvis
-                    // says it here: the health relay is held meanwhile.
-                    Err(err)
-                        if !matches!(err, ModelError::Cancelled)
-                            && !self.switching.load(Ordering::Acquire) =>
-                    {
-                        self.notify(
-                            NoticeLevel::Error,
-                            texts::start_failed(self.language, &self.named(profile)),
-                        );
-                    }
-                    Err(_) => {}
+                    );
                 }
                 retried
             }

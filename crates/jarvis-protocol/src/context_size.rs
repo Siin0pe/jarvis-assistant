@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::model::CATALOGUE_CONTEXT;
+use crate::model::{CATALOGUE_CONTEXT, LARGE_CONTEXT};
 
 /// The context the model is launched with (« Contexte »). It applies to the
 /// models of the catalogue; another profile keeps its own `ctxSize`.
@@ -34,7 +34,7 @@ impl ContextSize {
         match self {
             Self::Automatic => None,
             Self::K32 => Some(CATALOGUE_CONTEXT),
-            Self::K128 => Some(4 * CATALOGUE_CONTEXT),
+            Self::K128 => Some(LARGE_CONTEXT),
             Self::K256 => Some(8 * CATALOGUE_CONTEXT),
         }
     }

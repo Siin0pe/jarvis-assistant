@@ -104,8 +104,8 @@ pub use memory::{
     MemoryStore,
 };
 pub use model::{
-    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LARGE_CONTEXT,
+    LOCAL_MODEL_SERVER, ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
