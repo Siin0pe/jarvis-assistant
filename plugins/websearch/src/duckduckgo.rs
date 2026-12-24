@@ -31,6 +31,7 @@ pub(crate) async fn search(
     // A browser posting the form sends its page as origin and referrer.
     let origin = endpoint.origin().ascii_serialization();
     let response = client
+        // reqwest takes the address by value; the engine keeps its endpoint.
         .post(endpoint.clone())
         .timeout(timeout)
         .header(ACCEPT, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
@@ -117,6 +118,7 @@ fn result_url(href: &str) -> Option<String> {
     } else if href.starts_with('/') {
         format!("https://duckduckgo.com{href}")
     } else {
+        // A copy: the attribute stays in the page's tree.
         href.to_owned()
     };
     let url = Url::parse(&absolute).ok()?;

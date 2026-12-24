@@ -10,6 +10,7 @@ members = [
     "crates/jarvis-process",
     "crates/jarvis-plugins",
     "crates/jarvis-ooxml",
+    "crates/jarvis-desktop",
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
@@ -32,7 +33,7 @@ members = [
 exclude = ["vendor", ".claude"]
 
 [workspace.package]
-version = "0.1.0-beta.10"
+version = "0.1.0-beta.11"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
@@ -49,6 +50,7 @@ jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }
 jarvis-plugins = { path = "crates/jarvis-plugins" }
 jarvis-ooxml = { path = "crates/jarvis-ooxml" }
+jarvis-desktop = { path = "crates/jarvis-desktop" }
 jarvis-echo = { path = "plugins/echo" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }

@@ -52,6 +52,7 @@ pub(crate) async fn search(
 ) -> Result<Vec<SearchHit>, Error> {
     let limit = MAX_RESULTS.to_string();
     let response = client
+        // reqwest takes the address by value; the engine keeps its endpoint.
         .get(endpoint.clone())
         .timeout(timeout)
         .header(USER_AGENT, FALLBACK_USER_AGENT)
@@ -106,6 +107,7 @@ fn hit(endpoint: &Url, found: &Found) -> Option<SearchHit> {
 /// The address of the article `title` on the wiki whose API is `endpoint`:
 /// `/wiki/` and the title, its spaces written `_`, as the wiki links it.
 fn article_url(endpoint: &Url, title: &str) -> Option<String> {
+    // A copy: the article's address is built from the endpoint, which the engine keeps.
     let mut url = endpoint.clone();
     url.set_query(None);
     url.set_path("/wiki/");

@@ -32,7 +32,7 @@ pub(crate) fn read(
         if let Some(root) = slide.root() {
             collect(root, &mut text);
         }
-        let Taken { text, cut } = take(&text, max_text.saturating_sub(used));
+        let Taken { text, cut } = take(text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
             number: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),

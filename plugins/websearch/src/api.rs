@@ -51,7 +51,7 @@ impl WebSearch {
         let today = ZonedDateTime::now().date();
         let kept =
             kept(&answer, fields).unwrap_or_else(|| rows::readable(answer, today).to_string());
-        let (text, truncated) = truncate(&kept, MAX_ANSWER_BYTES);
+        let (text, truncated) = truncate(kept, MAX_ANSWER_BYTES);
         Ok(ApiAnswer {
             site: site_of(&url),
             url: url.into(),

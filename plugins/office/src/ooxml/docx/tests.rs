@@ -59,7 +59,7 @@ fn a_replacement_is_a_tracked_change_in_the_original_formatting() {
         text_of(&path),
         &plan(replace("le", "un")),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(report, ["Replaced every occurrence of \"le\".".to_owned()]);
@@ -100,7 +100,7 @@ fn a_replacement_splits_a_run_and_keeps_each_piece_of_formatting() {
         text_of(&path),
         &plan(replace("jour", "X")),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(
@@ -136,7 +136,7 @@ fn a_replacement_spanning_two_runs_deletes_each_with_its_own_formatting() {
         text_of(&path),
         &plan(replace("Bonjour", "Salut")),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(read(text_of(&path)).expect("the document reads"), "Salut");
@@ -170,7 +170,7 @@ fn a_text_that_is_not_found_is_refused_and_the_file_is_unchanged() {
         text_of(&path),
         &plan(replace("absent", "new")),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect_err("the text is not there");
     assert!(
@@ -195,7 +195,7 @@ fn an_insert_adds_a_tracked_paragraph_before_the_section_properties() {
             text: "Fin".to_owned(),
         }),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(
@@ -233,7 +233,7 @@ fn a_format_is_tracked_and_keeps_the_previous_properties() {
             format: bold(),
         }),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(report, ["Formatted 2 occurrence(s) of \"old\".".to_owned()]);
@@ -269,7 +269,7 @@ fn the_other_parts_of_the_package_are_kept() {
         text_of(&path),
         &plan(replace("Bonjour", "Salut")),
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     assert_eq!(
@@ -293,7 +293,7 @@ fn a_cancelled_edit_writes_nothing() {
         text_of(&path),
         &plan(replace("Bonjour", "Salut")),
         &cancel,
-        DATE,
+        DATE.to_owned(),
     )
     .expect_err("the call is cancelled");
     assert!(matches!(&error, OfficeError::Cancelled), "{error:?}");
@@ -341,7 +341,7 @@ fn a_written_document_keeps_its_exact_bytes() {
             ],
         },
         &CancellationToken::new(),
-        DATE,
+        DATE.to_owned(),
     )
     .expect("the plan applies");
     let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))

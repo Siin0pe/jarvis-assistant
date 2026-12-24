@@ -126,7 +126,7 @@ impl TemplatesServer {
     }
 
     async fn add(&self, arguments: AddArgs) -> Result<String, TemplatesError> {
-        let template = Template::new(&arguments.name, &arguments.subject, &arguments.body)?;
+        let template = Template::new(&arguments.name, &arguments.subject, arguments.body)?;
         self.change(move |book| {
             let added = book.add(template)?;
             let fields = added.fields();
@@ -145,7 +145,7 @@ impl TemplatesServer {
 
     async fn update(&self, arguments: UpdateArgs) -> Result<String, TemplatesError> {
         let name = arguments.new_name.as_deref().unwrap_or(&arguments.name);
-        let template = Template::new(name, &arguments.subject, &arguments.body)?;
+        let template = Template::new(name, &arguments.subject, arguments.body)?;
         self.change(move |book| {
             let changed = book.replace(&arguments.name, template)?;
             Ok(format!("Template « {} » changed.", changed.name))

@@ -74,6 +74,7 @@ impl Element {
     #[must_use]
     pub fn new(name: &str) -> Self {
         Self {
+            // A copy: most callers pass a literal or a name borrowed from another tree.
             name: name.to_owned(),
             attrs: Vec::new(),
             children: Vec::new(),
@@ -95,6 +96,7 @@ impl Element {
         if let Some((_key, slot)) = self.attrs.iter_mut().find(|(key, _)| key.as_str() == name) {
             value.clone_into(slot);
         } else {
+            // Copies: most callers pass literals or values they keep.
             self.attrs.push((name.to_owned(), value.to_owned()));
         }
     }
