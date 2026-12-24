@@ -1,6 +1,6 @@
 # ADR-0077: The installers ship the built-in plugins, and the installation folder is guarded
 
-- Status: Proposed
+- Status: Proposed, decisions 1 and 3 amended by [ADR-0138](ADR-0138-team-plugins-installed-afterwards.md)
 - Date: 2026-12-12
 - Tickets: JAR-296 (follows JAR-175 / ADR-0060, JAR-252 / ADR-0070, JAR-213 / ADR-0063)
 

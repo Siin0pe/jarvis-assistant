@@ -388,6 +388,12 @@ jobs:
           fi
           node .github/scripts/plugins-bundle.mjs check nsis "${installers[0]}"
 
+      - name: Build the plugin packages and check their list with a test key
+        if: steps.changes.outputs.tauriBuild == 'true'
+        uses: ./.github/actions/plugin-packages
+        with:
+          check: "true"
+
       # Install, update and uninstall with plugins left suspended in the
       # installation folder: none survives, no file stays, and the data
       # is kept or deleted as the uninstaller's choice says.
@@ -581,6 +587,12 @@ jobs:
             exit 1
           fi
           node .github/scripts/plugins-bundle.mjs check deb "${packages[0]}"
+
+      - name: Build the plugin packages and check their list with a test key
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        uses: ./.github/actions/plugin-packages
+        with:
+          check: "true"
 
       - name: Upload the development package
         if: steps.changes.outputs.tauriBuildLinux == 'true'

@@ -8,7 +8,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0001](ADR-0001-windows-only.md) | Windows only for now | Superseded by 0014; OS-specific convention carried over |
 | [0002](ADR-0002-llama-server-separate-process.md) | llama-server as a separate process | Accepted |
 | [0003](ADR-0003-custom-agent-loop.md) | Custom agent loop in Rust | Accepted |
-| [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted |
+| [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted, amended by 0138 |
 | [0005](ADR-0005-hud-svelte-vite.md) | HUD in Svelte 5 + Vite | Accepted |
 | [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
 | [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted, confirmation settings superseded by 0010, then 0084 |
@@ -64,7 +64,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed, validation mode superseded by 0084 |
 | [0058](ADR-0058-deny-rules-and-values-not-strings.md) | A `deny` rule on an argument fails closed: a list is read element by element, and a value it cannot read refuses the call; an `allow` rule matches a string only | Proposed |
 | [0059](ADR-0059-stop-keys-and-readable-setting-card.md) | The model never takes the stop shortcut's keys, even while they are off; the settings card reads in words, with units, in the turn's language | Accepted |
-| [0060](ADR-0060-where-the-builds-plugins-are-read.md) | The build's plugins: folders in the application's resources, servers' programs beside the executable, the user's choice in `config.toml` | Proposed |
+| [0060](ADR-0060-where-the-builds-plugins-are-read.md) | The build's plugins: folders in the application's resources, servers' programs beside the executable, the user's choice in `config.toml` | Proposed, decisions 1 to 3 amended by 0138 |
 | [0061](ADR-0061-plugins-restarted-by-voice.md) | A plugin given up is turned on again by voice: « oui, relance-le » or `plugins.enable`, never asked twice in a row | Proposed, validation mode superseded by 0084 |
 | [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
@@ -80,7 +80,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0074](ADR-0074-checks-the-refactor-did-by-hand.md) | What the refactor checked by hand and which of it becomes a check: the crate graph is built (`check-crate-graph.mjs`), the rest is already automated or proposed, with the tool read for each | Accepted |
 | [0075](ADR-0075-agent-files-by-zone.md) | The rules agents read are split by zone: a root `AGENTS.md` under 200 lines, one per crate with a one-line `CLAUDE.md`, theme files in `docs/rules/`, `docs/architecture.md` as an index, and a check that no rule is lost or written twice | Accepted |
 | [0076](ADR-0076-business-types-lints-and-typestate.md) | Business types: the lints tried on the workspace with their alert counts, the HUD rule, and the typestate candidates judged one by one (Proposed) |
-| [0077](ADR-0077-plugins-shipped-and-installation-guarded.md) | The installers ship the built-in plugins of a list in the repository, built and staged by the release and checked in the built installer, the Windows installer emptying `plugins/` first; the installation folder is refused like the data folder | Proposed |
+| [0077](ADR-0077-plugins-shipped-and-installation-guarded.md) | The installers ship the built-in plugins of a list in the repository, built and staged by the release and checked in the built installer, the Windows installer emptying `plugins/` first; the installation folder is refused like the data folder | Proposed, decisions 1 and 3 amended by 0138 |
 | [0078](ADR-0078-model-download-disk-side-and-smoothed-time-left.md) | A model download hashes and writes on a thread of its own fed by a bounded queue, keeps one connection per file and one model at a time (measured), and its time left follows the last seconds (indicatif's 15 s weighting) | Proposed |
 | [0079](ADR-0079-announcement-written-to-be-heard.md) | The plan's announcement is written to be heard: a file by its name, a setting in words, a question when a card waits; keys as the HUD writes them | Accepted |
 | [0080](ADR-0080-wake-by-transcript.md) | Jarvis wakes on his name in Nemotron's transcript at rest, read by the call rule; no wake word model, `ort` or ONNX Runtime library of its own; the wake has no sensitivity setting; Nemotron runs with `blank_penalty` 2.0 on 2 threads | Accepted, greedy search and half-heard spellings superseded by [0094](ADR-0094-name-boosted-and-heard.md) |
@@ -130,7 +130,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
-| [0139](ADR-0139-open-windows.md) | The open windows are listed with their application and title, an open application is brought to the front, the Store's are opened, and a look at the screen goes past Jarvis's own window | Proposed |
+| [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
+| [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
+| [0140](ADR-0140-open-windows.md) | The open windows are listed with their application and title, an open application is brought to the front, the Store's are opened, and a look at the screen goes past Jarvis's own window | Proposed |
 
 ## Template
 

@@ -34,7 +34,10 @@ async fn card(lang: Lang, permissions: PermissionSettings, key: &str, value: &st
         })
         .await
         .unwrap();
-    s.orchestrator.submit(ask("Écoute plus longtemps")).await;
+    s.orchestrator
+        .submit(ask("Écoute plus longtemps"))
+        .await
+        .unwrap();
     let card = next_card(&mut s.events).await;
     decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
     card

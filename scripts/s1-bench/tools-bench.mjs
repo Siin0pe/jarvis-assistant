@@ -340,6 +340,10 @@ const SCENARIOS = [
   S("memory.remember", "memory.remember", "Réponds-moi toujours en deux phrases maximum."),
   S("memory.remember", "memory.remember", "À partir de maintenant, fais des réponses courtes."),
   S("memory.remember", "memory.remember", "Il faut que tu me demandes toujours la date avant de créer un rappel, retiens ça.", createdReminder()),
+  S("memory.remember", "memory.remember", "Retiens que je préfère le thé au café."),
+  S("notes.add", "notes.add", "Note que le code du local a changé."),
+  S("notes.add", "notes.add", "Note que la clé du garage est chez le voisin."),
+  S("notes.list", "notes.list", "Qu'est-ce que j'ai noté sur le local ?"),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
   // no tool

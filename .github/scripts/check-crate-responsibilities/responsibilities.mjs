@@ -404,7 +404,7 @@ export const RESPONSIBILITIES = [
     crate: "winsafe",
     module: "jarvis_desktop::windows::window",
     platforms: ["windows"],
-    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0139)",
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0140)",
   },
   {
     pkg: "jarvis-system",
