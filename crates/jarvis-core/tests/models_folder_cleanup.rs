@@ -26,6 +26,7 @@ impl ModelsRelocation for SlowCleanup {
             size_bytes: Bytes::new(1),
             free_bytes: None,
             present: true,
+            is_default: true,
         })
     }
 

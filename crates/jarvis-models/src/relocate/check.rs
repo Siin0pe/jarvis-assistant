@@ -15,21 +15,25 @@ use super::io::{Tree, failure_io, folder, inside, label, resolve_path, same_path
 
 pub(super) fn info(
     current: &Path,
+    default: &Path,
     free_space: &FreeSpace,
 ) -> Result<ModelsFolderInfo, ModelsFolderError> {
     let folder = label(current);
+    let is_default = same_path(&resolve_path(current), &resolve_path(default));
     match tree(current)? {
         None => Ok(ModelsFolderInfo {
             folder,
             size_bytes: Bytes::new(0),
             free_bytes: None,
             present: false,
+            is_default,
         }),
         Some(tree) => Ok(ModelsFolderInfo {
             folder,
             size_bytes: Bytes::new(tree.total),
             free_bytes: free_space(current).map(Bytes::new),
             present: true,
+            is_default,
         }),
     }
 }

@@ -277,6 +277,9 @@ pub struct ModelsFolderInfo {
     /// Whether the folder is there. A missing chosen disk leaves this
     /// `false` and Jarvis starts without creating it.
     pub present: bool,
+    /// Whether it is the default `<data>/models/`, which a move to `None`
+    /// returns to.
+    pub is_default: bool,
 }
 
 /// What a destination can take, as `modelsFolder.check` answers before a

@@ -153,6 +153,7 @@ fn info(present: bool) -> ModelsFolderInfo {
         size_bytes: Bytes::new(1_000_000),
         free_bytes: Some(Bytes::new(10_000_000)),
         present,
+        is_default: true,
     }
 }
 

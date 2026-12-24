@@ -66,8 +66,12 @@ impl DiskModelsLocation {
 #[async_trait]
 impl ModelsRelocation for DiskModelsLocation {
     async fn info(&self) -> Result<ModelsFolderInfo, ModelsFolderError> {
-        let (current, free_space) = (self.current.clone(), Arc::clone(&self.free_space));
-        tokio::task::spawn_blocking(move || check::info(&current, &free_space))
+        let (current, default, free_space) = (
+            self.current.clone(),
+            self.default.clone(),
+            Arc::clone(&self.free_space),
+        );
+        tokio::task::spawn_blocking(move || check::info(&current, &default, &free_space))
             .await
             .map_err(|err| join_error(&err))?
     }

@@ -410,3 +410,31 @@ async fn a_previous_folder_deleted_by_hand_is_done_an_absent_disk_is_not() {
         .unwrap_err();
     assert_eq!(error.failure, ModelsFolderFailure::Folder);
 }
+
+#[tokio::test]
+async fn models_moved_elsewhere_go_back_to_the_default_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let default = data.join("models");
+    let current = temp.path().join("disk").join("Jarvis").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let location = disk_location(&current, &default, std::slice::from_ref(&data));
+    assert!(!location.info().await.unwrap().is_default);
+    let at_default = disk_location(&default, &default, std::slice::from_ref(&data));
+    assert!(at_default.info().await.unwrap().is_default);
+
+    let moved = location
+        .copy(
+            None,
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+    assert!(matches!(
+        moved,
+        ModelsFolderCopy::Moved { copied: true, .. }
+    ));
+    assert_eq!(fs::read(default.join("model.gguf")).unwrap(), b"weights");
+}
