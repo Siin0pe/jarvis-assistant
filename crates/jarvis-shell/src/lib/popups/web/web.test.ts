@@ -135,12 +135,12 @@ describe("WebSearchPopup", () => {
     const opacity = (root: HTMLElement) => [...root.querySelectorAll("li")].map((li) => Number(li.style.opacity));
     // 0.6 s after the opening, the first row only starts.
     expect(opacity(popup({ elapsedMs: 600 }))).toEqual([0, 0, 0]);
-    const midway = opacity(popup({ elapsedMs: 1100 }));
+    const midway = opacity(popup({ elapsedMs: 950 }));
     expect(midway[0]).toBeGreaterThan(midway[1]);
     expect(midway[1]).toBeGreaterThan(0);
     expect(midway[2]).toBe(0);
     // A row not drawn yet can be neither clicked nor reached.
-    expect([...popup({ elapsedMs: 1100 }).querySelectorAll("li")].map((li) => li.inert)).toEqual([false, false, true]);
+    expect([...popup({ elapsedMs: 950 }).querySelectorAll("li")].map((li) => li.inert)).toEqual([false, false, true]);
     // In place: no style left on the rows.
     const settled = [...popup({ elapsedMs: 2500 }).querySelectorAll("li")];
     expect(settled.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);

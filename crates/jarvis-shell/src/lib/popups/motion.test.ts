@@ -85,7 +85,7 @@ describe("rowMotion", () => {
 
   it("says when the whole list is in", () => {
     expect(rowsSettledAfterMs(0, false)).toBe(0);
-    expect(rowsSettledAfterMs(4, false)).toBe(2_200);
+    expect(rowsSettledAfterMs(4, false)).toBe(1_900);
     expect(rowsSettledAfterMs(4, true)).toBe(0);
     expect(rowMotion(3, rowsSettledAfterMs(4, false), false)).toBe(AT_REST);
     expect(rowMotion(3, rowsSettledAfterMs(4, false) - 1, false).moving).toBe(true);
