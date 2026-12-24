@@ -3,13 +3,13 @@
 use std::fs;
 use std::path::Path;
 
-use super::contract::BatteryReader;
-use crate::power::Battery;
+use crate::battery::Battery;
+use crate::contract::BatteryReader;
 
 const SUPPLIES: &str = "/sys/class/power_supply";
 
 /// The system's battery.
-pub(super) struct SystemBattery;
+pub(crate) struct SystemBattery;
 
 impl BatteryReader for SystemBattery {
     fn read(&self) -> Option<Battery> {

@@ -1,0 +1,95 @@
+//! The computer Jarvis runs on, the same on every system: its battery, its
+//! sound volume and its applications.
+//!
+//! A caller never names a system: it calls the functions below. The system is
+//! chosen once, here, for the whole crate. Each one is a folder that
+//! implements every trait of `contract.rs` (ADR-0137), so a new need is a
+//! trait and a file per system, and a new system is a folder.
+//!
+//! ```
+//! use jarvis_desktop::Level;
+//!
+//! assert_eq!(Level::new(40).map(Level::percent), Some(40));
+//! assert_eq!(Level::new(101), None);
+//! ```
+
+mod apps;
+mod battery;
+mod contract;
+mod error;
+mod volume;
+
+// The one place that chooses the system.
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use self::linux as system;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use self::macos as system;
+
+// Windows and macOS count a volume from 0.0 to 1.0.
+#[cfg(any(windows, target_os = "macos"))]
+mod scalar;
+
+use contract::{AppCatalogue as _, BatteryReader as _, VolumeControl as _};
+
+pub use apps::{APPS_MAX, App};
+pub use battery::Battery;
+pub use error::DesktopError;
+pub use volume::{Level, Volume};
+
+/// The battery of this computer, `None` without one.
+#[must_use]
+pub fn read_battery() -> Option<Battery> {
+    system::SystemBattery.read()
+}
+
+/// The volume of the default output, and whether it is muted.
+///
+/// # Errors
+///
+/// The system has no default output, or cannot read it.
+pub fn read_volume() -> Result<Volume, DesktopError> {
+    system::SystemVolume.read()
+}
+
+/// Sets the volume of the default output to `level`, and unmutes it when the
+/// level is above 0. Gives the volume read back.
+///
+/// # Errors
+///
+/// The system has no default output, or cannot set it.
+pub fn set_volume(level: Level) -> Result<Volume, DesktopError> {
+    system::SystemVolume.set(level)
+}
+
+/// The applications the system's menu shows, sorted, each name once.
+///
+/// # Errors
+///
+/// The system lists none.
+pub fn applications() -> Result<Vec<App>, DesktopError> {
+    system::SystemApps.apps().map(apps::sorted)
+}
+
+/// Opens `app`, one of [`applications`]; it lives on when Jarvis ends.
+///
+/// # Errors
+///
+/// The system refuses to open it.
+pub fn open_application(app: &App) -> Result<(), DesktopError> {
+    system::SystemApps
+        .open(app)
+        .map_err(|source| DesktopError::Io {
+            what: format!("{} could not be opened", app.name),
+            source,
+        })
+}

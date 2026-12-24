@@ -3,16 +3,18 @@
 use std::io;
 use std::path::PathBuf;
 
+use jarvis_desktop::DesktopError;
+
 /// A refused or failed command, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum SystemError {
-    /// This system has no way to do it here yet.
-    #[error("{0} is not available on this system")]
-    Unavailable(&'static str),
+    /// The computer refused, or has no way to do it.
+    #[error(transparent)]
+    Desktop(#[from] DesktopError),
     /// A volume outside 0 to 100.
     #[error("the volume is a whole number from 0 to 100, not {0}")]
     BadLevel(u32),
-    /// No application of the Start menu has this name; `near` holds the
+    /// No application of the system's menu has this name; `near` holds the
     /// closest ones.
     #[error("no application is named {name:?}{}", near_list(near))]
     NoApp {
@@ -43,14 +45,6 @@ pub enum SystemError {
         what: String,
         /// The system's reason.
         source: io::Error,
-    },
-    /// A system interface refused, with its own message.
-    #[error("{what}: {message}")]
-    System {
-        /// What was being done.
-        what: &'static str,
-        /// The system's message.
-        message: String,
     },
 }
 
