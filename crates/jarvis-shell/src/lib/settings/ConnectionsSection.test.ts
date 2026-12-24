@@ -78,7 +78,7 @@ const BASE: Answers = {
 function mount(answers: Answers = {}): { root: HTMLElement; sent: Command[]; store: HudStore } {
   const store = new HudStore({ now: () => 0 });
   const { send, sent } = core({ ...BASE, ...answers });
-  const root = render(FunctionsSection, { hud: store.state, send });
+  const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} } });
   return { root, sent, store };
 }
 

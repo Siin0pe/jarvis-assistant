@@ -157,7 +157,7 @@ describe("connections", () => {
     expect(following({ ...failed }, failed, false)).toEqual({ kind: "failed", failure: "authorization_refused" });
     expect(following({ status: "disconnected" }, null, false)).toEqual(waiting);
     expect(following({ status: "authorizing" }, null, false)).toEqual({ kind: "waiting", signingIn: true });
-    expect(following({ status: "connected", tools: [] }, null, false)).toEqual({ kind: "connected", tools: 0 });
+    expect(following({ status: "connected", tools: [] }, null, false)).toEqual({ kind: "connected" });
     expect(following({ ...failed }, null, true)).toEqual(waiting);
   });
 });

@@ -11,6 +11,7 @@ import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionState } from "../protocol/ConnectionState";
+import { FULLSCREEN } from "../nav/screen";
 import { HudStore } from "../stores/hud.svelte";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
@@ -71,12 +72,13 @@ async function open(answers: Answers = {}) {
     const answer = all[command.type] ?? { status: "rejected", error: { code: "unavailable", command: command.type } };
     return typeof answer === "function" ? answer() : answer;
   });
-  const root = render(FunctionsSection, { hud: store.state, send });
+  const nav = { open: vi.fn() };
+  const root = render(FunctionsSection, { hud: store.state, send, nav });
   await settle();
   button(root, texts.connections.add).click();
   await settle();
   const dialog = () => find<HTMLDialogElement>(root, "dialog");
-  return { root, sent, store, dialog };
+  return { root, sent, store, dialog, nav };
 }
 
 function publish(store: HudStore, state: ConnectionState, connectionId = "c2"): void {
@@ -120,6 +122,19 @@ const connectionCommands = (sent: Command[]) =>
   sent
     .map((command) => command.type)
     .filter((type) => ["connection.add", "connection.connect", "connection.disconnect"].includes(type));
+
+/** `service` chosen, added and connected. */
+async function ready(service: CatalogueEntry, answers: Answers) {
+  const window = await open({
+    "connection.add": { status: "connection", connection: info("c2", service.name, service.url) },
+    ...answers,
+  });
+  await enter(window.dialog(), service.name);
+  button(window.dialog(), texts.connections.connect).click();
+  await settle();
+  publish(window.store, { status: "connected", tools: [] });
+  return window;
+}
 
 /** Gmail chosen, added, its sign-in page open. */
 async function signingIn(answers: Answers = {}) {
@@ -178,9 +193,8 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.authorizingHint);
     expect(dialog().textContent).toContain(texts.connections.dialog.pageOpened("Google"));
     publish(store, { status: "connected", tools: [{ name: "a", description: "A.", confirm: "online_service" }] });
-    expect(dialog().textContent).toContain("Connectée : 1 outil.");
-    const described = button(dialog(), "Terminer").getAttribute("aria-describedby") ?? "";
-    expect(dialog().querySelector(`[id="${described}"]`)?.textContent).toBe("Connectée : 1 outil.");
+    expect(dialog().querySelector('[role="status"]')?.textContent).toBe("C'est prêt");
+    expect(dialog().textContent).toContain("Les autorisations se règlent dans Fonctions.");
     button(dialog(), "Terminer").click();
     flushSync();
     expect(root.querySelector("dialog")).toBeNull();
@@ -490,5 +504,76 @@ describe("the window that adds a connection", () => {
     button(dialog(), "Rouvrir la page").click();
     flushSync();
     expect(document.activeElement).toBe(button(dialog(), "Annuler"));
+  });
+
+  it.each([
+    [AGENDA, "Qu'est-ce que j'ai demain ?"],
+    [GMAIL, "J'ai reçu des e-mails importants aujourd'hui ?"],
+  ])("offers the example of $name once connected, and sends it with « Essayer »", async (service, example) => {
+    const window = await ready(service, { "turn.submit": { status: "accepted" } });
+    expect(window.dialog().textContent).toContain(`« ${example} »`);
+    const described = button(window.dialog(), "Essayer").getAttribute("aria-describedby") ?? "";
+    const description = described.split(" ").map((id) => window.dialog().querySelector(`[id="${id}"]`)?.textContent);
+    expect(description.join(" ")).toContain("C'est prêt");
+    expect(description.join(" ")).toContain(example);
+
+    button(window.dialog(), "Essayer").click();
+    await settle();
+    expect(window.sent.at(-1)).toEqual({ type: "turn.submit", text: example });
+    expect(window.nav.open).toHaveBeenCalledExactlyOnceWith(FULLSCREEN);
+    expect(window.root.querySelector("dialog")).toBeNull();
+  });
+
+  it("stays open and says why when Jarvis refuses the example", async () => {
+    const window = await ready(GMAIL, {
+      "turn.submit": { status: "rejected", error: { code: "model_unavailable" } },
+    });
+    button(window.dialog(), "Essayer").click();
+    await settle();
+    expect(window.dialog().querySelector('[role="alert"]')?.textContent).toContain(texts.entry.modelUnavailable);
+    expect(window.nav.open).not.toHaveBeenCalled();
+    expect(button(window.dialog(), "Essayer").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("drops the example's refusal once the connection is made again", async () => {
+    const window = await ready(GMAIL, {
+      "turn.submit": { status: "rejected", error: { code: "model_unavailable" } },
+    });
+    button(window.dialog(), "Essayer").click();
+    await settle();
+    publish(window.store, { status: "failed", failure: "lost" });
+    button(window.dialog(), texts.connections.retry).click();
+    await settle();
+    publish(window.store, { status: "connected", tools: [] });
+    expect(window.dialog().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("sends the example once, and leaves the user be when closed before the answer", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const window = await ready(GMAIL, { "turn.submit": () => new Promise((resolve) => (answer = resolve)) });
+    button(window.dialog(), "Essayer").click();
+    button(window.dialog(), "Essayer").click();
+    await settle();
+    expect(window.sent.filter((command) => command.type === "turn.submit")).toHaveLength(1);
+    button(window.dialog(), "Terminer").click();
+    answer({ status: "accepted" });
+    await settle();
+    expect(window.nav.open).not.toHaveBeenCalled();
+  });
+
+  it("only offers to finish for an address the catalogue does not hold", async () => {
+    const { dialog, store } = await open({
+      "connection.add": { status: "connection", connection: info("c2", "notes.example", NOTES) },
+    });
+    await enter(dialog(), NOTES);
+    button(dialog(), "Se connecter").click();
+    await settle();
+    publish(store, { status: "connected", tools: [] });
+    expect(dialog().textContent).toContain(texts.connections.dialog.askAnything("notes.example"));
+    expect(hasButton(dialog(), "Essayer")).toBe(false);
+    const described = button(dialog(), "Terminer").getAttribute("aria-describedby") ?? "";
+    const description = described.split(" ").map((id) => dialog().querySelector(`[id="${id}"]`)?.textContent);
+    expect(description.join(" ")).toContain("C'est prêt");
+    expect(description.join(" ")).toContain(texts.connections.dialog.askAnything("notes.example"));
   });
 });

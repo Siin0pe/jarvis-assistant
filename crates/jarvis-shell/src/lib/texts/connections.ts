@@ -104,7 +104,18 @@ export const connectionTexts = {
       pageOpened: (who: string) =>
         `La page de ${who} vient de s'ouvrir. Ton mot de passe reste là-bas, Jarvis ne le voit pas.`,
       reopen: "Rouvrir la page",
-      connectedTools: (n: number) => (n === 1 ? "Connectée : 1 outil." : `Connectée : ${n} outils.`),
+      ready: "C'est prêt",
+      forExample: "Tu peux demander, par exemple :",
+      /** What « Essayer » sends, one request per known service. */
+      examples: {
+        google_calendar: "Qu'est-ce que j'ai demain ?",
+        gmail: "J'ai reçu des e-mails importants aujourd'hui ?",
+      } satisfies Record<CatalogueId, string>,
+      quoted: (request: string) => `« ${request} »`,
+      askAnything: (name: string) =>
+        `Demande à Jarvis ce que tu veux faire avec ${name}. Il te demandera avant d'utiliser chaque outil.`,
+      try: "Essayer",
+      rightsLater: "Les autorisations se règlent dans Fonctions.",
       finish: "Terminer",
     },
     /** What to do when a server's address could not be read: nothing is added yet. */

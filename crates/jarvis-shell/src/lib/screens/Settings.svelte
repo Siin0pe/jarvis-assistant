@@ -64,7 +64,7 @@
     {/each}
   {/snippet}
   {#if section === "functions"}
-    <FunctionsSection {hud} {send} opened={plugin} />
+    <FunctionsSection {hud} {send} {nav} opened={plugin} />
   {:else if section === "general"}
     <GeneralSection {hud} {send} {theme} />
   {:else if section === "model"}

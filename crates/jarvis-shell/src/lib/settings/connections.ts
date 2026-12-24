@@ -160,6 +160,11 @@ export function addedAt(connections: readonly ConnectionInfo[], url: string): Co
   return connections.find((info) => info.connection.url === url) ?? null;
 }
 
+/** The catalogue's server at this address: a connection to it is that service. */
+export function entryAt(entries: readonly CatalogueEntry[], url: string): CatalogueEntry | undefined {
+  return entries.find((entry) => entry.url === url);
+}
+
 /** The longest name a connection may have. */
 export const NAME_MAX = 80;
 
@@ -171,7 +176,7 @@ export function proposedName(address: string): string {
 /** What the window draws of a connection it asked to connect. */
 export type Following =
   | { kind: "waiting"; signingIn: boolean }
-  | { kind: "connected"; tools: number }
+  | { kind: "connected" }
   | { kind: "failed"; failure: ConnectionFailure };
 
 /**
@@ -181,7 +186,7 @@ export type Following =
  */
 export function following(state: ConnectionState, before: ConnectionState | null, reopening: boolean): Following {
   if (reopening) return { kind: "waiting", signingIn: false };
-  if (state.status === "connected") return { kind: "connected", tools: state.tools.length };
+  if (state.status === "connected") return { kind: "connected" };
   if (state.status === "failed" && state !== before) return { kind: "failed", failure: state.failure };
   return { kind: "waiting", signingIn: state.status === "authorizing" };
 }
