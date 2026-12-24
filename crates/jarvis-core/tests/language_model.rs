@@ -283,6 +283,36 @@ impl jarvis_core::LanguageSelection for Switch {
     }
 }
 
+/// A selection that lets nothing download, as before the journey's folder
+/// step is left (ADR-0129).
+struct Closed;
+
+impl jarvis_core::LanguageSelection for Closed {
+    fn wanted(&self) -> std::collections::HashSet<String> {
+        std::collections::HashSet::new()
+    }
+
+    fn downloads_allowed(&self) -> bool {
+        false
+    }
+}
+
+#[tokio::test]
+async fn no_model_is_listed_before_the_folder_step_is_left() {
+    let store = Arc::new(InstantStore(vec![
+        needed("fake-language", ModelPart::Language, false),
+        needed("fake-voice", ModelPart::Voice, false),
+        needed("fake-listening", ModelPart::Listening, false),
+    ]));
+
+    let listed = SelectedModels::new(store, Arc::new(Closed))
+        .needed()
+        .await
+        .unwrap();
+
+    assert!(listed.is_empty(), "{listed:?}");
+}
+
 #[tokio::test]
 async fn the_language_model_waits_for_the_selection_then_installs_and_starts_the_server() {
     let chosen = profile("standard", Some("fake-language"), None);

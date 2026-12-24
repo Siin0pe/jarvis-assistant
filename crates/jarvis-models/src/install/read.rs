@@ -3,12 +3,13 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tracing::warn;
 
 use crate::digest::{Sha256Digest, hash_prefix};
 use crate::error::{ModelsError, Result, io_error};
+use crate::installed::file_to_download;
 use crate::manifest::{Model, ModelFile};
 use crate::record;
 
@@ -17,25 +18,15 @@ use crate::record;
 /// in place is counted as present (its hash is checked later, which needs
 /// no space); an archive counts twice, once downloaded and once unpacked.
 pub(super) fn missing_bytes(model: &Model, dir: &Path, partial: &Path) -> u64 {
-    let len = |path: PathBuf| fs::metadata(path).map_or(0, |meta| meta.len());
     model
         .files
         .iter()
-        .map(|file| {
-            let in_place = match file.unpack {
-                Some(_) => fs::read_to_string(dir.join(crate::installed::ARCHIVE_MARKER))
-                    .is_ok_and(|text| text.trim() == file.sha256.to_string()),
-                None => len(dir.join(&file.name)) == file.size,
-            };
-            if in_place {
-                return 0;
-            }
-            let kept = len(partial.join(format!("{}.part", file.name))).min(file.size);
-            let download = file.size - kept;
-            match file.unpack {
+        .filter_map(|file| {
+            let download = file_to_download(file, dir, partial)?;
+            Some(match file.unpack {
                 Some(_) => download.saturating_add(file.size),
                 None => download,
-            }
+            })
         })
         .fold(0, u64::saturating_add)
 }

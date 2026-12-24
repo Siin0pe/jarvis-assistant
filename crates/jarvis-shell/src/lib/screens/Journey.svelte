@@ -8,9 +8,10 @@
   // the model the step holds when the model step is left (the card's proposal
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
-  // (ADR-0005). Each step's own controls live in its file: the welcome and
-  // machine steps in `journey/Welcome.svelte` and `journey/Machine.svelte`,
-  // the model step in `steps/ModelStep.svelte`, « Langue et voix » in
+  // (ADR-0005). Each step's own controls live in its file: « Le dossier » in
+  // `steps/FolderStep.svelte`, the welcome and machine steps in
+  // `journey/Welcome.svelte` and `journey/Machine.svelte`, the model step in
+  // `steps/ModelStep.svelte`, « Langue et voix » in
   // `steps/VoiceStep.svelte`, the microphone step in
   // `steps/MicrophoneStep.svelte`, the download in `steps/DownloadStep.svelte`
   // and the ready step in `steps/ReadyStep.svelte`.
@@ -35,7 +36,8 @@
   import Welcome from "./journey/Welcome.svelte";
   import DownloadStep from "./steps/DownloadStep.svelte";
   import { initialModelChoice } from "./model-step";
-  import { type PickFile } from "./pick";
+  import { type PickFile, type PickFolder, pickFolder as pickSystemFolder } from "./pick";
+  import FolderStep from "./steps/FolderStep.svelte";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
   import ModelStep from "./steps/ModelStep.svelte";
   import ReadyStep from "./steps/ReadyStep.svelte";
@@ -52,6 +54,7 @@
     settings = null,
     send = coreSend,
     pick = undefined,
+    pickFolder = pickSystemFolder,
     reducedMotion = false,
   }: {
     /** Where the journey stands, as the core last published it. */
@@ -81,6 +84,8 @@
     send?: Send;
     /** The model step's file picker; the demo and the tests give a fake. */
     pick?: PickFile;
+    /** The folder step's folder picker; the demo and the tests give a fake. */
+    pickFolder?: PickFolder;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
   } = $props();
@@ -135,6 +140,15 @@
     if (outcome.status !== "rejected") return null;
     if (outcome.error.code === "onboarding_refused") {
       return texts.journey.refused(texts.journey.steps[step]);
+    }
+    // The disk has no room for the downloads (ADR-0129).
+    if (outcome.error.code === "models_folder_refused") {
+      if (outcome.error.reason !== "disk_full") {
+        return texts.journey.folderStep.refused[outcome.error.reason];
+      }
+      return journey.step === "model"
+        ? texts.journey.modelStep.chosenNoRoom
+        : texts.journey.folderStep.noRoom;
     }
     return command.type === "profile.select"
       ? texts.journey.profileRefused
@@ -244,7 +258,9 @@
       {#if texts.journey.leads[journey.step] !== null}
         <p class="lead">{texts.journey.leads[journey.step]}</p>
       {/if}
-      {#if journey.step === "welcome"}
+      {#if journey.step === "folder"}
+        <FolderStep {journey} {send} pick={pickFolder} />
+      {:else if journey.step === "welcome"}
         <Welcome />
       {:else if journey.step === "machine"}
         <Machine machine={journey.machine} />

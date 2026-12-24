@@ -12,7 +12,7 @@ const NOTHING: Facts = Facts {
 #[test]
 fn a_missing_key_opens_the_journey_at_its_start_and_done_keeps_it_closed() {
     let start = |step, open| JourneyStart { step, open };
-    assert_eq!(initial(None), start(OnboardingStep::Welcome, true));
+    assert_eq!(initial(None), start(OnboardingStep::Folder, true));
     assert_eq!(
         initial(Some(OnboardingProgress::Step(OnboardingStep::Voice))),
         start(OnboardingStep::Voice, true)
@@ -25,6 +25,7 @@ fn the_language_model_is_wanted_from_the_step_after_the_model_choice() {
     let at = |step| language_model_wanted(Some(OnboardingProgress::Step(step)));
     assert!(!language_model_wanted(None));
     for step in [
+        OnboardingStep::Folder,
         OnboardingStep::Welcome,
         OnboardingStep::Machine,
         OnboardingStep::Model,
@@ -43,7 +44,44 @@ fn the_language_model_is_wanted_from_the_step_after_the_model_choice() {
 }
 
 #[test]
+fn no_download_starts_before_the_folder_step_is_left() {
+    assert!(!downloads_allowed(None));
+    assert!(!downloads_allowed(Some(OnboardingProgress::Step(
+        OnboardingStep::Folder
+    ))));
+    for step in [
+        OnboardingStep::Welcome,
+        OnboardingStep::Machine,
+        OnboardingStep::Model,
+        OnboardingStep::Voice,
+        OnboardingStep::Microphone,
+        OnboardingStep::Download,
+        OnboardingStep::Ready,
+    ] {
+        assert!(
+            downloads_allowed(Some(OnboardingProgress::Step(step))),
+            "{step}"
+        );
+    }
+    assert!(downloads_allowed(Some(OnboardingProgress::Done)));
+}
+
+#[test]
+fn the_folder_changes_only_on_a_first_run_before_any_download() {
+    let past = Some(OnboardingProgress::Step(OnboardingStep::Welcome));
+    assert!(folder_may_change(true, false, None));
+    assert!(!folder_may_change(true, false, past));
+    assert!(!folder_may_change(
+        true,
+        true,
+        Some(OnboardingProgress::Done)
+    ));
+    assert!(!folder_may_change(false, false, None));
+}
+
+#[test]
 fn each_step_is_left_on_its_own_condition() {
+    assert!(may_leave(OnboardingStep::Folder, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Welcome, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Machine, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Voice, NOTHING).is_ok());
@@ -233,7 +271,23 @@ fn model(profile: &str, card_gib: u32) -> CatalogueModel {
         card_gib: jarvis_protocol::Gib::new(card_gib),
         strength: jarvis_protocol::ModelStrength::Balanced,
         fits: true,
+        fits_disk: true,
     }
+}
+
+#[test]
+fn the_proposals_go_from_the_card_s_model_to_the_lightest() {
+    let from = |proposed: &str| -> Vec<String> {
+        proposals(&ModelProfileId::new(proposed), &tiers())
+            .iter()
+            .map(|profile| profile.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(from("16gb"), ["16gb", "8gb", "4gb"]);
+    assert_eq!(from("32gb"), ["32gb", "32gb-glimmer", "16gb", "8gb", "4gb"]);
+    assert_eq!(from("4gb"), ["4gb"]);
+    // A profile outside the tiers stays alone.
+    assert_eq!(from("other"), ["other"]);
 }
 
 #[test]

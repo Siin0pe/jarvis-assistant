@@ -358,12 +358,16 @@ pub(super) const OWN_THINGS: &[&str] = &[
     "theme",
 ];
 
-/// The auxiliaries of a passive claim, before its participle.
+/// The auxiliaries of a passive claim, before its participle. « Est bien
+/// programmé » confirms what was just asked (JAR-523); « est programmé » alone
+/// may tell what was there before, and « est maintenant fermé » a fact.
 pub(super) const PASSIVE_AUXILIARIES: &[&str] = &[
     " a été ",
     " a bien été ",
     " ont été ",
     " ont bien été ",
+    " est bien ",
+    " sont bien ",
     " has been ",
     " have been ",
 ];

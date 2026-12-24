@@ -73,6 +73,7 @@ mod tests {
             "Voilà, le rappel a bien été annulé.",
             "Tes rappels ont été supprimés.",
             "La fenêtre a été fermée.",
+            "Le rappel « sortir les poubelles » est bien programmé pour demain à 18 heures.",
             "Ta préférence a été enregistrée !",
             "The reminder has been deleted.",
             "Your files have been moved.",
@@ -91,6 +92,10 @@ mod tests {
             "Une fois que le rappel a été supprimé, il ne sonne plus.",
             "Le rappel a été supprimé ?",
             "Le rappel sonne à 18 h 53.",
+            "Ton rappel est programmé pour demain à 9 heures.",
+            "Le rappel est bien celui de demain.",
+            "L'événement est maintenant fermé au public.",
+            "The event is now closed to the public.",
             "The reminder has not been deleted.",
         ] {
             assert_eq!(claim(text), None, "{text}");

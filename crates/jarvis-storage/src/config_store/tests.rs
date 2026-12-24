@@ -1,7 +1,9 @@
 //! The tests of the configuration store.
 
 use super::*;
-use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileOrigin, Shortcuts};
+use jarvis_protocol::{
+    CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, ProfileOrigin, Shortcuts,
+};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -28,6 +30,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         onboarding: None,
         custom_model: None,
         models_folder: None,
+        previous_models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -350,11 +353,13 @@ fn a_profile_and_a_setting_recorded_at_once_are_both_kept() {
 }
 
 #[test]
-fn records_the_models_folder_alone_and_removes_it() {
+fn records_the_models_folder_and_the_previous_one_together() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");
     let chosen = temp.path().join("chosen").join("Jarvis").join("models");
     let folder = ModelsFolder::parse(chosen.to_str().unwrap()).unwrap();
+    let old = temp.path().join("old").join("models");
+    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
     std::fs::write(
         &path,
         "# mine\nautostartAsked = true\n\n[settings]\nlanguage = \"en\"\n",
@@ -362,21 +367,112 @@ fn records_the_models_folder_alone_and_removes_it() {
     .unwrap();
     let store = ConfigStore::new(&path);
 
-    store.save_models_folder(Some(&folder)).unwrap();
+    store
+        .save_models_folder(Some(&folder), &previous, Some(&previous))
+        .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(
         text.starts_with("# mine\nautostartAsked = true\n"),
         "{text}"
     );
     assert!(text.contains("modelsFolder = "), "{text}");
-    assert_eq!(Config::load(&path).unwrap().models_folder, Some(folder));
+    assert!(text.contains("previousModelsFolder = "), "{text}");
+    let read = Config::load(&path).unwrap();
+    assert_eq!(read.models_folder, Some(folder));
+    assert_eq!(read.previous_models_folder, Some(previous.clone()));
 
-    store.save_models_folder(None).unwrap();
+    store.clear_previous_models_folder(&previous).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("previousModelsFolder"), "{text}");
+    assert!(text.contains("modelsFolder = "), "{text}");
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
+
+    store.save_models_folder(None, &previous, None).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("modelsFolder"), "{text}");
     assert!(
         text.starts_with("# mine\nautostartAsked = true\n"),
         "{text}"
     );
-    assert_eq!(Config::load(&path).unwrap().models_folder, None);
+    let read = Config::load(&path).unwrap();
+    assert_eq!(read.models_folder, None);
+    assert_eq!(read.previous_models_folder, None);
+}
+
+#[test]
+fn a_move_rewrites_a_custom_model_inside_the_old_folder_in_the_same_write() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let old = temp.path().join("old").join("models");
+    let new = temp.path().join("new").join("Jarvis").join("models");
+    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let destination = ModelsPath::parse(new.to_str().unwrap()).unwrap();
+    let folder = ModelsFolder::parse(new.to_str().unwrap()).unwrap();
+    let custom = old.join("mine").join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("# mine\ncustomModel = {:?}\n", custom.to_string_lossy()),
+    )
+    .unwrap();
+    let store = ConfigStore::new(&path);
+
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+
+    let expected = new
+        .join("mine")
+        .join("model.gguf")
+        .to_string_lossy()
+        .into_owned();
+    let read = Config::load(&path).unwrap();
+    assert_eq!(read.custom_model.as_deref(), Some(expected.as_str()));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("# mine\n"), "{text}");
+
+    // A model outside the old folder stays where it is.
+    let elsewhere = temp.path().join("elsewhere").join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", elsewhere.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    let expected = elsewhere.to_string_lossy().into_owned();
+    let read = Config::load(&path).unwrap();
+    assert_eq!(read.custom_model.as_deref(), Some(expected.as_str()));
+}
+
+#[test]
+fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let old = temp.path().join("old").join("models");
+    let newer = temp.path().join("new").join("models");
+    let old = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let newer = ModelsPath::parse(newer.to_str().unwrap()).unwrap();
+    let destination = ModelsPath::parse(
+        temp.path()
+            .join("dest")
+            .join("Jarvis")
+            .join("models")
+            .to_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let store = ConfigStore::new(&path);
+    store
+        .save_models_folder(None, &destination, Some(&newer))
+        .unwrap();
+
+    store.clear_previous_models_folder(&old).unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        Some(newer.clone())
+    );
+
+    store.clear_previous_models_folder(&newer).unwrap();
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
 }
