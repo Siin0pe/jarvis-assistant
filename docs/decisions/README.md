@@ -136,6 +136,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0141](ADR-0141-context-size-chosen.md) | « Contexte »: Automatic, 32k, 128k or 256k, computed at each launch of the model server; 128k only when it fits the card, one retry at 32k with a notice, the tools' room kept as at 32k | Proposed |
 | [0142](ADR-0142-voice-benches-retired.md) | The voice benches whose choice is made are removed (`vad`, `chain`, the sliding window, the sherpa-onnx voices) with the models only they read; the results stay in research/ | Accepted |
 | [0143](ADR-0143-one-x86-build.md) | One x86 build ships and the voice speaks in f32 there: no second `x86-64-v3` program is looked for at launch (supersedes the last paragraph of [0042](ADR-0042-pocket-tts-voices.md), point 4) | Accepted |
+| [0144](ADR-0144-short-sentences-not-joined.md) | A sentence is spoken alone, at once: the queue joins no short sentence (supersedes the `min_sentence_chars` part of [0042](ADR-0042-pocket-tts-voices.md)) | Accepted |
 
 ## Template
 

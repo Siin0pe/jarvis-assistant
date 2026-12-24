@@ -1,6 +1,6 @@
 # ADR-0042: Kyutai's Pocket TTS speaks French (estelle) and English (azelma)
 
-- Status: Accepted; the last paragraph of point 4 (a second `x86-64-v3` release) superseded by [ADR-0143](ADR-0143-one-x86-build.md)
+- Status: Accepted; the last paragraph of point 4 (a second `x86-64-v3` release) superseded by [ADR-0143](ADR-0143-one-x86-build.md); its part on `min_sentence_chars` superseded by [ADR-0144](ADR-0144-short-sentences-not-joined.md)
 - Date: 2026-12-06
 - Ticket: JAR-123; JAR-99 and JAR-100 build the engine
 - Supersedes: [ADR-0032](ADR-0032-speech-synthesis-voices.md), its choice of voices (Coqui VITS CSS10 for French, English open). Its rules on threads, priority and `min_sentence_chars` stay until the Pocket engine is measured in `jarvis-voice`.
