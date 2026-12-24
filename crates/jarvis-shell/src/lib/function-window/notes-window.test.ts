@@ -269,6 +269,8 @@ describe("the notes' window", () => {
     press("Modifier la note « Pointure de Sam : 38 »");
     expect(body().value).toBe("Pointure de Sam : 39");
     expect(focused()).toBe("body");
+    element("cancel").click();
+    expect(status()).toBe("");
   });
 
   it("keeps words typed while another note is being read", async () => {

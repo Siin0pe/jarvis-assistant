@@ -351,6 +351,7 @@ export function start(doc, port) {
   cancel.addEventListener("click", () => {
     if (busy) return;
     reset();
+    say("");
     body.focus();
   });
   // In the text, Enter starts a line; Ctrl + Enter keeps the note.
