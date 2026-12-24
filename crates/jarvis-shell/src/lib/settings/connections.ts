@@ -169,6 +169,16 @@ export function entryAt(entries: readonly CatalogueEntry[], url: string): Catalo
 /** The longest name a connection may have. */
 export const NAME_MAX = 80;
 
+/**
+ * `input` trimmed when the core can read it as a `ConnectionText`: non-empty,
+ * at most [`NAME_MAX`] Unicode characters, no control character. `null` otherwise.
+ */
+export function connectionText(input: string): string | null {
+  const text = input.trim();
+  if (text === "" || [...text].length > NAME_MAX || /\p{Cc}/u.test(text)) return null;
+  return text;
+}
+
 /** The name the window proposes for a server: its host, as long as a name may be. */
 export function proposedName(address: string): string {
   return new URL(address).hostname.slice(0, NAME_MAX);

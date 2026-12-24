@@ -3,7 +3,7 @@
 import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
 import type { FoundServer } from "../../protocol/FoundServer";
 import { texts } from "../../texts";
-import type { Service } from "../connections";
+import { proposedName, type Service } from "../connections";
 
 /** Whether the server is the service's own: any other may be anyone's. */
 export function isOfficial(service: Service): boolean {
@@ -58,5 +58,8 @@ export function factsOf(service: Service, name: string) {
 /** Who the browser's sign-in page is from. */
 export function signInName(service: Service, name: string): string {
   if (service.kind === "known") return service.entry.publisher;
-  return service.kind === "found" && !service.server.official ? service.server.publisher : name;
+  if (service.kind === "found" && !service.server.official) {
+    return service.server.publisher.trim() || proposedName(service.url);
+  }
+  return name;
 }

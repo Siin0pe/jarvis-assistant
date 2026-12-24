@@ -9,7 +9,7 @@ import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../../protocol/ConnectionFailure";
 import type { FoundServer } from "../../protocol/FoundServer";
 import { texts } from "../../texts";
-import { entryAt, NAME_MAX, proposal, proposedName, refusalOf, type Proposal, type Service } from "../connections";
+import { connectionText, entryAt, proposal, proposedName, refusalOf, type Proposal, type Service } from "../connections";
 import type { View } from "./view";
 
 /** What the search needs of its window. */
@@ -56,8 +56,8 @@ export function createLookup(host: LookupHost) {
   async function search(typed: string): Promise<void> {
     abandon();
     const asked = reading;
-    // No connection could bear a longer name.
-    if ([...typed].length > NAME_MAX) {
+    // No connection could bear this name.
+    if (connectionText(typed) === null) {
       host.show({ ...nothing(typed), again: null });
       return;
     }

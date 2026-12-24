@@ -410,6 +410,35 @@ describe("the window that adds a connection", () => {
     expect(sent.some((command) => command.type === "connection.search_cancel")).toBe(false);
   });
 
+  it.each(["Notion\tMCP", "a".repeat(81)])(
+    "answers not found without searching when the typed name cannot be a connection text",
+    async (bad) => {
+      const { dialog, sent } = await searching({ "connection.search": found(server(MCP, "notion.com", true)) });
+      await enter(dialog(), bad);
+      await settle();
+      expect(find(dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.nothing(bad));
+      expect(hasButton(dialog(), texts.connections.dialog.searchAgain)).toBe(false);
+      expect(sent.some((command) => command.type === "connection.search")).toBe(false);
+    },
+  );
+
+  it("omits an empty publisher on add and names the server host while waiting", async () => {
+    const { dialog, sent, store } = await searching({
+      "connection.search": found(server(MCP, "", false)),
+      "connection.add": { status: "connection", connection: info("c2", "Notion", MCP) },
+    });
+    await enter(dialog(), "Notion");
+    await settle();
+    button(dialog(), "Continuer quand même").click();
+    await settle();
+    button(dialog(), "Se connecter").click();
+    await settle();
+    expect(sent).toContainEqual({ type: "connection.add", name: "Notion", url: MCP, publisher: null });
+    publish(store, { status: "authorizing" });
+    expect(dialog().textContent).toContain(texts.connections.dialog.pageOpened("mcp.notion.com"));
+    expect(dialog().textContent).not.toContain(texts.connections.dialog.pageOpened("Notion"));
+  });
+
   it.each<[ConnectionFailure, string, string]>([
     ["not_mcp", "Lire à nouveau", texts.connections.adviceBeforeAdding.not_mcp],
     ["unreachable", "Réessayer", texts.connections.adviceBeforeAdding.unreachable],

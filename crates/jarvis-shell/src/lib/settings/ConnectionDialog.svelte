@@ -42,11 +42,11 @@
   import type { View } from "./connect/view";
   import {
     addedAt,
+    connectionText,
     entryAt,
     following,
     isConnected,
     looksLikeAddress,
-    NAME_MAX,
     refusalOf,
     typedAddress,
     type Service,
@@ -254,7 +254,7 @@
   }
 
   function publisherOf(server: FoundServer): string | null {
-    return server.publisher.length <= NAME_MAX ? server.publisher : null;
+    return connectionText(server.publisher);
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
