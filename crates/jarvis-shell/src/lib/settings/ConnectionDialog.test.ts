@@ -295,6 +295,20 @@ describe("the window that adds a connection", () => {
     expect(hasButton(dialog(), "Se connecter")).toBe(true);
   });
 
+  it("names who signs in to another server than the service's, never the service", async () => {
+    const { dialog, store } = await searching({ "connection.search": found(server(MCP, "carnet.example", false)) });
+    await enter(dialog(), "Notion");
+    await settle();
+    expect(dialog().textContent).toContain("login.example");
+    expect(dialog().textContent).not.toContain(texts.connections.dialog.yourAccount("Notion"));
+    button(dialog(), "Continuer quand même").click();
+    await settle();
+    button(dialog(), "Se connecter").click();
+    await settle();
+    publish(store, { status: "authorizing" });
+    expect(dialog().textContent).toContain(texts.connections.dialog.pageOpened("carnet.example"));
+  });
+
   it("lets one of several servers be chosen with the arrows and Enter", async () => {
     const second = "https://mcp.carnet.example/mcp";
     const { dialog, sent } = await searching({

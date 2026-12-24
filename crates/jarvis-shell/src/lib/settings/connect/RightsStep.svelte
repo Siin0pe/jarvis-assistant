@@ -10,7 +10,7 @@
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import Facts from "./Facts.svelte";
-  import { serverAccount, serverTag } from "./server";
+  import { factsOf, foundHeader } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
@@ -68,14 +68,7 @@
     </div>
   </div>
 {:else if service.found !== null}
-  <ServiceHeader
-    service={null}
-    {name}
-    letter={name.charAt(0)}
-    tag={serverTag(service.found)}
-    trusted={service.found.official}
-    warned={!service.found.official}
-  />
+  <ServiceHeader {...foundHeader(service.found, name)} />
   <div class="can">
     <div>
       <h3>{dialog.opens}</h3>
@@ -92,17 +85,7 @@
   </div>
   <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
 {/if}
-{#if service.kind === "known"}
-  <Facts url={service.entry.url} account={dialog.yourAccount(service.entry.publisher)} />
-{:else if service.found !== null}
-  <Facts
-    url={service.url}
-    foundIn={dialog.origins[service.found.origin]}
-    account={serverAccount(service.proposal, name)}
-  />
-{:else}
-  <Facts url={service.url} account={service.proposal.signIn} scopes={service.proposal.scopes} />
-{/if}
+<Facts {...factsOf(service, name)} />
 {#if problem !== null}
   <AlertBox title={problem} />
 {/if}

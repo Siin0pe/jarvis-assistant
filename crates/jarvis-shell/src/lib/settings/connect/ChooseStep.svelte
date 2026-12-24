@@ -41,7 +41,12 @@
   } = $props();
 
   const id = $props.id();
-  let selected = $state(0);
+  // Back to the first choice when the text or the list changes.
+  let selected = $derived.by(() => {
+    void value;
+    void servers;
+    return 0;
+  });
   const shown = $derived(matching(entries, value));
   const dialog = texts.connections.dialog;
   const choices = $derived(
@@ -53,7 +58,7 @@
           name: server.publisher,
           what: server.official ? server.url : `${dialog.unofficial} · ${server.url}`,
           warned: !server.official,
-          go: dialog.choose,
+          ...choiceState(server.url),
         }))
       : children === undefined
         ? shown.map((entry) => ({
@@ -61,22 +66,22 @@
             service: entry.id,
             name: entry.name,
             what: dialog.summary[entry.id],
-            done: addedAt(connections, entry.url) !== null,
-            go: addedAt(connections, entry.url) !== null ? dialog.added : dialog.choose,
+            ...choiceState(entry.url),
           }))
         : [],
   );
   const listed = $derived(choices.length > 0);
   const choice = $derived(Math.min(selected, choices.length - 1));
 
+  /** Whether the server at `url` is already among the connections. */
+  function choiceState(url: string): { done: boolean; go: string } {
+    const done = addedAt(connections, url) !== null;
+    return { done, go: done ? dialog.added : dialog.choose };
+  }
+
   function pick(index: number): void {
     if (servers !== null) onserver(servers[index]);
     else onpick(shown[index]);
-  }
-
-  function oninput(): void {
-    selected = 0;
-    onedit();
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -104,7 +109,7 @@
   autocomplete="off"
   spellcheck={false}
   bind:value
-  {oninput}
+  oninput={onedit}
   {onkeydown}
 />
 {#if listed}

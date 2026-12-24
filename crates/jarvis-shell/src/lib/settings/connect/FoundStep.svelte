@@ -8,7 +8,7 @@
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import Facts from "./Facts.svelte";
-  import { isOfficial, serverAccount, serverTag } from "./server";
+  import { factsOf, foundHeader, isOfficial } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
@@ -35,25 +35,10 @@
     tag={dialog.knownBy(service.entry.publisher)}
     trusted
   />
-  <Facts
-    url={service.entry.url}
-    foundIn={dialog.origins.catalogue}
-    account={dialog.yourAccount(service.entry.publisher)}
-  />
+  <Facts {...factsOf(service, name)} foundIn={dialog.origins.catalogue} />
 {:else if service.found !== null}
-  <ServiceHeader
-    service={null}
-    {name}
-    letter={name.charAt(0)}
-    tag={serverTag(service.found)}
-    trusted={service.found.official}
-    warned={!service.found.official}
-  />
-  <Facts
-    url={service.url}
-    foundIn={dialog.origins[service.found.origin]}
-    account={serverAccount(service.proposal, name)}
-  />
+  <ServiceHeader {...foundHeader(service.found, name)} />
+  <Facts {...factsOf(service, name)} />
 {/if}
 {#if !official}
   <AlertBox title={dialog.beforeContinuing} advice={dialog.unofficialAdvice} warning />

@@ -33,7 +33,7 @@
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
   import FoundStep from "./connect/FoundStep.svelte";
-  import { isOfficial } from "./connect/server";
+  import { isOfficial, signInName } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
   import ServiceHeader from "./connect/ServiceHeader.svelte";
@@ -252,7 +252,7 @@
     const asked = reading;
     // No connection could bear a longer name.
     if ([...typed].length > NAME_MAX) {
-      view = nothing(typed);
+      view = { ...nothing(typed), again: null };
       return;
     }
     view = { kind: "searching", typed };
@@ -288,9 +288,9 @@
     }
   }
 
-  function nothing(typed: string): View {
+  function nothing(typed: string) {
     return {
-      kind: "unread",
+      kind: "unread" as const,
       title: dialog.nothing(typed),
       advice: dialog.nothingAdvice,
       again: { run: () => void search(typed), label: dialog.searchAgain },
@@ -307,7 +307,7 @@
       return;
     }
     view = { kind: "searching", typed };
-    await inspect(server.url, () => void choose(typed, server), (metadata) => {
+    await inspect(server.url, () => void choose(typed, server), true, (metadata) => {
       name = typed;
       view = {
         kind: "found",
@@ -322,14 +322,19 @@
     if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
     if (entry !== undefined) return rights({ kind: "known", entry });
     view = { kind: "reading" };
-    await inspect(url, () => void read(url), (metadata) => {
+    await inspect(url, () => void read(url), false, (metadata) => {
       name = proposedName(metadata.url);
       rights({ kind: "typed", url: metadata.url, proposal: proposal(metadata), found: null });
     });
   }
 
   /** Reads the server at `url`; `show`s it when Jarvis can connect to it, else says why not. */
-  async function inspect(url: string, again: () => void, show: (metadata: ConnectionMetadata) => void): Promise<void> {
+  async function inspect(
+    url: string,
+    again: () => void,
+    searched: boolean,
+    show: (metadata: ConnectionMetadata) => void,
+  ): Promise<void> {
     const asked = ++reading;
     const outcome = await ask({ type: "connection.inspect", url });
     if (asked !== reading) return;
@@ -339,13 +344,14 @@
       else show(metadata);
     } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
       view = { kind: "unsupported", name: proposedName(url) };
-    } else view = unread(again, outcome);
+    } else view = unread(again, outcome, searched);
   }
 
-  function unread(run: () => void, outcome: CommandOutcome | null): View {
+  function unread(run: () => void, outcome: CommandOutcome | null, searched: boolean): View {
     const again = { run, label: texts.connections.retry };
     const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
-    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
+    // The user typed no address to check: a server found that fails is only read again.
+    if (failure === null || (searched && failure === "not_mcp")) return { kind: "unread", title: failure === null ? refusalOf(outcome) : heading(texts.connections.failures[failure]), advice: dialog.unreadAdvice, again };
     return {
       kind: "unread",
       title: heading(texts.connections.failures[failure]),
@@ -522,7 +528,7 @@
       />
     {:else}
       <WaitingStep
-        who={service.kind === "known" ? service.entry.publisher : connection.name}
+        who={signInName(service, connection.name)}
         signingIn={shown.signingIn}
         {working}
         {reducedMotion}
