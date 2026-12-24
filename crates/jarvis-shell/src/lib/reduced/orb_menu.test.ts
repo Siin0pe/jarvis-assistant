@@ -1,13 +1,12 @@
-// What the orb's menu asks: the tray icon's actions,
-// each one a protocol command, and « Quitter » through the same exit.
+// What the orb's menu asks: the tray icon's actions and Jarvis's
+// voice, cut or restored, each one a protocol command, and « Quitter » through the same exit.
 import { describe, expect, it } from "vitest";
 import type { Command } from "../protocol/Command";
-import type { ListenState } from "../protocol/ListenState";
-import { choose } from "./orb_menu";
+import { choose, type OrbMenuState } from "./orb_menu";
 
 /** The command an item sends; a quit names it, which the test rejects. */
-function command(item: Parameters<typeof choose>[0], listen: ListenState | null = "idle"): Command {
-  const choice = choose(item, listen);
+function command(item: Parameters<typeof choose>[0], state: Partial<OrbMenuState> = {}): Command {
+  const choice = choose(item, { listen: "idle", voiceOutput: true, ...state });
   if (choice.kind !== "send") throw new Error(`${item} does not send a command`);
   return choice.command;
 }
@@ -23,17 +22,24 @@ describe("the orb's menu", () => {
   });
 
   it("pauses a conversation and starts or resumes a silent one", () => {
-    expect(command("listen", "active")).toEqual({ type: "listen.pause" });
-    expect(command("listen", "paused")).toEqual({ type: "listen.wake" });
+    expect(command("listen", { listen: "active" })).toEqual({ type: "listen.pause" });
+    expect(command("listen", { listen: "paused" })).toEqual({ type: "listen.wake" });
     // At rest a pause changes nothing: the item starts listening, as the tray's.
-    expect(command("listen", "idle")).toEqual({ type: "listen.wake" });
+    expect(command("listen", { listen: "idle" })).toEqual({ type: "listen.wake" });
     // Before the core said anything, listening is the safe choice.
-    expect(command("listen", null)).toEqual({ type: "listen.wake" });
+    expect(command("listen", { listen: null })).toEqual({ type: "listen.wake" });
+  });
+
+  it("cuts the voice, and restores one that is cut", () => {
+    expect(command("voice", { voiceOutput: true })).toEqual({ type: "voice.output", enabled: false });
+    expect(command("voice", { voiceOutput: false })).toEqual({ type: "voice.output", enabled: true });
+    // Before the core said anything, silence is the safe choice.
+    expect(command("voice", { voiceOutput: null })).toEqual({ type: "voice.output", enabled: false });
   });
 
   it("quits Jarvis as the tray icon's item does", () => {
     for (const listen of ["idle", "active", "paused", null] as const) {
-      expect(choose("quit", listen)).toEqual({ kind: "quit" });
+      expect(choose("quit", { listen, voiceOutput: true })).toEqual({ kind: "quit" });
     }
   });
 });

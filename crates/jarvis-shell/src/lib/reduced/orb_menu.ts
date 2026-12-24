@@ -1,5 +1,5 @@
-// What the orb's right-click menu asks: the tray icon's actions,
-// each one a protocol command, but « Quitter » which ends Jarvis
+// What the orb's right-click menu asks: the tray icon's actions and
+// Jarvis's voice, cut or restored, each one a protocol command, but « Quitter » which ends Jarvis
 // as the tray's item does (`windows/quit.ts`). A leaf: no Svelte, no Tauri,
 // so every choice is tested alone.
 
@@ -7,10 +7,18 @@ import type { Command } from "../protocol/Command";
 import type { ListenState } from "../protocol/ListenState";
 
 /** An item of the menu, in the order shown. */
-export type OrbMenuItem = "open" | "listen" | "stop" | "settings" | "quit";
+export type OrbMenuItem = "open" | "listen" | "stop" | "voice" | "settings" | "quit";
 
 /** Every item, in the menu's order. */
-export const ORB_MENU_ITEMS: readonly OrbMenuItem[] = ["open", "listen", "stop", "settings", "quit"];
+export const ORB_MENU_ITEMS: readonly OrbMenuItem[] = ["open", "listen", "stop", "voice", "settings", "quit"];
+
+/** What the core says the items' words and commands follow; `null` before it did. */
+export interface OrbMenuState {
+  /** The listening state. */
+  listen: ListenState | null;
+  /** Whether Jarvis answers aloud. */
+  voiceOutput: boolean | null;
+}
 
 /** What an item asks. */
 export type OrbMenuChoice =
@@ -20,11 +28,12 @@ export type OrbMenuChoice =
   | { kind: "quit" };
 
 /**
- * What `item` asks while Jarvis is `listen`. The listening item does what
- * its words said when the user chose it: at rest a pause changes nothing
- * (`ListenController::pause`), so it starts listening, as the tray's does.
+ * What `item` asks in this state. The listening and voice items do what
+ * their words said when the user chose them: at rest a pause changes nothing
+ * (`ListenController::pause`), so it starts listening, as the tray's does; a
+ * voice the core said nothing of is cut.
  */
-export function choose(item: OrbMenuItem, listen: ListenState | null): OrbMenuChoice {
+export function choose(item: OrbMenuItem, { listen, voiceOutput }: OrbMenuState): OrbMenuChoice {
   const show = (screen: "fullscreen" | "settings"): OrbMenuChoice => ({
     kind: "send",
     command: { type: "hud.show", screen, page: null },
@@ -36,6 +45,8 @@ export function choose(item: OrbMenuItem, listen: ListenState | null): OrbMenuCh
       return show("settings");
     case "stop":
       return { kind: "send", command: { type: "speech.stop" } };
+    case "voice":
+      return { kind: "send", command: { type: "voice.output", enabled: voiceOutput === false } };
     case "listen":
       return {
         kind: "send",

@@ -31,6 +31,13 @@ function setListen(store: HudStore, listen: ListenState): void {
   flushSync();
 }
 
+/** Whether Jarvis answers aloud, as the core's event says. */
+function setVoiceOutput(store: HudStore, enabled: boolean): void {
+  lastSeq += 1;
+  store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "voice.output", enabled } });
+  flushSync();
+}
+
 /** A `send` that accepts everything and logs the commands. */
 function fakeSend(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
@@ -94,7 +101,7 @@ async function closed(root: HTMLElement): Promise<void> {
 }
 
 describe("the orb's menu", () => {
-  it("opens on a right click, with the ARIA roles and the five items", () => {
+  it("opens on a right click, with the ARIA roles and the six items", () => {
     const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
     expect(orb(root).getAttribute("aria-haspopup")).toBe("menu");
     expect(orb(root).getAttribute("aria-expanded")).toBe("false");
@@ -107,6 +114,7 @@ describe("the orb's menu", () => {
       "Ouvrir en plein écran",
       "Écouter",
       "Arrêter la voix",
+      "Couper la voix",
       "Réglages",
       "Quitter Jarvis",
     ]);
@@ -203,6 +211,25 @@ describe("the orb's menu", () => {
     await vi.waitFor(() =>
       expect(sent).toEqual([{ type: "listen.pause" }, { type: "listen.wake" }, { type: "listen.wake" }]),
     );
+  });
+
+  it("cuts the voice and restores it, its words following the core", async () => {
+    const { send, sent } = fakeSend();
+    const store = storeWith("idle");
+    setVoiceOutput(store, true);
+    const root = render(OrbWindow, { store, send, onopen: () => {} });
+
+    rightClick(root);
+    item(root, "Couper la voix").click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "voice.output", enabled: false }]));
+    await closed(root);
+    // Accepted, but the core has not said it changed: the words stay.
+    rightClick(root);
+    expect(item(root, "Couper la voix")).toBeTruthy();
+
+    setVoiceOutput(store, false);
+    item(root, "Rétablir la voix").click();
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true }));
   });
 
   it("quits Jarvis through the tray's exit, sending no command", async () => {

@@ -5,8 +5,8 @@
   // grows to hold them, then shrinks back to the orb (`fit.ts`).
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu:
-  // an HTML menu in this window, for the tray icon's actions
-  // (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
+  // an HTML menu in this window, for the tray icon's actions and Jarvis's
+  // voice, cut or restored (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
   // the tray's « Quitter » does (`windows/quit.ts`); the menu decides
   // nothing (`reduced/orb_menu.ts`). The focus comes back to the orb when
   // the menu closes.
@@ -16,7 +16,7 @@
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
   import OrbMenu from "../reduced/OrbMenu.svelte";
-  import { choose, type OrbMenuItem } from "../reduced/orb_menu";
+  import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
@@ -47,8 +47,11 @@
   // The orb inside the button's hairline border.
   const ORB_SIZE = 78;
 
-  /** The listening state the menu's listening item follows. */
-  const listen = $derived(store?.state.listen?.value ?? null);
+  /** The state the menu's listening and voice items follow. */
+  const core = $derived<OrbMenuState>({
+    listen: store?.state.listen?.value ?? null,
+    voiceOutput: store?.state.voiceOutput ?? null,
+  });
   let content: HTMLElement | undefined = $state();
   let orbButton: HTMLButtonElement | undefined = $state();
   let menuRoot: HTMLElement | undefined = $state();
@@ -90,7 +93,7 @@
   async function chooseItem(item: OrbMenuItem): Promise<void> {
     // Read now, with the words the user chose: the state may change while
     // the menu closes.
-    const choice = choose(item, listen);
+    const choice = choose(item, core);
     await closeMenu();
     if (send === undefined) return;
     if (choice.kind === "quit") {
@@ -164,7 +167,7 @@
     {/if}
     {#if send !== undefined && menuOpen}
       <div class="menu-root" bind:this={menuRoot}>
-        <OrbMenu {listen} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
+        <OrbMenu {core} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
       </div>
     {/if}
     {#if menuError !== null}
