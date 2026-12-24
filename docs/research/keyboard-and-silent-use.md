@@ -21,7 +21,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | Full screen: read the answer, open it large, close it | passed, but no focus ring on the answer box | JAR-622 |
 | Full screen: long request | no focus ring on the request box | JAR-622 |
 | Full screen: answer under way, no word said yet | a click opens the answer box, no key does | JAR-627 |
-| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed | |
+| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed, the answer box of `typed_stop` aside (the row above) | JAR-627 |
 | Small bubble (`reduced_notices`): the orb, its menu with Shift+F10, Escape back to the orb | passed | |
 | Between the windows (`nav`): settings, history, the orb and back | passed; Escape out of the settings or the history puts the focus on the full screen's heading, not on the button that opened it, as every screen change does (`nav/focus.ts`) | |
 | Confirmation card (`card_orb`, `card_orb_untrusted`, `card_orb_delete`, `card_fullscreen`): « Lancer », « Non », Escape | passed | |
@@ -45,7 +45,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | Voice test (« Tester la voix », « Écouter un essai ») | « Essai lancé : Jarvis dit une phrase avec cette voix. » (added by #600 after this reading, which found nothing shown: JAR-625); the sentence itself is not written | same | not there | |
 | « Jarvis » heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |
 
-In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card and the answer are heard and not seen, a notice, which nothing says aloud, is neither (JAR-624).
+In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card, the answer and the wait sentence are heard and not seen; any other notice, which nothing says aloud, is neither (JAR-624).
 
 ## To try by hand, in the application
 
