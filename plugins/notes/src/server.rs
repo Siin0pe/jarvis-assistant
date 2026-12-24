@@ -92,7 +92,12 @@ impl NotesServer {
         let today = ZonedDateTime::now().date();
         self.change(move |book| {
             let added = book.add(arguments.text, today)?;
-            Ok(format!("Note kept, with the id {}.", added.id()))
+            // The listing's line, so a removal in the same turn names the note.
+            Ok(format!(
+                "Note kept, with the id {}:\n{}",
+                added.id(),
+                added.line()
+            ))
         })
         .await
     }

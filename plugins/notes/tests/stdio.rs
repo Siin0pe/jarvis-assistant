@@ -91,7 +91,10 @@ async fn a_note_is_found_again_after_a_restart_and_its_id_is_never_given_twice()
         json!({ "text": "Le code du local a changé" }),
     )
     .await;
-    assert!(added.contains("n1"), "{added}");
+    assert!(
+        added.contains("\n- n1: « Le code du local a changé » ("),
+        "{added}"
+    );
     done(
         session.as_ref(),
         "notes.add",
