@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, VoiceEvent};
 use tts::{
-    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, sentence, speaker,
-    speaker_with, started, synthesized, turn, wait_for,
+    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
+    started, synthesized, turn, wait_for,
 };
 
 fn syntheses(entries: &[Entry]) -> Vec<Entry> {
@@ -21,6 +21,14 @@ fn syntheses(entries: &[Entry]) -> Vec<Entry> {
         .filter(|entry| matches!(entry, Entry::Synthesized(_)))
         .cloned()
         .collect()
+}
+
+/// The `tts.sentence` event of a turn's sentence.
+fn sentence(id: &str, index: u32) -> Entry {
+    Entry::Event(VoiceEvent::TtsSentence {
+        turn_id: turn(id),
+        index,
+    })
 }
 
 /// The sentences' events of the log, in order.

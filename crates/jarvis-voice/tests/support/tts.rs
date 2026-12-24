@@ -234,13 +234,6 @@ pub(crate) fn started(id: &str) -> Entry {
     Entry::Event(VoiceEvent::TtsStarted { turn_id: turn(id) })
 }
 
-pub(crate) fn sentence(id: &str, index: u32) -> Entry {
-    Entry::Event(VoiceEvent::TtsSentence {
-        turn_id: turn(id),
-        index,
-    })
-}
-
 pub(crate) fn ended(id: &str) -> Entry {
     Entry::Event(VoiceEvent::TtsEnded { turn_id: turn(id) })
 }

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use jarvis_protocol::Lang;
 use jarvis_voice::Speaker;
 use tts::{
-    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, sentence, speaker,
-    speaker_with, started, synthesized, turn, wait_for,
+    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
+    started, synthesized, turn, wait_for,
 };
 
 const NEXT: &str = "Une nouvelle réponse, après la coupure.";
