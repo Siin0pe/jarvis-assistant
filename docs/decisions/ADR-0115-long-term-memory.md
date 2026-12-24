@@ -21,6 +21,14 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 7. **The switch is a setting**, `CoreSettings::memory` (`memory` in `config.toml` and on the wire, `true` by default, a missing key in an older file taking it). Off, nothing new is kept and nothing is recalled; what was kept stays listed and erasable. The orchestrator sets it on the `Memory` at start and after each `settings.update`, from the settings in use.
 8. **`memory.list` pages** as `history.list` does: a `PageSize` (1 to 100, refused when read) and a cursor after a (date, identifier) pair, newest first; the answer carries the page, the `total` count and `next`. A database that fails gives the new `CommandError::MemoryUnavailable`, the reason in the log only. `memory.forget` of an unknown item gives `unknown_memory_item`. `PROTOCOL_VERSION` goes to 14.
 
+## Amendment (JAR-548, 2026-12-24): a memory is corrected in place
+
+- `memory.update { id, content }` changes the text of one item: same item, kind, date and source. The text takes the rule of a new item, in one function for both (`memory/text.rs`): spaces collapsed, not empty, at most `MEMORY_ITEM_MAX_BYTES` bytes, and `PREFERENCE_MAX_CHARS` characters for a preference. A text another item has is refused (`memory_item_exists`), since point 3 keeps one item per content; merging the two would erase a row the user did not ask to erase. Forgetting then remembering again would lose the date, and the whole item if the second step failed.
+- `MemoryStore::update` rewrites the item and its `memory_search` entry in one `Immediate` transaction: the trigger of point 5 follows additions only. No migration.
+- The core's `Memory` waits for the keeps started before, holds the lock `clear` holds, and drops the old text from the writes that failed and wait for the next close. `memory.forget` does the same, or a forgotten text would be written back.
+- A resumed conversation (`history.resume`) gives the memory only the requests made since it was resumed, in place of point 3's whole session: its earlier ones were kept at its first close, and a corrected or forgotten one would come back. Accepted: a conversation cut by a crash then resumed does not give its earlier requests, and a request said again word for word, in the conversation still open or later, is remembered again.
+- The history is not corrected: it is the record of what was said, and it can be deleted. `PROTOCOL_VERSION` goes to 57.
+
 ## Values
 
 - `RECALL_K = 4`: LangChain's retriever default (`VectorStore.as_retriever`, `search_kwargs` `k = 4`).

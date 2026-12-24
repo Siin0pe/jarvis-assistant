@@ -281,6 +281,13 @@ export const settings = {
     turnedOff: "Les souvenirs gardés restent ci-dessous.",
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => `Retenu le ${day}`,
+    edit: "Modifier",
+    /** Names the button for a screen reader, with the item's text. */
+    editThis: (content: string) => `Modifier le souvenir : ${content}`,
+    /** Names the field that takes the text's place. */
+    editField: "Texte du souvenir",
+    save: "Enregistrer",
+    corrected: "Souvenir modifié.",
     forget: "Oublier",
     /** Names the button for a screen reader, with the item's text. */
     forgetThis: (content: string) => `Oublier le souvenir : ${content}`,
@@ -306,6 +313,7 @@ export const settings = {
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
+      exists: "Jarvis retient déjà ce texte dans un autre souvenir.",
       invalid: "Jarvis refuse ce réglage.",
       other: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

@@ -98,7 +98,8 @@ pub use ids::{
 };
 pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
 pub use memory::{
-    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
+    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
+    MemoryStore,
 };
 pub use model::{
     CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
@@ -172,4 +173,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 56;
+pub const PROTOCOL_VERSION: u32 = 57;

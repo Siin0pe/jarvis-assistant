@@ -123,9 +123,10 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
-            // The memory (EF-29): listed and erased whether it is on
-            // or off.
+            // The memory (EF-29): listed, corrected and erased whether it
+            // is on or off.
             Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
+            Command::MemoryUpdate { id, content } => self.memory.update(id, content).await,
             Command::MemoryForget { id } => self.memory.forget(id).await,
             Command::MemoryClear => self.memory.clear().await,
             Command::SettingsGet => CommandOutcome::Settings {

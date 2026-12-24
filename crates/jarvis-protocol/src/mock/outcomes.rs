@@ -230,8 +230,8 @@ pub fn permission_update() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
-/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.forget` and
-/// `memory.clear`: accepted; the change itself is reported by events
+/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.update`,
+/// `memory.forget` and `memory.clear`: accepted; the change itself is reported by events
 /// (`plugin.state`, `theme.changed`) or by the list the settings read again.
 #[must_use]
 pub fn accepted() -> CommandOutcome {
@@ -389,8 +389,8 @@ fn taken() -> Vec<(&'static str, CommandOutcome)> {
     ]
 }
 
-/// The memory's scripted answers: both erasures taken; the list
-/// is a sequence, its first page then an empty last one.
+/// The memory's scripted answers: a correction and both erasures taken; the
+/// list is a sequence, its first page then an empty last one.
 fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
     vec![
         (
@@ -401,6 +401,14 @@ fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
             accepted(),
         ),
         (Command::MemoryClear.name(), accepted()),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("mem-partiel"),
+                content: String::new(),
+            }
+            .name(),
+            accepted(),
+        ),
     ]
 }
 

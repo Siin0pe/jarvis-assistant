@@ -91,6 +91,17 @@ pub struct MemoryPage {
     pub next: Option<MemoryCursor>,
 }
 
+/// What [`MemoryStore::update`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryRewrite {
+    /// The item has the new text.
+    Done,
+    /// There is no such item.
+    Unknown,
+    /// Another item already has this text: nothing changed.
+    Duplicate,
+}
+
 /// Keeps the memory items (EF-29): the core's `Memory` remembers a closed
 /// session's requests through it, recalls the most relevant ones for a
 /// turn, and lists and erases them for the settings. Implemented by
@@ -124,6 +135,23 @@ pub trait MemoryStore: Send + Sync {
     /// value Jarvis cannot read.
     fn list(&self, after: Option<&MemoryCursor>, limit: PageSize)
     -> Result<MemoryPage, StoreError>;
+
+    /// The item `id`; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the database cannot be read, or holds a
+    /// value Jarvis cannot read.
+    fn item(&self, id: &MemoryId) -> Result<Option<MemoryItem>, StoreError>;
+
+    /// Gives the item `id` the text `content`, keeping its kind, date and
+    /// source, so that it is recalled by the words of the new text only. Two
+    /// items never have the same text.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn update(&self, id: &MemoryId, content: &str) -> Result<MemoryRewrite, StoreError>;
 
     /// Erases the item `id`; `false` when there is none.
     ///

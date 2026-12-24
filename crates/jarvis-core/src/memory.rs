@@ -2,8 +2,9 @@
 //! `MemoryStore`). It keeps the requests of a conversation when the
 //! conversation closes (`SessionManager --> MemoryStore : extraction à la
 //! clôture`, ADR-0039), recalls the most relevant ones for each turn
-//! (`AgentLoop --> MemoryStore : rappel du contexte`), and lists and erases
-//! them for the settings (`memory.list`, `memory.forget`, `memory.clear`).
+//! (`AgentLoop --> MemoryStore : rappel du contexte`), and lists, corrects
+//! and erases them for the settings (`memory.list`, `memory.update`,
+//! `memory.forget`, `memory.clear`).
 //!
 //! The items live behind the [`MemoryStore`] port, which `jarvis-storage`
 //! implements: the core holds no SQL (ADR-0012, ADR-0015).
@@ -14,9 +15,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryId, MemoryItem,
-    MemoryKind, MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus,
-    UserInput,
+    CommandError, CommandOutcome, MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite,
+    MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::Mutex as AsyncMutex;
@@ -26,10 +26,15 @@ use uuid::Uuid;
 use crate::direct_command::DirectCommand;
 use crate::sessions::read;
 
+mod text;
+
+pub(crate) use text::{PREFERENCE_MAX_CHARS, TextRefusal, memory_text};
+
 /// Items recalled for a turn, at most.
 ///
 /// LangChain's retriever default (`VectorStore.as_retriever`, `k = 4`).
-/// Four items of at most [`MEMORY_ITEM_MAX_BYTES`] bytes add at
+/// Four items of at most
+/// [`MEMORY_ITEM_MAX_BYTES`](jarvis_protocol::MEMORY_ITEM_MAX_BYTES) bytes add at
 /// most about 540 tokens to the system prompt (AGENTS.md's count, 1 token
 /// per 3 bytes).
 pub(crate) const RECALL_K: usize = 4;
@@ -279,16 +284,73 @@ impl Memory {
         }
     }
 
-    /// Erases the item `id` (`memory.forget`).
-    pub async fn forget(&self, id: MemoryId) -> CommandOutcome {
-        self.flush().await;
+    /// Corrects the text of the item `id` (`memory.update`), under the
+    /// limits of a new one, once the keeps started before are done. The old
+    /// text also leaves the failed writes, or the next close would bring it
+    /// back.
+    pub async fn update(&self, id: MemoryId, content: String) -> CommandOutcome {
+        let _flushing = self.flushing.lock().await;
+        self.drain().await;
+        let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         let asked = id.clone();
-        match read(move || store.forget(&asked)).await {
-            Ok(true) => CommandOutcome::Accepted,
-            Ok(false) => CommandOutcome::Rejected {
-                error: CommandError::UnknownMemoryItem { id },
-            },
+        let old = match read(move || store.item(&asked)).await {
+            Ok(Some(old)) => old,
+            Ok(None) => return unknown(id),
+            Err(err) => return unavailable(&err),
+        };
+        let content = match memory_text(old.kind, &content) {
+            Ok(content) => content,
+            Err(refusal) => {
+                return rejected(CommandError::InvalidArgument {
+                    reason: refusal.for_user(),
+                });
+            }
+        };
+        let store = Arc::clone(&self.store);
+        let asked = id.clone();
+        let written = read(move || {
+            store
+                .update(&asked, &content)
+                .map(|rewrite| (rewrite, content))
+        })
+        .await;
+        match written {
+            Ok((MemoryRewrite::Done, content)) => {
+                if content != old.content {
+                    self.failed
+                        .lock()
+                        .retain(|item| item.content != old.content);
+                }
+                CommandOutcome::Accepted
+            }
+            Ok((MemoryRewrite::Unknown, _)) => unknown(id),
+            Ok((MemoryRewrite::Duplicate, _)) => rejected(CommandError::MemoryItemExists),
+            Err(err) => unavailable(&err),
+        }
+    }
+
+    /// Erases the item `id` (`memory.forget`), its text also leaving the
+    /// failed writes, under the same locks as [`update`](Self::update).
+    pub async fn forget(&self, id: MemoryId) -> CommandOutcome {
+        let _flushing = self.flushing.lock().await;
+        self.drain().await;
+        let _changing = self.changing.lock().await;
+        let store = Arc::clone(&self.store);
+        let asked = id.clone();
+        let erased = read(move || {
+            let item = store.item(&asked)?;
+            Ok(if store.forget(&asked)? { item } else { None })
+        })
+        .await;
+        match erased {
+            Ok(Some(old)) => {
+                self.failed
+                    .lock()
+                    .retain(|item| item.content != old.content);
+                CommandOutcome::Accepted
+            }
+            Ok(None) => unknown(id),
             Err(err) => unavailable(&err),
         }
     }
@@ -321,8 +383,7 @@ impl Memory {
 /// plugin's action), answered to their end (an interrupted or failed one
 /// may be a misunderstanding), not a direct command (« oui », « plus
 /// court »: the model may have answered one, it is not a request to
-/// recall), at most [`MEMORY_ITEM_MAX_BYTES`] bytes, each once, spaces
-/// collapsed. Each is dated by its turn's end, so the latest request of a
+/// recall), a text [`memory_text`] takes, each once. Each is dated by its turn's end, so the latest request of a
 /// conversation is listed first.
 fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
     let mut seen = HashSet::new();
@@ -331,16 +392,12 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
         .filter(|turn| turn.status == TurnStatus::Done)
         .filter_map(|turn| match &turn.input {
             UserInput::Text { text } | UserInput::Voice { text, .. } => Some((
-                text.split_whitespace().collect::<Vec<_>>().join(" "),
+                memory_text(MemoryKind::Request, text).ok()?,
                 turn.ended_at_ms.unwrap_or(turn.started_at_ms),
             )),
             UserInput::Action { .. } | UserInput::Notice { .. } => None,
         })
-        .filter(|(text, _)| {
-            !text.is_empty()
-                && text.len() <= MEMORY_ITEM_MAX_BYTES
-                && DirectCommand::recognize(text).is_none()
-        })
+        .filter(|(text, _)| DirectCommand::recognize(text).is_none())
         .filter(|(text, _)| seen.insert(text.clone()))
         .map(|(content, at)| MemoryItem {
             id: MemoryId::new(Uuid::now_v7().to_string()),
@@ -350,6 +407,14 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
             created_at_ms: at,
         })
         .collect()
+}
+
+fn rejected(error: CommandError) -> CommandOutcome {
+    CommandOutcome::Rejected { error }
+}
+
+fn unknown(id: MemoryId) -> CommandOutcome {
+    rejected(CommandError::UnknownMemoryItem { id })
 }
 
 /// The memory failed: logged, and refused without the reason.

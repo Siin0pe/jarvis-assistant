@@ -29,6 +29,7 @@ import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsRulesDemo from "./SettingsRulesDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
+import SettingsMemoryEditDemo from "./SettingsMemoryEditDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
@@ -62,6 +63,8 @@ export const demoPages: Partial<Record<string, Component>> = {
       ["", "_light"].map((theme) => [`settings_connection${screen}${theme}`, SettingsConnectionDemo]),
     ),
   ),
+  // A memory being corrected.
+  settings_memory_edit: SettingsMemoryEditDemo,
   // « Fonctions » on the rules of « Fichiers », one taken off, and « Confidentialité ».
   settings_rules: SettingsRulesDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,

@@ -80,7 +80,15 @@ limit: PageSize, } | { "type": "memory.forget",
 /**
  * The item.
  */
-id: MemoryId, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
+id: MemoryId, } | { "type": "memory.update", 
+/**
+ * The item.
+ */
+id: MemoryId, 
+/**
+ * Its new text.
+ */
+content: string, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
 /**
  * The new mode.
  */

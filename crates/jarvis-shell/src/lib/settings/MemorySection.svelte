@@ -3,12 +3,13 @@
   // keeps from one conversation to the next, all on this computer. « Se
   // souvenir de mes demandes » (`CoreSettings::memory`) is sent whole with
   // `settings.update`, shown until a newer revision; the items come from
-  // `memory.list`, newest first and by page, and are erased by
-  // `memory.forget` and — once the confirmation is accepted — `memory.clear`.
+  // `memory.list`, newest first and by page, are corrected in place by
+  // `memory.update` (« Modifier »: Entrée saves, Échap cancels), and are erased
+  // by `memory.forget` and — once the confirmation is accepted — `memory.clear`.
   // The screen follows the core: it counts the items it listed against the
   // total the core gives, and a refusal leaves the screen as the core has it.
   // Nothing is decided here.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -21,6 +22,8 @@
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
+  import TextField from "../ui/TextField.svelte";
+  import { focusAfterRemoval } from "./focus";
   import { newest } from "./revision";
   import { countLabel, MEMORY_PAGE_SIZE, memoryRefusal, rememberedLabel, settingRefusal } from "./memory";
 
@@ -46,6 +49,10 @@
   let announced = $state("");
   let confirming = $state(false);
   let clearing = $state(false);
+  /** The item being corrected, with the text typed and why the core refused it. */
+  let editing = $state<{ id: MemoryId; draft: string; refusal: string } | null>(null);
+  let saving = $state(false);
+  let section: HTMLElement;
   /** Bumped by a clear: a page asked before it would list erased items again. */
   let erased = 0;
 
@@ -161,6 +168,77 @@
     announced = texts.memory.forgotten;
   }
 
+  /** Focuses the control `selector` of the item `id` once it is drawn. */
+  async function focusRow(selector: string, id: MemoryId): Promise<void> {
+    await tick();
+    section.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] ${selector}`)?.focus();
+  }
+
+  function edit(item: MemoryItem): void {
+    if (saving) return;
+    announced = "";
+    editing = { id: item.id, draft: item.content, refusal: "" };
+    void focusRow("input", item.id);
+  }
+
+  function cancelEdit(id: MemoryId): void {
+    if (saving) return;
+    editing = null;
+    void focusRow("[data-edit]", id);
+  }
+
+  async function save(): Promise<void> {
+    if (editing === null || saving) return;
+    const { id, draft } = editing;
+    saving = true;
+    announced = "";
+    editing.refusal = "";
+    let outcome: CommandOutcome | null = null;
+    try {
+      outcome = await send({ type: "memory.update", id, content: draft });
+    } catch {
+      // Said below: nothing changed.
+    }
+    saving = false;
+    if (outcome?.status === "accepted") {
+      items = items.map((item) => (item.id === id ? { ...item, content: draft.trim() } : item));
+      editing = null;
+      announced = texts.memory.corrected;
+      void focusRow("[data-edit]", id);
+      return;
+    }
+    const error = outcome?.status === "rejected" ? outcome.error : null;
+    // The core no longer has it: neither does the list.
+    if (error?.code === "unknown_memory_item") {
+      const index = items.findIndex((item) => item.id === id);
+      editing = null;
+      announced = memoryRefusal(error);
+      drop(id);
+      await tick();
+      focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
+      return;
+    }
+    if (editing?.id !== id) return;
+    if (outcome === null) editing.refusal = texts.memory.refused.unreachable;
+    else editing.refusal = error === null ? texts.memory.refused.other : memoryRefusal(error);
+  }
+
+  /** Escape on the field or its buttons cancels the correction only. */
+  function onEscape(event: KeyboardEvent, id: MemoryId): void {
+    // A key that ends an input method's composition is not for us.
+    if (event.key !== "Escape" || event.isComposing) return;
+    // The window's Escape would close the settings.
+    event.preventDefault();
+    cancelEdit(id);
+  }
+
+  function onFieldKey(event: KeyboardEvent, id: MemoryId): void {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      void save();
+    } else onEscape(event, id);
+  }
+
   function drop(id: MemoryId): void {
     if (!items.some((item) => item.id === id)) return;
     items = items.filter((item) => item.id !== id);
@@ -187,6 +265,7 @@
       return;
     }
     confirming = false;
+    editing = null;
     erased += 1;
     items = [];
     total = 0;
@@ -198,7 +277,7 @@
   void load();
 </script>
 
-<section aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
+<section bind:this={section} aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
   <h2 id="memory-title" class="text-title">{texts.memory.title}</h2>
 
   {#if shown === null}
@@ -230,14 +309,40 @@
   {:else}
     <ul class="items">
       {#each items as item (item.id)}
-        <li class="item">
-          <span class="text">
-            <span class="content">{item.content}</span>
-            <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
-          </span>
-          <Button size="compact" aria-label={texts.memory.forgetThis(item.content)} onclick={() => void forget(item.id)}>
-            {texts.memory.forget}
-          </Button>
+        <li class="item" data-item={item.id}>
+          {#if editing?.id === item.id}
+            <div class="text">
+              <TextField
+                label={texts.memory.editField}
+                bind:value={editing.draft}
+                error={editing.refusal || undefined}
+                readonly={saving}
+                onkeydown={(event) => onFieldKey(event, item.id)}
+              />
+              <span class="visually-hidden" role="alert">{editing.refusal}</span>
+            </div>
+            <span class="actions">
+              <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
+                {texts.memory.save}
+              </Button>
+              <Button size="compact" aria-disabled={saving} onclick={() => cancelEdit(item.id)} onkeydown={(event) => onEscape(event, item.id)}>
+                {texts.memory.cancel}
+              </Button>
+            </span>
+          {:else}
+            <span class="text">
+              <span class="content">{item.content}</span>
+              <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
+            </span>
+            <span class="actions">
+              <Button size="compact" data-edit aria-label={texts.memory.editThis(item.content)} onclick={() => edit(item)}>
+                {texts.memory.edit}
+              </Button>
+              <Button size="compact" aria-label={texts.memory.forgetThis(item.content)} onclick={() => void forget(item.id)}>
+                {texts.memory.forget}
+              </Button>
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -281,7 +386,7 @@
     padding: 0;
   }
 
-  /* The mockup's memory row: the text and its date, then « Oublier ». */
+  /* The mockup's memory row: the text and its date, then its buttons. */
   .item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
