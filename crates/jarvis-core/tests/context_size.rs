@@ -270,7 +270,7 @@ async fn a_cancelled_launch_is_never_asked_again() {
         Err(ModelError::Cancelled)
     ));
     assert_eq!(s.server.sizes(), [K128]);
-    assert!(notices(&mut s.events).is_empty());
+    assert_eq!(notices(&mut s.events), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -403,7 +403,7 @@ async fn a_cancelled_switch_starts_no_other_server() {
         .unwrap();
     pause().await;
     assert_eq!(s.server.sizes(), [K32, K32]);
-    assert!(notices(&mut s.events).is_empty());
+    assert_eq!(notices(&mut s.events), Vec::<String>::new());
 }
 
 #[tokio::test]
