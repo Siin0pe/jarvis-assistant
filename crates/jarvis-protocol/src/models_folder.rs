@@ -14,7 +14,8 @@ use crate::units::Bytes;
 
 mod first_launch;
 pub use first_launch::{
-    ModelsFolderPlace, ModelsFolderProblem, ModelsFolderReport, ModelsLocation,
+    MissingModels, ModelsFolderPlace, ModelsFolderProblem, ModelsFolderReport, ModelsLocation,
+    WantedModels,
 };
 
 /// A models folder the user chose (`modelsFolder`, ADR-0128): an absolute
@@ -277,6 +278,9 @@ pub struct ModelsFolderInfo {
     /// Whether the folder is there. A missing chosen disk leaves this
     /// `false` and Jarvis starts without creating it.
     pub present: bool,
+    /// Whether it is the default `<data>/models/`, which a move to `None`
+    /// returns to.
+    pub is_default: bool,
 }
 
 /// What a destination can take, as `modelsFolder.check` answers before a
@@ -287,7 +291,7 @@ pub struct ModelsFolderInfo {
 pub struct ModelsFolderDestination {
     /// The folder the models would move into.
     pub folder: String,
-    /// Bytes the move would copy (the source folder's size).
+    /// Bytes the move would copy: the files the destination does not hold.
     pub needed_bytes: Bytes,
     /// Free bytes on the destination's disk, when known.
     pub free_bytes: Option<Bytes>,
@@ -404,6 +408,7 @@ pub trait ModelsRelocation: Send + Sync {
 
     /// Copies and verifies the current models folder into `chosen` (or the
     /// default folder), reporting progress, stopping when `cancel` fires.
+    /// Cancelled or failed, it takes back the files it copied.
     /// The current folder stays intact; its lock is held for the whole
     /// copy, and `jarvis-models` running there is refused as
     /// [`ModelsFolderFailure::Busy`].
@@ -420,12 +425,12 @@ pub trait ModelsRelocation: Send + Sync {
 
     /// At the next start, deletes from `previous` the files present and
     /// identical in the current folder, then the empty folders; other
-    /// files and folders stay.
+    /// files and folders stay. Nothing to do when the user deleted it.
     ///
     /// # Errors
     ///
-    /// [`ModelsFolderFailure::Folder`] when `previous` is absent or cannot
-    /// be read or cleaned; the caller keeps the key to try again.
+    /// [`ModelsFolderFailure::Folder`] when the disk of `previous` is absent
+    /// or it cannot be read or cleaned; the caller keeps the key to try again.
     async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError>;
 }
 

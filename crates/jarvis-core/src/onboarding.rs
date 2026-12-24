@@ -11,8 +11,8 @@ use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     Bytes, CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
-    GpuProbe, MachineState, ModelProfileId, ModelsFolderPlace, ModelsFolderReport, ModelsLocation,
-    OnboardingProgress, OnboardingState, OnboardingStep, RecognitionModel, SettingsStore,
+    GpuProbe, ModelProfileId, ModelsFolderReport, ModelsLocation, OnboardingProgress,
+    OnboardingState, OnboardingStep, RecognitionModel, SettingsStore,
 };
 use parking_lot::Mutex;
 
@@ -22,24 +22,13 @@ use crate::profiles::ProfileManager;
 
 mod folder;
 mod host;
+mod journey;
 pub mod policy;
+mod room;
 
 pub use host::{JourneyHost, JourneySelection, LanguageGate, OnboardingHost};
+use journey::Journey;
 use policy::Facts;
-
-/// The journey's state in memory, and what the file says.
-#[derive(Debug, Clone)]
-struct Journey {
-    /// What `config.toml` holds under `onboarding`.
-    stored: Option<OnboardingProgress>,
-    step: OnboardingStep,
-    open: bool,
-    relaunched: bool,
-    /// What the core found of the machine; `None` until it read it.
-    machine: Option<MachineState>,
-    /// The models folder in use and its disk's free space; `None` until read.
-    models_folder: Option<ModelsFolderPlace>,
-}
 
 /// The first-launch journey.
 pub struct Onboarding {
@@ -288,6 +277,12 @@ impl Onboarding {
                 return Err(refuse("steps cannot be skipped: go to the next one"));
             }
             policy::may_leave(now.step, facts).map_err(refuse)?;
+            // Before the first download, then with the model chosen.
+            if now.step == OnboardingStep::Model
+                || policy::folder_may_change(now.open, now.relaunched, now.stored)
+            {
+                self.check_room().await?;
+            }
         }
         // The furthest step reached is the one written: going back does not
         // forget where the user got to. A relaunch writes nothing.
@@ -343,8 +338,8 @@ impl Onboarding {
     }
 
     async fn restart(&self) -> OnboardingState {
-        let _turn = self.turn.lock().await;
         {
+            let _turn = self.turn.lock().await;
             let mut journey = self.journey.lock();
             if journey.open {
                 return self.state_of(journey.clone());
@@ -356,6 +351,9 @@ impl Onboarding {
             journey.step = OnboardingStep::Folder;
         }
         self.publish();
+        // What was downloaded since the start is no longer missing. Outside
+        // the turn: a slow disk holds no other command.
+        self.refresh_models_folder().await;
         self.state()
     }
 
@@ -418,41 +416,39 @@ impl Onboarding {
         }
     }
 
-    /// The bytes the first launch downloads for the active or proposed
-    /// profile: its catalogue entry carries the language model and its vision
-    /// projector.
-    fn needed_bytes(&self, journey: &Journey) -> Option<u64> {
-        let host = self.host.get();
-        let chosen = if host.is_some_and(|host| host.profile_chosen()) {
-            host.and_then(|host| host.active_profile())
-        } else {
-            None
-        };
-        let profile = chosen.or_else(|| {
-            journey
-                .machine
-                .as_ref()
-                .and_then(|machine| machine.proposed_profile.clone())
-        });
-        policy::needed_bytes(&self.models, profile.as_ref())
-    }
-
-    fn state_of(&self, journey: Journey) -> OnboardingState {
+    fn state_of(&self, mut journey: Journey) -> OnboardingState {
         let models = self
             .models
             .iter()
             .cloned()
             .map(|mut model| {
                 model.fits = policy::fits(&model, journey.machine.as_ref());
+                let profile = Some(model.profile.clone());
+                model.fits_disk = journey.has_room(&Self::with_recognition(&journey, profile));
                 model
             })
             .collect();
-        let needed_bytes = self.needed_bytes(&journey).map(Bytes::new);
+        let wanted = self.wanted_models(&journey);
+        let changeable =
+            policy::folder_may_change(journey.open, journey.relaunched, journey.stored);
+        let profile_chosen = self.host.get().is_some_and(|host| host.profile_chosen());
+        let proposed = self.proposed_models(&journey);
+        let mut lighter_model = false;
+        let has_room = journey.has_room(&proposed);
+        if let Some(machine) = journey.machine.as_mut() {
+            lighter_model = changeable
+                && !profile_chosen
+                && has_room
+                && machine.proposed_profile != proposed.profile;
+            machine.proposed_profile = proposed.profile;
+        }
         let models_folder = journey.models_folder.map(|place| ModelsFolderReport {
             folder: place.folder,
             disk: place.disk,
             free_bytes: place.free_bytes.map(Bytes::new),
-            needed_bytes,
+            needed_bytes: place.missing.needed(&wanted).map(Bytes::new),
+            changeable,
+            lighter_model,
         });
         OnboardingState {
             steps: OnboardingStep::ALL.to_vec(),
@@ -461,7 +457,7 @@ impl Onboarding {
             relaunched: journey.relaunched,
             machine: journey.machine,
             models,
-            profile_chosen: self.host.get().is_some_and(|host| host.profile_chosen()),
+            profile_chosen,
             models_folder,
         }
     }

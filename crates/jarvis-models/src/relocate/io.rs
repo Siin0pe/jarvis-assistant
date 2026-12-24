@@ -30,6 +30,21 @@ pub(super) struct Tree {
     pub(super) total: u64,
 }
 
+impl Tree {
+    /// The bytes still to copy into `target`: the files it holds with the
+    /// same size are compared there, and take no more room.
+    pub(super) fn missing_from(&self, target: &Path) -> u64 {
+        self.entries
+            .iter()
+            .filter(|entry| {
+                !fs::symlink_metadata(target.join(&entry.relative))
+                    .is_ok_and(|meta| meta.is_file() && meta.len() == entry.size)
+            })
+            .map(|entry| entry.size)
+            .sum()
+    }
+}
+
 pub(super) fn failure_io(path: &Path, source: &io::Error) -> ModelsFolderError {
     let failure = match source.kind() {
         io::ErrorKind::PermissionDenied => ModelsFolderFailure::ReadOnly,

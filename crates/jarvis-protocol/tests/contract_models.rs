@@ -111,6 +111,7 @@ fn the_models_folder_commands_and_check_answer_keep_their_shape() {
                     size_bytes: Bytes::new(1_000),
                     free_bytes: Some(Bytes::new(5_000)),
                     present: true,
+                    is_default: true,
                 },
                 moving: ModelsFolderMove::Moving {
                     destination: "/new/Jarvis/models".into(),
