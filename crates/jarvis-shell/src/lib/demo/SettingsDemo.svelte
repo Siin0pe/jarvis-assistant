@@ -10,12 +10,13 @@
   // the session cannot have. A `plugin` opens « Fonctions » on that
   // function's page. A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
-  // refuses them. Dev only.
+  // refuses them; `answer` answers a command no fixture scripts. Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
@@ -30,6 +31,7 @@
     stream = "profile_switch",
     without = [],
     scrollTo = null,
+    answer,
   }: {
     section?: SettingsSection;
     plugin?: PluginId;
@@ -40,14 +42,18 @@
      * (`settings_restart`): the capture bench cannot scroll.
      */
     scrollTo?: string | null;
+    answer?: (command: Command, store: HudStore) => CommandOutcome | null;
   } = $props();
 
-  const send: Send = (command) =>
-    without.includes(command.type)
-      ? Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } })
-      : demoSend(command);
-
   let store: HudStore | null = $state(null);
+
+  const send: Send = (command) => {
+    if (without.includes(command.type)) {
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    }
+    const own = store === null ? null : (answer?.(command, store) ?? null);
+    return own === null ? demoSend(command) : Promise.resolve(own);
+  };
   let stop = () => {};
 
   // The mockup's Tuesday, 1 December 2026, 09:42: the memory's dates depend

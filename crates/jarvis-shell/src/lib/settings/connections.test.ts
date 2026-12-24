@@ -2,14 +2,20 @@
 // the permission table sees them, the refusals, the address typed and what
 // a server says of its sign-in.
 import { describe, expect, it } from "vitest";
+import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
+import type { ConnectionState } from "../protocol/ConnectionState";
 import { texts } from "../texts";
 import {
+  addedAt,
   connectionLine,
   connectionRefusal,
   connectionTools,
   current,
+  following,
+  looksLikeAddress,
   MANY_TOOLS,
+  matching,
   manyToolsWarning,
   proposal,
   proposedName,
@@ -99,10 +105,11 @@ describe("connections", () => {
         url: "https://mcp.example.com/mcp",
         authorization: { issuer: "https://accounts.example.com", scopes: ["calendar", "mail"], registration: "dynamic" },
       }),
-    ).toEqual({ signIn: "accounts.example.com", scopes: "calendar, mail", unsupported: false });
+    ).toEqual({ signIn: "accounts.example.com", account: true, scopes: "calendar, mail", unsupported: false });
     expect(proposal({ url: "https://mcp.example.com/mcp", authorization: null })).toEqual({
       signIn: texts.connections.dialog.noSignIn,
-      scopes: texts.connections.dialog.noScopes,
+      account: false,
+      scopes: null,
       unsupported: false,
     });
     expect(
@@ -111,5 +118,46 @@ describe("connections", () => {
         authorization: { issuer: null, scopes: [], registration: "unsupported" },
       }).unsupported,
     ).toBe(true);
+  });
+
+  it("filters the known servers by name, publisher or what they open", () => {
+    const entry = (id: CatalogueEntry["id"], name: string): CatalogueEntry => ({
+      id,
+      name,
+      publisher: "Google",
+      url: `https://${id}.example/mcp`,
+      reads: [],
+      changes: [],
+      signIn: "client_of_jarvis",
+    });
+    const entries = [entry("google_calendar", "Google Agenda"), entry("gmail", "Gmail")];
+    const ids = (query: string) => matching(entries, query).map((one) => one.id);
+    expect(ids("")).toEqual(["google_calendar", "gmail"]);
+    expect(ids(" GMAIL ")).toEqual(["gmail"]);
+    expect(ids("google")).toEqual(["google_calendar", "gmail"]);
+    expect(ids("événements")).toEqual(["google_calendar"]);
+    expect(ids("https://gmail.example/mcp")).toEqual([]);
+  });
+
+  it("tells an address from a service's name, and finds one already recorded", () => {
+    expect(looksLikeAddress("https://mcp.example.com")).toBe(true);
+    expect(looksLikeAddress("mcp.example.com/mcp")).toBe(true);
+    expect(looksLikeAddress("localhost:3000")).toBe(true);
+    expect(looksLikeAddress("localhost/mcp")).toBe(true);
+    expect(looksLikeAddress("Carnet Plus")).toBe(false);
+    expect(looksLikeAddress("Notion")).toBe(false);
+    expect(addedAt([AGENDA], "https://agenda.example/mcp")).toBe(AGENDA);
+    expect(addedAt([AGENDA], "https://agenda.example/other")).toBeNull();
+  });
+
+  it("waits until the state the connect was asked on has changed", () => {
+    const failed: ConnectionState = { status: "failed", failure: "authorization_refused" };
+    const waiting = { kind: "waiting", signingIn: false };
+    expect(following(failed, failed, false)).toEqual(waiting);
+    expect(following({ ...failed }, failed, false)).toEqual({ kind: "failed", failure: "authorization_refused" });
+    expect(following({ status: "disconnected" }, null, false)).toEqual(waiting);
+    expect(following({ status: "authorizing" }, null, false)).toEqual({ kind: "waiting", signingIn: true });
+    expect(following({ status: "connected", tools: [] }, null, false)).toEqual({ kind: "connected", tools: 0 });
+    expect(following({ ...failed }, null, true)).toEqual(waiting);
   });
 });

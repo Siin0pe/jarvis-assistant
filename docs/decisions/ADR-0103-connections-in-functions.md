@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-14
-- Ticket: JAR-393
+- Ticket: JAR-393; the window that adds one amended by JAR-580
 - Completes: [ADR-0102](ADR-0102-connections.md), whose commands and events this page drives.
 
 ## Context
@@ -15,9 +15,11 @@ The core trusts nothing a connection's server says of its tools (ADR-0102, « To
 
 - **One list.** « Fonctions » lists the connections of `connection.list` after the plugins, each line starting « Connexion », with its state. The HUD's store keeps each connection's last `connection.state` (`HudState.connections`), `null` once `connection.removed` arrived, so the page follows a connection the model or another window changed. A connected connection counts as on in the count.
 - **A connection's page.** It shows the name, the publisher, the address and the state, and offers what the state allows: « Se connecter », « Réessayer » after a failure, « Annuler » while the sign-in page is open or the server is being reached (`connection.disconnect`), « Se reconnecter » (`connection.disconnect`, then `connection.connect`: a new sign-in, another account possible) and « Se déconnecter » once connected, and « Retirer », which asks first. Connected, its tools are set « Toujours », « Demander » or « Jamais » as a plugin's, with the same `permission.update`.
-- **The window that adds one.** « Ajouter une connexion » opens a modal window. The address typed is sent only when the core can read it as a `ConnectionUrl` (https, or http on the loopback, no credentials, no fragment); `connection.inspect` then shows who signs the user in (the authorization server's host, or no sign-in) and the rights asked, before anything is recorded. A server Jarvis cannot register with stops there. A name (the server's host by default, at most 80 characters) and an optional publisher go with `connection.add`, followed by `connection.connect`; the window then follows the connection's state: the sign-in in the browser, connected with its number of tools, refused, expired, with « Réessayer ».
+- **The window that adds one.** « Ajouter une connexion » opens a modal window with one field, for a known service's name or a server's address. A name filters the catalogue; a name it does not hold asks for the address. An address is sent only when the core can read it as a `ConnectionUrl` (https, or http on the loopback, no credentials, no fragment), and `connection.inspect` reads it. **The rights show before anything is recorded**, for a known service what it reads and what it changes (`connection.catalogue`), for an address its sign-in service (the authorization server's host, or no sign-in), the rights asked when the server gives them, and a name (the host by default, at most 80 characters, the user may change it). No publisher is asked: a user who has only an address does not know one. A server Jarvis cannot register with stops there.
+- **Connecting.** « Se connecter » is `connection.add` then `connection.connect`, and the window follows the connection's state. While the browser signs in, « Annuler » and Escape send `connection.disconnect`, so the wait really stops, and « Rouvrir la page » sends `connection.disconnect` then `connection.connect`, no failure shown in between. « Réessayer » after a failure only connects. Each `ConnectionFailure` says what to do.
+- **Already added** is seen by the address before anything is sent, and leads to the connection's page. A connection added since the page read `connection.list` is refused by the core (`connection_exists`), which leads to the same screen.
 - **A connection's tool asks by default.** `PermissionReason::OnlineService` is the reason of every tool of a connection: the gate asks it by default, and the user may set it to « Toujours » or « Jamais » like any other. `ConnectionTool` carries that reason (`confirm`), so the page shows the default the gate holds instead of a copy of the core's rule.
-- The catalogue of known servers (Google Agenda, Gmail, Outlook) adds its entries to this window; it is not decided here.
+- The catalogue of known servers (ADR-0104) gives the window its known services; it is not decided here.
 
 ## Consequences
 

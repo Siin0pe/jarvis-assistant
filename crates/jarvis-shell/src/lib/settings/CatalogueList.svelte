@@ -1,60 +1,78 @@
 <script lang="ts">
-  // The servers of the catalogue (ADR-0104, ADR-0121), each with what it
-  // reads and changes, and the button that links the user's account.
+  // The servers of the catalogue (ADR-0104) as the choices of the window's
+  // field: the field keeps the focus and names the selected one.
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
+  import type { CatalogueId } from "../protocol/CatalogueId";
   import { texts } from "../texts";
-  import Button from "../ui/Button.svelte";
+  import ServiceIcon from "./connect/ServiceIcon.svelte";
 
   let {
+    id,
     entries,
-    working,
-    onlink,
+    filtered,
+    selected,
+    added,
+    onpick,
   }: {
+    /** The list's id; each choice's is `{id}-{entry.id}`. */
+    id: string;
     entries: readonly CatalogueEntry[];
-    /** A command is under way: the buttons wait. */
-    working: boolean;
-    onlink: (entry: CatalogueEntry) => void;
+    /** The field narrows the list. */
+    filtered: boolean;
+    selected: number;
+    /** The servers already among the connections. */
+    added: ReadonlySet<CatalogueId>;
+    onpick: (entry: CatalogueEntry) => void;
   } = $props();
 
-  const id = $props.id();
+  function onkeydown(event: KeyboardEvent, entry: CatalogueEntry): void {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onpick(entry);
+  }
 </script>
 
-<h3 id="{id}-title" class="text-label">{texts.connections.dialog.known}</h3>
-<ul aria-labelledby="{id}-title">
-  {#each entries as entry (entry.id)}
-    <li>
+<p id="{id}-title" class="title">
+  {filtered ? texts.connections.dialog.knownOne : texts.connections.dialog.knownMany}
+</p>
+<ul {id} role="listbox" aria-labelledby="{id}-title">
+  {#each entries as entry, index (entry.id)}
+    <li
+      id="{id}-{entry.id}"
+      role="option"
+      tabindex="-1"
+      aria-selected={index === selected}
+      onclick={() => onpick(entry)}
+      onkeydown={(event) => onkeydown(event, entry)}
+    >
+      <ServiceIcon service={entry.id} />
       <div class="about">
         <p class="name">{entry.name}</p>
-        <p class="what">
-          {texts.connections.dialog.reads(entry.reads.map((one) => texts.connections.reading[one]).join(", "))}
-        </p>
-        <p class="what">
-          {texts.connections.dialog.changes(entry.changes.map((one) => texts.connections.changing[one]).join(", "))}
-        </p>
+        <p class="what">{texts.connections.dialog.summary[entry.id]}</p>
       </div>
-      <Button
-        variant="primary"
-        aria-label={texts.connections.dialog.linkNamed(entry.name)}
-        aria-disabled={working}
-        onclick={() => onlink(entry)}
-      >
-        {texts.connections.dialog.link}
-      </Button>
+      <span class:done={added.has(entry.id)} class="go">
+        {added.has(entry.id) ? texts.connections.dialog.added : texts.connections.dialog.choose}
+      </span>
     </li>
   {/each}
 </ul>
 
 <style>
-  h3,
   p,
   ul {
     margin: 0;
   }
 
+  .title {
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--space-16);
+    gap: var(--space-4);
     padding: 0;
     list-style: none;
   }
@@ -62,11 +80,23 @@
   li {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-16);
+    gap: var(--space-12);
+    padding: var(--space-10);
+    border: var(--stroke-hairline) solid transparent;
+    cursor: pointer;
+  }
+
+  li:hover {
+    background: var(--color-accent-fill);
+  }
+
+  li[aria-selected="true"] {
+    border-color: var(--color-line);
+    background: var(--color-accent-fill);
   }
 
   .about {
+    flex: 1;
     min-width: 0;
   }
 
@@ -77,5 +107,15 @@
   .what {
     font-size: var(--text-small);
     color: var(--color-text-soft);
+  }
+
+  .go {
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    color: var(--color-accent);
+  }
+
+  .done {
+    color: var(--color-success);
   }
 </style>

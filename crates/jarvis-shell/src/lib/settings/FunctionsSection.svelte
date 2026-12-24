@@ -181,6 +181,12 @@
     chosen = info.connection.id;
   }
 
+  /** Shows a connection's page, reading the list again for one added since. */
+  function shown(connectionId: ConnectionId): void {
+    choose(connectionId);
+    if (!listedConnections.some((info) => info.connection.id === connectionId)) void loadConnections();
+  }
+
   /** Reads the permissions; `false` when they could not be read. */
   async function loadPermissions(): Promise<boolean> {
     try {
@@ -356,7 +362,15 @@
   </div>
 {/if}
 {#if adding}
-  <ConnectionDialog connections={hud.connections} {send} onadded={added} onclose={() => (adding = false)} />
+  <ConnectionDialog
+    {connections}
+    states={hud.connections}
+    {send}
+    reducedMotion={hud.settings?.reducedMotion}
+    onadded={added}
+    onshow={shown}
+    onclose={() => (adding = false)}
+  />
 {/if}
 
 <style>

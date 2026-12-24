@@ -1,6 +1,7 @@
 // « Fonctions »: the connections to services online, beside the plugins,
 // their page and the window that adds one. Part of `texts`.
 
+import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionChange } from "../protocol/ConnectionChange";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionReading } from "../protocol/ConnectionReading";
@@ -52,34 +53,91 @@ export const connectionTexts = {
     },
     dialog: {
       title: "Ajouter une connexion",
-      /** The servers Jarvis knows, each linked in one click. */
-      known: "Lier ton compte",
-      link: "Lier",
-      linkNamed: (name: string) => `Lier ${name}`,
-      reads: (what: string) => `Lit : ${what}.`,
-      changes: (what: string) => `Avec ton accord : ${what}.`,
-      other: "Un autre service",
-      url: "Adresse du serveur",
-      urlPlaceholder: "https://",
-      read: "Lire",
-      reading: "Lecture…",
+      steps: "Étapes",
+      trail: ["Service", "Droits", "Connexion", "Prêt"],
+      field: "Nom du service ou adresse",
+      placeholder: "Notion, Gmail, https://…",
+      knownOne: "Service connu",
+      knownMany: "Services connus",
+      /** What each server of the catalogue opens, under its name. */
+      summary: {
+        google_calendar: "Tes événements et tes disponibilités",
+        gmail: "Tes mails et tes brouillons",
+      } satisfies Record<CatalogueId, string>,
+      choose: "Choisir",
+      added: "Déjà ajouté",
+      enterAddress: "Entrée pour lire cette adresse.",
+      enterName: "Entrée pour continuer.",
+      keys: "Flèches pour choisir, Entrée pour continuer, Échap pour fermer.",
+      reading: "Je lis cette adresse…",
+      stop: "Arrêter",
       badUrl: "Écris une adresse complète qui commence par https://.",
+      unknown: (name: string) => `Je ne connais pas encore « ${name} »`,
+      unknownAdvice: "Colle l'adresse de son serveur : elle est souvent dans l'aide du service, à « MCP ».",
+      unreadAdvice: "Réessaie dans un instant.",
+      readAgain: "Lire à nouveau",
+      close: "Fermer",
+      addedConnected: "Déjà ajouté et connecté",
+      addedHint: "Tu peux changer ses autorisations ou le retirer sur sa page.",
+      seePage: "Voir sa page",
+      another: "Choisir un autre service",
+      knownBy: (publisher: string) => `Service connu de Jarvis, par ${publisher}`,
+      typed: "Adresse donnée par toi",
+      jarvisReads: "Jarvis pourra lire",
+      withApproval: "Avec ton accord",
+      opens: "Ce que ça ouvre",
+      opensText:
+        "Jarvis pourra lire et modifier ce à quoi ton compte lui donne accès. Il te demandera avant d'utiliser chaque outil.",
+      opensWithoutAccount:
+        "Jarvis pourra lire et modifier ce que ce service lui ouvre. Il te demandera avant d'utiliser chaque outil.",
+      name: "Nom",
       signIn: "Compte",
+      yourAccount: (publisher: string) => `Ton compte ${publisher}`,
       /** The server asks no sign-in. */
       noSignIn: "Aucun compte demandé",
       /** The server asks a sign-in without naming who signs in. */
       unknownSignIn: "Non précisé",
       scopes: "Droits demandés",
-      noScopes: "Non précisés",
-      name: "Nom",
-      publisher: "Éditeur (facultatif)",
-      addAndConnect: "Ajouter et se connecter",
+      back: "Retour",
       adding: "Ajout…",
       exists: "Cette adresse est déjà ajoutée.",
+      pageOpened: (who: string) =>
+        `La page de ${who} vient de s'ouvrir. Ton mot de passe reste là-bas, Jarvis ne le voit pas.`,
+      reopen: "Rouvrir la page",
       connectedTools: (n: number) => (n === 1 ? "Connectée : 1 outil." : `Connectée : ${n} outils.`),
       finish: "Terminer",
-      close: "Fermer",
     },
+    /** What to do when a server's address could not be read: nothing is added yet. */
+    adviceBeforeAdding: {
+      unreachable: "Vérifie ta connexion internet, puis réessaie.",
+      not_mcp: "C'est peut-être celle du site. Essaie avec le nom du service, ou vérifie l'adresse dans son aide.",
+      authorization_refused: "Réessaie dans un instant.",
+      authorization_timed_out: "Réessaie dans un instant.",
+      authorization_unsupported:
+        "Tu n'y peux rien, et rien n'a été ajouté. Demande au service s'il accepte d'autres applications.",
+      client_missing: "Installe la version officielle de Jarvis, puis réessaie.",
+      browser_unavailable: "Réessaie dans un instant.",
+      vault_unavailable: "Réessaie dans un instant.",
+      tool_taken: "Réessaie dans un instant.",
+      timed_out: "Réessaie dans un instant.",
+      lost: "Réessaie dans un instant.",
+    } satisfies Record<ConnectionFailure, string>,
+    /** What to do after a connection that could not be made. */
+    advice: {
+      unreachable: "Vérifie ta connexion internet, puis réessaie.",
+      not_mcp: "Vérifie l'adresse dans l'aide du service, puis retire cette connexion et ajoute la bonne.",
+      authorization_refused:
+        "Pour y arriver, réessaie et accepte la demande dans ton navigateur. Le service reste dans tes fonctions, déconnecté.",
+      authorization_timed_out: "La page est restée ouverte trop longtemps. Réessaie : elle s'ouvrira de nouveau.",
+      authorization_unsupported:
+        "Tu n'y peux rien. Demande au service s'il accepte d'autres applications, ou retire-le de tes fonctions.",
+      client_missing: "Installe la version officielle de Jarvis, puis réessaie.",
+      browser_unavailable: "Choisis un navigateur par défaut sur ton ordinateur, puis réessaie.",
+      vault_unavailable: "Déverrouille le coffre de ton système, puis réessaie.",
+      tool_taken: "Désactive la fonction qui a un outil du même nom, puis réessaie.",
+      timed_out: "Réessaie dans un instant.",
+      lost: "Réessaie pour reprendre la connexion.",
+    } satisfies Record<ConnectionFailure, string>,
     /** What a known server reads, after « Lit ». */
     reading: {
       events: "tes événements",
