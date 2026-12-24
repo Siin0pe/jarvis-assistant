@@ -5,6 +5,7 @@
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
 import type { FunctionBar } from "../protocol/FunctionBar";
+import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ScreenReading } from "../protocol/ScreenReading";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
@@ -101,6 +102,49 @@ export const settings = {
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
     },
+  },
+  /** « Dossier des modèles » (`modelsFolder.*`, ADR-0128): where the models live and moving them. */
+  modelsFolder: {
+    title: "Dossier des modèles",
+    loading: "Lecture du dossier des modèles…",
+    loadFailed: "Jarvis n'a pas pu lire le dossier des modèles.",
+    retry: "Réessayer",
+    open: "Ouvrir",
+    openFailed: "Jarvis n'a pas pu ouvrir le dossier.",
+    move: "Déplacer",
+    other: "Autre dossier",
+    default: "Dossier par défaut",
+    pickTitle: "Choisir le dossier des modèles",
+    /** « Taille : 12,4 Go. Libre sur le disque : 310,2 Go. » */
+    size: (size: string, free: string | null) =>
+      free === null ? `Taille : ${size}.` : `Taille : ${size}. Libre sur le disque : ${free}.`,
+    /** « 12,4 Go nécessaires, 310,2 Go libres. » */
+    places: (needed: string, free: string | null) =>
+      free === null ? `${needed} nécessaires.` : `${needed} nécessaires, ${free} libres.`,
+    missing: "Le dossier des modèles est introuvable. Branche le disque ou choisis un autre dossier.",
+    moving: (destination: string) => `Déplacement vers ${destination}…`,
+    progress: (done: string, total: string) => `${done} sur ${total}`,
+    cancel: "Annuler",
+    cancelFailed: "Jarvis n'a pas pu annuler le déplacement.",
+    restarting: "Jarvis redémarre sur le nouveau dossier…",
+    cancelled: "Déplacement annulé. Les modèles restent dans le dossier actuel.",
+    failed: "Le déplacement n'a pas abouti. Les modèles restent dans le dossier actuel.",
+    failures: {
+      busy: "Un autre déplacement ou l'outil des modèles utilise déjà ce dossier. Réessaie dans un instant.",
+      invalid: "Choisis un dossier sur le disque, pas un chemin relatif.",
+      current: "Les modèles sont déjà dans ce dossier.",
+      protected: "Choisis un dossier hors de Jarvis et de ses données.",
+      read_only: "Jarvis ne peut pas écrire dans ce dossier.",
+      disk_full: "Il n'y a pas assez de place sur ce disque.",
+      conflict: "Ce dossier contient déjà des fichiers différents : Jarvis ne les écrase pas.",
+      symlink: "Un lien symbolique bloque le déplacement.",
+      verify: "La copie n'a pas pu être vérifiée.",
+      store: "Jarvis n'a pas pu enregistrer le nouveau dossier : rien n'a changé.",
+      folder: "Jarvis n'a pas pu lire ou écrire le dossier.",
+      other: "Jarvis n'a pas pu déplacer les modèles. Réessaie dans un instant.",
+    } satisfies Record<ModelsFolderFailure, string>,
+    refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le dossier n'a pas changé.",
   },
   /** « Lecture de l'écran » (`CoreSettings::screenReading`, ADR-0117): projector on the GPU. */
   screenReading: {

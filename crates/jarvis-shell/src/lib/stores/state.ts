@@ -12,6 +12,7 @@ import type { LatencyStats } from "../protocol/LatencyStats";
 import type { ListenState } from "../protocol/ListenState";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelInstall } from "../protocol/ModelInstall";
+import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { Notice } from "../protocol/Notice";
 import type { OnboardingState } from "../protocol/OnboardingState";
@@ -241,6 +242,8 @@ export interface HudState {
   shortcuts: ShortcutStatus[] | null;
   /** The models' installation, for the first start screen. */
   models: ModelInstall | null;
+  /** The models folder and its move (`modelsFolder.state`), if known. */
+  modelsFolder: ModelsFolderState | null;
   /**
    * The first-launch journey (`onboarding.state`); `null` until the
    * core says where it stands.
@@ -284,6 +287,7 @@ export function initialState(): HudState {
     view: null,
     shortcuts: null,
     models: null,
+    modelsFolder: null,
     onboarding: null,
   };
 }

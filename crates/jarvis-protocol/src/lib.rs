@@ -45,6 +45,7 @@ pub mod memory;
 pub mod model;
 pub mod model_file;
 pub mod model_install;
+pub mod models_folder;
 pub mod notice;
 pub mod onboarding;
 pub mod permission;
@@ -107,6 +108,12 @@ pub use model_install::{
     InstallOutcome, InstallPhase, InstallProgress, ModelFailure, ModelInstall, ModelItem,
     ModelItemStatus, ModelPart, ModelStore, ModelStoreError, NeededModel,
 };
+pub use models_folder::{
+    ModelsFolder, ModelsFolderCheck, ModelsFolderCopy, ModelsFolderDestination, ModelsFolderError,
+    ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderPlace,
+    ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
+    ModelsLocation, ModelsPath, ModelsRelocation,
+};
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeAction, PluginNoticeClear,
@@ -164,4 +171,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 53;
+pub const PROTOCOL_VERSION: u32 = 60;

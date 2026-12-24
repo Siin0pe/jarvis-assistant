@@ -1,13 +1,14 @@
 <script lang="ts">
-  // « Général »: the light theme's switch (`theme.select`), the place of
-  // the full screen's bar of functions, the start with the computer and
-  // « Relancer l'accueil ». No other section is about how Jarvis looks or
-  // starts.
+  // « Général »: the light theme's switch (`theme.select`), the models
+  // folder line (`modelsFolder.*`), the place of the full screen's bar of
+  // functions, the start with the computer and « Relancer l'accueil ».
+  // No other section is about how Jarvis looks or starts.
   import type { Send } from "../bridge/send";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import AutostartRow from "./AutostartRow.svelte";
   import FunctionBarRow from "./FunctionBarRow.svelte";
+import ModelsFolderRow from "./ModelsFolderRow.svelte";
   import RestartJourneyRow from "./RestartJourneyRow.svelte";
   import SwitchRow from "./SwitchRow.svelte";
   import type { ThemeChoice } from "./theme.svelte";
@@ -24,6 +25,7 @@
     disabled={theme.current === null || theme.busy}
     onchange={(on) => void theme.select(on ? "light" : "dark")}
   />
+  <ModelsFolderRow {hud} {send} />
   <FunctionBarRow {hud} {send} />
   <AutostartRow {send} />
   <RestartJourneyRow {send} />

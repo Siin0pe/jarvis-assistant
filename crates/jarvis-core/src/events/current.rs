@@ -97,7 +97,8 @@ impl Current {
             | Event::VoiceLevel { .. }
             | Event::UiShow { .. }
             | Event::VoiceOutput { .. }
-            | Event::VoiceMode { .. } => {}
+            | Event::VoiceMode { .. }
+            | Event::ModelsFolderState { .. } => {}
         }
     }
 

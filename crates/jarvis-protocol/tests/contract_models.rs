@@ -2,8 +2,9 @@
 //! first start screen reads in `models.state`, and its two commands.
 
 use jarvis_protocol::{
-    Command, Event, InstallPhase, Lang, ModelFailure, ModelInstall, ModelItem, ModelItemStatus,
-    ModelPart,
+    Bytes, Command, CommandOutcome, Event, InstallPhase, Lang, ModelFailure, ModelInstall,
+    ModelItem, ModelItemStatus, ModelPart, ModelsFolderCheck, ModelsFolderDestination,
+    ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState,
 };
 use serde_json::json;
 
@@ -81,5 +82,59 @@ fn the_commands_carry_nothing_the_user_cannot_say() {
     assert_eq!(
         serde_json::from_value::<Command>(json!({ "type": "models.pause" })).unwrap(),
         Command::ModelsPause
+    );
+}
+
+#[test]
+fn the_models_folder_commands_and_check_answer_keep_their_shape() {
+    assert_eq!(
+        serde_json::from_value::<Command>(json!({ "type": "modelsFolder.check", "folder": null }))
+            .unwrap(),
+        Command::ModelsFolderCheck { folder: None }
+    );
+    assert_eq!(
+        serde_json::from_value::<Command>(json!({ "type": "modelsFolder.move", "folder": "/new" }))
+            .unwrap(),
+        Command::ModelsFolderMove {
+            folder: Some("/new".into())
+        }
+    );
+    assert_eq!(
+        serde_json::from_value::<Command>(json!({ "type": "modelsFolder.cancel" })).unwrap(),
+        Command::ModelsFolderCancel
+    );
+    let outcome = CommandOutcome::ModelsFolder {
+        check: ModelsFolderCheck {
+            state: ModelsFolderState {
+                folder: ModelsFolderInfo {
+                    folder: "/models/Jarvis/models".into(),
+                    size_bytes: Bytes::new(1_000),
+                    free_bytes: Some(Bytes::new(5_000)),
+                    present: true,
+                },
+                moving: ModelsFolderMove::Moving {
+                    destination: "/new/Jarvis/models".into(),
+                    done_bytes: Bytes::new(400),
+                    total_bytes: Bytes::new(1_000),
+                },
+            },
+            destination: Some(ModelsFolderDestination {
+                folder: "/new/Jarvis/models".into(),
+                needed_bytes: Bytes::new(1_000),
+                free_bytes: Some(Bytes::new(5_000)),
+                failure: Some(ModelsFolderFailure::DiskFull),
+            }),
+        },
+    };
+    let value = serde_json::to_value(&outcome).unwrap();
+    assert_eq!(value["status"], json!("models_folder"));
+    assert_eq!(value["check"]["state"]["folder"]["sizeBytes"], json!(1000));
+    assert_eq!(value["check"]["state"]["moving"]["phase"], json!("moving"));
+    assert_eq!(value["check"]["destination"]["failure"], json!("disk_full"));
+    assert!(
+        serde_json::from_value::<Command>(
+            json!({ "type": "modelsFolder.move", "folder": "/new", "extra": true })
+        )
+        .is_err()
     );
 }

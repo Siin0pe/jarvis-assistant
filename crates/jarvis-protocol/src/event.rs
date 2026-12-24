@@ -56,6 +56,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "ui.show",
     "shortcuts.state",
     "models.state",
+    "modelsFolder.state",
     "popup.shown",
     "popup.closed",
     "connection.state",
@@ -366,6 +367,13 @@ pub enum Event {
     ModelsState {
         /// The installation, whole.
         install: ModelInstall,
+    },
+    /// The models folder or its move changed (`modelsFolder.check`,
+    /// `modelsFolder.move`, `modelsFolder.cancel`).
+    #[serde(rename = "modelsFolder.state")]
+    ModelsFolderState {
+        /// The current folder and the move's state.
+        state: crate::ModelsFolderState,
     },
     /// A plugin shows a popup (ADR-0067): a surface it declares in
     /// `[[front.popups]]`, its data checked by the core. It stays open until

@@ -10,6 +10,7 @@ import type { Millis } from "./Millis";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelInstall } from "./ModelInstall";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { ModelsFolderState } from "./ModelsFolderState";
 import type { Notice } from "./Notice";
 import type { NoticeId } from "./NoticeId";
 import type { OnboardingState } from "./OnboardingState";
@@ -256,7 +257,11 @@ shortcuts: Array<ShortcutStatus>, } | { "type": "models.state",
 /**
  * The installation, whole.
  */
-install: ModelInstall, } | { "type": "popup.shown", 
+install: ModelInstall, } | { "type": "modelsFolder.state", 
+/**
+ * The current folder and the move's state.
+ */
+state: ModelsFolderState, } | { "type": "popup.shown", 
 /**
  * The popup, to close it.
  */
