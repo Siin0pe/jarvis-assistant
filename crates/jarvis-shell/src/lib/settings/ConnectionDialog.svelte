@@ -16,9 +16,7 @@
   import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
   import type { CatalogueId } from "../protocol/CatalogueId";
-  import type { CommandError } from "../protocol/CommandError";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
-  import type { ConnectionFailure } from "../protocol/ConnectionFailure";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { ConnectionState } from "../protocol/ConnectionState";
@@ -39,6 +37,9 @@
   import Spinner from "./connect/Spinner.svelte";
   import Trail from "./connect/Trail.svelte";
   import WaitingStep from "./connect/WaitingStep.svelte";
+  import { createLookup, heading } from "./connect/lookup";
+  import { presentModal } from "./connect/present";
+  import type { View } from "./connect/view";
   import {
     addedAt,
     entryAt,
@@ -46,11 +47,8 @@
     isConnected,
     looksLikeAddress,
     NAME_MAX,
-    proposal,
-    proposedName,
     refusalOf,
     typedAddress,
-    type Proposal,
     type Service,
   } from "./connections";
 
@@ -79,18 +77,6 @@
     onclose: () => void;
   } = $props();
 
-  type View =
-    | { kind: "choose" }
-    | { kind: "reading" }
-    | { kind: "searching"; typed: string }
-    | { kind: "servers"; typed: string; servers: readonly FoundServer[] }
-    | { kind: "found"; service: Service }
-    | { kind: "unread"; title: string; advice: string | null; again: { run: () => void; label: string } | null }
-    | { kind: "added"; service: CatalogueId | null; name: string; connectionId: ConnectionId }
-    | { kind: "rights"; service: Service }
-    | { kind: "unsupported"; name: string }
-    | { kind: "follow"; service: Service; info: ConnectionInfo };
-
   const dialog = texts.connections.dialog;
 
   let view = $state.raw<View>({ kind: "choose" });
@@ -108,11 +94,6 @@
   let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
-  // The last address read or name searched, whose answer alone counts.
-  let reading = 0;
-  // The stop of the last search, which the next one waits for: the core would
-  // stop a search that reached it first.
-  let stopping: Promise<unknown> = Promise.resolve();
   // The connect or reopen under way, which a cancel waits for.
   let connecting: Promise<void> = Promise.resolve();
   let cancelled = false;
@@ -140,35 +121,9 @@
     });
   });
 
-  function present(node: HTMLDialogElement) {
-    const previous = document.activeElement;
-    // Escape is this window's alone: the page's would leave the settings under
-    // it. Its default stays, which sends `cancel`. Heard from `window`, since
-    // the focus may have fallen to `body`; a key from another layer passes.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !(event.target instanceof Node)) return;
-      if (event.target === document.body || node.contains(event.target)) event.stopPropagation();
-    };
-    // A key held down on one screen must not press the next screen's button.
-    // Stopped on the way down, before any step's own handler.
-    const held = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || !event.repeat) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    window.addEventListener("keydown", escape, true);
-    node.addEventListener("keydown", held, true);
-    node.showModal();
-    return {
-      destroy() {
-        abandon();
-        gone = true;
-        window.removeEventListener("keydown", escape, true);
-        node.removeEventListener("keydown", held, true);
-        if (node.open) node.close();
-        if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
-      },
-    };
+  function leaving(): void {
+    lookup.abandon();
+    gone = true;
   }
 
   /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
@@ -196,25 +151,29 @@
     }
   }
 
+  const lookup = createLookup({
+    ask,
+    view: () => view,
+    show: (next) => (view = next),
+    named: (proposed) => (name = proposed),
+    rights,
+    known: () => known,
+    alreadyAdded,
+  });
+
   // Without the catalogue the window still adds a server by its address.
   void ask({ type: "connection.catalogue" }).then((outcome) => {
     if (outcome?.status === "connection_catalogue") known = outcome.entries;
   });
 
-  /** Whatever is being read or searched for no longer counts, and the search stops. */
-  function abandon(): void {
-    reading += 1;
-    if (view.kind === "searching") stopping = ask({ type: "connection.search_cancel" });
-  }
-
   function home(): void {
-    abandon();
+    lookup.abandon();
     address = "";
     view = { kind: "choose" };
   }
 
   function edited(): void {
-    abandon();
+    lookup.abandon();
     view = { kind: "choose" };
   }
 
@@ -249,131 +208,9 @@
       return;
     }
     const url = typedAddress(typed);
-    if (url !== null) void read(url);
+    if (url !== null) void lookup.read(url);
     else if (looksLikeAddress(typed)) view = { kind: "unread", title: dialog.badUrl, advice: null, again: null };
-    else void search(typed);
-  }
-
-  async function search(typed: string): Promise<void> {
-    abandon();
-    const asked = reading;
-    // No connection could bear a longer name.
-    if ([...typed].length > NAME_MAX) {
-      view = { ...nothing(typed), again: null };
-      return;
-    }
-    view = { kind: "searching", typed };
-    await stopping;
-    if (asked !== reading) return;
-    const outcome = await ask({ type: "connection.search", service: typed });
-    if (asked !== reading) return;
-    const again = { run: () => void search(typed), label: texts.connections.retry };
-    if (outcome?.status !== "connection_search") {
-      view = { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
-      return;
-    }
-    const { search: result } = outcome;
-    switch (result.result) {
-      case "found":
-        if (result.servers.length === 1) void choose(typed, result.servers[0]);
-        else view = { kind: "servers", typed, servers: result.servers };
-        break;
-      case "not_found":
-        view = nothing(typed);
-        break;
-      case "registry_unreachable":
-        view = {
-          kind: "unread",
-          title: heading(texts.connections.failures.unreachable),
-          advice: texts.connections.adviceBeforeAdding.unreachable,
-          again,
-        };
-        break;
-      case "cancelled":
-        view = { kind: "choose" };
-        break;
-    }
-  }
-
-  function nothing(typed: string) {
-    return {
-      kind: "unread" as const,
-      title: dialog.nothing(typed),
-      advice: dialog.nothingAdvice,
-      again: { run: () => void search(typed), label: dialog.searchAgain },
-    };
-  }
-
-  /** Shows the server found, read first so that the account it asks is known. */
-  async function choose(typed: string, server: FoundServer): Promise<void> {
-    const entry = entryAt(known, server.url);
-    if (alreadyAdded(server.url, entry)) return;
-    if (entry !== undefined) {
-      view = { kind: "found", service: { kind: "known", entry } };
-      return;
-    }
-    view = { kind: "searching", typed };
-    await inspect(server.url, () => void choose(typed, server), true, (url, proposed) => {
-      name = typed;
-      view = {
-        kind: "found",
-        service: { kind: "found", url, proposal: proposed, server },
-      };
-    });
-  }
-
-  async function read(url: string): Promise<void> {
-    const entry = entryAt(known, url);
-    if (alreadyAdded(url, entry)) return;
-    if (entry !== undefined) return rights({ kind: "known", entry });
-    view = { kind: "reading" };
-    await inspect(url, () => void read(url), false, (url, proposed) => {
-      name = proposedName(url);
-      rights({ kind: "typed", url, proposal: proposed });
-    });
-  }
-
-  /** Reads the server at `url`; `show`s it when Jarvis can connect to it, else says why not. */
-  async function inspect(
-    url: string,
-    again: () => void,
-    searched: boolean,
-    show: (url: string, proposed: Proposal) => void,
-  ): Promise<void> {
-    const asked = ++reading;
-    const outcome = await ask({ type: "connection.inspect", url });
-    if (asked !== reading) return;
-    if (outcome?.status === "connection_metadata") {
-      const { metadata } = outcome;
-      const proposed = proposal(metadata);
-      if (proposed.unsupported) view = { kind: "unsupported", name: proposedName(metadata.url) };
-      else show(metadata.url, proposed);
-    } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
-      view = { kind: "unsupported", name: proposedName(url) };
-    } else view = unread(again, outcome, searched);
-  }
-
-  function unread(run: () => void, outcome: CommandOutcome | null, searched: boolean): View {
-    const again = { run, label: texts.connections.retry };
-    const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
-    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
-    // A server found has no address the user typed, to check or to read anew.
-    const unchecked = searched && failure === "not_mcp";
-    return {
-      kind: "unread",
-      title: heading(texts.connections.failures[failure]),
-      advice: unchecked ? dialog.unreadAdvice : texts.connections.adviceBeforeAdding[failure],
-      again: failure === "not_mcp" && !searched ? { run, label: dialog.readAgain } : again,
-    };
-  }
-
-  function failureOf(error: CommandError): ConnectionFailure | null {
-    return error.code === "connection_failed" ? error.failure : null;
-  }
-
-  /** A failure's sentence as a title. */
-  function heading(sentence: string): string {
-    return sentence.replace(/\.$/, "");
+    else void lookup.search(typed);
   }
 
   async function add(service: Service): Promise<void> {
@@ -490,7 +327,7 @@
   }
 </script>
 
-<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:present {oncancel} onclose={closed}>
+<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
   <Corners />
   <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
   <Trail {step} />
@@ -553,7 +390,7 @@
       onpick={pick}
       onenter={entered}
       servers={view.kind === "servers" ? view.servers : null}
-      onserver={(server) => view.kind === "servers" && void choose(view.typed, server)}
+      onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}
       children={view.kind === "choose" ? undefined : came}
     />
     {#if view.kind === "choose"}
