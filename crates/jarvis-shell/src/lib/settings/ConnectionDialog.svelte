@@ -36,6 +36,7 @@
   import WaitingStep from "./connect/WaitingStep.svelte";
   import {
     addedAt,
+    entryAt,
     following,
     isConnected,
     looksLikeAddress,
@@ -88,7 +89,7 @@
   let name = $state("");
   let known = $state.raw<readonly CatalogueEntry[]>([]);
   let working = $state(false);
-  /** Why the connection could not be recorded, or its example not taken. */
+  /** Why the connection could not be recorded. */
   let problem = $state<string | null>(null);
   /** Why the core refused to connect or disconnect it, and what asks that again. */
   let refusal = $state.raw<{ why: string; again: () => void } | null>(null);
@@ -223,7 +224,7 @@
 
   async function read(url: string): Promise<void> {
     const existing = addedAt(connections, url);
-    const entry = known.find((one) => one.url === url);
+    const entry = entryAt(known, url);
     if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
     if (entry !== undefined) return rights({ kind: "known", entry });
     const asked = ++reading;
@@ -307,7 +308,6 @@
 
   async function connect(connectionId: ConnectionId): Promise<void> {
     refusal = null;
-    problem = null;
     before = followed;
     await told({ type: "connection.connect", connectionId }, () => retry(connectionId));
   }
@@ -341,22 +341,19 @@
     else cancelled = false;
   }
 
-  async function tryIt(example: string): Promise<void> {
+  /** Sends the example, then leaves for the conversation; else why Jarvis did not take it. */
+  async function tryIt(example: string): Promise<string | null> {
     const command = submitCommand(example);
-    if (command === null || working) return;
-    working = true;
-    problem = null;
+    if (command === null) return null;
     const outcome = await ask(command);
-    working = false;
     // Closed while waiting: the user stays where they are.
-    if (gone) return;
+    if (gone) return null;
     const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);
-    if (why !== null) {
-      problem = why;
-      return;
+    if (why === null) {
+      onclose();
+      onconversation();
     }
-    onclose();
-    onconversation();
+    return why;
   }
 
   function show(connectionId: ConnectionId): void {
@@ -389,7 +386,8 @@
   {:else if view.kind === "follow" && shown !== null}
     {@const service = view.service}
     {@const connection = view.info.connection}
-    <ServiceHeader service={service.kind === "known" ? service.entry.id : null} name={connection.name} />
+    {@const catalogued = entryAt(known, connection.url)?.id ?? null}
+    <ServiceHeader service={catalogued} name={connection.name} />
     {#if refusal !== null}
       <FailureStep
         title={heading(refusal.why)}
@@ -398,14 +396,7 @@
         {onclose}
       />
     {:else if shown.kind === "connected"}
-      <ReadyStep
-        service={known.find((entry) => entry.url === connection.url)?.id ?? null}
-        name={connection.name}
-        {working}
-        {problem}
-        ontry={(example) => void tryIt(example)}
-        onfinish={onclose}
-      />
+      <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
     {:else if shown.kind === "failed"}
       {@const unsupported = shown.failure === "authorization_unsupported"}
       <FailureStep

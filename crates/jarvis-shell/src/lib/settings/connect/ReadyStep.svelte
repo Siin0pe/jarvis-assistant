@@ -10,25 +10,32 @@
   let {
     service,
     name,
-    working,
-    problem,
     ontry,
     onfinish,
   }: {
     /** The catalogue's entry at this address, `null` for any other server. */
     service: CatalogueId | null;
     name: string;
-    /** The example is on its way to Jarvis. */
-    working: boolean;
-    /** Why Jarvis did not take the example. */
-    problem: string | null;
-    ontry: (example: string) => void;
+    /** Sends the example; why Jarvis did not take it, else `null`. */
+    ontry: (example: string) => Promise<string | null>;
     onfinish: () => void;
   } = $props();
   const id = $props.id();
 
   const dialog = texts.connections.dialog;
   const example = $derived(service === null ? null : dialog.examples[service]);
+
+  /** The example is on its way to Jarvis. */
+  let working = $state(false);
+  let problem = $state<string | null>(null);
+
+  async function send(request: string): Promise<void> {
+    if (working) return;
+    working = true;
+    problem = null;
+    problem = await ontry(request);
+    working = false;
+  }
 </script>
 
 <p class="ready" role="status">{dialog.ready}</p>
@@ -45,7 +52,7 @@
 {/if}
 <Actions>
   {#if example !== null}
-    <Button variant="primary" aria-describedby={id} aria-disabled={working} onclick={() => ontry(example)}>
+    <Button variant="primary" aria-describedby={id} aria-disabled={working} onclick={() => void send(example)}>
       {dialog.try}
     </Button>
     <Button onclick={onfinish}>{dialog.finish}</Button>

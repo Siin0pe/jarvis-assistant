@@ -160,6 +160,11 @@ export function addedAt(connections: readonly ConnectionInfo[], url: string): Co
   return connections.find((info) => info.connection.url === url) ?? null;
 }
 
+/** The catalogue's server at this address: a connection to it is that service. */
+export function entryAt(entries: readonly CatalogueEntry[], url: string): CatalogueEntry | undefined {
+  return entries.find((entry) => entry.url === url);
+}
+
 /** The longest name a connection may have. */
 export const NAME_MAX = 80;
 
