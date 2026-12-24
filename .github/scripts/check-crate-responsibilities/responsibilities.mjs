@@ -379,9 +379,9 @@ export const RESPONSIBILITIES = [
     reason: "the Windows clipboard, read, written and put back without unsafe code of the plugin's own",
   },
   {
-    pkg: "jarvis-system",
+    pkg: "jarvis-desktop",
     crate: "known_folders",
-    module: "jarvis_system::launch::windows",
+    module: "jarvis_desktop::windows::apps",
     platforms: ["windows"],
     reason: "the Start menu's folders from the Known Folders API, never an environment variable",
   },

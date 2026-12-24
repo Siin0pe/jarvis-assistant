@@ -22,7 +22,7 @@ fn model_file(dir: &Path, name: &str) -> Result<Option<String>, SherpaError> {
 fn existing_file(path: &Path) -> Result<String, SherpaError> {
     let folder = path
         .parent()
-        .filter(|folder| !folder.as_os_str().is_empty())
+        .filter(|folder| !folder.is_empty())
         .unwrap_or_else(|| Path::new("."));
     let metadata = match std::fs::metadata(path) {
         Ok(metadata) => metadata,

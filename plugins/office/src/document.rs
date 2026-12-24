@@ -49,11 +49,11 @@ impl Selector {
     /// Reads the `document` argument: an absolute path is a path, anything
     /// else is a name.
     #[must_use]
-    pub(crate) fn parse(document: &str) -> Self {
-        if Path::new(document).is_absolute() {
-            Self::Path(document.to_owned())
+    pub(crate) fn parse(document: String) -> Self {
+        if Path::new(&document).is_absolute() {
+            Self::Path(document)
         } else {
-            Self::Name(document.to_owned())
+            Self::Name(document)
         }
     }
 
@@ -74,11 +74,11 @@ mod tests {
     #[test]
     fn a_window_name_stays_a_name() {
         assert_eq!(
-            Selector::parse("Rapport.docx"),
+            Selector::parse("Rapport.docx".to_owned()),
             Selector::Name("Rapport.docx".to_owned())
         );
         assert_eq!(
-            Selector::parse("Brouillon"),
+            Selector::parse("Brouillon".to_owned()),
             Selector::Name("Brouillon".to_owned())
         );
     }
@@ -90,7 +90,10 @@ mod tests {
         } else {
             "/home/lea/Documents/Rapport.docx"
         };
-        assert_eq!(Selector::parse(path), Selector::Path(path.to_owned()));
+        assert_eq!(
+            Selector::parse(path.to_owned()),
+            Selector::Path(path.to_owned())
+        );
     }
 
     #[test]

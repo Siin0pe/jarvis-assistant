@@ -149,8 +149,7 @@ fn keeps_going(text: &str, dot: usize) -> bool {
         (Some(letter), None) if letter.is_uppercase()
     );
     let line_start = before
-        .strip_suffix(word)
-        .unwrap_or(before)
+        .trim_suffix(word)
         .trim_end_matches(|c: char| c.is_whitespace() && c != '\n');
     let list_number = !word.is_empty()
         && word.chars().all(|c| c.is_ascii_digit())

@@ -195,6 +195,7 @@ impl<'a> PartialFile<'a> {
     /// Opens `path`, created when missing, emptied when longer than `size`,
     /// and hashes the bytes it holds (on a blocking thread).
     async fn open(path: &'a Path, size: u64) -> Result<Self> {
+        // A copy: the blocking task may outlive the borrow.
         let owned = path.to_owned();
         let (out, hasher, len) = blocking(path, move || {
             let out = std::fs::OpenOptions::new()
