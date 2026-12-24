@@ -33,6 +33,7 @@ pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod connection;
+pub mod context_size;
 pub mod cpu;
 pub mod event;
 pub mod feed;
@@ -83,6 +84,7 @@ pub use connection::{
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
 };
+pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;

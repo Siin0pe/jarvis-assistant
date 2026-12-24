@@ -173,6 +173,7 @@ describe("MainWindow outside the demo", () => {
               name: "Qwen3.8-27B",
               downloadBytes: 14_074_000_992,
               vramMib: 14_848,
+              contextBytesPerToken: 34_816,
               cardGib: 16,
               strength: "largeDense",
               fits: true,

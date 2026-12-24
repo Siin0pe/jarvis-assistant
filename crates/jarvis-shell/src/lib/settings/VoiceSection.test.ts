@@ -34,6 +34,7 @@ const SETTINGS: CoreSettings = {
   showTelemetry: true,
   functionBar: "left",
   screenReading: "fast",
+  contextSize: "automatic",
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };

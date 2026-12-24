@@ -321,9 +321,10 @@ struct LoadArgs {
     tools: Vec<String>,
 }
 
-/// A tenth of the context, in estimated tokens.
+/// A tenth of the context, in estimated tokens, of 32k at most: a larger
+/// context sends no more tools.
 fn share(ctx_size: u32) -> usize {
-    usize::try_from(ctx_size)
+    usize::try_from(ctx_size.min(jarvis_protocol::CATALOGUE_CONTEXT))
         .unwrap_or(usize::MAX)
         .saturating_mul(DEFER_TENTHS)
         / 10

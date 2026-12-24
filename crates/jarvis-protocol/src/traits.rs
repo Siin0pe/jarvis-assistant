@@ -347,6 +347,9 @@ pub enum ModelError {
     /// The server could not be stopped cleanly.
     #[error("model server failed to stop: {0}")]
     Stop(String),
+    /// A `stop` or another `start` replaced this launch: not a failure.
+    #[error("model server start cancelled")]
+    Cancelled,
 }
 
 /// The language model, one streamed answer per request (spec §6.2).
