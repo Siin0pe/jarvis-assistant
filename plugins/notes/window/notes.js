@@ -20,7 +20,7 @@ const NO_NOTE = "The user has no note.";
  *   editButton: string, removeButton: string, confirmButton: string, keepButton: string,
  *   editFor: Phrase, removeFor: Phrase, confirmFor: Phrase, keepFor: Phrase, question: string,
  *   none: string, noMatch: string, loading: string, failed: string, unread: string,
- *   refused: string, missing: string, cut: (count: number) => string }} Words
+ *   refused: string, missing: string, unsaved: string, cut: (count: number) => string }} Words
  */
 
 /**
@@ -49,12 +49,13 @@ export function parseNote(text) {
 }
 
 /**
- * The start of `text` on one line, short enough for a call's label.
+ * The start of `text` on one line, short enough for a call's label, which the
+ * HUD bounds at 120 UTF-16 units (`host.ts`): an emoji takes two.
  * @param {string} text
  */
 export function short(text) {
   const letters = [...text.trim().replace(/\s+/g, " ")];
-  return letters.length <= 60 ? letters.join("") : `${letters.slice(0, 60).join("")}…`;
+  return letters.length <= 40 ? letters.join("") : `${letters.slice(0, 40).join("")}…`;
 }
 
 /**
@@ -101,6 +102,7 @@ const WORDS = {
     unread: "Jarvis n'a pas pu lire cette note.",
     refused: "Jarvis n'a pas pu faire ce changement.",
     missing: "Écris le texte de la note.",
+    unsaved: "Enregistre ou annule d'abord la modification en cours.",
     cut: (count) => `Seules les ${count} notes les plus récentes sont affichées. Cherche un mot pour trouver les autres.`,
   },
   en: {
@@ -136,6 +138,7 @@ const WORDS = {
     unread: "Jarvis could not read this note.",
     refused: "Jarvis could not make this change.",
     missing: "Write the note's text.",
+    unsaved: "Save or cancel the change in progress first.",
     cut: (count) => `Only the ${count} newest notes are shown. Search a word to find the others.`,
   },
 };

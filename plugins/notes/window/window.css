@@ -31,3 +31,8 @@ main {
   display: flex;
   gap: var(--space-8);
 }
+
+/* The HUD's sheet gives every button a display, which would show a hidden one. */
+button[hidden] {
+  display: none;
+}

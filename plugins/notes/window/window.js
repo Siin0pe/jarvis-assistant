@@ -39,6 +39,8 @@ export function start(doc, port) {
   let busy = false;
   /** @type {string | null} the id of the note the editor changes; `null` adds one */
   let editing = null;
+  /** the text of the note being changed, as it was read */
+  let original = "";
   /** the note being added, set aside while the editor changes another */
   let draft = "";
   /** @type {string | null} the id of the note whose removal waits for its second press */
@@ -226,7 +228,9 @@ export function start(doc, port) {
     more.textContent = listing?.cut == null ? "" : w.cut(listing.cut);
     showStatus();
     const landed = landing !== null && !notes.some((note) => note.id === landing?.id);
-    if (landed && (held !== null || active === null || active === doc.body || !active.isConnected)) {
+    // Only a focus the removed note held, or one Jarvis's card took, moves.
+    const lost = active === null || active === doc.body || !active.isConnected;
+    if (landed && (held !== null ? held.id === landing?.id : lost)) {
       focusAt(landing?.index ?? 0);
     } else if (held !== null) {
       if (notes.some((note) => note.id === held.id)) focusIn(held.id, held.action);
@@ -245,6 +249,12 @@ export function start(doc, port) {
 
   /** @param {Note} note */
   async function edit(note) {
+    // Words not saved yet are never replaced.
+    if (editing !== null && body.value !== original) {
+      if (editing !== note.id) say(w.unsaved);
+      body.focus();
+      return;
+    }
     setBusy(true);
     say("");
     const { outcome, text } = await jarvis.call("notes.read", { id: note.id }, w.read).done;
@@ -258,6 +268,8 @@ export function start(doc, port) {
     editing = note.id;
     removing = null;
     body.value = whole;
+    // As the textarea keeps it, line ends included.
+    original = body.value;
     retitle();
     render();
     body.focus();

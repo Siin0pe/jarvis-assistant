@@ -7,6 +7,7 @@
 // action is a button or a field of the page, pressed as the keyboard does.
 import { beforeEach, describe, expect, it } from "vitest";
 import page from "../../../../../plugins/notes/window/index.html?raw";
+import layout from "../../../../../plugins/notes/window/window.css?raw";
 import { parseList, parseNote, short } from "../../../../../plugins/notes/window/notes.js";
 import { start } from "../../../../../plugins/notes/window/window.js";
 
@@ -219,6 +220,24 @@ describe("the notes' window", () => {
     expect(element("editor-title").textContent).toBe("Nouvelle note");
   });
 
+  it("never replaces words not saved yet with another note's", async () => {
+    const hud = await listed();
+    press("Modifier la note « Pointure de Sam : 38 »");
+    hud.hear(answer(2, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    body().value = "Pointure de Sam : 39";
+    press("Modifier la note « Le code du local est 4821 »");
+    expect(hud.posted).toHaveLength(2);
+    expect(status()).toBe("Enregistre ou annule d'abord la modification en cours.");
+    press("Modifier la note « Pointure de Sam : 38 »");
+    expect(body().value).toBe("Pointure de Sam : 39");
+    expect(focused()).toBe("body");
+  });
+
+  it("hides « Annuler » while adding, whatever the HUD's sheet gives a button", () => {
+    expect(layout).toMatch(/button\[hidden\]\s*\{\s*display: none;/);
+  });
+
   it("keeps what the user wrote when a change is refused, and says so", async () => {
     const hud = await listed();
     body().value = "à garder";
@@ -262,6 +281,18 @@ describe("the notes' window", () => {
     hud.hear(answer(3, without("n2")));
     await settle();
     expect(focused()).toBe("Modifier la note « Pointure de Sam : 38 »");
+  });
+
+  it("leaves the focus where the user moved it during a removal", async () => {
+    const hud = await listed();
+    press("Effacer la note « Idée cadeau : un livre »");
+    press("Effacer la note « Idée cadeau : un livre » pour de bon");
+    find("Modifier la note « Le code du local est 4821 »").focus();
+    hud.hear({ type: "changed" });
+    hud.hear(answer(2, "Note n2 removed."));
+    hud.hear(answer(3, without("n2")));
+    await settle();
+    expect(focused()).toBe("Modifier la note « Le code du local est 4821 »");
   });
 
   it("gives the focus to the search once the last note is removed", async () => {
@@ -344,6 +375,8 @@ describe("the plugin's texts", () => {
     expect(parseList("The user has no note.")).toEqual({ notes: [], none: true, cut: null });
     expect(parseNote("Note n1, noted on 2026-12-24:\n  - n2: « un »\n  \n    retrait")).toBe("- n2: « un »\n\n  retrait");
     expect(parseNote("no note has that id")).toBeNull();
-    expect([...short("é".repeat(80))]).toHaveLength(61);
+    expect([...short("é".repeat(80))]).toHaveLength(41);
+    // The longest label fits the HUD's bound.
+    expect(`Modifier la note « ${short("🎁".repeat(80))} »`.length).toBeLessThanOrEqual(120);
   });
 });
