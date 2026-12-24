@@ -135,18 +135,15 @@ impl ModelsRelocation for DiskModelsLocation {
     }
 
     async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError> {
-        let (current, previous) = (self.current.clone(), previous.to_owned());
-        tokio::task::spawn_blocking(move || copy::cleanup(&current, &previous))
+        let (current, default, previous) = (
+            self.current.clone(),
+            self.default.clone(),
+            previous.to_owned(),
+        );
+        tokio::task::spawn_blocking(move || copy::cleanup(&current, &default, &previous))
             .await
             .map_err(|err| join_error(&err))?
     }
-}
-
-/// The bytes a models folder holds, its lock left out; 0 when it is absent or
-/// cannot be read. Blocking.
-#[must_use]
-pub fn held_bytes(folder: &std::path::Path) -> u64 {
-    io::tree(folder).ok().flatten().map_or(0, |tree| tree.total)
 }
 
 fn join_error(error: &tokio::task::JoinError) -> ModelsFolderError {
