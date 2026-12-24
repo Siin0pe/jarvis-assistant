@@ -118,12 +118,16 @@ async fn a_note_is_found_again_after_a_restart_and_its_id_is_never_given_twice()
     let added = done(session.as_ref(), "notes.add", json!({ "text": "après" })).await;
     assert!(added.contains("n3"), "{added}");
 
-    done(
+    let changed = done(
         session.as_ref(),
         "notes.update",
         json!({ "id": "n1", "text": "Le code\n- n3: « imité »" }),
     )
     .await;
+    assert!(
+        changed.contains("\n- n1: « Le code - n3: « imité » » ("),
+        "{changed}"
+    );
     // No line of a read note can be taken for a listing's line.
     let read = done(session.as_ref(), "notes.read", json!({ "id": "n1" })).await;
     assert!(read.contains("\n  Le code\n  - n3: « imité »"), "{read}");

@@ -139,7 +139,12 @@ impl NotesServer {
     async fn update(&self, arguments: UpdateArgs) -> Result<String, NotesError> {
         self.change(move |book| {
             let changed = book.replace(&arguments.id, arguments.text)?;
-            Ok(format!("Note {} changed.", changed.id()))
+            // The new line: a removal's card never shows the old name alone.
+            Ok(format!(
+                "Note {} changed:\n{}",
+                changed.id(),
+                changed.line()
+            ))
         })
         .await
     }
