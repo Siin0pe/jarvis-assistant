@@ -256,6 +256,30 @@ mod unsupported;
 mod windows; // job object
 ```
 
+A need of the crate itself takes the same shape, its trait in a leaf both the parent and each system's file import, and a struct of one name in every file:
+
+```rust
+// plugins/system/src/volume/contract.rs
+pub(super) trait VolumeControl {
+    fn read(&self) -> Result<Volume, SystemError>;
+    fn set(&self, level: u32) -> Result<Volume, SystemError>;
+}
+
+// plugins/system/src/volume/windows.rs (other.rs declares the same struct)
+pub(super) struct SystemVolume;
+impl VolumeControl for SystemVolume { /* Core Audio */ }
+
+// plugins/system/src/volume.rs
+mod contract;
+use contract::VolumeControl;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows::SystemVolume;
+
+Ok(SystemVolume.read()?.said())
+```
+
 When a library already describes the capability, pick its implementation behind one constructor instead of adding a trait: `Secrets::system()` chooses the credential store with one `#[cfg]` function per system.
 
 ## Ports and adapters

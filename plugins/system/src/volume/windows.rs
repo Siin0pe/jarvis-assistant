@@ -13,6 +13,7 @@ use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 
+use super::contract::VolumeControl;
 use super::level::Volume;
 use crate::error::SystemError;
 
@@ -89,29 +90,34 @@ fn percent(scalar: f32) -> u32 {
     (scalar.clamp(0.0, 1.0) * 100.0).round() as u32
 }
 
-pub(super) fn read() -> Result<Volume, SystemError> {
-    with_volume(state)
-}
+/// The system's volume.
+pub(super) struct SystemVolume;
 
-pub(super) fn set(level: u32) -> Result<Volume, SystemError> {
-    with_volume(|volume| {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a level from 0 to 100 is exact in an f32"
-        )]
-        let scalar = level as f32 / 100.0;
-        // SAFETY: `volume` is a live interface of this apartment; no event
-        // context is given.
-        unsafe {
-            volume
-                .SetMasterVolumeLevelScalar(scalar, std::ptr::null())
-                .map_err(failed("the volume could not be set"))?;
-            if level > 0 {
+impl VolumeControl for SystemVolume {
+    fn read(&self) -> Result<Volume, SystemError> {
+        with_volume(state)
+    }
+
+    fn set(&self, level: u32) -> Result<Volume, SystemError> {
+        with_volume(|volume| {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a level from 0 to 100 is exact in an f32"
+            )]
+            let scalar = level as f32 / 100.0;
+            // SAFETY: `volume` is a live interface of this apartment; no event
+            // context is given.
+            unsafe {
                 volume
-                    .SetMute(false, std::ptr::null())
-                    .map_err(failed("the sound could not be unmuted"))?;
+                    .SetMasterVolumeLevelScalar(scalar, std::ptr::null())
+                    .map_err(failed("the volume could not be set"))?;
+                if level > 0 {
+                    volume
+                        .SetMute(false, std::ptr::null())
+                        .map_err(failed("the sound could not be unmuted"))?;
+                }
             }
-        }
-        state(volume)
-    })
+            state(volume)
+        })
+    }
 }

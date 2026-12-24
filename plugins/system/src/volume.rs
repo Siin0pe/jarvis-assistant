@@ -2,18 +2,20 @@
 
 use crate::error::SystemError;
 
+mod contract;
 mod level;
+use contract::VolumeControl;
 
 // One module per system (ADR-0014).
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-use self::windows as system;
+use self::windows::SystemVolume;
 
 #[cfg(not(windows))]
 mod other;
 #[cfg(not(windows))]
-use self::other as system;
+use self::other::SystemVolume;
 
 /// The highest volume, in percent.
 const LEVEL_MAX: u32 = 100;
@@ -24,7 +26,7 @@ const LEVEL_MAX: u32 = 100;
 ///
 /// The system has no default output, or cannot read it here.
 pub fn read_volume() -> Result<String, SystemError> {
-    Ok(system::read()?.said())
+    Ok(SystemVolume.read()?.said())
 }
 
 /// Sets the volume of the default output to `level` percent, and unmutes
@@ -37,7 +39,7 @@ pub fn set_volume(level: u32) -> Result<String, SystemError> {
     if level > LEVEL_MAX {
         return Err(SystemError::BadLevel(level));
     }
-    Ok(system::set(level)?.said())
+    Ok(SystemVolume.set(level)?.said())
 }
 
 #[cfg(test)]

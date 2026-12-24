@@ -5,12 +5,27 @@ use std::io;
 
 use libc::{pthread_get_qos_class_np, pthread_self, pthread_set_qos_class_self_np, qos_class_t};
 
+use super::contract::{PriorityError, ThreadPriority};
 use super::level::{Priority, Raised};
+
+/// The system's thread priority.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SystemPriority;
+
+impl ThreadPriority for SystemPriority {
+    fn raise_current(&self) -> Result<Raised, PriorityError> {
+        raise_current().map_err(PriorityError)
+    }
+
+    fn current(&self) -> Result<Priority, PriorityError> {
+        current().map_err(PriorityError)
+    }
+}
 
 /// `QOS_CLASS_USER_INTERACTIVE`: work the user is waiting on right now.
 const USER_INTERACTIVE: u32 = 0x21;
 
-pub(super) fn raise_current() -> io::Result<Raised> {
+fn raise_current() -> io::Result<Raised> {
     let before = qos_class()?;
     if before != USER_INTERACTIVE {
         // SAFETY: sets the calling thread's own class; no pointer.
@@ -26,7 +41,7 @@ pub(super) fn raise_current() -> io::Result<Raised> {
     })
 }
 
-pub(super) fn current() -> io::Result<Priority> {
+fn current() -> io::Result<Priority> {
     qos_class().map(Priority::QosClass)
 }
 
