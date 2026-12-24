@@ -508,7 +508,7 @@ describe("the window that adds a connection", () => {
 
   it.each([
     [AGENDA, "Qu'est-ce que j'ai demain ?"],
-    [GMAIL, "J'ai reçu des mails importants aujourd'hui ?"],
+    [GMAIL, "J'ai reçu des e-mails importants aujourd'hui ?"],
   ])("offers the example of $name once connected, and sends it with « Essayer »", async (service, example) => {
     const window = await ready(service, { "turn.submit": { status: "accepted" } });
     expect(window.dialog().textContent).toContain(`« ${example} »`);

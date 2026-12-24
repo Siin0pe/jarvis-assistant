@@ -109,7 +109,7 @@ export const connectionTexts = {
       /** What « Essayer » sends, one request per known service. */
       examples: {
         google_calendar: "Qu'est-ce que j'ai demain ?",
-        gmail: "J'ai reçu des mails importants aujourd'hui ?",
+        gmail: "J'ai reçu des e-mails importants aujourd'hui ?",
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => `« ${request} »`,
       askAnything: (name: string) =>
