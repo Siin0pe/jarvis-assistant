@@ -2,14 +2,20 @@
 
 use windows::System::Power::{BatteryStatus, PowerManager, PowerSupplyStatus};
 
+use super::contract::BatteryReader;
 use crate::power::Battery;
 
-pub(super) fn read() -> Option<Battery> {
-    battery(
-        PowerManager::BatteryStatus().ok()?,
-        PowerManager::RemainingChargePercent().ok(),
-        PowerManager::PowerSupplyStatus().ok(),
-    )
+/// The system's battery.
+pub(super) struct SystemBattery;
+
+impl BatteryReader for SystemBattery {
+    fn read(&self) -> Option<Battery> {
+        battery(
+            PowerManager::BatteryStatus().ok()?,
+            PowerManager::RemainingChargePercent().ok(),
+            PowerManager::PowerSupplyStatus().ok(),
+        )
+    }
 }
 
 /// The battery as Windows tells it, `None` without one: Windows then says
