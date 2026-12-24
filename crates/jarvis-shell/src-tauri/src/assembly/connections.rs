@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use jarvis_core::{ConnectionHost, EventBus};
-use jarvis_plugins::{HttpConnector, SystemBrowser, google_servers};
+use jarvis_core::{ConnectionHost, EventBus, ServerSearch};
+use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers};
 use jarvis_protocol::{
     Connection, ConnectionStore, ConnectionVault, Lang, McpConnector, ServerHost,
 };
@@ -21,14 +21,15 @@ pub(super) fn recorded(config: &Config) -> Vec<Connection> {
         .collect()
 }
 
-/// The host of the `recorded` connections, their tools given to `servers`.
+/// The host of the `recorded` connections, their tools given to `servers`,
+/// and the search for a service's server, which reaches them the same way.
 pub(super) fn connection_host(
     servers: Arc<dyn ServerHost>,
     store: &Arc<ConfigStore>,
     bus: &EventBus,
     language: Lang,
     recorded: Vec<Connection>,
-) -> ConnectionHost {
+) -> (ConnectionHost, ServerSearch) {
     let connector: Arc<dyn McpConnector> = Arc::new(
         HttpConnector::new(
             Arc::clone(store) as Arc<dyn ConnectionVault>,
@@ -36,12 +37,14 @@ pub(super) fn connection_host(
         )
         .with_registered(google_servers()),
     );
-    ConnectionHost::new(
+    let search = ServerSearch::new(Arc::clone(&connector), Arc::new(McpRegistry::default()));
+    let host = ConnectionHost::new(
         connector,
         servers,
         Arc::clone(store) as Arc<dyn ConnectionStore>,
         bus.clone(),
         language,
         recorded,
-    )
+    );
+    (host, search)
 }

@@ -152,6 +152,27 @@ impl ConnectionUrl {
         &self.0
     }
 
+    /// Whether the address may be an online server found by a search:
+    /// `https`, to a domain name of two labels or more that is not one of a
+    /// local network's (`localhost`, `localdomain`, `local` of multicast DNS,
+    /// `internal`, `lan`, `home.arpa`), never an IP address.
+    #[must_use]
+    pub fn is_public(&self) -> bool {
+        let Ok(url) = url::Url::parse(&self.0) else {
+            return false;
+        };
+        let Some(url::Host::Domain(domain)) = url.host() else {
+            return false;
+        };
+        let domain = domain.trim_end_matches('.');
+        let local = matches!(
+            domain.rsplit('.').next(),
+            Some("localhost" | "localdomain" | "local" | "internal" | "lan")
+        ) || domain == "home.arpa"
+            || domain.ends_with(".home.arpa");
+        url.scheme() == "https" && domain.contains('.') && !local
+    }
+
     /// The server's host, as the address names it: `mcp.example.com`,
     /// `127.0.0.1`, `[::1]`. What a card shows of who serves it: the
     /// address cannot claim another.

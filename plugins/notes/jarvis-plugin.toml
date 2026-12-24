@@ -2,7 +2,9 @@
 # and lists, searches, reads, changes and removes it. It reaches nothing
 # outside its own file and needs no right. A note is changed or removed by an
 # id a tool gave (ADR-0112), and a removal asks first, on a card that names
-# the note by the line a tool wrote for it (ADR-0139).
+# the note by the line a tool wrote for it (ADR-0139). Its window (`window/`)
+# lists and searches the notes, adds one, changes one and removes one, through
+# its own tools only.
 [plugin]
 id = "jarvis.notes"
 name = "Mes notes"
@@ -11,6 +13,9 @@ version = "0.1.0"
 api = "1"
 icon = "document"
 defaultEnabled = false
+
+[front.window]
+page = "window/index.html"
 
 [engine]
 mcp = [{ name = "notes", bin = "jarvis-notes" }]
