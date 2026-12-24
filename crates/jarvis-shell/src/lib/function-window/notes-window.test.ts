@@ -68,8 +68,9 @@ function texts(): string[] {
 }
 
 function find(label: string): HTMLButtonElement {
-  const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-  if (button === null) throw new Error(`no button ${label}`);
+  // Compared, not put in a selector: the English labels hold double quotes.
+  const button = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label);
+  if (button === undefined) throw new Error(`no button ${label}`);
   return button;
 }
 
