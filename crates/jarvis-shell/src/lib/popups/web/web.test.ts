@@ -153,7 +153,7 @@ describe("WebSearchPopup", () => {
   });
 });
 
-// Every way to write this machine's own addresses; `capabilities/default.json` is the shell's second line.
+// Every way to write this machine's own addresses.
 describe("linkOf", () => {
   it("never links this machine's own addresses, nor anything but http and https", () => {
     for (const url of cases.refused) expect(linkOf(url), url).toBeNull();

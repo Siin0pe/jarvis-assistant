@@ -22,10 +22,10 @@ export interface WebAnswer {
 
 /**
  * The address a source's link may carry: an `http:` or `https:` URL away
- * from this machine, else `null` and the source is shown without a link.
- * The shell opens nothing else either (`capabilities/default.json`): a
+ * from this machine, else `null` and the source is shown without a link: a
  * `javascript:` or `file:` address from a search result never reaches an
- * `href`, nor one of the HUD's own or a local service's.
+ * `href`, nor one of the HUD's own or a local service's. The shell's
+ * capability checks the scheme only, so local addresses are refused here.
  */
 export function linkOf(url: string): string | null {
   let parsed: URL;
