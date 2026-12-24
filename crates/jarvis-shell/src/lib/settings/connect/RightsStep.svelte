@@ -2,12 +2,15 @@
   // The second step: what Jarvis will read and do, before anything is
   // recorded. A server given by its address says its sign-in service and,
   // when it gives them, the rights it asks (ADR-0103); its name can change.
+  // One a search found keeps the service's name, and how far to trust it.
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import TextField from "../../ui/TextField.svelte";
   import { NAME_MAX, type Service } from "../connections";
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
+  import Facts from "./Facts.svelte";
+  import { factsOf, foundHeader, knownHeader } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
@@ -19,7 +22,7 @@
     onback,
   }: {
     service: Service;
-    /** The name of a server given by its address. */
+    /** The name of a server not in the catalogue. */
     name?: string;
     /** The connection is being recorded. */
     working: boolean;
@@ -30,7 +33,6 @@
   } = $props();
 
   const dialog = texts.connections.dialog;
-  const url = $derived(service.kind === "known" ? service.entry.url : service.url);
   const blocked = $derived(working || (service.kind === "typed" && name.trim() === ""));
 
   function onkeydown(event: KeyboardEvent): void {
@@ -41,12 +43,7 @@
 </script>
 
 {#if service.kind === "known"}
-  <ServiceHeader
-    service={service.entry.id}
-    name={service.entry.name}
-    tag={dialog.knownBy(service.entry.publisher)}
-    trusted
-  />
+  <ServiceHeader {...knownHeader(service.entry)} />
   <div class="can">
     <div>
       <h3>{dialog.jarvisReads}</h3>
@@ -66,25 +63,22 @@
     </div>
   </div>
 {:else}
-  <ServiceHeader service={null} name={name.trim() || url} tag={dialog.typed} />
+  {#if service.kind === "found"}
+    <ServiceHeader {...foundHeader(service.server, name)} />
+  {:else}
+    <ServiceHeader service={null} name={name.trim() || service.url} tag={dialog.typed} />
+  {/if}
   <div class="can">
     <div>
       <h3>{dialog.opens}</h3>
       <p>{service.proposal.account ? dialog.opensText : dialog.opensWithoutAccount}</p>
     </div>
   </div>
-  <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
-{/if}
-<dl>
-  <dt>{texts.connections.address}</dt>
-  <dd>{url}</dd>
-  <dt>{dialog.signIn}</dt>
-  <dd>{service.kind === "known" ? dialog.yourAccount(service.entry.publisher) : service.proposal.signIn}</dd>
-  {#if service.kind === "typed" && service.proposal.scopes !== null}
-    <dt>{dialog.scopes}</dt>
-    <dd>{service.proposal.scopes}</dd>
+  {#if service.kind === "typed"}
+    <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
   {/if}
-</dl>
+{/if}
+<Facts {...factsOf(service, name)} />
 {#if problem !== null}
   <AlertBox title={problem} />
 {/if}
@@ -98,9 +92,7 @@
 <style>
   h3,
   p,
-  ul,
-  dl,
-  dd {
+  ul {
     margin: 0;
   }
 
@@ -125,21 +117,5 @@
   ul {
     padding: 0;
     list-style: none;
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-8) var(--space-16);
-    font-size: var(--text-small);
-  }
-
-  dt {
-    color: var(--color-text-muted);
-  }
-
-  dd {
-    color: var(--color-text-soft);
-    overflow-wrap: anywhere;
   }
 </style>

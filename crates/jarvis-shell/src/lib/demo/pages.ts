@@ -40,6 +40,9 @@ import FileChangeDemo from "./FileChangeDemo.svelte";
 import ScreenLookDemo from "./ScreenLookDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
+/** The screens of the search for a service, in the window that adds a connection. */
+const SEARCH_DEMOS = ["_searching", "_found", "_unofficial", "_servers", "_none", "_unreachable"];
+
 /** Demo pages, by `?demo=` name. */
 export const demoPages: Partial<Record<string, Component>> = {
   // The commands' bridge: `status` and `profile.list`.
@@ -60,7 +63,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_listening_wayland: SettingsWaylandDemo,
   // The window that adds a connection, a screen at a time, in each theme.
   ...Object.fromEntries(
-    ["", "_rights", "_address", "_waiting", "_ready"].flatMap((screen) =>
+    ["", "_rights", "_address", "_waiting", "_ready", ...SEARCH_DEMOS].flatMap((screen) =>
       ["", "_light"].map((theme) => [`settings_connection${screen}${theme}`, SettingsConnectionDemo]),
     ),
   ),

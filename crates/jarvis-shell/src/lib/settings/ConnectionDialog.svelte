@@ -1,7 +1,9 @@
 <script lang="ts">
-  // The window that adds a connection (ADR-0103): one field for a known
-  // service's name or a server's address, then its rights, the sign-in in
-  // the browser and how it ended. Connected, a known service offers a request
+  // The window that adds a connection (ADR-0103): one field for a service's
+  // name or a server's address, then its rights, the sign-in in the browser
+  // and how it ended. A name the catalogue does not hold is searched for
+  // (`connection.search`, ADR-0140), and the server chosen is read before it
+  // is shown. Connected, a known service offers a request
   // that « Essayer » sends. Nothing is recorded before « Se
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
@@ -14,12 +16,11 @@
   import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
   import type { CatalogueId } from "../protocol/CatalogueId";
-  import type { CommandError } from "../protocol/CommandError";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
-  import type { ConnectionFailure } from "../protocol/ConnectionFailure";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { ConnectionState } from "../protocol/ConnectionState";
+  import type { FoundServer } from "../protocol/FoundServer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
@@ -28,20 +29,24 @@
   import AlertBox from "./connect/AlertBox.svelte";
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
+  import FoundStep from "./connect/FoundStep.svelte";
+  import { isOfficial, letterOf, signInName } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
   import ServiceHeader from "./connect/ServiceHeader.svelte";
   import Spinner from "./connect/Spinner.svelte";
   import Trail from "./connect/Trail.svelte";
   import WaitingStep from "./connect/WaitingStep.svelte";
+  import { createLookup, heading } from "./connect/lookup";
+  import { presentModal } from "./connect/present";
+  import type { View } from "./connect/view";
   import {
     addedAt,
+    connectionText,
     entryAt,
     following,
     isConnected,
     looksLikeAddress,
-    proposal,
-    proposedName,
     refusalOf,
     typedAddress,
     type Service,
@@ -72,16 +77,6 @@
     onclose: () => void;
   } = $props();
 
-  type View =
-    | { kind: "choose" }
-    | { kind: "reading" }
-    | { kind: "unknown"; typed: string }
-    | { kind: "unread"; title: string; advice: string | null; again: { url: string; label: string } | null }
-    | { kind: "added"; service: CatalogueId | null; name: string; connectionId: ConnectionId }
-    | { kind: "rights"; service: Service }
-    | { kind: "unsupported"; name: string }
-    | { kind: "follow"; service: Service; info: ConnectionInfo };
-
   const dialog = texts.connections.dialog;
 
   let view = $state.raw<View>({ kind: "choose" });
@@ -99,8 +94,6 @@
   let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
-  // The last address read, whose answer alone counts.
-  let reading = 0;
   // The connect or reopen under way, which a cancel waits for.
   let connecting: Promise<void> = Promise.resolve();
   let cancelled = false;
@@ -128,34 +121,9 @@
     });
   });
 
-  function present(node: HTMLDialogElement) {
-    const previous = document.activeElement;
-    // Escape is this window's alone: the page's would leave the settings under
-    // it. Its default stays, which sends `cancel`. Heard from `window`, since
-    // the focus may have fallen to `body`; a key from another layer passes.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !(event.target instanceof Node)) return;
-      if (event.target === document.body || node.contains(event.target)) event.stopPropagation();
-    };
-    // A key held down on one screen must not press the next screen's button.
-    // Stopped on the way down, before any step's own handler.
-    const held = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || !event.repeat) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    window.addEventListener("keydown", escape, true);
-    node.addEventListener("keydown", held, true);
-    node.showModal();
-    return {
-      destroy() {
-        gone = true;
-        window.removeEventListener("keydown", escape, true);
-        node.removeEventListener("keydown", held, true);
-        if (node.open) node.close();
-        if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
-      },
-    };
+  function leaving(): void {
+    lookup.abandon();
+    gone = true;
   }
 
   /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
@@ -183,19 +151,28 @@
     }
   }
 
+  const lookup = createLookup({
+    ask,
+    show: (next) => (view = next),
+    named: (proposed) => (name = proposed),
+    rights,
+    known: () => known,
+    alreadyAdded,
+  });
+
   // Without the catalogue the window still adds a server by its address.
   void ask({ type: "connection.catalogue" }).then((outcome) => {
     if (outcome?.status === "connection_catalogue") known = outcome.entries;
   });
 
   function home(): void {
-    reading += 1;
+    lookup.abandon();
     address = "";
     view = { kind: "choose" };
   }
 
   function edited(): void {
-    reading += 1;
+    lookup.abandon();
     view = { kind: "choose" };
   }
 
@@ -214,53 +191,25 @@
     else rights({ kind: "known", entry });
   }
 
+  /** Shows the way to the page of the connection already at `url`, if there is one. */
+  function alreadyAdded(url: string, entry: CatalogueEntry | undefined): boolean {
+    const existing = addedAt(connections, url);
+    if (existing !== null) added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    return existing !== null;
+  }
+
   function entered(typed: string): void {
     if (view.kind === "added") return show(view.connectionId);
+    if (view.kind === "searching") return;
+    // Enter never passes the warning of another server than the service's.
+    if (view.kind === "found") {
+      if (isOfficial(view.service)) rights(view.service);
+      return;
+    }
     const url = typedAddress(typed);
-    if (url !== null) void read(url);
+    if (url !== null) void lookup.read(url);
     else if (looksLikeAddress(typed)) view = { kind: "unread", title: dialog.badUrl, advice: null, again: null };
-    else view = { kind: "unknown", typed };
-  }
-
-  async function read(url: string): Promise<void> {
-    const existing = addedAt(connections, url);
-    const entry = entryAt(known, url);
-    if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
-    if (entry !== undefined) return rights({ kind: "known", entry });
-    const asked = ++reading;
-    view = { kind: "reading" };
-    const outcome = await ask({ type: "connection.inspect", url });
-    if (asked !== reading) return;
-    if (outcome?.status === "connection_metadata") {
-      const { metadata } = outcome;
-      const found = proposal(metadata);
-      name = proposedName(metadata.url);
-      if (found.unsupported) view = { kind: "unsupported", name };
-      else rights({ kind: "typed", url: metadata.url, proposal: found });
-    } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
-      view = { kind: "unsupported", name: proposedName(url) };
-    } else view = unread(url, outcome);
-  }
-
-  function unread(url: string, outcome: CommandOutcome | null): View {
-    const again = { url, label: texts.connections.retry };
-    const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
-    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
-    return {
-      kind: "unread",
-      title: heading(texts.connections.failures[failure]),
-      advice: texts.connections.adviceBeforeAdding[failure],
-      again: failure === "not_mcp" ? { url, label: dialog.readAgain } : again,
-    };
-  }
-
-  function failureOf(error: CommandError): ConnectionFailure | null {
-    return error.code === "connection_failed" ? error.failure : null;
-  }
-
-  /** A failure's sentence as a title. */
-  function heading(sentence: string): string {
-    return sentence.replace(/\.$/, "");
+    else void lookup.search(typed);
   }
 
   async function add(service: Service): Promise<void> {
@@ -275,7 +224,13 @@
             url: service.entry.url,
             publisher: service.entry.publisher,
           }
-        : { type: "connection.add", name: name.trim(), url: service.url, publisher: null },
+        : {
+            type: "connection.add",
+            name: name.trim(),
+            url: service.url,
+            // The domain the registry checked; none when the user gave the address.
+            publisher: service.kind === "found" ? publisherOf(service.server) : null,
+          },
     );
     // Added since the page read its list, by Jarvis say: its name is read again.
     const twin = outcome?.status === "rejected" && outcome.error.code === "connection_exists" ? outcome.error : null;
@@ -296,6 +251,10 @@
           : undefined;
       added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
     } else problem = refusalOf(outcome);
+  }
+
+  function publisherOf(server: FoundServer): string | null {
+    return connectionText(server.publisher);
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
@@ -367,7 +326,7 @@
   }
 </script>
 
-<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:present {oncancel} onclose={closed}>
+<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
   <Corners />
   <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
   <Trail {step} />
@@ -387,7 +346,11 @@
     {@const service = view.service}
     {@const connection = view.info.connection}
     {@const catalogued = entryAt(known, connection.url)?.id ?? null}
-    <ServiceHeader service={catalogued} name={connection.name} />
+    <ServiceHeader
+      service={catalogued}
+      name={connection.name}
+      letter={service.kind === "found" ? letterOf(connection.name) : undefined}
+    />
     {#if refusal !== null}
       <FailureStep
         title={heading(refusal.why)}
@@ -408,7 +371,7 @@
       />
     {:else}
       <WaitingStep
-        who={service.kind === "known" ? service.entry.publisher : connection.name}
+        who={signInName(service, connection.name)}
         signingIn={shown.signingIn}
         {working}
         {reducedMotion}
@@ -421,10 +384,12 @@
       bind:value={address}
       entries={known}
       {connections}
-      invalid={view.kind === "unknown" || view.kind === "unread"}
+      invalid={view.kind === "unread"}
       onedit={edited}
       onpick={pick}
       onenter={entered}
+      servers={view.kind === "servers" ? view.servers : null}
+      onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}
       children={view.kind === "choose" ? undefined : came}
     />
     {#if view.kind === "choose"}
@@ -437,15 +402,23 @@
   {#if view.kind === "reading"}
     <Spinner text={dialog.reading} {reducedMotion} />
     <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
-  {:else if view.kind === "unknown"}
-    <AlertBox title={dialog.unknown(view.typed)} advice={dialog.unknownAdvice} />
-    <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
+  {:else if view.kind === "searching"}
+    <Spinner text={dialog.searching(view.typed)} {reducedMotion} />
+    <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
+  {:else if view.kind === "servers"}
+    <Actions>
+      <Button onclick={home}>{dialog.searchOther}</Button>
+      <Button onclick={onclose}>{dialog.close}</Button>
+    </Actions>
+  {:else if view.kind === "found"}
+    {@const service = view.service}
+    <FoundStep {service} {name} onproceed={() => rights(service)} onanother={home} />
   {:else if view.kind === "unread"}
     {@const again = view.again}
     <AlertBox title={view.title} advice={view.advice} />
     <Actions>
       {#if again !== null}
-        <Button variant="primary" onclick={() => void read(again.url)}>{again.label}</Button>
+        <Button variant="primary" onclick={again.run}>{again.label}</Button>
       {/if}
       <Button onclick={onclose}>{dialog.close}</Button>
     </Actions>

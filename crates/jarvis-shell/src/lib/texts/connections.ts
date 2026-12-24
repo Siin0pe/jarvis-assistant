@@ -5,6 +5,7 @@ import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionChange } from "../protocol/ConnectionChange";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionReading } from "../protocol/ConnectionReading";
+import type { ServerOrigin } from "../protocol/ServerOrigin";
 import { UNREACHABLE } from "./shared";
 
 export const connectionTexts = {
@@ -67,13 +68,29 @@ export const connectionTexts = {
       choose: "Choisir",
       added: "Déjà ajouté",
       enterAddress: "Entrée pour lire cette adresse.",
-      enterName: "Entrée pour continuer.",
+      enterName: (name: string) => `Entrée pour chercher « ${name} ».`,
       keys: "Flèches pour choisir, Entrée pour continuer, Échap pour fermer.",
       reading: "Je lis cette adresse…",
       stop: "Arrêter",
       badUrl: "Écris une adresse complète qui commence par https://.",
-      unknown: (name: string) => `Je ne connais pas encore « ${name} »`,
-      unknownAdvice: "Colle l'adresse de son serveur : elle est souvent dans l'aide du service, à « MCP ».",
+      searching: (name: string) => `Je cherche le serveur de « ${name} »…`,
+      nothing: (name: string) => `Je n'ai rien trouvé de fiable pour « ${name} »`,
+      nothingAdvice: "Vérifie le nom, ou colle l'adresse du serveur : elle est souvent dans l'aide du service, à « MCP ».",
+      searchAgain: "Chercher à nouveau",
+      serversFound: "Serveurs trouvés",
+      official: "Serveur officiel : son adresse est bien celle du service",
+      unofficial: "Serveur non officiel",
+      beforeContinuing: "Vérifie avant de continuer",
+      unofficialAdvice:
+        "Quelqu'un d'autre que le service l'a mis en ligne. Il verra ce que tu lui demandes et ce que ton compte lui ouvre.",
+      foundIn: "Trouvée dans",
+      origins: {
+        catalogue: "Le catalogue de Jarvis",
+        registry: "Annuaire des serveurs MCP",
+      } satisfies Record<ServerOrigin, string>,
+      proceed: "Continuer",
+      proceedAnyway: "Continuer quand même",
+      searchOther: "Chercher autre chose",
       unreadAdvice: "Réessaie dans un instant.",
       readAgain: "Lire à nouveau",
       close: "Fermer",

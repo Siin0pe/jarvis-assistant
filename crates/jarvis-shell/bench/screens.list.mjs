@@ -718,18 +718,24 @@ export default [
     tickets: ["JAR-154", "JAR-351", "JAR-372"],
   },
   ...[
-    ["", "le champ et les services connus"],
-    ["_rights", "les droits d'un service connu"],
-    ["_address", "les droits d'une adresse collée"],
-    ["_waiting", "l'attente du navigateur"],
-    ["_ready", "« C'est prêt » et son exemple"],
-  ].flatMap(([screen, what]) =>
+    ["", "le champ et les services connus", "JAR-580"],
+    ["_rights", "les droits d'un service connu", "JAR-580"],
+    ["_address", "les droits d'une adresse collée", "JAR-580"],
+    ["_waiting", "l'attente du navigateur", "JAR-580"],
+    ["_ready", "« C'est prêt » et son exemple", "JAR-581"],
+    ["_searching", "la recherche d'un service en cours", "JAR-582"],
+    ["_found", "le serveur officiel trouvé", "JAR-582"],
+    ["_unofficial", "le serveur non officiel et son avertissement", "JAR-582"],
+    ["_servers", "plusieurs serveurs au choix", "JAR-582"],
+    ["_none", "le service introuvable", "JAR-582"],
+    ["_unreachable", "le service injoignable", "JAR-582"],
+  ].flatMap(([screen, what, ticket]) =>
     ["", "_light"].map((theme) => ({
       name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),
       title: `Ajouter une connexion : ${what}${theme === "" ? "" : ", thème clair"} (?demo=settings_connection${screen}${theme})`,
       demo: `settings_connection${screen}${theme}`,
       t: 2000,
-      tickets: screen === "_ready" ? ["JAR-581"] : ["JAR-580"],
+      tickets: [ticket],
     })),
   ),
   {

@@ -42,7 +42,7 @@
      * (`settings_restart`): the capture bench cannot scroll.
      */
     scrollTo?: string | null;
-    answer?: (command: Command, store: HudStore) => CommandOutcome | null;
+    answer?: (command: Command, store: HudStore) => CommandOutcome | Promise<CommandOutcome> | null;
   } = $props();
 
   let store: HudStore | null = $state(null);
