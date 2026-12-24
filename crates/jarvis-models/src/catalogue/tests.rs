@@ -443,3 +443,21 @@ fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
     );
     assert_eq!(with_custom.active, mine.active);
 }
+
+#[test]
+fn listening_and_the_voices_count_only_the_light_recognition_model() {
+    let manifest = Manifest::bundled().unwrap();
+    let every: u64 = manifest
+        .needed()
+        .filter(|(_, part)| matches!(part, ModelPart::Listening | ModelPart::Voice))
+        .flat_map(|(model, _)| &model.files)
+        .map(|file| file.size)
+        .sum();
+    let chosen_later: u64 = RecognitionModel::ALL
+        .iter()
+        .filter(|model| **model != RecognitionModel::Light)
+        .filter_map(|model| download_bytes(&manifest, model.model_id()))
+        .sum();
+    assert!(chosen_later > 0);
+    assert_eq!(speech_bytes(&manifest), every - chosen_later);
+}

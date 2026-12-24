@@ -105,13 +105,14 @@ describe("GeneralSection", () => {
       "onboarding.restart": {
         status: "onboarding",
         onboarding: {
-          steps: ["welcome", "machine", "model", "voice", "microphone", "download", "ready"],
+          steps: ["folder", "welcome", "machine", "model", "voice", "microphone", "download", "ready"],
           step: "welcome",
           open: true,
           relaunched: true,
           machine: null,
           models: [],
           profileChosen: false,
+          modelsFolder: null,
         },
       },
     });

@@ -144,6 +144,22 @@ async fn voice_opens(installer: &ModelInstaller, patience: Duration) -> bool {
 }
 
 #[tokio::test]
+async fn no_listed_model_does_not_open_the_voice() {
+    // Before the journey's folder step is left, the installer lists no model
+    // (ADR-0129): the voice waits instead of opening with nothing.
+    let installer = ModelInstaller::new(
+        EventBus::new(),
+        Arc::new(InstantStore {
+            needed: Vec::new(),
+            failing: &[],
+        }),
+    );
+    installer.start().await;
+
+    assert!(!voice_opens(&installer, Duration::from_millis(50)).await);
+}
+
+#[tokio::test]
 async fn the_voice_opens_once_its_models_are_installed_whatever_the_language_model() {
     // A first launch opens the voice for the journey's voice test and its
     // microphone step, while the language model still downloads or failed.

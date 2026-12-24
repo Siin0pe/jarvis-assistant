@@ -1,0 +1,32 @@
+//! Stopping Jarvis at the end of a run: the telemetry, the conversation, the
+//! plugins, the model server and the last writes.
+
+use jarvis_protocol::ModelServer;
+
+use super::Jarvis;
+
+impl Jarvis {
+    /// At the end of Jarvis: stops the telemetry, closes the conversation (a running turn ends
+    /// as interrupted, its partial answer kept), stops the plugins and the model server,
+    /// then waits for the last turns and settings to be recorded.
+    pub async fn stop(&self) {
+        // Nothing is measured for a HUD that is gone.
+        self.telemetry.set_visible(false).await;
+        self.orchestrator.close_session().await;
+        // Independent: the last writes need no model.
+        let (server, (), (), (), (), ()) = tokio::join!(
+            self.server.stop(),
+            self.plugins.shutdown(),
+            self.connections.shutdown(),
+            self.sessions.flush(),
+            // After the history's writes, which it waits for itself.
+            self.memory.flush(),
+            self.orchestrator.flush_settings()
+        );
+        if let Err(err) = server {
+            tracing::warn!(error = %err, "model server did not stop cleanly");
+        }
+        // Last: on Windows the installer takes over and ends Jarvis.
+        self.updates.install_on_exit().await;
+    }
+}
