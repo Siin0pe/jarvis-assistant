@@ -103,42 +103,6 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
-  /** A card asked at 1 000 ms and answered 100 ms later, during its entry. */
-  async function answeredWhileEntering(reducedMotion: boolean) {
-    let now = 1_000;
-    const store = new HudStore({ now: () => now });
-    store.state.settings = settings({ reducedMotion });
-    const root = render(Approval, { store, send: sender().send });
-    const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
-    const receive = (seq: number, event: EventEnvelope["event"]) =>
-      store.receive({ seq, tsMs: now, turnId: "turn-1", event });
-    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
-    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
-    flushSync();
-    expect(find(root, "[role=dialog]")).not.toBeNull();
-    now = 1_100;
-    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
-    flushSync();
-    const leave = () => {
-      now = 1_100 + LEAVE_MS;
-    };
-    return { root, leave };
-  }
-
-  it("leaves from the opacity it had reached when answered during its entry", async () => {
-    const { root, leave } = await answeredWhileEntering(false);
-    const opacity = Number(find(root, "[role=dialog]").style.opacity);
-    expect(opacity).toBeCloseTo(progress(1_100, 1_000, ENTER_MS), 10);
-    expect(opacity).toBeLessThan(1);
-    leave();
-    await vi.waitFor(() => expect(root.querySelector("[role=dialog]")).toBeNull());
-  });
-
-  it("is gone at once when answered during its entry with less motion", async () => {
-    const { root } = await answeredWhileEntering(true);
-    expect(root.querySelector("[role=dialog]")).toBeNull();
-  });
-
   it("offers « always » for the whole tool, never after text from outside", async () => {
     const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);
@@ -216,5 +180,41 @@ describe("the approval card", () => {
     find(root, "button").click();
     await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toBe(texts.approval.refused));
     expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  /** A card asked at 1 000 ms and answered 100 ms later, during its entry. */
+  async function answeredWhileEntering(reducedMotion: boolean) {
+    let now = 1_000;
+    const store = new HudStore({ now: () => now });
+    store.state.settings = settings({ reducedMotion });
+    const root = render(Approval, { store, send: sender().send });
+    const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
+    const receive = (seq: number, event: EventEnvelope["event"]) =>
+      store.receive({ seq, tsMs: now, turnId: "turn-1", event });
+    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    flushSync();
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    now = 1_100;
+    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
+    flushSync();
+    const leave = () => {
+      now = 1_100 + LEAVE_MS;
+    };
+    return { root, leave };
+  }
+
+  it("leaves from the opacity it had reached when answered during its entry", async () => {
+    const { root, leave } = await answeredWhileEntering(false);
+    const opacity = Number(find(root, "[role=dialog]").style.opacity);
+    expect(opacity).toBeCloseTo(progress(1_100, 1_000, ENTER_MS), 10);
+    expect(opacity).toBeLessThan(1);
+    leave();
+    await vi.waitFor(() => expect(root.querySelector("[role=dialog]")).toBeNull());
+  });
+
+  it("is gone at once when answered during its entry with less motion", async () => {
+    const { root } = await answeredWhileEntering(true);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 });
