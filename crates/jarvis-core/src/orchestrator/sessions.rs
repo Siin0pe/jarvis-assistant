@@ -72,9 +72,9 @@ impl Orchestrator {
             Err(err) => return unavailable(&err),
         };
         // Held while the session changes, as `close_session` holds it.
-        let closed = {
-            let _running = self.interrupt_held().await;
-            self.shared.lock().resume(session)
+        let closed = match self.interrupt_for_change().await {
+            Ok(_running) => self.shared.lock().resume(session),
+            Err(error) => return CommandOutcome::Rejected { error },
         };
         self.remember(&closed);
         CommandOutcome::Accepted
@@ -92,6 +92,13 @@ impl Orchestrator {
     /// never recorded.
     pub(super) async fn history_delete(&self, session_id: SessionId) -> CommandOutcome {
         let _change = self.history_change.lock().await;
+        // What an install records is already written: nothing is deleted
+        // under it, the open session or another.
+        if self.running.lock().await.installing() {
+            return CommandOutcome::Rejected {
+                error: CommandError::UpdateInstalling,
+            };
+        }
         let open = {
             let shared = self.shared.lock();
             shared.session.id() == &session_id && !shared.session.is_empty()
@@ -99,7 +106,10 @@ impl Orchestrator {
         if !open {
             return deleted(self.sessions.delete(session_id.clone()).await, session_id);
         }
-        let _running = self.interrupt_held().await;
+        let _running = match self.interrupt_for_change().await {
+            Ok(running) => running,
+            Err(error) => return CommandOutcome::Rejected { error },
+        };
         let profile = self.profiles.active();
         let closed = self.shared.lock().take(&profile);
         match self.sessions.delete(session_id.clone()).await {

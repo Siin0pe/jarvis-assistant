@@ -108,9 +108,15 @@ impl Orchestrator {
                 // Held until the switch is accepted, so no turn starts on a
                 // model about to stop.
                 let running = self.running.lock().await;
+                // Jarvis restarts: the change is given up.
+                if running.installing() {
+                    self.pending_profile.lock().cancel();
+                    tracing::info!("an update is being installed: the profile stays");
+                    return;
+                }
                 let next = running
-                    .as_ref()
-                    .filter(|next| next.is_live() && next.turn_id != waited)
+                    .live_turn()
+                    .filter(|next| next.turn_id != waited)
                     .map(|next| next.turn_id.clone());
                 if let Some(next) = next {
                     drop(running);
