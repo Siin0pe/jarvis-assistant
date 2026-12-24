@@ -123,7 +123,7 @@ mod tests {
     use super::*;
 
     fn template(name: &str) -> Template {
-        Template::new(name, "s", "b").unwrap()
+        Template::new(name, "s", "b".to_owned()).unwrap()
     }
 
     #[test]
@@ -150,7 +150,7 @@ mod tests {
         let mut book = Book::default();
         book.add(template("Relance")).unwrap();
         book.add(template("Merci")).unwrap();
-        let renamed = Template::new("Relance devis", "s2", "b2").unwrap();
+        let renamed = Template::new("Relance devis", "s2", "b2".to_owned()).unwrap();
         assert_eq!(
             book.replace("relance", renamed).unwrap().name,
             "Relance devis"

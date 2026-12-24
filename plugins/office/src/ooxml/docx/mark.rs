@@ -15,11 +15,8 @@ pub(crate) struct Mark {
 
 impl Mark {
     #[must_use]
-    pub(crate) fn new(date: &str, next_id: u32) -> Self {
-        Self {
-            date: date.to_owned(),
-            next_id,
-        }
+    pub(crate) fn new(date: String, next_id: u32) -> Self {
+        Self { date, next_id }
     }
 
     /// The next unused id.

@@ -1,6 +1,6 @@
 # ADR-0060: Where the application reads the build's plugins
 
-- Status: Proposed
+- Status: Proposed, decisions 1 to 3 amended by [ADR-0138](ADR-0138-team-plugins-installed-afterwards.md)
 - Date: 2026-12-08
 - Tickets: JAR-175 (parent JAR-7)
 

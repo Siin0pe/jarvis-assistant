@@ -72,7 +72,7 @@ impl WebSearch {
         if text.is_empty() {
             return Err(crate::Error::NoText);
         }
-        let (text, text_cut) = truncate(&text, self.config.max_text_bytes);
+        let (text, text_cut) = truncate(text, self.config.max_text_bytes);
         let site = article
             .site_name
             .map(|name| one_line(&name))
@@ -97,7 +97,7 @@ impl WebSearch {
 /// A plain-text page: its text as it is, no readability pass.
 fn plain(body: &str, url: &Url, cut: bool, max_text: usize) -> Page {
     let text = normalize_text(body);
-    let (text, text_cut) = truncate(&text, max_text);
+    let (text, text_cut) = truncate(text, max_text);
     let site = site_of(url);
     Page {
         url: url.to_string(),
@@ -111,9 +111,7 @@ fn plain(body: &str, url: &Url, cut: bool, max_text: usize) -> Page {
 /// The media type without its parameters, lowercased; empty when the server
 /// gave none (or none `mime` could read).
 fn essence(content_type: Option<&Mime>) -> String {
-    content_type
-        .map(|kind| kind.essence_str().to_ascii_lowercase())
-        .unwrap_or_default()
+    content_type.map_or_default(|kind| kind.essence_str().to_ascii_lowercase())
 }
 
 /// Whether this tool reads that media type. A server that names none gets
@@ -128,8 +126,7 @@ fn is_readable(essence: &str) -> bool {
 /// The host of `url` without a leading `www.`.
 pub(crate) fn site_of(url: &Url) -> String {
     url.host_str()
-        .map(|host| host.strip_prefix("www.").unwrap_or(host).to_owned())
-        .unwrap_or_default()
+        .map_or_default(|host| host.trim_prefix("www.").to_owned())
 }
 
 /// `text` with its lines trimmed and at most one blank line between
@@ -157,13 +154,12 @@ fn normalize_text(text: &str) -> String {
 }
 
 /// `text` cut to `max_bytes`, on a character boundary, and whether it was.
-pub(crate) fn truncate(text: &str, max_bytes: usize) -> (String, bool) {
+pub(crate) fn truncate(mut text: String, max_bytes: usize) -> (String, bool) {
     if text.len() <= max_bytes {
-        return (text.to_owned(), false);
+        return (text, false);
     }
-    let mut end = max_bytes;
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    (text[..end].trim_end().to_owned(), true)
+    text.truncate(text.floor_char_boundary(max_bytes));
+    text.truncate(text.trim_end().len());
+    text.shrink_to_fit();
+    (text, true)
 }

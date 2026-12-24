@@ -9,7 +9,7 @@
 | macOS | aarch64 (Apple silicon) | Not checked by CI and not released ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)): the code is kept but may not compile; a build needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload, **MSVC 14.50 or newer** (Visual Studio 2026 Build Tools, v145) | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)). The prebuilt sherpa-onnx libraries the build downloads are built with MSVC 14.50, and the linker must be at least as recent as the newest tools that built its inputs ([Microsoft: C++ binary compatibility](https://learn.microsoft.com/cpp/porting/binary-compat-2015-2017#restrictions-on-binary-compatibility)): an older MSVC (14.4x, Visual Studio 2022) fails the link with unresolved symbols. Update it with the Visual Studio Installer, then `cargo clean` before building again. |
-| Rust | Stable via rustup, **1.94 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | MSRV set by `tauri-plugin-dialog` 2.9 (Tauri 2.13 needs 1.92). `rust-toolchain.toml` installs rustfmt and clippy |
+| Rust | Stable via rustup, **1.101 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | The MSRV ([ADR-0008](decisions/ADR-0008-dependency-version-policy.md)): `rustup update stable` when yours is older. `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
 
@@ -247,7 +247,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
-| MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
+| MSRV | `cargo +1.101 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, the files agents read (`check-agent-docs.mjs`; a change to an `AGENTS.md`, a `CLAUDE.md` or `docs/rules/` runs only this job), Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
@@ -286,6 +286,20 @@ For each release:
 4. Live: open the draft Release, read the notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. Beta: the Release is already published as a prerelease and the beta channel already points at it. A mistake cannot be rolled back: publish a following version that fixes it.
 
 The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version, channel, notes and updater manifest checks: `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs`, `node --test .github/scripts/release-notes.test.mjs` and `node --test .github/scripts/release-updater-json.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
+
+## Publishing the plugins
+
+The plugins are published apart from the application ([ADR-0138](decisions/ADR-0138-team-plugins-installed-afterwards.md)): `.github/workflows/plugins-release.yml` packages every plugin of `SHIPPED` and `OFFERED` (`.github/scripts/plugins-bundle/shipped.mjs`), signs their list with the update key and uploads both to the fixed `plugins` prerelease. It never touches `latest.json` or `latest-beta.json`.
+
+Once, by the repository owner: in the `release` environment (Settings, Environments), add the tag rule `plugins-v*` beside `v*`, else the `publish` job is refused. No new secret or variable.
+
+For each publication:
+
+1. Raise `version` in the manifest of each plugin whose folder changed, and merge. To stop offering a dangerous version, add `{ id, version }` to `WITHDRAWN` and raise the plugin's version or hold it back.
+2. Tag the commit of `main` and push the tag: `git tag plugins-v1`, then `git push origin plugins-v1`. The tag's number is only a name; the list's own number follows the published one.
+3. Approve the `publish` job in the `release` environment. It stops when a plugin changed under the same version, when a folder or an identifier changed alone, when the tag does not contain the commit of the published list, or when the private key does not match `TAURI_UPDATER_PUBKEY`.
+
+`plugins.json` is the current list; each one is also kept as `plugins-<number>.json`. Keep them: without the latest ones the numbers go back, which installed copies will refuse, and with none left the publication stops until they are put back. The CI of every pull request that builds the application packages the plugins and checks their list with a throwaway key.
 
 ## Code conventions
 

@@ -191,7 +191,7 @@ fn program(folder: &Path, bin: &str) -> Option<String> {
     if path.parent() != Some(folder.as_path()) || !path.is_file() {
         return None;
     }
-    path.into_os_string().into_string().ok()
+    path.into_string().ok()
 }
 
 #[cfg(test)]

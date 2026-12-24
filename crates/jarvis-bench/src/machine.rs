@@ -1,7 +1,7 @@
 //! The machine a measure ran on, as the report gives it.
 
 use serde::{Deserialize, Serialize};
-use sysinfo::System;
+use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
 
 /// What a measure depends on in the machine.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,30 +27,35 @@ pub struct Machine {
 }
 
 impl Machine {
-    /// Reads the machine running the bench.
+    /// Reads the machine running the bench; what the system does not give is
+    /// `unknown`, or 0.
     #[must_use]
     #[expect(
         clippy::cast_precision_loss,
         reason = "memory in bytes stays far below 2^52"
     )]
     pub fn current() -> Self {
-        let mut system = System::new();
-        system.refresh_cpu_list(sysinfo::CpuRefreshKind::nothing());
-        system.refresh_memory();
-        let cpu = system
-            .cpus()
+        let system = System::new_with_specifics(
+            RefreshKind::nothing()
+                .with_cpu(CpuRefreshKind::nothing())
+                .with_memory(MemoryRefreshKind::nothing().with_ram()),
+        )
+        .ok();
+        let cpus = system.as_ref().map_or_default(System::cpus);
+        let cpu = cpus
             .first()
             .map_or_else(unknown, |cpu| cpu.brand().trim().to_owned());
-        let load = System::load_average();
         Self {
-            host: System::host_name().unwrap_or_else(unknown),
+            host: System::host_name().unwrap_or_else(|_unread| unknown()),
             cpu,
-            logical_cores: system.cpus().len(),
+            logical_cores: cpus.len(),
             cpu_features: cpu_features(),
-            memory_gib: system.total_memory() as f64 / (1024.0 * 1024.0 * 1024.0),
-            os: System::long_os_version().unwrap_or_else(|| std::env::consts::OS.to_owned()),
-            kernel: System::kernel_version().unwrap_or_else(unknown),
-            load_average: [load.one, load.five, load.fifteen],
+            memory_gib: system.as_ref().map_or_default(System::total_memory) as f64
+                / (1024.0 * 1024.0 * 1024.0),
+            os: System::long_os_version().unwrap_or_else(|_unread| std::env::consts::OS.to_owned()),
+            kernel: System::kernel_version().unwrap_or_else(|_unread| unknown()),
+            load_average: System::load_average()
+                .map_or_default(|load| [load.one, load.five, load.fifteen]),
         }
     }
 }

@@ -1,14 +1,14 @@
-//! A battery's state as the system reports it, and as the model reads it.
+//! A battery's state, whatever the system.
 
 use std::fmt;
 
 /// A battery's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Battery {
+pub struct Battery {
     /// The charge, from 0 to 100, when the system knows it.
-    pub(crate) percent: Option<u8>,
+    pub percent: Option<u8>,
     /// Whether the computer is on mains power, when the system knows it.
-    pub(crate) plugged: Option<bool>,
+    pub plugged: Option<bool>,
 }
 
 impl fmt::Display for Battery {

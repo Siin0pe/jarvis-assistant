@@ -193,7 +193,7 @@ fn request_at_head(text: &str, before_words: &[&Word], after: &str) -> String {
 /// (« Tu en penses quoi, Jarvis ? » is « Tu en penses quoi ? »).
 fn request_around(before: &str, after: &str) -> String {
     let before = before.trim_end();
-    let before = before.strip_suffix(',').unwrap_or(before).trim_end();
+    let before = before.trim_suffix(',').trim_end();
     // A comma after the name goes with it; any other punctuation stays as
     // written, its space included (« penses ? »).
     let after = after
@@ -329,7 +329,7 @@ fn sounds_like_name(key: &str, onsets: &[&str]) -> bool {
         reduced
             .strip_prefix(onset)
             .and_then(|rest| rest.strip_prefix('a'))
-            .map(|rest| rest.strip_prefix('r').unwrap_or(rest))
+            .map(|rest| rest.trim_prefix('r'))
             .and_then(|rest| rest.strip_prefix('v'))
             .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
     })

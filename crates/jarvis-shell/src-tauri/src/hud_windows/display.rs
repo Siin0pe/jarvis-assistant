@@ -460,8 +460,7 @@ fn describe_screens<R: Runtime>(app: &AppHandle<R>) -> Vec<ScreenInfo> {
     let screens = read_screens(app);
     let settings = app
         .try_state::<Display>()
-        .map(|display| (display.settings)())
-        .unwrap_or_default();
+        .map_or_default(|display| (display.settings)());
     let current = screen_for(app, &settings, &screens);
     screens
         .iter()
