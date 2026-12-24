@@ -22,7 +22,7 @@ export const closedTexts = {
     rest: { title: "Micro coupé", caption: "Rétablis-le pour me parler" },
     paused: { title: "En pause", caption: "Rétablis le micro pour reprendre" },
     speaking: { title: "Je parle", caption: null },
-    waiting: { title: "J'attends ta réponse", caption: "Réponds sur la carte" },
+    waiting: { title: "J'attends ta réponse", caption: "Micro coupé : réponds sur la carte" },
   },
   ptt: {
     rest: { title: "Au repos", caption: "Maintiens Espace pour parler" },

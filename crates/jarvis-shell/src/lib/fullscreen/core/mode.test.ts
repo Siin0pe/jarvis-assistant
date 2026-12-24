@@ -56,6 +56,15 @@ describe("coreCenter", () => {
     expect(coreCenter(cut, "thinking")).toEqual({ title: "Je réfléchis", caption: null });
   });
 
+  it("says why a spoken answer is not heard when a card waits and the microphone is cut", async () => {
+    const state = await stateAt("permission_ask", 1_000);
+    state.voiceMode = "muted";
+    expect(coreCenter(state, coreMode(state))).toEqual({
+      title: "J'attends ta réponse",
+      caption: "Micro coupé : réponds sur la carte",
+    });
+  });
+
   it("names the step the core runs while Jarvis thinks", async () => {
     const searching = await stateAt("tool_turn", 1_500);
     expect(coreCenter(searching, coreMode(searching))).toEqual({
