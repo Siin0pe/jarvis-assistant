@@ -4,6 +4,9 @@
 ; `Section Uninstall`, where `CheckIfAppIsRunning` (Tauri's `process.nsh`),
 ; LogicLib, `$UpdateMode` and `$DeleteAppDataCheckboxState` are defined.
 
+; `TrimNewLines`, NSIS's own.
+!include TextFunc.nsh
+
 ; Bytes given to `K32EnumProcesses`: 16384 process ids of 4 bytes, more than a
 ; desktop session runs.
 !define JARVIS_PROCESS_IDS_BYTES 65536
@@ -200,6 +203,8 @@
   ${IfNot} ${Errors}
     FileReadUTF16LE $3 $0
     FileClose $3
+    ; The line is read with its end, which no comparison below expects.
+    ${TrimNewLines} "$0" $0
   ${EndIf}
   ${If} $0 != ""
     ; An absolute path only: a drive (`C:\`) or a UNC share (`\\`).
