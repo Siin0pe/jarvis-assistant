@@ -57,13 +57,15 @@ pub(super) fn check(
         };
     };
     let folder = label(&target);
+    let missing = source.as_ref().map_or(0, |tree| tree.missing_from(&target));
+    let needed = Bytes::new(missing);
     match validate(
         current,
         &target,
         chosen.is_some(),
         forbidden,
         free_space,
-        source.as_ref().map_or(0, |tree| tree.total),
+        missing,
         source.as_ref(),
     ) {
         Ok(free) => ModelsFolderDestination {
@@ -99,14 +101,15 @@ fn refused(
     }
 }
 
-/// Checks the destination and returns its free space when known.
+/// Checks the destination, with room for the `missing` bytes to copy, and
+/// returns its free space when known.
 pub(super) fn validate(
     current: &Path,
     target: &Path,
     chosen: bool,
     forbidden: &[PathBuf],
     free_space: &FreeSpace,
-    total: u64,
+    missing: u64,
     source: Option<&Tree>,
 ) -> Result<Option<u64>, ModelsFolderError> {
     let canonical_target = resolve_path(target);
@@ -154,14 +157,14 @@ pub(super) fn validate(
     drop(probe_file);
     let free = free_space(&probe);
     if let Some(free) = free
-        && free < total.saturating_add(RESERVE)
+        && free < missing.saturating_add(RESERVE)
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::DiskFull,
             format!(
                 "{} has {free} bytes free, {} needed with the reserve",
                 probe.display(),
-                total.saturating_add(RESERVE)
+                missing.saturating_add(RESERVE)
             ),
         ));
     }

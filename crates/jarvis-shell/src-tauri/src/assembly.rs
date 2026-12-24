@@ -450,7 +450,8 @@ impl Jarvis {
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
-        self.models_folder.start().await;
+        // Returns at once: the folder a move left is cleaned on its own task.
+        drop(self.models_folder.start());
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.
