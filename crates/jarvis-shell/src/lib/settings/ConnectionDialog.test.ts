@@ -13,7 +13,7 @@ import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionState } from "../protocol/ConnectionState";
 import { FULLSCREEN } from "../nav/screen";
 import { HudStore } from "../stores/hud.svelte";
-import { refusalTexts, texts } from "../texts";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 
@@ -528,9 +528,22 @@ describe("the window that adds a connection", () => {
     });
     button(window.dialog(), "Essayer").click();
     await settle();
-    expect(window.dialog().querySelector('[role="alert"]')?.textContent).toContain(refusalTexts.model_unavailable);
+    expect(window.dialog().querySelector('[role="alert"]')?.textContent).toContain(texts.entry.modelUnavailable);
     expect(window.nav.open).not.toHaveBeenCalled();
     expect(button(window.dialog(), "Essayer").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("drops the example's refusal once the connection is made again", async () => {
+    const window = await ready(GMAIL, {
+      "turn.submit": { status: "rejected", error: { code: "model_unavailable" } },
+    });
+    button(window.dialog(), "Essayer").click();
+    await settle();
+    publish(window.store, { status: "failed", failure: "lost" });
+    button(window.dialog(), texts.connections.retry).click();
+    await settle();
+    publish(window.store, { status: "connected", tools: [] });
+    expect(window.dialog().querySelector('[role="alert"]')).toBeNull();
   });
 
   it("sends the example once, and leaves the user be when closed before the answer", async () => {

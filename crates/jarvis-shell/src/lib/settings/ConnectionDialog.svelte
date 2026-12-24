@@ -9,8 +9,9 @@
   // component of `connect/`. Mounted while open: it opens modal,
   // and gives the focus back when it goes.
   import { tick, untrack } from "svelte";
-  import { refusal as submitRefusal, submitCommand } from "../bridge/journey";
+  import { submitCommand } from "../bridge/journey";
   import type { Send } from "../bridge/send";
+  import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
   import type { CatalogueId } from "../protocol/CatalogueId";
   import type { CommandError } from "../protocol/CommandError";
@@ -306,6 +307,7 @@
 
   async function connect(connectionId: ConnectionId): Promise<void> {
     refusal = null;
+    problem = null;
     before = followed;
     await told({ type: "connection.connect", connectionId }, () => retry(connectionId));
   }
@@ -348,7 +350,7 @@
     working = false;
     // Closed while waiting: the user stays where they are.
     if (gone) return;
-    const why = outcome === null ? texts.connections.refused.unreachable : submitRefusal(outcome);
+    const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);
     if (why !== null) {
       problem = why;
       return;
