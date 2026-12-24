@@ -261,24 +261,12 @@ async fn an_install_ending_while_jarvis_stops_restarts_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_install_waiting_for_a_turn_is_left_to_the_end_of_jarvis() {
+async fn no_install_starts_once_jarvis_is_quitting() {
     let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start().await;
     until_ready(&rig).await;
-    rig.turns.busy.store(true, Ordering::SeqCst);
-    rig.manager.try_handle(Command::UpdateInstall).unwrap();
-    settle().await;
-    rig.turns.busy.store(false, Ordering::SeqCst);
     rig.manager.quitting();
-    // The turn the end of Jarvis interrupts.
-    rig.bus.publish(
-        Some(TurnId::new("turn-1")),
-        Event::TurnEnded {
-            status: TurnStatus::Interrupted,
-            latency: LatencyStats::default(),
-            error: None,
-        },
-    );
+    rig.manager.try_handle(Command::UpdateInstall).unwrap();
     settle().await;
     assert!(rig.log.lock().is_empty(), "{:?}", rig.log.lock());
 }

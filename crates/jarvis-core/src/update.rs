@@ -395,6 +395,11 @@ impl Shared {
             let mut events = self.bus.subscribe();
             let mut result = None;
             let work: BoxFuture<'_, ()> = Box::pin(async {
+                // None starts in the middle of the end of Jarvis, which ends
+                // the running turn: `install_on_exit` installs.
+                if self.stop.is_cancelled() {
+                    return;
+                }
                 (self.ports.before_exit)().await;
                 let installed = self.install_once().await;
                 // Not once Jarvis is quitting: the user closed it.
@@ -435,9 +440,6 @@ impl Shared {
     ) -> bool {
         loop {
             tokio::select! {
-                // The end of Jarvis ends the running turn: the quit wins over
-                // that end, so no install starts in the middle of it.
-                biased;
                 () = self.stop.cancelled() => return false,
                 received = events.recv() => match received {
                     Ok(envelope) if matches!(envelope.event, Event::TurnEnded { .. }) => return true,
