@@ -146,6 +146,14 @@
     else onclose();
   }
 
+  /**
+   * The browser closes a modal at a second Escape in a row, whatever
+   * `oncancel` refused: a window the page still mounts opens again.
+   */
+  function closed(): void {
+    if (!gone && box !== undefined && !box.open) box.showModal();
+  }
+
   /** Sends `command`; `null` when it never reached the core. */
   async function ask(command: Parameters<Send>[0]): Promise<CommandOutcome | null> {
     try {
@@ -317,7 +325,7 @@
   }
 </script>
 
-<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:present {oncancel}>
+<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:present {oncancel} onclose={closed}>
   <Corners />
   <h2 id="{id}-title" class="text-section">{dialog.title}</h2>
   <Trail {step} />

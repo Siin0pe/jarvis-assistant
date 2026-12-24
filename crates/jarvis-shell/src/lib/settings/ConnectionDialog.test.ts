@@ -404,6 +404,16 @@ describe("the window that adds a connection", () => {
     expect(root.querySelector("dialog")).toBeNull();
   });
 
+  it("opens again when the browser closes it while the connection is being added", async () => {
+    const { dialog } = await open({ "connection.add": () => new Promise<CommandOutcome>(() => {}) });
+    await enter(dialog(), "gmail");
+    button(dialog(), "Se connecter").click();
+    await settle();
+    dialog().removeAttribute("open");
+    dialog().dispatchEvent(new Event("close"));
+    expect(dialog().hasAttribute("open")).toBe(true);
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();
