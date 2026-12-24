@@ -166,6 +166,44 @@ export function mailTemplates(): WindowPlugin {
   };
 }
 
+/** The notes: three, the newest first. */
+export function notes(): WindowPlugin {
+  const list = new Map<string, [string, string]>([
+    ["n1", ["Pointure de Sam : 38", "2026-12-01"]],
+    ["n2", ["Idée cadeau pour Alex : le livre sur les jardins japonais, ou un abonnement d'un an à la revue", "2026-12-20"]],
+    ["n3", ["Le code du local est 4821", "2026-12-24"]],
+  ]);
+  let next = 4;
+  function line(id: string, text: string, date: string): string {
+    const one = text.replace(/\s+/g, " ");
+    return `- ${id}: « ${one.length > 80 ? `${one.slice(0, 80).trimEnd()}…` : one} » (${date})`;
+  }
+  function listed(query: string): string {
+    if (list.size === 0) return "The user has no note.";
+    const words = query.toLowerCase().split(/\s+/);
+    const found = [...list].reverse().filter(([, [text]]) => words.every((word) => text.toLowerCase().includes(word)));
+    if (found.length === 0) return "No note holds every word of the query.";
+    return [`${found.length} notes, the newest first:`, ...found.map(([id, [text, date]]) => line(id, text, date))].join("\n");
+  }
+  return {
+    id: "jarvis.notes" as PluginId,
+    reads: new Set(["notes.list", "notes.read"]),
+    answer(tool, args) {
+      const id = String(args.id ?? "");
+      if (tool === "notes.list") return listed(String(args.query ?? ""));
+      if (tool === "notes.read") {
+        const [text, date] = list.get(id) ?? ["", ""];
+        return `Note ${id}, noted on ${date}:\n  ${text.replaceAll("\n", "\n  ")}`;
+      }
+      if (tool === "notes.add") list.set(`n${next++}`, [String(args.text), "2026-12-24"]);
+      if (tool === "notes.update" && list.has(id)) list.get(id)![0] = String(args.text);
+      if (tool === "notes.remove") list.delete(id);
+      return "Done.";
+    },
+    info: () => null,
+  };
+}
+
 /** The files: a journal of four changes, newest first. */
 export function files(): WindowPlugin {
   const changes = [

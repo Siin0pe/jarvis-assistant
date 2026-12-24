@@ -178,6 +178,41 @@ fn mail_templates() -> PluginInfo {
     templates
 }
 
+/// The notes plugin, with its window.
+fn notes() -> PluginInfo {
+    let mut notes = plugin(
+        "notes",
+        "Mes notes",
+        "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande.",
+        Vec::new(),
+        &[],
+        vec![
+            tool("notes.add", "Prendre une note", ToolAccess::Changes, None),
+            tool(
+                "notes.list",
+                "Lister ou chercher les notes",
+                ToolAccess::Reads,
+                None,
+            ),
+            tool("notes.read", "Lire une note", ToolAccess::Reads, None),
+            tool(
+                "notes.update",
+                "Modifier une note",
+                ToolAccess::Changes,
+                None,
+            ),
+            tool(
+                "notes.remove",
+                "Effacer une note",
+                ToolAccess::Changes,
+                Some(PermissionReason::DeleteData),
+            ),
+        ],
+    );
+    notes.manifest.front = Some(window());
+    notes
+}
+
 /// The reminders plugin, with its window.
 fn reminders() -> PluginInfo {
     let mut reminders = plugin(
@@ -264,6 +299,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
             ),
             reminders(),
             mail_templates(),
+            notes(),
         ],
     }
 }
@@ -278,7 +314,7 @@ mod tests {
         let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
             panic!("plugin.list answers plugins");
         };
-        assert_eq!(plugins.len(), 5);
+        assert_eq!(plugins.len(), 6);
         for plugin in plugins {
             plugin.manifest.validate().unwrap();
         }
