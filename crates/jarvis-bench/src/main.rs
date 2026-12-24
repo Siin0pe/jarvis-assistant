@@ -7,8 +7,6 @@
 //!     --engine pocket --model <dir> --voice en=<wav> --threads 2
 //! jarvis-bench stt --corpus <dir> --out reports --engine transducer \
 //!     --model <models>/nemotron-3.5-asr-streaming-560ms-int8 --threads 2
-//! jarvis-bench stt --corpus <dir> --out reports --engine canary --lang fr \
-//!     --model <models>/canary-180m-flash-int8 --vad-model <models>/silero-vad-v5/silero_vad.onnx
 //! jarvis-bench samples --models <models> --out samples
 //! jarvis-bench recordings --session <dir> --models <models> --recognition light,medium,heavy --out reports
 //! ```
