@@ -382,7 +382,7 @@
 {#snippet came()}
   {#if view.kind === "reading"}
     <Spinner text={dialog.reading} {reducedMotion} />
-    <Actions><Button onclick={edited}>{dialog.stop}</Button></Actions>
+    <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
   {:else if view.kind === "unknown"}
     <AlertBox title={dialog.unknown(view.typed)} advice={dialog.unknownAdvice} />
     <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
