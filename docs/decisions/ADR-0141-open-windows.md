@@ -1,4 +1,4 @@
-# ADR-0140: Jarvis knows the windows the user has open, and looks past its own
+# ADR-0141: Jarvis knows the windows the user has open, and looks past its own
 
 - Status: Proposed
 - Date: 2026-12-24

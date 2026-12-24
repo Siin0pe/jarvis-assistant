@@ -4,7 +4,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "the shell's applications folder and its activation manager are unsafe COM interfaces, and no maintained crate wraps both (ADR-0140)"
+    reason = "the shell's applications folder and its activation manager are unsafe COM interfaces, and no maintained crate wraps both (ADR-0141)"
 )]
 
 use std::path::{Path, PathBuf};

@@ -5,7 +5,7 @@
   // (and `_study_light`) opens the revision cards' window,
   // `mail_templates_window` (and `_light`) the mail templates' window, and
   // `files_window` (and `_light`) the files' window on a journal of the last
-  // changes. The page is
+  // changes, `notes_window` (and `_light`) the notes' window. The page is
   // served by `npm run dev` as the shell serves it
   // (`plugin-windows.dev.ts`), against a core played here, on data kept in
   // memory (`window-plugins.ts`): the page's reads come back as the core's
@@ -26,7 +26,7 @@
   import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { ReplayClock, ReplaySource } from "./replay";
-  import { files, mailTemplates, reminders, study } from "./window-plugins";
+  import { files, mailTemplates, notes, reminders, study } from "./window-plugins";
 
   const demo = new URLSearchParams(location.search).get("demo") ?? "";
   const light = demo.endsWith("_light");
@@ -37,7 +37,9 @@
       ? mailTemplates()
       : demo.startsWith("files_window")
         ? files()
-        : reminders();
+        : demo.startsWith("notes_window")
+          ? notes()
+          : reminders();
   // The page reads the tokens of the document's root, as in the app.
   document.documentElement.dataset.theme = light ? "light" : "dark";
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false }, { name: "fullscreen" });

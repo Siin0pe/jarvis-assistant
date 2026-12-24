@@ -112,6 +112,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The files' window opened from the bar.
   files_window: FunctionWindowDemo,
   files_window_light: FunctionWindowDemo,
+  // The notes' window opened from the bar.
+  notes_window: FunctionWindowDemo,
+  notes_window_light: FunctionWindowDemo,
   // The revision cards' window, in each theme.
   function_window_study: FunctionWindowDemo,
   function_window_study_light: FunctionWindowDemo,
