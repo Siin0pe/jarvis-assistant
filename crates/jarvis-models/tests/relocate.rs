@@ -304,3 +304,23 @@ async fn a_read_only_destination_and_symbolic_links_are_refused() {
         .await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
 }
+
+/// Windows marks « Documents » or the desktop so, and anyone writes there.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_folder_windows_marks_read_only_is_taken_when_it_can_be_written() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let documents = temp.path().join("Documents");
+    fs::create_dir_all(&documents).unwrap();
+    let mut marked = fs::metadata(&documents).unwrap().permissions();
+    marked.set_readonly(true);
+    fs::set_permissions(&documents, marked).unwrap();
+
+    let checked = disk_location(&current, &current, &[])
+        .check(Some(documents.to_str().unwrap()))
+        .await;
+
+    assert_eq!(checked.failure, None);
+}

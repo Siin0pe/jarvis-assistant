@@ -145,12 +145,8 @@ pub(super) fn validate(
             format!("{} is not a folder", probe.display()),
         ));
     }
-    if meta.permissions().readonly() {
-        return Err(ModelsFolderError::new(
-            ModelsFolderFailure::ReadOnly,
-            format!("{} is read-only", probe.display()),
-        ));
-    }
+    // Written to, not read from its attributes: Windows marks « Documents »
+    // or the desktop read-only while anyone can write in them.
     let probe_file = tempfile::Builder::new()
         .prefix(".jarvis-move-check-")
         .tempfile_in(&probe)
