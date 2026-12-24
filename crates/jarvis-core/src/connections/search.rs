@@ -17,7 +17,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::{catalogue, official, run};
+use super::{catalogue, official};
 
 /// How long one server of the registry has to answer in MCP, the sign-in
 /// page's reading included: with the registry's 8 s, under a tool's 30 s
@@ -127,8 +127,9 @@ impl ServerSearch {
             let Some(publisher) = publisher(namespace).filter(|_publisher| wanted) else {
                 continue;
             };
-            let url =
-                addresses(entry).find(|url| official.is_none_or(|line| line.serves(&url.host())));
+            let url = addresses(entry).find(|url| {
+                !catalogued(url) && official.is_none_or(|line| line.serves(&url.host()))
+            });
             if let Some(url) = url
                 && !candidates.iter().any(|candidate| candidate.url == url)
             {
@@ -163,11 +164,11 @@ impl ServerSearch {
     /// this build cannot sign in to is left out, and the registry is not
     /// asked: anyone else's server of that name is not a substitute.
     fn known(&self, service: &str) -> Option<Vec<FoundServer>> {
-        let wanted = service.to_lowercase();
+        let wanted = name_shaped(service);
         let mut entries = catalogue::entries()
             .into_iter()
             .filter(|entry| {
-                entry.name.as_str().to_lowercase() == wanted
+                name_shaped(entry.name.as_str()) == wanted
                     || other_names(entry.id).contains(&wanted.as_str())
             })
             .peekable();
@@ -218,7 +219,8 @@ impl ServerSearch {
         let (answers, session) = match tokio::time::timeout(VERIFY_TIMEOUT, check).await {
             Ok(Ok(checked)) => checked,
             Ok(Err(err)) => {
-                run::log_failure(&err, "verify");
+                // Not a connection of the user's: no warning.
+                tracing::debug!(error = ?err, "a server found did not answer in MCP");
                 return false;
             }
             Err(_elapsed) => return false,
@@ -242,11 +244,20 @@ fn found(servers: Vec<FoundServer>) -> ConnectionSearch {
     }
 }
 
-/// What a catalogue server is also called.
+/// Whether `url` is on a catalogue server's host. A registry entry there is
+/// left out: a server with a registered client asks for a sign-in before any
+/// request, so nothing would prove the address speaks MCP.
+fn catalogued(url: &ConnectionUrl) -> bool {
+    catalogue::entries()
+        .iter()
+        .any(|entry| entry.url.host() == url.host())
+}
+
+/// What a catalogue server is also called, [`name_shaped`].
 const fn other_names(id: jarvis_protocol::CatalogueId) -> &'static [&'static str] {
     match id {
-        jarvis_protocol::CatalogueId::GoogleCalendar => &["google calendar"],
-        jarvis_protocol::CatalogueId::Gmail => &[],
+        jarvis_protocol::CatalogueId::GoogleCalendar => &["google-calendar"],
+        jarvis_protocol::CatalogueId::Gmail => &["google-mail"],
     }
 }
 

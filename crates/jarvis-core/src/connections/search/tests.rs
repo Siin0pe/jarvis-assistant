@@ -350,6 +350,16 @@ async fn an_address_jarvis_may_not_reach_is_never_asked() {
     assert_eq!(*setup.servers.connected.lock(), [] as [String; 0]);
 }
 
+#[tokio::test]
+async fn an_entry_on_a_catalogue_host_is_never_given_for_another_service() {
+    let setup = listing(vec![entry(
+        "io.github.a/slack",
+        "https://gmailmcp.googleapis.com/nothing",
+    )]);
+    assert_eq!(search(&setup, "slack").await, ConnectionSearch::NotFound);
+    assert_eq!(*setup.servers.connected.lock(), [] as [String; 0]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_server_is_given_only_when_it_answers_in_mcp() {
     for (behaviour, kept) in [
@@ -419,6 +429,9 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("Gmail", CatalogueId::Gmail),
         ("google agenda", CatalogueId::GoogleCalendar),
         ("Google Calendar", CatalogueId::GoogleCalendar),
+        ("google-calendar", CatalogueId::GoogleCalendar),
+        ("google_agenda", CatalogueId::GoogleCalendar),
+        ("Google Mail", CatalogueId::Gmail),
     ] {
         let setup = listing(Vec::new());
         let entry = catalogue::entries()
