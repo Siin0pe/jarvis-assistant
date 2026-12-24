@@ -2,10 +2,6 @@
 //! only, a symbolic link, or a file in place of a folder.
 
 #![cfg(unix)]
-#![expect(
-    clippy::unwrap_used,
-    reason = "test code: a failed unwrap is a failed test"
-)]
 
 #[path = "support/relocate.rs"]
 mod support;

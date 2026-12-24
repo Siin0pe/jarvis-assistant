@@ -1,10 +1,9 @@
 //! Helpers shared by the `ModelsRelocation` tests: a location with room to
 //! spare and a file written with its folders.
 
-#![allow(
-    dead_code,
+#![expect(
     clippy::unwrap_used,
-    reason = "test support code, each test file using part of it"
+    reason = "test support code: a failed unwrap is a failed test"
 )]
 
 use std::fs;
