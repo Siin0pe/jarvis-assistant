@@ -305,6 +305,39 @@ async fn a_read_only_destination_and_symbolic_links_are_refused() {
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_or_a_file_in_place_of_the_chosen_folder_is_refused() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let location = disk_location(&current, &current, &[]);
+
+    let real = temp.path().join("real");
+    fs::create_dir_all(&real).unwrap();
+    let link = temp.path().join("link");
+    symlink(&real, &link).unwrap();
+    let broken = temp.path().join("broken");
+    symlink(temp.path().join("nowhere"), &broken).unwrap();
+    let file = temp.path().join("file");
+    write(&file, b"not a folder");
+    let taken = temp.path().join("taken");
+    write(&taken.join("Jarvis").join("models"), b"not a folder");
+
+    for (chosen, failure) in [
+        (link, ModelsFolderFailure::Symlink),
+        (broken.join("inner"), ModelsFolderFailure::Symlink),
+        (file, ModelsFolderFailure::Folder),
+        (taken, ModelsFolderFailure::Conflict),
+    ] {
+        let checked = location.check(Some(chosen.to_str().unwrap())).await;
+        assert_eq!(checked.failure, Some(failure), "{}", chosen.display());
+    }
+    assert!(!real.join("Jarvis").exists());
+}
+
 /// Windows marks « Documents » or the desktop so, and anyone writes there.
 #[cfg(windows)]
 #[tokio::test]
