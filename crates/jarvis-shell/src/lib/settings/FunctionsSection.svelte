@@ -13,9 +13,12 @@
   // turned off (ADR-0095): the page says the first, and asks first for the
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
-  // connexion » opens the window that adds one.
+  // connexion » opens the window that adds one, whose « Essayer » leaves for
+  // the conversation.
   import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Navigator } from "../nav/navigator.svelte";
+  import { FULLSCREEN } from "../nav/screen";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
@@ -41,10 +44,12 @@
   let {
     hud,
     send,
+    nav,
     opened,
   }: {
     hud: HudState;
     send: Send;
+    nav: Pick<Navigator, "open">;
     /** The plugin whose page shows first, when the screen names one. */
     opened?: PluginId;
   } = $props();
@@ -369,6 +374,7 @@
     reducedMotion={hud.settings?.reducedMotion}
     onadded={added}
     onshow={shown}
+    onconversation={() => nav.open(FULLSCREEN)}
     onclose={() => (adding = false)}
   />
 {/if}

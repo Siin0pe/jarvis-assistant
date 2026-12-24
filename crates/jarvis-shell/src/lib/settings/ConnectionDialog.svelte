@@ -1,13 +1,15 @@
 <script lang="ts">
   // The window that adds a connection (ADR-0103): one field for a known
   // service's name or a server's address, then its rights, the sign-in in
-  // the browser and how it ended. Nothing is recorded before « Se
+  // the browser and how it ended. Connected, a known service offers a request
+  // that « Essayer » sends. Nothing is recorded before « Se
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
   // « Annuler » and « Rouvrir la page » sign out first. Each step is a
   // component of `connect/`. Mounted while open: it opens modal,
   // and gives the focus back when it goes.
   import { tick, untrack } from "svelte";
+  import { refusal as submitRefusal, submitCommand } from "../bridge/journey";
   import type { Send } from "../bridge/send";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
   import type { CatalogueId } from "../protocol/CatalogueId";
@@ -50,6 +52,7 @@
     reducedMotion = null,
     onadded,
     onshow,
+    onconversation,
     onclose,
   }: {
     /** The connections the page lists. */
@@ -62,6 +65,8 @@
     onadded: (info: ConnectionInfo) => void;
     /** Shows the page of a connection already recorded. */
     onshow: (connectionId: ConnectionId) => void;
+    /** Shows the conversation, once Jarvis took the example. */
+    onconversation: () => void;
     onclose: () => void;
   } = $props();
 
@@ -82,7 +87,7 @@
   let name = $state("");
   let known = $state.raw<readonly CatalogueEntry[]>([]);
   let working = $state(false);
-  /** Why the connection could not be recorded. */
+  /** Why the connection could not be recorded, or its example not taken. */
   let problem = $state<string | null>(null);
   /** Why the core refused to connect or disconnect it, and what asks that again. */
   let refusal = $state.raw<{ why: string; again: () => void } | null>(null);
@@ -334,6 +339,24 @@
     else cancelled = false;
   }
 
+  async function tryIt(example: string): Promise<void> {
+    const command = submitCommand(example);
+    if (command === null || working) return;
+    working = true;
+    problem = null;
+    const outcome = await ask(command);
+    working = false;
+    // Closed while waiting: the user stays where they are.
+    if (gone) return;
+    const why = outcome === null ? texts.connections.refused.unreachable : submitRefusal(outcome);
+    if (why !== null) {
+      problem = why;
+      return;
+    }
+    onclose();
+    onconversation();
+  }
+
   function show(connectionId: ConnectionId): void {
     onshow(connectionId);
     onclose();
@@ -373,7 +396,14 @@
         {onclose}
       />
     {:else if shown.kind === "connected"}
-      <ReadyStep tools={shown.tools} onfinish={onclose} />
+      <ReadyStep
+        service={known.find((entry) => entry.url === connection.url)?.id ?? null}
+        name={connection.name}
+        {working}
+        {problem}
+        ontry={(example) => void tryIt(example)}
+        onfinish={onclose}
+      />
     {:else if shown.kind === "failed"}
       {@const unsupported = shown.failure === "authorization_unsupported"}
       <FailureStep

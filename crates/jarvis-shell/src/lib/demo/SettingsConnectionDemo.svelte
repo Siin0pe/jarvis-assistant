@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=settings_connection[_rights|_address|_waiting][_light]&t=2000`:
+  // `?demo=settings_connection[_rights|_address|_waiting|_ready][_light]&t=2000`:
   // the window that adds a connection, opened over « Fonctions » and played
   // up to one screen. Its answers are written here: no fixture scripts the
   // `connection.*` commands. The `theme_switch` stream is light from 1 s to
@@ -8,6 +8,7 @@
   import { tick } from "svelte";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { ConnectionState } from "../protocol/ConnectionState";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import SettingsDemo from "./SettingsDemo.svelte";
@@ -65,7 +66,8 @@
   function answer(command: Command, store: HudStore): CommandOutcome | null {
     if (command.type === "connection.connect") {
       const seq = (store.state.seq ?? 0) + 1;
-      const state = { status: "authorizing" as const };
+      const state: ConnectionState =
+        screen === "ready" ? { status: "connected", tools: [] } : { status: "authorizing" };
       const event = { type: "connection.state" as const, connectionId: command.connectionId, state };
       setTimeout(() => store.receive({ seq, tsMs: seq, turnId: null, event }), 0);
     }
@@ -97,12 +99,15 @@
       await tick();
       field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
       await button(texts.connections.connect);
-    } else if (screen === "rights" || screen === "waiting") {
+    } else if (screen === "rights" || screen === "waiting" || screen === "ready") {
       gmail.click();
       const connect = await button(texts.connections.connect);
       if (screen === "waiting") {
         connect.click();
         await button(texts.connections.dialog.reopen);
+      } else if (screen === "ready") {
+        connect.click();
+        await button(texts.connections.dialog.try);
       }
     }
     await tick();

@@ -171,7 +171,7 @@ export function proposedName(address: string): string {
 /** What the window draws of a connection it asked to connect. */
 export type Following =
   | { kind: "waiting"; signingIn: boolean }
-  | { kind: "connected"; tools: number }
+  | { kind: "connected" }
   | { kind: "failed"; failure: ConnectionFailure };
 
 /**
@@ -181,7 +181,7 @@ export type Following =
  */
 export function following(state: ConnectionState, before: ConnectionState | null, reopening: boolean): Following {
   if (reopening) return { kind: "waiting", signingIn: false };
-  if (state.status === "connected") return { kind: "connected", tools: state.tools.length };
+  if (state.status === "connected") return { kind: "connected" };
   if (state.status === "failed" && state !== before) return { kind: "failed", failure: state.failure };
   return { kind: "waiting", signingIn: state.status === "authorizing" };
 }

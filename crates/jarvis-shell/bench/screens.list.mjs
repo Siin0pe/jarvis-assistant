@@ -707,13 +707,14 @@ export default [
     ["_rights", "les droits d'un service connu"],
     ["_address", "les droits d'une adresse collée"],
     ["_waiting", "l'attente du navigateur"],
+    ["_ready", "« C'est prêt » et son exemple"],
   ].flatMap(([screen, what]) =>
     ["", "_light"].map((theme) => ({
       name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),
       title: `Ajouter une connexion : ${what}${theme === "" ? "" : ", thème clair"} (?demo=settings_connection${screen}${theme})`,
       demo: `settings_connection${screen}${theme}`,
       t: 2000,
-      tickets: ["JAR-580"],
+      tickets: screen === "_ready" ? ["JAR-581"] : ["JAR-580"],
     })),
   ),
   {
