@@ -7,9 +7,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
-use jarvis_voice::{
-    AudioOutput, OutputError, Speaker, SpeakerSettings, Speech, TtsEngine, TtsError,
-};
+use jarvis_voice::{AudioOutput, OutputError, Speaker, Speech, TtsEngine, TtsError};
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -183,15 +181,14 @@ impl AudioOutput for FakeOutput {
     }
 }
 
-/// A speaker with the fakes, no hook, and the given threshold.
-pub(crate) fn speaker(min_sentence_chars: usize) -> (Speaker, Log, Receiver<()>) {
-    speaker_with(min_sentence_chars, Box::new(|_| {}), Box::new(|_| {}))
+/// A speaker with the fakes and no hook.
+pub(crate) fn speaker() -> (Speaker, Log, Receiver<()>) {
+    speaker_with(Box::new(|_| {}), Box::new(|_| {}))
 }
 
 /// A speaker with the fakes and hooks on the engine and the output.
 #[expect(clippy::expect_used, reason = "test helper")]
 pub(crate) fn speaker_with(
-    min_sentence_chars: usize,
     after_synthesis: Box<dyn FnMut(&str) + Send>,
     before_play: Box<dyn FnMut(&str) + Send>,
 ) -> (Speaker, Log, Receiver<()>) {
@@ -206,7 +203,6 @@ pub(crate) fn speaker_with(
             log: log.clone(),
             before: before_play,
         }),
-        &SpeakerSettings { min_sentence_chars },
         std::sync::Arc::new(jarvis_voice::clock::SystemClock::start()),
         move |event| events.push(Entry::Event(event)),
     )

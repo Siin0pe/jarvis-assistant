@@ -16,7 +16,7 @@ use jarvis_bench::tts::report::{LangSummary, TtsReport};
 use jarvis_bench::tts::{answers, measure};
 use jarvis_bench::wav;
 use jarvis_protocol::Lang;
-use jarvis_voice::{SpeakerSettings, Speech, TtsEngine};
+use jarvis_voice::{Speech, TtsEngine};
 
 #[derive(Debug, clap::Args)]
 pub(crate) struct TtsArgs {
@@ -43,9 +43,6 @@ pub(crate) struct TtsArgs {
     /// the processor have AVX2 and FMA, f32 otherwise (ADR-0042).
     #[arg(long, value_enum, default_value_t = PrecisionArg::Auto)]
     pub(crate) precision: PrecisionArg,
-    /// The queue's `min_sentence_chars`.
-    #[arg(long, default_value_t = 0)]
-    pub(crate) min_sentence_chars: usize,
     /// Speaks each answer this many times.
     #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u16).range(1..))]
     pub(crate) repeat: u16,
@@ -115,9 +112,6 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
     let loading = Instant::now();
     let engine = load_voice(args, kyutai.as_ref());
     let load_seconds = loading.elapsed().as_secs_f64();
-    let settings = SpeakerSettings {
-        min_sentence_chars: args.min_sentence_chars,
-    };
     let mut langs: Vec<Lang> = answers.iter().map(|a| a.lang).collect();
     langs.sort_unstable();
     langs.dedup();
@@ -128,7 +122,7 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
         0
     };
     let spoken = engine.and_then(|(engine, info)| {
-        speak(engine, &langs, &answers, &settings, keep_speech_of)
+        speak(engine, &langs, &answers, keep_speech_of)
             .map(|(spoken, warm_up_seconds)| (spoken, info, warm_up_seconds))
     });
     let resources = monitor.stop();
@@ -165,7 +159,6 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
         engine,
         machine,
         load,
-        min_sentence_chars: args.min_sentence_chars,
         resources,
         load_seconds,
         warm_up_seconds,
@@ -190,7 +183,6 @@ fn speak(
     mut engine: Box<dyn TtsEngine>,
     langs: &[Lang],
     answers: &[answers::Answer],
-    settings: &SpeakerSettings,
     keep_speech_of: usize,
 ) -> anyhow::Result<(Vec<measure::Spoken>, f64)> {
     let clock: std::sync::Arc<dyn jarvis_voice::clock::Clock> =
@@ -199,7 +191,6 @@ fn speak(
     let spoken = measure::speak_all(
         engine,
         answers,
-        settings,
         Duration::from_secs(120),
         keep_speech_of,
         &clock,

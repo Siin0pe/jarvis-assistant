@@ -3506,7 +3506,6 @@ dependencies = [
  "num2words",
  "parking_lot 0.13.0",
  "pocket-tts",
- "proptest",
  "rtrb",
  "rubato",
  "rustix",
