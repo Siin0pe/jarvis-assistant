@@ -80,15 +80,15 @@ fn a_short_sentence_alone_leaves_a_gap() {
     ));
     let answers = [answer(Lang::Fr, &["Oui.", long])];
 
-    let alone = speak_all(voice, &answers, PATIENCE, ALL, &clock()).unwrap();
-    let alone = &alone[0].result;
-    assert_near(alone.first_sound_seconds, 0.020, "first sound, alone");
-    assert_eq!(alone.gaps_seconds.len(), 1);
+    let spoken = speak_all(voice, &answers, PATIENCE, ALL, &clock()).unwrap();
+    let result = &spoken[0].result;
+    assert_near(result.first_sound_seconds, 0.020, "first sound");
+    assert_eq!(result.gaps_seconds.len(), 1);
     // The gap shrinks by as much as the playback of « Oui. » ends
     // late, and grows with the late end of the long synthesis. It is
     // a difference of two sleeps, which a loaded machine stretches, so
     // only its order of size is checked.
-    let gap = alone.gaps_seconds[0];
+    let gap = result.gaps_seconds[0];
     assert!(
         (0.150..=1.0).contains(&gap),
         "gap after « Oui. »: {gap:.3} s"

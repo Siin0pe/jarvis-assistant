@@ -1,4 +1,4 @@
-//! Silero VAD and speech detector settings of the replayed tests. Shared
+//! Silero VAD and speech detector settings of the replayed tests, included
 //! through `#[path]`.
 
 use std::time::Duration;

@@ -230,7 +230,8 @@ impl Speaker {
 
     /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
     /// EF-05): the sentence playing is cut, the sentences queued or being
-    /// synthesized are dropped. `tts.ended` follows at once for the turn that was speaking.
+    /// synthesized are dropped. `tts.ended` follows at once for the turn
+    /// that was speaking.
     ///
     /// Every turn under way stays silent until its end: a sentence of one of
     /// them that comes after the stop (the core may have been sending it as
