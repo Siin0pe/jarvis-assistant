@@ -16,7 +16,9 @@ runs:
   steps:
     - shell: bash
       run: |
-        read -ra packages <<< "$(node .github/scripts/plugins-release.mjs packages)"
+        # Assigned first: a here-string would drop node's failure.
+        arguments="$(node .github/scripts/plugins-release.mjs packages)"
+        read -ra packages <<< "$arguments"
         cargo build --release --locked "${packages[@]}"
         node .github/scripts/plugins-release.mjs pack target/release "$(rustc --print host-tuple)" "$RUNNER_TEMP/plugin-packages"
 
