@@ -2,8 +2,9 @@
   // The popups a plugin showed (ADR-0067), read from the core's
   // `popup.shown` and `popup.closed`: the newest open one is drawn in its
   // place, and the one before it once its leave has ended. The frame's
-  // motion is a pure function of the HUD's clock, drawn at most 30 frames a
-  // second (§ 6.5) and not at all at rest or with reduced motion (ENF-07).
+  // motion and its content's are pure functions of the HUD's clock, drawn at
+  // most 30 frames a second (§ 6.5) and not at all at rest or with reduced
+  // motion (ENF-07).
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -11,6 +12,7 @@
   import { stillMotion } from "../still";
   import PopupCard from "./PopupCard.svelte";
   import { frameMotion } from "./motion";
+  import { contentSettledAtMs } from "./settle";
 
   interface Props {
     /** The popups the store keeps, oldest first. */
@@ -39,7 +41,9 @@
   );
   /** The newest popup still on screen: a closed one keeps its place while it leaves. */
   const shown = $derived(views.filter((entry) => entry.motion.present).at(-1) ?? null);
-  const moving = $derived(views.some((entry) => entry.motion.moving));
+  /** The drawn popup's rows or lines are still coming in, after its frame. */
+  const filling = $derived(shown !== null && shown.view.closedAtMs === null && now < contentSettledAtMs(shown.view));
+  const moving = $derived(filling || views.some((entry) => entry.motion.moving));
   /** The next popup due, when the clock is behind its `popup.shown`. */
   const nextOpeningMs = $derived(
     views.reduce(
