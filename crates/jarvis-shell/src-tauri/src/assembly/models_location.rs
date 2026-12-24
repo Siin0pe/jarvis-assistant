@@ -84,12 +84,20 @@ impl ModelsLocation for ShellModelsLocation {
         }
         let choice_path =
             soft_canonicalize(&choice_path).map_err(|_error| ModelsFolderProblem::Invalid)?;
-        let named_jarvis = choice_path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.eq_ignore_ascii_case("jarvis"));
-        let parent = if named_jarvis {
-            choice_path
+        let named = |path: &Path, name: &str| {
+            path.file_name()
+                .is_some_and(|last| last.eq_ignore_ascii_case(name))
+        };
+        // A models folder of an earlier installation is taken as it is: its
+        // models are found again.
+        let of_jarvis = choice_path
+            .parent()
+            .filter(|parent| named(&choice_path, "models") && named(parent, "Jarvis"))
+            .map(Path::to_path_buf);
+        let parent = if let Some(jarvis) = of_jarvis {
+            jarvis
+        } else if named(&choice_path, "Jarvis") {
+            choice_path.clone()
         } else {
             choice_path.join("Jarvis")
         };
@@ -121,6 +129,12 @@ impl ModelsLocation for ShellModelsLocation {
         {
             return Err(ModelsFolderProblem::OwnFolder);
         }
+        // Before anything is created: a refused disk is left as it was.
+        if let Some(free) = jarvis_models::system_free_space(&choice_path)
+            && free < needed_bytes.saturating_add(jarvis_models::RESERVE)
+        {
+            return Err(ModelsFolderProblem::DiskFull);
+        }
         let text = target.to_str().ok_or(ModelsFolderProblem::Invalid)?;
         let folder = ModelsFolder::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
         let destination =
@@ -146,11 +160,6 @@ impl ModelsLocation for ShellModelsLocation {
                 }
             }
             Err(_error) => return Err(ModelsFolderProblem::NotWritable),
-        }
-        if let Some(free) = jarvis_models::system_free_space(&target)
-            && free < needed_bytes.saturating_add(jarvis_models::RESERVE)
-        {
-            return Err(ModelsFolderProblem::DiskFull);
         }
         self.store
             .save_models_folder(Some(&folder), &destination, None)
@@ -221,6 +230,34 @@ mod tests {
         assert!(Path::new(&place.folder).is_dir(), "{}", place.folder);
         let text = std::fs::read_to_string(config).unwrap();
         assert!(text.contains("modelsFolder = "), "{text}");
+    }
+
+    #[test]
+    fn a_jarvis_models_folder_already_there_is_taken_as_it_is() {
+        let temp = tempfile::tempdir().unwrap();
+        let (location, _store, _config) = location(&temp);
+        let models = temp.path().join("disk").join("Jarvis").join("models");
+        std::fs::create_dir_all(&models).unwrap();
+
+        for picked in [&models, &temp.path().join("disk").join("Jarvis")] {
+            let place = location.choose(picked.to_str().unwrap(), 0).unwrap();
+            assert!(same_path(Path::new(&place.folder), &models), "{picked:?}");
+        }
+        assert!(!models.join("Jarvis").exists());
+    }
+
+    #[test]
+    fn a_disk_too_small_is_refused_and_left_as_it_was() {
+        let temp = tempfile::tempdir().unwrap();
+        let (location, _store, _config) = location(&temp);
+        let picked = temp.path().join("disk");
+        std::fs::create_dir_all(&picked).unwrap();
+
+        assert_eq!(
+            location.choose(picked.to_str().unwrap(), u64::MAX),
+            Err(ModelsFolderProblem::DiskFull)
+        );
+        assert!(!picked.join("Jarvis").exists());
     }
 
     #[test]

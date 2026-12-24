@@ -220,6 +220,7 @@
       disk: "/",
       freeBytes: 84_000_000_000,
       neededBytes: 14_074_000_992,
+      changeable: true,
     },
   });
 
@@ -349,6 +350,7 @@
             disk: "/",
             freeBytes: 120_000_000_000,
             neededBytes: journey.modelsFolder?.neededBytes ?? null,
+            changeable: true,
           },
         };
         return moved(journey);

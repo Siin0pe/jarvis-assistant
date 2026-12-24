@@ -67,7 +67,20 @@ fn no_download_starts_before_the_folder_step_is_left() {
 }
 
 #[test]
-fn the_needed_bytes_are_the_catalogue_entry_of_the_profile() {
+fn the_folder_changes_only_on_a_first_run_before_any_download() {
+    let past = Some(OnboardingProgress::Step(OnboardingStep::Welcome));
+    assert!(folder_may_change(true, false, None));
+    assert!(!folder_may_change(true, false, past));
+    assert!(!folder_may_change(
+        true,
+        true,
+        Some(OnboardingProgress::Done)
+    ));
+    assert!(!folder_may_change(false, false, None));
+}
+
+#[test]
+fn the_needed_bytes_are_the_profile_s_and_the_speech_models() {
     let models = [CatalogueModel {
         profile: ModelProfileId::new("8gb"),
         name: "Qwen3.5-9B".to_owned(),
@@ -78,14 +91,14 @@ fn the_needed_bytes_are_the_catalogue_entry_of_the_profile() {
         fits: true,
     }];
     assert_eq!(
-        needed_bytes(&models, Some(&ModelProfileId::new("8gb"))),
-        Some(6_598_688_544)
+        needed_bytes(&models, Some(&ModelProfileId::new("8gb")), 1_000),
+        Some(6_598_689_544)
     );
     assert_eq!(
-        needed_bytes(&models, Some(&ModelProfileId::new("other"))),
+        needed_bytes(&models, Some(&ModelProfileId::new("other")), 1_000),
         None
     );
-    assert_eq!(needed_bytes(&models, None), None);
+    assert_eq!(needed_bytes(&models, None, 1_000), None);
 }
 
 #[test]
