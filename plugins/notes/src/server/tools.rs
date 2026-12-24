@@ -46,7 +46,7 @@ pub(crate) fn list() -> Vec<Tool> {
             "Read the whole text of one note, when its start in notes.list is not enough.",
             rmcp::object!({
                 "type": "object",
-                "properties": { "id": id.clone() },
+                "properties": { "id": id },
                 "required": ["id"],
                 "additionalProperties": false
             }),
@@ -57,7 +57,7 @@ pub(crate) fn list() -> Vec<Tool> {
             rmcp::object!({
                 "type": "object",
                 "properties": {
-                    "id": id.clone(),
+                    "id": id,
                     "text": text("The note's whole new text.")
                 },
                 "required": ["id", "text"],
