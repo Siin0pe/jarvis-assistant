@@ -1,6 +1,6 @@
 // What the voice section shows, read from the core's settings, microphones
-// and voices. Pure: the section only renders these and sends what
-// they build.
+// and voices. The screens only render these and send what they build;
+// `runVoiceTest` alone sends and plays, for both voice screens.
 
 import type { Send } from "../bridge/send";
 import type { SelectOption } from "../ui/Select.svelte";
