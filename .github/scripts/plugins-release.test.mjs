@@ -213,6 +213,10 @@ test("a version written another way fails, and 0.0.0 is a first version like any
   assert.equal(build([first], null, built("0.0.0")).added.length, SYSTEMS.length);
 });
 
+test("the list names the commit it is made from", () => {
+  assert.equal(build([NOTES], null, built("1.0.0"), { commit: "abc" }).list.commit, "abc");
+});
+
 test("the list to follow is the highest one that has its signature", () => {
   const assets = ["plugins.json", "plugins-9.json", "plugins-9.json.sig", "plugins-10.json", "plugins-10.json.sig", "plugins-11.json"];
   assert.equal(latestSignedList(assets), "plugins-10.json");

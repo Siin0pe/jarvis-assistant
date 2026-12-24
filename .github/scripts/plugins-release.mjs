@@ -10,6 +10,7 @@
 //       the `cargo build` arguments of every packaged program
 //   node .github/scripts/plugins-release.mjs pack <cargo-release> <triple> <packages-folder>
 //   node .github/scripts/plugins-release.mjs list <packages-folder> <out-folder> --repo <owner/repo>
+//       [--commit <sha>]
 //       [--previous <list> --pubkey <key>] [--system <system>]
 //       writes the next list and copies the packages it adds beside it
 //   node .github/scripts/plugins-release.mjs verify <folder> --pubkey <key>
@@ -129,6 +130,7 @@ async function main() {
     allowPositionals: true,
     options: {
       repo: { type: "string" },
+      commit: { type: "string" },
       previous: { type: "string" },
       pubkey: { type: "string" },
       system: { type: "string", multiple: true },
@@ -153,6 +155,7 @@ async function main() {
       withdrawn: WITHDRAWN,
       systems,
       repo: values.repo,
+      commit: values.commit,
     });
     await mkdir(out, { recursive: true });
     await Promise.all(added.map((name) => copyFile(join(from, name), join(out, name))));

@@ -171,7 +171,8 @@ function checkFolders(plugins, previous) {
  * The next list. A version already published keeps its packages as they were
  * published, and fails if the plugin's content changed; a lower or withdrawn
  * version fails. A plugin no longer offered is kept as `retired`, so that this
- * still holds if it comes back. The number only goes up.
+ * still holds if it comes back. The number only goes up. `commit` is the one
+ * the list is made from, which the next publication must descend from.
  *
  * @param {object} input
  * @param {Array<{ folder: string, manifest: object, digest: string }>} input.plugins
@@ -179,7 +180,7 @@ function checkFolders(plugins, previous) {
  * @param {object | null} input.previous The published list, its signature already checked.
  * @returns {{ list: object, added: string[] }} `added`: the packages to publish.
  */
-export function buildList({ plugins, packages, previous, withdrawn, systems, repo }) {
+export function buildList({ plugins, packages, previous, withdrawn, systems, repo, commit }) {
   if (!REPO_PATTERN.test(repo ?? "")) throw new Error(`expected an owner/repo slug, got ${JSON.stringify(repo)}`);
   checkWithdrawals(withdrawn, plugins, previous);
   checkFolders(plugins, previous);
@@ -213,6 +214,7 @@ export function buildList({ plugins, packages, previous, withdrawn, systems, rep
   const list = {
     format: FORMAT,
     number: (previous?.number ?? 0) + 1,
+    ...(commit ? { commit } : {}),
     plugins: entries,
     retired: everPublished(previous).filter((old) => !entries.some((entry) => entry.id === old.id)),
     withdrawn: [...gone.values()],

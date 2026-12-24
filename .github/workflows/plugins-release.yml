@@ -113,6 +113,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # The published list's commit is compared with the tag's.
+          fetch-depth: 0
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -151,7 +153,7 @@ jobs:
 
       - name: Write the list
         run: |
-          node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
+          node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
 
       - name: Sign the list
         env:
@@ -169,6 +171,17 @@ jobs:
       - name: Check the signed list
         run: |
           node .github/scripts/plugins-release.mjs verify "$RUNNER_TEMP/list" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
+
+      # An older tag, or an old job run again, would offer again what a later
+      # list retired. The signature of the published list is checked above.
+      - name: Check that the tag is not older than the published list
+        run: |
+          if [ -z "${PREVIOUS:-}" ]; then exit 0; fi
+          published="$(node -p 'require(process.env.PREVIOUS).commit')"
+          if ! git merge-base --is-ancestor "$published" "$GITHUB_SHA"; then
+            echo "::error::The published list comes from ${published}, which ${GITHUB_REF_NAME} does not contain: tag a newer commit of main."
+            exit 1
+          fi
 
       # The packages first, the list that names them last.
       - name: Publish to the plugins Release
