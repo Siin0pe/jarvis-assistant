@@ -347,7 +347,10 @@ export function start(doc, port) {
         ? await change("notes.add", { text: sent }, w.add(short(sent)))
         : await change("notes.update", { id: was, text: sent }, w.update(short(sent)));
     // A refused change, or words typed since, stay in the editor.
-    if (done && editing === was && body.value === sent) reset();
+    if (!done || editing !== was) return;
+    if (body.value === sent) reset();
+    // What the note now holds, as the plugin keeps it: trimmed.
+    else if (was !== null) original = sent.trim();
   }
 
   save.addEventListener("click", () => void submit());

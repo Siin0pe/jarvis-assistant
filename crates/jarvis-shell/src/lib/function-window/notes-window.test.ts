@@ -257,6 +257,24 @@ describe("the notes' window", () => {
     expect(status()).toContain("Voici son texte actuel");
   });
 
+  it("saves again the words typed while a change was being saved", async () => {
+    const hud = await listed();
+    press("Modifier la note « Pointure de Sam : 38 »");
+    hud.hear(answer(2, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    body().value = "Pointure de Sam : 39\n";
+    element("save").click();
+    hud.hear(answer(3, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    body().value = "Pointure de Sam : 40";
+    hud.hear(answer(4, "Note n1 changed."));
+    await settle();
+    element("save").click();
+    hud.hear(answer(5, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 39"));
+    await settle();
+    expect(hud.posted[5]).toMatchObject({ tool: "notes.update", arguments: { text: "Pointure de Sam : 40" } });
+  });
+
   it("never replaces words not saved yet with another note's", async () => {
     const hud = await listed();
     press("Modifier la note « Pointure de Sam : 38 »");
