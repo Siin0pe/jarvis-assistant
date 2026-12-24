@@ -335,6 +335,14 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
+        // The gate writes this argument: a key of the arguments themselves.
+        if let Some(pointer) = &tool.content_by
+            && !pointer
+                .strip_prefix('/')
+                .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']))
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
         // A label shown blank would be an activity row with no words.
         if let Some(label) = &tool.label
             && (label.en.trim().is_empty() || label.fr.trim().is_empty())

@@ -129,6 +129,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0123](ADR-0123-one-quantization-per-model.md) | The language catalogue offers five models, one quantization per model; `12gb` and `16gb-qwen4` are retired (kept only when recorded in `config.toml`), `32gb` and `32gb-glimmer` move to the 24 GB tier under the same ids, and « ou dès 8 Go + RAM » shows above 8 GB | Proposed |
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
+| [0130](ADR-0130-filled-folder-deletion.md) | A filled folder is deleted only once the user turned the setting on, after a spoken confirmation in everyday words, and goes to the recycle bin | Proposed; amends point 5 of [0063](ADR-0063-files-plugin.md) |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
 
 ## Template

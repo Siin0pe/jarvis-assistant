@@ -1,0 +1,56 @@
+//! The window a card's question opens: the turn waits for the user, so the
+//! answer needs no « Jarvis », however many requests came without it.
+
+use std::time::Duration;
+
+use jarvis_protocol::ListenState;
+use tokio::time::Instant;
+
+use super::ListenController;
+use super::follow_up::{Cue, FollowUp, Said};
+use super::schedule::{Deadline, Opener, Timers};
+
+impl ListenController {
+    /// Jarvis asked for the user's answer on a card and is silent (the
+    /// question was said, was cut, or is only shown): awake, a window opens
+    /// for as long as Jarvis stays awake without an exchange
+    /// ([`ListenTimeouts::auto_pause`](super::ListenTimeouts::auto_pause)),
+    /// as the user may read the card first. Past
+    /// [`ListenTimeouts::follow_up`](super::ListenTimeouts::follow_up), or
+    /// past 3 requests without « Jarvis » (`FOLLOW_UPS_WITHOUT_WAKE`), where
+    /// an answer has no window, it hears only a direct command (« oui »,
+    /// « non », « stop »): a television takes the card's place no more.
+    pub async fn on_question(&self) {
+        let _order = self.order.lock().await;
+        let mut timers = self.timers.lock();
+        timers.speaking = false;
+        self.arm_exchange(&mut timers);
+        if self.state() == ListenState::Active {
+            let timeouts = *self.timeouts.lock();
+            let lasts = timeouts.auto_pause.max(timeouts.follow_up);
+            self.arm(&mut timers, Deadline::Window, lasts);
+            timers.opened_by = Opener::Question;
+        }
+    }
+}
+
+impl Timers {
+    /// Whether `said`, heard in the window, is no request: no word of one;
+    /// a flow of speech in a window Jarvis opened, unless it cut his voice
+    /// (`cut_jarvis`); or, in a question's window opened longer than
+    /// `follow_up` ago or past the bound of requests without « Jarvis »,
+    /// anything but a direct command.
+    pub(super) fn ignores(&self, said: &Said, cut_jarvis: bool, follow_up: Duration) -> bool {
+        match said.follow_up {
+            FollowUp::Empty => true,
+            FollowUp::Flow if self.opened_by != Opener::Wake && !cut_jarvis => true,
+            FollowUp::Answers(Cue::Command) => false,
+            FollowUp::Flow | FollowUp::Answers(_) => {
+                let long_ago = self
+                    .bounds
+                    .is_some_and(|bounds| Instant::now() > bounds.opened + follow_up);
+                self.opened_by == Opener::Question && (long_ago || !self.follows_up())
+            }
+        }
+    }
+}

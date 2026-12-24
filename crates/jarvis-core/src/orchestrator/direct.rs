@@ -9,7 +9,9 @@
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
-//! turn waits on (ADR-0010), for the calls exactly as the card shows them;
+//! turn waits on (ADR-0010), for the calls exactly as the card shows them, and
+//! « oui, supprime-le » or « oui, annule » a card whose every step does just
+//! that (ADR-0130);
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! unless the card takes it once its step is heard (ADR-0030, ADR-0106).
 //! A short ready-made phrase confirms what the user cannot see happen, in
@@ -104,14 +106,14 @@ impl Orchestrator {
                 }
                 self.confirm(Confirmation::NothingSaid, lang);
             }
-            DirectCommand::Yes | DirectCommand::No => {
-                let Some(decision) = card_decision(command) else {
-                    return Handled::Here;
-                };
-                match self.decide_card(decision).await {
+            DirectCommand::Yes | DirectCommand::No | DirectCommand::ConfirmStep(_) => {
+                match self.decide_card(command).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
-                    // model reads it.
-                    None => return Handled::ByTheModel(None),
+                    // model reads it. So does « supprime-le » with no card
+                    // that asks it: it is a request.
+                    None | Some(SpokenAnswer::AnotherStep) => {
+                        return Handled::ByTheModel(None);
+                    }
                     Some(SpokenAnswer::Decided) => {}
                     Some(SpokenAnswer::OnScreenOnly) => {
                         self.confirm(Confirmation::OnScreen, lang);
@@ -203,8 +205,9 @@ impl Orchestrator {
     /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
     /// notice.
     ///
-    /// `None` for any other text, or a « oui » or « non » when no turn runs:
-    /// the text is then a request.
+    /// `None` for any other text, a « oui » or « non » when no turn runs, or
+    /// « supprime-le » with no card that asks it: the text is then a
+    /// request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
         let command = DirectCommand::recognize(text)?;
         if command == DirectCommand::Pause {
@@ -220,11 +223,11 @@ impl Orchestrator {
                 .await
                 .then_some(CommandOutcome::Accepted);
         }
-        let decision = card_decision(command)?;
-        let refused = match self.decide_card(decision).await? {
+        let refused = match self.decide_card(command).await? {
             SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
             SpokenAnswer::NoCard => Confirmation::NoCardOpen,
+            SpokenAnswer::AnotherStep => return None,
         };
         let lang = self.shared.lock().config.settings.language;
         Some(CommandOutcome::Rejected {
@@ -234,12 +237,32 @@ impl Orchestrator {
         })
     }
 
-    /// Answers the card the running turn waits on; `None` when no turn
-    /// runs.
-    async fn decide_card(&self, decision: UserDecision) -> Option<SpokenAnswer> {
+    /// Answers the card the running turn waits on with `command`, a « oui »,
+    /// a « non » or a step confirmed; `None` when no turn runs, or for
+    /// any other command.
+    async fn decide_card(&self, command: DirectCommand) -> Option<SpokenAnswer> {
+        let (decision, verb) = match command {
+            DirectCommand::Yes => (UserDecision::AllowOnce, None),
+            DirectCommand::No => (UserDecision::Deny, None),
+            DirectCommand::ConfirmStep(verb) => (UserDecision::AllowOnce, Some(verb)),
+            DirectCommand::Interrupt
+            | DirectCommand::CloseFollowUp
+            | DirectCommand::Pause
+            | DirectCommand::EndSession
+            | DirectCommand::Repeat
+            | DirectCommand::Shorter
+            | DirectCommand::NewConversation
+            | DirectCommand::MuteVoice
+            | DirectCommand::UnmuteVoice
+            | DirectCommand::Relaunch
+            | DirectCommand::Presence => return None,
+        };
         let turn_id = self.running_turn().await?;
         let heard = self.shared.lock().heard_plans(&turn_id);
-        let answer = self.cards.decide_open(&turn_id, decision, &heard);
+        let answer = match verb {
+            None => self.cards.decide_open(&turn_id, decision, &heard),
+            Some(verb) => self.cards.confirm_step(&turn_id, verb, &heard),
+        };
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity().await;
         }
@@ -303,25 +326,5 @@ impl Orchestrator {
             confirmation.text(lang).to_owned(),
             Delivery::as_answers(self.voice_output()),
         );
-    }
-}
-
-/// The answer to a card that « oui » or « non » gives, said or typed; `None`
-/// for any other command.
-fn card_decision(command: DirectCommand) -> Option<UserDecision> {
-    match command {
-        DirectCommand::Yes => Some(UserDecision::AllowOnce),
-        DirectCommand::No => Some(UserDecision::Deny),
-        DirectCommand::Interrupt
-        | DirectCommand::CloseFollowUp
-        | DirectCommand::Pause
-        | DirectCommand::EndSession
-        | DirectCommand::Repeat
-        | DirectCommand::Shorter
-        | DirectCommand::NewConversation
-        | DirectCommand::MuteVoice
-        | DirectCommand::UnmuteVoice
-        | DirectCommand::Relaunch
-        | DirectCommand::Presence => None,
     }
 }

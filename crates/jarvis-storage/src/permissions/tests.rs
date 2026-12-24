@@ -16,6 +16,7 @@ fn settings(revision: u32) -> PermissionSettings {
         }],
         protected_folders: vec!["C:\\Windows".to_owned()],
         forbidden_folders: Vec::new(),
+        folder_deletion: false,
     }
 }
 
@@ -140,6 +141,9 @@ fn a_file_saved_before_forbidden_folders_is_recorded_over() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     std::fs::write(&path, "revision = 0\nrules = []\nprotectedFolders = []\n").unwrap();
+    // Written before the switch of ADR-0130: off, never an error.
+    let read = load_permissions(&path).unwrap().unwrap();
+    assert!(!read.folder_deletion);
     ConfigPermissions::new(&path).save(&settings(1)).unwrap();
     assert_eq!(load_permissions(&path).unwrap(), Some(settings(1)));
 }

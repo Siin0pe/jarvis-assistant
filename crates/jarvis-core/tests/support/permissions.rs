@@ -47,6 +47,14 @@ impl PathResolver for Paths {
         }
         Ok(path.replacen("/link", "/real", 1))
     }
+
+    /// A folder called `full` holds something; `unreadable` cannot be read.
+    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
+        if canonical.ends_with("/unreadable") {
+            return Err(io::Error::other("access denied"));
+        }
+        Ok(canonical.ends_with("/full"))
+    }
 }
 
 /// Records what the gate saves.
@@ -73,6 +81,7 @@ pub(crate) fn with_rules(rules: Vec<PermissionRule>) -> PermissionSettings {
         rules,
         protected_folders: vec!["/real/secret".to_owned()],
         forbidden_folders: Vec::new(),
+        folder_deletion: false,
     }
 }
 
@@ -122,6 +131,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
+            content_by: None,
             untrusted_output: false,
             live_data: false,
             slow: None,
@@ -139,6 +149,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
+            content_by: None,
             // A file holds text the user may not have written.
             untrusted_output: true,
             live_data: false,

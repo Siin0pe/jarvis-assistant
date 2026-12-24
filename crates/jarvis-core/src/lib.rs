@@ -58,7 +58,7 @@ pub use agent::{
 pub use clock::Clock;
 pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
 pub use connections_tool::ConnectionLink;
-pub use direct_command::DirectCommand;
+pub use direct_command::{DirectCommand, StepVerb};
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;

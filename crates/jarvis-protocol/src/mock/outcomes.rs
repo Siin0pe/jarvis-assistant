@@ -218,6 +218,7 @@ pub fn permission_settings() -> CommandOutcome {
                 format!(r"{home}\.ssh"),
             ],
             forbidden_folders: vec![format!(r"{home}\Documents\Banque")],
+            folder_deletion: false,
         },
         data_folder: format!(r"{home}\AppData\Local\Jarvis"),
     }
@@ -330,6 +331,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
                     rules: Vec::new(),
                     protected_folders: Vec::new(),
                     forbidden_folders: Vec::new(),
+                    folder_deletion: false,
                 },
             }
             .name(),

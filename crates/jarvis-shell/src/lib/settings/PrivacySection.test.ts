@@ -50,6 +50,7 @@ const SETTINGS: PermissionSettings = {
   rules: [{ tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" }],
   protectedFolders: ["/etc", "/home/lea/.ssh"],
   forbiddenFolders: ["/home/lea/Banque"],
+  folderDeletion: false,
 };
 const DATA = "/home/lea/.local/share/jarvis";
 
@@ -159,6 +160,28 @@ describe("PrivacySection", () => {
     } finally {
       scroll.mockRestore();
     }
+  });
+
+  it("lets Jarvis delete a filled folder only once the user turns it on", async () => {
+    const { send, sent } = permissionCore([{ status: "accepted" }, { status: "rejected", error: { code: "unavailable", command: "permission.update" } }]);
+    const root = permissionMount(send);
+    await settle();
+    const deletion = find<HTMLInputElement>(root, ".access input[role=switch]");
+    const label = find(root, `label[for="${deletion.id}"]`);
+    expect(label.textContent).toBe("Supprimer les dossiers remplis");
+    expect(deletion.checked).toBe(false);
+
+    deletion.click();
+    await settle();
+    expect(updates(sent)[0]).toEqual({ ...SETTINGS, folderDeletion: true });
+    expect(deletion.checked).toBe(true);
+    expect(said(root)).toContain("si tu confirmes");
+
+    // Refused: the switch stays where the core has it.
+    deletion.click();
+    await settle();
+    expect(updates(sent)[1].folderDeletion).toBe(false);
+    expect(deletion.checked).toBe(true);
   });
 
   it("shows the forbidden folders, Jarvis's data folder and the protected ones", async () => {

@@ -55,8 +55,9 @@ pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
 const DROPPED_KEY: &str = "validation";
 
 /// Parses `text`, the content of `permissions.toml` at `path`. A file
-/// without `forbiddenFolders` reads it as empty, and [`DROPPED_KEY`] is
-/// ignored. Any other missing key, or an unknown one, is still an error
+/// without `forbiddenFolders` reads it as empty, one without
+/// `folderDeletion` as off (ADR-0130), and [`DROPPED_KEY`] is ignored. Any
+/// other missing key, or an unknown one, is still an error
 /// (`PermissionSettings` requires every field on the wire).
 fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
     let mut table: toml::Table = toml_file::parse(path, text)?;
@@ -64,6 +65,9 @@ fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
     table
         .entry("forbiddenFolders")
         .or_insert_with(|| toml::Value::Array(Vec::new()));
+    table
+        .entry("folderDeletion")
+        .or_insert(toml::Value::Boolean(false));
     table
         .try_into()
         .map_err(|source| StorageError::toml_read(path, text, source))

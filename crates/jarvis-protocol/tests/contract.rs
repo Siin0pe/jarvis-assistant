@@ -479,7 +479,8 @@ fn permission_settings_and_rules() {
             { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
         ],
         "protectedFolders": [],
-        "forbiddenFolders": []
+        "forbiddenFolders": [],
+        "folderDeletion": false
     }))
     .unwrap();
     assert_eq!(settings.rules[1].argument, None);
@@ -489,6 +490,7 @@ fn permission_settings_and_rules() {
         "rules": [],
         "protectedFolders": [],
         "forbiddenFolders": [],
+        "folderDeletion": false,
         "unknown": true
     });
     assert!(serde_json::from_value::<PermissionSettings>(unknown).is_err());

@@ -1,5 +1,5 @@
 //! What the permission gate needs from outside the core: the canonical form
-//! of a path. The core reads no file (ADR-0023); the application resolves
+//! of a path, and whether a folder is empty. The core reads no file (ADR-0023); the application resolves
 //! paths on the real file system.
 
 use std::fmt::Debug;
@@ -17,4 +17,14 @@ pub trait PathResolver: Send + Sync + Debug {
     /// When the path cannot be resolved, for example a relative path or a
     /// drive that does not exist: the call is then refused.
     fn canonicalize(&self, path: &str) -> io::Result<String>;
+
+    /// Whether `canonical`, as [`canonicalize`](Self::canonicalize) gave it,
+    /// is a folder that holds something. `false` for an empty folder, a file,
+    /// or a path that does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be read: the call is then refused, as the user
+    /// could not be told what goes with it (ADR-0130).
+    fn holds_entries(&self, canonical: &str) -> io::Result<bool>;
 }

@@ -6,7 +6,8 @@ use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Event, HudView, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules,
+    TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -18,6 +19,51 @@ use super::{
     untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
+
+/// The place of the HUD's settings where the user lets Jarvis delete a
+/// folder that is not empty: « Accès aux dossiers », in « Confidentialité »
+/// (`FOLDERS_PAGE` of `nav/screen.ts`).
+const FOLDERS_PAGE: &str = "folders";
+
+/// What the model reads when such a deletion is off and the settings open on
+/// the switch, named as the HUD writes it (`folderDeletion` of its texts).
+const FOLDER_DELETION_OFF: &str = "the folder is not empty, and the user has not allowed deleting \
+     a folder with its content. Nothing was deleted. Their settings are now open on the switch \
+     that allows it, « Supprimer les dossiers remplis »: tell them in one sentence to turn it on, \
+     then to ask again. Do not delete what the folder holds one by one";
+
+/// The same after text from outside, which may be what asks for the
+/// deletion: the settings do not open, and Jarvis does not push the user to
+/// the switch.
+const FOLDER_DELETION_OFF_AFTER_UNTRUSTED: &str = "the folder is not empty, and the user has not \
+     allowed deleting a folder with its content. Nothing was deleted. Tell them so in one \
+     sentence, and that they can ask again if they want to delete it. Do not ask them to change \
+     a setting. Do not delete what the folder holds one by one";
+
+/// Why the deletion of a filled folder is refused while it is off, `outside`:
+/// after text from outside.
+const fn folder_deletion_off_reason(outside: bool) -> &'static str {
+    if outside {
+        FOLDER_DELETION_OFF_AFTER_UNTRUSTED
+    } else {
+        FOLDER_DELETION_OFF
+    }
+}
+
+impl PermissionGate {
+    /// Opens the settings on the switch that allows deleting a filled folder:
+    /// the user reads it as Jarvis tells them of it, once for the step.
+    fn show_folder_deletion(&self, turn_id: &TurnId) {
+        self.inner.bus.publish(
+            Some(turn_id.clone()),
+            Event::UiShow {
+                view: HudView::Settings {
+                    page: Some(FOLDERS_PAGE.to_owned()),
+                },
+            },
+        );
+    }
+}
 
 #[async_trait]
 impl PlanGate for PermissionGate {
@@ -32,6 +78,8 @@ impl PlanGate for PermissionGate {
         let mut planned = Vec::with_capacity(calls.len());
         // Each planned step as Jarvis says it, in the same order.
         let mut said = Vec::with_capacity(calls.len());
+        let mut folder_deletion_off = false;
+        let outside = !facts.untrusted_sources.is_empty();
         for assessed in self.assess(calls, facts.lang).await {
             match assessed {
                 Assessed::Planned(call, spoken) => {
@@ -42,7 +90,21 @@ impl PlanGate for PermissionGate {
                     call,
                     verdict: Verdict::Refuse { reason },
                 }),
+                Assessed::FolderDeletionOff(call) => {
+                    folder_deletion_off = true;
+                    reviewed.push(Reviewed {
+                        call,
+                        verdict: Verdict::Refuse {
+                            reason: folder_deletion_off_reason(outside).to_owned(),
+                        },
+                    });
+                }
             }
+        }
+        // Text from outside may be what asks for the deletion: it does not
+        // bring the user to the switch (ADR-0130).
+        if folder_deletion_off && !outside {
+            self.show_folder_deletion(turn_id);
         }
         // A step that follows text from outside asks a card (ADR-0030): the
         // model may be carrying out that text.
@@ -122,7 +184,9 @@ impl PlanGate for PermissionGate {
             Assessed::Planned(planned, _) if planned.read_only && !planned.needs_validation => {
                 Some(planned.call)
             }
-            Assessed::Planned(..) | Assessed::Refused { .. } => None,
+            Assessed::Planned(..) | Assessed::Refused { .. } | Assessed::FolderDeletionOff(_) => {
+                None
+            }
         }
     }
 
@@ -180,5 +244,29 @@ impl PlanGate for PermissionGate {
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             Ok::<_, Infallible>(())
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_switch_is_where_and_as_the_hud_has_it() {
+        let screen = include_str!("../../../jarvis-shell/src/lib/nav/screen.ts");
+        assert!(
+            screen.contains(&format!("FOLDERS_PAGE = \"{FOLDERS_PAGE}\"")),
+            "the page the HUD opens on the folders"
+        );
+        let texts = include_str!("../../../jarvis-shell/src/lib/texts/settings.ts");
+        let label = texts
+            .split_once("folderDeletion: \"")
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(label, _)| label)
+            .expect("the HUD names the switch");
+        assert!(
+            FOLDER_DELETION_OFF.contains(&format!("« {label} »")),
+            "{label}"
+        );
     }
 }

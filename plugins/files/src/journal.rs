@@ -33,7 +33,8 @@ pub enum Action {
     Rename,
     /// A file or a folder moved (`files.move`).
     Move,
-    /// A file or an empty folder deleted (`files.delete`).
+    /// A file or a folder deleted, a folder that held something to the
+    /// recycle bin (`files.delete`).
     Delete,
 }
 

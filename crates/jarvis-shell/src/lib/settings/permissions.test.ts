@@ -10,6 +10,7 @@ const SETTINGS: PermissionSettings = {
   rules: [{ tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: ["C:\\Banque"],
+  folderDeletion: false,
 };
 
 describe("permissions", () => {

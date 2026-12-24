@@ -326,6 +326,12 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-files",
+    crate: "dua_trash",
+    module: "jarvis_files::bin",
+    reason: "the system's recycle bin, where a folder deleted with its content goes (ADR-0130)",
+  },
+  {
+    pkg: "jarvis-files",
     crate: "sysinfo",
     module: "jarvis_files::drives",
     reason: "the drives `files.drives` lists, as « Ce PC » shows them",

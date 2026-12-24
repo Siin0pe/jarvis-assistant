@@ -18,6 +18,7 @@ use crate::events::EventBus;
 
 mod follow_up;
 mod journal;
+mod question;
 mod rest;
 mod schedule;
 mod timeouts;
@@ -312,12 +313,8 @@ impl ListenController {
             // The transcript awaited past the window came.
             timers.transcript = None;
             let in_window = active && (timers.window.is_some() || started_in_window);
-            // No word of a request is no request, whatever opened the window.
-            let elsewhere = in_window
-                && (said.follow_up == FollowUp::Empty
-                    || (timers.opened_by == Opener::Answer
-                        && said.follow_up == FollowUp::Flow
-                        && !cut_jarvis));
+            let follow_up = self.timeouts.lock().follow_up;
+            let elsewhere = in_window && timers.ignores(&said, cut_jarvis, follow_up);
             let heard = in_window && !elsewhere;
             let mut decision = if heard {
                 OnTranscript::Heard

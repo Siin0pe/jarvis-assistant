@@ -409,6 +409,10 @@ mod tests {
             SpokenAnswer::NoCard
         }
 
+        fn confirm_step(&self, _: &TurnId, _: crate::StepVerb, _: &[PlanId]) -> SpokenAnswer {
+            SpokenAnswer::NoCard
+        }
+
         fn pending(&self) -> Vec<PermissionRequest> {
             Vec::new()
         }

@@ -325,6 +325,11 @@ export const settings = {
     removeFolder: (folder: string) => `Retirer le dossier ${folder}`,
     removed: (what: string) => `Règle retirée : ${what}.`,
     foldersTitle: "Accès aux dossiers",
+    folderDeletion: "Supprimer les dossiers remplis",
+    folderDeletionHelp:
+      "Jarvis te demande à chaque fois, et le dossier va à la corbeille avec tout ce qu'il contient.",
+    folderDeletionOn: "Jarvis peut supprimer un dossier rempli, si tu confirmes.",
+    folderDeletionOff: "Jarvis ne supprime plus de dossier rempli.",
     forbiddenTitle: "Interdits",
     forbiddenHelp: "Toujours refusés.",
     forbiddenEmpty: "Aucun dossier interdit.",

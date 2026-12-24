@@ -31,4 +31,11 @@ protectedFolders: Array<string>,
  * Empty unless the user fills it; a `permissions.toml` without it
  * reads as empty.
  */
-forbiddenFolders: Array<string>, };
+forbiddenFolders: Array<string>, 
+/**
+ * Whether Jarvis may delete a folder that is not empty (ADR-0130). Off,
+ * such a call is refused with no question and the settings open on this
+ * switch; on, it is asked each time. Off unless the user turns it on; a
+ * `permissions.toml` without it reads as off.
+ */
+folderDeletion: boolean, };

@@ -149,6 +149,7 @@ mod tests {
                 rules: Vec::new(),
                 protected_folders: Vec::new(),
                 forbidden_folders: Vec::new(),
+                folder_deletion: false,
             },
             rules: Rules::default(),
             folders: FolderKeys {
@@ -170,6 +171,7 @@ mod tests {
                 live_data: false,
                 ids: Vec::new(),
                 always_allow_by: None,
+                content_by: None,
                 ..assess::core_policy("settings.set").expect("a core tool")
             },
         );
@@ -205,12 +207,17 @@ mod tests {
             fn canonicalize(&self, path: &str) -> std::io::Result<String> {
                 Ok(path.to_owned())
             }
+
+            fn holds_entries(&self, _canonical: &str) -> std::io::Result<bool> {
+                Ok(false)
+            }
         }
         let settings = PermissionSettings {
             revision: 0,
             rules: Vec::new(),
             protected_folders: vec!["/b".to_owned(), "/a".to_owned(), "/b".to_owned()],
             forbidden_folders: Vec::new(),
+            folder_deletion: false,
         };
         let keys = FolderKeys::of(&Same, &settings).unwrap();
         let expected = ["/b", "/a", "/b"].map(|folder| FolderKey::new(Path::new(folder)));

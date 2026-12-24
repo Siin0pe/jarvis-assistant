@@ -445,8 +445,8 @@ impl Relay {
     }
 
     /// Follows the bus for a plan of this turn: only a plan asking for the
-    /// user's confirmation on a card is spoken aloud (under the turn's id,
-    /// kept as heard for ADR-0106) and silences the wait announcement; plans
+    /// user's confirmation on a card is spoken aloud (kept as heard for
+    /// ADR-0106) and silences the wait announcement; plans
     /// that run without a card show on the HUD silently (ADR-0118).
     async fn on_seen(
         &self,
@@ -467,12 +467,10 @@ impl Relay {
                     if plan.asks_validation() {
                         wait.hush();
                         self.dismiss_wait(wait_notice);
-                        if speech
-                            .speak_own(&self.log, &self.cancel, &plan.announcement, None)
-                            .await
-                        {
-                            let turn_id = &self.log.turn_id;
-                            self.log.shared.lock().announced(turn_id, &plan.id);
+                        // Not said: the card alone asks, from now on. Said,
+                        // the end of its speech opens the window.
+                        if !speech.ask(&self.log, &self.cancel, plan).await {
+                            self.log.listen.on_question().await;
                         }
                     }
                 }

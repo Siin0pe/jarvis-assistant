@@ -20,7 +20,14 @@ export const LEVELS: readonly ToolLevel[] = ["always", "ask", "never"];
 /** What the tool does to the data: it only reads, deletes, or changes something. */
 export function risk(policy: ToolPolicy): ToolRisk {
   if (readsOnly(policy.access) || policy.access === "changesNothing") return "read";
-  return policy.confirm === "delete_file" || policy.confirm === "delete_data" ? "delete" : "change";
+  switch (policy.confirm) {
+    case "delete_file":
+    case "delete_folder":
+    case "delete_data":
+      return "delete";
+    default:
+      return "change";
+  }
 }
 
 /** The tool's name for the user: its French label, else its summary, else its name. */

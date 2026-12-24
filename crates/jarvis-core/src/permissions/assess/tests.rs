@@ -9,6 +9,7 @@ use serde_json::json;
 use super::*;
 
 mod asked;
+mod filled;
 mod said;
 
 /// Resolves a path to itself, after the folder `/real` stands in for
@@ -22,6 +23,14 @@ impl PathResolver for Paths {
             return Err(io::Error::other("relative path"));
         }
         Ok(path.replacen("/link", "/real", 1).replace("/./", "/"))
+    }
+
+    /// A folder called `full` holds something; `unreadable` cannot be read.
+    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
+        if canonical.ends_with("/unreadable") {
+            return Err(io::Error::other("access denied"));
+        }
+        Ok(canonical.ends_with("/full"))
     }
 }
 
@@ -74,6 +83,7 @@ fn assess_in_lang(
         installation: &[FolderKey::new(Path::new("/apps/jarvis"))],
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
+        filled_deletion: true,
     };
     // The tests write what a manifest says; the gate judges it parsed.
     let rules = ToolRules::try_from(policy.clone()).expect("a policy the manifest's check accepts");
@@ -110,6 +120,7 @@ fn delete_policy() -> ToolPolicy {
         summary: Some(summary("Delete {/path}", "Supprimer {/path}")),
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         slow: None,
@@ -121,6 +132,14 @@ fn planned(assessed: Assessed) -> PlannedCall {
     match assessed {
         Assessed::Planned(planned, _) => planned,
         Assessed::Refused { reason, .. } => panic!("refused: {reason}"),
+        Assessed::FolderDeletionOff(call) => panic!("off: {call:?}"),
+    }
+}
+
+fn refusal_of(assessed: Assessed) -> String {
+    match assessed {
+        Assessed::Refused { reason, .. } => reason,
+        other => panic!("not refused: {other:?}"),
     }
 }
 
@@ -148,6 +167,7 @@ fn the_call_s_label_is_the_declaration_s_even_when_refused() {
     match assess_in(delete("relative"), &policy, &off, &[], &Paths) {
         Assessed::Refused { call, .. } => assert_eq!(call.label, Some(label)),
         Assessed::Planned(planned, _) => panic!("planned: {planned:?}"),
+        Assessed::FolderDeletionOff(call) => panic!("off: {call:?}"),
     }
     // A label the call came with does not survive a tool that has none.
     let mut forged = delete("/tmp/a");
@@ -339,41 +359,6 @@ fn an_allow_rule_skips_the_card_and_a_deny_rule_refuses() {
     assert!(matches!(refused, Assessed::Refused { .. }), "{refused:?}");
 }
 
-#[test]
-fn confirm_when_asks_only_when_its_argument_is_given() {
-    let invite = ToolPolicy {
-        name: "agenda.create".to_owned(),
-        confirm: Some(PermissionReason::Invite),
-        confirm_when: Some("/attendees".to_owned()),
-        access: ToolAccess::Changes,
-        summary: Some(summary("Create {/title}", "Créer {/title}")),
-        paths: Vec::new(),
-        ids: Vec::new(),
-        always_allow_by: None,
-        untrusted_output: false,
-        live_data: false,
-        slow: None,
-        label: None,
-    };
-    let event = |attendees: Value| ToolCall {
-        tool: "agenda.create".to_owned(),
-        arguments: json!({ "title": "Point", "attendees": attendees }),
-        ..delete("/x")
-    };
-    let rules = settings(&[]);
-    let alone = planned(assess_in(event(json!([])), &invite, &rules, &[], &Paths));
-    let with_paul = planned(assess_in(
-        event(json!(["paul@x.fr"])),
-        &invite,
-        &rules,
-        &[],
-        &Paths,
-    ));
-    assert!(!alone.needs_validation);
-    assert!(with_paul.needs_validation);
-    assert_eq!(with_paul.summary, "Créer Point");
-}
-
 /// A tool that only reads the path it is given.
 fn reads_policy(shallow: bool) -> ToolPolicy {
     ToolPolicy {
@@ -408,10 +393,8 @@ fn a_path_in_the_models_folder_is_refused_even_when_absent() {
         ("/models/Jarvis", "holds Jarvis's models folder"),
     ] {
         let assessed = assess_in(delete(path), &delete_policy(), &off, &[], &Paths);
-        match assessed {
-            Assessed::Refused { reason, .. } => assert!(reason.contains(why), "{path}: {reason}"),
-            Assessed::Planned(planned, _) => panic!("{path} planned: {planned:?}"),
-        }
+        let reason = refusal_of(assessed);
+        assert!(reason.contains(why), "{path}: {reason}");
     }
 }
 
@@ -425,10 +408,8 @@ fn a_read_that_may_walk_a_parent_of_the_data_or_a_forbidden_folder_is_refused() 
         ("/real/secret", "holds a folder the user forbids"),
     ] {
         let assessed = assess_in(read(path), &reads_policy(false), &off, &[], &Paths);
-        match assessed {
-            Assessed::Refused { reason, .. } => assert!(reason.contains(why), "{path}: {reason}"),
-            Assessed::Planned(planned, _) => panic!("{path} planned: {planned:?}"),
-        }
+        let reason = refusal_of(assessed);
+        assert!(reason.contains(why), "{path}: {reason}");
     }
 }
 
@@ -482,6 +463,7 @@ fn plain(name: &str) -> ToolPolicy {
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         slow: None,

@@ -38,6 +38,22 @@ fn always_allow_by_is_a_json_pointer() {
 }
 
 #[test]
+fn content_by_is_one_key_of_the_arguments() {
+    let declared = |pointer: &str| {
+        let by = format!("\"/to\", contentBy = \"{pointer}\"");
+        with("\"/to\"", &by)
+    };
+    assert!(declared("/withContent").is_ok());
+    for bad in ["withContent", "", "/", "/a/b", "/a~1b"] {
+        let result = declared(bad);
+        assert!(
+            matches!(&result, Err(ManifestError::BadPointer(pointer)) if pointer == bad),
+            "{bad:?} gave {result:?}"
+        );
+    }
+}
+
+#[test]
 fn a_tool_label_names_both_languages_or_nothing() {
     let labelled = |label: &str| {
         with(

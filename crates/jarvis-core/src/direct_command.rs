@@ -3,13 +3,19 @@
 //! families. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
 //! « stop » said several times, or with its other phrases (« stop, stop »,
-//! « stop, arrête »), is still a stop: it is never a request.
+//! « stop, arrête »), is still a stop: it is never a request. A « oui » is read
+//! the same way (« ouais, vas-y »), and with the verb of the step it accepts
+//! (« euh, oui, annule »).
 
 use std::sync::LazyLock;
 
 use caseless::Caseless;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
+
+mod step_verb;
+
+pub use step_verb::StepVerb;
 
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,8 +38,11 @@ pub enum DirectCommand {
     Repeat,
     /// « plus court »: ask for a shorter answer.
     Shorter,
-    /// « oui »: accept the pending card.
+    /// « oui », « ouais », « vas-y », « je confirme »: accept the pending card.
     Yes,
+    /// « supprime-le », « oui, annule »: accept the pending card when all it
+    /// asks is that step (ADR-0130); any other card is not answered.
+    ConfirmStep(StepVerb),
     /// « non »: refuse the pending card.
     No,
     /// « nouvelle conversation », « on recommence »: close the session, which
@@ -131,7 +140,31 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     ),
     (DirectCommand::Repeat, &["répète", "repeat"]),
     (DirectCommand::Shorter, &["plus court", "shorter"]),
-    (DirectCommand::Yes, &["oui", "yes"]),
+    // Never « d'accord », nor « all right »: Jarvis ends its own question
+    // with it, and its echo would answer (ADR-0130).
+    (
+        DirectCommand::Yes,
+        &[
+            "oui",
+            "ouais",
+            "ouai",
+            "ouaip",
+            "vas-y",
+            "vasy",
+            "allez-y",
+            "fais-le",
+            "je confirme",
+            "confirme",
+            "yes",
+            "yeah",
+            "yep",
+            "yup",
+            "go ahead",
+            "do it",
+            "i confirm",
+            "confirm",
+        ],
+    ),
     (DirectCommand::No, &["non", "no"]),
     (
         DirectCommand::NewConversation,
@@ -179,6 +212,64 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
         .collect()
 });
 
+/// What a « oui » may be said with, and is none without it: « oui, s'il te
+/// plaît », « oui, je te dis oui », « oui, lance ». No reserve is here: « oui
+/// mais… » is for the model. « d'accord » is here only:
+/// Jarvis's own question ends with it.
+static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    [
+        "s'il te plaît",
+        "s'il vous plaît",
+        "please",
+        "merci",
+        "thanks",
+        "thank you",
+        "bien sûr",
+        "je te dis",
+        "je t'ai dit",
+        "j'ai dit",
+        "je dis",
+        "puisque je te dis",
+        "puisque je te le dis",
+        "je te le dis",
+        "que oui",
+        "mais oui",
+        "allez",
+        "bon",
+        "bien",
+        "parfait",
+        "exactement",
+        "tout à fait",
+        "absolument",
+        "c'est ça",
+        "i said",
+        "of course",
+        "sure",
+        "c'est bon",
+        "d'accord",
+        "ok",
+        "okay",
+        "lance",
+        "lance-le",
+        "lance-la",
+    ]
+    .map(words)
+    .to_vec()
+});
+
+/// What a « non » may be said with: « non merci », « non, annule ».
+static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    ["merci", "annule", "thanks", "thank you", "cancel"]
+        .map(words)
+        .to_vec()
+});
+
+/// The sounds of someone who hesitates, which change no command: « euh,
+/// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
+const HESITATIONS: &[&str] = &[
+    "euh", "heu", "hum", "hmm", "hm", "mmh", "mh", "mm", "uh", "um", "bah", "ben",
+];
+
 /// The name the user may say before or after a command: « Jarvis, stop »,
 /// « merci Jarvis ».
 const NAME: &str = "jarvis";
@@ -190,7 +281,10 @@ impl DirectCommand {
     /// Case, accents, punctuation, hyphens, typographic apostrophes and the
     /// assistant's name at the start or the end do not count. Phrases of
     /// [`DirectCommand::Interrupt`] said one after the other, the name
-    /// between them or not, are one interrupt.
+    /// between them or not, are one interrupt; so are those of
+    /// [`DirectCommand::Yes`] one « oui », and one
+    /// [`DirectCommand::ConfirmStep`] with a step's verb among them. The
+    /// sounds of someone who hesitates (« euh ») do not count either.
     ///
     /// # Example
     ///
@@ -201,10 +295,12 @@ impl DirectCommand {
     /// assert_eq!(DirectCommand::recognize("C’est bon, merci."), None);
     /// assert_eq!(DirectCommand::recognize("Stop le minuteur."), None);
     /// assert_eq!(DirectCommand::recognize("Stop, stop !"), Some(DirectCommand::Interrupt));
+    /// assert_eq!(DirectCommand::recognize("Ouais, vas-y."), Some(DirectCommand::Yes));
     /// ```
     #[must_use]
     pub fn recognize(text: &str) -> Option<Self> {
-        let said = words(text);
+        let mut said = words(text);
+        said.retain(|word| !HESITATIONS.contains(&word.as_str()));
         let said = without_name(&said);
         if said.is_empty() {
             return None;
@@ -213,14 +309,43 @@ impl DirectCommand {
             .iter()
             .find(|(phrase, _)| said == phrase.as_slice())
             .map(|(_, command)| *command)
-            .or_else(|| only_interrupts(said).then_some(Self::Interrupt))
+            .or_else(|| in_a_row(said))
     }
 }
 
-/// Whether `said` is nothing but phrases of [`DirectCommand::Interrupt`]
-/// and the assistant's name, in any order: « stop, stop », « stop, arrête »,
-/// « tais-toi, Jarvis, tais-toi ».
-fn only_interrupts(said: &[String]) -> bool {
+/// The command `said` asks for with several phrases one after the other:
+/// « stop, arrête », « ouais, vas-y », « oui, annule ».
+fn in_a_row(said: &[String]) -> Option<DirectCommand> {
+    use DirectCommand::{ConfirmStep, Interrupt, No, Yes};
+    let of = |wanted: DirectCommand| {
+        SPLIT_PHRASES
+            .iter()
+            .filter(move |(_, command)| *command == wanted)
+            .map(|(phrase, _)| phrase)
+    };
+    if only(said, of(Interrupt)) {
+        return Some(Interrupt);
+    }
+    let politely = &*YES_COMPANIONS;
+    if only(said, of(Yes).chain(politely)) && !only(said, politely) {
+        return Some(Yes);
+    }
+    if only(said, of(No).chain(&*NO_COMPANIONS)) && !only(said, &*NO_COMPANIONS) {
+        return Some(No);
+    }
+    step_verb::PHRASES
+        .iter()
+        .find(|verb| {
+            let companions = || politely.iter().chain(&verb.beside);
+            only(said, of(Yes).chain(&verb.alone).chain(companions())) && !only(said, companions())
+        })
+        .map(|verb| ConfirmStep(verb.verb))
+}
+
+/// Whether `said` is nothing but `phrases` and the assistant's name, in any
+/// order: « stop, stop », « stop, arrête », « tais-toi, Jarvis, tais-toi ».
+fn only<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
+    let phrases: Vec<&[String]> = phrases.into_iter().map(Vec::as_slice).collect();
     // `ends[i]`: the first `i` words are such phrases.
     let mut ends = vec![false; said.len() + 1];
     if let Some(start) = ends.first_mut() {
@@ -231,12 +356,10 @@ fn only_interrupts(said: &[String]) -> bool {
             continue;
         }
         let rest = said.get(start..).unwrap_or_default();
-        let lengths = SPLIT_PHRASES
+        let lengths = phrases
             .iter()
-            .filter(|(phrase, command)| {
-                *command == DirectCommand::Interrupt && rest.starts_with(phrase)
-            })
-            .map(|(phrase, _)| phrase.len())
+            .filter(|phrase| rest.starts_with(phrase))
+            .map(|phrase| phrase.len())
             .chain(rest.first().filter(|word| *word == NAME).map(|_| 1));
         for length in lengths {
             if let Some(end) = ends.get_mut(start + length) {

@@ -33,6 +33,7 @@ pub(super) fn permission_gate(
             rules: Vec::new(),
             protected_folders: default_protected_folders(),
             forbidden_folders: Vec::new(),
+            folder_deletion: false,
         });
     let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation

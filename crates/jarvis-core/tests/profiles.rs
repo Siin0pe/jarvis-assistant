@@ -131,6 +131,10 @@ impl Cards for NoCards {
         SpokenAnswer::NoCard
     }
 
+    fn confirm_step(&self, _: &TurnId, _: jarvis_core::StepVerb, _: &[PlanId]) -> SpokenAnswer {
+        SpokenAnswer::NoCard
+    }
+
     fn pending(&self) -> Vec<PermissionRequest> {
         Vec::new()
     }

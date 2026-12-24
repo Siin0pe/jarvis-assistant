@@ -49,7 +49,7 @@ describe("connections", () => {
     expect(tools.map((tool) => [tool.name, tool.access, tool.untrustedOutput])).toEqual([
       ["events.create", "changes", true],
     ]);
-    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
+    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };
     expect(level(settings, tools[0])).toBe("ask");
     expect(connectionTools({ status: "disconnected" })).toEqual([]);
   });
@@ -63,7 +63,7 @@ describe("connections", () => {
         confirm: "online_service" as const,
       })),
     });
-    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] };
+    const settings = { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };
     expect(manyToolsWarning(tools, settings)).toBe(
       "42 outils, c'est beaucoup pour Jarvis : mets « Jamais » sur ceux qui ne te servent pas.",
     );
