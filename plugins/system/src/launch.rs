@@ -184,10 +184,7 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
             near,
         });
     }
-    open::that_detached(folder).map_err(|source| SystemError::Io {
-        what: format!("{} could not be opened", folder.display()),
-        source,
-    })?;
+    jarvis_desktop::open_folder(folder)?;
     Ok(format!("{} is open.", folder.display()))
 }
 

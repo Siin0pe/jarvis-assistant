@@ -1,6 +1,5 @@
 //! Why a system command was not done.
 
-use std::io;
 use std::path::PathBuf;
 
 use jarvis_desktop::DesktopError;
@@ -37,14 +36,6 @@ pub enum SystemError {
         path: PathBuf,
         /// The folders heard the same, sorted.
         near: Vec<String>,
-    },
-    /// The system refused.
-    #[error("{what}: {source}")]
-    Io {
-        /// What was being done.
-        what: String,
-        /// The system's reason.
-        source: io::Error,
     },
 }
 

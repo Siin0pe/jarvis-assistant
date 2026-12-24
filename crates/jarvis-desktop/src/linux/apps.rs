@@ -3,22 +3,16 @@
 
 use std::collections::HashSet;
 use std::io;
-use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 
 use freedesktop_desktop_entry::{
     DesktopEntry, Iter, current_desktop, default_paths, get_languages_from_env,
 };
 
+use super::launcher::launch;
 use crate::apps::{APPS_MAX, App};
 use crate::contract::AppCatalogue;
 use crate::error::DesktopError;
-
-/// `GLib`'s launcher: it runs an application as the desktop's menu does, in a
-/// terminal or over D-Bus when its file asks for it. `xdg-open` may
-/// show the file instead of launching it.
-const LAUNCHER: &str = "gio";
 
 /// The system's applications.
 pub(crate) struct SystemApps;
@@ -42,22 +36,8 @@ impl AppCatalogue for SystemApps {
     }
 
     fn open(&self, app: &App) -> io::Result<()> {
-        // Its own process group: Jarvis kills the plugin's when it ends, and
-        // the application must live on. `gio` returns once it has launched.
-        let status = Command::new(LAUNCHER)
-            .arg("launch")
-            .arg(&app.shortcut)
-            .process_group(0)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|error| io::Error::new(error.kind(), format!("{LAUNCHER}: {error}")))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(io::Error::other(format!("{LAUNCHER} launch: {status}")))
-        }
+        // `xdg-open` may show the file instead of launching it.
+        launch("launch", app.shortcut.as_os_str())
     }
 }
 

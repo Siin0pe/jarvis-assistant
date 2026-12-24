@@ -13,11 +13,9 @@ name = "jarvis-system"
 path = "src/main.rs"
 
 [dependencies]
-# The battery, the volume and the applications, the same on every system.
+# The battery, the volume, the applications and the folders, the same on every system.
 jarvis-desktop.workspace = true
 jiff.workspace = true
-# A folder opened with the system's own handler, detached from Jarvis.
-open = "5"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true

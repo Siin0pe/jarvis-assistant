@@ -1,5 +1,5 @@
 //! The computer Jarvis runs on, the same on every system: its battery, its
-//! sound volume and its applications.
+//! sound volume, its applications and its folders.
 //!
 //! A caller never names a system: it calls the functions below. The system is
 //! chosen once, here, for the whole crate. Each one is a folder that
@@ -39,7 +39,9 @@ use self::macos as system;
 #[cfg(any(windows, target_os = "macos"))]
 mod scalar;
 
-use contract::{AppCatalogue as _, BatteryReader as _, VolumeControl as _};
+use std::path::Path;
+
+use contract::{AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _};
 
 pub use apps::{APPS_MAX, App};
 pub use battery::Battery;
@@ -90,6 +92,22 @@ pub fn open_application(app: &App) -> Result<(), DesktopError> {
         .open(app)
         .map_err(|source| DesktopError::Io {
             what: format!("{} could not be opened", app.name),
+            source,
+        })
+}
+
+/// Opens `folder` in the system's file manager; its window lives on when
+/// Jarvis ends. The caller checks that it is a folder: a file would be run by
+/// the program for its type.
+///
+/// # Errors
+///
+/// The system refuses to open it.
+pub fn open_folder(folder: &Path) -> Result<(), DesktopError> {
+    system::SystemFolders
+        .open(folder)
+        .map_err(|source| DesktopError::Io {
+            what: format!("{} could not be opened", folder.display()),
             source,
         })
 }

@@ -3458,7 +3458,6 @@ dependencies = [
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "jiff 1.1.0",
- "open",
  "rmcp",
  "serde",
  "serde_json",

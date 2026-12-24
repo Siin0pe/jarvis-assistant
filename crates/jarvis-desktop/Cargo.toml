@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-desktop"
-description = "The computer Jarvis runs on, the same on every system: its battery, its sound volume and its applications."
+description = "The computer Jarvis runs on, the same on every system: its battery, its sound volume, its applications and its folders."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-# A shortcut or an application opened with the system's own handler.
+# A shortcut, an application or a folder opened with the system's own handler.
 open = "5"
 thiserror.workspace = true
 

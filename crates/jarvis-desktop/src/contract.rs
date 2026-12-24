@@ -2,6 +2,7 @@
 //! system's folder implements all of them, or the build fails there.
 
 use std::io;
+use std::path::Path;
 
 use crate::apps::App;
 use crate::battery::Battery;
@@ -49,5 +50,17 @@ pub(crate) trait AppCatalogue {
     /// The system refuses to open it.
     fn open(&self, app: &App) -> io::Result<()> {
         open::that_detached(&app.shortcut)
+    }
+}
+
+/// Shows a folder in the system's file manager.
+pub(crate) trait FolderOpener {
+    /// Opens `folder`; its window lives on when Jarvis ends.
+    ///
+    /// # Errors
+    ///
+    /// The system refuses to open it.
+    fn open(&self, folder: &Path) -> io::Result<()> {
+        open::that_detached(folder)
     }
 }
