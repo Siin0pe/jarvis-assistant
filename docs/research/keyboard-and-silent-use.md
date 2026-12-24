@@ -42,7 +42,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | The card's question, « Je continue ? » included | card | card and spoken | card | |
 | « répète » | the answer again, as a notice | the answer is already on screen, nothing new | voice off: notice; PC muted: voice only | JAR-623 |
 | Ready-made phrases (pause, goodbye, « je suis là »…), model down, a plugin's notices and reminders | notice (saying them aloud is [planned](../architecture/core.md)) | notice | notice | |
-| Voice test (« Tester la voix », « Écouter un essai ») | nothing shown; settings and first launch only | same | not there | JAR-625 |
+| Voice test (« Tester la voix », « Écouter un essai ») | « Essai lancé : Jarvis dit une phrase avec cette voix. » (added by #600 after this reading, which found nothing shown: JAR-625); the sentence itself is not written | same | not there | |
 | « Jarvis » heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |
 
 In the settings and the history, the card, the answer and the notices are not mounted until the full screen is back: the card and the answer are heard and not seen, a notice, which nothing says aloud, is neither (JAR-624).
@@ -58,6 +58,6 @@ In the settings and the history, the card, the answer and the notices are not mo
 - Keyboard: the tray icon's menu.
 - Sound off: in the small bubble, a spoken request and its answer (JAR-623).
 - Sound off: a spoken request with the settings or the history open (JAR-624).
-- Sound off: the voice test (JAR-625).
+- Sound off: the voice test, fixed since (JAR-625).
 
 Not looked at: screen readers, contrast (held by `contrast.test.mjs`), Windows and macOS.
