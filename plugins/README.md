@@ -56,6 +56,8 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 [ADR-0060](../docs/decisions/ADR-0060-where-the-builds-plugins-are-read.md): a release reads `plugins/<folder>/` (the manifest and the skills) from the application's resources, and runs each server's program from the folder of Jarvis's executable. A plugin ships by adding both to the bundle (`bundle.resources`, `bundle.externalBin`); which plugins ship, and how the release adds them, is [ADR-0077](../docs/decisions/ADR-0077-plugins-shipped-and-installation-guarded.md).
 
+A plugin of `SHIPPED` or `OFFERED` is also packaged alone and listed in a signed list, for installation after the fact ([ADR-0138](../docs/decisions/ADR-0138-team-plugins-installed-afterwards.md); the installation itself is planned). To publish one, see [docs/setup.md](../docs/setup.md#publishing-the-plugins).
+
 In a development build, try the test plugin with:
 
 ```sh
