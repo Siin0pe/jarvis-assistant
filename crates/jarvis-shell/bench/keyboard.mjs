@@ -66,17 +66,17 @@ async function play(entry, report) {
   }
   for (const flow of entry.flows ?? []) {
     await withPage(entry, report, async (page) => {
+      const steps = [...(entry.before ?? []), ...flow.steps];
       let done = 0;
       try {
-        for (const step of [...(entry.before ?? []), ...flow.steps]) {
+        for (const step of steps) {
           await run(page, step);
           done += 1;
         }
         report.flows.push({ name: flow.name, failed: null });
       } catch (error) {
-        const step = [...(entry.before ?? []), ...flow.steps][done];
         const now = await focused(page);
-        report.flows.push({ name: flow.name, failed: `${JSON.stringify(step)}: ${error.message.split("\n")[0]} (focus: ${now?.name ?? "body"})` });
+        report.flows.push({ name: flow.name, failed: `${JSON.stringify(steps[done])}: ${error.message.split("\n")[0]} (focus: ${now?.name ?? "body"})` });
       }
     });
   }
