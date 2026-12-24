@@ -98,8 +98,7 @@ pub enum Pace {
 }
 
 /// The command-line switch that chooses a [`Pace`]: the speech recognizer's
-/// `--unpaced` and the detector's `--paced` are the two opposite names of
-/// the same choice.
+/// `--unpaced`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pacing {
     /// Real time: each frame when a microphone would have given it.
@@ -113,13 +112,6 @@ impl Pacing {
     #[must_use]
     pub const fn from_unpaced(unpaced: bool) -> Self {
         if unpaced { Self::Fast } else { Self::Real }
-    }
-
-    /// Reads `vad`'s `--paced`, a flag whose name says the real-time
-    /// replay.
-    #[must_use]
-    pub const fn from_paced(paced: bool) -> Self {
-        if paced { Self::Real } else { Self::Fast }
     }
 
     /// The replay pace of this choice, the real-time one `speed` times
@@ -373,16 +365,11 @@ mod tests {
     }
 
     #[test]
-    fn the_pacing_switches_ask_for_the_same_two_paces() {
+    fn the_pacing_switch_asks_for_one_of_two_paces() {
         assert_eq!(Pacing::from_unpaced(true).pace(4.0), Pace::Unpaced);
         assert_eq!(
             Pacing::from_unpaced(false).pace(4.0),
             Pace::Paced { speed: 4.0 }
-        );
-        assert_eq!(Pacing::from_paced(false).pace(4.0), Pace::Unpaced);
-        assert_eq!(
-            Pacing::from_paced(true).pace(1.0),
-            Pace::Paced { speed: 1.0 }
         );
     }
 

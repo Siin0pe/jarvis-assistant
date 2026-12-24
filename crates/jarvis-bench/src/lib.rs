@@ -13,8 +13,6 @@
 //! - [`tts`]: the speech synthesis bench: answers spoken through
 //!   the sentence queue, time to the first sound and gaps between
 //!   sentences.
-//! - [`vad`]: the speech detection bench: speech start and end,
-//!   triggers on noise, time per 32 ms frame.
 //! - [`echo`]: the echo cancellation bench: Jarvis's voice through
 //!   a simulated room under a person's voice, echo removed and voice kept.
 //! - [`samples`]: the voice test's sentence spoken with each voice of
@@ -76,7 +74,6 @@ pub mod replay;
 pub mod report;
 pub mod samples;
 pub mod tts;
-pub mod vad;
 pub mod wav;
 
 pub use replay::{Clock, Recognizer, Replayer};
