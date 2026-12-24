@@ -2,9 +2,10 @@
   // The window that adds a connection (ADR-0103): one field for a known
   // service's name or a server's address, then its rights, the sign-in in
   // the browser and how it ended. Nothing is recorded before « Se
-  // connecter » (`connection.add`, then `connection.connect`); « Réessayer »
-  // only connects, « Annuler » and « Rouvrir la page » sign out first. Each
-  // step is a component of `connect/`. Mounted while open: it opens modal,
+  // connecter » (`connection.add`, then `connection.connect`). After a failure
+  // « Réessayer » only connects; after a refused command it repeats that one.
+  // « Annuler » and « Rouvrir la page » sign out first. Each step is a
+  // component of `connect/`. Mounted while open: it opens modal,
   // and gives the focus back when it goes.
   import { tick, untrack } from "svelte";
   import type { Send } from "../bridge/send";

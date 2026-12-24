@@ -448,6 +448,30 @@ describe("the window that adds a connection", () => {
     expect(document.activeElement).toBe(find(dialog(), "h2"));
   });
 
+  it("signs out again before connecting when « Rouvrir la page » was refused", async () => {
+    let refused = true;
+    const { dialog, sent } = await signingIn({
+      "connection.disconnect": () =>
+        Promise.resolve<CommandOutcome>(
+          refused
+            ? { status: "rejected", error: { code: "unavailable", command: "connection.disconnect" } }
+            : { status: "accepted" },
+        ),
+    });
+    button(dialog(), "Rouvrir la page").click();
+    await settle();
+    refused = false;
+    button(dialog(), "Réessayer").click();
+    await settle();
+    expect(connectionCommands(sent)).toEqual([
+      "connection.add",
+      "connection.connect",
+      "connection.disconnect",
+      "connection.disconnect",
+      "connection.connect",
+    ]);
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();
