@@ -37,9 +37,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
 | [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
 | [0032](ADR-0032-speech-synthesis-voices.md) | Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, English open, `min_sentence_chars` 0 | Superseded by [0042](ADR-0042-pocket-tts-voices.md) |
-| [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted |
+| [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted, the `vad` bench superseded by 0142 |
 | [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; English voice open | Accepted, the language of recognition superseded by 0090 |
-| [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
+| [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted, the bench's sherpa adapter superseded by 0142 |
 | [0036](ADR-0036-echo-cancellation-aec3.md) | Echo cancellation with WebRTC's AEC3 through `sonora`, fed by an `EchoTap` on the speaker's output, run only while Jarvis speaks and 1.1 s after; `echoCancellation` turns it off | Proposed |
 | [0037](ADR-0037-wake-word-feature-models-rebuilt.md) | The wake word's melspectrogram and embedding models are rebuilt from Google's Apache-2.0 `speech_embedding` weights, torch and torchaudio (BSD), equal to openWakeWord v0.5.1's | Superseded by [0080](ADR-0080-wake-by-transcript.md) |
 | [0038](ADR-0038-voice-service-client.md) | The voice service `VoiceServiceClient` behind `VoiceLink`, opened through `VoiceParts` beside the model; one `voice.health` at start, typing works without the voice; a cpal loudspeaker; `VoiceLink::end_turn` | Proposed |
@@ -133,6 +133,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
 | [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
 | [0140](ADR-0140-mcp-server-search.md) | Jarvis looks for a service's MCP server in its catalogue, then in the official MCP registry (`connection.search`); « officiel » comes from a list in the core, any other server is marked and three at most; each is asked in MCP before it is given | Proposed |
+| [0142](ADR-0142-voice-benches-retired.md) | The voice benches whose choice is made are removed (`vad`, `chain`, the sliding window, the sherpa-onnx voices) with the models only they read; the results stay in research/ | Accepted |
 
 ## Template
 

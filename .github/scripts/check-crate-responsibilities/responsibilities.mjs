@@ -412,7 +412,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "sherpa_onnx",
     module: "jarvis_bench",
-    reason: "docs/architecture.md: the bench replays models through sherpa-onnx",
+    reason: "docs/architecture.md: the version of sherpa-onnx under the recognizer, written in the bench's reports",
   },
   {
     pkg: "jarvis-bench",
