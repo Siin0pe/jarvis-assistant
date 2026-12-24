@@ -206,13 +206,20 @@ impl UpdateManager {
         Ok(CommandOutcome::Accepted)
     }
 
+    /// Jarvis is quitting: said before the rest of its end. No check any
+    /// more, an install waiting for a turn is left to
+    /// [`install_on_exit`](Self::install_on_exit), and one under way restarts
+    /// nothing.
+    pub fn quitting(&self) {
+        self.shared.stop.cancel();
+    }
+
     /// At the end of Jarvis, with no turn running and the writes flushed:
     /// installs the version downloaded, if any, without restarting, so it
     /// runs at the next launch. An install under way is waited for, and
     /// restarts nothing. On Windows the installer takes over.
     pub async fn install_on_exit(&self) {
-        // Jarvis is quitting: no check, and no restart.
-        self.shared.stop.cancel();
+        self.quitting();
         if !self.shared.inner.lock().phase.downloaded() {
             return;
         }
@@ -428,6 +435,9 @@ impl Shared {
     ) -> bool {
         loop {
             tokio::select! {
+                // The end of Jarvis ends the running turn: the quit wins over
+                // that end, so no install starts in the middle of it.
+                biased;
                 () = self.stop.cancelled() => return false,
                 received = events.recv() => match received {
                     Ok(envelope) if matches!(envelope.event, Event::TurnEnded { .. }) => return true,
