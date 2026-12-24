@@ -131,7 +131,7 @@ impl ModelsLocation for ShellModelsLocation {
         }
         // Before anything is created: a refused disk is left as it was.
         if let Some(free) = jarvis_models::system_free_space(&choice_path)
-            && free < needed_bytes.saturating_add(jarvis_models::RESERVE)
+            && !has_room(free, jarvis_models::held_bytes(&target), needed_bytes)
         {
             return Err(ModelsFolderProblem::DiskFull);
         }
@@ -167,6 +167,14 @@ impl ModelsLocation for ShellModelsLocation {
         *self.current.lock() = folder.path().to_path_buf();
         Ok(Self::place(folder.path()))
     }
+}
+
+/// Whether a disk with `free` bytes takes the `needed` ones and the downloads'
+/// reserve, when its models folder already holds `held` of them.
+fn has_room(free: u64, held: u64, needed: u64) -> bool {
+    free >= needed
+        .saturating_sub(held)
+        .saturating_add(jarvis_models::RESERVE)
 }
 
 /// `path` resolved where it exists, as the folder comparisons read it.
@@ -311,5 +319,14 @@ mod tests {
             &root.join("Caf\u{e9}").join("Jarvis").join("models"),
             &root.join("CAFE\u{301}").join("Jarvis")
         ));
+    }
+
+    #[test]
+    fn the_models_a_folder_already_holds_need_no_room() {
+        let reserve = jarvis_models::RESERVE;
+        assert!(has_room(reserve, 10, 10));
+        assert!(has_room(reserve + 4, 6, 10));
+        assert!(!has_room(reserve + 3, 6, 10));
+        assert!(!has_room(reserve, 0, 10));
     }
 }

@@ -1,5 +1,6 @@
 //! Copying and verifying a move, and cleaning the folder it left behind.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -84,7 +85,9 @@ pub(super) fn copy(
     let kept = target.ancestors().find(|folder| folder.is_dir());
     create_target(&target)?;
     let mut placed = Vec::new();
-    let whole = copy_entries(current, &target, &source, &mut placed, progress, cancel);
+    // Cancelled after the last file: nothing is moved either.
+    let whole = copy_entries(current, &target, &source, &mut placed, progress, cancel)
+        .map(|whole| whole && !cancel.is_cancelled());
     if !matches!(whole, Ok(true)) {
         undo(&target, kept, &source, &placed);
     }
@@ -112,15 +115,14 @@ fn undo(target: &Path, kept: Option<&Path>, source: &Tree, placed: &[PathBuf]) {
         .iter()
         .map(|entry| target.join(&entry.relative))
         .collect();
-    let mut folders: Vec<_> = paths
+    let folders: BTreeSet<_> = paths
         .iter()
         .flat_map(|path| path.ancestors().skip(1))
         .chain(target.ancestors())
         .filter(|folder| kept.is_some_and(|kept| *folder != kept && folder.starts_with(kept)))
         .collect();
-    folders.sort_by_key(|folder| std::cmp::Reverse(folder.components().count()));
-    folders.dedup();
-    for folder in folders {
+    // A folder sorts before those it holds: the deepest go first.
+    for folder in folders.into_iter().rev() {
         // Refused by the system when it is not empty: it stays then.
         if let Err(error) = fs::remove_dir(folder) {
             tracing::debug!(%error, folder = %folder.display(), "a folder of the copy stays");

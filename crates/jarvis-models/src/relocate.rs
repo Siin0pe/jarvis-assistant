@@ -138,6 +138,13 @@ impl ModelsRelocation for DiskModelsLocation {
     }
 }
 
+/// The bytes a models folder holds, its lock left out; 0 when it is absent or
+/// cannot be read. Blocking.
+#[must_use]
+pub fn held_bytes(folder: &std::path::Path) -> u64 {
+    io::tree(folder).ok().flatten().map_or(0, |tree| tree.total)
+}
+
 fn join_error(error: &tokio::task::JoinError) -> ModelsFolderError {
     ModelsFolderError::new(
         ModelsFolderFailure::Other,

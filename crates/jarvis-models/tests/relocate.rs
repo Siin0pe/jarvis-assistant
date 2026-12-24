@@ -360,6 +360,15 @@ async fn a_cancelled_copy_takes_back_its_files_and_keeps_those_already_there() {
     );
     assert!(!held.join("Jarvis/models/a").exists());
 
+    // Cancelled at the very end, once the last file is found identical.
+    let ended = temp.path().join("ended");
+    write(&ended.join("Jarvis/models/c.gguf"), b"third");
+    assert_eq!(copy(ended.clone(), 23).await, ModelsFolderCopy::Cancelled);
+    assert_eq!(
+        tree(&ended),
+        vec![("Jarvis/models/c.gguf".to_owned(), b"third".to_vec())]
+    );
+
     // Nothing was there: the chosen folder is left as it was.
     let empty = temp.path().join("empty");
     fs::create_dir_all(&empty).unwrap();
