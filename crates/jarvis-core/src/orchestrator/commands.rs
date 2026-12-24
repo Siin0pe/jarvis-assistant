@@ -7,14 +7,31 @@
 //! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
 //! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
 
+use std::sync::Arc;
+
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
     UserInput, WakeSource,
 };
 
 use super::Orchestrator;
+use crate::models_move::ModelsMoveGate;
 
 impl Orchestrator {
+    /// Gives the orchestrator the gate a models folder move holds: a
+    /// recognition change and a profile choice during the move are refused
+    /// (ADR-0128). Set once, at assembly.
+    pub fn guard_moves(&self, gate: Arc<ModelsMoveGate>) {
+        if self.move_gate.set(gate).is_err() {
+            tracing::warn!("the orchestrator already has a move gate");
+        }
+    }
+
+    /// Whether a models folder move holds the orchestrator now.
+    pub(super) fn moving(&self) -> bool {
+        self.move_gate.get().is_some_and(|gate| gate.moving())
+    }
+
     /// Handles `command` if it is one of the orchestrator's; otherwise
     /// gives it back, for the service that owns it (as
     /// [`Arc::try_unwrap`](std::sync::Arc::try_unwrap) gives its value
@@ -60,7 +77,11 @@ impl Orchestrator {
                 // Checked first: a mistyped name never cuts the answer in
                 // progress. A real switch ends the running turn, as any new
                 // request does.
-                if self.has_profile(&profile) {
+                if self.moving() {
+                    CommandOutcome::Rejected {
+                        error: crate::models_move::moving_error(),
+                    }
+                } else if self.has_profile(&profile) {
                     self.interrupt_current().await;
                     accepted(self.profiles.select(&profile).await)
                 } else {

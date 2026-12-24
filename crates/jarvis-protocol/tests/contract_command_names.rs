@@ -225,6 +225,17 @@ fn commands_use_spec_names() {
         (Command::HudVisibility { visible: false }, "hud.visibility"),
         (Command::ModelsDownload, "models.download"),
         (Command::ModelsPause, "models.pause"),
+        (
+            Command::ModelsFolderCheck { folder: None },
+            "modelsFolder.check",
+        ),
+        (
+            Command::ModelsFolderMove {
+                folder: Some("/models".into()),
+            },
+            "modelsFolder.move",
+        ),
+        (Command::ModelsFolderCancel, "modelsFolder.cancel"),
         (Command::AutostartGet, "autostart.get"),
         (Command::AutostartSet { enabled: true }, "autostart.set"),
         (Command::OnboardingGet, "onboarding.get"),
@@ -325,7 +336,6 @@ const fn variant(command: &Command) -> usize {
         Command::OnboardingGo { .. } => 48,
         Command::OnboardingFinish => 49,
         Command::OnboardingRestart => 50,
-        Command::OnboardingModelsFolder { .. } => 59,
         Command::FolderOpen { .. } => 51,
         Command::ConnectionList => 52,
         Command::ConnectionInspect { .. } => 53,
@@ -334,8 +344,12 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionDisconnect { .. } => 56,
         Command::ConnectionRemove { .. } => 57,
         Command::ConnectionCatalogue => 58,
+        Command::OnboardingModelsFolder { .. } => 59,
+        Command::ModelsFolderCheck { .. } => 60,
+        Command::ModelsFolderMove { .. } => 61,
+        Command::ModelsFolderCancel => 62,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 60;
+const COMMANDS: usize = 63;

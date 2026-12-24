@@ -8,12 +8,12 @@
 //! `sync_all`, then a rename, so a crash never leaves a half-written file.
 
 use std::collections::BTreeMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 
 use jarvis_protocol::{
     Connection, ConnectionId, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
-    ModelProfileId, OnboardingProgress, PluginId, ProfileOrigin, SavedProfiles, SettingValue,
-    Theme,
+    ModelProfileId, ModelsFolder, ModelsPath, OnboardingProgress, PluginId, ProfileOrigin,
+    SavedProfiles, SettingValue, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -62,6 +62,12 @@ pub struct Config {
     /// keeps `<data>/models/`.
     #[serde(default)]
     pub models_folder: Option<ModelsFolder>,
+    /// The models folder a move left (`previousModelsFolder`, ADR-0128):
+    /// an absolute path ending in `models`, without `..`; its files
+    /// identical in the current folder are deleted at the next start,
+    /// removed once that cleanup ran.
+    #[serde(default)]
+    pub previous_models_folder: Option<ModelsPath>,
     /// The plugins the user turned on or off (`plugin.enable`,
     /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
     /// `defaultEnabled`.
@@ -77,92 +83,6 @@ pub struct Config {
     /// those are in the system credential store.
     #[serde(default)]
     pub connections: BTreeMap<ConnectionId, SavedConnection>,
-}
-
-/// A models folder the user chose (`modelsFolder`, ADR-0128): an absolute
-/// path ending in `Jarvis/models`, `<chosen>/Jarvis/models`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ModelsFolder(PathBuf);
-
-impl ModelsFolder {
-    /// Reads `text` as a models folder: an absolute path ending in
-    /// `Jarvis/models`, with no `..`.
-    ///
-    /// # Errors
-    ///
-    /// An `invalid value` message naming the rule `text` breaks.
-    pub fn parse(text: &str) -> std::result::Result<Self, &'static str> {
-        let path = PathBuf::from(text);
-        if !path.is_absolute() {
-            return Err("invalid value: modelsFolder must be an absolute path");
-        }
-        if path
-            .components()
-            .any(|part| matches!(part, Component::ParentDir))
-        {
-            return Err("invalid value: modelsFolder must not contain `..`");
-        }
-        let mut parts = path.components().rev();
-        let ends = matches!(
-            (parts.next(), parts.next()),
-            (Some(Component::Normal(models)), Some(Component::Normal(jarvis)))
-                if models.to_string_lossy().eq_ignore_ascii_case("models")
-                    && jarvis.to_string_lossy().eq_ignore_ascii_case("jarvis")
-        );
-        if !ends {
-            return Err("invalid value: modelsFolder must end in Jarvis/models");
-        }
-        Ok(Self(path))
-    }
-
-    /// The path.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-
-    /// The path as text with this system's separator, as the Windows
-    /// uninstaller reads it (`\` on Windows).
-    #[must_use]
-    pub fn text(&self) -> String {
-        let mut text = String::new();
-        for part in self.0.components() {
-            match part {
-                Component::Prefix(prefix) => {
-                    text.push_str(&prefix.as_os_str().to_string_lossy());
-                }
-                Component::RootDir => {
-                    if !text.ends_with(std::path::MAIN_SEPARATOR) {
-                        text.push(std::path::MAIN_SEPARATOR);
-                    }
-                }
-                Component::Normal(name) => {
-                    if !text.is_empty() && !text.ends_with(std::path::MAIN_SEPARATOR) {
-                        text.push(std::path::MAIN_SEPARATOR);
-                    }
-                    text.push_str(&name.to_string_lossy());
-                }
-                Component::CurDir | Component::ParentDir => {}
-            }
-        }
-        text
-    }
-}
-
-impl Serialize for ModelsFolder {
-    fn serialize<S: serde::Serializer>(
-        &self,
-        serializer: S,
-    ) -> std::result::Result<S::Ok, S::Error> {
-        serializer.serialize_str(&self.text())
-    }
-}
-
-impl<'de> Deserialize<'de> for ModelsFolder {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        Self::parse(&text).map_err(<D::Error as serde::de::Error>::custom)
-    }
 }
 
 /// One connection of `[connections]`, its id the table's key.

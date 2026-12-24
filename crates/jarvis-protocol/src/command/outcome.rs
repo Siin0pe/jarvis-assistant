@@ -120,6 +120,11 @@ pub enum CommandOutcome {
         /// Each global shortcut, in [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
         shortcuts: Vec<ShortcutStatus>,
     },
+    /// Answer to `modelsFolder.check`.
+    ModelsFolder {
+        /// Where the models folder stands and, when asked, the destination.
+        check: crate::ModelsFolderCheck,
+    },
     /// Answer to `autostart.get` and `autostart.set`.
     Autostart {
         /// Jarvis's start with the computer.

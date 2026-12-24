@@ -209,6 +209,13 @@ pub enum CommandError {
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
+    /// A models folder operation was refused: see `failure` for what the
+    /// user can do about it.
+    #[error("the models folder cannot be changed: {failure:?}")]
+    ModelsFolderFailed {
+        /// Why.
+        failure: crate::ModelsFolderFailure,
+    },
     /// No service handles this command, or the system offers no way to do
     /// it. Never a pretended success.
     #[error("{command} is not available yet")]
@@ -262,6 +269,7 @@ impl CommandError {
             Self::ModelTooLarge { .. } => "model_too_large",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
             Self::ModelUnavailable => "model_unavailable",
+            Self::ModelsFolderFailed { .. } => "models_folder_failed",
             Self::Unavailable { .. } => "unavailable",
             Self::VersionMismatch { .. } => "version_mismatch",
         }
@@ -368,6 +376,9 @@ mod tests {
                 reason: String::new(),
             },
             CommandError::ModelUnavailable,
+            CommandError::ModelsFolderFailed {
+                failure: crate::ModelsFolderFailure::Busy,
+            },
             CommandError::Unavailable {
                 command: String::new(),
             },

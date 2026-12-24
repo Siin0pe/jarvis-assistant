@@ -348,6 +348,26 @@ pub enum Command {
     /// received (`models.state` says `paused`); ignored when idle.
     #[serde(rename = "models.pause")]
     ModelsPause,
+    /// Read where the models live and, when `folder` is given, check that
+    /// moving them there would work. Answers `ModelsFolderCheck`.
+    #[serde(rename = "modelsFolder.check")]
+    ModelsFolderCheck {
+        /// A folder the user chose to check, or `None` for the current
+        /// folder alone.
+        folder: Option<String>,
+    },
+    /// Move the models into `folder` (`None`: the default `<data>/models/`),
+    /// or switch to another folder when the chosen disk is absent, and
+    /// record the choice once every copy is verified; `modelsFolder.state`
+    /// follows each step and Jarvis restarts on the new folder.
+    #[serde(rename = "modelsFolder.move")]
+    ModelsFolderMove {
+        /// The folder the user chose, `None` to return to the default.
+        folder: Option<String>,
+    },
+    /// Stop the move under way; the current folder stays in use and intact.
+    #[serde(rename = "modelsFolder.cancel")]
+    ModelsFolderCancel,
     /// Whether Jarvis starts with the computer, and whether to ask the user.
     #[serde(rename = "autostart.get")]
     AutostartGet,

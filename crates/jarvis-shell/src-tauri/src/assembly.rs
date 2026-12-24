@@ -20,16 +20,15 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding,
-    Orchestrator, OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost,
-    ProfileManager, Profiles, RecognitionChoice, SessionManager, StatusBoard, Telemetry,
-    ToolRegistry, UpdateManager,
+    ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
+    ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, SessionManager,
+    StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer,
-    ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
-    VoiceLink,
+    CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer, ModelStore, ModelsLocation,
+    PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -39,7 +38,6 @@ use crate::clock::SystemClock;
 use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::plugin_windows::PluginWindows;
-use crate::routing::try_route;
 use config::{shown_theme, system_time_zone};
 use connections::connection_host;
 use database::open_database;
@@ -51,10 +49,12 @@ use updates::update_manager;
 pub(crate) use sidecar::exe_dir;
 pub use sidecar::{LLAMA_SERVER_ENV, llama_server_program};
 
+mod commands;
 mod config;
 mod connections;
 mod database;
 mod engine;
+mod folders;
 mod journey;
 mod listening;
 mod models_location;
@@ -91,6 +91,8 @@ pub struct Jarvis {
     telemetry: Telemetry,
     /// The models' installation (`models.download`, `models.pause`).
     models: Arc<ModelInstaller>,
+    /// The models folder (`modelsFolder.check`, `.move`, `.cancel`).
+    models_folder: Arc<ModelsFolderService>,
     /// The first-launch journey (`onboarding.*`).
     onboarding: Arc<Onboarding>,
     /// The graphics card's probe, also read once by the journey's machine
@@ -161,6 +163,7 @@ impl Jarvis {
         let plugin_choices = config.plugins.clone();
         let onboarding_progress = config.onboarding;
         let custom_model = config.custom_model.clone();
+        let previous_models_folder = config.previous_models_folder.clone();
         let recorded = connections::recorded(&config);
         let (settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
@@ -208,6 +211,8 @@ impl Jarvis {
         let store = Arc::new(store);
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
+        let mut forbidden = vec![data.root().to_path_buf()];
+        forbidden.extend(installation.iter().cloned());
         let permissions = permission_gate(data, &exe_dir, plugins, &bus, settings.language)?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
@@ -300,7 +305,7 @@ impl Jarvis {
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 data.root().to_path_buf(),
-                models_dir,
+                models_dir.clone(),
                 installation,
             )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no
@@ -309,6 +314,17 @@ impl Jarvis {
             orchestrator.sleep();
             profiles.sleep();
         }
+        let models_folder = folders::models_folder(
+            data,
+            models_dir,
+            forbidden,
+            &bus,
+            &store,
+            &journey.installer,
+            previous_models_folder,
+            &profiles,
+            &orchestrator,
+        );
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
             orchestrator,
@@ -325,6 +341,7 @@ impl Jarvis {
             status,
             telemetry,
             models: journey.installer,
+            models_folder,
             onboarding: journey.onboarding,
             gpu,
             cpu,
@@ -381,35 +398,6 @@ impl Jarvis {
         &self.telemetry
     }
 
-    /// Handles `command` if a service of the core owns it, in this order:
-    /// `status` and `notice.dismiss`, then the orchestrator's commands (the
-    /// settings, the microphones and the theme among them), then
-    /// the permission gate's (`permission.*`), then `hud.visibility`, then
-    /// `models.download` and `models.pause`, then `update.check` and
-    /// `update.install`, then `plugin.*`, then `connection.*`; otherwise
-    /// gives it back, for the shell's own services (the shortcuts).
-    ///
-    /// # Errors
-    ///
-    /// The command itself, when no service of the core handles it.
-    pub async fn handle(&self, command: Command) -> Result<CommandOutcome, Command> {
-        try_route(
-            &[
-                &self.status,
-                self.orchestrator.as_ref(),
-                &self.permissions,
-                &self.telemetry,
-                self.models.as_ref(),
-                self.onboarding.as_ref(),
-                &self.updates,
-                &self.plugins,
-                &self.connections,
-            ],
-            command,
-        )
-        .await
-    }
-
     /// The core's state now, as `status` answers it.
     #[must_use]
     pub fn status(&self) -> CoreStatus {
@@ -461,6 +449,7 @@ impl Jarvis {
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
+        self.models_folder.start().await;
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.

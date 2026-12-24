@@ -6,7 +6,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use caseless::Caseless;
-use jarvis_protocol::{ModelsFolderPlace, ModelsFolderProblem, ModelsLocation};
+use jarvis_protocol::{
+    ModelsFolderPlace, ModelsFolderProblem, ModelsLocation, ModelsPath, SettingsStore,
+};
 use jarvis_storage::{ConfigStore, ModelsFolder};
 use parking_lot::Mutex;
 use soft_canonicalize::soft_canonicalize;
@@ -103,8 +105,10 @@ impl ModelsLocation for ShellModelsLocation {
             return Err(ModelsFolderProblem::Invalid);
         }
         if same_path(&target, &self.default_models) {
+            let destination = ModelsPath::parse(&self.default_models.to_string_lossy())
+                .map_err(|_invalid| ModelsFolderProblem::Invalid)?;
             self.store
-                .save_models_folder(None)
+                .save_models_folder(None, &destination, None)
                 .map_err(|_error| ModelsFolderProblem::Unavailable)?;
             (*self.current.lock()).clone_from(&self.default_models);
             return Ok(Self::place(&self.default_models));
@@ -119,6 +123,8 @@ impl ModelsLocation for ShellModelsLocation {
         }
         let text = target.to_str().ok_or(ModelsFolderProblem::Invalid)?;
         let folder = ModelsFolder::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
+        let destination =
+            ModelsPath::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
         std::fs::create_dir_all(&target).map_err(|_error| ModelsFolderProblem::NotWritable)?;
         let probe = target.join(format!(
             ".jarvis-write-test-{}-{}",
@@ -147,7 +153,7 @@ impl ModelsLocation for ShellModelsLocation {
             return Err(ModelsFolderProblem::DiskFull);
         }
         self.store
-            .save_models_folder(Some(&folder))
+            .save_models_folder(Some(&folder), &destination, None)
             .map_err(|_error| ModelsFolderProblem::Unavailable)?;
         *self.current.lock() = folder.path().to_path_buf();
         Ok(Self::place(folder.path()))
