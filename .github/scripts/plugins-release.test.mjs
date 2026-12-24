@@ -217,6 +217,27 @@ test("the list names the commit it is made from", () => {
   assert.equal(build([NOTES], null, built("1.0.0"), { commit: "abc" }).list.commit, "abc");
 });
 
+test("a list is checked against the published one", async () => {
+  await published(async ({ folder, list, key, verify }) => {
+    assert.deepEqual(await verify({ previous: { ...list, number: 0 } }), []);
+    assert.deepEqual(await verify({ previous: list }), ["the list's number 1 does not go up"]);
+    // A second publication of the same versions holds no package.
+    const next = JSON.stringify(build([NOTES], list, built("1.0.0")).list);
+    await writeFile(join(folder, "plugins.json"), next);
+    await writeFile(join(folder, "plugins.json.sig"), key.sign(next));
+    for (const system of SYSTEMS) await rm(join(folder, name("1.0.0", system)));
+    assert.deepEqual(await verify({ previous: list }), []);
+    assert.equal((await verify()).length, SYSTEMS.length);
+  });
+});
+
+test("a changed trusted comment is refused", () => {
+  const key = throwawayKey();
+  const text = Buffer.from(key.sign("list"), "base64").toString("utf8").replace("timestamp:0", "timestamp:1");
+  const changed = Buffer.from(text).toString("base64");
+  assert.throws(() => verifySignature("list", changed, key.publicKey), /does not match/);
+});
+
 test("the list to follow is the highest one that has its signature", () => {
   const assets = ["plugins.json", "plugins-9.json", "plugins-9.json.sig", "plugins-10.json", "plugins-10.json.sig", "plugins-11.json"];
   assert.equal(latestSignedList(assets), "plugins-10.json");
