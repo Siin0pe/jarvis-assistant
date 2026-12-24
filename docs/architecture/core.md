@@ -68,6 +68,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
    A slow tool says its own sentence in that phrase's place, as its call starts (built, [ADR-0108](../decisions/ADR-0108-slow-tool-says-its-wait.md), [ADR-0118](../decisions/ADR-0118-turn-speech-pacing-and-stale-announcements.md)): its manifest's `slow`, streamed by the loop as `ToolSlow` in the turn's language, never written by the model, and dismissed as soon as that call returns.
 6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 200 ms (spec §6.2) with its partial answer kept, open cards close, and a new request starts the next turn in the same session.
    `speech.stop` only silences the current answer.
+   An update being installed holds the place of the running turn (built, `orchestrator/running.rs`): a new request starts no turn (`update_installing`, said « Jarvis se met à jour » for a spoken one), `history.resume`, `history.delete`, `profile.select` and a model change the model asked for are refused or given up, and every interruption still answers at once (`tests/orchestrator_between.rs`).
 7. `turn.ended` carries the latency measures; the turn is recorded (built).
 
 Context budget (built, `agent/prompt.rs` and `agent/prompt/budget.rs`): before each request to the model, the agent loop brings its messages and the tools' definitions within `ctxSize × 24,000 / 32,768` estimated tokens (spec §6.3; 24,000 for the standard profile);

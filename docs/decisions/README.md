@@ -132,6 +132,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0132](ADR-0132-receipt-after-each-action.md) | The core writes a receipt after each action that changes something, from the manifest's words and the call's outcome, never from the answer; shown under it and in the history, not spoken | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
 | [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
+| [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
 
 ## Template
 

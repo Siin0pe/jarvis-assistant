@@ -179,7 +179,10 @@ async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
     ];
 
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
-    let turn_id = orchestrator.submit(ask("Crée et tague une note")).await;
+    let turn_id = orchestrator
+        .submit(ask("Crée et tague une note"))
+        .await
+        .unwrap();
     until_ended(&mut events, &turn_id).await;
 
     assert_eq!(spoken_texts(&voice), ["Ta note est créée et taguée."]);
@@ -220,7 +223,10 @@ async fn a_long_multi_tool_turn_speaks_one_opening_phrase_then_the_answer() {
     ];
 
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
-    let turn_id = orchestrator.submit(ask("Fais le travail long")).await;
+    let turn_id = orchestrator
+        .submit(ask("Fais le travail long"))
+        .await
+        .unwrap();
     wait_ended(&mut events, &turn_id).await;
 
     assert_eq!(spoken_texts(&voice), ["Je m'en occupe.", "C'est prêt."]);
@@ -254,7 +260,8 @@ async fn a_slow_tool_replaces_the_generic_wait_phrase_once_per_turn() {
     let (orchestrator, voice, _gate, mut events) = wire(answers, tools, policies).await;
     let turn_id = orchestrator
         .submit(ask("Note ce qu'il y a sur l'écran"))
-        .await;
+        .await
+        .unwrap();
     wait_ended(&mut events, &turn_id).await;
 
     assert_eq!(
@@ -274,7 +281,7 @@ async fn a_late_wait_announcement_is_dropped_once_its_step_ends() {
     // announcement yet when `screen.look` finishes and the answer arrives.
     voice.defer_cancellable();
 
-    let turn_id = orchestrator.submit(ask("Regarde mon écran")).await;
+    let turn_id = orchestrator.submit(ask("Regarde mon écran")).await.unwrap();
     until_ended(&mut events, &turn_id).await;
     voice.flush_cancellable();
 
@@ -295,7 +302,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     )];
 
     let (orchestrator, voice, gate, mut events) = wire(answers, tools, policies).await;
-    let turn_id = orchestrator.submit(ask("Supprime a.txt")).await;
+    let turn_id = orchestrator.submit(ask("Supprime a.txt")).await.unwrap();
 
     let plan = perm::next_card(&mut events).await;
     support::eventually(|| !voice.spoken().is_empty()).await;

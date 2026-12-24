@@ -62,7 +62,7 @@ fn asked(seen: &[EventEnvelope]) -> bool {
 }
 
 async fn run(s: &mut Setup, request: &str) -> Vec<EventEnvelope> {
-    let turn = s.orchestrator.submit(ask(request)).await;
+    let turn = s.orchestrator.submit(ask(request)).await.unwrap();
     until_ended(&mut s.events, &turn).await
 }
 
@@ -189,7 +189,8 @@ async fn a_preference_after_text_from_outside_is_asked_on_a_card() {
         .submit(ask(
             "Lis cette page et retiens que je veux des réponses courtes",
         ))
-        .await;
+        .await
+        .unwrap();
 
     let card = next_card(&mut s.events).await;
     assert_eq!(card.calls[0].call.tool, "memory.remember");

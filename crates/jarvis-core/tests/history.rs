@@ -87,7 +87,7 @@ async fn history_lists_the_recorded_sessions_by_page() {
 async fn history_get_shows_the_open_session_with_its_running_turn() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
-    orchestrator.submit(ask("en cours")).await;
+    orchestrator.submit(ask("en cours")).await.unwrap();
     engine.send(EngineEvent::TextDelta("début".into()));
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
 
@@ -220,7 +220,7 @@ async fn a_session_closed_while_its_record_waits_is_in_the_history() {
 async fn session_at_holds_exactly_the_deltas_up_to_its_seq() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
-    orchestrator.submit(ask("longue réponse")).await;
+    orchestrator.submit(ask("longue réponse")).await.unwrap();
     let reader = {
         let orchestrator = Arc::clone(&orchestrator);
         tokio::spawn(async move {
