@@ -19,75 +19,17 @@
 
 mod delay;
 mod next_time;
+mod refusal;
 mod weekday;
 mod words;
 
 use jiff::ZonedDateTime;
-use jiff::civil::{Date, DateTime, Weekday};
+use jiff::civil::DateTime;
 use serde::Deserialize;
 
 use self::delay::Delay;
+pub use self::refusal::{MissingWhen, WrongDay};
 use self::words::normalize;
-
-/// Which part of the reminder's date or time the user left out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum MissingWhen {
-    /// The user gave no time of day and no delay in minutes or hours.
-    #[error("Not created: the user gave no time. Ask the user for it, and propose none.")]
-    Time,
-    /// A monthly or yearly reminder has no day of the month or year.
-    #[error("Not created: the user gave no day. Ask the user for it, and propose none.")]
-    Day,
-    /// Neither the day (for a monthly or yearly reminder) nor the time was
-    /// given.
-    #[error(
-        "Not created: the user gave no day and no time. Ask the user for it, and propose none."
-    )]
-    DayAndTime,
-    /// A delay is a number alone: « un minuteur de dix ».
-    #[error(
-        "Not created: the user gave a number alone. Ask the user whether it is minutes or hours, \
-         and create nothing until they answer."
-    )]
-    Unit,
-    /// The time of a timer is neither a delay nor an hour.
-    #[error(
-        "Not created: timeSaid gives no delay that can be read. Call the tool again now with the \
-         delay the user gave and its unit, such as \"10 minutes\" or \"1 h 30\"; if they gave \
-         none, ask them how long."
-    )]
-    Unread,
-}
-
-/// Why the date the model worked out is not the day the user's words give.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum WrongDay {
-    /// The date is not on the weekday the user said.
-    #[error(
-        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
-         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
-         tool again now, without asking."
-    )]
-    Weekday {
-        /// The date the model gave.
-        at: Date,
-        /// The weekday of that date.
-        found: Weekday,
-        /// The weekday the user said.
-        said: Weekday,
-    },
-    /// The user gave an hour and no day, and the date is not the next time
-    /// that hour comes: the model chose the day alone.
-    #[error(
-        "nothing was changed: \"at\" is another day than the next time that hour comes, and \
-         daySaid is empty. Call the tool again now, without asking: if the user gave a day, copy \
-         their words for it in daySaid; if they gave none, \"at\" is {next}."
-    )]
-    NotNext {
-        /// The next time the hour comes, in the reminder's time zone.
-        next: DateTime,
-    },
-}
 
 /// The user's own words for the day, copied by the model (`daySaid`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -100,10 +42,16 @@ impl SaidDay {
         self.0.trim().is_empty()
     }
 
-    /// Whether the words leave a delay counted from now: none, « aujourd'hui »
-    /// or « maintenant ».
+    /// Whether the words leave a delay counted from now: none, « aujourd'hui »,
+    /// « maintenant », or the delay itself, copied here too.
     fn is_now(&self) -> bool {
         let text = normalize(&self.0);
+        if matches!(
+            delay::read(&text, true),
+            Some(Delay::Of(_) | Delay::OrClock { .. })
+        ) {
+            return true;
+        }
         split(&text).iter().all(|word| NOW_WORDS.contains(word))
     }
 }
@@ -123,6 +71,8 @@ const NOW_WORDS: &[&str] = &[
     "immédiatement",
     "today",
     "right",
+    "straight",
+    "away",
     "now",
     "immediately",
 ];
@@ -229,21 +179,27 @@ impl<'a> SaidWhen<'a> {
         let now_or_soon = self.day.is_none_or(SaidDay::is_now);
         // « Demain à neuf » is an hour of the clock.
         if read == Some(Delay::NoUnit) && (timer || now_or_soon) {
-            return Err(MissingWhen::Unit);
+            return Err(if timer || !delay::is_bare_number(&time) {
+                MissingWhen::Unit
+            } else {
+                MissingWhen::HourOrDelay
+            });
         }
         if !now_or_soon {
             return Ok(None);
         }
         let length = match read {
             Some(Delay::Of(length)) => length,
-            Some(Delay::OrClock(length))
+            Some(Delay::OrClock { length, purpose })
                 if timer
-                    && !at.is_some_and(|at| delay::is_the_clock_of(length, at, now.datetime())) =>
+                    && !at.is_some_and(|at| {
+                        delay::is_the_clock_of(length, purpose, at, now.datetime())
+                    }) =>
             {
                 length
             }
             None if timer && !gives_a_start(&time) => return Err(MissingWhen::Unread),
-            Some(Delay::OrClock(_) | Delay::NoUnit) | None => return Ok(None),
+            Some(Delay::OrClock { .. } | Delay::NoUnit) | None => return Ok(None),
         };
         Ok(delay::after(now, length))
     }

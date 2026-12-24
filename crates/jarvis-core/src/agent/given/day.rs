@@ -108,6 +108,13 @@ mod tests {
             answer("À quelle heure ?"),
             user("À 9 h"),
         ]));
+        // The question need not end the answer, nor be the last thing said.
+        assert!(!tomorrow_made_up(&[
+            user("Rappelle-moi demain d'appeler la banque"),
+            answer("À quelle heure ? Je ne crée rien pour l'instant."),
+            answer("Le téléchargement est fini."),
+            user("À 9 h"),
+        ]));
     }
 
     #[test]

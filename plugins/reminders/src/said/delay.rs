@@ -66,8 +66,14 @@ const LONGEST: i64 = 9_999;
 pub(super) enum Delay {
     /// This long, from now.
     Of(SignedDuration),
-    /// This long for a timer, or an hour of the clock: « 18 h 30 ».
-    OrClock(SignedDuration),
+    /// This long for a timer, or an hour of the clock: « 18 h 30 ». After
+    /// « pour » (`purpose`), any hour may be one: « pour trois heures ».
+    OrClock {
+        /// The length, or the time since midnight.
+        length: SignedDuration,
+        /// Whether « pour » or "for" stands before it.
+        purpose: bool,
+    },
     /// A number and no unit: « dans dix », « dix ».
     NoUnit,
 }
@@ -122,9 +128,22 @@ pub(super) fn read(said: &str, timer: bool) -> Option<Delay> {
         .iter()
         .find_map(|language| {
             let words = words(&replace_numbers_in_text(&said, language, 0.0));
-            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            // text2num leaves « neuf » alone where it may mean « new ».
+            let words: Vec<&str> = words
+                .iter()
+                .map(|word| if word == "neuf" { "9" } else { word })
+                .collect();
             read_words(&words, timer)
         })
+}
+
+/// Whether `said`, normalized, is a number and nothing else: « dix-huit », and
+/// not « dans dix ».
+pub(super) fn is_bare_number(said: &str) -> bool {
+    !words(said)
+        .iter()
+        .any(|word| FROM_NOW.contains(&word.as_str()))
+        && read(said, false) == Some(Delay::NoUnit)
 }
 
 /// `text` with the timer's name of three words as one.
@@ -160,6 +179,7 @@ fn read_words(words: &[&str], timer: bool) -> Option<Delay> {
     }
     let mut clock = false;
     let mut announced = false;
+    let mut purpose = false;
     while let [first, after @ ..] = rest {
         if FROM_NOW.contains(first) {
             from_now = true;
@@ -167,7 +187,9 @@ fn read_words(words: &[&str], timer: bool) -> Option<Delay> {
             clock = true;
         } else if LENGTHS.contains(first) {
             from_now |= timer;
-        } else if !PURPOSE.contains(first) {
+        } else if PURPOSE.contains(first) {
+            purpose = true;
+        } else {
             break;
         }
         announced = true;
@@ -189,7 +211,10 @@ fn read_words(words: &[&str], timer: bool) -> Option<Delay> {
     }
     let delay = SignedDuration::from_secs(seconds);
     Some(if hours && !from_now {
-        Delay::OrClock(delay)
+        Delay::OrClock {
+            length: delay,
+            purpose,
+        }
     } else {
         Delay::Of(delay)
     })
@@ -197,11 +222,19 @@ fn read_words(words: &[&str], timer: bool) -> Option<Delay> {
 
 /// Whether `delay`, read as an hour of the clock, is the one of `at`, today at
 /// `now`: « 18 h 30 » for a date at 18:30, « six heures » for one at 18:00. A
-/// timer never ends tomorrow at « two », for « deux heures ».
-pub(super) fn is_the_clock_of(delay: SignedDuration, at: DateTime, now: DateTime) -> bool {
+/// timer never ends tomorrow at « two », for « deux heures ». Without « pour »
+/// (`purpose`), only an hour past noon is one of the clock: « trois heures »
+/// is a length, whatever date the model wrote.
+pub(super) fn is_the_clock_of(
+    delay: SignedDuration,
+    purpose: bool,
+    at: DateTime,
+    now: DateTime,
+) -> bool {
     let minutes = i64::from(at.hour()) * 60 + i64::from(at.minute());
     let said = delay.as_mins();
-    at.date() == now.date()
+    (purpose || said >= 13 * 60)
+        && at.date() == now.date()
         && said < 24 * 60
         && (said == minutes || said < 12 * 60 && said + 12 * 60 == minutes)
 }
@@ -335,148 +368,4 @@ pub(super) fn after(now: &ZonedDateTime, delay: SignedDuration) -> Option<ZonedD
 }
 
 #[cfg(test)]
-mod tests {
-    use jiff::SignedDuration;
-
-    use super::{Delay, is_the_clock_of, names_a_timer, read};
-
-    fn of(seconds: i64) -> Delay {
-        Delay::Of(SignedDuration::from_secs(seconds))
-    }
-
-    #[test]
-    fn a_delay_is_read_in_french_and_in_english() {
-        for (said, expected) in [
-            ("dans dix minutes", 600),
-            ("dix minutes", 600),
-            ("10 minutes à partir de maintenant", 600),
-            ("de 10min", 600),
-            ("un minuteur de dix minutes", 600),
-            ("d'ici vingt et une minutes", 21 * 60),
-            ("90 secondes", 90),
-            ("quatre-vingt-dix secondes", 90),
-            ("deux minutes trente", 150),
-            ("une minute et demie", 90),
-            ("dans une heure", 3_600),
-            ("dans une heure et demie", 5_400),
-            ("dans une heure et quart", 4_500),
-            ("dans 1h30", 5_400),
-            ("dans deux heures et dix minutes", 7_800),
-            ("dans 30 heures", 108_000),
-            ("une demi-heure", 1_800),
-            ("dans un quart d'heure", 900),
-            ("trois quarts d'heure", 2_700),
-            ("in ten minutes", 600),
-            ("ten minutes from now", 600),
-            ("in an hour and a half", 5_400),
-            ("in one and a half hours", 5_400),
-            ("half an hour", 1_800),
-            ("in a quarter of an hour", 900),
-            ("a 5-minute timer", 300),
-            ("a timer for ten minutes", 600),
-            ("compte à rebours de dix minutes", 600),
-            ("un minuteur d'une heure", 3_600),
-            ("mets un minuteur de dix minutes s'il te plaît", 600),
-            ("sur dix minutes", 600),
-            ("encore dix minutes", 600),
-            ("à dix minutes", 600),
-            ("5 m", 300),
-            ("dix minutes tout de suite", 600),
-            ("dix minutes pour les pâtes", 600),
-            ("de deux heures", 7_200),
-        ] {
-            assert_eq!(read(said, true), Some(of(expected)), "{said}");
-        }
-    }
-
-    #[test]
-    fn an_hour_alone_may_be_one_of_the_clock() {
-        for (said, seconds) in [
-            ("une heure", 3_600),
-            ("pour deux heures", 7_200),
-            ("1h30", 5_400),
-            ("18 h 30", 66_600),
-        ] {
-            let delay = SignedDuration::from_secs(seconds);
-            assert_eq!(read(said, true), Some(Delay::OrClock(delay)), "{said}");
-            assert_eq!(read(said, false), Some(Delay::OrClock(delay)), "{said}");
-        }
-        let at = |hour, minute| jiff::civil::date(2026, 12, 24).at(hour, minute, 0, 0);
-        let hours = SignedDuration::from_hours;
-        let now = at(16, 12);
-        assert!(is_the_clock_of(hours(18), at(18, 0), now));
-        assert!(is_the_clock_of(hours(6), at(18, 0), now));
-        assert!(!is_the_clock_of(hours(6), at(18, 30), now));
-        assert!(!is_the_clock_of(hours(30), at(6, 0), now));
-        let tomorrow = at(2, 0).tomorrow().unwrap();
-        assert!(!is_the_clock_of(hours(2), tomorrow, now));
-    }
-
-    #[test]
-    fn a_number_alone_has_no_unit() {
-        for said in [
-            "dans dix",
-            "in 10",
-            "un minuteur de dix",
-            "pendant dix",
-            "dix",
-        ] {
-            assert_eq!(read(said, false), Some(Delay::NoUnit), "{said}");
-        }
-        // « Rappelle-moi pour dix » may be ten o'clock.
-        for said in ["pour dix", "à dix"] {
-            assert_eq!(read(said, false), None, "{said}");
-            assert_eq!(read(said, true), Some(Delay::NoUnit), "{said}");
-        }
-    }
-
-    #[test]
-    fn anything_else_is_no_delay() {
-        for said in [
-            "",
-            "à dix heures",
-            "à 9 h",
-            "midi",
-            "une heure avant",
-            "dix minutes avant midi",
-            "dix minutes à 18 h",
-            "dix minutes dans une heure",
-            "à 18 h un minuteur de dix minutes",
-            "dans une heure, un minuteur de dix minutes",
-            "at 6 pm, a timer for ten minutes",
-            "dans trois jours",
-            "dans 1,5 heure",
-            "dans zéro minute",
-            "dans dix dix minutes",
-            "dans 99999 minutes",
-            "demain dans une heure",
-        ] {
-            for timer in [false, true] {
-                assert_eq!(read(said, timer), None, "{said}, {timer}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_timer_is_named_first() {
-        assert!(names_a_timer("minuteur"));
-        assert!(names_a_timer("un minuteur de dix minutes"));
-        assert!(names_a_timer("timer for the pasta"));
-        assert!(names_a_timer("ten minute timer"));
-        assert!(names_a_timer("petit minuteur"));
-        assert!(names_a_timer("compte à rebours"));
-        assert!(!names_a_timer("acheter un minuteur"));
-        assert!(!names_a_timer("les pâtes"));
-    }
-
-    #[test]
-    fn a_delay_ends_that_long_after_now_to_the_second() {
-        // 24 December 2026, 16:12:27.4 in Paris.
-        let now = jiff::civil::date(2026, 12, 24)
-            .at(16, 12, 27, 400_000_000)
-            .in_tz("Europe/Paris")
-            .unwrap();
-        let at = super::after(&now, SignedDuration::from_mins(10)).unwrap();
-        assert_eq!(at.datetime().to_string(), "2026-12-24T16:22:27");
-    }
-}
+mod tests;

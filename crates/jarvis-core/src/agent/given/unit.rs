@@ -81,13 +81,13 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
 }
 
 /// Whether the hours of `said` are of the clock: no word makes them a delay,
-/// and they or the request follow « à », or the request is no timer.
+/// and they or the request follow « à », or the request gives no delay.
 fn is_clock(said: &str, messages: &[ChatMessage]) -> bool {
-    let timer = |text: &str| names(text, TIMERS);
+    let delay = |text: &str| names(text, TIMERS) || follows(text, DELAYS, DAY_PARTS);
     !follows(said, DELAYS, DAY_PARTS)
         && (gives_an_hour(said)
             || request::says(messages, gives_an_hour, gives_an_hour)
-            || !(timer(said) || request::says(messages, timer, timer)))
+            || !(delay(said) || request::says(messages, delay, delay)))
 }
 
 /// Whether `text` announces an hour of the clock: « à neuf », « midi ».
@@ -119,7 +119,10 @@ fn names(text: &str, wanted: &[&str]) -> bool {
 /// (« 1h30 », « 10min », « 18:30 »). A letter alone needs its number: « s'il
 /// te plaît » says no second.
 fn units(text: &str) -> Vec<Unit> {
-    let text = text.to_lowercase();
+    let text = text
+        .to_lowercase()
+        .replace('\u{2019}', "'")
+        .replace("s'il", "");
     let mut units = Vec::new();
     let mut after_number = false;
     if text
@@ -201,6 +204,8 @@ mod tests {
                 "les pâtes",
             ),
             ("Le four dans dix", "dans dix heures", "le four"),
+            ("Rappelle-moi le four dans dix", "dix heures", "le four"),
+            ("Un minuteur de 10 s'il te plaît", "10 secondes", "Minuteur"),
             (
                 "Un minuteur de dix à partir de maintenant",
                 "dix heures",
