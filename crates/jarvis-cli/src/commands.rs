@@ -42,6 +42,7 @@ where
         | CommandOutcome::AudioDevices { .. }
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
+        | CommandOutcome::ModelsFolder { .. }
         | CommandOutcome::Connections { .. }
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
@@ -93,6 +94,7 @@ where
         | CommandOutcome::AudioDevices { .. }
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
+        | CommandOutcome::ModelsFolder { .. }
         | CommandOutcome::Connections { .. }
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
@@ -184,6 +186,7 @@ where
         | CommandOutcome::AudioDevices { .. }
         | CommandOutcome::Voices { .. }
         | CommandOutcome::Onboarding { .. }
+        | CommandOutcome::ModelsFolder { .. }
         | CommandOutcome::Connections { .. }
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }

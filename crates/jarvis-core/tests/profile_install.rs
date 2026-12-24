@@ -88,6 +88,10 @@ impl LanguageGate for Done {
     fn language_model_wanted(&self) -> bool {
         true
     }
+
+    fn downloads_allowed(&self) -> bool {
+        true
+    }
 }
 
 struct Setup {

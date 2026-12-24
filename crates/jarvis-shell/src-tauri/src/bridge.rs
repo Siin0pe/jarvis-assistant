@@ -33,6 +33,7 @@ use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::folders::FolderService;
 use crate::hud_windows;
 use crate::presence::FromWindow;
+use crate::restart;
 use crate::routing::{Handler, try_route};
 use crate::{HudPresence, Jarvis, ShortcutService};
 
@@ -112,6 +113,7 @@ pub(crate) async fn command<R: Runtime>(
         }
     }
     let name = command.name();
+    let changes_models_folder = matches!(&command, Command::OnboardingModelsFolder { .. });
     let outcome = route(
         &[
             &presence,
@@ -125,6 +127,12 @@ pub(crate) async fn command<R: Runtime>(
     .await;
     if let CommandOutcome::Rejected { error } = &outcome {
         log_refusal(name, error);
+    }
+    // A new models folder applies at the next start: leave cleanly once the
+    // answer is built, and `run` relaunches after the core has stopped.
+    if changes_models_folder && matches!(&outcome, CommandOutcome::Onboarding { .. }) {
+        restart::request();
+        app.exit(0);
     }
     outcome
 }

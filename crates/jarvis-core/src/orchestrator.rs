@@ -18,6 +18,7 @@ use tokio_util::task::TaskTracker;
 use crate::events::{Delivery, EventBus};
 use crate::listen::{ListenController, ListenTimeouts};
 use crate::memory::Memory;
+use crate::models_move::ModelsMoveGate;
 use crate::plugins_tool::PluginLink;
 use crate::sessions::SessionManager;
 use crate::settings_tool::ShortcutKeys;
@@ -106,6 +107,8 @@ pub struct Orchestrator {
     /// their change: a session deleted while it is resumed would be opened
     /// again, and its next turn would record it back. Turns never take it.
     history_change: tokio::sync::Mutex<()>,
+    /// Held by a models folder move, set at assembly (ADR-0128).
+    move_gate: OnceLock<Arc<ModelsMoveGate>>,
 }
 
 impl std::fmt::Debug for Orchestrator {
@@ -158,6 +161,7 @@ impl Orchestrator {
             pending_profile: Mutex::new(profile_switch::PendingSwitch::default()),
             shortcut_keys: OnceLock::new(),
             history_change: tokio::sync::Mutex::new(()),
+            move_gate: OnceLock::new(),
         }
     }
 

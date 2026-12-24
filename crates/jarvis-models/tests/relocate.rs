@@ -1,0 +1,306 @@
+//! The `ModelsRelocation` adapter over a real folder: a verified copy that
+//! leaves the source intact, reused identical files, conflicts, space and
+//! permission checks, symbolic links, cancellation and the next start's
+//! cleanup (ADR-0128).
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "test code: a failed unwrap is a failed test"
+)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use jarvis_models::{DiskModelsLocation, FreeSpace};
+use jarvis_protocol::{ModelsFolderCopy, ModelsFolderFailure, ModelsRelocation};
+use tokio_util::sync::CancellationToken;
+
+fn plenty() -> FreeSpace {
+    Arc::new(|_| Some(10_000_000_000))
+}
+
+fn disk_location(current: &Path, default: &Path, forbidden: &[PathBuf]) -> DiskModelsLocation {
+    DiskModelsLocation::new(
+        current.to_path_buf(),
+        default.to_path_buf(),
+        forbidden.to_vec(),
+    )
+    .with_free_space(plenty())
+}
+
+fn write(path: &Path, bytes: &[u8]) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(path, bytes).unwrap();
+}
+
+fn tree(root: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let relative = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                found.push((relative, fs::read(&path).unwrap()));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[tokio::test]
+async fn a_move_copies_and_verifies_every_file_except_the_lock() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let default = current.clone();
+    let chosen = temp.path().join("disk").join("elsewhere");
+    write(&current.join("a").join("weights.gguf"), b"weights");
+    write(&current.join("a").join(".weights.gguf.sha256"), b"digest");
+    write(&current.join(".partial").join("cut.part"), b"cut");
+    write(&current.join(".lock"), b"held");
+    let location = disk_location(&current, &default, &[]);
+
+    let source = fs::read(current.join("a").join("weights.gguf")).unwrap();
+    let info = location.info().await.unwrap();
+    assert!(info.present);
+    assert_eq!(info.size_bytes, jarvis_protocol::Bytes::new(7 + 6 + 3));
+
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+    assert_eq!(checked.failure, None);
+    assert_eq!(checked.needed_bytes, jarvis_protocol::Bytes::new(7 + 6 + 3));
+    let target = chosen.join("Jarvis").join("models");
+    assert_eq!(Path::new(&checked.folder), target);
+
+    let copied = location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        copied,
+        ModelsFolderCopy::Moved {
+            folder: checked.folder.clone(),
+            copied: true,
+        }
+    );
+    assert_eq!(
+        tree(&target),
+        vec![
+            (".partial/cut.part".to_owned(), b"cut".to_vec()),
+            ("a/.weights.gguf.sha256".to_owned(), b"digest".to_vec()),
+            ("a/weights.gguf".to_owned(), b"weights".to_vec()),
+        ]
+    );
+    // The source stays intact, its lock included.
+    assert_eq!(
+        fs::read(current.join("a").join("weights.gguf")).unwrap(),
+        source
+    );
+    assert_eq!(fs::read(current.join(".lock")).unwrap(), b"held");
+    assert!(!target.join(".lock").exists(), "the lock was copied");
+    // No `.part` temporary file is left behind by the copy.
+    assert!(tree(&target).iter().all(|(name, _)| {
+        !Path::new(name)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("part"))
+            || name == ".partial/cut.part"
+    }));
+}
+
+#[tokio::test]
+async fn an_identical_file_is_reused_and_a_different_one_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let default = current.clone();
+    let chosen = temp.path().join("disk");
+    let target = chosen.join("Jarvis").join("models");
+    write(&current.join("same.gguf"), b"same bytes");
+    write(&target.join("same.gguf"), b"same bytes");
+    let location = disk_location(&current, &default, &[]);
+
+    let copied = location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        copied,
+        ModelsFolderCopy::Moved { copied: true, .. }
+    ));
+    assert_eq!(fs::read(target.join("same.gguf")).unwrap(), b"same bytes");
+
+    write(&current.join("other.gguf"), b"new content");
+    write(&target.join("other.gguf"), b"old");
+    let location = disk_location(&current, &default, &[]);
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Conflict));
+    let error = location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.failure, ModelsFolderFailure::Conflict);
+    assert_eq!(fs::read(target.join("other.gguf")).unwrap(), b"old");
+    assert_eq!(
+        fs::read(current.join("other.gguf")).unwrap(),
+        b"new content"
+    );
+}
+
+#[tokio::test]
+async fn a_full_disk_and_a_protected_folder_are_refused_before_copying() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    let current = data.join("Jarvis").join("models");
+    let default = current.clone();
+    let chosen = temp.path().join("disk");
+    write(&current.join("model.gguf"), b"0123456789");
+    let full: FreeSpace = Arc::new(|_: &Path| Some(10));
+    let location = DiskModelsLocation::new(current.clone(), default.clone(), vec![data.clone()])
+        .with_free_space(full);
+
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::DiskFull));
+    let error = location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.failure, ModelsFolderFailure::DiskFull);
+    assert!(!chosen.join("Jarvis").join("models").exists());
+
+    let location = disk_location(&current, &default, std::slice::from_ref(&data));
+    let inside = data.join("other");
+    let checked = location.check(Some(inside.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
+    let checked = location.check(Some(current.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));
+    let checked = location.check(Some("relative")).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Invalid));
+    let checked = location.check(None).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));
+}
+
+#[tokio::test]
+async fn cancelling_stops_the_copy_and_leaves_no_part_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let default = current.clone();
+    let chosen = temp.path().join("disk");
+    write(&current.join("big.gguf"), &vec![7_u8; 2 * 1024 * 1024]);
+    let location = disk_location(&current, &default, &[]);
+    let cancel = CancellationToken::new();
+    let trigger = cancel.clone();
+    let progress = Arc::new(move |_: jarvis_protocol::ModelsFolderProgress| {
+        trigger.cancel();
+    });
+    let copied = location
+        .copy(Some(chosen.to_str().unwrap()), progress, cancel)
+        .await
+        .unwrap();
+    assert_eq!(copied, ModelsFolderCopy::Cancelled);
+    let target = chosen.join("Jarvis").join("models");
+    assert_eq!(
+        fs::read(current.join("big.gguf")).unwrap().len(),
+        2 * 1024 * 1024
+    );
+    if target.exists() {
+        assert!(
+            tree(&target).is_empty(),
+            "a copied file or part stayed: {:?}",
+            tree(&target)
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_previous_folder_loses_only_the_files_identical_in_the_new_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    let previous = temp.path().join("old").join("models");
+    write(&current.join("same.gguf"), b"same");
+    write(&current.join("changed.gguf"), b"new");
+    write(&previous.join("same.gguf"), b"same");
+    write(&previous.join("changed.gguf"), b"old");
+    write(&previous.join("extra.txt"), b"keep");
+    write(&previous.join(".lock"), b"held");
+    let location = disk_location(&current, &current, &[]);
+
+    location.cleanup(&previous.to_string_lossy()).await.unwrap();
+    assert!(!previous.join("same.gguf").exists());
+    assert!(previous.join("changed.gguf").exists());
+    assert!(previous.join("extra.txt").exists());
+    assert!(!previous.join(".lock").exists());
+    assert!(current.join("same.gguf").exists());
+    assert!(current.join("changed.gguf").exists());
+
+    let empty = temp.path().join("empty-old").join("models");
+    write(&empty.join("same.gguf"), b"same");
+    write(&empty.join(".lock"), b"");
+    location.cleanup(&empty.to_string_lossy()).await.unwrap();
+    assert!(!empty.exists(), "the emptied previous folder stays");
+}
+
+#[tokio::test]
+async fn a_previous_folder_overlapping_the_current_one_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("models");
+    let previous = current.join("old").join("models");
+    write(&current.join("same.gguf"), b"same");
+    write(&previous.join("same.gguf"), b"same");
+    let location = disk_location(&current, &current, &[]);
+    let error = location
+        .cleanup(&previous.to_string_lossy())
+        .await
+        .unwrap_err();
+    assert_eq!(error.failure, ModelsFolderFailure::Folder);
+    assert_eq!(fs::read(previous.join("same.gguf")).unwrap(), b"same");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_read_only_destination_and_symbolic_links_are_refused() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let default = current.clone();
+    write(&current.join("model.gguf"), b"weights");
+    let read_only = temp.path().join("read-only");
+    fs::create_dir_all(&read_only).unwrap();
+    fs::set_permissions(&read_only, fs::Permissions::from_mode(0o555)).unwrap();
+    let location = disk_location(&current, &default, &[]);
+    let checked = location.check(Some(read_only.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::ReadOnly));
+    fs::set_permissions(&read_only, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let outside = temp.path().join("outside.txt");
+    write(&outside, b"outside");
+    symlink(&outside, current.join("link.gguf")).unwrap();
+    let checked = location
+        .check(Some(temp.path().join("disk").to_str().unwrap()))
+        .await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
+}

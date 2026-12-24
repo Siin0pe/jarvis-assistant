@@ -20,6 +20,7 @@ mod launch;
 mod pasted_image;
 mod plugin_windows;
 mod presence;
+mod restart;
 mod routing;
 mod shortcuts;
 pub mod start_failure;
@@ -156,6 +157,7 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
     folders::FolderService::new(
         data.root().to_path_buf(),
         data.logs_dir(),
+        data.models_dir(),
         Box::new(move |path: &str| {
             tauri_plugin_opener::OpenerExt::opener(&opener)
                 .open_path(path, None::<&str>)
@@ -192,6 +194,10 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// Tauri creates the windows of its configuration and their webview in
 /// `run_return`, and panics when it cannot (`Failed to setup app`). The
 /// panic is logged, then unwinds out of this function.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the application's start wiring, in one place"
+)]
 pub fn run() -> anyhow::Result<i32> {
     let handover_failure = launch::relaunch_if_faster();
     let data = DataDir::resolve()?;
@@ -284,6 +290,7 @@ pub fn run() -> anyhow::Result<i32> {
                     starting.settings_store(),
                 ),
             });
+            follow_models_folder_restart(starting.bus().clone(), app.handle().clone());
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
                     tracing::error!(error = %format!("{err:#}"), "the model did not start");
@@ -295,6 +302,7 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %err, "tauri failed to start"))?;
     // `run_return`, not `run`: `run` exits the process itself, before the
     // log writer could write its last lines.
+    let tauri_env = app.env();
     let code = app.run_return(|app, event| {
         if matches!(event, tauri::RunEvent::Exit)
             && let Some(feeds) = app.try_state::<Feeds>()
@@ -305,7 +313,42 @@ pub fn run() -> anyhow::Result<i32> {
     tauri::async_runtime::block_on(jarvis.stop());
     tracing::info!(code, "jarvis stopped");
     drop(logs);
+    relaunch_after_stop(&tauri_env);
     Ok(code)
+}
+
+/// Relaunches Jarvis once it has stopped, when the last command asked for a
+/// restart that applies at the next start (ADR-0129, ADR-0128).
+fn relaunch_after_stop(env: &tauri::Env) {
+    if restart::requested() {
+        tauri::process::restart(env);
+    }
+}
+
+/// Watches `modelsFolder.state` and ends the application on `Restarting`,
+/// so the new process starts after `stop` and the logs are flushed.
+fn follow_models_folder_restart(bus: jarvis_core::EventBus, exit: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut events = bus.subscribe();
+        loop {
+            match events.recv().await {
+                Ok(envelope) => {
+                    if let jarvis_protocol::Event::ModelsFolderState { state } = envelope.event
+                        && matches!(
+                            state.moving,
+                            jarvis_protocol::ModelsFolderMove::Restarting { .. }
+                        )
+                    {
+                        restart::request();
+                        exit.exit(0);
+                        return;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+            }
+        }
+    });
 }
 
 /// What this start opens, the windows of `context` prepared for it:

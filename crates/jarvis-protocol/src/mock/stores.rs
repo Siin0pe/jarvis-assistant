@@ -114,6 +114,9 @@ pub struct MockSettingsStore {
     theme: Mutex<Option<Theme>>,
     autostart_asked: Mutex<bool>,
     onboarding: Mutex<Option<crate::OnboardingProgress>>,
+    models_folder: Mutex<Option<crate::ModelsFolder>>,
+    previous_models_folder: Mutex<Option<crate::ModelsPath>>,
+    last_destination: Mutex<Option<crate::ModelsPath>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
@@ -130,6 +133,9 @@ impl MockSettingsStore {
             theme: Mutex::default(),
             autostart_asked: Mutex::default(),
             onboarding: Mutex::default(),
+            models_folder: Mutex::default(),
+            previous_models_folder: Mutex::default(),
+            last_destination: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
@@ -180,6 +186,24 @@ impl MockSettingsStore {
     #[must_use]
     pub fn onboarding(&self) -> Option<crate::OnboardingProgress> {
         *self.onboarding.lock()
+    }
+
+    /// The models folder recorded, `None` when none was.
+    #[must_use]
+    pub fn models_folder(&self) -> Option<crate::ModelsFolder> {
+        self.models_folder.lock().clone()
+    }
+
+    /// The previous models folder recorded, `None` when none was.
+    #[must_use]
+    pub fn previous_models_folder(&self) -> Option<crate::ModelsPath> {
+        self.previous_models_folder.lock().clone()
+    }
+
+    /// The destination of the last models folder record.
+    #[must_use]
+    pub fn models_destination(&self) -> Option<crate::ModelsPath> {
+        self.last_destination.lock().clone()
     }
 
     /// How many records succeeded.
@@ -236,6 +260,28 @@ impl SettingsStore for MockSettingsStore {
 
     fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError> {
         self.record(|| *self.onboarding.lock() = Some(progress))
+    }
+
+    fn save_models_folder(
+        &self,
+        folder: Option<&crate::ModelsFolder>,
+        destination: &crate::ModelsPath,
+        previous: Option<&crate::ModelsPath>,
+    ) -> Result<(), StoreError> {
+        self.record(|| {
+            *self.models_folder.lock() = folder.cloned();
+            *self.previous_models_folder.lock() = previous.cloned();
+            *self.last_destination.lock() = Some(destination.clone());
+        })
+    }
+
+    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError> {
+        self.record(|| {
+            let mut slot = self.previous_models_folder.lock();
+            if slot.as_ref() == Some(previous) {
+                *slot = None;
+            }
+        })
     }
 }
 

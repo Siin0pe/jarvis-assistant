@@ -4,4 +4,4 @@
  * A step of the journey. The order is the core's: the HUD draws its rail
  * from [`OnboardingState::steps`], never from a list of its own.
  */
-export type OnboardingStep = "welcome" | "machine" | "model" | "voice" | "microphone" | "download" | "ready";
+export type OnboardingStep = "folder" | "welcome" | "machine" | "model" | "voice" | "microphone" | "download" | "ready";

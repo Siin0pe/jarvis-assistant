@@ -4,9 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::PluginId;
+use jarvis_protocol::{ModelsFolder, PluginId};
 
-use crate::config::{Config, ModelsFolder};
+use crate::config::Config;
 use crate::error::{Result, StorageError};
 use crate::plugins::MANIFEST_FILE;
 
@@ -261,7 +261,8 @@ impl DataDir {
     }
 
     /// `<data>/models/`, used when `config.toml` names no models folder.
-    fn default_models_dir(&self) -> PathBuf {
+    #[must_use]
+    pub fn default_models_dir(&self) -> PathBuf {
         self.root.join("models")
     }
 

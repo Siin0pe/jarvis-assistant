@@ -54,6 +54,10 @@ tauri-plugin-opener = "2.7.3"
 # the chosen paths to the core. Its save dialog, opened from Rust alone, says
 # where a pasted image goes (ADR-0126).
 tauri-plugin-dialog = "2.9.0"
+# Unicode canonical caseless matching for the first-launch models folder
+# comparisons (JAR-516, ADR-0129).
+caseless.workspace = true
+unicode-normalization.workspace = true
 # Jarvis's start with the computer (JAR-189, ADR-0050): the crate under
 # `tauri-plugin-autostart`, used directly because the plugin cannot keep the
 # Windows entry to the current user. 0.6.1 or later quotes the program's path.

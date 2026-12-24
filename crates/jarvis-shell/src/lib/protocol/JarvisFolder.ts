@@ -4,4 +4,4 @@
  * A folder of Jarvis the HUD opens in the system's file manager. The HUD
  * names which, never a path.
  */
-export type JarvisFolder = "data" | "logs";
+export type JarvisFolder = "data" | "logs" | "models";

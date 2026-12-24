@@ -112,6 +112,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "models.state":
       state.models = event.install;
       return;
+    case "modelsFolder.state":
+      state.modelsFolder = event.state;
+      return;
     case "popup.shown":
       state.popups.push({
         id: event.popupId,
