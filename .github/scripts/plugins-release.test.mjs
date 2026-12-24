@@ -191,6 +191,15 @@ test("a plugin that left the list and came back keeps its published versions", (
   assert.deepEqual(back.list.retired, []);
 });
 
+test("a folder and an id published together stay together", () => {
+  const { list } = build([NOTES], null, built("1.0.0"));
+  const renamed = { ...NOTES, manifest: { ...MANIFEST, id: "jarvis.memos" } };
+  const moved = { ...NOTES, folder: "memos" };
+  for (const wrong of [renamed, moved]) {
+    assert.throws(() => build([wrong], list, built("1.0.0")), /keep its folder and its id together/);
+  }
+});
+
 test("a withdrawal of a version never published fails", () => {
   for (const wrong of [{ id: "jarvis.note", version: "1.0.0" }, { id: "jarvis.notes", version: "2.0.0" }]) {
     assert.throws(() => build([NOTES], null, built("1.0.0"), { withdrawn: [wrong] }), /never published/);

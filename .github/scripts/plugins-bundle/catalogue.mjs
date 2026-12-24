@@ -144,6 +144,23 @@ function checkWithdrawals(withdrawn, plugins, previous) {
 }
 
 /**
+ * A package is named after its folder, a version is kept by id: a folder and an
+ * id stay together, or a package already published would be uploaded again
+ * under its name. `retired` keeps the pair of a plugin no longer offered.
+ */
+function checkFolders(plugins, previous) {
+  for (const old of everPublished(previous)) {
+    const [{ system, url }] = old.packages;
+    const folder = url.slice(url.lastIndexOf("/") + 1, -`-${old.version}-${system}.zip`.length);
+    for (const plugin of plugins) {
+      if ((plugin.folder === folder) !== (plugin.manifest.id === old.id)) {
+        throw new Error(`${old.id} was published from plugins/${folder}: keep its folder and its id together`);
+      }
+    }
+  }
+}
+
+/**
  * The next list. A version already published keeps its packages as they were
  * published, and fails if the plugin's content changed; a lower or withdrawn
  * version fails. A plugin no longer offered is kept as `retired`, so that this
@@ -158,6 +175,7 @@ function checkWithdrawals(withdrawn, plugins, previous) {
 export function buildList({ plugins, packages, previous, withdrawn, systems, repo }) {
   if (!REPO_PATTERN.test(repo ?? "")) throw new Error(`expected an owner/repo slug, got ${JSON.stringify(repo)}`);
   checkWithdrawals(withdrawn, plugins, previous);
+  checkFolders(plugins, previous);
   const gone = new Map(
     [...(previous?.withdrawn ?? []), ...withdrawn].map(({ id, version }) => [`${id}@${version}`, { id, version }]),
   );
