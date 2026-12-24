@@ -163,5 +163,6 @@ pub(crate) fn truncate(mut text: String, max_bytes: usize) -> (String, bool) {
     }
     text.truncate(text.floor_char_boundary(max_bytes));
     text.truncate(text.trim_end().len());
+    text.shrink_to_fit();
     (text, true)
 }
