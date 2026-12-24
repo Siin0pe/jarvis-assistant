@@ -5,6 +5,7 @@
 
 import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { CommandError } from "../protocol/CommandError";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
@@ -131,6 +132,12 @@ export function typedAddress(input: string): string | null {
   return url.href;
 }
 
+/** Why a command got no other answer than `outcome`; `null` when it never reached the core. */
+export function refusalOf(outcome: CommandOutcome | null): string {
+  if (outcome === null) return texts.connections.refused.unreachable;
+  return outcome.status === "rejected" ? connectionRefusal(outcome.error) : texts.connections.refused.other;
+}
+
 /** Whether what was typed is meant as an address rather than a service's name. */
 export function looksLikeAddress(input: string): boolean {
   const text = input.trim();
@@ -153,9 +160,12 @@ export function addedAt(connections: readonly ConnectionInfo[], url: string): Co
   return connections.find((info) => info.connection.url === url) ?? null;
 }
 
+/** The longest name a connection may have. */
+export const NAME_MAX = 80;
+
 /** The name the window proposes for a server: its host, as long as a name may be. */
 export function proposedName(address: string): string {
-  return new URL(address).hostname.slice(0, 80);
+  return new URL(address).hostname.slice(0, NAME_MAX);
 }
 
 /** What the window draws of a connection it asked to connect. */
@@ -175,6 +185,9 @@ export function following(state: ConnectionState, before: ConnectionState | null
   if (state.status === "failed" && state !== before) return { kind: "failed", failure: state.failure };
   return { kind: "waiting", signingIn: state.status === "authorizing" };
 }
+
+/** The server the window is about to add: of the catalogue, or given by its address. */
+export type Service = { kind: "known"; entry: CatalogueEntry } | { kind: "typed"; url: string; proposal: Proposal };
 
 /** What the window shows of a server before it is added. */
 export interface Proposal {

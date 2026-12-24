@@ -74,13 +74,9 @@ export const connectionTexts = {
       badUrl: "Écris une adresse complète qui commence par https://.",
       unknown: (name: string) => `Je ne connais pas encore « ${name} »`,
       unknownAdvice: "Colle l'adresse de son serveur : elle est souvent dans l'aide du service, à « MCP ».",
-      /** What to do when an address could not be read. */
-      notMcpAdvice:
-        "C'est peut-être celle du site. Essaie avec le nom du service, ou vérifie l'adresse dans son aide.",
       unreadAdvice: "Réessaie dans un instant.",
       readAgain: "Lire à nouveau",
       close: "Fermer",
-      addedAlready: "Déjà ajouté",
       addedConnected: "Déjà ajouté et connecté",
       addedHint: "Tu peux changer ses autorisations ou le retirer sur sa page.",
       seePage: "Voir sa page",
@@ -108,10 +104,22 @@ export const connectionTexts = {
       reopen: "Rouvrir la page",
       connectedTools: (n: number) => (n === 1 ? "Connectée : 1 outil." : `Connectée : ${n} outils.`),
       finish: "Terminer",
-      /** Said of a server Jarvis cannot register with, before anything is added. */
-      unsupportedAdvice:
-        "Tu n'y peux rien, et rien n'a été ajouté. Demande au service s'il accepte d'autres applications.",
     },
+    /** What to do when a server's address could not be read: nothing is added yet. */
+    adviceBeforeAdding: {
+      unreachable: "Vérifie ta connexion internet, puis réessaie.",
+      not_mcp: "C'est peut-être celle du site. Essaie avec le nom du service, ou vérifie l'adresse dans son aide.",
+      authorization_refused: "Réessaie dans un instant.",
+      authorization_timed_out: "Réessaie dans un instant.",
+      authorization_unsupported:
+        "Tu n'y peux rien, et rien n'a été ajouté. Demande au service s'il accepte d'autres applications.",
+      client_missing: "Installe la version officielle de Jarvis, puis réessaie.",
+      browser_unavailable: "Réessaie dans un instant.",
+      vault_unavailable: "Réessaie dans un instant.",
+      tool_taken: "Réessaie dans un instant.",
+      timed_out: "Réessaie dans un instant.",
+      lost: "Réessaie dans un instant.",
+    } satisfies Record<ConnectionFailure, string>,
     /** What to do after a connection that could not be made. */
     advice: {
       unreachable: "Vérifie ta connexion internet, puis réessaie.",

@@ -32,14 +32,14 @@
   import WaitingStep from "./connect/WaitingStep.svelte";
   import {
     addedAt,
-    connectionRefusal,
     following,
     isConnected,
     looksLikeAddress,
     proposal,
     proposedName,
+    refusalOf,
     typedAddress,
-    type Proposal,
+    type Service,
   } from "./connections";
 
   let {
@@ -63,8 +63,6 @@
     onshow: (connectionId: ConnectionId) => void;
     onclose: () => void;
   } = $props();
-
-  type Service = { kind: "known"; entry: CatalogueEntry } | { kind: "typed"; url: string; proposal: Proposal };
 
   type View =
     | { kind: "choose" }
@@ -218,23 +216,14 @@
 
   function unread(url: string, outcome: CommandOutcome | null): View {
     const again = { url, label: texts.connections.retry };
-    const error: CommandError | null = outcome?.status === "rejected" ? outcome.error : null;
-    if (error?.code !== "connection_failed") {
-      const title =
-        outcome === null
-          ? texts.connections.refused.unreachable
-          : error === null
-            ? texts.connections.refused.other
-            : connectionRefusal(error);
-      return { kind: "unread", title, advice: dialog.unreadAdvice, again };
-    }
-    const title = heading(texts.connections.failures[error.failure]);
-    if (error.failure === "not_mcp") {
-      return { kind: "unread", title, advice: dialog.notMcpAdvice, again: { url, label: dialog.readAgain } };
-    }
-    // Nothing is added yet: only the advice that holds before that applies.
-    const holds = ["unreachable", "client_missing", "timed_out"].includes(error.failure);
-    return { kind: "unread", title, advice: holds ? texts.connections.advice[error.failure] : dialog.unreadAdvice, again };
+    const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
+    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
+    return {
+      kind: "unread",
+      title: heading(texts.connections.failures[failure]),
+      advice: texts.connections.adviceBeforeAdding[failure],
+      again: failure === "not_mcp" ? { url, label: dialog.readAgain } : again,
+    };
   }
 
   function failureOf(error: CommandError): ConnectionFailure | null {
@@ -266,29 +255,20 @@
     // The page went away: nothing to connect.
     if (gone) return;
     if (recorded !== null) {
-      refusal = null;
       view = { kind: "follow", service, info: recorded };
       connecting = connect(recorded.connection.id);
     } else if (outcome?.status === "rejected" && outcome.error.code === "connection_exists") {
       // Added since the page read its list: by Jarvis, say.
       const entry = service.kind === "known" ? service.entry : null;
       added(entry?.id ?? null, entry?.name ?? name.trim(), outcome.error.connectionId);
-    } else {
-      problem =
-        outcome === null
-          ? texts.connections.refused.unreachable
-          : outcome.status === "rejected"
-            ? connectionRefusal(outcome.error)
-            : texts.connections.refused.other;
-    }
+    } else problem = refusalOf(outcome);
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
   async function told(command: Parameters<Send>[0]): Promise<boolean> {
     const outcome = await ask(command);
-    if (outcome === null) refusal = texts.connections.refused.unreachable;
-    else if (outcome.status === "rejected") refusal = connectionRefusal(outcome.error);
-    else return true;
+    if (outcome !== null && outcome.status !== "rejected") return true;
+    refusal = refusalOf(outcome);
     return false;
   }
 
@@ -349,7 +329,7 @@
     <ServiceHeader service={null} name={view.name} />
     <FailureStep
       title={heading(texts.connections.failures.authorization_unsupported)}
-      advice={dialog.unsupportedAdvice}
+      advice={texts.connections.adviceBeforeAdding.authorization_unsupported}
       onanother={home}
       {onclose}
     />

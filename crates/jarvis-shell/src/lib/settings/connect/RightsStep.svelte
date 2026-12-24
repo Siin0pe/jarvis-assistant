@@ -2,11 +2,10 @@
   // The second step: what Jarvis will read and do, before anything is
   // recorded. A server given by its address says its sign-in service and,
   // when it gives them, the rights it asks (ADR-0103); its name can change.
-  import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import TextField from "../../ui/TextField.svelte";
-  import type { Proposal } from "../connections";
+  import { NAME_MAX, type Service } from "../connections";
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import ServiceHeader from "./ServiceHeader.svelte";
@@ -19,7 +18,7 @@
     onconnect,
     onback,
   }: {
-    service: { kind: "known"; entry: CatalogueEntry } | { kind: "typed"; url: string; proposal: Proposal };
+    service: Service;
     /** The name of a server given by its address. */
     name?: string;
     /** The connection is being recorded. */
@@ -74,7 +73,7 @@
       <p>{dialog.opensText}</p>
     </div>
   </div>
-  <TextField label={dialog.name} showLabel maxlength={80} bind:value={name} {onkeydown} />
+  <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
 {/if}
 <dl>
   <dt>{texts.connections.address}</dt>

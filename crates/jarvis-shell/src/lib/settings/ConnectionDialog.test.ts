@@ -230,8 +230,8 @@ describe("the window that adds a connection", () => {
   });
 
   it.each<[ConnectionFailure, string, string]>([
-    ["not_mcp", "Lire à nouveau", texts.connections.dialog.notMcpAdvice],
-    ["unreachable", "Réessayer", texts.connections.advice.unreachable],
+    ["not_mcp", "Lire à nouveau", texts.connections.adviceBeforeAdding.not_mcp],
+    ["unreachable", "Réessayer", texts.connections.adviceBeforeAdding.unreachable],
   ])("says what to do when the address cannot be read: %s", async (failure, again, advice) => {
     const { dialog, sent } = await open({
       "connection.inspect": { status: "rejected", error: { code: "connection_failed", failure } },
@@ -264,7 +264,7 @@ describe("the window that adds a connection", () => {
       },
     });
     await enter(dialog(), NOTES);
-    expect(find(dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unsupportedAdvice);
+    expect(find(dialog(), "[role=alert]").textContent).toContain(texts.connections.adviceBeforeAdding.authorization_unsupported);
     expect(hasButton(dialog(), "Se connecter")).toBe(false);
     expect(hasButton(dialog(), "Choisir un autre service")).toBe(true);
     expect(connectionCommands(sent)).toEqual([]);
@@ -294,7 +294,7 @@ describe("the window that adds a connection", () => {
     listed = [info("c9", "Gmail de Jarvis", GMAIL.url)];
     button(dialog(), "Se connecter").click();
     await settle();
-    expect(dialog().textContent).toContain(texts.connections.dialog.addedAlready);
+    expect(dialog().textContent).toContain(texts.connections.dialog.added);
     button(dialog(), "Voir sa page").click();
     await settle();
     expect(find(root, ".card h3").textContent).toBe("Gmail de Jarvis");
@@ -366,12 +366,12 @@ describe("the window that adds a connection", () => {
     });
     const first = await open(refused("authorization_unsupported"));
     await enter(first.dialog(), NOTES);
-    expect(find(first.dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unsupportedAdvice);
+    expect(find(first.dialog(), "[role=alert]").textContent).toContain(texts.connections.adviceBeforeAdding.authorization_unsupported);
     expect(hasButton(first.dialog(), "Réessayer")).toBe(false);
 
     const second = await open(refused("authorization_refused"));
     await enter(second.dialog(), NOTES);
-    expect(find(second.dialog(), "[role=alert]").textContent).toContain(texts.connections.dialog.unreadAdvice);
+    expect(find(second.dialog(), "[role=alert]").textContent).toContain(texts.connections.adviceBeforeAdding.authorization_refused);
   });
 
   it("cannot be left while the connection is being added", async () => {

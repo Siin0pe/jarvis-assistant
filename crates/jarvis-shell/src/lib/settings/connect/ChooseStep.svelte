@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
   import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
   import type { ConnectionInfo } from "../../protocol/ConnectionInfo";
+  import { menuTarget } from "../../nav/menu";
   import { texts } from "../../texts";
   import TextField from "../../ui/TextField.svelte";
   import CatalogueList from "../CatalogueList.svelte";
@@ -49,7 +50,7 @@
     if (event.isComposing) return;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && listed) {
       event.preventDefault();
-      selected = (choice + (event.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length;
+      selected = menuTarget(event.key, choice, shown.length) ?? choice;
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (listed) onpick(shown[choice]);
@@ -75,15 +76,13 @@
 />
 {#if children !== undefined}
   {@render children()}
-{:else}
-  {#if listed}
-    <CatalogueList id="{id}-list" entries={shown} filtered={value.trim() !== ""} selected={choice} {added} {onpick} />
-    <p class="hint">{texts.connections.dialog.keys}</p>
-  {:else if value.trim() !== ""}
-    <p class="hint">
-      {looksLikeAddress(value) ? texts.connections.dialog.enterAddress : texts.connections.dialog.enterName}
-    </p>
-  {/if}
+{:else if listed}
+  <CatalogueList id="{id}-list" entries={shown} filtered={value.trim() !== ""} selected={choice} {added} {onpick} />
+  <p class="hint">{texts.connections.dialog.keys}</p>
+{:else if value.trim() !== ""}
+  <p class="hint">
+    {looksLikeAddress(value) ? texts.connections.dialog.enterAddress : texts.connections.dialog.enterName}
+  </p>
 {/if}
 
 <style>

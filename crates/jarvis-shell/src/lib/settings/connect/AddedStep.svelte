@@ -24,7 +24,7 @@
 <ServiceHeader
   {service}
   {name}
-  tag={connected ? texts.connections.dialog.addedConnected : texts.connections.dialog.addedAlready}
+  tag={connected ? texts.connections.dialog.addedConnected : texts.connections.dialog.added}
   trusted
 />
 <p>{texts.connections.dialog.addedHint}</p>

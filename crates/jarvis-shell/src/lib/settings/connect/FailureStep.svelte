@@ -9,14 +9,12 @@
   let {
     title,
     advice,
-    working = false,
     onretry = null,
     onanother = null,
     onclose,
   }: {
     title: string;
     advice: string;
-    working?: boolean;
     onretry?: (() => void) | null;
     onanother?: (() => void) | null;
     onclose: () => void;
@@ -26,7 +24,7 @@
 <AlertBox {title} {advice} />
 <Actions>
   {#if onretry !== null}
-    <Button variant="primary" aria-disabled={working} onclick={() => !working && onretry()}>
+    <Button variant="primary" onclick={onretry}>
       {texts.connections.retry}
     </Button>
   {/if}
