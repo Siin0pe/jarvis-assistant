@@ -83,7 +83,7 @@ export function contentDigest(files) {
 
 export function compareVersions(left, right) {
   const parts = (version) => {
-    const found = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+    const found = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
     if (!found) throw new Error(`the version ${version} is not x.y.z`);
     return found.slice(1).map(Number);
   };
@@ -187,7 +187,7 @@ export function buildList({ plugins, packages, previous, withdrawn, systems, rep
     // A first version is compared too, so that an unreadable one fails now.
     const order = compareVersions(version, published?.version ?? "0.0.0");
     if (order < 0) throw new Error(`${id} ${version} is older than the published ${published.version}`);
-    if (order === 0) {
+    if (published && order === 0) {
       if (published.contentSha256 !== digest) {
         throw new Error(`plugins/${folder} changed but its version is still ${version}: raise it in its manifest`);
       }

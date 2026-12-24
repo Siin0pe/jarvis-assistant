@@ -206,6 +206,13 @@ test("a withdrawal of a version never published fails", () => {
   }
 });
 
+test("a version written another way fails, and 0.0.0 is a first version like any", () => {
+  const wrong = [{ id: "jarvis.notes", version: "1.0.00" }];
+  assert.throws(() => build([NOTES], null, built("1.0.0"), { withdrawn: wrong }), /is not x\.y\.z/);
+  const first = { ...NOTES, manifest: { ...MANIFEST, version: "0.0.0" } };
+  assert.equal(build([first], null, built("0.0.0")).added.length, SYSTEMS.length);
+});
+
 test("the list to follow is the highest one that has its signature", () => {
   const assets = ["plugins.json", "plugins-9.json", "plugins-9.json.sig", "plugins-10.json", "plugins-10.json.sig", "plugins-11.json"];
   assert.equal(latestSignedList(assets), "plugins-10.json");
