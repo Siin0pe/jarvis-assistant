@@ -105,11 +105,14 @@
   );
   const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
 
-  // Each new screen takes the focus: its field, else its main button.
+  // Each new screen takes the focus: its field, else its main button. The
+  // wait takes it on the title: a second Enter after « Se connecter » must
+  // not press « Annuler ».
   $effect(() => {
-    void screen;
+    const waiting = screen === "follow waiting";
     void tick().then(() => {
       const next =
+        (waiting ? box?.querySelector<HTMLElement>("h2") : null) ??
         box?.querySelector<HTMLElement>("input") ??
         box?.querySelector<HTMLElement>("button.primary") ??
         box?.querySelector<HTMLElement>("button");
@@ -328,7 +331,7 @@
 
 <dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:present {oncancel} onclose={closed}>
   <Corners />
-  <h2 id="{id}-title" class="text-section">{dialog.title}</h2>
+  <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
   <Trail {step} />
 
   {#if view.kind === "rights"}

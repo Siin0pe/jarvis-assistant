@@ -438,6 +438,12 @@ describe("the window that adds a connection", () => {
     expect(root.querySelector("dialog")).toBeNull();
   });
 
+  it("leaves no button under a second Enter while waiting", async () => {
+    const { dialog } = await signingIn();
+    await settle();
+    expect(document.activeElement).toBe(find(dialog(), "h2"));
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();
