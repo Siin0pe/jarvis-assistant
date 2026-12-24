@@ -217,6 +217,8 @@ export const settings = {
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",
+    /** The test of the voice was accepted, or its sample plays. */
+    testStarted: "Essai lancé : Jarvis dit une phrase avec cette voix.",
     loading: "Lecture des réglages…",
     loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
