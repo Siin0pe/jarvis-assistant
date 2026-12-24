@@ -13,6 +13,7 @@ mod address;
 mod catalogue;
 mod ports;
 mod record;
+mod search;
 
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
@@ -25,6 +26,10 @@ pub use ports::{ConnectError, ConnectionStore, ConnectionVault, McpConnector};
 pub use record::{
     ClientRegistration, Connection, ConnectionAuthorization, ConnectionFailure, ConnectionInfo,
     ConnectionMetadata, ConnectionState, ConnectionTool,
+};
+pub use search::{
+    ConnectionSearch, FoundServer, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin,
+    ServerRegistry,
 };
 
 /// What starts the plugin id that owns a connection's tools in the engine

@@ -8,7 +8,7 @@ use ts_rs::TS;
 use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
-use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata};
+use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata, ConnectionSearch};
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
 use crate::memory::{MemoryCursor, MemoryItem};
@@ -154,6 +154,11 @@ pub enum CommandOutcome {
     ConnectionMetadata {
         /// What the server publishes about its sign-in.
         metadata: ConnectionMetadata,
+    },
+    /// Answer to `connection.search`.
+    ConnectionSearch {
+        /// What the search ended with.
+        search: ConnectionSearch,
     },
     /// Refused.
     Rejected {

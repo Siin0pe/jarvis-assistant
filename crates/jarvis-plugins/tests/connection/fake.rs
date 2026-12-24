@@ -58,6 +58,8 @@ pub(crate) struct Behaviour {
     pub(crate) authorizations: Vec<Option<String>>,
     /// The token requests' `grant_type`s.
     pub(crate) grants: Vec<String>,
+    /// Where `/moved` sends its requests, with a 307.
+    pub(crate) moved_to: Option<String>,
 }
 
 /// A running fake.
@@ -178,6 +180,14 @@ async fn serve(mut stream: TcpStream, base: String, behaviour: Arc<Mutex<Behavio
     let Some(request) = read_request(&mut stream).await else {
         return;
     };
+    let moved_to = behaviour.lock().moved_to.clone();
+    if request.path == "/moved"
+        && let Some(location) = moved_to
+    {
+        let headers = [("Location", location)];
+        respond(&mut stream, "307 Temporary Redirect", &headers, "").await;
+        return;
+    }
     match (request.method.as_str(), request.path.as_str()) {
         (
             "GET",

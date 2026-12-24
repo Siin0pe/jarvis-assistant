@@ -2,7 +2,7 @@
 //!
 //! They let the voice, HUD and plugin projects work before the real core.
 //! One module per role: `engine`, `voice`, `server` and `chat` for the trait
-//! mocks, `stores` and `memory` for the stores, `history`, `models`, `feed`,
+//! mocks, `stores` and `memory` for the stores, `registry` for the MCP registry, `history`, `models`, `feed`,
 //! `outcomes` and `scenarios` for the HUD's demo data.
 
 mod chat;
@@ -13,6 +13,7 @@ mod memory;
 pub mod models;
 pub mod outcomes;
 mod refusal;
+mod registry;
 pub mod scenarios;
 mod server;
 mod stores;
@@ -25,6 +26,7 @@ pub use chat::{MockAnswer, MockChatModel};
 pub use engine::{MOCK_NOTICES_KEPT, MockEngine};
 pub use memory::MockMemoryStore;
 pub use models::MockModelStore;
+pub use registry::MockServerRegistry;
 pub use server::MockModelServer;
 pub use stores::{MockProfileStore, MockSessionStore, MockSettingsStore};
 pub use voice::MockVoiceLink;

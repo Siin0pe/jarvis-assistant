@@ -47,6 +47,7 @@ where
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
+        | CommandOutcome::ConnectionSearch { .. }
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
@@ -103,6 +104,7 @@ where
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
+        | CommandOutcome::ConnectionSearch { .. }
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
@@ -195,6 +197,7 @@ where
         | CommandOutcome::ConnectionCatalogue { .. }
         | CommandOutcome::Connection { .. }
         | CommandOutcome::ConnectionMetadata { .. }
+        | CommandOutcome::ConnectionSearch { .. }
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
