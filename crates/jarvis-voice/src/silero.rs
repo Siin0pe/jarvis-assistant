@@ -25,8 +25,7 @@ const WINDOW_SAMPLES: i32 = FRAME_SAMPLES as i32;
 
 /// Settings of the detector.
 ///
-/// No default on purpose: the values are chosen by the speech detection bench,
-/// not here.
+/// No default on purpose: the values come from ADR-0033, not from here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SileroVadSettings {
     /// Speech probability above which a window is speech, in `(0, 1)`.

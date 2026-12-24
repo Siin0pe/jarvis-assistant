@@ -4,7 +4,7 @@
 //! ```text
 //! jarvis-bench stt --corpus crates/jarvis-bench/corpus/ci --out reports --load-cpu 4
 //! jarvis-bench tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out reports \
-//!     --engine pocket --model <dir> --voice en=<wav> --threads 2
+//!     --engine kyutai-pocket --voice fr=<voice folder> --voice en=<voice folder> --threads 2
 //! jarvis-bench stt --corpus <dir> --out reports --engine transducer \
 //!     --model <models>/nemotron-3.5-asr-streaming-560ms-int8 --threads 2
 //! jarvis-bench samples --models <models> --out samples

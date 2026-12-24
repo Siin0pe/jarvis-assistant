@@ -11,7 +11,7 @@
 ## Decision
 
 - `jarvis-bench vad` is removed. This supersedes that line of ADR-0033; the rest of ADR-0033 stands.
-- The other benches of a decision already made go with it: the voice chain prototype (`chain`), Parakeet and Canary in a sliding window (`stt --engine`), and the sherpa-onnx voices (`tts --engine`).
+- The other benches of a decision already made go with it: the voice chain prototype (`chain`), Parakeet and Canary in a sliding window (`stt --engine`), and the sherpa-onnx voices (`tts --engine`). The last one also supersedes the line of [ADR-0035](ADR-0035-speech-engine-voices-and-priority.md) that kept the bench's sherpa adapter.
 - The models only those benches read leave `models.lock`.
 - The results and their reasons stay in [research/](../research/) and the ADRs.
 
