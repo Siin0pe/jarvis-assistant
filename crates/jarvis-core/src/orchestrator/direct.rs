@@ -10,7 +10,8 @@
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them, and
-//! « vas-y supprime » a card that only deletes (ADR-0130);
+//! « oui, supprime-le » or « oui, annule » a card whose every step does just
+//! that (ADR-0130);
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! unless the card takes it once its step is heard (ADR-0030, ADR-0106).
 //! A short ready-made phrase confirms what the user cannot see happen, in
@@ -105,12 +106,12 @@ impl Orchestrator {
                 }
                 self.confirm(Confirmation::NothingSaid, lang);
             }
-            DirectCommand::Yes | DirectCommand::No | DirectCommand::ConfirmDeletion => {
+            DirectCommand::Yes | DirectCommand::No | DirectCommand::ConfirmStep(_) => {
                 match self.decide_card(command).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
                     // model reads it. So does « supprime-le » with no card
-                    // that deletes: it is a request.
-                    None | Some(SpokenAnswer::NotADeletion) => {
+                    // that asks it: it is a request.
+                    None | Some(SpokenAnswer::AnotherStep) => {
                         return Handled::ByTheModel(None);
                     }
                     Some(SpokenAnswer::Decided) => {}
@@ -205,7 +206,7 @@ impl Orchestrator {
     /// notice.
     ///
     /// `None` for any other text, a « oui » or « non » when no turn runs, or
-    /// « supprime-le » with no card that deletes: the text is then a
+    /// « supprime-le » with no card that asks it: the text is then a
     /// request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
         let command = DirectCommand::recognize(text)?;
@@ -226,7 +227,7 @@ impl Orchestrator {
             SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
             SpokenAnswer::NoCard => Confirmation::NoCardOpen,
-            SpokenAnswer::NotADeletion => return None,
+            SpokenAnswer::AnotherStep => return None,
         };
         let lang = self.shared.lock().config.settings.language;
         Some(CommandOutcome::Rejected {
@@ -237,13 +238,13 @@ impl Orchestrator {
     }
 
     /// Answers the card the running turn waits on with `command`, a « oui »,
-    /// a « non » or a deletion confirmed; `None` when no turn runs, or for
+    /// a « non » or a step confirmed; `None` when no turn runs, or for
     /// any other command.
     async fn decide_card(&self, command: DirectCommand) -> Option<SpokenAnswer> {
-        let decision = match command {
-            DirectCommand::Yes => Some(UserDecision::AllowOnce),
-            DirectCommand::No => Some(UserDecision::Deny),
-            DirectCommand::ConfirmDeletion => None,
+        let (decision, verb) = match command {
+            DirectCommand::Yes => (UserDecision::AllowOnce, None),
+            DirectCommand::No => (UserDecision::Deny, None),
+            DirectCommand::ConfirmStep(verb) => (UserDecision::AllowOnce, Some(verb)),
             DirectCommand::Interrupt
             | DirectCommand::CloseFollowUp
             | DirectCommand::Pause
@@ -258,9 +259,9 @@ impl Orchestrator {
         };
         let turn_id = self.running_turn().await?;
         let heard = self.shared.lock().heard_plans(&turn_id);
-        let answer = match decision {
-            Some(decision) => self.cards.decide_open(&turn_id, decision, &heard),
-            None => self.cards.confirm_deletion(&turn_id, &heard),
+        let answer = match verb {
+            None => self.cards.decide_open(&turn_id, decision, &heard),
+            Some(verb) => self.cards.confirm_step(&turn_id, verb, &heard),
         };
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity().await;

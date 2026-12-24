@@ -39,6 +39,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 
 use crate::agent::{Reviewed, Verdict};
+use crate::direct_command::StepVerb;
 use crate::events::{Delivery, EventBus};
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
@@ -398,8 +399,8 @@ impl Cards for PermissionGate {
         self.inner.open.decide_spoken(turn_id, decision, heard)
     }
 
-    fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer {
-        self.inner.open.confirm_deletion(turn_id, heard)
+    fn confirm_step(&self, turn_id: &TurnId, verb: StepVerb, heard: &[PlanId]) -> SpokenAnswer {
+        self.inner.open.confirm_step(turn_id, verb, heard)
     }
 
     /// A HUD that reloads shows these cards again.

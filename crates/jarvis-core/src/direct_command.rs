@@ -4,13 +4,18 @@
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
 //! « stop » said several times, or with its other phrases (« stop, stop »,
 //! « stop, arrête »), is still a stop: it is never a request. A « oui » is read
-//! the same way (« ouais, vas-y »).
+//! the same way (« ouais, vas-y »), and with the verb of the step it accepts
+//! (« euh, oui, annule »).
 
 use std::sync::LazyLock;
 
 use caseless::Caseless;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
+
+mod step_verb;
+
+pub use step_verb::StepVerb;
 
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,9 +40,9 @@ pub enum DirectCommand {
     Shorter,
     /// « oui », « ouais », « vas-y », « je confirme »: accept the pending card.
     Yes,
-    /// « vas-y supprime », « supprime-le »: accept the pending card when all
-    /// it asks is to delete (ADR-0130); any other card is not answered.
-    ConfirmDeletion,
+    /// « supprime-le », « oui, annule »: accept the pending card when all it
+    /// asks is that step (ADR-0130); any other card is not answered.
+    ConfirmStep(StepVerb),
     /// « non »: refuse the pending card.
     No,
     /// « nouvelle conversation », « on recommence »: close the session, which
@@ -160,23 +165,6 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "confirm",
         ],
     ),
-    (
-        DirectCommand::ConfirmDeletion,
-        &[
-            "supprime-le",
-            "supprime-la",
-            "supprime-les",
-            "tu peux supprimer",
-            "tu peux le supprimer",
-            "tu peux la supprimer",
-            "tu peux les supprimer",
-            "efface-le",
-            "efface-la",
-            "efface-les",
-            "delete it",
-            "delete them",
-        ],
-    ),
     (DirectCommand::No, &["non", "no"]),
     (
         DirectCommand::NewConversation,
@@ -224,11 +212,63 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
         .collect()
 });
 
-/// The verbs that confirm a deletion only beside a « oui » (« vas-y
-/// supprime »). Alone, one may be what is left of Jarvis's own « Je vais
-/// supprimer… » in the microphone: it goes to the model (ADR-0130).
-static DELETION_VERBS: LazyLock<Vec<Vec<String>>> =
-    LazyLock::new(|| ["supprime", "efface", "delete"].map(words).to_vec());
+/// What a « oui » may be said with, and is none without it: « oui, s'il te
+/// plaît », « oui, je te dis oui », « oui, lance ». No reserve is here: « oui
+/// mais… » is for the model. « d'accord » is here only:
+/// Jarvis's own question ends with it.
+static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    [
+        "s'il te plaît",
+        "s'il vous plaît",
+        "please",
+        "merci",
+        "thanks",
+        "thank you",
+        "bien sûr",
+        "je te dis",
+        "je t'ai dit",
+        "j'ai dit",
+        "je dis",
+        "puisque je te dis",
+        "puisque je te le dis",
+        "je te le dis",
+        "que oui",
+        "mais oui",
+        "allez",
+        "bon",
+        "bien",
+        "parfait",
+        "exactement",
+        "tout à fait",
+        "absolument",
+        "c'est ça",
+        "i said",
+        "of course",
+        "sure",
+        "c'est bon",
+        "d'accord",
+        "ok",
+        "okay",
+        "lance",
+        "lance-le",
+        "lance-la",
+    ]
+    .map(words)
+    .to_vec()
+});
+
+/// What a « non » may be said with: « non merci », « non, annule ».
+static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    ["merci", "annule", "thanks", "thank you", "cancel"]
+        .map(words)
+        .to_vec()
+});
+
+/// The sounds of someone who hesitates, which change no command: « euh,
+/// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
+const HESITATIONS: &[&str] = &[
+    "euh", "heu", "hum", "hmm", "hm", "mmh", "mh", "mm", "uh", "um", "bah", "ben",
+];
 
 /// The name the user may say before or after a command: « Jarvis, stop »,
 /// « merci Jarvis ».
@@ -243,8 +283,8 @@ impl DirectCommand {
     /// [`DirectCommand::Interrupt`] said one after the other, the name
     /// between them or not, are one interrupt; so are those of
     /// [`DirectCommand::Yes`] one « oui », and one
-    /// [`DirectCommand::ConfirmDeletion`] with a word that deletes among
-    /// them.
+    /// [`DirectCommand::ConfirmStep`] with a step's verb among them. The
+    /// sounds of someone who hesitates (« euh ») do not count either.
     ///
     /// # Example
     ///
@@ -259,7 +299,8 @@ impl DirectCommand {
     /// ```
     #[must_use]
     pub fn recognize(text: &str) -> Option<Self> {
-        let said = words(text);
+        let mut said = words(text);
+        said.retain(|word| !HESITATIONS.contains(&word.as_str()));
         let said = without_name(&said);
         if said.is_empty() {
             return None;
@@ -273,31 +314,38 @@ impl DirectCommand {
 }
 
 /// The command `said` asks for with several phrases one after the other:
-/// « stop, arrête », « ouais, vas-y », « vas-y, supprime ».
+/// « stop, arrête », « ouais, vas-y », « oui, annule ».
 fn in_a_row(said: &[String]) -> Option<DirectCommand> {
-    use DirectCommand::{ConfirmDeletion, Interrupt, Yes};
-    let of = |wanted: &'static [DirectCommand]| {
+    use DirectCommand::{ConfirmStep, Interrupt, No, Yes};
+    let of = |wanted: DirectCommand| {
         SPLIT_PHRASES
             .iter()
-            .filter(move |(_, command)| wanted.contains(command))
-            .map(|(phrase, _)| phrase.as_slice())
+            .filter(move |(_, command)| *command == wanted)
+            .map(|(phrase, _)| phrase)
     };
-    let verbs = || DELETION_VERBS.iter().map(Vec::as_slice);
-    if only(said, of(&[Interrupt])) {
-        Some(Interrupt)
-    } else if only(said, of(&[Yes])) {
-        Some(Yes)
-    } else if only(said, of(&[Yes, ConfirmDeletion]).chain(verbs())) && !only(said, verbs()) {
-        Some(ConfirmDeletion)
-    } else {
-        None
+    if only(said, of(Interrupt)) {
+        return Some(Interrupt);
     }
+    let politely = &*YES_COMPANIONS;
+    if only(said, of(Yes).chain(politely)) && !only(said, politely) {
+        return Some(Yes);
+    }
+    if only(said, of(No).chain(&*NO_COMPANIONS)) && !only(said, &*NO_COMPANIONS) {
+        return Some(No);
+    }
+    step_verb::PHRASES
+        .iter()
+        .find(|verb| {
+            let companions = || politely.iter().chain(&verb.beside);
+            only(said, of(Yes).chain(&verb.alone).chain(companions())) && !only(said, companions())
+        })
+        .map(|verb| ConfirmStep(verb.verb))
 }
 
 /// Whether `said` is nothing but `phrases` and the assistant's name, in any
 /// order: « stop, stop », « stop, arrête », « tais-toi, Jarvis, tais-toi ».
-fn only<'a>(said: &[String], phrases: impl Iterator<Item = &'a [String]>) -> bool {
-    let phrases: Vec<&[String]> = phrases.collect();
+fn only<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
+    let phrases: Vec<&[String]> = phrases.into_iter().map(Vec::as_slice).collect();
     // `ends[i]`: the first `i` words are such phrases.
     let mut ends = vec![false; said.len() + 1];
     if let Some(start) = ends.first_mut() {

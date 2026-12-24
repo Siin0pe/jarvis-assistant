@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
-use jarvis_core::{Cards, SpokenAnswer};
+use jarvis_core::{Cards, SpokenAnswer, StepVerb};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, HudView, PermissionReason, PermissionSettings, UserDecision,
 };
@@ -137,7 +137,7 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
         "nothing before the answer"
     );
     assert_eq!(
-        s.gate.confirm_deletion(&turn_id, &[]),
+        s.gate.confirm_step(&turn_id, StepVerb::Delete, &[]),
         SpokenAnswer::Decided
     );
     turn.await.unwrap();

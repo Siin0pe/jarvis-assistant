@@ -409,7 +409,7 @@ mod tests {
             SpokenAnswer::NoCard
         }
 
-        fn confirm_deletion(&self, _turn_id: &TurnId, _heard: &[PlanId]) -> SpokenAnswer {
+        fn confirm_step(&self, _: &TurnId, _: crate::StepVerb, _: &[PlanId]) -> SpokenAnswer {
             SpokenAnswer::NoCard
         }
 

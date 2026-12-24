@@ -9,6 +9,7 @@ use jarvis_protocol::{
     TurnId, UserDecision, VoiceLink,
 };
 
+use crate::StepVerb;
 use crate::clock::Clock;
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
@@ -104,26 +105,26 @@ pub trait Cards: Send + Sync {
         heard: &[PlanId],
     ) -> SpokenAnswer;
     /// Answers « oui » to the open card of `turn_id`, as
-    /// [`decide_open`](Self::decide_open), for words that say to delete
-    /// (« vas-y supprime »): only when all the card asks is to delete
-    /// (ADR-0130).
-    fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer;
+    /// [`decide_open`](Self::decide_open), for words that name a step
+    /// (« oui, supprime-le », « oui, annule »): only when all the card asks
+    /// is what `verb` says (ADR-0130).
+    fn confirm_step(&self, turn_id: &TurnId, verb: StepVerb, heard: &[PlanId]) -> SpokenAnswer;
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
 }
 
 /// What a spoken answer did to a card ([`Cards::decide_open`],
-/// [`Cards::confirm_deletion`]).
+/// [`Cards::confirm_step`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpokenAnswer {
     /// The card is answered and closed.
     Decided,
     /// The turn waits on no card.
     NoCard,
-    /// The words say to delete, and the turn waits on no card, or on one
-    /// that asks something else ([`Cards::confirm_deletion`]): they answer
+    /// The words name a step, and the turn waits on no card, or on one
+    /// that asks something else ([`Cards::confirm_step`]): they answer
     /// nothing, a card stays open, and they are a request for the model.
-    NotADeletion,
+    AnotherStep,
     /// A « oui » the card does not take by voice (ADR-0106): it names
     /// untrusted sources (ADR-0030), and its step sends something out of the
     /// computer, is not said in one sentence, or is not heard. It is

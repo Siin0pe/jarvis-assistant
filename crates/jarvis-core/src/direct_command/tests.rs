@@ -6,7 +6,7 @@ use proptest::sample::select;
 use super::*;
 
 use DirectCommand::{
-    CloseFollowUp, ConfirmDeletion, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause,
+    CloseFollowUp, ConfirmStep, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause,
     Presence, Repeat, Shorter, UnmuteVoice, Yes,
 };
 
@@ -230,6 +230,17 @@ fn a_yes_in_everyday_words_said_once_or_more_is_one_yes() {
         "Oui, je confirme.",
         "Oui, Jarvis, vas-y, fais-le !",
         "Yeah, go ahead.",
+        "Oui, je te dis oui, oui, oui.",
+        "Mais oui, je t'ai dit oui !",
+        "Oui oui oui, allez, vas-y.",
+        "Yes, I said yes!",
+        "Euh, oui.",
+        "Euh… oui, euh, vas-y.",
+        "Bah oui !",
+        "Oui, s'il te plaît.",
+        "Oui, lance.",
+        "C'est bon, vas-y.",
+        "Yes, please.",
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(Yes), "{text}");
     }
@@ -246,12 +257,41 @@ fn a_yes_that_says_to_delete_confirms_a_deletion_only() {
         "Supprime, je confirme.",
         "Oui, tu peux le supprimer.",
         "Yes, delete it.",
+        "Euh, oui, supprime-le, merci.",
+        "Oui, supprime ça.",
     ] {
         assert_eq!(
             DirectCommand::recognize(text),
-            Some(ConfirmDeletion),
+            Some(ConfirmStep(StepVerb::Delete)),
             "{text}"
         );
+    }
+}
+
+#[test]
+fn a_yes_with_a_steps_verb_confirms_that_step() {
+    for (text, verb) in [
+        ("Euh, oui, annule.", StepVerb::Cancel),
+        ("Oui, annule-le.", StepVerb::Cancel),
+        ("Oui, tu peux l'annuler.", StepVerb::Cancel),
+        ("Yes, cancel it.", StepVerb::Cancel),
+        ("Vas-y, envoie-le.", StepVerb::Send),
+        ("Tu peux l'envoyer.", StepVerb::Send),
+        ("Oui, écris.", StepVerb::Write),
+        ("Ouais, déplace-les.", StepVerb::Move),
+    ] {
+        assert_eq!(
+            DirectCommand::recognize(text),
+            Some(ConfirmStep(verb)),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_no_said_twice_or_politely_is_one_no() {
+    for text in ["Non, non.", "Euh, non.", "Non merci.", "Non, annule."] {
+        assert_eq!(DirectCommand::recognize(text), Some(No), "{text}");
     }
 }
 
@@ -275,6 +315,18 @@ fn what_is_not_plainly_a_yes_confirms_nothing() {
         "Je ne confirme pas.",
         "Attends, supprime pas.",
         "Don't delete it.",
+        // As good a refusal as a « oui » to a card that cancels.
+        "Annule.",
+        "Annule-le.",
+        "Tu peux annuler.",
+        // Two steps named, a surprise, a hesitation, what goes with a « oui ».
+        "Oui, annule, supprime.",
+        "Ah oui ?",
+        "Oui, mais…",
+        "Je te dis non, pas oui.",
+        "Euh.",
+        "Euh, d'accord.",
+        "OK, merci.",
     ] {
         assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }
@@ -353,10 +405,13 @@ fn name() -> impl Strategy<Value = String> {
 fn other_word() -> impl Strategy<Value = String> {
     "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
         let word = words(word).concat();
+        let said_with = (YES_COMPANIONS.iter().chain(&*NO_COMPANIONS))
+            .chain(step_verb::PHRASES.iter().flat_map(|verb| &verb.beside));
         word != NAME
-            && !SPLIT_PHRASES
-                .iter()
-                .any(|(phrase, _)| phrase.contains(&word))
+            && !HESITATIONS.contains(&word.as_str())
+            && !(SPLIT_PHRASES.iter().map(|(phrase, _)| phrase))
+                .chain(said_with)
+                .any(|phrase| phrase.contains(&word))
     })
 }
 

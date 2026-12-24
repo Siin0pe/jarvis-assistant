@@ -53,7 +53,7 @@ async fn answered(words: &str, on: Waits) -> (Arc<FakeCards>, TurnId, Receiver<E
     if on != Waits::NoCard {
         cards.open(turn_id.clone());
     }
-    *cards.not_a_deletion.lock() = on == Waits::AnotherStep;
+    *cards.another_step.lock() = on == Waits::AnotherStep;
     voice.emit(said(words, Lang::Fr));
     if on == Waits::Deletion {
         eventually(|| !cards.decided().is_empty()).await;
@@ -72,7 +72,11 @@ async fn answered(words: &str, on: Waits) -> (Arc<FakeCards>, TurnId, Receiver<E
 
 #[tokio::test]
 async fn words_that_say_to_delete_accept_a_deletion() {
-    for words in ["Ouais, vas-y, supprime !", "Supprime-le."] {
+    for words in [
+        "Ouais, vas-y, supprime !",
+        "Supprime-le.",
+        "Euh, oui, supprime-le.",
+    ] {
         let (cards, turn_id, _events) = answered(words, Waits::Deletion).await;
         assert_eq!(cards.decided(), [(turn_id, UserDecision::AllowOnce)]);
     }

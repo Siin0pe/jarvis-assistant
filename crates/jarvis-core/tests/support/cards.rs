@@ -1,7 +1,7 @@
 //! A double of the orchestrator's validation cards (`Cards`), for its test
 //! files: included by `orchestrator.rs`, which re-exports it.
 
-use jarvis_core::{Cards, SpokenAnswer};
+use jarvis_core::{Cards, SpokenAnswer, StepVerb};
 use jarvis_protocol::{PermissionRequest, PlanId, TurnId, UserDecision};
 use parking_lot::Mutex;
 
@@ -12,8 +12,8 @@ pub(crate) struct FakeCards {
     decided: Mutex<Vec<(TurnId, UserDecision)>>,
     /// The plans said aloud that the last spoken answer came with.
     pub(crate) heard: Mutex<Vec<PlanId>>,
-    /// Whether the open card asks something else than to delete.
-    pub(crate) not_a_deletion: Mutex<bool>,
+    /// Whether the open card asks another step than the words name.
+    pub(crate) another_step: Mutex<bool>,
     /// What `pending` gives.
     pub(crate) pending: Mutex<Vec<PermissionRequest>>,
 }
@@ -47,9 +47,9 @@ impl Cards for FakeCards {
         SpokenAnswer::Decided
     }
 
-    fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer {
-        if *self.not_a_deletion.lock() || self.open.lock().as_ref() != Some(turn_id) {
-            return SpokenAnswer::NotADeletion;
+    fn confirm_step(&self, turn_id: &TurnId, _: StepVerb, heard: &[PlanId]) -> SpokenAnswer {
+        if *self.another_step.lock() || self.open.lock().as_ref() != Some(turn_id) {
+            return SpokenAnswer::AnotherStep;
         }
         self.decide_open(turn_id, UserDecision::AllowOnce, heard)
     }

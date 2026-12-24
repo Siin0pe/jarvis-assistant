@@ -131,7 +131,7 @@ impl Cards for NoCards {
         SpokenAnswer::NoCard
     }
 
-    fn confirm_deletion(&self, _: &TurnId, _: &[PlanId]) -> SpokenAnswer {
+    fn confirm_step(&self, _: &TurnId, _: jarvis_core::StepVerb, _: &[PlanId]) -> SpokenAnswer {
         SpokenAnswer::NoCard
     }
 

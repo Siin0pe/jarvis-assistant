@@ -183,17 +183,18 @@ impl PlanTurn {
 }
 
 #[tokio::test]
-async fn a_plan_asking_confirmation_is_said_with_the_turns_id() {
+async fn a_plan_asking_confirmation_is_said_and_ended_at_once() {
     let mut turn = PlanTurn::start(true).await;
-    let turn_id = turn.turn_id.clone();
     turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
         .await;
-    let spoken = turn.end().await;
-    // Under the turn's id, so a « stop » cuts it like the rest.
+    support::eventually(|| turn.voice.ended().len() == 1).await;
+    // Under an id of its own, so its end is told while the turn waits.
+    let ended = turn.voice.ended().remove(0);
+    assert_ne!(ended, turn.turn_id);
     assert_eq!(
-        spoken,
+        turn.end().await,
         [(
-            turn_id,
+            ended,
             "Je vais supprimer a.txt, d'accord ?".to_owned(),
             Lang::Fr
         )]
@@ -227,16 +228,12 @@ async fn a_confirmation_plan_is_said_after_an_answer_left_a_code_block_open() {
     turn.announce(plan("Je vais supprimer **a.txt**, d'accord ?", false, true))
         .await;
     // What came before the block was said too; the code never is.
+    let spoken = turn.end().await;
+    assert_eq!(spoken[0], (turn_id, "Voici le code :".to_owned(), Lang::Fr));
+    let texts: Vec<&str> = spoken.iter().map(|said| said.1.as_str()).collect();
     assert_eq!(
-        turn.end().await,
-        [
-            (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
-            (
-                turn_id,
-                "Je vais supprimer a.txt, d'accord ?".to_owned(),
-                Lang::Fr
-            ),
-        ]
+        texts,
+        ["Voici le code :", "Je vais supprimer a.txt, d'accord ?"]
     );
 }
 

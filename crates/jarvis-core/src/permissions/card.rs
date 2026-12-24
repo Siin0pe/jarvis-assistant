@@ -9,14 +9,15 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    AlwaysOffer, CommandError, Event, PermissionReason, PermissionRequest, PlanId, ToolCallId,
-    ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, CommandError, Event, PermissionReason, PermissionRequest, PlanId, PlannedCall,
+    ToolCallId, ToolPlan, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use crate::connections_tool;
+use crate::direct_command::{StepVerb, words};
 use crate::events::EventBus;
 use crate::orchestrator::SpokenAnswer;
 
@@ -155,12 +156,20 @@ impl OpenCards {
         self.decide_if(turn_id, decision, heard, |_| true)
     }
 
-    /// « Vas-y supprime » said to the open card of `turn_id`: a spoken
-    /// « oui », taken only when every step the card asks for deletes. A mail
-    /// is never sent on these words (ADR-0130).
-    pub(super) fn confirm_deletion(&self, turn_id: &TurnId, heard: &[PlanId]) -> SpokenAnswer {
-        match self.decide_if(turn_id, UserDecision::AllowOnce, heard, only_deletes) {
-            SpokenAnswer::NoCard => SpokenAnswer::NotADeletion,
+    /// « Oui, annule » said to the open card of `turn_id`: a spoken « oui »,
+    /// taken only when every step the card asks for does what `verb` says.
+    /// A mail is never sent on « vas-y supprime » (ADR-0130).
+    pub(super) fn confirm_step(
+        &self,
+        turn_id: &TurnId,
+        verb: StepVerb,
+        heard: &[PlanId],
+    ) -> SpokenAnswer {
+        let answer = self.decide_if(turn_id, UserDecision::AllowOnce, heard, |plan| {
+            only_does(plan, verb)
+        });
+        match answer {
+            SpokenAnswer::NoCard => SpokenAnswer::AnotherStep,
             answer => answer,
         }
     }
@@ -179,7 +188,7 @@ impl OpenCards {
             return SpokenAnswer::NoCard;
         };
         if !answers(&card.request.plan) {
-            return SpokenAnswer::NotADeletion;
+            return SpokenAnswer::AnotherStep;
         }
         let untrusted = !card.request.plan.untrusted_sources.is_empty();
         let taken = card.request.spoken_yes && (!untrusted || heard.contains(plan_id));
@@ -200,14 +209,24 @@ impl OpenCards {
     }
 }
 
-/// Whether every step `plan` asks for deletes something, and there is one.
-fn only_deletes(plan: &ToolPlan) -> bool {
+/// Whether every step `plan` asks for does what `verb` says, and there is
+/// one: its question starts with that verb (« Annuler un rappel »), or it
+/// deletes, whatever its question says.
+fn only_does(plan: &ToolPlan, verb: StepVerb) -> bool {
+    let does = |planned: &PlannedCall| {
+        let deletes = planned.reason.is_some_and(PermissionReason::deletes);
+        let question = planned.call.summary.as_ref().unwrap_or(&planned.summary);
+        (verb == StepVerb::Delete && deletes)
+            || words(question)
+                .first()
+                .is_some_and(|word| verb.starts(word))
+    };
     plan.asks_validation()
         && plan
             .calls
             .iter()
             .filter(|planned| planned.needs_validation)
-            .all(|planned| planned.reason.is_some_and(PermissionReason::deletes))
+            .all(does)
 }
 
 /// Whether one of `plan`'s calls adds a connection: its card takes its
