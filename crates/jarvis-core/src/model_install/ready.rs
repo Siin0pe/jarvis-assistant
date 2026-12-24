@@ -30,11 +30,15 @@ pub trait ListeningReady: Send + Sync {
 /// and every listening model and every voice of speech synthesis it lists
 /// is ready.
 pub(super) fn voice_ready(install: &ModelInstall) -> bool {
+    let voice = |item: &jarvis_protocol::ModelItem| {
+        matches!(item.part, ModelPart::Listening | ModelPart::Voice)
+    };
     install.phase != InstallPhase::Checking
+        && install.items.iter().any(voice)
         && install
             .items
             .iter()
-            .filter(|item| matches!(item.part, ModelPart::Listening | ModelPart::Voice))
+            .filter(|item| voice(item))
             .all(|item| item.status == ModelItemStatus::Ready)
 }
 

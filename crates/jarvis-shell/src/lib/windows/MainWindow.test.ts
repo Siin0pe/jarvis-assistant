@@ -28,6 +28,7 @@ const refuse = async (command: Command): Promise<CommandOutcome> => ({
 });
 
 const STEPS: OnboardingStep[] = [
+  "folder",
   "welcome",
   "machine",
   "model",
@@ -38,7 +39,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open: boolean): OnboardingState {
-  return { steps: STEPS, step, open, relaunched: false, machine: null, models: [], profileChosen: false };
+  return { steps: STEPS, step, open, relaunched: false, machine: null, models: [], profileChosen: false, modelsFolder: null };
 }
 
 function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100): ModelItem {
@@ -152,6 +153,7 @@ describe("MainWindow outside the demo", () => {
               cardGib: 16,
               strength: "largeDense",
               fits: true,
+              fitsDisk: true,
             },
           ],
         },

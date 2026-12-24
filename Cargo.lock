@@ -3311,6 +3311,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "auto-launch",
+ "caseless",
  "dirs 7.0.0",
  "jarvis-bench",
  "jarvis-core",
@@ -3342,6 +3343,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -35,7 +35,7 @@ pub struct JourneyStart {
 #[must_use]
 pub fn initial(stored: Option<OnboardingProgress>) -> JourneyStart {
     let (step, open) = match stored {
-        None => (OnboardingStep::Welcome, true),
+        None => (OnboardingStep::Folder, true),
         Some(OnboardingProgress::Step(step)) => (step, true),
         Some(OnboardingProgress::Done) => (OnboardingStep::Ready, false),
     };
@@ -46,11 +46,31 @@ pub fn initial(stored: Option<OnboardingProgress>) -> JourneyStart {
 /// then stays on and the microphone on the system's.
 pub const MICROPHONE_MAY_BE_PASSED: bool = true;
 
-/// **The language model downloads in the background from step 3.** The
-/// first step after which the language model and its vision projector are
-/// wanted: the user has chosen first, and the download then runs while they
-/// do the next steps.
+/// **The language model downloads in the background from the voice step.**
+/// The first step after which the language model and its vision projector are
+/// wanted: the user has chosen the folder first, then the model, and the
+/// download then runs while they do the next steps.
 pub const LANGUAGE_MODEL_FROM: OnboardingStep = OnboardingStep::Voice;
+
+/// Whether the listening and voice models may download, given what
+/// `config.toml` says: once the folder step has been left, or when the
+/// journey is over. A journey not started, or still on its folder step,
+/// downloads nothing at all.
+#[must_use]
+pub fn downloads_allowed(stored: Option<OnboardingProgress>) -> bool {
+    match stored {
+        None => false,
+        Some(OnboardingProgress::Done) => true,
+        Some(OnboardingProgress::Step(step)) => step.index() > OnboardingStep::Folder.index(),
+    }
+}
+
+/// Whether the models folder may still be chosen, given what `config.toml`
+/// says: only on the journey's first run, before anything is downloaded.
+#[must_use]
+pub fn folder_may_change(open: bool, relaunched: bool, stored: Option<OnboardingProgress>) -> bool {
+    open && !relaunched && !downloads_allowed(stored)
+}
 
 /// Whether the language model is wanted, given what `config.toml` says: a
 /// journey that is over wants it, and one that has reached
@@ -73,9 +93,13 @@ pub fn language_model_wanted(stored: Option<OnboardingProgress>) -> bool {
 /// The reason the step cannot be left now.
 pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str> {
     match step {
-        // Welcome and the machine inform; no result blocks the journey.
-        // The voice step accepts what is preselected.
-        OnboardingStep::Welcome | OnboardingStep::Machine | OnboardingStep::Voice => Ok(()),
+        // Welcome and the machine inform; no result blocks the journey. The
+        // room on the models' disk is checked apart (`check_room`), as it
+        // reads the disk. The voice step accepts what is preselected.
+        OnboardingStep::Folder
+        | OnboardingStep::Welcome
+        | OnboardingStep::Machine
+        | OnboardingStep::Voice => Ok(()),
         OnboardingStep::Model if facts.profile_chosen => Ok(()),
         OnboardingStep::Model => Err("a model profile must be chosen first (profile.select)"),
         OnboardingStep::Microphone if MICROPHONE_MAY_BE_PASSED => Ok(()),
@@ -128,6 +152,26 @@ pub fn propose_profile(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> Option
             .max_by_key(|tier| tier.size_gib)
     });
     Some(fits.unwrap_or(smallest).profile.clone())
+}
+
+/// What may be downloaded for a card the catalogue proposes `proposed` for,
+/// the best first: `proposed`, then the tiers for cards no larger, down to
+/// the smallest. A disk without room for the first may hold a later one.
+#[must_use]
+pub fn proposals(proposed: &ModelProfileId, tiers: &[CatalogueTier]) -> Vec<ModelProfileId> {
+    let size = tiers
+        .iter()
+        .find(|tier| &tier.profile == proposed)
+        .map(|tier| tier.size_gib);
+    let mut lighter: Vec<_> = tiers
+        .iter()
+        .filter(|tier| &tier.profile != proposed && Some(tier.size_gib) <= size)
+        .collect();
+    // Stable: of two tiers for one card size, the first of the catalogue.
+    lighter.sort_by_key(|tier| std::cmp::Reverse(tier.size_gib));
+    std::iter::once(proposed.clone())
+        .chain(lighter.into_iter().map(|tier| tier.profile.clone()))
+        .collect()
 }
 
 /// The card's video memory is below the smallest tier of the catalogue:

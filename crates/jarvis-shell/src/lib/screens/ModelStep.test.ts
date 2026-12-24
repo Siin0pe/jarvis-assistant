@@ -30,6 +30,7 @@ function model(
     cardGib,
     strength: "balanced",
     fits,
+    fitsDisk: true,
   };
 }
 
@@ -43,7 +44,7 @@ const MODELS: CatalogueModel[] = [
 
 function journey(over: Partial<OnboardingState> = {}): OnboardingState {
   return {
-    steps: ["welcome", "machine", "model", "voice", "microphone", "download", "ready"],
+    steps: ["folder", "welcome", "machine", "model", "voice", "microphone", "download", "ready"],
     step: "model",
     open: true,
     relaunched: false,
@@ -65,6 +66,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
     },
     models: MODELS,
     profileChosen: false,
+    modelsFolder: null,
     ...over,
   };
 }

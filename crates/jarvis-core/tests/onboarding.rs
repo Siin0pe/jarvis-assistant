@@ -70,11 +70,15 @@ impl OnboardingHost for FakeHost {
         self.profile_chosen.load(Ordering::SeqCst)
     }
 
+    fn active_profile(&self) -> Option<ModelProfileId> {
+        None
+    }
+
     fn models_ready(&self) -> bool {
         self.models_ready.load(Ordering::SeqCst)
     }
 
-    fn language_model_wanted(&self) {
+    fn models_wanted(&self) {
         self.downloads.fetch_add(1, Ordering::SeqCst);
     }
 }
@@ -123,6 +127,7 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
         card_gib: jarvis_protocol::Gib::new(4 * (u32::try_from(index).unwrap() + 1)),
         strength,
         fits: true,
+        fits_disk: true,
     })
     .collect();
     let journey = Onboarding::new(bus, store.clone(), stored, tiers, models);
@@ -167,12 +172,12 @@ fn reason(error: &CommandError) -> (Step, &str) {
 }
 
 #[tokio::test]
-async fn a_first_launch_opens_on_the_welcome_step_and_writes_nothing() {
+async fn a_first_launch_opens_on_the_folder_step_and_writes_nothing() {
     let s = setup(None);
 
     let state = run(&s.journey, Command::OnboardingGet).await.unwrap();
 
-    assert_eq!(state.step, Step::Welcome);
+    assert_eq!(state.step, Step::Folder);
     assert!(state.open && !state.relaunched);
     assert_eq!(state.steps, Step::ALL.to_vec());
     // The model step's catalogue, and no choice of the user's yet.
@@ -223,15 +228,15 @@ async fn the_state_is_published_at_the_start_and_at_each_move() {
     let mut s = setup(None);
     let first = s.events.recv().await.unwrap().event;
     assert!(
-        matches!(&first, Event::OnboardingState { state } if state.step == Step::Welcome && state.open),
+        matches!(&first, Event::OnboardingState { state } if state.step == Step::Folder && state.open),
         "{first:?}"
     );
 
-    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Welcome).await.unwrap();
 
     let moved = s.events.recv().await.unwrap().event;
     assert!(
-        matches!(&moved, Event::OnboardingState { state } if state.step == Step::Machine),
+        matches!(&moved, Event::OnboardingState { state } if state.step == Step::Welcome),
         "{moved:?}"
     );
 }
@@ -240,11 +245,11 @@ async fn the_state_is_published_at_the_start_and_at_each_move() {
 async fn a_move_is_recorded_before_it_is_answered() {
     let s = setup(None);
 
-    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Welcome).await.unwrap();
 
     assert_eq!(
         s.store.onboarding(),
-        Some(OnboardingProgress::Step(Step::Machine))
+        Some(OnboardingProgress::Step(Step::Welcome))
     );
 }
 
@@ -258,6 +263,7 @@ async fn the_steps_go_forward_one_at_a_time_and_back_at_any_time() {
     assert!(reason(&jump).1.contains("skipped"), "{jump:?}");
     assert_eq!(s.store.saves(), 0, "a refused move wrote");
 
+    go(&s.journey, Step::Welcome).await.unwrap();
     go(&s.journey, Step::Machine).await.unwrap();
     go(&s.journey, Step::Model).await.unwrap();
     // Back to any earlier step, even the first.
@@ -287,6 +293,7 @@ async fn going_back_does_not_forget_the_furthest_step_reached() {
 #[tokio::test]
 async fn the_model_step_is_not_left_until_a_profile_is_written() {
     let s = setup(None);
+    go(&s.journey, Step::Welcome).await.unwrap();
     go(&s.journey, Step::Machine).await.unwrap();
     go(&s.journey, Step::Model).await.unwrap();
 
@@ -301,24 +308,33 @@ async fn the_model_step_is_not_left_until_a_profile_is_written() {
 }
 
 #[tokio::test]
-async fn the_language_model_download_starts_once_the_model_step_is_left() {
+async fn the_downloads_start_once_the_folder_step_is_left_and_the_language_once_the_model_is() {
     let s = setup(None);
     s.host.profile_chosen.store(true, Ordering::SeqCst);
     assert!(!s.journey.language_model_wanted());
+    assert!(!s.journey.downloads_allowed());
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 0);
+
+    // Leaving the folder step lets the listening and voice models download.
+    go(&s.journey, Step::Welcome).await.unwrap();
+    assert!(s.journey.downloads_allowed());
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
+    assert!(!s.journey.language_model_wanted());
+
     go(&s.journey, Step::Machine).await.unwrap();
     go(&s.journey, Step::Model).await.unwrap();
-    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 0);
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
     assert!(!s.journey.language_model_wanted());
 
     go(&s.journey, Step::Voice).await.unwrap();
 
     assert!(s.journey.language_model_wanted());
-    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 2);
     // Not again at the next steps, nor after a step back and forth.
     go(&s.journey, Step::Microphone).await.unwrap();
     go(&s.journey, Step::Model).await.unwrap();
     go(&s.journey, Step::Voice).await.unwrap();
-    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -427,9 +443,8 @@ async fn a_relaunch_opens_at_the_start_writes_nothing_and_ends_from_any_step() {
     let opened = run(&s.journey, Command::OnboardingRestart).await.unwrap();
     assert_eq!(
         (opened.step, opened.open, opened.relaunched),
-        (Step::Welcome, true, true)
+        (Step::Folder, true, true)
     );
-    go(&s.journey, Step::Machine).await.unwrap();
     go(&s.journey, Step::Welcome).await.unwrap();
     // Asked again while open: accepted, ignored.
     let again = run(&s.journey, Command::OnboardingRestart).await.unwrap();
@@ -450,15 +465,15 @@ async fn a_store_that_fails_refuses_the_move_and_changes_nothing() {
     let s = setup(None);
     s.store.fail_save(true);
 
-    let refused = go(&s.journey, Step::Machine).await.unwrap_err();
+    let refused = go(&s.journey, Step::Welcome).await.unwrap_err();
 
-    assert_eq!(reason(&refused).0, Step::Machine);
+    assert_eq!(reason(&refused).0, Step::Welcome);
     assert!(reason(&refused).1.contains("saved"), "{refused:?}");
-    assert_eq!(s.journey.state().step, Step::Welcome);
+    assert_eq!(s.journey.state().step, Step::Folder);
     s.store.fail_save(false);
     assert_eq!(
-        go(&s.journey, Step::Machine).await.unwrap().step,
-        Step::Machine
+        go(&s.journey, Step::Welcome).await.unwrap().step,
+        Step::Welcome
     );
 }
 

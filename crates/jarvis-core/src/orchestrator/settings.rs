@@ -135,6 +135,9 @@ impl Orchestrator {
                 current: current.revision,
             });
         }
+        if settings.recognition_model != current.recognition_model && self.moving() {
+            return Err(crate::models_move::moving_error());
+        }
         settings
             .check()
             .map_err(|err| CommandError::InvalidArgument {

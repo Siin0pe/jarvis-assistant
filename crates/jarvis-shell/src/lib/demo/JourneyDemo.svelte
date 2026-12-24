@@ -41,7 +41,7 @@
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import type { WakeSource } from "../protocol/WakeSource";
-  import type { PickFile } from "../screens/pick";
+  import type { PickFile, PickFolder } from "../screens/pick";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
   import shortcutsFixture from "../protocol/fixtures/outcomes/shortcut.list.json";
   import Journey from "../screens/Journey.svelte";
@@ -53,6 +53,7 @@
   // The demo plays the core: the order is the one `OnboardingStep` declares
   // (`jarvis-protocol`), and the HUD receives it, never owning it.
   const STEPS: OnboardingStep[] = [
+    "folder",
     "welcome",
     "machine",
     "model",
@@ -180,12 +181,12 @@
   const machine = machineFrom(query.get("machine") ?? (query.get("card") === "4" ? "small" : null));
   const cardGib = Number.parseInt(machine.proposedProfile ?? "4", 10);
   const catalogue: CatalogueModel[] = [
-    { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, cardGib: 4, strength: "toolUse", fits: cardGib >= 4 },
-    { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, cardGib: 8, strength: "balanced", fits: cardGib >= 8 },
-    { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, cardGib: 12, strength: "precision", fits: cardGib >= 12 },
-    { profile: "16gb-qwen4", name: "Qwen4-35B-A3B", downloadBytes: 37_912_595_968, vramMib: 15_360, cardGib: 16, strength: "fastLarge", fits: cardGib >= 16 },
-    { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, cardGib: 16, strength: "largeDense", fits: cardGib >= 16 },
-    { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false },
+    { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, cardGib: 4, strength: "toolUse", fits: cardGib >= 4, fitsDisk: true },
+    { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, cardGib: 8, strength: "balanced", fits: cardGib >= 8, fitsDisk: true },
+    { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, cardGib: 12, strength: "precision", fits: cardGib >= 12, fitsDisk: true },
+    { profile: "16gb-qwen4", name: "Qwen4-35B-A3B", downloadBytes: 37_912_595_968, vramMib: 15_360, cardGib: 16, strength: "fastLarge", fits: cardGib >= 16, fitsDisk: true },
+    { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, cardGib: 16, strength: "largeDense", fits: cardGib >= 16, fitsDisk: true },
+    { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false, fitsDisk: true },
   ];
 
   const broughtPath = "/home/user/Models/my-model.gguf";
@@ -214,6 +215,14 @@
     machine,
     models: catalogue,
     profileChosen,
+    modelsFolder: {
+      folder: "/home/user/.local/share/Jarvis/models",
+      disk: "/",
+      freeBytes: 84_000_000_000,
+      neededBytes: 14_074_000_992,
+      changeable: true,
+      lighterModel: false,
+    },
   });
 
   /** The shortcut list of the core's own fixture, as the HUD keeps it. */
@@ -296,6 +305,8 @@
   const pick: PickFile = async () =>
     bad ? "/home/user/Models/notes.txt" : broughtPath;
 
+  const pickFolder: PickFolder = async () => "/mnt/data";
+
   const send: Send = async (command) => {
     switch (command.type) {
       case "onboarding.get":
@@ -331,6 +342,21 @@
         return moved(journey);
       case "onboarding.restart":
         return moved(journey);
+      case "onboarding.models_folder": {
+        const folder = `${command.folder}/Jarvis/models`;
+        journey = {
+          ...journey,
+          modelsFolder: {
+            folder,
+            disk: "/",
+            freeBytes: 120_000_000_000,
+            neededBytes: journey.modelsFolder?.neededBytes ?? null,
+            changeable: true,
+            lighterModel: false,
+          },
+        };
+        return moved(journey);
+      }
       // The microphone step's two commands: the list, as the system gives it
       // (or empty, or unreadable), and the settings, where the choice lives.
       case "audio.devices":
@@ -378,5 +404,6 @@
   {shortcuts}
   {send}
   {pick}
+  {pickFolder}
   waitMs={mic === "timeout" ? 0 : undefined}
 />

@@ -55,6 +55,7 @@ describe("profileCard", () => {
       cardGib: 16,
       strength: "fastLarge",
       fits: true,
+      fitsDisk: true,
     };
     const catalogueProfile = profile({
       name: "16gb-qwen4",

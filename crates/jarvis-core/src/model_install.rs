@@ -24,6 +24,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::events::EventBus;
+use crate::models_move::{ModelsMoveGate, moving_error};
 
 mod ready;
 mod run;
@@ -42,6 +43,8 @@ pub struct ModelInstaller {
     /// An async lock, held by `models.download` while it waits for it;
     /// `State::running`, set before, keeps a second run from starting.
     run: tokio::sync::Mutex<Option<Run>>,
+    /// Held by a models folder move, once assembly gives it.
+    move_gate: OnceLock<Arc<ModelsMoveGate>>,
 }
 
 impl std::fmt::Debug for ModelInstaller {
@@ -70,7 +73,22 @@ impl ModelInstaller {
                 }),
             }),
             run: tokio::sync::Mutex::new(None),
+            move_gate: OnceLock::new(),
         }
+    }
+
+    /// Gives the installer the gate a models folder move holds, so
+    /// downloads and rechecks wait for it (ADR-0128). Set once, at
+    /// assembly.
+    pub fn guard_moves(&self, gate: Arc<ModelsMoveGate>) {
+        if self.move_gate.set(gate).is_err() {
+            tracing::warn!("the installer already has a move gate");
+        }
+    }
+
+    /// Whether a models folder move holds the installer.
+    fn moving(&self) -> bool {
+        self.move_gate.get().is_some_and(|gate| gate.moving())
     }
 
     /// Tells `hook` each time a language model or a vision projector goes
@@ -113,6 +131,10 @@ impl ModelInstaller {
     /// models wanted changed (the journey's model step was left). Waits for
     /// a run under way to end first; [`reselect`](Self::reselect) stops it.
     pub async fn recheck(&self) {
+        if self.moving() {
+            tracing::debug!("the models folder is being moved: recheck skipped");
+            return;
+        }
         {
             let mut run = self.run.lock().await;
             if let Some(last) = run.take() {
@@ -127,6 +149,9 @@ impl ModelInstaller {
             state.install.items.clear();
             state.install.phase = InstallPhase::Checking;
         }
+        if self.moving() {
+            return;
+        }
         self.download().await;
     }
 
@@ -136,8 +161,23 @@ impl ModelInstaller {
     /// downloads what the selection misses. A model the selection dropped
     /// is not downloaded to its end first.
     pub async fn reselect(&self) {
+        if self.moving() {
+            tracing::debug!("the models folder is being moved: reselect skipped");
+            return;
+        }
         self.pause();
         self.recheck().await;
+    }
+
+    /// Pauses the installation and waits for its run to end, for a models
+    /// folder move (ADR-0128): an archive already unpacking holds the
+    /// models folder until it ends.
+    pub async fn pause_for_move(&self) {
+        self.pause();
+        let mut run = self.run.lock().await;
+        if let Some(last) = run.take() {
+            finish(last.task).await;
+        }
     }
 
     /// The installation now.
@@ -154,6 +194,11 @@ impl ModelInstaller {
     /// The command itself, when it is not the installer's.
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         match command {
+            Command::ModelsDownload if self.moving() => {
+                return Ok(CommandOutcome::Rejected {
+                    error: moving_error(),
+                });
+            }
             Command::ModelsDownload => self.download().await,
             Command::ModelsPause => self.pause(),
             other => return Err(other),
@@ -167,10 +212,16 @@ impl ModelInstaller {
     /// a pause could not stop may still unpack): a pause meanwhile cancels
     /// it, and it does not start.
     async fn download(&self) {
+        if self.moving() {
+            return;
+        }
         let token = CancellationToken::new();
         {
             let mut state = self.shared.state.lock();
-            if state.running.is_some() || state.install.phase == InstallPhase::Ready {
+            if self.moving()
+                || state.running.is_some()
+                || state.install.phase == InstallPhase::Ready
+            {
                 return;
             }
             state.running = Some(token.clone());
