@@ -18,7 +18,8 @@ const VOICES: CommandOutcome = {
   voices: [
     { id: "estelle", lang: "fr", name: "Estelle", installed: true },
     { id: "claire", lang: "fr", name: "Claire", installed: true },
-    { id: "azelma", lang: "en", name: "Azelma", installed: true },
+    // One id in both languages: only the language tells the two apart.
+    { id: "estelle", lang: "en", name: "Estelle", installed: true },
   ],
 };
 
@@ -59,8 +60,8 @@ async function mounted() {
       answers.at(-1)?.({ status: "accepted" });
       await settle();
     },
-    fail: async () => {
-      failures.at(-1)?.(new Error("the core does not answer"));
+    fail: async (press = -1) => {
+      failures.at(press)?.(new Error("the core does not answer"));
       await settle();
     },
     chooseVoice: async (id: string) => {
@@ -76,6 +77,15 @@ async function mounted() {
         tsMs: 1,
         turnId: null,
         event: { type: "settings.changed", settings: { ...SETTINGS, revision: 9, language: "en" } },
+      });
+      await settle();
+    },
+    speakFrenchAgain: async () => {
+      store.receive({
+        seq: 2,
+        tsMs: 2,
+        turnId: null,
+        event: { type: "settings.changed", settings: { ...SETTINGS, revision: 10 } },
       });
       await settle();
     },
@@ -121,6 +131,16 @@ describe("the voice section's test line", () => {
     expect(section.said()).toBe("");
   });
 
+  it("does not bring the line back with the language it was said for", async () => {
+    const section = await mounted();
+    await section.press();
+    await section.answer();
+
+    await section.speakEnglish();
+    await section.speakFrenchAgain();
+    expect(section.said()).toBe("");
+  });
+
   it("says nothing of a test answered after another voice was chosen", async () => {
     const section = await mounted();
     await section.press();
@@ -147,6 +167,16 @@ describe("the voice section's test line", () => {
     await section.press();
     expect(section.said()).toBe("");
     await section.answer();
+    expect(section.said()).toBe(texts.voice.testStarted);
+  });
+
+  it("keeps the line of the last test when an older one fails after it", async () => {
+    const section = await mounted();
+    await section.press();
+    await section.press();
+    await section.answer();
+
+    await section.fail(0);
     expect(section.said()).toBe(texts.voice.testStarted);
   });
 

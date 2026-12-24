@@ -15,7 +15,7 @@
   import type { Lang } from "../../protocol/Lang";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { VoiceInfo } from "../../protocol/VoiceInfo";
-  import { refusalText, testLine, testRefusalText, type VoiceTest } from "../../settings/voice";
+  import { refusalText, runVoiceTest, testLine, type VoiceTest } from "../../settings/voice";
   import { playSample as playShippedSample, type PlaySample } from "../../settings/voice-sample";
   import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
@@ -69,6 +69,7 @@
     return null;
   });
   const testSaid = $derived(testLine(tested, testVoiceId, testLang));
+  let presses = 0;
   const hint = $derived(
     chosen === null
       ? null
@@ -120,7 +121,6 @@
     if (current === null || putting) return;
     putting = true;
     problem = null;
-    tested = null;
     const asked = { ...next, revision: current.revision };
     try {
       const outcome = await send({ type: "settings.update", settings: asked });
@@ -158,23 +158,20 @@
    */
   async function listen(): Promise<void> {
     if (current === null || putting || !canTest) return;
+    const press = ++presses;
     tested = null;
     if (chosen === null) {
       tested = { kind: "failed", text: texts.journey.voiceStep.noVoice };
       return;
     }
-    const started: VoiceTest = { kind: "started", voice: chosen.id, lang: current.language };
-    if (!chosen.installed) {
-      const played = await playSample(chosen.id);
-      tested = played ? started : { kind: "failed", text: texts.journey.voiceStep.notDownloaded(chosen.name) };
-      return;
-    }
-    try {
-      const outcome = await send({ type: "voice.test", lang: started.lang });
-      tested = outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
-    } catch {
-      tested = { kind: "failed", text: texts.voice.testUnreachable };
-    }
+    const said = await runVoiceTest(
+      { kind: "started", voice: chosen.id, lang: current.language },
+      chosen.installed ? null : texts.journey.voiceStep.notDownloaded(chosen.name),
+      send,
+      playSample,
+    );
+    // A later press owns the line: an older answer may come after its.
+    if (press === presses) tested = said;
   }
 
   // The core publishes the settings with the journey's state; a HUD without

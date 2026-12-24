@@ -2,6 +2,7 @@
 // and voices. Pure: the section only renders these and sends what
 // they build.
 
+import type { Send } from "../bridge/send";
 import type { SelectOption } from "../ui/Select.svelte";
 import type { AudioDevice } from "../protocol/AudioDevice";
 import type { CommandError } from "../protocol/CommandError";
@@ -9,6 +10,7 @@ import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Lang } from "../protocol/Lang";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { texts } from "../texts";
+import type { PlaySample } from "./voice-sample";
 
 /** The settings the section edits; the others are sent back as read. */
 export type VoiceChange = Partial<Pick<CoreSettings, "wakeWord" | "inputDevice" | "voices">>;
@@ -118,12 +120,34 @@ export function withVoice(settings: CoreSettings, id: string): CoreSettings["voi
  * Why `voice.test` was refused, for the user. The core refuses it with
  * `invalid_argument` only while it answers (`Refusal::StillAnswering`).
  */
-export function testRefusalText(error: CommandError): string {
+function testRefusalText(error: CommandError): string {
   return error.code === "invalid_argument" ? texts.voice.testBusy : texts.voice.testRefused;
 }
 
 /** How the last test of a voice went. */
 export type VoiceTest = { kind: "started"; voice: string; lang: Lang } | { kind: "failed"; text: string };
+
+/**
+ * Runs the test of a voice and says how it went. `notDownloaded` is `null` for
+ * a voice the core can speak with; else the voice's sample plays, nothing is
+ * sent, and `notDownloaded` is said when the HUD has no sample.
+ */
+export async function runVoiceTest(
+  started: Extract<VoiceTest, { kind: "started" }>,
+  notDownloaded: string | null,
+  send: Send,
+  playSample: PlaySample,
+): Promise<VoiceTest> {
+  if (notDownloaded !== null) {
+    return (await playSample(started.voice)) ? started : { kind: "failed", text: notDownloaded };
+  }
+  try {
+    const outcome = await send({ type: "voice.test", lang: started.lang });
+    return outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
+  } catch {
+    return { kind: "failed", text: texts.voice.testUnreachable };
+  }
+}
 
 /**
  * The line a test leaves on screen. A started test is said only while its

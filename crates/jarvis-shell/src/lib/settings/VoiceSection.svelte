@@ -31,8 +31,8 @@
     processedMicrophone,
     refusalText,
     SYSTEM_MICROPHONE,
+    runVoiceTest,
     testLine,
-    testRefusalText,
     voiceInUse,
     voiceOptions,
     withVoice,
@@ -96,6 +96,7 @@
     return null;
   });
   const testSaid = $derived(testLine(tested, voice, testLang));
+  let presses = 0;
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
   const voiceHelp = $derived(
     voices === "failed"
@@ -117,19 +118,17 @@
 
   async function testVoice(): Promise<void> {
     if (shown === null || voice === null) return;
+    const press = ++presses;
     tested = null;
-    const started: VoiceTest = { kind: "started", voice, lang: shown.language };
     const chosen = listed?.find((one) => one.id === voice);
-    if (chosen !== undefined && !chosen.installed) {
-      tested = (await playSample(chosen.id)) ? started : { kind: "failed", text: texts.voice.testNotDownloaded };
-      return;
-    }
-    try {
-      const outcome = await send({ type: "voice.test", lang: started.lang });
-      tested = outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
-    } catch {
-      tested = { kind: "failed", text: texts.voice.testUnreachable };
-    }
+    const said = await runVoiceTest(
+      { kind: "started", voice, lang: shown.language },
+      chosen !== undefined && !chosen.installed ? texts.voice.testNotDownloaded : null,
+      send,
+      playSample,
+    );
+    // A later press owns the line: an older answer may come after its.
+    if (press === presses) tested = said;
   }
 
   async function load(): Promise<void> {
