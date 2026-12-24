@@ -5,11 +5,12 @@
   import Actions from "./Actions.svelte";
 
   let { tools, onfinish }: { tools: number; onfinish: () => void } = $props();
+  const id = $props.id();
 </script>
 
-<p role="status">{texts.connections.dialog.connectedTools(tools)}</p>
+<p {id} role="status">{texts.connections.dialog.connectedTools(tools)}</p>
 <Actions>
-  <Button variant="primary" onclick={onfinish}>{texts.connections.dialog.finish}</Button>
+  <Button variant="primary" aria-describedby={id} onclick={onfinish}>{texts.connections.dialog.finish}</Button>
 </Actions>
 
 <style>

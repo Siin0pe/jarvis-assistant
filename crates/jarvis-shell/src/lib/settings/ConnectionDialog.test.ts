@@ -179,6 +179,8 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.dialog.pageOpened("Google"));
     publish(store, { status: "connected", tools: [{ name: "a", description: "A.", confirm: "online_service" }] });
     expect(dialog().textContent).toContain("Connectée : 1 outil.");
+    const described = button(dialog(), "Terminer").getAttribute("aria-describedby") ?? "";
+    expect(dialog().querySelector(`[id="${described}"]`)?.textContent).toBe("Connectée : 1 outil.");
     button(dialog(), "Terminer").click();
     flushSync();
     expect(root.querySelector("dialog")).toBeNull();
