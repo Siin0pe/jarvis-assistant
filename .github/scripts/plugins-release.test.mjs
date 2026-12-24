@@ -15,6 +15,7 @@ import {
   sha256,
 } from "./plugins-bundle/catalogue.mjs";
 import { verifySignature } from "./plugins-bundle/minisign.mjs";
+import { manifestNeeds } from "./plugins-bundle/plan.mjs";
 import { listedPlugins, packagesIn, verifyFolder } from "./plugins-release.mjs";
 
 /** A throwaway key, made for one test, written as `tauri signer` writes its own. */
@@ -216,12 +217,19 @@ test("the content digest ignores tests and README, not the rest", () => {
 });
 
 test("a package holds the manifest, the programs, the skills and the window", () => {
-  const plugin = { programs: ["jarvis-notes"], skills: null, window: "window" };
+  const plugin = { folder: "notes", programs: ["jarvis-notes"], skills: null, window: "window" };
   assert.deepEqual(packageFiles(plugin, "windows-x86_64", ["window/index.html", "src/main.rs"]), [
     "jarvis-plugin.toml",
     "jarvis-notes.exe",
     "window/index.html",
   ]);
+});
+
+test("a folder written with ./ or a trailing slash is packaged, an empty one fails", () => {
+  const needs = manifestNeeds('skills = "./skills/"\npage = "./window/index.html"');
+  assert.deepEqual([needs.skills, needs.window], ["skills", "window"]);
+  const plugin = { folder: "notes", programs: [], skills: "skills", window: null };
+  assert.throws(() => packageFiles(plugin, "linux-x86_64", ["src/main.rs"]), /holds no file/);
 });
 
 test("a manifest the list cannot read fails", () => {

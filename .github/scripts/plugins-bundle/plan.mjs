@@ -32,7 +32,9 @@ export function manifestNeeds(text) {
       throw new Error(`the program ${program} must be a bare name (ADR-0060)`);
     }
   }
-  const skills = strings("skills");
+  // `./skills/` names the folder `skills`: the files are matched by prefix.
+  const folder = (path) => path.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  const skills = strings("skills").map(folder);
   if (skills.length > 1) {
     throw new Error("the manifest names more than one skills folder");
   }
@@ -40,7 +42,7 @@ export function manifestNeeds(text) {
   if (pages.length > 1) {
     throw new Error("the manifest names more than one window page");
   }
-  const window = pages.length === 0 ? null : pages[0].slice(0, Math.max(0, pages[0].lastIndexOf("/")));
+  const window = pages.length === 0 ? null : folder(pages[0].slice(0, Math.max(0, pages[0].lastIndexOf("/"))));
   if (window === "" || window?.split("/").includes("..")) {
     throw new Error(`the window page ${pages[0]} must sit in a folder of the plugin`);
   }

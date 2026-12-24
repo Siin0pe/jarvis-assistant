@@ -94,11 +94,17 @@ export function compareVersions(left, right) {
 
 /**
  * The files a plugin's package holds, no more, no less: its manifest, its
- * programs, and every file of its skills and window folders.
+ * programs, and every file of its skills and window folders. A declared folder
+ * with no file fails: the package would be published without it.
  */
 export function packageFiles(plugin, system, sources) {
   const suffix = exeSuffix(system.startsWith("windows") ? "windows" : "linux");
   const folders = [plugin.skills, plugin.window].filter((folder) => typeof folder === "string");
+  for (const folder of folders) {
+    if (!sources.some((path) => path.startsWith(`${folder}/`))) {
+      throw new Error(`plugins/${plugin.folder} declares ${folder}/, which holds no file`);
+    }
+  }
   return [
     "jarvis-plugin.toml",
     ...plugin.programs.map((program) => `${program}${suffix}`),
