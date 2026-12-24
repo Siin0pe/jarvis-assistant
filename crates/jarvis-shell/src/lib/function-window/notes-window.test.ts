@@ -196,11 +196,15 @@ describe("the notes' window", () => {
     expect(element("editor-title").textContent).toBe("Modifier la note");
     body().value = "Le code du local est 1234";
     element("save").click();
-    expect(hud.posted[2]).toMatchObject({
+    // Read again first: the note may have changed since it was opened.
+    expect(hud.posted[2]).toMatchObject({ tool: "notes.read", arguments: { id: "n3" } });
+    hud.hear(answer(3, "Note n3, noted on 2026-12-24:\n  Le code du local est 4821\n  depuis lundi"));
+    await settle();
+    expect(hud.posted[3]).toMatchObject({
       tool: "notes.update",
       arguments: { id: "n3", text: "Le code du local est 1234" },
     });
-    hud.hear(answer(3, "Note n3 changed."));
+    hud.hear(answer(4, "Note n3 changed."));
     await settle();
     expect(body().value).toBe("brouillon");
     expect(element("save").textContent).toBe("Ajouter");
@@ -219,6 +223,38 @@ describe("the notes' window", () => {
     element("cancel").click();
     expect(body().value).toBe("");
     expect(element("editor-title").textContent).toBe("Nouvelle note");
+  });
+
+  it("never replaces unseen a note changed by voice since it was opened", async () => {
+    const hud = await listed();
+    press("Modifier la note « Pointure de Sam : 38 »");
+    hud.hear(answer(2, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    body().value = "Pointure de Sam : 38,5";
+    element("save").click();
+    hud.hear(answer(3, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 39"));
+    await settle();
+    expect(hud.posted).toHaveLength(3);
+    expect(body().value).toBe("Pointure de Sam : 38,5");
+    expect(status()).toContain("Enregistre encore");
+    // Saved again, knowing it: the user's text replaces it.
+    element("save").click();
+    hud.hear(answer(4, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 39"));
+    await settle();
+    expect(hud.posted[4]).toMatchObject({ tool: "notes.update", arguments: { text: "Pointure de Sam : 38,5" } });
+  });
+
+  it("shows the current text of an untouched note changed by voice, without saving", async () => {
+    const hud = await listed();
+    press("Modifier la note « Pointure de Sam : 38 »");
+    hud.hear(answer(2, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    element("save").click();
+    hud.hear(answer(3, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 39"));
+    await settle();
+    expect(hud.posted).toHaveLength(3);
+    expect(body().value).toBe("Pointure de Sam : 39");
+    expect(status()).toContain("Voici son texte actuel");
   });
 
   it("never replaces words not saved yet with another note's", async () => {

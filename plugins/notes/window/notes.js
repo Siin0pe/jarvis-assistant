@@ -20,7 +20,8 @@ const NO_NOTE = "The user has no note.";
  *   editButton: string, removeButton: string, confirmButton: string, keepButton: string,
  *   editFor: Phrase, removeFor: Phrase, confirmFor: Phrase, keepFor: Phrase, question: string,
  *   none: string, noMatch: string, loading: string, failed: string, unread: string,
- *   refused: string, missing: string, unsaved: string, cut: (count: number) => string }} Words
+ *   refused: string, missing: string, unsaved: string,
+ *   moved: string, reloaded: string, cut: (count: number) => string }} Words
  */
 
 /**
@@ -103,6 +104,8 @@ const WORDS = {
     refused: "Jarvis n'a pas pu faire ce changement.",
     missing: "Écris le texte de la note.",
     unsaved: "Enregistre ou annule d'abord la modification en cours.",
+    moved: "Cette note a changé entre-temps. Enregistre encore pour la remplacer par ton texte, ou annule.",
+    reloaded: "Cette note a changé entre-temps. Voici son texte actuel.",
     cut: (count) => `Seules les ${count} notes les plus récentes sont affichées. Cherche un mot pour trouver les autres.`,
   },
   en: {
@@ -139,6 +142,8 @@ const WORDS = {
     refused: "Jarvis could not make this change.",
     missing: "Write the note's text.",
     unsaved: "Save or cancel the change in progress first.",
+    moved: "This note changed in the meantime. Save again to replace it with your text, or cancel.",
+    reloaded: "This note changed in the meantime. Here is its current text.",
     cut: (count) => `Only the ${count} newest notes are shown. Search a word to find the others.`,
   },
 };

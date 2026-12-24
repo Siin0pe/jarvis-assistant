@@ -248,6 +248,21 @@ export function start(doc, port) {
     retitle();
   }
 
+  /**
+   * The whole text of the note `id`, as the textarea keeps it, line ends
+   * included; `null` when it cannot be read, and the window says so.
+   * @param {string} id
+   */
+  async function read(id) {
+    setBusy(true);
+    say("");
+    const { outcome, text } = await jarvis.call("notes.read", { id }, w.read).done;
+    setBusy(false);
+    const whole = outcome === "done" ? parseNote(text) : null;
+    if (whole === null) say(w.unread);
+    return whole === null ? null : whole.replace(/\r\n?/g, "\n");
+  }
+
   /** @param {Note} note */
   async function edit(note) {
     // Words not saved yet are never replaced.
@@ -256,21 +271,13 @@ export function start(doc, port) {
       body.focus();
       return;
     }
-    setBusy(true);
-    say("");
-    const { outcome, text } = await jarvis.call("notes.read", { id: note.id }, w.read).done;
-    setBusy(false);
-    const whole = outcome === "done" ? parseNote(text) : null;
-    if (whole === null) {
-      say(w.unread);
-      return;
-    }
+    const whole = await read(note.id);
+    if (whole === null) return;
     if (editing === null) draft = body.value;
     editing = note.id;
     removing = null;
     body.value = whole;
-    // As the textarea keeps it, line ends included.
-    original = body.value;
+    original = whole;
     retitle();
     render();
     body.focus();
@@ -312,6 +319,18 @@ export function start(doc, port) {
       return;
     }
     const was = editing;
+    if (was !== null) {
+      const current = await read(was);
+      if (current === null) return;
+      // Changed since it was opened, by voice: nothing is replaced unseen.
+      if (current !== original) {
+        const untouched = body.value === original;
+        if (untouched) body.value = current;
+        original = current;
+        say(untouched ? w.reloaded : w.moved);
+        return;
+      }
+    }
     const done =
       was === null
         ? await change("notes.add", { text: sent }, w.add(short(sent)))
