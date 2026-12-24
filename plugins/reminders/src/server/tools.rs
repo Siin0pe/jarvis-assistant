@@ -128,7 +128,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             SNOOZE,
-            "Postpone a ringing reminder by a number of minutes. A new timer is reminders.create, never this tool. To answer a reminder that just rang, call reminders.list first to find its id.",
+            "Postpone a ringing reminder by a number of minutes. To answer a reminder that just rang, call reminders.list first to find its id.",
             rmcp::object!({
                 "type": "object",
                 "properties": { "id": id(), "minutes": minutes() },
@@ -176,16 +176,24 @@ mod tests {
         );
     }
 
-    /// « Un minuteur de dix minutes » postponed tomorrow's reminder (JAR-526).
+    /// « Un minuteur de dix minutes » postponed tomorrow's reminder: the
+    /// description of `reminders.create` names the timer. Saying it in
+    /// `reminders.snooze` too made « rappelle-le-moi dans un quart d'heure »
+    /// create a second reminder (JAR-526). Measured on the tools bench:
+    /// measure again before changing it.
     #[test]
-    fn a_timer_is_a_new_reminder_never_a_postponed_one() {
+    fn a_timer_is_named_by_create_and_not_by_snooze() {
         let tools = list();
         let said = |name| {
             let tool = tools.iter().find(|tool| tool.name == name).unwrap();
             tool.description.as_deref().unwrap_or_default()
         };
         assert!(said(CREATE).contains("un minuteur de dix minutes"));
-        assert!(said(SNOOZE).contains("A new timer is reminders.create"));
+        assert_eq!(
+            said(SNOOZE),
+            "Postpone a ringing reminder by a number of minutes. To answer a reminder that just \
+             rang, call reminders.list first to find its id."
+        );
     }
 
     #[test]
