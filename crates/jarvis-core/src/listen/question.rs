@@ -32,6 +32,28 @@ impl ListenController {
             timers.opened_by = Opener::Question;
         }
     }
+
+    /// The card is answered, by voice or on screen: the window its question
+    /// opened closes, and an utterance started in it is no request either.
+    /// The turn carries out what was approved, and a remark to someone else
+    /// must not replace it. A window a wake opened stays.
+    pub async fn on_question_answered(&self) {
+        let _order = self.order.lock().await;
+        let mut timers = self.timers.lock();
+        if timers.opened_by == Opener::Question {
+            timers.window = None;
+            timers.transcript = None;
+            timers.utterance = None;
+        }
+    }
+
+    /// The question went silent once its card was answered (a click while it
+    /// was said) and its turn goes on: no answer is awaited, so no window
+    /// opens.
+    pub async fn on_question_outlived(&self) {
+        let _order = self.order.lock().await;
+        self.timers.lock().speaking = false;
+    }
 }
 
 impl Timers {

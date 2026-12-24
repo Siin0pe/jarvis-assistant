@@ -9,15 +9,15 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    AlwaysOffer, CommandError, Event, PermissionReason, PermissionRequest, PlanId, PlannedCall,
-    ToolCallId, ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, CommandError, Event, PermissionRequest, PlanId, ToolCallId, ToolPlan, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use crate::connections_tool;
-use crate::direct_command::{StepVerb, words};
+use crate::direct_command::{StepVerb, only_does};
 use crate::events::EventBus;
 use crate::orchestrator::SpokenAnswer;
 
@@ -207,26 +207,6 @@ impl OpenCards {
             None => SpokenAnswer::NoCard,
         }
     }
-}
-
-/// Whether every step `plan` asks for does what `verb` says, and there is
-/// one: its question starts with that verb (« Annuler un rappel »), or it
-/// deletes, whatever its question says.
-fn only_does(plan: &ToolPlan, verb: StepVerb) -> bool {
-    let does = |planned: &PlannedCall| {
-        let deletes = planned.reason.is_some_and(PermissionReason::deletes);
-        let question = planned.call.summary.as_ref().unwrap_or(&planned.summary);
-        (verb == StepVerb::Delete && deletes)
-            || words(question)
-                .first()
-                .is_some_and(|word| verb.starts(word))
-    };
-    plan.asks_validation()
-        && plan
-            .calls
-            .iter()
-            .filter(|planned| planned.needs_validation)
-            .all(does)
 }
 
 /// Whether one of `plan`'s calls adds a connection: its card takes its

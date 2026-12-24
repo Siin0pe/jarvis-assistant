@@ -21,12 +21,12 @@ use std::sync::Arc;
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, Event, EventEnvelope, Lang, PermissionReason, PermissionRequest, PlanId,
-    PlannedCall, PluginId, ToolCall, ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision,
-    UserInput, VoiceEvent,
+    AlwaysOffer, Command, CommandOutcome, Event, EventEnvelope, Lang, PermissionReason,
+    PermissionRequest, PlanId, PlannedCall, PluginId, Timestamp, ToolCall, ToolCallId, ToolPlan,
+    TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use serde_json::json;
-use support::{DrivenEngine, FakeCards, done, said, setup_engine_with_cards, until, wake};
+use support::{DrivenEngine, FakeCards, NOW_MS, done, said, setup_engine_with_cards, until, wake};
 use time::after;
 use tokio::sync::broadcast::Receiver;
 use tokio::task::JoinHandle;
@@ -62,8 +62,9 @@ fn plan() -> ToolPlan {
 /// voice.
 struct Asked {
     /// Kept alive to the end: dropping the orchestrator cancels its turn.
-    _orchestrator: Arc<Orchestrator>,
+    orchestrator: Arc<Orchestrator>,
     _listener: JoinHandle<()>,
+    bus: EventBus,
     voice: Arc<MockVoiceLink>,
     cards: Arc<FakeCards>,
     events: Receiver<EventEnvelope>,
@@ -110,8 +111,9 @@ impl Asked {
         bus.publish(Some(turn_id.clone()), Event::ToolPlan { plan: plan() });
         after(0).await;
         Self {
-            _orchestrator: orchestrator,
+            orchestrator,
             _listener: listener,
+            bus,
             voice,
             cards,
             events,
@@ -144,6 +146,28 @@ impl Asked {
     async fn is_silent(&self) {
         let turn_id = self.question();
         self.hears(VoiceEvent::TtsEnded { turn_id }).await;
+    }
+
+    /// The card closes on « oui », said or clicked: the gate tells the bus.
+    async fn closes(&self) {
+        self.cards.pending.lock().clear();
+        self.bus.publish(
+            Some(self.turn_id.clone()),
+            Event::PermissionDecision {
+                plan_id: plan().id,
+                decision: UserDecision::AllowOnce,
+                rejected: Vec::new(),
+            },
+        );
+        after(0).await;
+    }
+
+    fn refused(&self, words: &str) {
+        assert_eq!(
+            self.cards.decided(),
+            [(self.turn_id.clone(), UserDecision::Deny)],
+            "{words}"
+        );
     }
 
     /// The events published since the last call.
@@ -275,4 +299,131 @@ async fn the_last_request_without_the_name_has_its_card_answered_too() {
     assert_eq!(s.cards.decided(), []);
     s.hears(said("Euh, oui, supprime-le.", Lang::Fr)).await;
     s.accepted();
+}
+
+/// `text`, said before the card opened, its transcript still to come.
+fn said_earlier(text: &str) -> VoiceEvent {
+    let at = Timestamp::new(NOW_MS - 1);
+    VoiceEvent::Final {
+        text: text.into(),
+        lang: Lang::Fr,
+        speech_end_ms: at,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_yes_said_before_the_card_opened_is_for_another_one() {
+    for words in ["Oui !", "Oui, supprime-le."] {
+        let mut s = Asked::start(true).await;
+        s.hears(said_earlier(words)).await;
+        assert_eq!(s.cards.decided(), [], "{words}");
+        let turn_id = s.turn_id.clone();
+        assert!(!ended(&s.seen(), &turn_id), "{words}: the card still waits");
+        s.hears(said("Oui.", Lang::Fr)).await;
+        s.accepted();
+    }
+    // A refusal is taken whenever it was said.
+    let s = Asked::start(true).await;
+    s.hears(said_earlier("Non.")).await;
+    s.refused("Non.");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_remark_after_the_answer_leaves_the_approved_step_alone() {
+    // The card is answered once its question is said.
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+    s.closes().await;
+    s.hears(said("On mange à quelle heure ?", Lang::Fr)).await;
+    let turn_id = s.turn_id.clone();
+    assert!(!ended(&s.seen(), &turn_id));
+
+    // It is clicked while the question is said, whose end comes after.
+    let mut s = Asked::start(true).await;
+    s.sounds(9_000).await;
+    s.closes().await;
+    s.is_silent().await;
+    s.hears(said("On mange à quelle heure ?", Lang::Fr)).await;
+    let turn_id = s.turn_id.clone();
+    assert!(!ended(&s.seen(), &turn_id));
+    // « stop » still ends it.
+    s.hears(said("Stop.", Lang::Fr)).await;
+    assert!(ended(&s.seen(), &turn_id));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_short_refusal_closes_the_card_however_late() {
+    for words in [
+        "Annule.",
+        "Non, laisse.",
+        "Ouais non laisse.",
+        "Oui mais non.",
+        "Laisse tomber.",
+        "Never mind.",
+        "Non, ne le supprime pas.",
+    ] {
+        for late in [0, 50_000] {
+            let mut s = Asked::start(true).await;
+            s.sounds(500).await;
+            s.is_silent().await;
+            after(late).await;
+            s.hears(said(words, Lang::Fr)).await;
+            s.refused(words);
+            let turn_id = s.turn_id.clone();
+            assert!(!ended(&s.seen(), &turn_id), "{words}: the turn answers");
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn thanks_over_a_card_leaves_it_open_and_heard() {
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("Merci.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+}
+
+/// The step of « Annuler un rappel ? ».
+fn cancels_a_reminder() -> ToolPlan {
+    let mut plan = plan();
+    plan.calls[0].summary = "Annuler le rappel « pain »".into();
+    plan.calls[0].reason = None;
+    plan
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancel_alone_decides_nothing_on_a_card_that_cancels() {
+    let mut s = Asked::start(true).await;
+    *s.cards.pending.lock() = vec![PermissionRequest::new(cancels_a_reminder())];
+    s.hears(said("Annule.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    let seen = s.seen();
+    assert!(!ended(&seen, &turn_id));
+    assert!(
+        seen.iter()
+            .any(|envelope| matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("pas compris"))),
+        "{seen:?}"
+    );
+    s.hears(said("Euh, oui, annule.", Lang::Fr)).await;
+    s.accepted();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refusal_typed_closes_the_card_too() {
+    let s = Asked::start(false).await;
+    let typed = Command::TurnSubmit {
+        text: "laisse tomber".into(),
+    };
+    assert_eq!(
+        s.orchestrator.try_handle(typed).await,
+        Ok(CommandOutcome::Accepted)
+    );
+    s.refused("laisse tomber");
 }

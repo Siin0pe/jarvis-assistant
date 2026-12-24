@@ -25,6 +25,9 @@ pub(super) enum Confirmation {
     /// A typed « oui » or « non » while a turn runs with no card open:
     /// the turn goes on.
     NoCardOpen,
+    /// « annule » to a card that asks to cancel something: yes or no. The
+    /// phrase holds neither word, which its echo would answer.
+    Unclear,
     /// « nouvelle conversation »: a new session opened.
     NewConversation,
     /// « coupe ta voix »: the answers are only shown.
@@ -54,6 +57,8 @@ impl Confirmation {
             (Self::OnScreen, Lang::En) => "Confirm that one on screen.",
             (Self::NoCardOpen, Lang::Fr) => "Je ne t'avais rien demandé.",
             (Self::NoCardOpen, Lang::En) => "I hadn't asked you anything.",
+            (Self::Unclear, Lang::Fr) => "Je n'ai pas compris si je dois le faire.",
+            (Self::Unclear, Lang::En) => "I didn't get whether to do it.",
             (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
             (Self::NewConversation, Lang::En) => "New conversation.",
             (Self::VoiceOff, Lang::Fr) => "Ma voix est coupée : je réponds par écrit.",
@@ -97,6 +102,11 @@ mod tests {
                 Confirmation::NoCardOpen,
                 "Je ne t'avais rien demandé.",
                 "I hadn't asked you anything.",
+            ),
+            (
+                Confirmation::Unclear,
+                "Je n'ai pas compris si je dois le faire.",
+                "I didn't get whether to do it.",
             ),
             (
                 Confirmation::NewConversation,

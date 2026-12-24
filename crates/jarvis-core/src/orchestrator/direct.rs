@@ -19,9 +19,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{
-    CommandError, CommandOutcome, Lang, NoticeLevel, TurnId, UserDecision, UserInput,
-};
+use jarvis_protocol::{CommandError, CommandOutcome, Lang, NoticeLevel, TurnId, UserInput};
 use uuid::Uuid;
 
 use super::Orchestrator;
@@ -57,6 +55,10 @@ impl Orchestrator {
         lang: Lang,
         speech_end_ms: jarvis_protocol::Timestamp,
     ) {
+        if let Some(refusal) = self.refusal(&text).await {
+            self.refuse_card(refusal, lang).await;
+            return;
+        }
         let handled = match DirectCommand::recognize(&text) {
             None => Handled::ByTheModel(None),
             Some(command) => {
@@ -107,7 +109,7 @@ impl Orchestrator {
                 self.confirm(Confirmation::NothingSaid, lang);
             }
             DirectCommand::Yes | DirectCommand::No | DirectCommand::ConfirmStep(_) => {
-                match self.decide_card(command).await {
+                match self.decide_card(command, Some(speech_end_ms)).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
                     // model reads it. So does « supprime-le » with no card
                     // that asks it: it is a request.
@@ -127,8 +129,13 @@ impl Orchestrator {
                 }
             }
             // Back to rest, the conversation kept; the next request needs
-            // « Jarvis ».
-            DirectCommand::CloseFollowUp => self.listen.close_window().await,
+            // « Jarvis ». A card still waits for its answer: « merci » is
+            // none, and the window stays for it.
+            DirectCommand::CloseFollowUp => {
+                if self.open_card().await.is_none() {
+                    self.listen.close_window().await;
+                }
+            }
             DirectCommand::NewConversation => {
                 self.close_session().await;
                 // Listening goes on: the confirmation is an
@@ -197,7 +204,8 @@ impl Orchestrator {
     /// « pause » and its phrases pause listening, as when said: left to the
     /// model, a pause was often promised with no tool called.
     ///
-    /// A « oui » or « non » while a turn runs answers the card the turn
+    /// A « oui » or « non » (or « annule », « laisse tomber » with a card
+    /// open) while a turn runs answers the card the turn
     /// waits on, as when said aloud. Without a card open (one answered by
     /// its buttons already), or for a « oui » the card takes on screen only
     /// (ADR-0106: the card's buttons show its untrusted sources), it is
@@ -209,6 +217,11 @@ impl Orchestrator {
     /// « supprime-le » with no card that asks it: the text is then a
     /// request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
+        if let Some(refusal) = self.refusal(text).await {
+            let lang = self.shared.lock().config.settings.language;
+            self.refuse_card(refusal, lang).await;
+            return Some(CommandOutcome::Accepted);
+        }
         let command = DirectCommand::recognize(text)?;
         if command == DirectCommand::Pause {
             let lang = self.shared.lock().config.settings.language;
@@ -223,7 +236,7 @@ impl Orchestrator {
                 .await
                 .then_some(CommandOutcome::Accepted);
         }
-        let refused = match self.decide_card(command).await? {
+        let refused = match self.decide_card(command, None).await? {
             SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
             SpokenAnswer::NoCard => Confirmation::NoCardOpen,
@@ -235,38 +248,6 @@ impl Orchestrator {
                 reason: refused.text(lang).to_owned(),
             },
         })
-    }
-
-    /// Answers the card the running turn waits on with `command`, a « oui »,
-    /// a « non » or a step confirmed; `None` when no turn runs, or for
-    /// any other command.
-    async fn decide_card(&self, command: DirectCommand) -> Option<SpokenAnswer> {
-        let (decision, verb) = match command {
-            DirectCommand::Yes => (UserDecision::AllowOnce, None),
-            DirectCommand::No => (UserDecision::Deny, None),
-            DirectCommand::ConfirmStep(verb) => (UserDecision::AllowOnce, Some(verb)),
-            DirectCommand::Interrupt
-            | DirectCommand::CloseFollowUp
-            | DirectCommand::Pause
-            | DirectCommand::EndSession
-            | DirectCommand::Repeat
-            | DirectCommand::Shorter
-            | DirectCommand::NewConversation
-            | DirectCommand::MuteVoice
-            | DirectCommand::UnmuteVoice
-            | DirectCommand::Relaunch
-            | DirectCommand::Presence => return None,
-        };
-        let turn_id = self.running_turn().await?;
-        let heard = self.shared.lock().heard_plans(&turn_id);
-        let answer = match verb {
-            None => self.cards.decide_open(&turn_id, decision, &heard),
-            Some(verb) => self.cards.confirm_step(&turn_id, verb, &heard),
-        };
-        if answer == SpokenAnswer::Decided {
-            self.listen.on_activity().await;
-        }
-        Some(answer)
     }
 
     /// Says the last answer again, in its own language. A running turn is
@@ -320,7 +301,7 @@ impl Orchestrator {
 
     /// Confirms a command with a ready-made phrase in `lang`: said aloud
     /// when the answers are, shown always.
-    fn confirm(&self, confirmation: Confirmation, lang: Lang) {
+    pub(super) fn confirm(&self, confirmation: Confirmation, lang: Lang) {
         self.bus.notify(
             NoticeLevel::Info,
             confirmation.text(lang).to_owned(),

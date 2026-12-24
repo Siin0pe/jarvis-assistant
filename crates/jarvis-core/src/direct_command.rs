@@ -10,11 +10,15 @@
 use std::sync::LazyLock;
 
 use caseless::Caseless;
+use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+mod companions;
+mod refusal;
 mod step_verb;
 
+pub(crate) use refusal::Refusal;
 pub use step_verb::StepVerb;
 
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
@@ -149,6 +153,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
             "ouais",
             "ouai",
             "ouaip",
+            "mais oui",
+            "que oui",
             "vas-y",
             "vasy",
             "allez-y",
@@ -212,57 +218,13 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
         .collect()
 });
 
-/// What a « oui » may be said with, and is none without it: « oui, s'il te
-/// plaît », « oui, je te dis oui », « oui, lance ». No reserve is here: « oui
-/// mais… » is for the model. « d'accord » is here only:
-/// Jarvis's own question ends with it.
-static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
-    [
-        "s'il te plaît",
-        "s'il vous plaît",
-        "please",
-        "merci",
-        "thanks",
-        "thank you",
-        "bien sûr",
-        "je te dis",
-        "je t'ai dit",
-        "j'ai dit",
-        "je dis",
-        "puisque je te dis",
-        "puisque je te le dis",
-        "je te le dis",
-        "que oui",
-        "mais oui",
-        "allez",
-        "bon",
-        "bien",
-        "parfait",
-        "exactement",
-        "tout à fait",
-        "absolument",
-        "c'est ça",
-        "i said",
-        "of course",
-        "sure",
-        "c'est bon",
-        "d'accord",
-        "ok",
-        "okay",
-        "lance",
-        "lance-le",
-        "lance-la",
-    ]
-    .map(words)
-    .to_vec()
-});
+/// [`companions::YES`], split once.
+static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> =
+    LazyLock::new(|| companions::YES.iter().map(|phrase| words(phrase)).collect());
 
-/// What a « non » may be said with: « non merci », « non, annule ».
-static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
-    ["merci", "annule", "thanks", "thank you", "cancel"]
-        .map(words)
-        .to_vec()
-});
+/// [`companions::NO`], split once.
+static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> =
+    LazyLock::new(|| companions::NO.iter().map(|phrase| words(phrase)).collect());
 
 /// The sounds of someone who hesitates, which change no command: « euh,
 /// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
@@ -299,8 +261,7 @@ impl DirectCommand {
     /// ```
     #[must_use]
     pub fn recognize(text: &str) -> Option<Self> {
-        let mut said = words(text);
-        said.retain(|word| !HESITATIONS.contains(&word.as_str()));
+        let said = without_hesitations(text);
         let said = without_name(&said);
         if said.is_empty() {
             return None;
@@ -392,6 +353,13 @@ pub(crate) fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The [`words`] of `text` without [`HESITATIONS`].
+fn without_hesitations(text: &str) -> Vec<String> {
+    let mut said = words(text);
+    said.retain(|word| !HESITATIONS.contains(&word.as_str()));
+    said
+}
+
 /// The apostrophes a transcript may write: straight, typographic (U+2019),
 /// opening quote (U+2018) and modifier letter (U+02BC).
 fn is_apostrophe(c: char) -> bool {
@@ -413,6 +381,91 @@ fn without_name(mut words: &[String]) -> &[String] {
         words = rest;
     }
     words
+}
+
+/// The words a refusal is made of, split once.
+struct RefusalParts {
+    plain: Vec<Vec<String>>,
+    cancel: Vec<Vec<String>>,
+    neutral: Vec<Vec<String>>,
+    /// « ouais non »: a « oui » taken back by what follows.
+    yes: Vec<Vec<String>>,
+}
+
+static REFUSAL_PARTS: LazyLock<RefusalParts> = LazyLock::new(|| {
+    let of = |wanted: DirectCommand| {
+        SPLIT_PHRASES
+            .iter()
+            .filter(move |(_, command)| *command == wanted)
+            .map(|(phrase, _)| phrase.clone())
+    };
+    let split = |phrases: &'static [&'static str]| phrases.iter().map(|phrase| words(phrase));
+    RefusalParts {
+        plain: split(refusal::REFUSES)
+            .chain(of(DirectCommand::No))
+            .chain(step_verb::negated())
+            .collect(),
+        cancel: step_verb::said_alone(StepVerb::Cancel),
+        neutral: split(refusal::NEUTRAL)
+            .chain(NO_COMPANIONS.iter().cloned())
+            .collect(),
+        yes: of(DirectCommand::Yes).collect(),
+    }
+});
+
+impl Refusal {
+    /// The refusal `text` is, said while a card is open; `None` for anything
+    /// else: a request, « oui, annule » or « stop ».
+    ///
+    /// The last word counts: « ouais non laisse » refuses, « non, oui,
+    /// vas-y » does not.
+    pub(crate) fn recognize(text: &str) -> Option<Self> {
+        match DirectCommand::recognize(text) {
+            None | Some(DirectCommand::No | DirectCommand::CloseFollowUp) => {}
+            Some(_) => return None,
+        }
+        let said = without_hesitations(text);
+        let parts = &*REFUSAL_PARTS;
+        let any = parts.plain.iter().chain(&parts.cancel);
+        if !only(&said, any.chain(&parts.neutral).chain(&parts.yes)) {
+            return None;
+        }
+        // One of `refusals`, with nothing after it but neutral words.
+        let ends_with = |refusals: &[Vec<String>]| {
+            (0..said.len()).any(|start| {
+                let rest = said.get(start..).unwrap_or_default();
+                refusals
+                    .iter()
+                    .filter_map(|refusal| rest.strip_prefix(refusal.as_slice()))
+                    .any(|after| only(after, &parts.neutral))
+            })
+        };
+        if ends_with(&parts.plain) {
+            Some(Self::Plain)
+        } else {
+            ends_with(&parts.cancel).then_some(Self::Cancel)
+        }
+    }
+}
+
+/// Whether every step `plan` asks for does what `verb` says, and there is
+/// one: its question starts with that verb (« Annuler un rappel »), or it
+/// deletes, whatever its question says.
+pub(crate) fn only_does(plan: &ToolPlan, verb: StepVerb) -> bool {
+    let does = |planned: &PlannedCall| {
+        let deletes = planned.reason.is_some_and(PermissionReason::deletes);
+        let question = planned.call.summary.as_ref().unwrap_or(&planned.summary);
+        (verb == StepVerb::Delete && deletes)
+            || words(question)
+                .first()
+                .is_some_and(|word| verb.starts(word))
+    };
+    plan.asks_validation()
+        && plan
+            .calls
+            .iter()
+            .filter(|planned| planned.needs_validation)
+            .all(does)
 }
 
 #[cfg(test)]

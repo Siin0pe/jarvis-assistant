@@ -97,7 +97,9 @@ pub(super) struct Phrases {
     /// Enough to confirm: « supprime-le », « tu peux l'envoyer ».
     pub(super) alone: Vec<Vec<String>>,
     /// Counts only beside a « oui ». The verb by itself may be what the
-    /// microphone keeps of Jarvis's own « Je vais supprimer… ».
+    /// microphone keeps of Jarvis's own « Je vais supprimer… », and
+    /// « supprime les… » the start of « … photos seulement », cut by a
+    /// pause.
     pub(super) beside: Vec<Vec<String>>,
 }
 
@@ -116,7 +118,10 @@ fn phrases(verb: StepVerb) -> Phrases {
     for imperative in imperatives {
         beside.push(split((*imperative).to_owned()));
         beside.push(split(format!("{imperative} ca")));
-        for object in ["le", "la", "les", "it", "them"] {
+        for object in ["la", "les", "them"] {
+            beside.push(split(format!("{imperative} {object}")));
+        }
+        for object in ["le", "it"] {
             alone.push(split(format!("{imperative} {object}")));
         }
     }
@@ -133,4 +138,35 @@ fn phrases(verb: StepVerb) -> Phrases {
         alone,
         beside,
     }
+}
+
+/// What refuses a step by its verb: « ne le supprime pas », « supprime
+/// pas », "don't delete it".
+pub(super) fn negated() -> impl Iterator<Item = Vec<String>> {
+    StepVerb::ALL
+        .into_iter()
+        .flat_map(|verb| verb.forms().imperatives)
+        .flat_map(|verb| {
+            [
+                format!("{verb} pas"),
+                format!("{verb} pas ca"),
+                format!("ne {verb} pas"),
+                format!("ne {verb} pas ca"),
+                format!("n'{verb} pas"),
+                format!("ne le {verb} pas"),
+                format!("ne la {verb} pas"),
+                format!("ne les {verb} pas"),
+                format!("ne l'{verb} pas"),
+                format!("don't {verb}"),
+                format!("don't {verb} it"),
+                format!("don't {verb} them"),
+            ]
+        })
+        .map(|phrase| phrase.split(' ').map(str::to_owned).collect())
+}
+
+/// Every way to say `verb` and nothing else: « annule », « annule-le ».
+pub(super) fn said_alone(verb: StepVerb) -> Vec<Vec<String>> {
+    let phrases = phrases(verb);
+    phrases.alone.into_iter().chain(phrases.beside).collect()
 }

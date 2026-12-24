@@ -76,12 +76,15 @@ impl TurnSpeech {
         };
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
         // Ahead of the voice, whose `tts.started` may come at once.
-        log.shared.lock().asks(&log.turn_id, &plan.id, &speech_id);
+        log.shared
+            .lock()
+            .said
+            .asks(&log.turn_id, &plan.id, &speech_id);
         if let Err(error) = self.voice.speak(text, speech_id.clone(), self.lang).await {
             {
                 let mut shared = log.shared.lock();
-                shared.question_unheard();
-                shared.question_ended(&speech_id);
+                shared.said.question_unheard();
+                shared.said.question_ended(&speech_id);
             }
             self.refused(log, &error);
             return false;
@@ -148,7 +151,7 @@ impl TurnSpeech {
     ) {
         let turn_id = &log.turn_id;
         self.reached = self.reached.max(end);
-        log.shared.lock().said(turn_id, self.reached);
+        log.shared.lock().said.takes(turn_id, self.reached);
         let outcome = match still_relevant {
             Some(token) => {
                 self.voice

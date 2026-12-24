@@ -74,7 +74,7 @@ impl Orchestrator {
                 lang,
                 speech_end_ms,
             } => {
-                if self.listen.hears_final(self.said(&text)).await {
+                if self.listen.hears_final(self.said(&text).await).await {
                     self.on_said(text, lang, speech_end_ms).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
@@ -105,7 +105,7 @@ impl Orchestrator {
             VoiceEvent::TtsStarted { turn_id } => {
                 let (speaker, first_word) = {
                     let mut shared = self.shared.lock();
-                    let speaker = shared.speaker_of(&turn_id);
+                    let speaker = shared.said.speaker_of(&turn_id);
                     let first_word = shared.first_word(&speaker);
                     (speaker, first_word)
                 };
@@ -121,7 +121,7 @@ impl Orchestrator {
             // Where the sentence ends in the answer: the HUD shows the answer
             // as far as the voice reads it.
             VoiceEvent::TtsSentence { turn_id, index } => {
-                let end = self.shared.lock().said_end(&turn_id, index);
+                let end = self.shared.lock().said.said_end(&turn_id, index);
                 if let Some(end) = end {
                     self.bus
                         .publish(Some(turn_id), Event::SpeechSentence { end: Some(end) });
@@ -131,10 +131,13 @@ impl Orchestrator {
                 // An answer is an exchange: the automatic pause counts from
                 // its end, and Jarvis listens without the wake word for a
                 // while.
-                // A question asked opens the window its card is answered in.
-                let question = self.shared.lock().question_ended(&turn_id);
-                if question && self.waits_on_a_card().await {
+                // While a card waits, any speech that ends leaves the window
+                // its answer comes in.
+                let question = self.shared.lock().said.question_ended(&turn_id);
+                if self.open_card().await.is_some() {
                     self.listen.on_question().await;
+                } else if question && self.running_turn().await.is_some() {
+                    self.listen.on_question_outlived().await;
                 } else {
                     self.listen.on_answer_spoken().await;
                 }
@@ -153,27 +156,23 @@ impl Orchestrator {
     /// voice stops, and their transcript decides: « oui » and « non » answer
     /// the card, « stop » ends the turn, another request takes its place.
     async fn cut_by_the_user(&self) {
-        if !self.waits_on_a_card().await {
+        if self.open_card().await.is_none() {
             self.interrupt_current().await;
             return;
         }
-        self.shared.lock().question_unheard();
+        self.shared.lock().said.question_unheard();
         self.voice.stop().await;
         // Ahead of the `tts.ended` of what was cut: the transcript may
         // come first.
         self.listen.on_question().await;
     }
 
-    /// Whether the running turn waits for the user's answer on a card.
-    async fn waits_on_a_card(&self) -> bool {
-        self.running_turn().await.is_some() && !self.cards.pending().is_empty()
-    }
-
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »); anything else
+    /// command always answers (« merci », « stop », « oui »), and so does a
+    /// refusal of the open card (« annule »); anything else
     /// is read against the conversation's last exchange.
-    fn said(&self, text: &str) -> Said {
-        if DirectCommand::recognize(text).is_some() {
+    async fn said(&self, text: &str) -> Said {
+        if DirectCommand::recognize(text).is_some() || self.refusal(text).await.is_some() {
             return Said::as_read(text, FollowUp::Answers(Cue::Command));
         }
         let last = self.shared.lock().session.last_answer();
