@@ -1,5 +1,5 @@
-//! Silero VAD and speech detector settings of the replayed tests and the
-//! CPU example. Shared through `#[path]`.
+//! Silero VAD and speech detector settings of the replayed tests, included
+//! through `#[path]`.
 
 use std::time::Duration;
 

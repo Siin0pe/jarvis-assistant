@@ -3,7 +3,8 @@
 //! the turn without asking the model again. A pause ends with the direct
 //! command's phrase unless the model already said something; a stop ends
 //! the turn interrupted, with nothing more said. The requests are phrases
-//! of the beta.
+//! of the beta. The result of `ui.show`, a core tool too, is one text for
+//! the model and the HUD.
 
 #![expect(
     clippy::expect_used,
@@ -13,8 +14,12 @@
 #[path = "support/fakes.rs"]
 mod fakes;
 
-use fakes::{Answer, FakeGate, FakeTools, agent, calls, context, finished, run, status, text};
-use jarvis_protocol::{EngineEvent, FinishReason, RequestedToolCall, TurnStatus};
+use fakes::{
+    Answer, FakeGate, FakeTools, agent, calls, context, finished, run, says, status, text, text_of,
+};
+use jarvis_protocol::{
+    EngineEvent, FinishReason, RequestedToolCall, ToolContent, ToolOutcome, TurnStatus,
+};
 
 /// The answer's text, as the turn streams it.
 fn answer_text(events: &[EngineEvent]) -> String {
@@ -117,4 +122,33 @@ async fn a_pause_after_a_tool_says_its_phrase_when_the_words_before_it_are_not_s
     assert_eq!(answer_text(&events), "Je me mets en pause.");
     assert_eq!(status(&events), (TurnStatus::Done, None));
     assert_eq!(model.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn the_model_reads_the_ui_show_result_the_hud_shows() {
+    let model = fakes::model(vec![
+        calls(&[("ui.show", r#"{"view":"settings","page":"model"}"#)]),
+        says(&["Voilà."]),
+    ]);
+    let tools = FakeTools::new(&[]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Ouvre les réglages de la voix.", vec![]),
+    )
+    .await;
+
+    let shown = events
+        .iter()
+        .find_map(|event| match event {
+            EngineEvent::ToolResult { result, .. } => Some(result),
+            _ => None,
+        })
+        .expect("the call has a result");
+    assert_eq!(shown.outcome, ToolOutcome::Done);
+    let read = text_of(model.requests()[1].messages.last().expect("a message"));
+    assert!(read.starts_with("Shown: the settings page model"), "{read}");
+    assert!(
+        shown.content.contains(&ToolContent::Text { text: read }),
+        "the HUD shows the result the model read"
+    );
 }

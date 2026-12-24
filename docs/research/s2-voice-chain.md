@@ -26,7 +26,7 @@ Every stage measured runs through sherpa-onnx 2.0.3, linked statically ([ADR-002
 |---|---|---|---|
 | Time per 32 ms frame, mean / p99 (unpaced) | 0.23 / 0.69 ms | 0.36 / 3.27 ms | 0.24 / 0.90 ms |
 | Frames over 32 ms | 0 | 0 | 0 |
-| CPU at microphone pace | 1.9 % of one core in the bench process, its own threads included; 0.7 % for the detector alone (v5, `examples/vad_cpu.rs`, JAR-93) | | |
+| CPU at microphone pace | 1.9 % of one core in the bench process, its own threads included; 0.7 % for the detector alone (v5, `examples/vad_cpu.rs`, removed, last in commit `9e2ca7d0`; JAR-93) | | |
 
 Utterances missed: 3 of 76 clean (single words of 0.12 to 0.39 s), 23 of 380 under noise at 10 dB, 33 of 380 at 0 dB. Start heard 354 ms after the reference (median, French), 470 ms at p90; end reported 638 ms after it (median, French), 592 ms in English. Known cost: a sung voice is taken for speech.
 
