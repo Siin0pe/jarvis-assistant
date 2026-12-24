@@ -276,6 +276,10 @@ use contract::VolumeControl;
 mod windows;
 #[cfg(windows)]
 use self::windows::SystemVolume;
+#[cfg(not(windows))]
+mod other;
+#[cfg(not(windows))]
+use self::other::SystemVolume;
 
 Ok(SystemVolume.read()?.said())
 ```
