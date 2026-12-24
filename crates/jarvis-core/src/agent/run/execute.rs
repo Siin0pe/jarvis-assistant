@@ -10,6 +10,7 @@ use super::super::calls::{error_result, text_result};
 use super::super::skills::{self, LOAD_SKILL};
 use super::deferred::{Deferred, TOOLS_LOAD};
 use super::parts::Parts;
+use crate::account_tool;
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -21,8 +22,8 @@ use crate::ui_show::{self, UI_SHOW};
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Runs one allowed call: the core's own tools here, the others through the
-/// executor, within [`TOOL_TIMEOUT`]; `None` when the turn is cancelled
-/// first.
+/// executor, within [`TOOL_TIMEOUT`], except `connections.link`, which waits
+/// for the user to sign in; `None` when the turn is cancelled first.
 pub(super) async fn execute(
     parts: &Parts,
     deferred: &Deferred,
@@ -51,6 +52,17 @@ pub(super) async fn execute(
                 Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
             });
         }
+    }
+    // Its wait is the user's, in the browser, and ends within the
+    // connector's own limit on a sign-in (ADR-0134).
+    if account_tool::is_link(call) {
+        let linked = cancel
+            .run_until_cancelled(account_tool::run(&parts.connections_tool, call))
+            .await?;
+        return Some(match linked {
+            Ok(text) => text_result(&call.id, text),
+            Err(reason) => error_result(&call.id, &reason),
+        });
     }
     let run = async {
         if settings_tool::is_settings_tool(call) {

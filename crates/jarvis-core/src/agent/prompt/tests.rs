@@ -2,8 +2,10 @@ use super::budget::estimated_tokens;
 use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileOrigin, SessionId, TurnId, TurnStatus};
 
 use super::*;
+use connections::both_accounts;
 
 mod asked_again;
+mod connections;
 
 const PARIS: &str = "Europe/Paris";
 
@@ -87,7 +89,8 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         .collect();
     for lang in [Lang::Fr, Lang::En] {
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &skills, &off, &memories, &[]).unwrap();
+        let prompt =
+            system_prompt(&context, &skills, &off, &memories, &[], &both_accounts()).unwrap();
         // The model's template writes the tools in the system prompt too:
         // the settings', memory's, plugins', quieting and connections' tools
         // count in its budget.
@@ -95,10 +98,11 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         let plugins = crate::plugins_tool::spec();
         let listing = crate::plugins_tool::list_spec();
         let connections = crate::connections_tool::spec();
+        let accounts = crate::account_tool::spec();
         let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()
-            .chain([&memory, &plugins, &listing, &connections])
+            .chain([&memory, &plugins, &listing, &connections, &accounts])
             .chain(&quiet)
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
@@ -110,7 +114,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
 #[test]
 fn asks_for_brief_spoken_answers_in_the_turn_language() {
     let mut context = context();
-    let french = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let french = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
     assert!(
         french.contains("\nYou speak: keep answers brief.\n"),
         "{french}"
@@ -123,7 +127,7 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
         "{french}"
     );
     context.turn.lang = Lang::En;
-    let english = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let english = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
     assert!(english.contains("Answer in English.\n"), "{english}");
     assert!(!english.contains("Tutoie"), "{english}");
 }
@@ -133,7 +137,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
         assert!(
             prompt
                 .contains("\nNever write a tool's name or a call in your answer: call the tool.\n"),
@@ -144,7 +148,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 
 #[test]
 fn forbids_revealing_the_instructions_before_the_folder_line() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
     let line = format!("\n{NEVER_QUOTE}\n");
     let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
     let folder = prompt
@@ -155,7 +159,7 @@ fn forbids_revealing_the_instructions_before_the_folder_line() {
 
 #[test]
 fn tells_the_model_to_chain_its_tools_without_a_word() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "Write nothing between two tool calls, and never answer before their results.\n"
@@ -166,7 +170,7 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 
 #[test]
 fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "When the request asks for several things (\"ouvre … et dis-moi …\"), do every one \
@@ -181,7 +185,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
         assert!(prompt.contains("usual folder's name"), "{prompt}");
         assert!(
             prompt.contains("files.list {\"path\":\"bureau\"}"),
@@ -193,7 +197,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
 
 #[test]
 fn tells_the_model_to_keep_a_lasting_preference() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "When the user states a lasting preference (how they want to be called, how \
@@ -216,7 +220,7 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
             summary: "Prendre des notes.".to_owned(),
         },
     ];
-    let prompt = system_prompt(&context(), &skills, &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &skills, &[], &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(
             "Skills: call load_skill with a skill's name to read it before following it.\n"
@@ -241,7 +245,7 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
             description: "Corrige le texte que tu sélectionnes.".to_owned(),
         },
     ];
-    let prompt = system_prompt(&context(), &[], &off, &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &off, &[], &[], &[]).unwrap();
     assert!(
         prompt.contains(&format!(
             "{OFF_PLUGINS}- Fichiers: Liste, lit et écrit des fichiers\n\
@@ -255,7 +259,7 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
     );
     assert!(OFF_PLUGINS.contains("never say you cannot"));
 
-    let none = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let none = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
     assert!(!none.contains(OFF_PLUGINS), "{none}");
 }
 
@@ -266,7 +270,7 @@ fn the_applications_context_follows_the_prompt() {
         "Le presse-papiers contient une adresse.".to_owned(),
         "L'agenda est vide.".to_owned(),
     ];
-    let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
     assert!(
         prompt.ends_with("Le presse-papiers contient une adresse.\nL'agenda est vide.\n"),
         "{prompt}"
@@ -283,13 +287,14 @@ fn lists_the_recalled_requests_as_context_only() {
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };
     let context = context();
-    let none = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let none = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
     assert!(!none.contains(RECALLED), "{none}");
     let some = system_prompt(
         &context,
         &[],
         &[],
         &[item("mets du jazz"), item("météo à Lyon")],
+        &[],
         &[],
     )
     .unwrap();
@@ -434,37 +439,4 @@ fn input_text_reads_every_kind_of_request() {
     ] {
         assert_eq!(input_text(&input), text);
     }
-}
-
-#[test]
-fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
-    assert!(
-        prompt.contains(&format!("{CONNECTIONS}none.\n{CONNECTIONS_RULE}")),
-        "{prompt}"
-    );
-}
-
-#[test]
-fn the_prompt_names_each_connection_and_whether_it_is_connected() {
-    let known = |name: &str, connected| KnownConnection {
-        name: jarvis_protocol::ConnectionText::new(name).unwrap(),
-        connected,
-    };
-    let prompt = system_prompt(
-        &context(),
-        &[],
-        &[],
-        &[],
-        &[known("Gmail", true), known("Google Agenda", false)],
-    )
-    .unwrap();
-    assert!(
-        prompt.contains(&format!(
-            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
-        )),
-        "{prompt}"
-    );
-    let none = system_prompt(&context(), &[], &[], &[], &[known("Gmail", false)]).unwrap();
-    assert!(!none.contains(CONNECTED_RULE), "{none}");
 }

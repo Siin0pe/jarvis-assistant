@@ -8,7 +8,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
+  import { askedCalls, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -34,6 +34,7 @@
 
   const id = $derived(`approval-${request.plan.id}`);
   const asked = $derived(askedCalls(request));
+  const account = $derived(linkedAccount(request));
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
@@ -85,7 +86,10 @@
     {#each asked as call (call.call.id)}
       <div class="call">
         <h2>{question(call)}</h2>
-        {#if call.value !== null}
+        {#if call.value !== null && account !== null}
+          <!-- What linking the account gives, in Jarvis's words: a sentence. -->
+          <p class="gives">{call.value}</p>
+        {:else if call.value !== null}
           <code class="value">{call.value}</code>
         {/if}
         {#if call.folder !== null}
@@ -105,9 +109,11 @@
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
     <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
-      {texts.approval.run}
+      {account === null ? texts.approval.run : texts.approval.link[account]}
     </Button>
-    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>{texts.approval.no}</Button>
+    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
+      {account === null ? texts.approval.no : texts.approval.notNow}
+    </Button>
   </div>
   {#if request.always !== "never"}
     <Button size="compact" aria-disabled={busy} onclick={() => { if (!busy) onanswer("always_allow"); }}>
@@ -218,6 +224,11 @@
     white-space: pre-wrap;
     max-height: 40vh;
     overflow-y: auto;
+  }
+
+  .gives {
+    color: var(--color-text-soft);
+    line-height: 1.5;
   }
 
   .folder,

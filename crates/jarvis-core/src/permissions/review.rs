@@ -51,6 +51,8 @@ impl PlanGate for PermissionGate {
         plugins_card::ask_to_turn_on(&mut planned, facts);
         // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.lang);
+        // A known account is linked only on the user's « oui » (ADR-0134).
+        connections_card::ask_to_link(&mut planned, &mut said, facts.lang);
         settings_card::word(&mut planned, facts);
         // What a connection sends or deletes is shown whole (ADR-0122).
         sending_card::word(&mut planned, &mut said, facts.lang);

@@ -14,6 +14,7 @@ use super::given;
 use super::leak;
 use super::prompt;
 use super::seen;
+use crate::account_tool;
 
 mod action;
 mod answer;
@@ -133,6 +134,7 @@ async fn turn(
         mut history_turns,
         mut request,
         mut retry,
+        memories,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
@@ -178,33 +180,38 @@ async fn turn(
             request.thinking = second;
             continue;
         }
-        // An id the model passes must come from a tool result (ADR-0112).
-        let read: Vec<Result<ToolCall, String>> = requested
-            .iter()
-            .map(|call| seen::checked(&*parts.gate, reader.read(call)?, &request.messages))
-            .collect();
+        let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
         request.messages.push(assistant_answer(text, requested));
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let (calls, not_given) = given::split(calls.collect(), &request.messages);
+            let aside = set_aside(parts, calls.collect(), &request.messages);
             // A call that never ran backs no claim.
-            acted |= !calls.is_empty();
+            acted |= !aside.calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
-            let (calls, held) = deferred.hold(calls);
+            let (calls, held) = deferred.hold(aside.calls);
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            request.messages.extend(held.into_iter().chain(not_given));
+            request
+                .messages
+                .extend(held.into_iter().chain(aside.answers));
             mail = mail.max(outcome.mail);
             retry.after_plan(outcome.end, outcome.changed);
-            if outcome.plugins_enabled {
-                let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
+            if outcome.tools_joined || aside.already_linked {
+                let refreshed = refresh_tools(
+                    parts,
+                    context,
+                    budget,
+                    &mut deferred,
+                    &memories,
+                    &mut request,
+                    cancel,
+                )
+                .await?;
                 reader.set_owners(refreshed.owners);
-                deferred = refreshed.deferred;
-                request.tools = refreshed.specs;
                 with_tools = refreshed.with_tools;
             } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
@@ -228,6 +235,43 @@ async fn turn(
         finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
+}
+
+/// Each call the model `requested`, read, or what is wrong with it. An id it
+/// passes must come from a tool result (ADR-0112).
+fn read_calls(
+    parts: &Parts,
+    reader: &mut CallReader<'_>,
+    requested: &[RequestedToolCall],
+    messages: &[ChatMessage],
+) -> Vec<Result<ToolCall, String>> {
+    requested
+        .iter()
+        .map(|call| seen::checked(&*parts.gate, reader.read(call)?, messages))
+        .collect()
+}
+
+/// The calls of one answer, those that must not run answered instead.
+struct SetAside {
+    calls: Vec<(String, ToolCall)>,
+    answers: Vec<ChatMessage>,
+    /// Whether one asked to link an account linked since the turn began, or
+    /// in it: that account's tools join the turn.
+    already_linked: bool,
+}
+
+/// Sets aside the calls with an address nobody gave (`given`) and those that
+/// link an account already linked (`account_tool`).
+fn set_aside(parts: &Parts, calls: Vec<(String, ToolCall)>, messages: &[ChatMessage]) -> SetAside {
+    let (calls, mut answers) = given::split(calls, messages);
+    let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
+    let already_linked = !linked.is_empty();
+    answers.extend(linked);
+    SetAside {
+        calls,
+        answers,
+        already_linked,
+    }
 }
 
 /// The assistant's answer with the calls it asks for.

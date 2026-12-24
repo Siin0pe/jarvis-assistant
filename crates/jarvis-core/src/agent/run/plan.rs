@@ -17,6 +17,7 @@ use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
+use crate::account_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
@@ -51,7 +52,9 @@ pub(super) enum PlanEnd {
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
     pub(super) quiet: Option<Quiet>,
-    pub(super) plugins_enabled: bool,
+    /// Whether the plugins or the connections give new tools: the loop reads
+    /// them again.
+    pub(super) tools_joined: bool,
     /// Whether a call that may change something ran.
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
@@ -96,7 +99,8 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
 /// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+/// `turn.stop` ends the turn, and whether new tools joined
+/// (`plugins.enable`, `connections.link`).
 pub(super) async fn run_plan(
     parts: &Parts,
     Within { turn, deferred }: Within<'_>,
@@ -111,7 +115,7 @@ pub(super) async fn run_plan(
         return Ok(PlanOutcome {
             end: PlanEnd::Empty,
             quiet: None,
-            plugins_enabled: false,
+            tools_joined: false,
             changed: false,
             mail: MailWork::Nothing,
         });
@@ -119,7 +123,7 @@ pub(super) async fn run_plan(
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
     let mut quiet = None;
-    let mut plugins_enabled = false;
+    let mut tools_joined = false;
     let mut changed = false;
     let mut mail = MailWork::default();
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
@@ -158,7 +162,8 @@ pub(super) async fn run_plan(
                 let duration = started.elapsed();
                 quiet = stronger(quiet, quiet_tool::quiet(allowed));
                 if result.outcome == ToolOutcome::Done {
-                    plugins_enabled |= plugins_tool::is_enable(allowed);
+                    tools_joined |=
+                        plugins_tool::is_enable(allowed) || account_tool::is_link(allowed);
                     mail = mail.max(MailWork::of(allowed));
                 }
                 // Read by the model from here on, whatever it says.
@@ -208,7 +213,7 @@ pub(super) async fn run_plan(
     Ok(PlanOutcome {
         end,
         quiet,
-        plugins_enabled,
+        tools_joined,
         changed,
         mail,
     })

@@ -1,6 +1,7 @@
 // What a conversation shows: the approval card, the answer, the keyboard
 // entry, and the popups a plugin shows. Part of `texts`.
 
+import type { CatalogueId } from "../protocol/CatalogueId";
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
@@ -12,6 +13,9 @@ export const conversation = {
     waiting: "J'attends ta réponse",
     run: "Lancer",
     no: "Non",
+    /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
+    link: { gmail: "Lier ma boîte", google_calendar: "Lier mon agenda" } satisfies Record<CatalogueId, string>,
+    notNow: "Pas maintenant",
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
     alwaysTool: "Toujours pour cet outil",
     /** Before the folder a call acts in. */

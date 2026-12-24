@@ -1,0 +1,213 @@
+//! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
+//! mails » with no mailbox linked. `connections.link` takes an account of the
+//! catalogue, Gmail or Google Agenda, never an address. The gate asks it on
+//! a card whatever the tool's permission (`permissions/connections_card.rs`);
+//! once allowed, the sign-in page opens in the browser, and the call ends
+//! when the account is linked or cannot be. Its tools then join the turn, so
+//! the model goes on with the request the user made.
+//!
+//! A leaf beside `connections_tool`, whose [`ConnectionLink`] reaches the
+//! connection host: the agent loop and the permission gate name it.
+
+use std::time::Duration;
+
+use jarvis_protocol::{
+    CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionFailure, ConnectionState, CoreToolName,
+    Decision, ToolCall, ToolSpec,
+};
+use serde::Deserialize;
+use serde_json::json;
+use tracing::Instrument;
+
+use crate::connections_tool::{ConnectionLink, LinkableAccount, Linking};
+
+/// Name of the core tool that links an account.
+pub(crate) const CONNECTIONS_LINK: &str = CoreToolName::ConnectionsLink.as_str();
+
+/// How long the turn waits for an account to be linked: the 10 min a sign-in
+/// may take in the browser and the two connection attempts around it, 30 s
+/// each (`docs/rules/numbers.md`). The connection ends before; this bounds
+/// the turn if its task does not.
+const LINK_WAIT: Duration = Duration::from_mins(11);
+
+/// What the model reads when it asks to link an account that is not among
+/// those the user can link.
+const NOT_LINKABLE: &str = "Not run: this account is already linked, or cannot be linked here. \
+     Use its own tools if you have them; load them first with tools.load when they are not \
+     offered.";
+
+/// The arguments of `connections.link`, parsed strictly: the model's output
+/// is untrusted (ADR-0007).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinkArgs {
+    account: CatalogueId,
+}
+
+/// The tool as the model sees it.
+pub(crate) fn spec() -> ToolSpec {
+    ToolSpec {
+        name: CONNECTIONS_LINK.to_owned(),
+        description: "Link the user's Gmail or Google Agenda: they confirm on a card, then sign \
+                      in."
+        .to_owned(),
+        // No `additionalProperties`: `check` refuses any other argument, and
+        // the definition is sent with every request.
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "account": {
+                    "type": "string",
+                    "enum": [CatalogueId::Gmail, CatalogueId::GoogleCalendar],
+                },
+            },
+            "required": ["account"],
+        }),
+    }
+}
+
+/// Whether `call` is the core's `connections.link`.
+pub(crate) fn is_link(call: &ToolCall) -> bool {
+    call.plugin_id.as_str() == CORE_PLUGIN && call.tool == CONNECTIONS_LINK
+}
+
+/// The account `call` names.
+///
+/// # Errors
+///
+/// A reason the model can read: no account, one Jarvis does not know, or an
+/// unknown field.
+pub(crate) fn account(call: &ToolCall) -> Result<CatalogueId, String> {
+    LinkArgs::deserialize(&call.arguments)
+        .map(|args| args.account)
+        .map_err(|err| format!("connections.link takes one account it lists: {err}"))
+}
+
+/// Whether the arguments of `call` can be read.
+///
+/// # Errors
+///
+/// A reason the model can read, as [`account`] gives it.
+pub(crate) fn check(call: &ToolCall) -> Result<(), String> {
+    if !is_link(call) {
+        return Ok(());
+    }
+    account(call).map(drop)
+}
+
+/// The calls of one answer, each with the model's id for it.
+type Calls = Vec<(String, ToolCall)>;
+
+/// Splits `calls` into those that may run and the answers to each
+/// `connections.link` of an account not among the `linkable` ones: no card
+/// offers to link what is already linked. Arguments that cannot be read are
+/// the gate's to refuse.
+pub(crate) fn split_linked(
+    calls: Calls,
+    linkable: &[LinkableAccount],
+) -> (Calls, Vec<ChatMessage>) {
+    let mut run = Calls::with_capacity(calls.len());
+    let mut linked = Vec::new();
+    for (call_id, call) in calls {
+        let already = is_link(&call)
+            && account(&call).is_ok_and(|id| !linkable.iter().any(|known| known.id == id));
+        if already {
+            linked.push(ChatMessage::Tool {
+                call_id,
+                text: NOT_LINKABLE.to_owned(),
+            });
+        } else {
+            run.push((call_id, call));
+        }
+    }
+    (run, linked)
+}
+
+/// Runs an allowed `connections.link` through `link`, and waits until the
+/// account is linked or cannot be. It runs only when the gate asked it on a
+/// card and the user allowed it. The connection starts in a task of its own:
+/// a turn cancelled meanwhile never leaves it half recorded, and a sign-in
+/// under way goes on without the turn.
+///
+/// # Errors
+///
+/// A reason the model can read: arguments that cannot be read, a call the
+/// user did not confirm, a sign-in refused or left, a server that does not
+/// answer, or nothing answers the tool.
+pub(crate) async fn run(link: &ConnectionLink, call: &ToolCall) -> Result<String, String> {
+    let account = account(call)?;
+    if call.decision != Some(Decision::Ask) {
+        return Err("an account is linked only once the user confirms it on its card".to_owned());
+    }
+    let control = link.control().ok_or("the connections cannot be reached")?;
+    let Linking { name, mut state } = tokio::spawn(control.link(account).in_current_span())
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "linking an account stopped");
+            "the account could not be linked".to_owned()
+        })??;
+    // `Disconnected` is never the start here: the host left it before giving
+    // the state to follow.
+    let ended = state.wait_for(|state| {
+        matches!(
+            state,
+            ConnectionState::Connected { .. }
+                | ConnectionState::Failed { .. }
+                | ConnectionState::Disconnected
+        )
+    });
+    let Ok(ended) = tokio::time::timeout(LINK_WAIT, ended).await else {
+        tracing::warn!("the sign-in did not end in time");
+        return Err(format!("{name} is not linked yet: its sign-in did not end"));
+    };
+    let failure = match ended.as_deref() {
+        Ok(ConnectionState::Connected { .. }) => return Ok(linked(account, name.as_str())),
+        Ok(ConnectionState::Failed { failure }) => Some(*failure),
+        // Disconnected or removed by the user meanwhile.
+        Ok(_) | Err(_) => None,
+    };
+    Err(format!("{name} is not linked: {}", why(failure)))
+}
+
+/// What the model reads once `account`, known as `name`, is linked.
+fn linked(account: CatalogueId, name: &str) -> String {
+    let drafts = match account {
+        CatalogueId::Gmail => {
+            " A mail you write as a draft is not sent: say it is in the user's drafts."
+        }
+        CatalogueId::GoogleCalendar => "",
+    };
+    format!(
+        "{name} is linked and its tools are available. Go on with the user's request now, with \
+         them; when they are not offered yet, load them first with tools.load.{drafts}"
+    )
+}
+
+/// Why an account is not linked, for the model to tell the user.
+const fn why(failure: Option<ConnectionFailure>) -> &'static str {
+    match failure {
+        None => "the user stopped it in Fonctions",
+        Some(ConnectionFailure::AuthorizationRefused) => {
+            "the sign-in was refused or not finished in the browser"
+        }
+        Some(ConnectionFailure::AuthorizationTimedOut) => {
+            "the sign-in page was left without an answer"
+        }
+        Some(ConnectionFailure::BrowserUnavailable) => "the browser could not be opened",
+        Some(ConnectionFailure::VaultUnavailable) => {
+            "the system's credential store could not keep the sign-in"
+        }
+        Some(
+            ConnectionFailure::Unreachable | ConnectionFailure::TimedOut | ConnectionFailure::Lost,
+        ) => "its server did not answer; the user can check the network and ask again",
+        Some(
+            ConnectionFailure::NotMcp
+            | ConnectionFailure::AuthorizationUnsupported
+            | ConnectionFailure::ClientMissing
+            | ConnectionFailure::ToolTaken,
+        ) => "Jarvis could not connect to it",
+    }
+}
+
+#[cfg(test)]
+mod tests;
