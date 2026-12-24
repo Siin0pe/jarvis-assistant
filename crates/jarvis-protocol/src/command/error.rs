@@ -165,6 +165,13 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
+    /// `onboarding.models_folder`: the folder cannot hold the models.
+    /// Nothing was recorded.
+    #[error("the models folder is refused: {reason:?}")]
+    ModelsFolderRefused {
+        /// Why.
+        reason: crate::ModelsFolderProblem,
+    },
     /// `profile.add`: the file is not a GGUF model (its first bytes are not
     /// `GGUF`). Nothing was recorded.
     #[error("not a GGUF file: {path}")]
@@ -249,6 +256,7 @@ impl CommandError {
             Self::ShortcutsUnavailable => "shortcuts_unavailable",
             Self::AutostartFailed => "autostart_failed",
             Self::OnboardingRefused { .. } => "onboarding_refused",
+            Self::ModelsFolderRefused { .. } => "models_folder_refused",
             Self::NotAGguf { .. } => "not_a_gguf",
             Self::SplitGguf { .. } => "split_gguf",
             Self::ModelTooLarge { .. } => "model_too_large",
@@ -341,6 +349,9 @@ mod tests {
             CommandError::OnboardingRefused {
                 step: crate::OnboardingStep::Model,
                 reason: String::new(),
+            },
+            CommandError::ModelsFolderRefused {
+                reason: crate::ModelsFolderProblem::Invalid,
             },
             CommandError::NotAGguf {
                 path: String::new(),

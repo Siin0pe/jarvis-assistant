@@ -375,6 +375,15 @@ pub enum Command {
     /// Opens the journey again at its first step, writing nothing.
     #[serde(rename = "onboarding.restart")]
     OnboardingRestart,
+    /// Records the models folder picked on the first launch
+    /// (`modelsFolder`, ADR-0128) after checking it can hold the downloads.
+    /// Answered with the updated journey state when the folder changed,
+    /// `accepted` when it is the one already in use.
+    #[serde(rename = "onboarding.models_folder")]
+    OnboardingModelsFolder {
+        /// The folder the user picked, absolute.
+        folder: String,
+    },
     /// Opens one of Jarvis's folders in the system's file manager.
     #[serde(rename = "folder.open")]
     FolderOpen {

@@ -334,7 +334,11 @@ async fn a_default_profile_of_the_catalogue_is_not_taken_for_a_choice() {
     let jarvis = assemble(&setup).unwrap();
     assert_eq!(jarvis.status().profile.as_str(), "8gb");
 
-    for step in [OnboardingStep::Machine, OnboardingStep::Model] {
+    for step in [
+        OnboardingStep::Welcome,
+        OnboardingStep::Machine,
+        OnboardingStep::Model,
+    ] {
         let moved = jarvis.handle(Command::OnboardingGo { step }).await.unwrap();
         assert!(
             matches!(moved, CommandOutcome::Onboarding { .. }),

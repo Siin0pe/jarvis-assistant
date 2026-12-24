@@ -21,6 +21,13 @@ use tokio_util::sync::CancellationToken;
 pub trait LanguageSelection: Send + Sync {
     /// The ids wanted; none means no language model is installed now.
     fn wanted(&self) -> HashSet<String>;
+
+    /// Whether the listening and voice models may be listed and downloaded
+    /// now. `true` by default; the first-launch journey keeps them waiting
+    /// until its folder step is left (ADR-0129).
+    fn downloads_allowed(&self) -> bool {
+        true
+    }
 }
 
 /// A profile selects the two ids it names, always: a fixed selection.
@@ -105,12 +112,13 @@ impl std::fmt::Debug for SelectedModels {
 impl ModelStore for SelectedModels {
     async fn needed(&self) -> Result<Vec<NeededModel>, ModelStoreError> {
         let wanted = self.selection.wanted();
+        let allowed = self.selection.downloads_allowed();
         let chosen = self.recognition.recognition();
         let mut needed = self.inner.needed().await?;
         needed.retain(|model| match model.part {
-            ModelPart::Language | ModelPart::Vision => wanted.contains(&model.model_id),
-            ModelPart::Listening => !unchosen_recognizer(&model.model_id, chosen),
-            ModelPart::Voice => true,
+            ModelPart::Language | ModelPart::Vision => allowed && wanted.contains(&model.model_id),
+            ModelPart::Listening => allowed && !unchosen_recognizer(&model.model_id, chosen),
+            ModelPart::Voice => allowed,
         });
         Ok(needed)
     }

@@ -53,6 +53,7 @@ describe("each state of the orb, from the core's events", () => {
         machine: null,
         models: [],
         profileChosen: true,
+        modelsFolder: null,
       },
     });
     const health = (state: "stopped" | "starting" | "ready"): Event => ({ type: "model.health", health: { state } });

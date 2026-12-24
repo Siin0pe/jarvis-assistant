@@ -200,7 +200,11 @@ enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go",
 /**
  * The step to go to.
  */
-step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" } | { "type": "folder.open", 
+step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" } | { "type": "onboarding.models_folder", 
+/**
+ * The folder the user picked, absolute.
+ */
+folder: string, } | { "type": "folder.open", 
 /**
  * Which folder.
  */

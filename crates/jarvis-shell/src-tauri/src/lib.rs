@@ -19,6 +19,7 @@ mod hud_windows;
 mod launch;
 mod plugin_windows;
 mod presence;
+mod restart;
 mod routing;
 mod shortcuts;
 pub mod start_failure;
@@ -291,6 +292,7 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %err, "tauri failed to start"))?;
     // `run_return`, not `run`: `run` exits the process itself, before the
     // log writer could write its last lines.
+    let tauri_env = app.env();
     let code = app.run_return(|app, event| {
         if matches!(event, tauri::RunEvent::Exit)
             && let Some(feeds) = app.try_state::<Feeds>()
@@ -301,7 +303,16 @@ pub fn run() -> anyhow::Result<i32> {
     tauri::async_runtime::block_on(jarvis.stop());
     tracing::info!(code, "jarvis stopped");
     drop(logs);
+    relaunch_after_stop(&tauri_env);
     Ok(code)
+}
+
+/// Relaunches Jarvis once it has stopped, when the last command asked for a
+/// restart that applies at the next start (ADR-0129).
+fn relaunch_after_stop(env: &tauri::Env) {
+    if restart::requested() {
+        tauri::process::restart(env);
+    }
 }
 
 /// What this start opens, the windows of `context` prepared for it:

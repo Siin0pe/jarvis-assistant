@@ -5,7 +5,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, InstallPhase, ModelInstall, ModelItemStatus, ModelProfile};
+use jarvis_protocol::{
+    Event, InstallPhase, ModelInstall, ModelItemStatus, ModelProfile, ModelProfileId,
+};
 
 use crate::events::EventBus;
 use crate::model_install::ModelInstaller;
@@ -15,20 +17,26 @@ use crate::selected_models::LanguageSelection;
 
 /// The machine the journey judges steps by; a test gives a fake.
 pub trait OnboardingHost: Send + Sync {
-    /// The active profile is written in `config.toml`.
+    /// The active profile is written in `config.toml`: a choice of the user.
     fn profile_chosen(&self) -> bool;
+    /// The active profile, for the space its download needs.
+    fn active_profile(&self) -> Option<ModelProfileId>;
     /// Every model of the installation is ready.
     fn models_ready(&self) -> bool;
-    /// The language model has just become wanted: install it. Called inside
+    /// The models wanted have just changed (the folder step was left, or the
+    /// language model became wanted): check and install them. Called inside
     /// the async runtime; returns at once.
-    fn language_model_wanted(&self);
+    fn models_wanted(&self);
 }
 
-/// Whether the journey lets the language model through: what the selection
-/// and the profile watcher ask, without knowing the journey itself.
+/// Whether the journey lets the models through: what the selection and the
+/// profile watcher ask, without knowing the journey itself.
 pub trait LanguageGate: std::fmt::Debug + Send + Sync {
     /// The language model and its projector are wanted now.
     fn language_model_wanted(&self) -> bool;
+    /// The listening and voice models may be listed and downloaded now: the
+    /// folder step was left, or the journey is over.
+    fn downloads_allowed(&self) -> bool;
 }
 
 /// The host of the application: the profiles and the installer.
@@ -78,11 +86,15 @@ impl OnboardingHost for JourneyHost {
         self.profiles.chosen()
     }
 
+    fn active_profile(&self) -> Option<ModelProfileId> {
+        Some(self.profiles.active().name)
+    }
+
     fn models_ready(&self) -> bool {
         profile_models_ready(&self.installer.state(), &self.profiles.active())
     }
 
-    fn language_model_wanted(&self) {
+    fn models_wanted(&self) {
         let installer = Arc::clone(&self.installer);
         tokio::spawn(async move { installer.recheck().await });
     }
@@ -128,6 +140,10 @@ impl LanguageSelection for JourneySelection {
         } else {
             HashSet::new()
         }
+    }
+
+    fn downloads_allowed(&self) -> bool {
+        self.journey.downloads_allowed()
     }
 }
 
