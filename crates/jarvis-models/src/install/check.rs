@@ -17,6 +17,7 @@ impl Installer {
     /// before any byte is fetched, not after gigabytes. When the
     /// system cannot tell the free space, the install goes on.
     pub(super) async fn check_space(&self, model: &Model) -> Result<()> {
+        // Copies: the blocking task takes its own, the install goes on with these.
         let (dest, model, free_space) = (
             self.dest.clone(),
             model.clone(),
@@ -24,8 +25,7 @@ impl Installer {
         );
         let dir = self.model_dir(&model);
         let partial = self.partial_dir(&model);
-        let reading = dest.clone();
-        blocking(&reading, move || {
+        blocking(&self.dest, move || {
             let missing = missing_bytes(&model, &dir, &partial);
             if missing == 0 {
                 return Ok(());

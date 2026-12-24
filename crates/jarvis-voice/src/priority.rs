@@ -15,10 +15,10 @@
 //!
 //! [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
 
-use std::fmt;
-
+mod contract;
 mod level;
 
+pub use contract::{PriorityError, ThreadPriority};
 pub use level::{Priority, Raised, VOICE_NICE};
 
 #[cfg(target_os = "linux")]
@@ -35,44 +35,7 @@ mod system;
 #[path = "priority/windows.rs"]
 mod system;
 
-/// Why a thread's priority could not be read or changed.
-#[derive(Debug, thiserror::Error)]
-#[error("thread priority: {0}")]
-pub struct PriorityError(#[source] pub std::io::Error);
-
-/// Raises a thread above other programs, behind a trait so the system's
-/// call stays in one module per system.
-pub trait ThreadPriority: Send + Sync + fmt::Debug {
-    /// Raises the calling thread above other programs, as far as the system
-    /// lets this process without administrator rights. Never lowers it.
-    ///
-    /// # Errors
-    ///
-    /// A [`PriorityError`] when the system refuses to read or change the
-    /// priority for another reason than missing rights.
-    fn raise_current(&self) -> Result<Raised, PriorityError>;
-
-    /// The calling thread's priority.
-    ///
-    /// # Errors
-    ///
-    /// A [`PriorityError`] when the system cannot read it.
-    fn current(&self) -> Result<Priority, PriorityError>;
-}
-
-/// The system's thread priority.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SystemPriority;
-
-impl ThreadPriority for SystemPriority {
-    fn raise_current(&self) -> Result<Raised, PriorityError> {
-        system::raise_current().map_err(PriorityError)
-    }
-
-    fn current(&self) -> Result<Priority, PriorityError> {
-        system::current().map_err(PriorityError)
-    }
-}
+pub use system::SystemPriority;
 
 /// Raises the calling voice thread and logs what it obtained: a thread the
 /// system keeps at its priority still speaks, only later under load.
