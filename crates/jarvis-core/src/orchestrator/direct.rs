@@ -74,13 +74,18 @@ impl Orchestrator {
                 self.confirm(Confirmation::ModelNotReady, lang);
                 return;
             }
-            self.start_with(
-                UserInput::Voice { text, lang },
-                Some(speech_end_ms),
-                instruction,
-                None,
-            )
-            .await;
+            let started = self
+                .start_with(
+                    UserInput::Voice { text, lang },
+                    Some(speech_end_ms),
+                    instruction,
+                    None,
+                )
+                .await;
+            // Its one refusal: an update is being installed.
+            if started.is_err() {
+                self.confirm(Confirmation::UpdateInstalling, lang);
+            }
         }
     }
 

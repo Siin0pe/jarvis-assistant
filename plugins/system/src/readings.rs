@@ -6,9 +6,16 @@ use std::collections::BTreeMap;
 use bytesize::ByteSize;
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
+use crate::error::SystemError;
+
 /// Programs listed at most, proposed: the largest by memory, enough to name
 /// what is open, short enough for a small model's context.
 pub const PROGRAMS_MAX: usize = 30;
+
+/// What the model is told when `sysinfo` reads nothing.
+fn unread(err: sysinfo::Error) -> SystemError {
+    SystemError::Reading(err.into())
+}
 
 /// `bytes` in binary units, one decimal (« 1.5 GiB »).
 fn gib(bytes: u64) -> String {
@@ -16,11 +23,13 @@ fn gib(bytes: u64) -> String {
 }
 
 /// Each disk: where it is mounted, its free and total space.
-#[must_use]
-pub fn disks() -> String {
-    let disks = Disks::new_with_refreshed_list();
-    let mut lines: Vec<String> = disks
-        .list()
+///
+/// # Errors
+///
+/// [`SystemError::Reading`] when the system does not list its disks.
+pub fn disks() -> Result<String, SystemError> {
+    let mut lines: Vec<String> = Disks::new_with_refreshed_list()
+        .map_err(unread)?
         .iter()
         .filter(|disk| disk.total_space() > 0)
         .map(|disk| {
@@ -40,15 +49,18 @@ pub fn disks() -> String {
     lines.sort();
     lines.dedup();
     if lines.is_empty() {
-        return "No disk was found.".to_owned();
+        return Ok("No disk was found.".to_owned());
     }
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 /// The system, the processor, the memory and the battery.
-#[must_use]
-pub fn machine() -> String {
-    let mut system = System::new();
+///
+/// # Errors
+///
+/// [`SystemError::Reading`] when the system gives none of its readings.
+pub fn machine() -> Result<String, SystemError> {
+    let mut system = System::new().map_err(unread)?;
     system.refresh_cpu_list(CpuRefreshKind::nothing());
     system.refresh_memory();
     let unknown = || "unknown".to_owned();
@@ -59,7 +71,7 @@ pub fn machine() -> String {
     let mut lines = vec![
         format!(
             "System: {}",
-            System::long_os_version().unwrap_or_else(unknown)
+            System::long_os_version().unwrap_or_else(|_unread| unknown())
         ),
         format!(
             "Processor: {processor}, {} logical cores",
@@ -77,14 +89,17 @@ pub fn machine() -> String {
             .as_ref()
             .map_or_else(|| "Battery: none".to_owned(), ToString::to_string),
     );
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 /// The programs running, each name once with the memory of all its
 /// processes, the largest first, at most [`PROGRAMS_MAX`].
-#[must_use]
-pub fn programs() -> String {
-    let mut system = System::new();
+///
+/// # Errors
+///
+/// [`SystemError::Reading`] when the system does not list its programs.
+pub fn programs() -> Result<String, SystemError> {
+    let mut system = System::new().map_err(unread)?;
     system.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
@@ -106,7 +121,7 @@ pub fn programs() -> String {
     if total > PROGRAMS_MAX {
         lines.push(format!("[{PROGRAMS_MAX} of {total} programs, the largest]"));
     }
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 #[cfg(test)]
@@ -123,8 +138,9 @@ mod tests {
 
     #[test]
     fn the_machine_names_its_memory_and_the_programs_their_size() {
-        assert!(machine().contains("Memory: "), "{}", machine());
-        let listed = programs();
+        let machine = machine().expect("the machine is read");
+        assert!(machine.contains("Memory: "), "{machine}");
+        let listed = programs().expect("the programs are read");
         assert!(listed.lines().count() <= PROGRAMS_MAX + 1, "{listed}");
         // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
         assert!(listed.contains("iB"), "{listed}");

@@ -34,7 +34,7 @@ async fn every_line_of_a_turn_carries_its_id() {
         FakeTools::new(&[("jarvis.files", "files.search", returns("x.docx"))]),
         false,
     );
-    let turn = s.orchestrator.submit(ask("cherche")).await;
+    let turn = s.orchestrator.submit(ask("cherche")).await.unwrap();
     until_ended(&mut s.events, &turn).await;
 
     let lines = captured.lines();
@@ -70,7 +70,7 @@ async fn no_line_holds_the_users_words_or_a_files_content() {
         FakeTools::new(&[("jarvis.files", "files.read", returns(FILE_CONTENT))]),
         true,
     );
-    let turn = s.orchestrator.submit(ask(USER_TEXT)).await;
+    let turn = s.orchestrator.submit(ask(USER_TEXT)).await.unwrap();
     until_ended(&mut s.events, &turn).await;
 
     let text = captured.text();
@@ -92,7 +92,7 @@ async fn a_warning_of_a_turn_carries_its_id_under_a_warn_filter() {
         ]),
         false,
     );
-    let turn = s.orchestrator.submit(ask("bonjour")).await;
+    let turn = s.orchestrator.submit(ask("bonjour")).await.unwrap();
     until_ended(&mut s.events, &turn).await;
 
     let lines = captured.lines();

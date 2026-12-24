@@ -210,7 +210,7 @@ fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError>
             ));
         }
         for parent in entry.relative.ancestors().skip(1) {
-            if parent.as_os_str().is_empty() {
+            if parent.is_empty() {
                 continue;
             }
             let path = target.join(parent);

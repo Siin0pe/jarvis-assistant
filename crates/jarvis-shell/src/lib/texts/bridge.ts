@@ -30,6 +30,7 @@ export const journeyTexts = {
 
 export const refusalTexts = {
   model_unavailable: "Le modèle n'est pas encore prêt. Réessaie dans un instant.",
+  update_installing: "Jarvis se met à jour. Réessaie dans un instant.",
   unknown_turn: "Ce tour n'existe plus.",
   unknown_plan: "Cette carte n'est plus ouverte.",
   invalid: "Pas pris :",

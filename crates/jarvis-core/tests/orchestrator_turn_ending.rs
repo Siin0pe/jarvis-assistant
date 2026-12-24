@@ -73,7 +73,7 @@ async fn the_voice_is_followed_while_a_turn_is_being_ended() {
         Arc::new(FakeCards::default()),
     );
     let _listener = orchestrator.listen().unwrap();
-    let turn_id = orchestrator.submit(ask("résume")).await;
+    let turn_id = orchestrator.submit(ask("résume")).await.unwrap();
     let interrupt = orchestrator.try_handle(Command::TurnInterrupt {
         turn_id: turn_id.clone(),
     });

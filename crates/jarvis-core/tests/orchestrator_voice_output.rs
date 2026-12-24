@@ -44,7 +44,7 @@ async fn feed(engine: &DrivenEngine, events: &mut broadcast::Receiver<EventEnvel
 async fn the_voice_back_on_during_an_answer_speaks_only_what_comes_next() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), false);
-    let turn_id = orchestrator.submit(ask("météo")).await;
+    let turn_id = orchestrator.submit(ask("météo")).await.unwrap();
 
     // The first sentence is complete once the second one starts, and
     // handled once the delta after it is seen.
@@ -73,7 +73,7 @@ async fn a_voice_that_refuses_a_sentence_is_not_asked_again_in_the_turn() {
         true,
     );
     s.voice.refuse_speech();
-    let first = s.orchestrator.submit(ask("compte")).await;
+    let first = s.orchestrator.submit(ask("compte")).await.unwrap();
     let events = until_ended(&mut s.events, &first).await;
     // One refusal, then the answer goes on in text.
     assert_eq!(s.voice.refused(), 1);
@@ -86,7 +86,7 @@ async fn a_voice_that_refuses_a_sentence_is_not_asked_again_in_the_turn() {
     ));
 
     // The next turn tries the voice again.
-    let second = s.orchestrator.submit(ask("encore")).await;
+    let second = s.orchestrator.submit(ask("encore")).await.unwrap();
     until_ended(&mut s.events, &second).await;
     assert_eq!(s.voice.refused(), 2);
 }
@@ -151,7 +151,7 @@ impl PlanTurn {
         let mut events = bus.subscribe();
         let orchestrator =
             setup_engine_on(engine.clone(), voice.clone(), bus.clone(), voice_output);
-        let turn_id = orchestrator.submit(ask("supprime a.txt")).await;
+        let turn_id = orchestrator.submit(ask("supprime a.txt")).await.unwrap();
         let started = support::next(&mut events).await;
         assert_eq!(started.turn_id.as_ref(), Some(&turn_id));
         Self {

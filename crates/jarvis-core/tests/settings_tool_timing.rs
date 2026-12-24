@@ -46,7 +46,7 @@ async fn an_interrupted_answer_leaves_the_profile() {
         "",
     )
     .await;
-    let turn = s.orchestrator.submit(ask("Passe au rapide")).await;
+    let turn = s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
     until(&mut s.events, |envelope| {
         matches!(envelope.event, Event::TurnDelta { .. })
     })
@@ -69,7 +69,7 @@ async fn the_switch_waits_for_a_request_made_meanwhile() {
         "",
     )
     .await;
-    let first = s.orchestrator.submit(ask("Passe au rapide")).await;
+    let first = s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
     until(&mut s.events, |envelope| {
         matches!(envelope.event, Event::TurnDelta { .. })
     })
@@ -84,7 +84,7 @@ async fn the_switch_waits_for_a_request_made_meanwhile() {
             error: None,
         },
     );
-    let next = s.orchestrator.submit(ask("Et l'heure ?")).await;
+    let next = s.orchestrator.submit(ask("Et l'heure ?")).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(
         s.profiles.selected(),
@@ -196,7 +196,8 @@ async fn the_last_profile_asked_in_one_answer_wins() {
     let turn = s
         .orchestrator
         .submit(ask("Passe au rapide, puis reviens"))
-        .await;
+        .await
+        .unwrap();
     let mut seen = until_ended(&mut s.events, &turn).await;
     // Let the waiting task see the answer end before judging it.
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -230,7 +231,8 @@ async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
     let turn = s
         .orchestrator
         .submit(ask("Passe au rapide et reste-y"))
-        .await;
+        .await
+        .unwrap();
     let mut seen = until_ended(&mut s.events, &turn).await;
     let profiles = s.profiles.clone();
     eventually(|| !profiles.selected().is_empty()).await;
@@ -263,12 +265,12 @@ async fn a_switch_under_way_blocks_no_request() {
         Arc::new(SwitchingProfiles::new()),
     )
     .await;
-    s.orchestrator.submit(ask("Passe au rapide")).await;
+    s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
     let profiles = s.profiles.clone();
     eventually(|| !profiles.selected().is_empty()).await;
 
     tokio::time::timeout(Duration::from_secs(2), async {
-        let next = s.orchestrator.submit(ask("Et l'heure ?")).await;
+        let next = s.orchestrator.submit(ask("Et l'heure ?")).await.unwrap();
         s.orchestrator.interrupt(&next).await.unwrap();
     })
     .await
@@ -290,7 +292,7 @@ async fn an_interrupted_later_request_leaves_the_profile() {
         "",
     )
     .await;
-    let first = s.orchestrator.submit(ask("Passe au rapide")).await;
+    let first = s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
     until(&mut s.events, |envelope| {
         matches!(envelope.event, Event::TurnDelta { .. })
     })
@@ -304,7 +306,11 @@ async fn an_interrupted_later_request_leaves_the_profile() {
             error: None,
         },
     );
-    let next = s.orchestrator.submit(ask("Au rapide, j'ai dit")).await;
+    let next = s
+        .orchestrator
+        .submit(ask("Au rapide, j'ai dit"))
+        .await
+        .unwrap();
     until(&mut s.events, |envelope| {
         envelope.turn_id.as_ref() == Some(&next)
             && matches!(envelope.event, Event::TurnDelta { .. })
@@ -348,7 +354,11 @@ async fn an_interrupted_turn_never_leaves_a_change_half_done() {
     .await;
     let keys = Arc::new(SlowKeys::default());
     s.orchestrator.bind_shortcuts(&keys);
-    let turn = s.orchestrator.submit(ask("Change le raccourci")).await;
+    let turn = s
+        .orchestrator
+        .submit(ask("Change le raccourci"))
+        .await
+        .unwrap();
     keys.asked.notified().await;
 
     s.orchestrator.interrupt(&turn).await.unwrap();

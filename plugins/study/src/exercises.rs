@@ -285,12 +285,9 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
         "{stem}{CORRECTION_SUFFIX}.{}",
         extension.to_ascii_lowercase()
     ));
-    correction
-        .into_os_string()
-        .into_string()
-        .map_err(|not_utf8| {
-            StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
-        })
+    correction.into_string().map_err(|not_utf8| {
+        StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
+    })
 }
 
 #[cfg(test)]

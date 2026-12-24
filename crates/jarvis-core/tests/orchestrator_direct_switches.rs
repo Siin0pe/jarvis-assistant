@@ -159,7 +159,7 @@ async fn muting_by_voice_leaves_the_running_turn_alone() {
     let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), true);
     let _listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
-    let turn_id = orchestrator.submit(ask("météo")).await;
+    let turn_id = orchestrator.submit(ask("météo")).await.unwrap();
 
     voice.emit(said("Réponds par écrit.", Lang::Fr));
     notice(&mut events).await;

@@ -194,10 +194,7 @@ fn run_model(
                 clip,
                 &ClipRun {
                     wakes,
-                    starts_per_final: replayed
-                        .as_deref()
-                        .map(starts_per_final)
-                        .unwrap_or_default(),
+                    starts_per_final: replayed.as_deref().map_or_default(starts_per_final),
                     conversation: replayed.map(|events| {
                         events
                             .into_iter()

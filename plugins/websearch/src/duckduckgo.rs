@@ -96,8 +96,7 @@ fn parse_results(html: &str) -> Vec<SearchHit> {
         let snippet = snippets
             .nodes()
             .first()
-            .map(|node| one_line(&node.text()))
-            .unwrap_or_default();
+            .map_or_default(|node| one_line(&node.text()));
         hits.push(SearchHit {
             title,
             url,

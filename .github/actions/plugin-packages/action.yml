@@ -1,0 +1,36 @@
+name: Plugin packages
+description: >-
+  Builds and packages this system's plugins into `$RUNNER_TEMP/plugin-packages`
+  (ADR-0138), for the publication and for the CI of a pull request. Needs Rust
+  and 7-Zip.
+
+inputs:
+  check:
+    description: >-
+      `true`: also write their list, sign it with a key made for this run and
+      check both. Needs `npm ci`.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        # Assigned first: a here-string would drop node's failure.
+        arguments="$(node .github/scripts/plugins-release.mjs packages)"
+        read -ra packages <<< "$arguments"
+        cargo build --release --locked "${packages[@]}"
+        node .github/scripts/plugins-release.mjs pack target/release "$(rustc --print host-tuple)" "$RUNNER_TEMP/plugin-packages"
+
+    - if: inputs.check == 'true'
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then system=windows-x86_64; else system=linux-x86_64; fi
+        out="$RUNNER_TEMP/plugin-list"
+        node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/plugin-packages" "$out" --repo "$GITHUB_REPOSITORY" --system "$system"
+
+        # A key of this run only, never the release's.
+        key="$RUNNER_TEMP/plugins-test.key"
+        ./node_modules/.bin/tauri signer generate --ci -p throwaway -w "$key" > /dev/null
+        ./node_modules/.bin/tauri signer sign -f "$key" -p throwaway "$out/plugins.json" > /dev/null
+        node .github/scripts/plugins-release.mjs verify "$out" --pubkey "$(cat "$key.pub")" --system "$system"

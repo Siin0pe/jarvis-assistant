@@ -86,8 +86,7 @@ pub(crate) fn checked(
 fn split_part(path: &str) -> bool {
     let name = Path::new(path)
         .file_name()
-        .map(|name| name.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().to_ascii_lowercase());
     let Some(stem) = name.strip_suffix(".gguf") else {
         return false;
     };

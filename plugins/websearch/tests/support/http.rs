@@ -197,7 +197,7 @@ async fn serve(
         method,
         path,
         headers,
-        body: String::from_utf8_lossy(&body).into_owned(),
+        body: String::from_utf8_lossy_owned(body),
     };
     let response = handler(&request);
     requests.lock().push(request);

@@ -47,7 +47,7 @@ async fn sentence(
 async fn each_sentence_heard_gives_where_it_ends_in_the_answer() {
     let mut s = setup(vec![says(&DELTAS)], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.voice.spoken().len(), 3);
 
@@ -63,7 +63,7 @@ async fn each_sentence_heard_gives_where_it_ends_in_the_answer() {
 async fn a_voice_that_refuses_a_sentence_lets_the_answer_show_as_it_comes() {
     let mut s = setup(vec![says(&DELTAS)], FakeTools::new(&[]), true);
     s.voice.refuse_speech();
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     let released: Vec<&EventEnvelope> = events
         .iter()
@@ -77,7 +77,7 @@ async fn a_voice_that_refuses_a_sentence_lets_the_answer_show_as_it_comes() {
 #[tokio::test]
 async fn an_answer_with_nothing_to_read_shows_whole() {
     let mut s = setup(vec![says(&["---"])], FakeTools::new(&[]), true);
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.voice.spoken(), Vec::new());
     let released: Vec<&EventEnvelope> = events
@@ -91,7 +91,7 @@ async fn an_answer_with_nothing_to_read_shows_whole() {
 #[tokio::test]
 async fn an_answer_shown_without_voice_sends_no_sentence() {
     let mut s = setup(vec![says(&DELTAS)], FakeTools::new(&[]), false);
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     assert!(
         !events
