@@ -289,6 +289,8 @@ mod tests {
     async fn a_search_s_count_is_not_said_as_the_total() {
         let data = tempfile::tempdir().unwrap();
         let server = NotesServer::open(data.path()).unwrap();
+        // The window reads this sentence to say there is no note.
+        assert_eq!(listed(&server).await, "The user has no note.");
         server.add(add("le local")).await.unwrap();
         let text = listed(&server).await;
         assert!(text.starts_with("1 note, the newest first:"), "{text}");

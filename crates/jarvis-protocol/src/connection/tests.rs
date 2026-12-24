@@ -169,3 +169,27 @@ fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
     unknown["scopes"] = json!([]);
     assert!(serde_json::from_value::<CatalogueEntry>(unknown).is_err());
 }
+
+#[test]
+fn only_an_https_domain_name_is_a_public_address() {
+    let public = |text: &str| ConnectionUrl::parse(text).unwrap().is_public();
+    assert!(public("https://mcp.notion.com/mcp"));
+    for local in [
+        "http://localhost/mcp",
+        "https://localhost/mcp",
+        "https://mcp.localhost/mcp",
+        "https://localhost./mcp",
+        "https://192.168.1.1/mcp",
+        "https://3232235777/mcp",
+        "https://[::1]/mcp",
+        "https://router/mcp",
+        "https://nas.local/mcp",
+        "https://nas.internal/mcp",
+        "https://nas.lan/mcp",
+        "https://nas.home.arpa/mcp",
+        "https://home.arpa/mcp",
+        "https://localhost.localdomain/mcp",
+    ] {
+        assert!(!public(local), "{local}");
+    }
+}

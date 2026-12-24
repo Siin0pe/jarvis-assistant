@@ -831,6 +831,21 @@ export default [
     tickets: ["JAR-439"],
   },
   {
+    // The notes' window: a note to add, the search, the notes.
+    name: "notes-window",
+    title: "Fenêtre des notes (?demo=notes_window)",
+    demo: "notes_window",
+    t: 0,
+    tickets: ["JAR-577"],
+  },
+  {
+    name: "notes-window-light",
+    title: "Fenêtre des notes en thème clair (?demo=notes_window_light)",
+    demo: "notes_window_light",
+    t: 0,
+    tickets: ["JAR-577"],
+  },
+  {
     // The revision cards' window: today's cards, the decks, a card to add.
     name: "function-window-study",
     title: "Fenêtre des révisions (?demo=function_window_study)",

@@ -25,9 +25,11 @@ use uuid::Uuid;
 use crate::events::EventBus;
 
 mod catalogue;
+mod official;
 mod policy;
 mod proposed;
 mod run;
+mod search;
 mod state;
 mod words;
 
@@ -35,6 +37,7 @@ mod words;
 mod tests;
 
 pub use run::CONNECT_TIMEOUT;
+pub use search::ServerSearch;
 use state::{Entry, Inner};
 
 /// Hosts the connections.
