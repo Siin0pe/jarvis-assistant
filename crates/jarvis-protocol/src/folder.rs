@@ -13,6 +13,8 @@ pub enum JarvisFolder {
     Data,
     /// The logs, in the data folder.
     Logs,
+    /// The models folder, `<data>/models/` or the chosen one (ADR-0128).
+    Models,
 }
 
 #[cfg(test)]
@@ -28,6 +30,10 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<JarvisFolder>(r#""logs""#)?,
             JarvisFolder::Logs
+        );
+        assert_eq!(
+            serde_json::from_str::<JarvisFolder>(r#""models""#)?,
+            JarvisFolder::Models
         );
         assert!(serde_json::from_str::<JarvisFolder>(r#""C:\\Windows""#).is_err());
         Ok(())

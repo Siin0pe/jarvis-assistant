@@ -15,7 +15,7 @@ use crate::onboarding::{
 pub fn onboarding_restarted() -> CommandOutcome {
     match onboarding() {
         CommandOutcome::Onboarding { mut onboarding } => {
-            onboarding.step = OnboardingStep::Welcome;
+            onboarding.step = OnboardingStep::Folder;
             onboarding.relaunched = true;
             CommandOutcome::Onboarding { onboarding }
         }
@@ -103,6 +103,7 @@ pub fn onboarding() -> CommandOutcome {
                 ),
             ],
             profile_chosen: false,
+            models_folder: None,
         },
     }
 }

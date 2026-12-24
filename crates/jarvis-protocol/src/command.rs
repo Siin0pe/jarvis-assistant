@@ -353,6 +353,26 @@ pub enum Command {
     /// received (`models.state` says `paused`); ignored when idle.
     #[serde(rename = "models.pause")]
     ModelsPause,
+    /// Read where the models live and, when `folder` is given, check that
+    /// moving them there would work. Answers `ModelsFolderCheck`.
+    #[serde(rename = "modelsFolder.check")]
+    ModelsFolderCheck {
+        /// A folder the user chose to check, or `None` for the current
+        /// folder alone.
+        folder: Option<String>,
+    },
+    /// Move the models into `folder` (`None`: the default `<data>/models/`),
+    /// or switch to another folder when the chosen disk is absent, and
+    /// record the choice once every copy is verified; `modelsFolder.state`
+    /// follows each step and Jarvis restarts on the new folder.
+    #[serde(rename = "modelsFolder.move")]
+    ModelsFolderMove {
+        /// The folder the user chose, `None` to return to the default.
+        folder: Option<String>,
+    },
+    /// Stop the move under way; the current folder stays in use and intact.
+    #[serde(rename = "modelsFolder.cancel")]
+    ModelsFolderCancel,
     /// Whether Jarvis starts with the computer, and whether to ask the user.
     #[serde(rename = "autostart.get")]
     AutostartGet,
@@ -380,6 +400,15 @@ pub enum Command {
     /// Opens the journey again at its first step, writing nothing.
     #[serde(rename = "onboarding.restart")]
     OnboardingRestart,
+    /// Records the models folder picked on the first launch
+    /// (`modelsFolder`, ADR-0128) after checking it can hold the downloads.
+    /// Answered with the updated journey state when the folder changed,
+    /// `accepted` when it is the one already in use.
+    #[serde(rename = "onboarding.models_folder")]
+    OnboardingModelsFolder {
+        /// The folder the user picked, absolute.
+        folder: String,
+    },
     /// Opens one of Jarvis's folders in the system's file manager.
     #[serde(rename = "folder.open")]
     FolderOpen {

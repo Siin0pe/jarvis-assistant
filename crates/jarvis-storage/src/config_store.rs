@@ -10,12 +10,12 @@
 //! The file is read whole at start ([`Config::into_parts`]).
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfileId, OnboardingProgress, PluginId, PluginStore, ProfileStore,
-    RecordedSettings, SecretValues, SettingDecl, SettingValue, SettingsStore, ShortcutAction,
-    StoreError, Theme,
+    CoreSettings, ModelProfileId, ModelsFolder, ModelsPath, OnboardingProgress, PluginId,
+    PluginStore, ProfileStore, RecordedSettings, SecretValues, SettingDecl, SettingValue,
+    SettingsStore, ShortcutAction, StoreError, Theme,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -23,7 +23,7 @@ use toml_edit::{DocumentMut, Item};
 
 use crate::StorageError;
 use crate::config::edit::table_in;
-use crate::config::{Config, ModelsFolder, edit};
+use crate::config::{Config, edit};
 use crate::secrets::Secrets;
 use crate::toml_file;
 
@@ -73,25 +73,6 @@ impl ConfigStore {
         self
     }
 
-    /// Records `modelsFolder` alone in `config.toml`: the chosen models
-    /// folder, or removes the key when `None` (ADR-0128).
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be read or written.
-    pub fn save_models_folder(&self, folder: Option<&ModelsFolder>) -> Result<(), StoreError> {
-        self.record(|document, _| match folder {
-            Some(folder) => edit::set_value(
-                document.as_table_mut(),
-                "modelsFolder",
-                toml_edit::Value::from(folder.text()),
-            ),
-            None => {
-                document.as_table_mut().remove("modelsFolder");
-            }
-        })
-    }
-
     /// Reads the file, applies `change` to its document and writes it back
     /// atomically, one record at a time. A file Jarvis could not start from
     /// is refused, never overwritten.
@@ -109,6 +90,48 @@ impl ConfigStore {
         change(&mut document, &config);
         toml_file::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
+}
+
+/// `custom` rewritten under `destination` when it sits inside `previous`:
+/// the path of the same file relative to the old models folder.
+fn rewritten_custom_model(previous: &Path, custom: &str, destination: &Path) -> Option<String> {
+    let custom = Path::new(custom);
+    if !custom.is_absolute() {
+        return None;
+    }
+    let folder = names(previous);
+    let path = names(custom);
+    if path.len() <= folder.len() || !path.starts_with(&folder) {
+        return None;
+    }
+    let suffix: PathBuf = custom.components().skip(folder.len()).collect();
+    if suffix
+        .components()
+        .any(|part| matches!(part, Component::ParentDir))
+    {
+        return None;
+    }
+    Some(destination.join(suffix).to_string_lossy().into_owned())
+}
+
+/// Each component of `path`, folded by the Unicode canonical caseless
+/// match, as the permission gate compares paths (ADR-0028, ADR-0128).
+fn names(path: &Path) -> Vec<String> {
+    path.components()
+        .map(|part| fold(&part.as_os_str().to_string_lossy()))
+        .collect()
+}
+
+/// `name` in the form the canonical caseless match compares:
+/// `NFD(casefold(NFD(name)))`.
+fn fold(name: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+
+    name.nfd()
+        .collect::<String>()
+        .to_lowercase()
+        .nfd()
+        .collect()
 }
 
 impl ProfileStore for ConfigStore {
@@ -227,6 +250,55 @@ impl SettingsStore for ConfigStore {
                 "onboarding",
                 toml_edit::Value::from(progress.id()),
             );
+        })
+    }
+
+    fn save_models_folder(
+        &self,
+        folder: Option<&ModelsFolder>,
+        destination: &ModelsPath,
+        previous: Option<&ModelsPath>,
+    ) -> Result<(), StoreError> {
+        self.record(|document, file| {
+            match folder {
+                Some(folder) => edit::set_value(
+                    document.as_table_mut(),
+                    "modelsFolder",
+                    toml_edit::Value::from(folder.text()),
+                ),
+                None => {
+                    document.as_table_mut().remove("modelsFolder");
+                }
+            }
+            match previous {
+                Some(previous) => edit::set_value(
+                    document.as_table_mut(),
+                    "previousModelsFolder",
+                    toml_edit::Value::from(previous.text()),
+                ),
+                None => {
+                    document.as_table_mut().remove("previousModelsFolder");
+                }
+            }
+            if let Some(previous) = previous
+                && let Some(custom) = &file.custom_model
+                && let Some(rewritten) =
+                    rewritten_custom_model(previous.path(), custom, destination.path())
+            {
+                edit::set_value(
+                    document.as_table_mut(),
+                    "customModel",
+                    toml_edit::Value::from(rewritten),
+                );
+            }
+        })
+    }
+
+    fn clear_previous_models_folder(&self, previous: &ModelsPath) -> Result<(), StoreError> {
+        self.record(|document, file| {
+            if file.previous_models_folder.as_ref() == Some(previous) {
+                document.as_table_mut().remove("previousModelsFolder");
+            }
         })
     }
 

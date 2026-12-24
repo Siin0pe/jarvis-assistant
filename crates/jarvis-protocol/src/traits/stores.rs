@@ -94,6 +94,31 @@ pub trait SettingsStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError>;
+
+    /// Records a models folder move in one atomic write (ADR-0128):
+    /// `modelsFolder` (`None` removes it, for the default `<data>/models/`),
+    /// `previousModelsFolder` (`None` removes it), and rewrites `customModel`
+    /// when the file names one inside `previous` to its place under
+    /// `destination`, keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be read or written.
+    fn save_models_folder(
+        &self,
+        folder: Option<&crate::ModelsFolder>,
+        destination: &crate::ModelsPath,
+        previous: Option<&crate::ModelsPath>,
+    ) -> Result<(), StoreError>;
+
+    /// Removes `previousModelsFolder` once its cleanup succeeded, when the
+    /// key still names `previous`, keeping the rest of the file. A newer
+    /// move that recorded another folder in the meantime keeps its key.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be read or written.
+    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` records the permission

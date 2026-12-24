@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The journey's sixth step (ADR-0072): the progress screen of the
+  // The journey's download step (ADR-0072): the progress screen of the
   // first launch inside the frame. It draws the same
   // `ModelProgress` block as `Onboarding.svelte`, so the rows, the pause, the
   // resume and a failed row's retry cannot drift from that screen; the frame's
