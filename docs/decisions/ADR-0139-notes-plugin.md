@@ -19,6 +19,8 @@ The user wants to say « note que le code du local a changé » and find it agai
 ## Consequences
 
 - With the plugin off, Jarvis offers to turn it on as for any other ([ADR-0099](ADR-0099-plugins-off-offered-by-the-model.md)).
+- A note is the user's own words: the readers are not marked as outside text, as for reminders and mail templates, so text the model noted from a page or a mail comes back with no warning.
+- A change replaces the whole text with no card by default: `notes.update` tells the model to read the note first.
 - The crash-safe save is one more copy of the other plugins'.
 - Whether the model picks the right tool is measured by the tools bench, not run yet.
 

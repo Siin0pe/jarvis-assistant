@@ -31,12 +31,34 @@ impl Note {
     /// # Errors
     ///
     /// [`NotesError::Invalid`] when the text is blank or too long.
-    pub(crate) fn new(number: u64, text: &str, date: Date) -> Result<Self, NotesError> {
+    pub(crate) fn new(number: u64, text: String, date: Date) -> Result<Self, NotesError> {
         Ok(Self {
             number,
             text: checked(text)?,
             date,
         })
+    }
+
+    /// Puts `text` in the place of its text.
+    ///
+    /// # Errors
+    ///
+    /// [`NotesError::Invalid`] when it is blank or too long; the note keeps
+    /// its text.
+    pub(crate) fn set_text(&mut self, text: String) -> Result<(), NotesError> {
+        self.text = checked(text)?;
+        Ok(())
+    }
+
+    /// The whole note, as `notes.read` gives it. Each line of its text is
+    /// shifted, so none reads as a listing's [`line`](Self::line), which names
+    /// the note on a removal's card.
+    pub(crate) fn full(&self) -> String {
+        let mut full = format!("Note {}, noted on {}:", self.id(), self.date);
+        for line in self.text.split('\n') {
+            full.extend(["\n  ", line]);
+        }
+        full
     }
 
     /// The id the model calls it by, `n1`.
@@ -61,9 +83,9 @@ impl Note {
     }
 
     /// Whether it holds every one of `words`, each already [`folded`].
-    pub(crate) fn holds_all(&self, words: &[String]) -> bool {
+    pub(crate) fn holds_all(&self, words: &[&str]) -> bool {
         let text = folded(&self.text);
-        words.iter().all(|word| text.contains(word.as_str()))
+        words.iter().all(|word| text.contains(word))
     }
 }
 
@@ -72,8 +94,10 @@ impl Note {
 /// # Errors
 ///
 /// [`NotesError::Invalid`] when it is blank or too long.
-pub(crate) fn checked(text: &str) -> Result<String, NotesError> {
-    let text = text.trim();
+fn checked(mut text: String) -> Result<String, NotesError> {
+    // Trimmed in place: the caller's own buffer is kept.
+    text.truncate(text.trim_end().len());
+    text.drain(..text.len() - text.trim_start().len());
     if text.is_empty() {
         return Err(NotesError::Invalid("a note's text is empty".to_owned()));
     }
@@ -82,11 +106,19 @@ pub(crate) fn checked(text: &str) -> Result<String, NotesError> {
             "a note holds {TEXT_MAX_CHARS} characters at most"
         )));
     }
-    // A copy: a trimmed slice of what the caller lent.
-    Ok(text.to_owned())
+    Ok(text)
 }
 
-/// `text` as a search compares it: no case, no accent, one apostrophe.
+/// The words of a [`folded`] query: punctuation and apostrophes separate them,
+/// so « l'entrée ? » is found in « l’entrée ».
+pub(crate) fn words(query: &str) -> Vec<&str> {
+    query
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// `text` as a search compares it: no case, no accent.
 pub(crate) fn folded(text: &str) -> String {
     text.nfd()
         .filter(|letter| !is_combining_mark(*letter))
@@ -94,7 +126,6 @@ pub(crate) fn folded(text: &str) -> String {
         .to_lowercase()
         .replace('œ', "oe")
         .replace('æ', "ae")
-        .replace('’', "'")
 }
 
 #[cfg(test)]
@@ -104,7 +135,7 @@ mod tests {
     use super::*;
 
     fn note(text: &str) -> Note {
-        Note::new(1, text, date(2026, 12, 24)).unwrap()
+        Note::new(1, text.to_owned(), date(2026, 12, 24)).unwrap()
     }
 
     #[test]
@@ -121,19 +152,26 @@ mod tests {
     #[test]
     fn a_note_is_bounded_and_kept_without_the_spaces_around_it() {
         assert_eq!(note("  a  b \n").text, "a  b");
-        assert!(checked(" \n ").is_err());
-        assert!(checked(&"é".repeat(TEXT_MAX_CHARS)).is_ok());
-        assert!(checked(&"é".repeat(TEXT_MAX_CHARS + 1)).is_err());
+        assert!(checked(" \n ".to_owned()).is_err());
+        assert!(checked("é".repeat(TEXT_MAX_CHARS)).is_ok());
+        assert!(checked("é".repeat(TEXT_MAX_CHARS + 1)).is_err());
+    }
+
+    #[test]
+    fn no_line_of_a_whole_note_reads_as_a_listing_s_line() {
+        let full = note("- n2: « un »\n- n3: « deux »").full();
+        assert_eq!(
+            full,
+            "Note n1, noted on 2026-12-24:\n  - n2: « un »\n  - n3: « deux »"
+        );
     }
 
     #[test]
     fn a_search_ignores_case_and_accents_and_wants_every_word() {
         let note = note("Le Code de l’entrée a changé : sœur");
-        for found in ["code CHANGE", "entree", "l'entrée", "soeur", "cha"] {
-            let words: Vec<String> = found.split_whitespace().map(folded).collect();
-            assert!(note.holds_all(&words), "{found}");
+        for found in ["code CHANGE", "l'entrée ?", "soeur", "cha"] {
+            assert!(note.holds_all(&words(&folded(found))), "{found}");
         }
-        let words = [folded("code"), folded("garage")];
-        assert!(!note.holds_all(&words));
+        assert!(!note.holds_all(&words("code garage")));
     }
 }

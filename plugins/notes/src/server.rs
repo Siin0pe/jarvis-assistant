@@ -91,7 +91,7 @@ impl NotesServer {
     async fn add(&self, arguments: AddArgs) -> Result<String, NotesError> {
         let today = ZonedDateTime::now().date();
         self.change(move |book| {
-            let added = book.add(&arguments.text, today)?;
+            let added = book.add(arguments.text, today)?;
             Ok(format!("Note kept, with the id {}.", added.id()))
         })
         .await
@@ -104,7 +104,8 @@ impl NotesServer {
         }
         let found = book.search(arguments.query.as_deref().unwrap_or_default());
         if found.is_empty() {
-            return Ok("No note holds every word of the query.".to_owned());
+            return Ok("No note holds every word of the query: call notes.list without `query` to see them all."
+                .to_owned());
         }
         let mut text = if found.len() > MAX_LISTED {
             format!(
@@ -122,19 +123,12 @@ impl NotesServer {
 
     async fn read(&self, arguments: IdArgs) -> Result<String, NotesError> {
         let book = self.inner.book.lock().await;
-        let note = book.note(&arguments.id)?;
-        let mut text = format!("Note {}, noted on {}:", note.id(), note.date);
-        // Each line shifted: no line of a note reads as a listing's line, which
-        // names the note on a removal's card.
-        for line in note.text.split('\n') {
-            text.extend(["\n  ", line]);
-        }
-        Ok(text)
+        Ok(book.note(&arguments.id)?.full())
     }
 
     async fn update(&self, arguments: UpdateArgs) -> Result<String, NotesError> {
         self.change(move |book| {
-            let changed = book.replace(&arguments.id, &arguments.text)?;
+            let changed = book.replace(&arguments.id, arguments.text)?;
             Ok(format!("Note {} changed.", changed.id()))
         })
         .await

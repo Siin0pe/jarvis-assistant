@@ -4,7 +4,7 @@
 use jiff::civil::Date;
 
 use crate::error::NotesError;
-use crate::note::{MAX_NOTES, Note, checked, folded};
+use crate::note::{MAX_NOTES, Note, folded, words};
 
 mod file;
 
@@ -33,7 +33,7 @@ impl Book {
     ///
     /// [`NotesError::Invalid`] when the text is out of its bounds or the
     /// notes are full.
-    pub(crate) fn add(&mut self, text: &str, date: Date) -> Result<&Note, NotesError> {
+    pub(crate) fn add(&mut self, text: String, date: Date) -> Result<&Note, NotesError> {
         if self.notes.len() >= MAX_NOTES {
             return Err(NotesError::Invalid(format!(
                 "{MAX_NOTES} notes are kept at most: remove one first"
@@ -54,9 +54,9 @@ impl Book {
     ///
     /// [`NotesError::Invalid`] when no note has that id or the text is out of
     /// its bounds.
-    pub(crate) fn replace(&mut self, id: &str, text: &str) -> Result<&Note, NotesError> {
+    pub(crate) fn replace(&mut self, id: &str, text: String) -> Result<&Note, NotesError> {
         let index = self.index(id)?;
-        self.notes[index].text = checked(text)?;
+        self.notes[index].set_text(text)?;
         Ok(&self.notes[index])
     }
 
@@ -82,7 +82,8 @@ impl Book {
     /// The notes holding every word of `query`, the newest first; all of them
     /// when it holds no word.
     pub(crate) fn search(&self, query: &str) -> Vec<&Note> {
-        let words: Vec<String> = query.split_whitespace().map(folded).collect();
+        let query = folded(query);
+        let words = words(&query);
         self.notes
             .iter()
             .rev()
@@ -122,10 +123,10 @@ mod tests {
     fn a_removed_id_is_not_given_again_and_the_newest_note_comes_first() {
         let day = date(2026, 12, 24);
         let mut book = Book::default();
-        book.add("un", day).unwrap();
-        book.add("deux", day).unwrap();
+        book.add("un".to_owned(), day).unwrap();
+        book.add("deux".to_owned(), day).unwrap();
         assert_eq!(book.remove("n2").unwrap().text, "deux");
-        assert_eq!(book.add("trois", day).unwrap().id(), "n3");
+        assert_eq!(book.add("trois".to_owned(), day).unwrap().id(), "n3");
         assert_eq!(ids(&book.search(" ")), ["n3", "n1"]);
         assert_eq!(ids(&book.search("TROIS")), ["n3"]);
         assert!(book.note("n2").is_err());
@@ -135,15 +136,15 @@ mod tests {
     #[test]
     fn a_note_is_replaced_in_its_place_and_keeps_its_day() {
         let mut book = Book::default();
-        book.add("un", date(2026, 1, 2)).unwrap();
-        book.add("deux", date(2026, 1, 3)).unwrap();
-        let changed = book.replace("n1", " autre ").unwrap();
+        book.add("un".to_owned(), date(2026, 1, 2)).unwrap();
+        book.add("deux".to_owned(), date(2026, 1, 3)).unwrap();
+        let changed = book.replace("n1", " autre ".to_owned()).unwrap();
         assert_eq!(
             (changed.text.as_str(), changed.date),
             ("autre", date(2026, 1, 2))
         );
-        assert!(book.replace("n1", " ").is_err());
-        assert!(book.replace("n9", "x").is_err());
+        assert!(book.replace("n1", " ".to_owned()).is_err());
+        assert!(book.replace("n9", "x".to_owned()).is_err());
         assert_eq!(book.note("n1").unwrap().text, "autre");
     }
 
@@ -152,8 +153,8 @@ mod tests {
         let day = date(2026, 12, 24);
         let mut book = Book::default();
         for n in 0..MAX_NOTES {
-            book.add(&n.to_string(), day).unwrap();
+            book.add(n.to_string(), day).unwrap();
         }
-        assert!(book.add("encore", day).is_err());
+        assert!(book.add("encore".to_owned(), day).is_err());
     }
 }

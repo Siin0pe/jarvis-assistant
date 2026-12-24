@@ -32,7 +32,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             NotesTool::List.name(),
-            "List the user's notes, the newest first, each with its id and the start of its text, or search them. Call it when the user asks what they noted, and before changing or removing a note.",
+            "List the user's notes, the newest first, each with its id and the start of its text, or search them. Call it when the user asks what they noted, and before reading, changing or removing a note.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -53,7 +53,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             NotesTool::Update.name(),
-            "Replace the text of one note. Give the whole new text: what is left out is lost.",
+            "Replace the text of one note. Call notes.read first: notes.list gives only the start of a note. Give the whole new text, what is kept of the old one included: what is left out is lost.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -86,5 +86,16 @@ mod tests {
         let served: Vec<String> = list().into_iter().map(|tool| tool.name.into()).collect();
         let named: Vec<&str> = NotesTool::ALL.iter().map(NotesTool::name).collect();
         assert_eq!(served, named);
+    }
+
+    #[test]
+    fn a_change_is_told_to_read_the_whole_note_first() {
+        let tools = list();
+        let update = tools
+            .iter()
+            .find(|tool| tool.name == NotesTool::Update.name())
+            .unwrap();
+        let description = update.description.as_deref().unwrap();
+        assert!(description.contains("notes.read first"), "{description}");
     }
 }

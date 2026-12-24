@@ -77,11 +77,13 @@ impl Book {
                 .collect(),
         };
         let mut temporary = NamedTempFile::new_in(folder).map_err(io_at(folder))?;
-        serde_json::to_writer_pretty(&mut temporary, &file).map_err(|error| NotesError::Io {
+        // Built whole, then written once: the file is not buffered.
+        let mut bytes = serde_json::to_vec_pretty(&file).map_err(|error| NotesError::Io {
             path: path.clone(),
             source: io::Error::other(error),
         })?;
-        temporary.write_all(b"\n").map_err(io_at(&path))?;
+        bytes.push(b'\n');
+        temporary.write_all(&bytes).map_err(io_at(&path))?;
         temporary.as_file().sync_all().map_err(io_at(&path))?;
         // `keep` then `std::fs::rename`, for the reasons `jarvis.reminders`'
         // store gives: `persist` is refused on Windows while the file is read,
@@ -137,7 +139,7 @@ fn parse(bytes: &[u8]) -> Result<Book, String> {
             .date
             .parse()
             .map_err(|_not_a_date| format!("note n{number} has no readable date"))?;
-        let note = Note::new(number, &stored.text, date)
+        let note = Note::new(number, stored.text.into_owned(), date)
             .map_err(|error| format!("note n{number}: {error}"))?;
         notes.push(note);
     }
@@ -168,14 +170,20 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         assert_eq!(Book::load(folder.path()).unwrap(), Book::default());
         let mut book = Book::default();
-        book.add("un\ndeux", date(2026, 12, 24)).unwrap();
-        book.add("trois", date(2026, 12, 25)).unwrap();
+        book.add("un\ndeux".to_owned(), date(2026, 12, 24)).unwrap();
+        book.add("trois".to_owned(), date(2026, 12, 25)).unwrap();
         // The last note removed: only `next` remembers its id.
         book.remove("n2").unwrap();
         book.save(folder.path()).unwrap();
         let mut loaded = Book::load(folder.path()).unwrap();
         assert_eq!(loaded, book);
-        assert_eq!(loaded.add("quatre", date(2026, 12, 26)).unwrap().id(), "n3");
+        assert_eq!(
+            loaded
+                .add("quatre".to_owned(), date(2026, 12, 26))
+                .unwrap()
+                .id(),
+            "n3"
+        );
     }
 
     #[test]
