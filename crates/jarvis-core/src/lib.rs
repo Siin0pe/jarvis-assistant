@@ -33,6 +33,8 @@ mod listen;
 mod memory;
 mod memory_tool;
 mod model_install;
+mod models_folder;
+mod models_move;
 mod onboarding;
 mod orchestrator;
 mod permissions;
@@ -65,6 +67,8 @@ pub use listen::{Cue, FollowUp, ListenController, ListenTimeouts, SESSION_END, S
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ListeningReady, ModelInstaller, ModelReady, PROGRESS_TICK};
+pub use models_folder::ModelsFolderService;
+pub use models_move::ModelsMoveGate;
 pub use onboarding::{
     JourneyHost, JourneySelection, LanguageGate, Onboarding, OnboardingHost,
     policy as onboarding_policy,

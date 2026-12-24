@@ -10,9 +10,9 @@
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
-    GpuProbe, MachineState, ModelProfileId, OnboardingProgress, OnboardingState, OnboardingStep,
-    RecognitionModel, SettingsStore,
+    Bytes, CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
+    GpuProbe, MachineState, ModelProfileId, ModelsFolderPlace, ModelsFolderReport, ModelsLocation,
+    OnboardingProgress, OnboardingState, OnboardingStep, RecognitionModel, SettingsStore,
 };
 use parking_lot::Mutex;
 
@@ -20,6 +20,7 @@ use crate::events::EventBus;
 use crate::orchestrator::Orchestrator;
 use crate::profiles::ProfileManager;
 
+mod folder;
 mod host;
 pub mod policy;
 
@@ -36,6 +37,8 @@ struct Journey {
     relaunched: bool,
     /// What the core found of the machine; `None` until it read it.
     machine: Option<MachineState>,
+    /// The models folder in use and its disk's free space; `None` until read.
+    models_folder: Option<ModelsFolderPlace>,
 }
 
 /// The first-launch journey.
@@ -48,6 +51,9 @@ pub struct Onboarding {
     /// `fits` is judged from `machine` when the state is built.
     models: Vec<CatalogueModel>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
+    /// Where the models live, and the bytes listening and the voices
+    /// download there, set once at assembly.
+    location: OnceLock<(Arc<dyn ModelsLocation>, u64)>,
     journey: Mutex<Journey>,
     /// Whether the journey is open, as last published: [`closed`](Onboarding::closed)
     /// waits on it.
@@ -59,6 +65,10 @@ pub struct Onboarding {
 impl LanguageGate for Onboarding {
     fn language_model_wanted(&self) -> bool {
         Self::language_model_wanted(self)
+    }
+
+    fn downloads_allowed(&self) -> bool {
+        Self::downloads_allowed(self)
     }
 }
 
@@ -91,12 +101,14 @@ impl Onboarding {
             tiers,
             models,
             host: OnceLock::new(),
+            location: OnceLock::new(),
             journey: Mutex::new(Journey {
                 stored,
                 step,
                 open,
                 relaunched: false,
                 machine: None,
+                models_folder: None,
             }),
             open: tokio::sync::watch::channel(open).0,
             turn: tokio::sync::Mutex::new(()),
@@ -175,6 +187,29 @@ impl Onboarding {
         }
     }
 
+    /// Gives the journey where the models live, and the bytes listening and
+    /// the voices download there: set once, at assembly.
+    pub fn set_models_location(&self, location: Arc<dyn ModelsLocation>, speech_bytes: u64) {
+        if self.location.set((location, speech_bytes)).is_err() {
+            tracing::warn!("the journey already has its models location");
+        }
+    }
+
+    /// Reads the models folder in use and the free space of its disk, on the
+    /// blocking pool, then publishes the journey's state with them.
+    pub async fn refresh_models_folder(&self) {
+        let Some((location, _)) = self.location.get().cloned() else {
+            return;
+        };
+        match tokio::task::spawn_blocking(move || location.status()).await {
+            Ok(place) => {
+                self.journey.lock().models_folder = Some(place);
+                self.publish();
+            }
+            Err(error) => tracing::warn!(%error, "the models folder could not be read"),
+        }
+    }
+
     /// Returns once the journey is closed: at once when `config.toml`
     /// says it is done, else when `onboarding.finish` ends it. Jarvis wakes
     /// then. Cancel safe.
@@ -200,6 +235,14 @@ impl Onboarding {
         policy::language_model_wanted(self.journey.lock().stored)
     }
 
+    /// Whether the listening and voice models may download now: the folder
+    /// step has been left, or the journey is over
+    /// ([`policy::downloads_allowed`]).
+    #[must_use]
+    pub fn downloads_allowed(&self) -> bool {
+        policy::downloads_allowed(self.journey.lock().stored)
+    }
+
     /// Handles `onboarding.get`, `.go`, `.finish` and `.restart`; gives any
     /// other command back.
     ///
@@ -207,15 +250,26 @@ impl Onboarding {
     ///
     /// The command itself, when it is not the journey's.
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
-        let result = match command {
-            Command::OnboardingGet => Ok(self.state()),
-            Command::OnboardingGo { step } => self.go(step).await,
-            Command::OnboardingFinish => self.finish().await,
-            Command::OnboardingRestart => Ok(self.restart().await),
+        let result: Result<CommandOutcome, CommandError> = match command {
+            Command::OnboardingGet => Ok(CommandOutcome::Onboarding {
+                onboarding: self.state(),
+            }),
+            Command::OnboardingGo { step } => self
+                .go(step)
+                .await
+                .map(|onboarding| CommandOutcome::Onboarding { onboarding }),
+            Command::OnboardingFinish => self
+                .finish()
+                .await
+                .map(|onboarding| CommandOutcome::Onboarding { onboarding }),
+            Command::OnboardingRestart => Ok(CommandOutcome::Onboarding {
+                onboarding: self.restart().await,
+            }),
+            Command::OnboardingModelsFolder { folder } => self.choose_models_folder(folder).await,
             other => return Err(other),
         };
         Ok(match result {
-            Ok(onboarding) => CommandOutcome::Onboarding { onboarding },
+            Ok(outcome) => outcome,
             Err(error) => CommandOutcome::Rejected { error },
         })
     }
@@ -244,6 +298,7 @@ impl Onboarding {
         if let Some(progress) = reached {
             self.record(progress, target).await?;
         }
+        let downloads_before = policy::downloads_allowed(now.stored);
         let wanted_before = policy::language_model_wanted(now.stored);
         {
             let mut journey = self.journey.lock();
@@ -252,7 +307,7 @@ impl Onboarding {
                 journey.stored = reached;
             }
         }
-        self.after_change(wanted_before);
+        self.after_change(downloads_before, wanted_before);
         Ok(self.state())
     }
 
@@ -278,13 +333,14 @@ impl Onboarding {
         }
         policy::may_finish(now.step, facts).map_err(refuse)?;
         self.record(OnboardingProgress::Done, now.step).await?;
+        let downloads_before = policy::downloads_allowed(now.stored);
         let wanted_before = policy::language_model_wanted(now.stored);
         {
             let mut journey = self.journey.lock();
             journey.stored = Some(OnboardingProgress::Done);
             journey.open = false;
         }
-        self.after_change(wanted_before);
+        self.after_change(downloads_before, wanted_before);
         Ok(self.state())
     }
 
@@ -299,7 +355,7 @@ impl Onboarding {
             // now does not take the user through it again.
             journey.open = true;
             journey.relaunched = true;
-            journey.step = OnboardingStep::Welcome;
+            journey.step = OnboardingStep::Folder;
         }
         self.publish();
         self.state()
@@ -329,15 +385,15 @@ impl Onboarding {
         }
     }
 
-    /// Publishes the state, and tells the host when the language model has
-    /// just become wanted.
-    fn after_change(&self, wanted_before: bool) {
+    /// Publishes the state, and tells the host when the downloads have just
+    /// become wanted.
+    fn after_change(&self, downloads_before: bool, wanted_before: bool) {
         self.publish();
-        if !wanted_before
-            && self.language_model_wanted()
-            && let Some(host) = self.host.get()
-        {
-            host.language_model_wanted();
+        let downloads_now = self.downloads_allowed();
+        let wanted_now = self.language_model_wanted();
+        let changed = (downloads_now && !downloads_before) || (wanted_now && !wanted_before);
+        if changed && let Some(host) = self.host.get() {
+            host.models_wanted();
         }
     }
 
@@ -358,10 +414,29 @@ impl Onboarding {
     /// Whether `target` is further than what `stored` says.
     fn is_further(stored: Option<OnboardingProgress>, target: OnboardingStep) -> bool {
         match stored {
-            None => target.index() > OnboardingStep::Welcome.index(),
+            None => target.index() > OnboardingStep::Folder.index(),
             Some(OnboardingProgress::Step(step)) => target.index() > step.index(),
             Some(OnboardingProgress::Done) => false,
         }
+    }
+
+    /// The bytes the first launch downloads for the active or proposed
+    /// profile, listening and the voices ([`policy::needed_bytes`]).
+    fn needed_bytes(&self, journey: &Journey) -> Option<u64> {
+        let host = self.host.get();
+        let chosen = if host.is_some_and(|host| host.profile_chosen()) {
+            host.and_then(|host| host.active_profile())
+        } else {
+            None
+        };
+        let profile = chosen.or_else(|| {
+            journey
+                .machine
+                .as_ref()
+                .and_then(|machine| machine.proposed_profile.clone())
+        });
+        let speech = self.location.get().map_or(0, |(_, speech)| *speech);
+        policy::needed_bytes(&self.models, profile.as_ref(), speech)
     }
 
     fn state_of(&self, journey: Journey) -> OnboardingState {
@@ -374,6 +449,16 @@ impl Onboarding {
                 model
             })
             .collect();
+        let needed_bytes = self.needed_bytes(&journey).map(Bytes::new);
+        let changeable =
+            policy::folder_may_change(journey.open, journey.relaunched, journey.stored);
+        let models_folder = journey.models_folder.map(|place| ModelsFolderReport {
+            folder: place.folder,
+            disk: place.disk,
+            free_bytes: place.free_bytes.map(Bytes::new),
+            needed_bytes,
+            changeable,
+        });
         OnboardingState {
             steps: OnboardingStep::ALL.to_vec(),
             step: journey.step,
@@ -382,6 +467,7 @@ impl Onboarding {
             machine: journey.machine,
             models,
             profile_chosen: self.host.get().is_some_and(|host| host.profile_chosen()),
+            models_folder,
         }
     }
 }

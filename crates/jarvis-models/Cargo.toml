@@ -30,6 +30,10 @@ name = "space"
 required-features = ["download"]
 
 [[test]]
+name = "relocate"
+required-features = ["download"]
+
+[[test]]
 name = "store"
 required-features = ["download"]
 

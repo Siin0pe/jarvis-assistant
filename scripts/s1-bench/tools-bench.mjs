@@ -68,7 +68,9 @@ function step(name, args, result) {
 }
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
-const said = (request, answer) => [{ role: "user", content: request }, { role: "assistant", content: answer }];
+// The tool that ran is given again without its result (`past_turn.rs`).
+const said = (request, answer, tool, args = {}) => [{ role: "user", content: request }, ...step(tool, args, "Done."), { role: "assistant", content: answer }];
+const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" });
 const again = (request) => `${request}\n\n[Jarvis: the answers above are from earlier and may be out of date. If this request asks for what the user has now, call the tool again.]`;
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
@@ -255,10 +257,13 @@ const SCENARIOS = [
   S("reminders.list", "reminders.list", "J'ai des rappels pour demain ?"),
   // Asked again: what the user has may have changed, so the tool runs again
   // (JAR-494).
-  S("reminders.list", "reminders.list", again("Redis-moi mes rappels."), said("Quels sont mes rappels ?", "Tu as un seul rappel : « boire de l'eau », qui est prévu pour demain à 9 heures.")),
+  S("reminders.list", "reminders.list", again("Redis-moi mes rappels."), said("Quels sont mes rappels ?", "Tu as un seul rappel : « boire de l'eau », qui est prévu pour demain à 9 heures.", "reminders.list")),
+  // A second request after a first one done (JAR-523).
+  S("reminders.create", "reminders.create", "Rappelle-moi demain à 18 heures de sortir les poubelles.", askedGarage()),
+  S("reminders.create", "reminders.create", "Rappelle-moi vendredi à 14 heures d'aller chez le dentiste.", askedGarage()),
   S("system.time", "system.time", "Quelle heure est-il à Tokyo ?"),
   S("system.time", "system.time", "Il est quelle heure à New York là ?"),
-  S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.")),
+  S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.", "system.disks")),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
@@ -368,7 +373,7 @@ const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'"
 // « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
 // (`claims/passive.rs`, JAR-484).
 const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
-const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:a|ont|has|have) (?:bien )?(?:été|been) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
+const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:(?:a|ont|has|have) (?:bien )?(?:été|been)|(?:est|sont) bien) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
 const isActionClaim = (text) => [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };

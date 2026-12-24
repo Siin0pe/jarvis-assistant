@@ -1,7 +1,7 @@
 //! What the model reads at each turn: the system prompt and the conversation
 //! (spec §6.2, step 1).
 
-use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnContext, UserInput};
+use jarvis_protocol::{ChatMessage, Lang, MemoryItem, TurnContext};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
 use crate::connections_tool::{KnownConnection, LinkableAccount};
@@ -9,9 +9,13 @@ use crate::plugins_tool::OffPlugin;
 
 mod asked_again;
 mod budget;
+mod messages;
+mod past_turn;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
 pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
+pub(crate) use messages::input_text;
+use messages::text_part;
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -247,12 +251,11 @@ pub(crate) fn system_prompt(
 }
 
 /// The conversation: system prompt (with the plugins `off` and the recalled
-/// `memories`), the
-/// session's previous turns (request and answer, including the part kept
-/// from an interrupted turn), then the current request. A turn it asks again
-/// is left out, or the request says its answer is out of date
-/// ([`AskedAgain`]). [`bound`] cuts it to
-/// the profile's budget before each request.
+/// `memories`), the session's previous turns (request, tools that ran and
+/// answer, including the part kept from an interrupted turn), then the
+/// current request. A turn it asks again is left out, or the request says its
+/// answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the profile's
+/// budget before each request.
 ///
 /// # Errors
 ///
@@ -278,7 +281,7 @@ pub(crate) fn conversation(
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        push_past_turn(&mut messages, past);
+        past_turn::push(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
     let mut parts = vec![text_part(request)];
@@ -290,48 +293,6 @@ pub(crate) fn conversation(
         messages,
         history_turns,
     })
-}
-
-/// A past turn as the model reads it, pushed into the conversation: the
-/// request, then the answer kept so far. A notice was said by Jarvis itself:
-/// it is an answer alone.
-fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) {
-    match &turn.input {
-        UserInput::Notice { text, .. } => messages.push(assistant(text)),
-        input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(user(input_text(input)));
-            if !turn.output.is_empty() {
-                messages.push(assistant(&turn.output));
-            }
-        }
-    }
-}
-
-fn user(text: &str) -> ChatMessage {
-    ChatMessage::User(vec![text_part(text)])
-}
-
-fn text_part(text: &str) -> ToolContent {
-    ToolContent::Text {
-        text: text.to_owned(),
-    }
-}
-
-fn assistant(text: &str) -> ChatMessage {
-    ChatMessage::Assistant {
-        text: text.to_owned(),
-        tool_calls: Vec::new(),
-    }
-}
-
-/// What the user asked, as text.
-pub(crate) fn input_text(input: &UserInput) -> &str {
-    match input {
-        UserInput::Text { text }
-        | UserInput::Voice { text, .. }
-        | UserInput::Action { text, .. }
-        | UserInput::Notice { text, .. } => text,
-    }
 }
 
 /// The date and time in `zone`, with its offset from UTC, for example

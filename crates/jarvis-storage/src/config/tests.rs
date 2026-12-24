@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 
 use super::*;
-use jarvis_protocol::{Appearance, Lang, ProfileOrigin, Shortcuts};
+use jarvis_protocol::{Appearance, Lang, ModelsFolder, ProfileOrigin, Shortcuts};
 
 fn profile() -> ModelProfile {
     ModelProfile {
@@ -41,6 +41,7 @@ fn splits_into_the_settings_and_the_saved_profiles() {
         onboarding: None,
         custom_model: None,
         models_folder: None,
+        previous_models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -81,6 +82,7 @@ fn config_round_trips() {
         onboarding: None,
         custom_model: None,
         models_folder: None,
+        previous_models_folder: None,
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),

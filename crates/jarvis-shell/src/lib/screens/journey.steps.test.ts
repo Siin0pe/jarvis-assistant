@@ -16,6 +16,7 @@ import {
 } from "./journey";
 
 const STEPS: OnboardingStep[] = [
+  "folder",
   "welcome",
   "machine",
   "model",
@@ -26,7 +27,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep): OnboardingState {
-  return { steps: STEPS, step, open: true, relaunched: false, machine: null, models: [], profileChosen: false };
+  return { steps: STEPS, step, open: true, relaunched: false, machine: null, models: [], profileChosen: false, modelsFolder: null };
 }
 
 function item(
@@ -51,15 +52,18 @@ function install(phase: InstallPhase, items: ModelItem[]): ModelInstall {
 
 describe("the journey's steps", () => {
   it("walks the list the core sent, from the first to the last", () => {
-    expect(stepPosition(journey("welcome"))).toBe(0);
-    expect(stepPosition(journey("ready"))).toBe(6);
-    expect(previousStep(journey("welcome"))).toBeNull();
+    expect(stepPosition(journey("folder"))).toBe(0);
+    expect(stepPosition(journey("welcome"))).toBe(1);
+    expect(stepPosition(journey("ready"))).toBe(7);
+    expect(previousStep(journey("folder"))).toBeNull();
+    expect(previousStep(journey("welcome"))).toBe("folder");
     expect(nextStep(journey("ready"))).toBeNull();
     expect(previousStep(journey("voice"))).toBe("model");
     expect(nextStep(journey("voice"))).toBe("microphone");
   });
 
   it("offers « Suivant » except past the last step and out of a running download", () => {
+    expect(mayGoNext(journey("folder"), null)).toBe(true);
     expect(mayGoNext(journey("welcome"), null)).toBe(true);
     // The HUD does not know whether a profile was written: the core refuses.
     expect(mayGoNext(journey("model"), null)).toBe(true);
@@ -80,7 +84,7 @@ describe("the journey's steps", () => {
     expect(mayFinish(journey("voice"), ready)).toBe(false);
     // A relaunch ends from any step, whatever the download says: its models
     // are installed (ADR-0072 point 6).
-    for (const step of ["welcome", "model", "download"] as const) {
+    for (const step of ["folder", "welcome", "model", "download"] as const) {
       expect(mayFinish({ ...journey(step), relaunched: true }, running), step).toBe(true);
       expect(mayFinish({ ...journey(step), relaunched: true }, null), step).toBe(true);
     }

@@ -15,8 +15,9 @@ const FULL_BOARD = Object.freeze({ board: "01-plein-ecran.png", x: 0, y: 0, widt
 /** The whole full screen board (`01-plein-ecran.png`). */
 const FULL_SCREEN = { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 };
 
-/** The journey's seven steps, as `OnboardingStep` ids and the rail's words. */
+/** The journey's eight steps, as `OnboardingStep` ids and the rail's words. */
 const JOURNEY_STEPS = Object.freeze([
+  ["folder", "Le dossier"],
   ["welcome", "Bienvenue"],
   ["machine", "La machine"],
   ["model", "Le modèle"],
@@ -68,7 +69,7 @@ export default [
     t: 5000,
     tickets: ["JAR-158"],
   },
-  // The first-launch journey's frame: its seven steps, still empty
+  // The first-launch journey's frame: its eight steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
   // « Prêt » is taken at the end of the demo stream, its models installed,
@@ -76,7 +77,9 @@ export default [
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
     // The steps that carry their own content.
     const tickets =
-      step === "welcome"
+      step === "folder"
+        ? ["JAR-263", "JAR-516"]
+        : step === "welcome"
         ? ["JAR-263", "JAR-264"]
         : step === "machine"
           ? ["JAR-263", "JAR-264", "JAR-434"]

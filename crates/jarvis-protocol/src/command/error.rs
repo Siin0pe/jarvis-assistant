@@ -165,6 +165,13 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
+    /// `onboarding.models_folder`: the folder cannot hold the models.
+    /// Nothing was recorded.
+    #[error("the models folder is refused: {reason:?}")]
+    ModelsFolderRefused {
+        /// Why.
+        reason: crate::ModelsFolderProblem,
+    },
     /// `profile.add`: the file is not a GGUF model (its first bytes are not
     /// `GGUF`). Nothing was recorded.
     #[error("not a GGUF file: {path}")]
@@ -202,6 +209,13 @@ pub enum CommandError {
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
+    /// A models folder operation was refused: see `failure` for what the
+    /// user can do about it.
+    #[error("the models folder cannot be changed: {failure:?}")]
+    ModelsFolderFailed {
+        /// Why.
+        failure: crate::ModelsFolderFailure,
+    },
     /// No service handles this command, or the system offers no way to do
     /// it. Never a pretended success.
     #[error("{command} is not available yet")]
@@ -249,11 +263,13 @@ impl CommandError {
             Self::ShortcutsUnavailable => "shortcuts_unavailable",
             Self::AutostartFailed => "autostart_failed",
             Self::OnboardingRefused { .. } => "onboarding_refused",
+            Self::ModelsFolderRefused { .. } => "models_folder_refused",
             Self::NotAGguf { .. } => "not_a_gguf",
             Self::SplitGguf { .. } => "split_gguf",
             Self::ModelTooLarge { .. } => "model_too_large",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
             Self::ModelUnavailable => "model_unavailable",
+            Self::ModelsFolderFailed { .. } => "models_folder_failed",
             Self::Unavailable { .. } => "unavailable",
             Self::VersionMismatch { .. } => "version_mismatch",
         }
@@ -342,6 +358,9 @@ mod tests {
                 step: crate::OnboardingStep::Model,
                 reason: String::new(),
             },
+            CommandError::ModelsFolderRefused {
+                reason: crate::ModelsFolderProblem::Invalid,
+            },
             CommandError::NotAGguf {
                 path: String::new(),
             },
@@ -357,6 +376,9 @@ mod tests {
                 reason: String::new(),
             },
             CommandError::ModelUnavailable,
+            CommandError::ModelsFolderFailed {
+                failure: crate::ModelsFolderFailure::Busy,
+            },
             CommandError::Unavailable {
                 command: String::new(),
             },
