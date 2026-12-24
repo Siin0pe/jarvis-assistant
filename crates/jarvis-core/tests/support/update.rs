@@ -117,7 +117,8 @@ impl Updater for FakeUpdater {
         self.log.lock().push("install".to_owned());
         let hold = self.hold.lock().take();
         if let Some(released) = hold {
-            released.await.unwrap();
+            // A release dropped lets the install end too.
+            released.await.unwrap_or_default();
         }
         Ok(())
     }
