@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures::future::join_all;
+use futures::stream::{self, StreamExt};
 use jarvis_protocol::{
     ClientRegistration, Command, CommandOutcome, ConnectError, Connection, ConnectionId,
     ConnectionSearch, ConnectionText, ConnectionUrl, FoundServer, McpConnector, RegistryEntry,
@@ -50,12 +50,6 @@ impl std::fmt::Debug for ServerSearch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerSearch").finish_non_exhaustive()
     }
-}
-
-/// A server of the registry that passed the sorting rules, not asked yet.
-struct Candidate {
-    url: ConnectionUrl,
-    publisher: String,
 }
 
 impl ServerSearch {
@@ -121,7 +115,7 @@ impl ServerSearch {
                 return ConnectionSearch::RegistryUnreachable;
             }
         };
-        let mut candidates: Vec<Candidate> = Vec::new();
+        let mut candidates: Vec<FoundServer> = Vec::new();
         for entry in entries.iter().filter(|entry| entry.active) {
             let Some((namespace, short_name)) = entry.name.split_once('/') else {
                 continue;
@@ -138,31 +132,30 @@ impl ServerSearch {
             if let Some(url) = url
                 && !candidates.iter().any(|candidate| candidate.url == url)
             {
-                candidates.push(Candidate { url, publisher });
+                candidates.push(FoundServer {
+                    url,
+                    publisher,
+                    origin: ServerOrigin::Registry,
+                    official: official.is_some(),
+                });
             }
             if candidates.len() == CHECKED_MAX {
                 break;
             }
         }
-        let answers = join_all(
-            candidates
-                .iter()
-                .map(|candidate| self.answers(service, &candidate.url)),
-        )
-        .await;
+        // Started together, read in the registry's order until enough
+        // answered: the ones still being asked are then dropped.
+        let checks: Vec<_> = candidates
+            .into_iter()
+            .map(|server| self.checked(service, server))
+            .collect();
         found(
-            candidates
-                .into_iter()
-                .zip(answers)
-                .filter(|(_candidate, answers)| *answers)
+            stream::iter(checks)
+                .buffered(CHECKED_MAX)
+                .filter_map(std::future::ready)
                 .take(SERVERS_MAX)
-                .map(|(candidate, _answers)| FoundServer {
-                    url: candidate.url,
-                    publisher: candidate.publisher,
-                    origin: ServerOrigin::Registry,
-                    official: official.is_some(),
-                })
-                .collect(),
+                .collect()
+                .await,
         )
     }
 
@@ -171,16 +164,16 @@ impl ServerSearch {
     /// asked: anyone else's server of that name is not a substitute.
     fn known(&self, service: &str) -> Option<Vec<FoundServer>> {
         let wanted = service.to_lowercase();
-        let entries: Vec<_> = catalogue::entries()
+        let mut entries = catalogue::entries()
             .into_iter()
             .filter(|entry| {
                 entry.name.as_str().to_lowercase() == wanted
                     || other_names(entry.id).contains(&wanted.as_str())
             })
-            .collect();
-        (!entries.is_empty()).then(|| {
+            .peekable();
+        entries.peek()?;
+        Some(
             entries
-                .into_iter()
                 .filter(|entry| self.connector.can_sign_in(&entry.url))
                 .map(|entry| FoundServer {
                     publisher: entry.url.host(),
@@ -188,8 +181,13 @@ impl ServerSearch {
                     origin: ServerOrigin::Catalogue,
                     official: true,
                 })
-                .collect()
-        })
+                .collect(),
+        )
+    }
+
+    /// `server`, when it answers.
+    async fn checked(&self, service: &ConnectionText, server: FoundServer) -> Option<FoundServer> {
+        self.answers(service, &server.url).await.then_some(server)
     }
 
     /// Whether the server at `url` speaks MCP: it opens a session, or asks

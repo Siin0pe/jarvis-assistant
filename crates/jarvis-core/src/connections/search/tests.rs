@@ -400,6 +400,19 @@ async fn the_servers_are_asked_at_once_and_a_silent_one_does_not_drop_the_others
     assert_eq!(started.elapsed(), VERIFY_TIMEOUT);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_search_ends_once_three_servers_answered() {
+    let entries = ["a", "b", "c", "d"]
+        .map(|host| entry("io.github.a/slack", &format!("https://{host}.example/mcp")));
+    let setup = setup(
+        MockServerRegistry::listing(entries.to_vec()),
+        servers(&[("https://d.example/mcp", Server::Silent)]),
+    );
+    let started = tokio::time::Instant::now();
+    assert_eq!(urls(search(&setup, "slack").await).len(), 3);
+    assert_eq!(started.elapsed(), Duration::ZERO);
+}
+
 #[tokio::test]
 async fn a_catalogue_service_is_given_without_asking_the_registry() {
     for (service, id) in [
