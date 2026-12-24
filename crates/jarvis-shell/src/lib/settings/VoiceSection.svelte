@@ -58,8 +58,6 @@
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
-  /** How the last « Tester la voix » went, for the live region. */
-  let tested: VoiceTest | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
   let refusal: string | null = $state(null);
@@ -90,7 +88,14 @@
   const voice = $derived(
     shown === null ? null : listed === null ? (shown.voices[shown.language] ?? null) : voiceInUse(listed, shown),
   );
-  const testSaid = $derived(testLine(tested, voice, shown?.language));
+  const testLang = $derived(shown?.language);
+  /** How the last « Tester la voix » went; a change of voice or language forgets it. */
+  let tested = $derived.by<VoiceTest | null>(() => {
+    void voice;
+    void testLang;
+    return null;
+  });
+  const testSaid = $derived(testLine(tested, voice, testLang));
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
   const voiceHelp = $derived(
     voices === "failed"

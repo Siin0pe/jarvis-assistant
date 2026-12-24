@@ -82,6 +82,10 @@ async function mounted() {
       shown.showSettings({ ...SETTINGS, revision: 9, language: "en" });
       await settled();
     },
+    speakFrenchAgain: async () => {
+      shown.showSettings({ ...SETTINGS, revision: 10 });
+      await settled();
+    },
   };
 }
 
@@ -102,6 +106,16 @@ describe("the language and voice step's test line", () => {
     await step.answer();
 
     await step.speakEnglish();
+    expect(step.said()).toBe("");
+  });
+
+  it("does not bring the line back with the language it was said for", async () => {
+    const step = await mounted();
+    await step.press();
+    await step.answer();
+
+    await step.speakEnglish();
+    await step.speakFrenchAgain();
     expect(step.said()).toBe("");
   });
 

@@ -53,8 +53,6 @@
   let putting = $state(false);
   /** Why the last change did not work, for the user. */
   let problem = $state<string | null>(null);
-  /** How the last test listen went, for the live region. */
-  let tested = $state<VoiceTest | null>(null);
 
   // The `settings.changed` that follows an accepted change may come after the
   // answer; the newer of the two is shown (as the settings screen does).
@@ -62,7 +60,15 @@
   const listed = $derived(Array.isArray(voices) ? voices : null);
   const rows = $derived(current === null || listed === null ? [] : voiceChoices(listed, current));
   const chosen = $derived(current === null || listed === null ? null : chosenVoice(listed, current));
-  const testSaid = $derived(testLine(tested, chosen?.id ?? null, current?.language));
+  const testVoiceId = $derived(chosen?.id ?? null);
+  const testLang = $derived(current?.language);
+  /** How the last test listen went; a change of voice or language forgets it. */
+  let tested = $derived.by<VoiceTest | null>(() => {
+    void testVoiceId;
+    void testLang;
+    return null;
+  });
+  const testSaid = $derived(testLine(tested, testVoiceId, testLang));
   const hint = $derived(
     chosen === null
       ? null

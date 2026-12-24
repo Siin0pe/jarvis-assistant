@@ -93,6 +93,25 @@ describe("the voice section's test line", () => {
     expect(section.said()).toBe("");
   });
 
+  it("does not bring the line back with the voice it was said for", async () => {
+    const section = await mounted();
+    await section.press();
+    await section.answer();
+
+    await section.chooseVoice("claire");
+    await section.chooseVoice("estelle");
+    expect(section.said()).toBe("");
+  });
+
+  it("clears a failure once another voice is chosen", async () => {
+    const section = await mounted();
+    await section.press();
+    await section.fail();
+
+    await section.chooseVoice("claire");
+    expect(section.said()).toBe("");
+  });
+
   it("clears the line once the language changes elsewhere", async () => {
     const section = await mounted();
     await section.press();
