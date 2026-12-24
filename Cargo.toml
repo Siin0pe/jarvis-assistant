@@ -20,6 +20,7 @@ members = [
     "plugins/study",
     "plugins/writing",
     "plugins/mail-templates",
+    "plugins/notes",
     "plugins/system",
     "crates/jarvis-models",
     "crates/jarvis-cli",

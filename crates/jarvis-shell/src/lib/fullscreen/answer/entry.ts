@@ -31,6 +31,8 @@ export function refusal(outcome: CommandOutcome): string | null {
   switch (outcome.error.code) {
     case "model_unavailable":
       return texts.entry.modelUnavailable;
+    case "update_installing":
+      return texts.entry.updateInstalling;
     case "invalid_argument":
       return outcome.error.reason;
     default:

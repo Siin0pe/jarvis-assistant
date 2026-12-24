@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
-    UserInput, WakeSource,
+    TurnId, UserInput, WakeSource,
 };
 
 use super::Orchestrator;
@@ -51,9 +51,7 @@ impl Orchestrator {
             Command::TurnSubmit { text } => match self.typed_answer(&text).await {
                 Some(outcome) => outcome,
                 None => match self.model_ready() {
-                    Ok(()) => CommandOutcome::TurnStarted {
-                        turn_id: self.submit(UserInput::Text { text }).await,
-                    },
+                    Ok(()) => started(self.submit(UserInput::Text { text }).await),
                     Err(error) => CommandOutcome::Rejected { error },
                 },
             },
@@ -163,8 +161,11 @@ impl Orchestrator {
                 error: crate::models_move::moving_error(),
             }
         } else if self.has_profile(&profile) {
-            self.interrupt_current().await;
-            accepted(self.profiles.select(&profile).await)
+            // Held until the switch is accepted: no install starts in between.
+            match self.interrupt_for_change().await {
+                Ok(_running) => accepted(self.profiles.select(&profile).await),
+                Err(error) => CommandOutcome::Rejected { error },
+            }
         } else {
             CommandOutcome::Rejected {
                 error: CommandError::UnknownProfile { profile },
@@ -204,9 +205,7 @@ impl Orchestrator {
             plugin_id: action.plugin_id.clone(),
             text: label,
         };
-        CommandOutcome::TurnStarted {
-            turn_id: self.start_with(input, None, None, Some(action)).await,
-        }
+        started(self.start_with(input, None, None, Some(action)).await)
     }
 
     /// Whether `config.toml` has the profile `name`.
@@ -226,6 +225,13 @@ impl Orchestrator {
             ) => Err(CommandError::ModelUnavailable),
             Some(ModelHealth::Ready | ModelHealth::Degraded { .. }) | None => Ok(()),
         }
+    }
+}
+
+fn started(result: Result<TurnId, CommandError>) -> CommandOutcome {
+    match result {
+        Ok(turn_id) => CommandOutcome::TurnStarted { turn_id },
+        Err(error) => CommandOutcome::Rejected { error },
     }
 }
 

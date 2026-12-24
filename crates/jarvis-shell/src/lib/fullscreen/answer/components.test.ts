@@ -320,6 +320,13 @@ describe("the keyboard entry", () => {
     expect(find<HTMLInputElement>(root, "input").value).toBe("a");
   });
 
+  it("says that Jarvis is updating", async () => {
+    const { root } = mountComposer(null, { status: "rejected", error: { code: "update_installing" } });
+    key(document.body, { key: "a" });
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Jarvis se met à jour : réessaie dans un instant."));
+  });
+
   it("cannot be opened or sent while the model cannot answer", async () => {
     const { root, sent } = mountComposer(null, undefined, false);
     key(document.body, { key: "Q" });

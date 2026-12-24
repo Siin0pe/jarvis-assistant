@@ -168,9 +168,7 @@ impl Orchestrator {
     /// conversation (ADR-0127).
     ///
     /// The voice first: a listening transition under way would delay it.
-    /// The turn last: what is said while it ends is no longer a request,
-    /// and an update being installed, which holds the turns, does not
-    /// delay the pause.
+    /// The turn last: what is said while it ends is no longer a request.
     pub(super) async fn suspend(&self) {
         self.voice.stop().await;
         self.listen.pause().await;

@@ -1,0 +1,23 @@
+# Jarvis's notes plugin: keeps what the user asks to note on this computer,
+# and lists, searches, reads, changes and removes it. It reaches nothing
+# outside its own file and needs no right. A note is changed or removed by an
+# id a tool gave (ADR-0112), and a removal asks first, on a card that names
+# the note by the line a tool wrote for it (ADR-0139).
+[plugin]
+id = "jarvis.notes"
+name = "Mes notes"
+description = "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande."
+version = "0.1.0"
+api = "1"
+icon = "document"
+defaultEnabled = false
+
+[engine]
+mcp = [{ name = "notes", bin = "jarvis-notes" }]
+tools = [
+  { name = "notes.add", label = { en = "Take a note", fr = "Prendre une note" }, summary = { en = 'Take the note "{/text}"', fr = "Noter « {/text} »" } },
+  { name = "notes.list", label = { en = "List or search the notes", fr = "Lister ou chercher les notes" }, access = "reads", summary = { en = "List the notes", fr = "Lister les notes" } },
+  { name = "notes.read", ids = ["/id"], label = { en = "Read a note", fr = "Lire une note" }, access = "reads", summary = { en = "Read a note", fr = "Lire une note" } },
+  { name = "notes.update", ids = ["/id"], label = { en = "Change a note", fr = "Modifier une note" }, summary = { en = 'Write "{/text}" in place of a note', fr = "Écrire « {/text} » à la place d'une note" } },
+  { name = "notes.remove", confirm = "delete_data", ids = ["/id"], label = { en = "Remove a note", fr = "Effacer une note" }, summary = { en = "Remove a note", fr = "Effacer une note" } },
+]
