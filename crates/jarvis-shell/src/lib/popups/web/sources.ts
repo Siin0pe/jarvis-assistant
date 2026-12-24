@@ -40,8 +40,10 @@ export function linkOf(url: string): string | null {
 
 /**
  * Whether `hostname`, as `URL` gives it, is this machine or a network the
- * user does not browse by a link in a search result: `localhost` (a trailing
- * dot included), the HUD's `tauri.localhost`, and any IP address that is
+ * user does not browse by a link in a search result: a name without a dot
+ * (`localhost`, `ip6-localhost`, a box of the local network) or ending in
+ * `.localhost` (the HUD's `tauri.localhost`) or `.localdomain` (the aliases a
+ * hosts file gives the loopback), trailing dots apart, and any IP address that is
  * loopback, unspecified, private, link-local or multicast, however it was
  * written. `URL` already reads `127.1`, `2130706433` and `0x7f.0.0.1` as
  * dotted IPv4, and `[::ffff:127.0.0.1]` as `[::ffff:7f00:1]`; what it gives
@@ -49,11 +51,11 @@ export function linkOf(url: string): string | null {
  */
 function isLocal(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.+$/, "");
-  if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (host.startsWith("[") && host.endsWith("]")) {
     const bytes = ipv6Bytes(host.slice(1, -1));
     return bytes === null || isLocalV6(bytes);
   }
+  if (!host.includes(".") || /\.(localhost|localdomain[46]?)$/.test(host)) return true;
   const v4 = ipv4Bytes(host);
   return v4 !== null && isLocalV4(v4);
 }
