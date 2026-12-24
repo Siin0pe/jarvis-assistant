@@ -8,6 +8,9 @@ use bytesize::ByteSize;
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum FilesError {
+    /// The system did not list its drives.
+    #[error("the drives could not be read: {0}")]
+    Drives(#[source] Box<dyn std::error::Error + Send + Sync>),
     /// Not an absolute path free of `..`.
     #[error("{0:?} is not an absolute path without '..'")]
     NotAbsolute(String),

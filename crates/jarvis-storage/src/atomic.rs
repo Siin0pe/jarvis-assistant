@@ -27,7 +27,7 @@ use tempfile::NamedTempFile;
 /// The folder or the file cannot be written; the previous file is kept.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let folder = match path.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        Some(folder) if !folder.is_empty() => folder,
         _ => Path::new("."),
     };
     let mut file = NamedTempFile::new_in(folder)?;

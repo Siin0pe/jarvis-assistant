@@ -281,7 +281,7 @@ fn shortenable(message: &mut ChatMessage) -> Option<&mut String> {
 /// it, keeping whole characters, and ends it with the truncation note. A
 /// `text` longer than the note always gets shorter.
 fn truncate(text: &mut String, excess: usize) {
-    let body = text.strip_suffix(TRUNCATED).unwrap_or(text).len();
+    let body = text.trim_suffix(TRUNCATED).len();
     // The note's own length on top, so what is added is cut too.
     let cut = excess.saturating_mul(3).saturating_add(TRUNCATED.len() + 3);
     text.truncate(text.floor_char_boundary(body.saturating_sub(cut)));

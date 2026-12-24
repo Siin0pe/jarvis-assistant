@@ -399,8 +399,7 @@ impl SessionStore for MockSessionStore {
                 preview: session
                     .turns
                     .first()
-                    .map(|turn| turn.input.preview())
-                    .unwrap_or_default(),
+                    .map_or_default(|turn| turn.input.preview()),
                 turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,

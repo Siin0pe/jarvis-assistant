@@ -357,7 +357,7 @@ fn run(
         }
         FilesTool::Drives => {
             parse_json_object::<NoArgs>(arguments)?;
-            (Ok(Content::Text(crate::drives::listed())), Vec::new())
+            (crate::drives::listed().map(Content::Text), Vec::new())
         }
     })
 }

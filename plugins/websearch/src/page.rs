@@ -111,9 +111,7 @@ fn plain(body: &str, url: &Url, cut: bool, max_text: usize) -> Page {
 /// The media type without its parameters, lowercased; empty when the server
 /// gave none (or none `mime` could read).
 fn essence(content_type: Option<&Mime>) -> String {
-    content_type
-        .map(|kind| kind.essence_str().to_ascii_lowercase())
-        .unwrap_or_default()
+    content_type.map_or_default(|kind| kind.essence_str().to_ascii_lowercase())
 }
 
 /// Whether this tool reads that media type. A server that names none gets
@@ -128,8 +126,7 @@ fn is_readable(essence: &str) -> bool {
 /// The host of `url` without a leading `www.`.
 pub(crate) fn site_of(url: &Url) -> String {
     url.host_str()
-        .map(|host| host.strip_prefix("www.").unwrap_or(host).to_owned())
-        .unwrap_or_default()
+        .map_or_default(|host| host.trim_prefix("www.").to_owned())
 }
 
 /// `text` with its lines trimmed and at most one blank line between

@@ -30,6 +30,7 @@ crates/
   jarvis-process/     child processes that die with Jarvis, with their whole tree
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
   jarvis-ooxml/       OOXML packages and Word documents: the ZIP container, an XML tree, page-aware .docx reading and a new sheet
+  jarvis-desktop/     the computer, the same on Windows, Linux and macOS: battery, sound volume, applications
   jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)

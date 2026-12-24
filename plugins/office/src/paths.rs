@@ -51,10 +51,7 @@ fn same_path(left: &str, right: &str) -> bool {
 
 /// A path as Windows compares it.
 fn normalize(path: &str) -> String {
-    path.strip_prefix(r"\\?\")
-        .unwrap_or(path)
-        .replace('/', "\\")
-        .to_lowercase()
+    path.trim_prefix(r"\\?\").replace('/', "\\").to_lowercase()
 }
 
 #[cfg(test)]

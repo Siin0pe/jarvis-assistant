@@ -22,8 +22,7 @@ impl Database {
         let preview: String = session
             .turns
             .first()
-            .map(|turn| turn.input.preview())
-            .unwrap_or_default();
+            .map_or_default(|turn| turn.input.preview());
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)

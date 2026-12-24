@@ -80,8 +80,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 let windows = context
                     .app_handle()
                     .try_state::<bridge::Bridge>()
-                    .map(|bridge| bridge.jarvis.plugin_windows().clone())
-                    .unwrap_or_default();
+                    .map_or_default(|bridge| bridge.jarvis.plugin_windows().clone());
                 let path = request.uri().path().to_owned();
                 tauri::async_runtime::spawn_blocking(move || {
                     responder.respond(plugin_windows::respond(&windows, &path));

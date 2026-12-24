@@ -130,6 +130,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0126](ADR-0126-attached-files.md) | A typed request carries the paths of its files, never their content; the core opens each one, before the model answers, with the tool whose manifest lists its kind, and an image goes in the request itself; `files.read` shows an image and reads a long text in parts; a pasted image is a file the user places | Proposed |
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
+| [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
 
 ## Template
 
