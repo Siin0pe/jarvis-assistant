@@ -45,6 +45,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   still without a value. It sends nothing: the model sends the filled mail with
   the send tool of the user's mail connection (Gmail, Outlook)
   ([ADR-0098](../docs/decisions/ADR-0098-mail-templates-plugin.md)).
+- `notes/`: `jarvis.notes` keeps the user's notes on the computer, lists and
+  searches them, and reads, changes and removes them
+  ([ADR-0139](../docs/decisions/ADR-0139-notes-plugin.md)).
 
 ## How Jarvis finds a plugin
 

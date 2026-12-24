@@ -66,13 +66,18 @@ impl Orchestrator {
                 self.confirm(Confirmation::ModelNotReady, lang);
                 return;
             }
-            self.start_with(
-                UserInput::Voice { text, lang },
-                Some(spoken),
-                instruction,
-                None,
-            )
-            .await;
+            let started = self
+                .start_with(
+                    UserInput::Voice { text, lang },
+                    Some(spoken),
+                    instruction,
+                    None,
+                )
+                .await;
+            // Its one refusal: an update is being installed.
+            if started.is_err() {
+                self.confirm(Confirmation::UpdateInstalling, lang);
+            }
         }
     }
 
@@ -83,8 +88,13 @@ impl Orchestrator {
             self.confirm(Confirmation::ModelNotReady, lang);
             return;
         }
-        self.start_rest(UserInput::Voice { text, lang }, spoken)
+        let started = self
+            .start_rest(UserInput::Voice { text, lang }, spoken)
             .await;
+        // Its one refusal: an update is being installed.
+        if started.is_err() {
+            self.confirm(Confirmation::UpdateInstalling, lang);
+        }
     }
 
     /// Runs `command`, said in `lang` with its speech ended at

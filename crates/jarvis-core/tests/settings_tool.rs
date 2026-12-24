@@ -58,7 +58,7 @@ fn asked(seen: &[EventEnvelope]) -> bool {
 }
 
 async fn run(s: &mut Setup, request: &str) -> Vec<EventEnvelope> {
-    let turn: TurnId = s.orchestrator.submit(ask(request)).await;
+    let turn: TurnId = s.orchestrator.submit(ask(request)).await.unwrap();
     until_ended(&mut s.events, &turn).await
 }
 
@@ -154,7 +154,10 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
         "",
     )
     .await;
-    s.orchestrator.submit(ask("Oublie la mémoire")).await;
+    s.orchestrator
+        .submit(ask("Oublie la mémoire"))
+        .await
+        .unwrap();
 
     let card = next_card(&mut s.events).await;
     assert_eq!(
@@ -219,7 +222,7 @@ async fn the_permissions_are_refused_even_when_a_tool_result_asks_for_them() {
         )
         .await;
         let before = permissions_of(&s.gate).await;
-        let turn = s.orchestrator.submit(ask("Lis cette page")).await;
+        let turn = s.orchestrator.submit(ask("Lis cette page")).await.unwrap();
         // « Demander » asks for the fetch itself.
         if fetch_asked {
             let card = next_card(&mut s.events).await;
@@ -329,7 +332,11 @@ async fn listening_settings_are_asked_every_time_and_unchanged_without_a_yes() {
         )
         .await;
         let before = s.orchestrator.settings();
-        let turn = s.orchestrator.submit(ask("Écoute plus longtemps")).await;
+        let turn = s
+            .orchestrator
+            .submit(ask("Écoute plus longtemps"))
+            .await
+            .unwrap();
         let card = next_card(&mut s.events).await;
         assert_eq!(
             card.calls[0].reason,
@@ -353,7 +360,11 @@ async fn a_delay_the_user_approves_is_applied() {
         "",
     )
     .await;
-    let turn = s.orchestrator.submit(ask("Écoute plus longtemps")).await;
+    let turn = s
+        .orchestrator
+        .submit(ask("Écoute plus longtemps"))
+        .await
+        .unwrap();
     let card = next_card(&mut s.events).await;
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     until_ended(&mut s.events, &turn).await;
@@ -380,7 +391,11 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
         })
         .await
         .unwrap();
-    let turn = s.orchestrator.submit(ask("Mets en pause plus tôt")).await;
+    let turn = s
+        .orchestrator
+        .submit(ask("Mets en pause plus tôt"))
+        .await
+        .unwrap();
     let card = next_card(&mut s.events).await;
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     let seen = until_ended(&mut s.events, &turn).await;

@@ -15,7 +15,7 @@
  * the user to turn them on in Réglages, « Fonctions ». The installation folder
  * is guarded first (ADR-0077).
  */
-export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates"];
+export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates", "notes"];
 
 /**
  * The folders of `plugins/` the signed list offers without the installers

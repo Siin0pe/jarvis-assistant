@@ -204,8 +204,7 @@ impl Updater for TauriUpdater {
         Ok(DownloadOutcome::Done)
     }
 
-    async fn install(&self, restart: bool) -> Result<(), UpdaterError> {
-        let app = self.app()?.clone();
+    async fn install(&self) -> Result<(), UpdaterError> {
         let (update, bytes) = {
             let mut found = self.found.lock();
             match (found.update.clone(), found.bytes.take()) {
@@ -218,12 +217,15 @@ impl Updater for TauriUpdater {
             .await
             .map_err(|error| UpdaterError::Failed(format!("the install task failed: {error}")))?
             .map_err(|error| failed(&error))?;
-        // On Windows the installer has taken over and ended Jarvis already;
-        // elsewhere the new version runs at the next launch.
-        if restart {
-            app.restart();
-        }
         Ok(())
+    }
+
+    fn restart(&self) {
+        // On Windows the installer has taken over and ended Jarvis already.
+        match self.app() {
+            Ok(app) => app.restart(),
+            Err(error) => tracing::warn!(%error, "cannot restart on the new version"),
+        }
     }
 }
 
@@ -253,9 +255,12 @@ impl Updater for NoUpdater {
         Err(UpdaterError::Unavailable(NO_KEY.to_owned()))
     }
 
-    async fn install(&self, _restart: bool) -> Result<(), UpdaterError> {
+    async fn install(&self) -> Result<(), UpdaterError> {
         Err(UpdaterError::Unavailable(NO_KEY.to_owned()))
     }
+
+    // Nothing was installed.
+    fn restart(&self) {}
 }
 
 #[cfg(test)]

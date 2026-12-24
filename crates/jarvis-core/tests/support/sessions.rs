@@ -47,7 +47,7 @@ pub(crate) async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
 
 /// Asks `text` and waits for the turn's end.
 pub(crate) async fn turn(s: &mut support::Setup, text: &str) -> TurnId {
-    let turn_id = s.orchestrator.submit(ask(text)).await;
+    let turn_id = s.orchestrator.submit(ask(text)).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     turn_id
 }

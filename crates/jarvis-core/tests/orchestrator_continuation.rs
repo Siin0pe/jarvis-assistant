@@ -220,7 +220,7 @@ async fn a_typed_request_is_not_gone_on_with() {
     let typed = UserInput::Text {
         text: "Bonjour".to_owned(),
     };
-    rig.orchestrator.submit(typed).await;
+    rig.orchestrator.submit(typed).await.unwrap();
     until(&mut rig.events, |envelope| {
         matches!(envelope.event, Event::TurnStarted { .. })
     })

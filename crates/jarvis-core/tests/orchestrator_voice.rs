@@ -36,7 +36,7 @@ async fn a_spoken_turn_is_ended_once_after_its_last_sentence() {
         FakeTools::new(&[]),
         true,
     );
-    let turn = s.orchestrator.submit(ask("salut")).await;
+    let turn = s.orchestrator.submit(ask("salut")).await.unwrap();
     until_ended(&mut s.events, &turn).await;
     assert_eq!(s.voice.spoken().len(), 2);
     assert_eq!(s.voice.ended(), vec![turn]);
@@ -45,7 +45,7 @@ async fn a_spoken_turn_is_ended_once_after_its_last_sentence() {
 #[tokio::test]
 async fn a_turn_not_spoken_is_not_ended_on_the_voice() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
-    let turn = s.orchestrator.submit(ask("salut")).await;
+    let turn = s.orchestrator.submit(ask("salut")).await.unwrap();
     until_ended(&mut s.events, &turn).await;
     assert_eq!(s.voice.spoken(), Vec::new());
     assert_eq!(s.voice.ended(), Vec::new());
@@ -140,7 +140,7 @@ async fn stop_while_thinking(stop: &str, window_open: bool) {
     );
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
-    let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     if !window_open {
         // The voice's events are handled in order: the window is closed
@@ -201,7 +201,7 @@ async fn a_barge_in_ends_the_turn() {
     );
     // At rest: a barge-in counts in every state (EF-05).
     let _listener = s.orchestrator.listen().unwrap();
-    let turn_id = s.orchestrator.submit(ask("météo")).await;
+    let turn_id = s.orchestrator.submit(ask("météo")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
     s.voice.emit(VoiceEvent::BargeIn);
@@ -297,7 +297,7 @@ async fn speech_state_and_first_word_come_from_the_voice() {
 async fn a_first_word_heard_after_the_end_is_kept_in_the_session() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     assert_eq!(
         s.orchestrator.session().turns[0]
@@ -398,7 +398,7 @@ async fn no_sentence_is_spoken_after_the_interruption() {
         true,
         Arc::new(HeldVoice::default()),
     );
-    let turn_id = s.orchestrator.submit(ask("résume")).await;
+    let turn_id = s.orchestrator.submit(ask("résume")).await.unwrap();
     while s.voice.inner.spoken().is_empty() {
         tokio::task::yield_now().await;
     }

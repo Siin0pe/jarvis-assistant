@@ -11,7 +11,7 @@
 use std::time::Duration;
 
 use jarvis_protocol::{
-    Lang, Millis, ModelProfile, Timestamp, Turn, TurnContext, TurnStatus, UserInput,
+    CommandError, Lang, Millis, ModelProfile, Timestamp, Turn, TurnContext, TurnStatus, UserInput,
 };
 
 use super::Orchestrator;
@@ -150,12 +150,21 @@ impl Orchestrator {
     /// last request: outside the listening window, it is no request by
     /// itself. So it starts nothing when that turn called a tool meanwhile,
     /// and leaves it running unless it did so while it was being stopped.
-    pub(super) async fn start_rest(&self, input: UserInput, spoken: SpokenAt) {
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::UpdateInstalling`] while an update is installed.
+    pub(super) async fn start_rest(
+        &self,
+        input: UserInput,
+        spoken: SpokenAt,
+    ) -> Result<(), CommandError> {
         let mut running = self.running.lock().await;
         if self.goes_on(spoken.start_ms) {
-            if let Some(previous) = running.take() {
-                self.stop(previous).await;
+            if running.installing() {
+                return Err(CommandError::UpdateInstalling);
             }
+            self.end_turn_in(&mut running).await;
             let profile = self.profiles.active();
             let context = {
                 let mut shared = self.shared.lock();
@@ -166,10 +175,11 @@ impl Orchestrator {
             };
             if let Some(context) = context {
                 self.launch(&mut running, context).await;
-                return;
+                return Ok(());
             }
         }
         tracing::info!("the last request called a tool meanwhile, its rest is dropped");
+        Ok(())
     }
 
     /// The user turned to something else (« Jarvis », the push-to-talk key,

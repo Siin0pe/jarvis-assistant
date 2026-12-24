@@ -41,6 +41,11 @@ struct Setup {
 }
 
 impl Setup {
+    /// Types `text`, which starts a turn.
+    async fn ask(&self, text: &str) -> TurnId {
+        self.orchestrator.submit(ask(text)).await.unwrap()
+    }
+
     /// The announcements and ends published since the last call, each with
     /// its time since `t0`. Lets every woken task run first.
     async fn seen(&self) -> Vec<(u64, Seen)> {
@@ -170,7 +175,7 @@ fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
 #[tokio::test(start_paused = true)]
 async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
     let s = setup(true);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
 
     s.at(1_499).await;
     assert_eq!(s.seen().await, []);
@@ -200,7 +205,7 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
 #[tokio::test(start_paused = true)]
 async fn a_quick_answer_announces_nothing() {
     let s = setup(true);
-    s.orchestrator.submit(ask("salut")).await;
+    s.ask("salut").await;
     s.at(1_000).await;
     s.engine.send(EngineEvent::TextDelta("Salut !".into()));
     s.at(1_200).await;
@@ -213,7 +218,7 @@ async fn a_quick_answer_announces_nothing() {
 #[tokio::test(start_paused = true)]
 async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
     let s = setup(true);
-    s.orchestrator.submit(ask("raconte")).await;
+    s.ask("raconte").await;
     s.at(1_000).await;
     s.engine.send(EngineEvent::TextDelta("Alors, ".into()));
     // No text for 1.5 s after the last: shown again, never said.
@@ -231,7 +236,7 @@ async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
 #[tokio::test(start_paused = true)]
 async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
     let s = setup(true);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
     s.at(7_000).await;
@@ -259,7 +264,7 @@ fn slow_notice() -> Seen {
 #[tokio::test(start_paused = true)]
 async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
     let s = setup(true);
-    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.ask("regarde mon écran").await;
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
     s.engine
@@ -287,7 +292,7 @@ async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
 #[tokio::test(start_paused = true)]
 async fn a_slow_tool_never_speaks_over_an_answer_under_way() {
     let s = setup(true);
-    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.ask("regarde mon écran").await;
     s.at(100).await;
     s.engine.send(EngineEvent::TextDelta("D'accord. ".into()));
     s.at(200).await;
@@ -308,7 +313,7 @@ async fn a_slow_tool_never_speaks_over_an_answer_under_way() {
 #[tokio::test(start_paused = true)]
 async fn a_slow_tool_is_only_shown_when_the_answers_are_not_spoken() {
     let s = setup(false);
-    s.orchestrator.submit(ask("regarde mon écran")).await;
+    s.ask("regarde mon écran").await;
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
     s.engine
@@ -334,7 +339,7 @@ async fn a_slow_tool_is_only_shown_when_the_answers_are_not_spoken() {
 #[tokio::test(start_paused = true)]
 async fn a_plan_announced_keeps_the_wait_unsaid() {
     let s = setup(true);
-    let turn_id = s.orchestrator.submit(ask("supprime a.txt")).await;
+    let turn_id = s.ask("supprime a.txt").await;
     s.at(500).await;
     // « Je vais supprimer a.txt, d'accord ? », then the card waits for the user.
     s.bus.publish(
@@ -355,7 +360,7 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
 #[tokio::test(start_paused = true)]
 async fn only_a_plan_of_this_turn_counts() {
     let s = setup(true);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(500).await;
     // Plans of another turn, and of no turn, are not this turn's.
     s.bus.publish(
@@ -378,7 +383,7 @@ async fn only_a_plan_of_this_turn_counts() {
 #[tokio::test(start_paused = true)]
 async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
     let s = setup(true);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(500).await;
     // Published with no yield between them: the relay misses some and
     // cannot know whether a plan of its turn was among them.
@@ -410,7 +415,7 @@ async fn stop_said_ends_the_timers_with_the_turn() {
         .try_handle(Command::ListenWake)
         .await
         .unwrap();
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(1_000).await;
     s.voice.emit(VoiceEvent::Final {
         text: "Jarvis, stop !".into(),
@@ -428,7 +433,7 @@ async fn stop_said_ends_the_timers_with_the_turn() {
 #[tokio::test(start_paused = true)]
 async fn an_interrupted_turn_announces_nothing_more() {
     let s = setup(true);
-    let turn_id = s.orchestrator.submit(ask("cherche la météo")).await;
+    let turn_id = s.ask("cherche la météo").await;
     s.at(2_000).await;
     s.orchestrator.interrupt(&turn_id).await.unwrap();
     s.at(60_000).await;
@@ -444,7 +449,7 @@ async fn an_interrupted_turn_announces_nothing_more() {
 #[tokio::test(start_paused = true)]
 async fn speech_stop_keeps_the_wait_unsaid() {
     let s = setup(true);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(2_000).await;
     s.orchestrator.stop_speech().await;
     s.at(10_000).await;
@@ -461,7 +466,7 @@ async fn speech_stop_keeps_the_wait_unsaid() {
 #[tokio::test(start_paused = true)]
 async fn with_the_voice_off_the_wait_is_only_shown() {
     let s = setup(false);
-    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.ask("cherche la météo").await;
     s.at(6_001).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -479,7 +484,7 @@ async fn with_the_voice_off_the_wait_is_only_shown() {
 #[tokio::test(start_paused = true)]
 async fn an_interrupted_turn_closes_its_notice() {
     let s = setup(true);
-    let turn_id = s.orchestrator.submit(ask("cherche la météo")).await;
+    let turn_id = s.ask("cherche la météo").await;
     s.at(7_000).await;
     s.orchestrator.interrupt(&turn_id).await.unwrap();
     let seen = s.seen().await;

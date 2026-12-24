@@ -129,7 +129,7 @@ maxMib: Mib, } | { "code": "voice_unavailable",
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "model_unavailable" } | { "code": "models_folder_failed", 
+reason: string, } | { "code": "model_unavailable" } | { "code": "update_installing" } | { "code": "models_folder_failed", 
 /**
  * Why.
  */

@@ -36,7 +36,7 @@ async fn a_turn_publishes_its_events_and_speaks_its_sentences() {
         FakeTools::new(&[]),
         true,
     );
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
 
     let kinds: Vec<&str> = events
@@ -89,7 +89,11 @@ async fn the_time_and_the_system_come_from_the_application() {
     // The clock of the tests is stopped at NOW_MS; the configuration says
     // `freebsd`: the core reads neither the clock nor the system.
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
-    let turn_id = s.orchestrator.submit(ask("quelle heure est-il ?")).await;
+    let turn_id = s
+        .orchestrator
+        .submit(ask("quelle heure est-il ?"))
+        .await
+        .unwrap();
     until_ended(&mut s.events, &turn_id).await;
 
     let session = s.orchestrator.session();
@@ -113,7 +117,7 @@ async fn the_time_and_the_system_come_from_the_application() {
 #[tokio::test]
 async fn with_the_voice_off_nothing_is_spoken() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
-    let turn_id = s.orchestrator.submit(ask("salut")).await;
+    let turn_id = s.orchestrator.submit(ask("salut")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.voice.spoken(), []);
     // The answer is shown all the same.
@@ -133,7 +137,7 @@ async fn tool_calls_are_relayed_and_kept_in_the_turn() {
         FakeTools::new(&[("jarvis.files", "files.search", returns("x.docx"))]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("cherche")).await;
+    let turn_id = s.orchestrator.submit(ask("cherche")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     let kinds: Vec<&str> = events
         .iter()
@@ -165,7 +169,7 @@ async fn the_text_after_a_tool_call_starts_on_a_new_line() {
         FakeTools::new(&[("jarvis.files", "files.search", returns("x.docx"))]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("cherche")).await;
+    let turn_id = s.orchestrator.submit(ask("cherche")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     let deltas: String = events
         .iter()
@@ -189,7 +193,7 @@ async fn ui_show_opens_the_view() {
         FakeTools::new(&[]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("plein écran")).await;
+    let turn_id = s.orchestrator.submit(ask("plein écran")).await.unwrap();
     let events = until_ended(&mut s.events, &turn_id).await;
     let kinds: Vec<&str> = events
         .iter()
@@ -214,7 +218,7 @@ async fn interrupts_the_real_loop_within_200_ms() {
         FakeTools::new(&[]),
         true,
     );
-    let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     // Started, then the first delta: the model is mid-answer.
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -248,10 +252,14 @@ async fn a_new_request_ends_the_running_turn_first() {
         FakeTools::new(&[]),
         false,
     );
-    let first = s.orchestrator.submit(ask("cherche")).await;
+    let first = s.orchestrator.submit(ask("cherche")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
-    let second = s.orchestrator.submit(ask("non, plutôt autre chose")).await;
+    let second = s
+        .orchestrator
+        .submit(ask("non, plutôt autre chose"))
+        .await
+        .unwrap();
     let ended = until_ended(&mut s.events, &first).await;
     assert!(matches!(
         ended.last().unwrap().event,
@@ -279,7 +287,7 @@ async fn dropping_the_orchestrator_ends_the_running_turn() {
         FakeTools::new(&[]),
         false,
     );
-    let turn_id = s.orchestrator.submit(ask("x")).await;
+    let turn_id = s.orchestrator.submit(ask("x")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     drop(s.orchestrator);
     let ended = until_ended(&mut s.events, &turn_id).await;
@@ -295,7 +303,7 @@ async fn dropping_the_orchestrator_ends_the_running_turn() {
 #[tokio::test]
 async fn interrupting_a_finished_turn_changes_nothing() {
     let mut s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
-    let turn_id = s.orchestrator.submit(ask("x")).await;
+    let turn_id = s.orchestrator.submit(ask("x")).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     s.orchestrator.interrupt(&turn_id).await.unwrap();
     assert!(s.events.try_recv().is_err());
@@ -374,7 +382,7 @@ impl Engine for Panicking {
 async fn a_panic_in_the_turn_still_ends_it() {
     let engine = std::sync::Arc::new(Panicking::default());
     let (orchestrator, mut events) = setup_engine(engine.clone());
-    let turn_id = orchestrator.submit(ask("x")).await;
+    let turn_id = orchestrator.submit(ask("x")).await.unwrap();
     let ended = until_ended(&mut events, &turn_id).await;
     let Event::TurnEnded { status, error, .. } = &ended.last().unwrap().event else {
         panic!("{ended:?}");
@@ -389,6 +397,6 @@ async fn a_panic_in_the_turn_still_ends_it() {
     let cancel = engine.cancel.lock().clone().unwrap();
     assert!(cancel.is_cancelled());
     // The orchestrator goes on: the next turn starts after it.
-    let next_turn = orchestrator.submit(ask("y")).await;
+    let next_turn = orchestrator.submit(ask("y")).await.unwrap();
     until_ended(&mut events, &next_turn).await;
 }

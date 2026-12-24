@@ -98,7 +98,7 @@ async fn resuming_the_open_conversation_changes_nothing() {
 async fn resuming_an_unknown_conversation_leaves_the_running_turn_alone() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
-    let turn_id = orchestrator.submit(ask("long")).await;
+    let turn_id = orchestrator.submit(ask("long")).await.unwrap();
     let missing = SessionId::new("missing");
 
     assert_eq!(
@@ -129,12 +129,12 @@ async fn resuming_an_unknown_conversation_leaves_the_running_turn_alone() {
 async fn resuming_interrupts_the_running_turn_first() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, history, sessions) = with_engine(engine.clone());
-    let first = orchestrator.submit(ask("a")).await;
+    let first = orchestrator.submit(ask("a")).await.unwrap();
     engine.send(done(TurnStatus::Done));
     until_ended(&mut events, &first).await;
     let past = orchestrator.session().id;
     orchestrator.close_session().await;
-    let running = orchestrator.submit(ask("long")).await;
+    let running = orchestrator.submit(ask("long")).await.unwrap();
     engine.send(EngineEvent::TextDelta("début".into()));
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
 
