@@ -119,7 +119,8 @@
 <!-- A plugin's popup sits over whatever screen is shown. -->
 <Popups
   popups={state.popups}
-  {clock}
+  clock={store?.clock ?? clock}
+  calendar={clock}
   {send}
   reducedMotion={state.settings?.reducedMotion ?? false}
 />

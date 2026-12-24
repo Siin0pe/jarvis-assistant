@@ -7,7 +7,7 @@
   // motion (ENF-07).
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
-  import type { Clock } from "../clock";
+  import { systemClock, type Clock } from "../clock";
   import type { PopupView } from "../stores/hud";
   import { stillMotion } from "../still";
   import PopupCard from "./PopupCard.svelte";
@@ -17,14 +17,16 @@
   interface Props {
     /** The popups the store keeps, oldest first. */
     popups: readonly PopupView[];
-    /** The HUD's clock, in ms. */
+    /** The HUD's clock, in ms: the core's, which `popup.shown` is stamped with. */
     clock: Clock;
+    /** The calendar's time, since the epoch: when a file was changed is told on it. */
+    calendar?: Clock;
     send: Send;
     /** The core's `reducedMotion` setting; the system's preference also counts. */
     reducedMotion: boolean;
   }
 
-  let { popups, clock, send, reducedMotion }: Props = $props();
+  let { popups, clock, calendar = systemClock, send, reducedMotion }: Props = $props();
 
   /** At most 30 frames a second (§ 6.5); 1 ms early still counts as on time. */
   const FRAME_MS = 1000 / 30 - 1;
@@ -54,6 +56,12 @@
       Number.POSITIVE_INFINITY,
     ),
   );
+
+  /** Read again at each frame drawn. */
+  const calendarMs = $derived.by(() => {
+    void now;
+    return calendar.now();
+  });
 
   let frameId: number | null = null;
   let wait: ReturnType<typeof setTimeout> | null = null;
@@ -120,5 +128,5 @@
 </script>
 
 {#if shown !== null}
-  <PopupCard view={shown.view} nowMs={now} reducedMotion={still} {send} onclose={close} />
+  <PopupCard view={shown.view} nowMs={now} {calendarMs} reducedMotion={still} {send} onclose={close} />
 {/if}
