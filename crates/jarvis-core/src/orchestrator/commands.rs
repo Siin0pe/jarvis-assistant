@@ -3,7 +3,8 @@
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
 //! `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
 //! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
-//! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
+//! `history.resume`, `history.delete`, `memory.list`, `memory.update`,
+//! `memory.forget`,
 //! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
 //! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
 

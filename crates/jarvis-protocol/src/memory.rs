@@ -104,7 +104,7 @@ pub enum MemoryRewrite {
 
 /// Keeps the memory items (EF-29): the core's `Memory` remembers a closed
 /// session's requests through it, recalls the most relevant ones for a
-/// turn, and lists and erases them for the settings. Implemented by
+/// turn, and lists, corrects and erases them for the settings. Implemented by
 /// `jarvis-storage`.
 ///
 /// Blocking SQLite I/O: an async caller runs it on a blocking thread.
