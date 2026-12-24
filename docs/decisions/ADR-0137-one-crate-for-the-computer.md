@@ -13,7 +13,7 @@ No library covers the three needs on the three systems. Checked on crates.io and
 
 - `volumecontrol` 0.1 (MIT): every release within five days, none since, under 1,000 recent downloads. `cpvc` is under the GPL.
 - `applications` 0.3 (MIT): panics without `HOME`, walks every icon of the computer, and reads no translated name.
-- `starship-battery` 0.12 is well used, but under the ISC license, which needs an exception in `deny.toml` for one reading.
+- `starship-battery` 0.12 (ISC, well used and maintained) covers the three systems and leaves accessories out, but reads less than each system's own interface: on Windows it skips a battery that counts in relative units; on Linux one unreadable file drops the whole battery; on macOS its charge may differ from Apple's ([issue 126](https://github.com/starship/rust-battery/issues/126)). It does not join several batteries either.
 
 ## Decision
 
@@ -25,6 +25,7 @@ No library covers the three needs on the three systems. Checked on crates.io and
 4. **An application opened on Linux gets its own process group**: Jarvis kills a plugin's group when it stops, and the application lives on.
 5. **What is opened on Linux gets the user's environment back** (`linux/environment.rs`): an AppImage points a score of variables (`LD_LIBRARY_PATH`, `GTK_PATH`, `PATH`…) to its own libraries and themes, and forces `GTK_THEME` and `GDK_BACKEND`; every process inherits them. The paths in the image are taken out, and what the image forces is removed. `open` does not do it, so in an AppImage a folder is opened by `gio open`; elsewhere `open` still chooses the launcher.
 6. The rule of ADR-0092 holds on every system: a name only picks one of the applications the system lists, and nothing the model writes is run.
+7. **Only what powers the computer is its battery**: Linux lists a mouse's or a headset's battery beside it, marked `scope` = `Device`, which is left out. Several batteries are read as one, by what each can hold; the charge is unknown when they do not count it the same way.
 
 ## Consequences
 
@@ -37,4 +38,5 @@ No library covers the three needs on the three systems. Checked on crates.io and
 
 - [Desktop Entry Specification](https://specifications.freedesktop.org/desktop-entry-spec/latest/), [`pulseaudio`](https://docs.rs/pulseaudio), [`freedesktop-desktop-entry`](https://docs.rs/freedesktop-desktop-entry).
 - What an AppImage sets: [its runtime](https://github.com/AppImage/type2-runtime/blob/main/src/runtime/runtime.c), [`AppRun`](https://github.com/AppImage/AppImageKit/blob/master/src/AppRun.c), [`linuxdeploy-plugin-gtk`](https://github.com/tauri-apps/linuxdeploy-plugin-gtk/blob/master/linuxdeploy-plugin-gtk.sh).
+- Linux: [`power_supply`](https://docs.kernel.org/power/power_supply_class.html).
 - Apple: [`IOPSCopyPowerSourcesInfo`](https://developer.apple.com/documentation/iokit/1523839-iopscopypowersourcesinfo), [`kAudioHardwareServiceDeviceProperty_VirtualMainVolume`](https://developer.apple.com/documentation/audiotoolbox/kaudiohardwareservicedeviceproperty_virtualmainvolume).

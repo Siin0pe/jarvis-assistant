@@ -2,7 +2,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "IOKit's power sources are C functions, and Core Foundation collections do not say what they hold; starship-battery's ISC license is not allowed here (JAR-529)"
+    reason = "IOKit's power sources are C functions, and Core Foundation collections do not say what they hold; starship-battery's charge may differ from Apple's (JAR-529)"
 )]
 
 use std::ffi::CStr;

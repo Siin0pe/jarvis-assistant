@@ -125,24 +125,39 @@ impl Output {
 
     /// The volume the system's own slider moves: every channel at once, on a
     /// device with a main volume or with one per channel.
-    fn volume_address() -> AudioObjectPropertyAddress {
-        address(
+    ///
+    /// # Errors
+    ///
+    /// The output has none: a screen over HDMI often leaves it to its buttons.
+    fn volume_address(&self) -> Result<AudioObjectPropertyAddress, DesktopError> {
+        self.having(address(
             kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
             kAudioObjectPropertyScopeOutput,
-        )
+        ))
+        .ok_or(DesktopError::Unavailable("the volume of this sound output"))
     }
 
     /// The mute's address, `None` on an output that has none.
     fn mute_address(&self) -> Option<AudioObjectPropertyAddress> {
-        let mut mute = address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput);
+        self.having(address(
+            kAudioDevicePropertyMute,
+            kAudioObjectPropertyScopeOutput,
+        ))
+    }
+
+    /// `address` when this output has the property there.
+    fn having(
+        &self,
+        mut address: AudioObjectPropertyAddress,
+    ) -> Option<AudioObjectPropertyAddress> {
         // SAFETY: the address is a local that outlives the call.
-        unsafe { AudioObjectHasProperty(self.0, NonNull::from(&mut mute)) }.then_some(mute)
+        unsafe { AudioObjectHasProperty(self.0, NonNull::from(&mut address)) }.then_some(address)
     }
 
     fn volume(&self) -> Result<Volume, DesktopError> {
         let read = f32::from_ne_bytes(get(
             self.0,
-            Self::volume_address(),
+            self.volume_address()?,
             "the volume could not be read",
         )?);
         let muted = match self.mute_address() {
@@ -155,7 +170,7 @@ impl Output {
     fn set_volume(&self, level: Level) -> Result<(), DesktopError> {
         set(
             self.0,
-            Self::volume_address(),
+            self.volume_address()?,
             scalar::from_level(level).to_ne_bytes(),
             "the volume could not be set",
         )?;
