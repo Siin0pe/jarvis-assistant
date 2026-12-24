@@ -271,6 +271,19 @@ describe("the notes' window", () => {
     expect(focused()).toBe("body");
   });
 
+  it("keeps words typed while another note is being read", async () => {
+    const hud = await listed();
+    press("Modifier la note « Pointure de Sam : 38 »");
+    hud.hear(answer(2, "Note n1, noted on 2026-12-01:\n  Pointure de Sam : 38"));
+    await settle();
+    press("Modifier la note « Le code du local est 4821 »");
+    body().value = "Pointure de Sam : 39";
+    hud.hear(answer(3, "Note n3, noted on 2026-12-24:\n  Le code du local est 4821"));
+    await settle();
+    expect(body().value).toBe("Pointure de Sam : 39");
+    expect(status()).toBe("Enregistre ou annule d'abord la modification en cours.");
+  });
+
   it("hides « Annuler » while adding, whatever the HUD's sheet gives a button", () => {
     expect(kit).toMatch(/button\[hidden\]\s*\{\s*display: none;/);
   });

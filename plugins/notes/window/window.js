@@ -263,16 +263,24 @@ export function start(doc, port) {
     return whole === null ? null : whole.replace(/\r\n?/g, "\n");
   }
 
+  /**
+   * Whether words not saved yet keep the editor from the note `id`: they are
+   * never replaced.
+   * @param {string} id
+   */
+  function keepsWords(id) {
+    if (editing === null || body.value === original) return false;
+    if (editing !== id) say(w.unsaved);
+    body.focus();
+    return true;
+  }
+
   /** @param {Note} note */
   async function edit(note) {
-    // Words not saved yet are never replaced.
-    if (editing !== null && body.value !== original) {
-      if (editing !== note.id) say(w.unsaved);
-      body.focus();
-      return;
-    }
+    if (keepsWords(note.id)) return;
     const whole = await read(note.id);
-    if (whole === null) return;
+    // Asked again: words may have been typed while the note was read.
+    if (whole === null || keepsWords(note.id)) return;
     if (editing === null) draft = body.value;
     editing = note.id;
     removing = null;
