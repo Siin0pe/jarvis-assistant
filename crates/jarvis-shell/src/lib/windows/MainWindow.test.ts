@@ -133,6 +133,13 @@ describe("MainWindow outside the demo", () => {
     expect(reduce).toHaveBeenCalledOnce();
   });
 
+  it("stays on the screen on the Escape that ends an input method's composition", () => {
+    const reduce = vi.fn(async () => {});
+    render(MainWindow, { store: new HudStore({ now: () => 0 }), send: refuse, windows: { ...windows, reduce } });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true }));
+    expect(reduce).not.toHaveBeenCalled();
+  });
+
   // The journey (ADR-0072) opens and closes as the core's onboarding state
   // says; `models.state` alone opens nothing.
   it("opens the journey when the core says it is open", () => {

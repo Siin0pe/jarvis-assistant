@@ -85,7 +85,8 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.repeat) return;
+    // A key of an input method's composition is the field's, not the window's.
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
     void nav.key(event.key);
   }
 </script>

@@ -36,13 +36,18 @@ export function countLabel(shown: number, total: number): string {
   return texts.memory.shown(shown, total);
 }
 
-/** Why `memory.forget` or `memory.clear` was refused, for the user. */
+/** Why `memory.update`, `memory.forget` or `memory.clear` was refused, for the user. */
 export function memoryRefusal(error: CommandError): string {
   switch (error.code) {
     case "memory_unavailable":
       return texts.memory.refused.unavailable;
     case "unknown_memory_item":
       return texts.memory.refused.gone;
+    case "memory_item_exists":
+      return texts.memory.refused.exists;
+    // The core's own sentence: the limit the corrected text breaks.
+    case "invalid_argument":
+      return error.reason;
     default:
       return texts.memory.refused.other;
   }

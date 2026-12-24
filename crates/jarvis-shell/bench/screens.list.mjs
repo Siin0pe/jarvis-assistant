@@ -629,6 +629,13 @@ export default [
     tickets: ["JAR-152", "JAR-153"],
   },
   {
+    name: "settings-memory-edit",
+    title: "Réglages · Mémoire, un souvenir en cours de correction (?demo=settings_memory_edit)",
+    demo: "settings_memory_edit",
+    t: 0,
+    tickets: ["JAR-548"],
+  },
+  {
     // The update of 0.2.0: `update.state` checks, carries the bytes, then
     // makes it ready with its size and notes.
     name: "settings-updates",

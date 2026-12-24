@@ -149,6 +149,15 @@ pub enum Command {
         /// The item.
         id: MemoryId,
     },
+    /// Correct the text of one memory item in place: same item, date, kind
+    /// and source. The text takes the limits of a new item.
+    #[serde(rename = "memory.update")]
+    MemoryUpdate {
+        /// The item.
+        id: MemoryId,
+        /// Its new text.
+        content: String,
+    },
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,

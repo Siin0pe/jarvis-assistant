@@ -65,7 +65,7 @@ failure: ConnectionFailure, } | { "code": "unknown_memory_item",
 /**
  * The item.
  */
-id: MemoryId, } | { "code": "unknown_session", 
+id: MemoryId, } | { "code": "memory_item_exists" } | { "code": "unknown_session", 
 /**
  * The session.
  */
