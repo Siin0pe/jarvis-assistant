@@ -22,9 +22,9 @@ export interface FrameMotion {
 }
 
 /**
- * The mockups' entry (`.up` of `Popup*.dc.html`): 0.4 s, from 14 px lower
- * and transparent, on `cubic-bezier(.2, .7, .2, 1)` (`--ease-out`,
- * `--duration-enter`).
+ * The mockups' entry (`.up` of `Popup*.dc.html`): from 14 px lower and
+ * transparent, on `cubic-bezier(.2, .7, .2, 1)` (`--ease-out`). It takes
+ * 0.4 s (`--duration-enter`), not the mockups' 0.7 s (JAR-574).
  */
 export const ENTER = Object.freeze({ durationMs: 400, offsetPx: 14 });
 
