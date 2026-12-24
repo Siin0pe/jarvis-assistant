@@ -176,7 +176,7 @@ numbers, addresses, French and English abbreviations, initials and list numbers 
 | Malformed tool call | Error sent back to the model, one retry |
 | Answer cut at the length limit | Its text stays, Jarvis says it is incomplete in the turn's language, and none of its tool calls runs |
 | Model "thinking" mode | Off by default (voice latency), can be enabled |
-| System prompt | ≤ 2,500 tokens ([numbers](../rules/numbers.md)), the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
+| System prompt | ≤ 2,500 tokens ([numbers](../rules/numbers.md)), the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language, and names Tony Stark when asked who created Jarvis (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens (planned) |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
 | Validation | Per plan (one model response); each tool's permission, « Toujours », « Demander » or « Jamais », its default « Demander » when it has a reason to confirm and « Toujours » otherwise; a protected folder asked whatever the tool's permission, for that access only; the data folder, the models folder (ADR-0128), the installation folder (ADR-0077) and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
