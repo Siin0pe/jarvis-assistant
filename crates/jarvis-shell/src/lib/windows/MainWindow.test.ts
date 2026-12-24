@@ -4,6 +4,7 @@
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import App from "../../App.svelte";
+import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Feed } from "../protocol/Feed";
@@ -107,6 +108,21 @@ describe("MainWindow outside the demo", () => {
     store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "listen.state", state: "active" } });
     flushSync();
     expect(find(root, `section[aria-label="${coreTexts.label}"]`).textContent).toContain(coreTexts.listening.title);
+  });
+
+  it("draws a popup on the store's clock, and tells its age on the calendar's", async () => {
+    const shown = (await loadFixture("popup_file_change"))?.[0];
+    if (shown === undefined || shown.event.type !== "popup.shown" || shown.event.surface.kind !== "file_change") {
+      throw new Error("the fixture does not show a file change");
+    }
+    const calendarMs = shown.event.surface.changedAtMs + 5 * 60_000;
+    const store = new HudStore({ now: () => shown.tsMs });
+    const root = render(MainWindow, { store, send: refuse, windows, clock: { now: () => calendarMs } });
+    store.receive(shown);
+    flushSync();
+    // Just shown: no line is in yet, which the calendar's time would not tell.
+    expect(find(root, ".line").style.opacity).toBe("0");
+    expect(find(root, "dialog").textContent).toContain("il y a 5 minutes");
   });
 
   // Escape leads from the full screen to the orb.

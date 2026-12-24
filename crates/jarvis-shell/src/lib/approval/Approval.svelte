@@ -39,14 +39,16 @@
     }
   });
 
-  // From the card's request, then from its answer: where it stands.
+  // From the card's request, then from its answer: where it stands. An answer
+  // during the entry leaves from where the entry had got to.
   const shown = $derived.by(() => {
     if (reduced) return open === null ? 0 : 1;
     const now = ticker.now;
     if (open !== null) return progress(now, turn?.permissionAtMs ?? now, ENTER_MS);
     const decided = turn?.decidedAtMs ?? null;
     if (last === null || decided === null) return 0;
-    return 1 - progress(now, decided, LEAVE_MS);
+    const reached = progress(decided, turn?.permissionAtMs ?? Number.NEGATIVE_INFINITY, ENTER_MS);
+    return reached * (1 - progress(now, decided, LEAVE_MS));
   });
 
   // Runs again on a new card or answer only: the ticker's writes are not
