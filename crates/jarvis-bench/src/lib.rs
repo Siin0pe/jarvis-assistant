@@ -15,9 +15,6 @@
 //!   sentences.
 //! - [`vad`]: the speech detection bench: speech start and end,
 //!   triggers on noise, time per 32 ms frame.
-//! - [`chain`]: the voice chain prototype: CPU of capture, speech
-//!   detection and wake word at rest, and the delay from `tts.stop()` to
-//!   silence, with a paced microphone and loudspeaker.
 //! - [`echo`]: the echo cancellation bench: Jarvis's voice through
 //!   a simulated room under a person's voice, echo removed and voice kept.
 //! - [`samples`]: the voice test's sentence spoken with each voice of
@@ -67,7 +64,6 @@
 //! ```
 
 #![forbid(unsafe_code)]
-pub mod chain;
 pub mod corpus;
 pub mod echo;
 pub mod engines;
