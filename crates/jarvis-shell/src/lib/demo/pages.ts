@@ -30,6 +30,7 @@ import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsRulesDemo from "./SettingsRulesDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsMemoryEditDemo from "./SettingsMemoryEditDemo.svelte";
+import SettingsContextDemo from "./SettingsContextDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
@@ -70,6 +71,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
   // « Général » at « Relancer l'accueil ».
+  settings_context: SettingsContextDemo,
   settings_restart: SettingsRestartDemo,
   // The update found, downloaded and ready.
   settings_updates: SettingsUpdatesDemo,

@@ -11,12 +11,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{EventBus, ModelReady, ProfileManager, Profiles};
+use jarvis_core::{EventBus, ModelReady, ModelsMoveGate, ProfileManager, Profiles};
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
-    Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, Lang, Mib,
-    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
-    ModelStrength, ProfileOrigin, ScreenReading,
+    Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, Lang,
+    LatencyStats, Mib, ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId,
+    ModelServer, ModelStrength, ProfileOrigin, ScreenReading, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, watch};
@@ -258,6 +258,8 @@ async fn a_start_that_fails_at_32k_too_is_not_asked_a_third_time() {
         notices(&mut s.events),
         ["Le modèle « first » n'a pas pu démarrer."]
     );
+    // The health relay reads it late: it must not say the failure again.
+    assert!(s.manager.switching());
 }
 
 #[tokio::test]
@@ -334,4 +336,84 @@ async fn choosing_the_running_profile_again_keeps_its_launched_size() {
         .await
         .unwrap();
     assert_eq!(s.manager.active().ctx_size, K128);
+}
+
+#[tokio::test]
+async fn a_size_chosen_during_an_answer_is_launched_after_it() {
+    let s = setup(Launch::Ready, ContextSize::K32, None);
+    s.manager.start().await.unwrap();
+    let turn = TurnId::new("turn");
+    s.bus.publish(
+        Some(turn.clone()),
+        Event::TurnStarted {
+            input: UserInput::Text {
+                text: "passe le contexte à 128k".to_owned(),
+            },
+        },
+    );
+    choose(&s.bus, ContextSize::K128);
+    pause().await;
+    assert_eq!(s.server.sizes(), [K32]);
+    s.bus.publish(
+        Some(turn),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    assert!(until(|| s.manager.active().ctx_size == K128).await);
+}
+
+#[tokio::test]
+async fn a_size_chosen_during_the_first_load_does_not_cancel_it() {
+    let s = setup(Launch::Ready, ContextSize::K32, None);
+    s.server.open.send_replace(false);
+    let manager = s.manager.clone();
+    let starting = tokio::spawn(async move { manager.start().await });
+    assert!(until(|| s.server.sizes().len() == 1).await);
+    choose(&s.bus, ContextSize::K128);
+    pause().await;
+    assert_eq!(s.server.sizes(), [K32]);
+    s.server.open.send_replace(true);
+    starting.await.unwrap().unwrap();
+    assert!(until(|| s.manager.active().ctx_size == K128).await);
+    assert_eq!(s.server.sizes(), [K32, K128]);
+}
+
+#[tokio::test]
+async fn after_a_fall_back_32k_reloads_nothing_and_128k_is_tried_again() {
+    let s = setup(Launch::OnlySmall, ContextSize::K128, None);
+    s.manager.start().await.unwrap();
+    choose(&s.bus, ContextSize::K32);
+    pause().await;
+    assert_eq!(s.server.sizes(), [K128, K32]);
+    choose(&s.bus, ContextSize::K128);
+    assert!(until(|| s.server.sizes() == [K128, K32, K128, K32]).await);
+}
+
+#[tokio::test]
+async fn a_cancelled_switch_starts_no_other_server() {
+    let mut s = setup(Launch::Ready, ContextSize::K32, None);
+    s.manager.start().await.unwrap();
+    *s.server.how.lock() = Launch::Cancelled;
+    s.manager
+        .select(&ModelProfileId::new("second"))
+        .await
+        .unwrap();
+    pause().await;
+    assert_eq!(s.server.sizes(), [K32, K32]);
+    assert!(notices(&mut s.events).is_empty());
+}
+
+#[tokio::test]
+async fn a_size_chosen_during_a_models_move_starts_nothing() {
+    let s = setup(Launch::Ready, ContextSize::K32, None);
+    let gate = Arc::new(ModelsMoveGate::new());
+    s.manager.guard_moves(Arc::clone(&gate));
+    s.manager.start().await.unwrap();
+    assert!(gate.begin());
+    choose(&s.bus, ContextSize::K128);
+    pause().await;
+    assert_eq!(s.server.sizes(), [K32]);
 }

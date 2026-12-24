@@ -18,7 +18,7 @@ Every model of the catalogue runs with 32,768 tokens (§6.3), while each accepts
 
 ## Consequences
 
-- A change of the size starts the server again, which loses its prompt cache. A change made while a model loads is launched after it.
+- A change of the size starts the server again, which loses its prompt cache. A change made while a model loads, or during an answer, is launched after it, and none during a models folder move. A profile and a size both asked in one answer may keep the profile unchanged, with its notice.
 - A long conversation keeps its older exchanges up to the new limit, then drops them as before. Reading a full 128k with no cache takes about 44 s on an RTX 4060 (from the 2,190 tokens/s of ADR-0088), not measured.
 - The video memory figures are computed, not measured, and `16gb-qwen4` takes those of the same model at `32gb`, its header not read.
 - A failure at 32k too costs a second start before Jarvis says it.

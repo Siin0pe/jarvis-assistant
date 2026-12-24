@@ -29,6 +29,9 @@ pub(super) struct ContextSizing {
     models: HashMap<ModelProfileId, (Mib, Bytes)>,
     /// The size the last launch asked for, whatever it got.
     asked: Option<u32>,
+    /// The first load of Jarvis runs: a size chosen meanwhile is launched
+    /// after it, rather than cancelling it.
+    first_load: bool,
 }
 
 impl ProfileManager {
@@ -52,27 +55,41 @@ impl ProfileManager {
 
     /// Takes `choice`, the one the settings read at start hold, then follows
     /// `settings.changed` on `bus`: a choice that changes the size starts the
-    /// server again on the active profile. Runs until the bus closes;
-    /// spawned inside the async runtime, before the model starts.
+    /// server again on the active profile, after the answer under way, which
+    /// the model still has to give. Runs until the bus closes; spawned inside
+    /// the async runtime, before the model starts.
     pub fn follow_context_size(&self, bus: &EventBus, choice: ContextSize) {
         self.inner.context.lock().choice = choice;
         let mut events = bus.subscribe();
         let manager = self.clone();
         tokio::spawn(async move {
             let mut current = choice;
+            let mut answering = None;
             loop {
                 match events.recv().await {
                     Ok(envelope) => {
-                        if let Event::SettingsChanged { settings } = envelope.event
+                        if matches!(envelope.event, Event::TurnStarted { .. }) {
+                            answering = envelope.turn_id;
+                        } else if matches!(envelope.event, Event::TurnEnded { .. })
+                            && envelope.turn_id == answering
+                        {
+                            answering = None;
+                            manager.relaunch_for_context().await;
+                        } else if let Event::SettingsChanged { settings } = envelope.event
                             && settings.context_size != current
                         {
                             current = settings.context_size;
                             manager.inner.context.lock().choice = current;
-                            manager.relaunch_for_context().await;
+                            if answering.is_none() {
+                                manager.relaunch_for_context().await;
+                            }
                         }
                     }
                     Err(RecvError::Lagged(missed)) => {
                         tracing::warn!(missed, "the context size missed events");
+                        // The end of the answer may be among them.
+                        answering = None;
+                        manager.relaunch_for_context().await;
                     }
                     Err(RecvError::Closed) => return,
                 }
@@ -82,16 +99,34 @@ impl ProfileManager {
 
     /// Starts the server again when the active profile's size is no longer
     /// the one its last launch asked for. A server not started reads the
-    /// choice at its start; a running switch calls this again once over.
+    /// choice at its start, as does the next start after a models folder
+    /// move; a running switch, or the first load, calls this again once over.
     pub(super) async fn relaunch_for_context(&self) {
         let active = self.inner.state.lock().active.clone();
         let wanted = self.inner.context_of(&active);
-        let asked = self.inner.context.lock().asked;
-        if asked.is_none_or(|asked| asked == wanted)
-            || self.inner.held(&active)
-            || matches!(self.inner.server.health().await, ModelHealth::Stopped)
         {
+            let sizing = self.inner.context.lock();
+            if sizing.first_load || sizing.asked.is_none_or(|asked| asked == wanted) {
+                return;
+            }
+        }
+        if self.inner.held(&active) || self.inner.moving() {
             return;
+        }
+        match self.inner.server.health().await {
+            ModelHealth::Stopped => return,
+            // It already runs at this size, after a fall back to 32k.
+            ModelHealth::Ready | ModelHealth::Degraded { .. }
+                if active.ctx_size == wanted && !self.inner.switching.load(Ordering::Acquire) =>
+            {
+                self.inner.context.lock().asked = Some(wanted);
+                return;
+            }
+            ModelHealth::Ready
+            | ModelHealth::Degraded { .. }
+            | ModelHealth::Starting
+            | ModelHealth::Down { .. }
+            | ModelHealth::Downloading { .. } => {}
         }
         let inner = Arc::clone(&self.inner);
         let name = active.name.clone();
@@ -101,6 +136,18 @@ impl ProfileManager {
         {
             tracing::debug!(profile = %name, "the context size waits for the running switch");
         }
+    }
+}
+
+impl ProfileManager {
+    /// The first load of the model, then the size chosen while it ran.
+    pub(super) async fn first_load(&self, profile: &ModelProfile) -> Result<(), ModelError> {
+        self.inner.context.lock().first_load = true;
+        let launched = self.inner.launch(profile).await;
+        self.inner.context.lock().first_load = false;
+        let loaded = launched.map(|launched| self.inner.ran(launched));
+        self.relaunch_for_context().await;
+        loaded
     }
 }
 
@@ -126,15 +173,12 @@ impl Inner {
             ctx_size: size,
             ..profile.clone()
         };
-        if size <= CATALOGUE_CONTEXT {
+        let large = size > CATALOGUE_CONTEXT;
+        self.falling_back.store(large, Ordering::Release);
+        if !large {
             self.server.start(&sized).await?;
             return Ok(sized);
         }
-        self.falling_back.store(true, Ordering::Release);
-        // Lowered on every way out, a dropped launch included.
-        let _lowered = scopeguard::guard((), |()| {
-            self.falling_back.store(false, Ordering::Release);
-        });
         let started = match self.server.start(&sized).await {
             Err(err @ (ModelError::Start(_) | ModelError::NotReady(_))) => {
                 tracing::warn!(profile = %profile.name, context = size, error = %err, "starting again at 32k");
@@ -162,6 +206,11 @@ impl Inner {
             }
             other => other,
         };
+        // Lowered on success only: the health relay, which reads it late,
+        // must not say a second time a failure said here.
+        if started.is_ok() {
+            self.falling_back.store(false, Ordering::Release);
+        }
         started.map(|()| sized)
     }
 

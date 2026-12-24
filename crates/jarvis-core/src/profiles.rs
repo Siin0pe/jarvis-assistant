@@ -82,8 +82,8 @@ struct Inner {
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
     /// What sizes the context of the next launch (`context_size.rs`).
     context: Mutex<context_size::ContextSizing>,
-    /// A launch above 32k is under way, and may be asked again at 32k: its
-    /// failure is not the model's end yet.
+    /// The last launch above 32k says its own failure: raised by it, lowered
+    /// when it succeeds or the next one begins.
     falling_back: AtomicBool,
 }
 
@@ -165,9 +165,7 @@ impl ProfileManager {
     pub async fn start(&self) -> Result<(), ModelError> {
         self.inner.asleep.store(false, Ordering::Release);
         let profile = self.inner.state.lock().active.clone();
-        let launched = self.inner.launch(&profile).await?;
-        self.inner.ran(launched);
-        Ok(())
+        self.first_load(&profile).await
     }
 
     /// Keeps the model server stopped until [`start`](Self::start): the
@@ -409,6 +407,8 @@ impl Inner {
     async fn restart(&self, profile: ModelProfile) {
         match self.launch(&profile).await {
             Ok(launched) => self.ran(launched),
+            // Stopped meanwhile: nothing failed.
+            Err(ModelError::Cancelled) => {}
             Err(err) => {
                 tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
                 self.notify(
@@ -423,6 +423,8 @@ impl Inner {
     async fn switch(&self, previous: ModelProfile, next: ModelProfile) {
         match self.launch(&next).await {
             Ok(launched) => self.state.lock().active = launched,
+            // Stopped meanwhile: the previous server must not start either.
+            Err(ModelError::Cancelled) => return,
             Err(err) => {
                 tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
                 let text = match self.launch(&previous).await {

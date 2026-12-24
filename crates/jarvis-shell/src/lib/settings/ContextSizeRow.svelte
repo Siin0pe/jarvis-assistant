@@ -93,7 +93,7 @@
 
 {#if core !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <fieldset class="context" {onkeydown}>
+  <fieldset class="context-size" {onkeydown}>
     <legend class="text-label">{texts.contextSize.title}</legend>
     <p class="note">{texts.contextSize.intro}</p>
     {#if used !== null}
@@ -123,7 +123,7 @@
 {/if}
 
 <style>
-  .context {
+  .context-size {
     display: flex;
     flex-direction: column;
     gap: var(--space-10);

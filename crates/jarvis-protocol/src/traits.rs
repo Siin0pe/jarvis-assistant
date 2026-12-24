@@ -410,7 +410,8 @@ pub trait ModelServer: Send + Sync {
     ///
     /// [`ModelError::Start`] or [`ModelError::NotReady`] when it does not come
     /// up, and [`ModelError::Stop`] when the server it replaces cannot be
-    /// killed.
+    /// killed. [`ModelError::Cancelled`] when a `stop` or another `start`
+    /// replaced this launch, never reported as a failure.
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
     /// Stops the server.
     ///
