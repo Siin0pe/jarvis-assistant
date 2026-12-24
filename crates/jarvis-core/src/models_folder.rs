@@ -13,6 +13,7 @@ use jarvis_protocol::{
     ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, SettingsStore,
 };
 use parking_lot::Mutex;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::events::EventBus;
@@ -47,6 +48,9 @@ struct Inner {
     /// start's cleanup removes it.
     previous: Mutex<Option<ModelsPath>>,
     state: Mutex<State>,
+    /// Held while the previous folder is cleaned: a move back into it would
+    /// have its files deleted.
+    cleaning: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// The models folder service: one move at a time, cancelled or failed
@@ -90,6 +94,7 @@ impl ModelsFolderService {
                     active: None,
                     next_id: 0,
                 }),
+                cleaning: Arc::default(),
             }),
         }
     }
@@ -103,8 +108,21 @@ impl ModelsFolderService {
 
     /// Cleans the previous models folder a move left, then removes
     /// `previousModelsFolder` from `config.toml`; a missing or unreadable
-    /// previous folder keeps the key for the next start.
-    pub async fn start(&self) {
+    /// previous folder keeps the key for the next start. Every file is read
+    /// again first, which takes minutes: on a task of its own, so that the
+    /// model starts meanwhile. A move is refused as busy until it ends.
+    #[must_use]
+    pub fn start(&self) -> JoinHandle<()> {
+        // Taken before the task runs: no move starts in between.
+        let cleaning = Arc::clone(&self.inner.cleaning).try_lock_owned();
+        let service = self.clone();
+        tokio::spawn(async move {
+            service.clean_previous().await;
+            drop(cleaning);
+        })
+    }
+
+    async fn clean_previous(&self) {
         let previous = self.inner.previous.lock().take();
         let Some(previous) = previous else {
             return;
@@ -183,6 +201,9 @@ impl ModelsFolderService {
     }
 
     async fn start_move(&self, folder: Option<String>) -> CommandOutcome {
+        if self.inner.cleaning.try_lock().is_err() {
+            return rejected(ModelsFolderFailure::Busy);
+        }
         let (id, cancel) = {
             let mut state = self.inner.state.lock();
             if state.active.is_some()

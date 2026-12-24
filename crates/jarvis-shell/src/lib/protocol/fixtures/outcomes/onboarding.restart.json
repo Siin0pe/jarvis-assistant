@@ -44,7 +44,8 @@
         "vramMib": 4301,
         "cardGib": 4,
         "strength": "toolUse",
-        "fits": true
+        "fits": true,
+        "fitsDisk": true
       },
       {
         "profile": "8gb",
@@ -53,7 +54,8 @@
         "vramMib": 6861,
         "cardGib": 8,
         "strength": "balanced",
-        "fits": true
+        "fits": true,
+        "fitsDisk": true
       },
       {
         "profile": "12gb",
@@ -62,7 +64,8 @@
         "vramMib": 10035,
         "cardGib": 12,
         "strength": "precision",
-        "fits": true
+        "fits": true,
+        "fitsDisk": true
       },
       {
         "profile": "16gb",
@@ -71,7 +74,8 @@
         "vramMib": 14848,
         "cardGib": 16,
         "strength": "largeDense",
-        "fits": true
+        "fits": true,
+        "fitsDisk": true
       },
       {
         "profile": "32gb",
@@ -80,7 +84,8 @@
         "vramMib": 21709,
         "cardGib": 32,
         "strength": "mostCapable",
-        "fits": false
+        "fits": false,
+        "fitsDisk": true
       }
     ],
     "profileChosen": false,

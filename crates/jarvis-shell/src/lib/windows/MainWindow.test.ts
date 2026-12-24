@@ -154,6 +154,7 @@ describe("MainWindow outside the demo", () => {
               cardGib: 16,
               strength: "largeDense",
               fits: true,
+              fitsDisk: true,
             },
           ],
         },

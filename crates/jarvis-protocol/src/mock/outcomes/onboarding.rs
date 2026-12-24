@@ -128,5 +128,6 @@ fn demo_model(
         card_gib: crate::Gib::new(card_gib),
         strength,
         fits,
+        fits_disk: true,
     }
 }

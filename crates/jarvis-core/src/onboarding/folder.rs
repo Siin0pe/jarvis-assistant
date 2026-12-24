@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{CommandError, CommandOutcome, ModelsFolderProblem, OnboardingStep};
 
-use super::Onboarding;
+use super::{Onboarding, policy};
 
 impl Onboarding {
     /// `onboarding.models_folder`: checks `choice`, creates and records it as
@@ -33,7 +33,7 @@ impl Onboarding {
         if now.step != OnboardingStep::Folder || now.relaunched {
             return Err(refuse("the models folder is chosen on the folder step"));
         }
-        if now.stored.is_some() {
+        if !policy::folder_may_change(now.open, now.relaunched, now.stored) {
             return Err(refuse(
                 "the models folder is chosen before any download starts",
             ));
@@ -45,8 +45,8 @@ impl Onboarding {
             .ok_or_else(|| CommandError::Unavailable {
                 command: "onboarding.models_folder".to_owned(),
             })?;
-        let needed = self.needed_bytes(&now).unwrap_or(0);
-        let place = tokio::task::spawn_blocking(move || location.choose(&choice, needed))
+        let acceptable = self.acceptable_models(&now);
+        let place = tokio::task::spawn_blocking(move || location.choose(&choice, &acceptable))
             .await
             .map_err(|error| {
                 tracing::error!(%error, "the models folder task failed");

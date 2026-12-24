@@ -127,6 +127,7 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
         card_gib: jarvis_protocol::Gib::new(4 * (u32::try_from(index).unwrap() + 1)),
         strength,
         fits: true,
+        fits_disk: true,
     })
     .collect();
     let journey = Onboarding::new(bus, store.clone(), stored, tiers, models);

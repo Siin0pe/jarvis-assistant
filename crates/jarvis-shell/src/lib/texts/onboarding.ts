@@ -58,11 +58,15 @@ export const onboardingTexts = {
     folder: "Dossier",
     free: "Place libre",
     needed: "Place nécessaire",
+    nothing: "Aucune : les modèles sont déjà là",
     unknown: "Inconnue",
     change: "Changer de dossier",
     pickTitle: "Choisis un dossier pour les modèles",
     note: "Un autre dossier redémarre Jarvis.",
     locked: "Le dossier se choisit au premier lancement.",
+    /** The card's own model does not fit the disk; a lighter one does. */
+    lighter: "Pas assez de place pour le modèle conseillé. Change de dossier, ou continue avec un modèle plus léger.",
+    noRoom: "Pas assez de place pour les modèles : libère de la place ou change de dossier.",
     refused: {
       invalid: "Jarvis n'accepte pas ce dossier : choisis-en un autre.",
       own_folder: "Ce dossier est réservé à Jarvis : choisis-en un autre.",
@@ -134,7 +138,7 @@ export const onboardingTexts = {
     /** A row's facts: the minimum memory and its download. */
     detail: (memory: string, size: string) => `${memory} · Téléchargement ${size}`,
     /** The recommended model's mark. */
-    proposed: "Recommandé pour ta carte",
+    proposed: "Recommandé pour ton PC",
     /** The fold that holds every model but the recommended one. */
     others: "Autres modèles",
     /**
@@ -145,6 +149,10 @@ export const onboardingTexts = {
       has === null
         ? `Demande une carte de ${gib} Go.`
         : `Demande une carte de ${gib} Go, la tienne en a ${has}.`,
+    /** Why a model the disk has no room for cannot be chosen. */
+    noRoom: "Pas assez de place sur le disque.",
+    /** Leaving the step with a model the disk has no room for. */
+    chosenNoRoom: "Pas assez de place pour ce modèle : libère de la place ou choisis-en un plus léger.",
     /** Each model's displayed title: its name from the catalogue, plus its variant when shared. */
     title: (name: string, strength: ModelStrength) => {
       const variant = MODEL_VARIANTS[strength];

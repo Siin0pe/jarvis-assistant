@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::download::Watch;
 use crate::error::{ModelsError, Result, io_error};
+use crate::installed::PARTIAL_DIR;
 use crate::manifest::Model;
 use crate::space::{FreeSpace, system_free_space};
 
@@ -27,8 +28,6 @@ pub use state::{Outcome, Timeouts};
 
 /// The lock file of a destination folder, held while a run installs.
 const LOCK_FILE: &str = ".lock";
-/// The folder of partial downloads, kept between runs to resume them.
-const PARTIAL_DIR: &str = ".partial";
 
 /// Downloads models into a destination folder, `<dest>/<id>/` per model.
 ///

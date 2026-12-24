@@ -153,6 +153,7 @@ fn info(present: bool) -> ModelsFolderInfo {
         size_bytes: Bytes::new(1_000_000),
         free_bytes: Some(Bytes::new(10_000_000)),
         present,
+        is_default: true,
     }
 }
 
@@ -448,7 +449,7 @@ async fn start_cleans_the_previous_folder_and_clears_its_key() {
     ));
     let calls = Arc::clone(&location);
     let service = service(&bus, location, &store, &installer, Some(previous));
-    service.start().await;
+    service.start().await.unwrap();
     assert_eq!(
         *calls.cleanups.lock(),
         vec![path(&["jarvis-515-test", "old", "Jarvis", "models"])]
@@ -483,7 +484,7 @@ async fn a_failed_cleanup_keeps_the_previous_folder_key() {
         &installer,
         Some(previous.clone()),
     );
-    service.start().await;
+    service.start().await.unwrap();
     assert_eq!(store.previous_models_folder(), Some(previous));
     assert_eq!(store.saves(), saves, "the key was not cleared");
 }

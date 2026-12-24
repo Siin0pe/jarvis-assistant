@@ -71,6 +71,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         cardGib: 4,
         strength: "toolUse",
         fits: true,
+        fitsDisk: true,
       },
       {
         profile: "16gb",
@@ -80,6 +81,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         cardGib: 16,
         strength: "largeDense",
         fits: true,
+        fitsDisk: true,
       },
       {
         profile: "32gb",
@@ -89,6 +91,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         cardGib: 32,
         strength: "mostCapable",
         fits: false,
+        fitsDisk: true,
       },
     ],
   };
@@ -211,6 +214,8 @@ describe("the journey's frame", () => {
           disk: "/",
           freeBytes: 50_000_000_000,
           neededBytes: 14_074_000_992,
+          changeable: true,
+          lighterModel: false,
         },
       },
       pickFolder: async () => null,
@@ -526,6 +531,32 @@ describe("the journey's frame", () => {
     expect(find(root, '[role="alert"]').textContent).toBe(
       "Impossible d'aller à « Langue et voix » pour le moment.",
     );
+  });
+
+  it("says the disk has no room before any download", async () => {
+    const { send } = sink({
+      status: "rejected",
+      error: { code: "models_folder_refused", reason: "disk_full" },
+    });
+    const root = render(Journey, { journey: journey("folder"), send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.folderStep.noRoom);
+  });
+
+  it("says the chosen model no longer has room", async () => {
+    const { send } = sink({
+      status: "rejected",
+      error: { code: "models_folder_refused", reason: "disk_full" },
+    });
+    const root = render(Journey, { journey: journey("model"), send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.modelStep.chosenNoRoom);
   });
 
   it("waits for the models before leaving the download step", () => {

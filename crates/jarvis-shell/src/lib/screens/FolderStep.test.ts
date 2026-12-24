@@ -30,6 +30,8 @@ const REPORT = {
   disk: "/",
   freeBytes: 50_000_000_000,
   neededBytes: 14_074_000_992,
+  changeable: true,
+  lighterModel: false,
 };
 
 async function settled(): Promise<void> {
@@ -51,6 +53,27 @@ describe("the folder step", () => {
     expect(root.textContent).toContain("50 Go");
     expect(root.textContent).toContain("14,1 Go");
     expect(root.textContent).toContain(texts.journey.folderStep.change);
+  });
+
+  it("says when the folder already holds every model", () => {
+    const root = render(FolderStep, { journey: journey({ ...REPORT, neededBytes: 0 }) });
+
+    expect(root.textContent).toContain(texts.journey.folderStep.nothing);
+  });
+
+  it("says when only a lighter model has room", () => {
+    const root = render(FolderStep, { journey: journey({ ...REPORT, lighterModel: true }) });
+    expect(find(root, ".lighter").textContent).toBe(texts.journey.folderStep.lighter);
+
+    const enough = render(FolderStep, { journey: journey(REPORT) });
+    expect(enough.querySelector(".lighter")).toBeNull();
+  });
+
+  it("offers no other folder once the core no longer takes one", () => {
+    const root = render(FolderStep, { journey: journey({ ...REPORT, changeable: false }) });
+
+    expect(root.textContent).toContain("/data/Jarvis/models");
+    expect(root.querySelector("button")).toBeNull();
   });
 
   it("waits for the core before showing the folder", () => {

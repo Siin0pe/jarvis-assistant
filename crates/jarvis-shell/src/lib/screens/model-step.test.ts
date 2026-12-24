@@ -31,6 +31,7 @@ function model(profile: string, name: string, cardGib: number, fits = true): Cat
     cardGib,
     strength: "balanced",
     fits,
+    fitsDisk: true,
   };
 }
 
@@ -117,6 +118,13 @@ describe("the model step's list", () => {
       texts.journey.modelStep.tooBig(32, "16 Go"),
     );
     expect(rows.find((row) => row.profile === "8gb")?.reason).toBeNull();
+  });
+
+  it("refuses a model the disk has no room for, the card's reason first", () => {
+    const models = MODELS.map((one) => ({ ...one, fitsDisk: one.cardGib <= 4 }));
+    const reasons = modelRows(journey({ models }), []).map((row) => row.reason);
+    const { noRoom, tooBig } = texts.journey.modelStep;
+    expect(reasons).toEqual([null, noRoom, noRoom, tooBig(32, "16 Go")]);
   });
 
   it("names the card a model asks for, beside the user's, and the asked card alone when the memory is unread", () => {
