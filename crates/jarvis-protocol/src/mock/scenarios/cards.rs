@@ -13,7 +13,7 @@ use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
 
-use super::script::{Script, text, tool_result};
+use super::script::{Script, text};
 
 fn call(
     id: &str,
@@ -121,6 +121,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
                     content: text("42 tests passés."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                 },
                 duration_ms: None,
             },
@@ -170,6 +171,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
         announcement: "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?".into(),
         untrusted_sources: vec!["Lire un mail".into()],
     };
+    let asked = plan.calls[0].summary.clone();
     let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-7"))
         .after(
@@ -196,6 +198,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
                     content: text("Paul demande le devis signé en réponse."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                 },
                 duration_ms: None,
             },
@@ -212,7 +215,16 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
         )
         .after(
             5,
-            tool_result("call-8", "refused: the user refused", ToolOutcome::Refused),
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id: ToolCallId::new("call-8"),
+                    content: text("refused: the user refused"),
+                    outcome: ToolOutcome::Refused,
+                    undo: None,
+                    receipt: Some(asked),
+                },
+                duration_ms: None,
+            },
         )
         .after(
             395,

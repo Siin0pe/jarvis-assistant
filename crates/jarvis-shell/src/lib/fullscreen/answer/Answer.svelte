@@ -13,12 +13,16 @@
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large panel (`AnswerPanel`), which follows
   // the text as it goes on: all of it received, ahead of the voice too.
+  // Under the words, a receipt per action done, failed or refused, as soon as
+  // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
+  import { RECEIPT_LINES, briefReceipts, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import ReceiptLine from "../../ui/ReceiptLine.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
@@ -55,7 +59,9 @@
   // Words before this one have faded in: they are drawn once and left alone.
   const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
-  const size = $derived(answerSize(words));
+  const receipts = $derived(receiptsOf(turn));
+  const brief = $derived(briefReceipts(receipts));
+  const size = $derived(answerSize(words, Math.min(receipts.length, RECEIPT_LINES)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -79,11 +85,11 @@
     following = true;
   });
 
-  // The last word, a new line, the caret or the ending can each push the
+  // The last word, a new line, the caret, the ending or a receipt can each push the
   // text down: the last line comes to the bottom, smoothly unless the user
   // asks for less motion.
   $effect(() => {
-    void [count, running, ending];
+    void [count, running, ending, receipts.length];
     repin();
   });
 
@@ -173,7 +179,7 @@
         <p>« {request} »</p>
       </div>
     {/if}
-    {#if count > 0 || running || ending !== null}
+    {#if count > 0 || running || ending !== null || receipts.length > 0}
       <!-- Focusable so a long answer scrolls with the keyboard too, and opens
            large with Enter: a region keeps its words read, which a button's
            role would hide behind its label. -->
@@ -191,7 +197,7 @@
         role="region"
         aria-label={texts.answer.region}
         aria-describedby={openable ? hintId : undefined}
-        tabindex={count > 0 ? 0 : -1}
+        tabindex={count > 0 || receipts.length > 0 ? 0 : -1}
       >
         <p class="text-answer" bind:this={text}>
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
@@ -203,6 +209,15 @@
               role="status">{ending?.text ?? ""}</span
             >
         </p>
+        <!-- Mounted before its first line, so a screen reader hears it. -->
+        <ul class="receipts" aria-label={texts.answer.receipts} aria-live="polite">
+          {#each brief.shown as receipt (receipt.id)}
+            <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+          {/each}
+          {#if brief.others > 0}
+            <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone)}</li>
+          {/if}
+        </ul>
       </div>
     {/if}
   </div>
@@ -210,7 +225,7 @@
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
   {#if whole && openable}
-    <AnswerPanel {request} text={turn.text} onclose={() => (whole = false)} />
+    <AnswerPanel {request} text={turn.text} {receipts} onclose={() => (whole = false)} />
   {/if}
 {/if}
 
@@ -336,6 +351,15 @@
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
+  }
+
+  .receipts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

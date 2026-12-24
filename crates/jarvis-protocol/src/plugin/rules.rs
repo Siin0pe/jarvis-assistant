@@ -54,6 +54,8 @@ pub enum ToolEffect {
     Changes {
         /// Why it is asked before it runs, if it is (rule 2).
         confirm: Option<ToolConfirmation>,
+        /// The sentence the user reads once it has succeeded (ADR-0132).
+        receipt: Option<Localized>,
     },
 }
 
@@ -93,7 +95,7 @@ impl ToolEffect {
     #[must_use]
     pub const fn confirmation(&self) -> Option<&ToolConfirmation> {
         match self {
-            Self::Changes { confirm } => confirm.as_ref(),
+            Self::Changes { confirm, .. } => confirm.as_ref(),
             Self::Reads { .. } | Self::ReadsShallow { .. } | Self::ChangesNothing => None,
         }
     }
@@ -110,11 +112,16 @@ impl ToolRules {
     /// [`ManifestError::ChangesNothingBeside`]), an argument to confirm by
     /// without a reason ([`ManifestError::ConfirmWhenWithoutConfirm`]), a
     /// wait sentence on
-    /// a tool announced already ([`ManifestError::SlowAnnounced`]).
+    /// a tool announced already ([`ManifestError::SlowAnnounced`]), a receipt
+    /// on a tool that changes nothing
+    /// ([`ManifestError::ReceiptWithoutChange`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
         let name = || policy.name.clone();
         if policy.confirm.is_none() && policy.confirm_when.is_some() {
             return Err(ManifestError::ConfirmWhenWithoutConfirm(name()));
+        }
+        if policy.receipt.is_some() && policy.access != ToolAccess::Changes {
+            return Err(ManifestError::ReceiptWithoutChange(name()));
         }
         let (confirm, slow) = (policy.confirm.is_some(), policy.slow.is_some());
         match policy.access {
@@ -152,6 +159,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             confirm_when,
             access,
             summary,
+            receipt,
             label,
             paths,
             ids,
@@ -169,6 +177,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
                     reason,
                     when: confirm_when,
                 }),
+                receipt,
             },
         };
         Ok(Self {

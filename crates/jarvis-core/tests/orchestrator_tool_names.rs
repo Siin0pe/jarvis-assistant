@@ -101,6 +101,7 @@ fn reminders() -> plugin_host::Setup {
             untrusted_output: false,
             live_data: false,
             slow: None,
+            receipt: None,
         }],
     });
     plugin_host::setup(

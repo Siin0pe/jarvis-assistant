@@ -69,3 +69,16 @@ fn the_old_flags_are_refused() {
         "an access the gate does not know"
     );
 }
+
+#[test]
+fn a_receipt_is_a_template_in_each_language() {
+    let told =
+        |en: &str, fr: &str| tool(&format!(", receipt = {{ en = \"{en}\", fr = \"{fr}\" }}"));
+    assert!(told("Deleted: {/path}", "Supprimé : {/path}").is_ok());
+    for bad in ["", " ", "Supprimé : {path}"] {
+        assert!(
+            matches!(told("Deleted", bad), Err(ManifestError::BadReceipt(_))),
+            "{bad:?}"
+        );
+    }
+}

@@ -33,9 +33,9 @@ impl MemoryControl for Orchestrator {
                     .notify(NoticeLevel::Info, remembered(lang, &text), Delivery::Shown);
                 Ok("The preference was remembered.".to_owned())
             }
-            // The user turned the memory off: nothing is kept, and the model
-            // is told so rather than believing it was.
-            Ok(false) => Ok("The memory is off: nothing was remembered.".to_owned()),
+            // The user turned the memory off: nothing is kept, and neither
+            // the model nor the receipt (ADR-0132) may say it was.
+            Ok(false) => Err("the memory is off: nothing was remembered".to_owned()),
             Err(err) => {
                 // No content in the log (ENF-10).
                 tracing::error!(error = %err, "cannot remember the preference");

@@ -80,6 +80,8 @@ pub(crate) enum Behavior {
     Returns(Vec<ToolContent>),
     /// Returns this content after running this long.
     Takes(Duration, Vec<ToolContent>),
+    /// Fails with this error.
+    Fails(String),
     /// Never answers.
     Hangs,
 }
@@ -133,6 +135,11 @@ pub(crate) fn returns(text: &str) -> Behavior {
     }])
 }
 
+/// A tool failing with `error`.
+pub(crate) fn fails(error: &str) -> Behavior {
+    Behavior::Fails(error.to_owned())
+}
+
 #[async_trait]
 impl ToolExecutor for FakeTools {
     async fn tools(&self) -> Vec<RegisteredTool> {
@@ -166,6 +173,7 @@ impl ToolExecutor for FakeTools {
                 content,
                 outcome: ToolOutcome::Done,
                 undo: None,
+                receipt: None,
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -174,8 +182,16 @@ impl ToolExecutor for FakeTools {
                     content,
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                 }
             }
+            Behavior::Fails(error) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text { text: error }],
+                outcome: ToolOutcome::Failed,
+                undo: None,
+                receipt: None,
+            },
             Behavior::Hangs => std::future::pending().await,
         }
     }

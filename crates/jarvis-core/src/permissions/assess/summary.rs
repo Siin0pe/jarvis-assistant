@@ -23,6 +23,34 @@ pub(super) fn spoken(template: &str, arguments: &Value, paths: &[String]) -> Str
     })
 }
 
+/// `template` filled as [`fill`] does, for a receipt (ADR-0132): a path is
+/// shown by its last name, with its folder when the tool takes several (a
+/// move keeps the file's name). An argument that may be a path without being
+/// declared one, an Office document's, is shortened when it is a full path.
+pub(in crate::permissions) fn brief(template: &str, arguments: &Value, paths: &[String]) -> String {
+    fill_with(template, arguments, |pointer, text| {
+        if !paths.iter().any(|path| path == pointer) && !is_full_path(text) {
+            return text.to_owned();
+        }
+        let name = last_name(text);
+        match text.trim_end_matches(['/', '\\']).strip_suffix(name) {
+            Some(folder) if paths.len() > 1 && !last_name(folder).is_empty() => {
+                format!("{}/{name}", last_name(folder))
+            }
+            _ => name.to_owned(),
+        }
+    })
+}
+
+/// Whether `text` is written as a path from a root, on any system.
+fn is_full_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    text.starts_with(['/', '\\'])
+        || (bytes.first().is_some_and(u8::is_ascii_alphabetic)
+            && bytes.get(1) == Some(&b':')
+            && matches!(bytes.get(2), Some(b'/' | b'\\')))
+}
+
 /// The last name of `path`, the file or the folder, whichever separator the
 /// system writes: `C:\Users\me\a.txt` and `/home/me/a.txt` both give
 /// `a.txt`. A root, with no name, stays as it is.
@@ -61,6 +89,35 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_receipt_shortens_its_paths_and_keeps_the_folders_of_a_move() {
+        let moved =
+            json!({ "from": r"C:\Users\me\Downloads\a.pdf", "to": "/home/me/Documents/a.pdf" });
+        let paths = ["/from".to_owned(), "/to".to_owned()];
+        assert_eq!(
+            brief("{/from} vers {/to}", &moved, &paths),
+            "Downloads/a.pdf vers Documents/a.pdf"
+        );
+        assert_eq!(brief("{/to}", &moved, &paths[1..]), "a.pdf");
+        for (document, shown) in [
+            (r"C:\Users\me\notes.docx", "notes.docx"),
+            ("/home/me/notes.docx", "notes.docx"),
+            ("Notes 1/2 - Word", "Notes 1/2 - Word"),
+        ] {
+            assert_eq!(
+                brief("{/document}", &json!({ "document": document }), &[]),
+                shown
+            );
+        }
+        for root in ["/", r"C:\"] {
+            let at_root = json!({ "from": root, "to": "a.pdf" });
+            assert!(
+                !brief("{/from} {/to}", &at_root, &paths).contains("//"),
+                "{root}"
+            );
+        }
+    }
 
     #[test]
     fn fills_a_template() {

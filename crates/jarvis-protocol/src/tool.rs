@@ -108,6 +108,14 @@ pub struct ToolResult {
     /// up, ADR-0007): the HUD shows an "Annuler" button that sends
     /// `tool.run`, and "annule" said aloud makes the model call it.
     pub undo: Option<Undo>,
+    /// What the user is told of a call that changes something, in the turn's
+    /// language, whatever the model says of it: what was done when `outcome`
+    /// is `done` (« Rappel annulé »), the step that was not when it is
+    /// another. The core alone writes it, from the tool's declaration; absent
+    /// for a call that changes nothing (ADR-0132).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<String>,
 }
 
 /// How a tool call ended.
@@ -259,6 +267,16 @@ mod tests {
                 "data": "AAA",
             })
         );
+    }
+
+    #[test]
+    fn a_result_stored_before_the_receipts_still_reads() {
+        let stored = serde_json::json!({
+            "callId": "c1", "content": [], "outcome": "done", "undo": null,
+        });
+        let result: ToolResult = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(result.receipt, None);
+        assert_eq!(serde_json::to_value(&result).unwrap(), stored);
     }
 
     #[test]

@@ -37,6 +37,7 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         untrusted_output: true,
         live_data: false,
         slow: None,
+        receipt: None,
     }
 }
 

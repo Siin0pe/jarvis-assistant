@@ -26,4 +26,12 @@ outcome: ToolOutcome,
  * up, ADR-0007): the HUD shows an "Annuler" button that sends
  * `tool.run`, and "annule" said aloud makes the model call it.
  */
-undo: Undo | null, };
+undo: Undo | null, 
+/**
+ * What the user is told of a call that changes something, in the turn's
+ * language, whatever the model says of it: what was done when `outcome`
+ * is `done` (« Rappel annulé »), the step that was not when it is
+ * another. The core alone writes it, from the tool's declaration; absent
+ * for a call that changes nothing (ADR-0132).
+ */
+receipt?: string, };

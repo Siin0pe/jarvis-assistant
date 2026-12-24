@@ -235,7 +235,12 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     }
     case "tool.result": {
-      const step = turn.steps.find((s) => s.id === event.result.callId);
+      const { callId, receipt } = event.result;
+      // A call refused before any plan has no step yet: its receipt makes one,
+      // as a snapshot would show it.
+      const step =
+        turn.steps.find((s) => s.id === callId) ??
+        (receipt === undefined ? undefined : stepOf(turn, callId, receipt, at));
       if (step) {
         step.result = event.result;
         step.durationMs = event.durationMs;

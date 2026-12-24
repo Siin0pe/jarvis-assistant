@@ -21,8 +21,8 @@ mod support;
 use fakes::{MockChatModel, calls, says, text_of};
 use gates::{decide, next_card, settings};
 use jarvis_protocol::{
-    AlwaysOffer, ChatMessage, Command, CommandOutcome, Event, EventEnvelope, MemoryKind, Notice,
-    PageSize, UserDecision,
+    AlwaysOffer, ChatMessage, Command, CommandOutcome, CoreSettings, Event, EventEnvelope,
+    MemoryKind, Notice, PageSize, ToolOutcome, UserDecision,
 };
 use rig::{Setup, setup};
 use support::{NOW_MS, ask, until_ended};
@@ -105,6 +105,51 @@ async fn a_preference_is_kept_with_its_kind_and_told_in_a_notice() {
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].contains(PREFERENCE), "{told:?}");
     assert!(told[0].contains("Écoute et mémoire"), "{told:?}");
+}
+
+#[tokio::test]
+async fn a_preference_with_the_memory_off_has_no_receipt_that_says_it_was_kept() {
+    let mut s = setup(
+        vec![remember(PREFERENCE), says(&["C'est noté."])],
+        settings(),
+        "",
+    )
+    .await;
+    let CommandOutcome::Settings { settings: before } = s
+        .orchestrator
+        .try_handle(Command::SettingsGet)
+        .await
+        .unwrap()
+    else {
+        panic!("no settings");
+    };
+    let turned_off = Command::SettingsUpdate {
+        settings: Box::new(CoreSettings {
+            memory: false,
+            ..before
+        }),
+    };
+    assert_eq!(
+        s.orchestrator.try_handle(turned_off).await,
+        Ok(CommandOutcome::Accepted)
+    );
+    let seen = run(&mut s, "Je préfère les réponses courtes, s'il te plaît.").await;
+
+    assert_eq!(s.memory.items(), []);
+    let results: Vec<_> = seen
+        .iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::ToolResult { result, .. } => Some((result.outcome, result.receipt.as_deref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        results,
+        [(
+            ToolOutcome::Failed,
+            Some("Retenir « je préfère les réponses courtes »")
+        )]
+    );
 }
 
 #[tokio::test]

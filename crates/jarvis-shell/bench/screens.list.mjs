@@ -436,6 +436,14 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-receipt",
+    title: "Plein écran : le reçu d'une action, sous la réponse (?demo=fullscreen&fixture=permission_ask)",
+    demo: "fullscreen",
+    query: { fixture: "permission_ask" },
+    t: 20000,
+    tickets: ["JAR-518"],
+  },
+  {
     name: "fullscreen-long-answer",
     title: "Plein écran : une longue réponse défile, Markdown en texte simple (?demo=fullscreen&fixture=long_answer)",
     demo: "fullscreen",

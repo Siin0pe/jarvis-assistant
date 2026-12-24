@@ -22,10 +22,10 @@ page = "window/index.html"
 [engine]
 mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
 tools = [
-  { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = { en = 'Create the reminder "{/text}"', fr = "Créer le rappel « {/text} »" } },
+  { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = { en = 'Create the reminder "{/text}"', fr = "Créer le rappel « {/text} »" }, receipt = { en = "Reminder created: “{/text}”", fr = "Rappel créé : « {/text} »" } },
   { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, access = "reads", summary = { en = "List the reminders", fr = "Lister les rappels" } },
-  { name = "reminders.update", ids = ["/id"], label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" } },
-  { name = "reminders.done", ids = ["/id"], label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" } },
-  { name = "reminders.snooze", ids = ["/id"], label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" } },
-  { name = "reminders.cancel", confirm = "delete_data", ids = ["/id"], label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = { en = "Cancel a reminder", fr = "Annuler un rappel" } },
+  { name = "reminders.update", ids = ["/id"], label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = { en = "Change a reminder", fr = "Modifier un rappel" }, receipt = { en = "Reminder changed", fr = "Rappel modifié" } },
+  { name = "reminders.done", ids = ["/id"], label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, receipt = { en = "Reminder marked as done", fr = "Rappel marqué comme fait" } },
+  { name = "reminders.snooze", ids = ["/id"], label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = { en = "Postpone a reminder", fr = "Reporter un rappel" }, receipt = { en = "Reminder postponed", fr = "Rappel reporté" } },
+  { name = "reminders.cancel", confirm = "delete_data", ids = ["/id"], label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = { en = "Cancel a reminder", fr = "Annuler un rappel" }, receipt = { en = "Reminder cancelled", fr = "Rappel annulé" } },
 ]

@@ -125,6 +125,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             untrusted_output: false,
             live_data: false,
             slow: None,
+            receipt: None,
             label: None,
         },
         ToolPolicy {
@@ -143,6 +144,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             untrusted_output: true,
             live_data: false,
             slow: None,
+            receipt: None,
             label: Some(ToolLabel {
                 en: "Read a file".to_owned(),
                 fr: "Lire un fichier".to_owned(),

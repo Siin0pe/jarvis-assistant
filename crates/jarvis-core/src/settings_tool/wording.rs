@@ -129,6 +129,18 @@ pub(crate) fn question(
     }
 }
 
+/// What the user is told once `setting` is `after`, or will be `later`: the
+/// value it has, which holds too when it already had it.
+pub(crate) fn changed(lang: Lang, setting: &Setting, after: &Value, later: bool) -> String {
+    let (name, after) = (name(lang, setting), value(lang, setting, after));
+    match (lang, later) {
+        (Lang::Fr, false) => format!("Réglage en place, {name} : {after}"),
+        (Lang::Fr, true) => format!("Réglage demandé, {name} : {after}"),
+        (Lang::En, false) => format!("Setting in place, {name}: {after}"),
+        (Lang::En, true) => format!("Setting asked for, {name}: {after}"),
+    }
+}
+
 /// `ms` in seconds, with no more decimals than it needs.
 fn seconds(lang: Lang, ms: u64) -> String {
     let (whole, rest) = (ms / 1_000, ms % 1_000);

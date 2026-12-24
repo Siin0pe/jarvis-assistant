@@ -20,7 +20,7 @@ tools = [
   { name = "system.machine", label = { en = "Read the computer's state", fr = "Lire l'état de l'ordinateur" }, access = "reads", summary = { en = "Read the processor, memory and battery", fr = "Lire le processeur, la mémoire et la batterie" } },
   { name = "system.programs", label = { en = "List the open programs", fr = "Lister les programmes ouverts" }, access = "reads", untrustedOutput = true, summary = { en = "List the open programs", fr = "Lister les programmes ouverts" } },
   { name = "system.volume", label = { en = "Read the volume", fr = "Lire le volume" }, access = "reads", summary = { en = "Read the volume", fr = "Lire le volume" } },
-  { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" } },
-  { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" } },
-  { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" } },
+  { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" }, receipt = { en = "Volume set to {/level} %", fr = "Volume réglé à {/level} %" } },
+  { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" }, receipt = { en = "Opening asked for: {/name}", fr = "Ouverture demandée : {/name}" } },
+  { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" }, receipt = { en = "Folder opened: {/path}", fr = "Dossier ouvert : {/path}" } },
 ]

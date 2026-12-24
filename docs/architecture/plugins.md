@@ -65,7 +65,7 @@ A plugin contributes to up to three surfaces:
 
 | Surface | What it brings | Runs as |
 |---|---|---|
-| Engine | MCP server (tools), Markdown skills, turn hooks (planned, refused while not built), tool policies (confirmation, read-only, summary in English and French, path arguments) | Child process launched by the plugin host |
+| Engine | MCP server (tools), Markdown skills, turn hooks (planned, refused while not built), tool policies (confirmation, read-only, summary and receipt in English and French, path arguments) | Child process launched by the plugin host |
 | Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
 | Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
 | Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the system credential store |

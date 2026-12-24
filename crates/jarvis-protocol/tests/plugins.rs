@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{PluginManifest, Requirements};
+use jarvis_protocol::{PluginManifest, Requirements, ToolAccess};
 
 /// Every plugin manifest of the repository, sorted by path.
 fn manifests() -> Vec<PathBuf> {
@@ -35,6 +35,13 @@ fn every_plugin_manifest_in_the_repository_parses() {
         // The activity names what this repository ships in words.
         for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
             assert!(tool.label.is_some(), "{} has no label", tool.name);
+            // What it changes is told once done (ADR-0132).
+            assert_eq!(
+                tool.receipt.is_some(),
+                tool.access == ToolAccess::Changes,
+                "{}: a receipt goes with a change",
+                tool.name
+            );
         }
     }
 }
@@ -51,7 +58,7 @@ fn every_plugin_a_plugin_needs_is_in_the_repository_and_none_needs_itself() {
     assert_eq!(Requirements::new(&manifests).check(), Ok(()));
 }
 
-/// The last segment of each `{/pointer}` of a summary template.
+/// The last segment of each `{/pointer}` of a summary or receipt template.
 fn arguments(template: &str) -> Vec<&str> {
     template
         .split('{')
@@ -62,14 +69,18 @@ fn arguments(template: &str) -> Vec<&str> {
 }
 
 #[test]
-fn every_summary_is_worded_in_each_language_and_shows_no_identifier() {
+fn every_summary_and_receipt_is_worded_in_each_language_and_shows_no_identifier() {
     for path in manifests() {
         let text = fs::read_to_string(&path).expect("a readable manifest");
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
-        for (tool, summary) in tools.filter_map(|tool| Some((tool, tool.summary.as_ref()?))) {
-            assert_ne!(summary.en, summary.fr, "{} is worded once", tool.name);
-            for template in summary.both() {
+        let worded = tools.flat_map(|tool| {
+            let texts = tool.summary.iter().chain(&tool.receipt);
+            texts.map(move |text| (tool, text))
+        });
+        for (tool, text) in worded {
+            assert_ne!(text.en, text.fr, "{} is worded once", tool.name);
+            for template in text.both() {
                 for argument in arguments(template) {
                     assert!(
                         argument != "id" && !argument.ends_with("Id"),

@@ -6,7 +6,8 @@ use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy,
+    ToolRules, TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -144,6 +145,16 @@ impl PlanGate for PermissionGate {
 
     fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         self.inner.state.load().slow(call, lang)
+    }
+
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        name: Option<&str>,
+        lang: Lang,
+    ) -> Option<String> {
+        self.inner.state.load().receipt(call, outcome, name, lang)
     }
 
     fn never(&self, tool: &str) -> bool {

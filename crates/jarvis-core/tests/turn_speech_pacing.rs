@@ -46,6 +46,7 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         untrusted_output: false,
         live_data: false,
         slow: None,
+        receipt: None,
         label: None,
     }
 }
@@ -67,6 +68,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
             fr: fr_slow.to_owned(),
         }),
         label: None,
+        receipt: None,
     }
 }
 

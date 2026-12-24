@@ -177,6 +177,7 @@ numbers, addresses, French and English abbreviations, initials and list numbers 
 | System prompt | ≤ 2,500 tokens ([numbers](../rules/numbers.md)), the core's own text checked by a unit test, what plugins add not bounded; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens (planned) |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
+| Receipt | One per call that changes something, built ([ADR-0132](../decisions/ADR-0132-receipt-after-each-action.md)): the gate fills `ToolResult.receipt` (`permissions/receipt.rs`) from the tool's `receipt` when its outcome is `done`, else from its summary; the model never reads it |
 | Validation | Per plan (one model response); each tool's permission, « Toujours », « Demander » or « Jamais », its default « Demander » when it has a reason to confirm and « Toujours » otherwise; a protected folder asked whatever the tool's permission, for that access only; the data folder, the models folder (ADR-0128), the installation folder (ADR-0077) and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
 
 HUD telemetry and sound levels (§6.7, EF-13, ENF-02, built): `jarvis_core::Telemetry` handles `hud.visibility`.
