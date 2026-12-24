@@ -101,7 +101,7 @@ async function closed(root: HTMLElement): Promise<void> {
 }
 
 describe("the orb's menu", () => {
-  it("opens on a right click, with the ARIA roles and the six items", () => {
+  it("opens on a right click, with the ARIA roles and the five items", () => {
     const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
     expect(orb(root).getAttribute("aria-haspopup")).toBe("menu");
     expect(orb(root).getAttribute("aria-expanded")).toBe("false");
@@ -114,7 +114,6 @@ describe("the orb's menu", () => {
       "Ouvrir en plein écran",
       "Écouter",
       "Arrêter la voix",
-      "Couper la voix",
       "Réglages",
       "Quitter Jarvis",
     ]);
@@ -216,19 +215,23 @@ describe("the orb's menu", () => {
   it("cuts the voice and restores it, its words following the core", async () => {
     const { send, sent } = fakeSend();
     const store = storeWith("idle");
-    setVoiceOutput(store, true);
     const root = render(OrbWindow, { store, send, onopen: () => {} });
 
     rightClick(root);
-    item(root, "Couper la voix").click();
+    // Not offered before the core said whether it answers aloud, then in its place.
+    const words = () => items(root).map((each) => each.textContent?.trim());
+    expect(words()).not.toContain("Couper le son");
+    setVoiceOutput(store, true);
+    expect(words().slice(2, 5)).toEqual(["Arrêter la voix", "Couper le son", "Réglages"]);
+    item(root, "Couper le son").click();
     await vi.waitFor(() => expect(sent).toEqual([{ type: "voice.output", enabled: false }]));
     await closed(root);
     // Accepted, but the core has not said it changed: the words stay.
     rightClick(root);
-    expect(item(root, "Couper la voix")).toBeTruthy();
+    expect(item(root, "Couper le son")).toBeTruthy();
 
     setVoiceOutput(store, false);
-    item(root, "Rétablir la voix").click();
+    item(root, "Rétablir le son").click();
     await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true }));
   });
 

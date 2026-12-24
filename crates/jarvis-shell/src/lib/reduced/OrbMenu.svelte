@@ -7,7 +7,7 @@
   // component decides nothing (`reduced/orb_menu.ts`).
   import { onMount } from "svelte";
   import { texts } from "../texts";
-  import { ORB_MENU_ITEMS, type OrbMenuItem, type OrbMenuState } from "./orb_menu";
+  import { menuItems, type OrbMenuItem, type OrbMenuState } from "./orb_menu";
 
   let {
     core,
@@ -97,7 +97,7 @@
   bind:this={menu}
   {onkeydown}
 >
-  {#each ORB_MENU_ITEMS as item (item)}
+  {#each menuItems(core) as item (item)}
     <button type="button" role="menuitem" tabindex="-1" onclick={() => onchoose(item)}>
       {label(item)}
     </button>

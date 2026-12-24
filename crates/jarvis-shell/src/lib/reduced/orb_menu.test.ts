@@ -33,7 +33,7 @@ describe("the orb's menu", () => {
   it("cuts the voice, and restores one that is cut", () => {
     expect(command("voice", { voiceOutput: true })).toEqual({ type: "voice.output", enabled: false });
     expect(command("voice", { voiceOutput: false })).toEqual({ type: "voice.output", enabled: true });
-    // Before the core said anything, silence is the safe choice.
+    // Not offered before the core said anything; silence is the safe choice.
     expect(command("voice", { voiceOutput: null })).toEqual({ type: "voice.output", enabled: false });
   });
 

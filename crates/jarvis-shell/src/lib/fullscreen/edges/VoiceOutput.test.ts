@@ -38,17 +38,17 @@ describe("the voice button of the full screen", () => {
     expect(root.querySelector(".voice-output")).toBeNull();
 
     publish(1, true);
-    expect(words(root)).toBe("Couper la voix");
+    expect(words(root)).toBe("Couper le son");
     button(root).click();
     flushSync();
     expect(button(root).getAttribute("aria-disabled")).toBe("true");
     await vi.waitFor(() => expect(button(root).getAttribute("aria-disabled")).toBeNull());
     expect(sent).toEqual([{ type: "voice.output", enabled: false }]);
     // Accepted, but the core has not said it changed.
-    expect(words(root)).toBe("Couper la voix");
+    expect(words(root)).toBe("Couper le son");
 
     publish(2, false);
-    expect(words(root)).toBe("Rétablir la voix");
+    expect(words(root)).toBe("Rétablir le son");
     button(root).click();
     expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true });
   });
@@ -87,7 +87,7 @@ describe("the voice button of the full screen", () => {
       const root = render(VoiceOutput, { on: true, send });
       button(root).click();
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe(said));
-      expect(words(root)).toBe("Couper la voix");
+      expect(words(root)).toBe("Couper le son");
     }
   });
 

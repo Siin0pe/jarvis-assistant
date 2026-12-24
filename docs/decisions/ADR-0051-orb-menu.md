@@ -49,10 +49,10 @@ is drawn by the orb's page, which already has the one command that reaches the c
      the tray's item does.
    - « Arrêter la voix » sends `speech.stop`, which silences the answer without
      stopping the turn.
-   - « Couper la voix » and « Rétablir la voix », which the tray's menu does not have,
+   - « Couper le son » and « Rétablir le son », which the tray's menu does not have,
      follow the core's `voice.output` and send it: the answers to come are written
      only, or read aloud again (EF-14), as with the full screen's button and the
-     settings' switch.
+     settings' switch. The item shows once the core said that value.
    - « Quitter Jarvis » calls Tauri's core `app.exit` (`@tauri-apps/api/app`'s
      `exit`), i.e. `AppHandle::exit(0)`, the path the tray's item runs: `run_return`
      returns, `run` stops the core and writes the last log lines. No Tauri app
