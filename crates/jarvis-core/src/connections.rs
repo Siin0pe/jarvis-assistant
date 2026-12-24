@@ -26,15 +26,18 @@ use crate::events::EventBus;
 
 mod catalogue;
 mod linked;
+mod official;
 mod policy;
 mod proposed;
 mod run;
+mod search;
 mod state;
 
 #[cfg(test)]
 mod tests;
 
 pub use run::CONNECT_TIMEOUT;
+pub use search::ServerSearch;
 use state::{Entry, Inner, unknown};
 
 /// Hosts the connections.

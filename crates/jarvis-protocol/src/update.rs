@@ -183,17 +183,20 @@ pub trait Updater: Send + Sync {
         cancel: CancellationToken,
     ) -> Result<DownloadOutcome, UpdaterError>;
 
-    /// Installs the version downloaded, and starts Jarvis again on it when
-    /// `restart` is set (the user asked; otherwise Jarvis is quitting and
-    /// the new version runs at the next launch). Called between two turns
-    /// only. On Windows the installer closes the application itself, so the
-    /// call may not return.
+    /// Installs the version downloaded, which runs at the next launch.
+    /// Called between two turns only. On Windows the installer closes the
+    /// application itself, so the call may not return.
     ///
     /// # Errors
     ///
     /// [`UpdaterError::Failed`] when nothing was downloaded, or the
     /// installer cannot start.
-    async fn install(&self, restart: bool) -> Result<(), UpdaterError>;
+    async fn install(&self) -> Result<(), UpdaterError>;
+
+    /// Starts Jarvis again, on the version installed, when the user asked
+    /// for it. Apart from [`install`](Self::install), as it never returns on
+    /// an application: the end of Jarvis waits for the install only.
+    fn restart(&self);
 }
 
 /// What the previous run left for the first start of a new version: the

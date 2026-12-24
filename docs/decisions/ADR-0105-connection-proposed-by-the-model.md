@@ -1,6 +1,6 @@
 # ADR-0105: The model proposes a connection, which the user adds with a click on a card
 
-- Status: Proposed
+- Status: Proposed; point 7 to be replaced in part by [ADR-0140](ADR-0140-mcp-server-search.md)
 - Date: 2026-12-14
 - Ticket: JAR-395
 

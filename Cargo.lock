@@ -3225,6 +3225,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-notes"
+version = "0.1.0-beta.11"
+dependencies = [
+ "dirs 7.0.0",
+ "jarvis-plugins",
+ "jarvis-protocol",
+ "jarvis-protocol-derive",
+ "jiff 1.1.0",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "jarvis-office"
 version = "0.1.0-beta.11"
 dependencies = [
@@ -3268,10 +3287,12 @@ dependencies = [
  "parking_lot 0.13.0",
  "reqwest",
  "rmcp",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
 ]
 
 [[package]]

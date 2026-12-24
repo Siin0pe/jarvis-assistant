@@ -1,0 +1,33 @@
+/* The notes' window: its layout alone. Its look (text, buttons, fields,
+   list) is the HUD's sheet, sent with the HUD's tokens (`hello`). */
+:root {
+  color-scheme: dark;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-12);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-8);
+}
