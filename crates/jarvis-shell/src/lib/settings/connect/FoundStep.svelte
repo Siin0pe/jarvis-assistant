@@ -8,7 +8,7 @@
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import Facts from "./Facts.svelte";
-  import { factsOf, foundHeader, isOfficial } from "./server";
+  import { factsOf, foundHeader, isOfficial, knownHeader } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
@@ -29,15 +29,10 @@
 </script>
 
 {#if service.kind === "known"}
-  <ServiceHeader
-    service={service.entry.id}
-    name={service.entry.name}
-    tag={dialog.knownBy(service.entry.publisher)}
-    trusted
-  />
+  <ServiceHeader {...knownHeader(service.entry)} />
   <Facts {...factsOf(service, name)} foundIn={dialog.origins.catalogue} />
-{:else if service.found !== null}
-  <ServiceHeader {...foundHeader(service.found, name)} />
+{:else if service.kind === "found"}
+  <ServiceHeader {...foundHeader(service.server, name)} />
   <Facts {...factsOf(service, name)} />
 {/if}
 {#if !official}

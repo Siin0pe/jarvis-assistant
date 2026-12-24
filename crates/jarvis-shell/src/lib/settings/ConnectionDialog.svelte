@@ -21,7 +21,6 @@
   import type { ConnectionFailure } from "../protocol/ConnectionFailure";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
-  import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
   import type { ConnectionState } from "../protocol/ConnectionState";
   import type { FoundServer } from "../protocol/FoundServer";
   import { texts } from "../texts";
@@ -33,7 +32,7 @@
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
   import FoundStep from "./connect/FoundStep.svelte";
-  import { isOfficial, signInName } from "./connect/server";
+  import { isOfficial, letterOf, signInName } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
   import ServiceHeader from "./connect/ServiceHeader.svelte";
@@ -51,6 +50,7 @@
     proposedName,
     refusalOf,
     typedAddress,
+    type Proposal,
     type Service,
   } from "./connections";
 
@@ -233,6 +233,13 @@
     else rights({ kind: "known", entry });
   }
 
+  /** Shows the way to the page of the connection already at `url`, if there is one. */
+  function alreadyAdded(url: string, entry: CatalogueEntry | undefined): boolean {
+    const existing = addedAt(connections, url);
+    if (existing !== null) added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    return existing !== null;
+  }
+
   function entered(typed: string): void {
     if (view.kind === "added") return show(view.connectionId);
     if (view.kind === "searching") return;
@@ -299,32 +306,30 @@
 
   /** Shows the server found, read first so that the account it asks is known. */
   async function choose(typed: string, server: FoundServer): Promise<void> {
-    const existing = addedAt(connections, server.url);
     const entry = entryAt(known, server.url);
-    if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    if (alreadyAdded(server.url, entry)) return;
     if (entry !== undefined) {
       view = { kind: "found", service: { kind: "known", entry } };
       return;
     }
     view = { kind: "searching", typed };
-    await inspect(server.url, () => void choose(typed, server), true, (metadata) => {
+    await inspect(server.url, () => void choose(typed, server), true, (url, proposed) => {
       name = typed;
       view = {
         kind: "found",
-        service: { kind: "typed", url: metadata.url, proposal: proposal(metadata), found: server },
+        service: { kind: "found", url, proposal: proposed, server },
       };
     });
   }
 
   async function read(url: string): Promise<void> {
-    const existing = addedAt(connections, url);
     const entry = entryAt(known, url);
-    if (existing !== null) return added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    if (alreadyAdded(url, entry)) return;
     if (entry !== undefined) return rights({ kind: "known", entry });
     view = { kind: "reading" };
-    await inspect(url, () => void read(url), false, (metadata) => {
-      name = proposedName(metadata.url);
-      rights({ kind: "typed", url: metadata.url, proposal: proposal(metadata), found: null });
+    await inspect(url, () => void read(url), false, (url, proposed) => {
+      name = proposedName(url);
+      rights({ kind: "typed", url, proposal: proposed });
     });
   }
 
@@ -333,15 +338,16 @@
     url: string,
     again: () => void,
     searched: boolean,
-    show: (metadata: ConnectionMetadata) => void,
+    show: (url: string, proposed: Proposal) => void,
   ): Promise<void> {
     const asked = ++reading;
     const outcome = await ask({ type: "connection.inspect", url });
     if (asked !== reading) return;
     if (outcome?.status === "connection_metadata") {
       const { metadata } = outcome;
-      if (proposal(metadata).unsupported) view = { kind: "unsupported", name: proposedName(metadata.url) };
-      else show(metadata);
+      const proposed = proposal(metadata);
+      if (proposed.unsupported) view = { kind: "unsupported", name: proposedName(metadata.url) };
+      else show(metadata.url, proposed);
     } else if (outcome?.status === "rejected" && failureOf(outcome.error) === "authorization_unsupported") {
       view = { kind: "unsupported", name: proposedName(url) };
     } else view = unread(again, outcome, searched);
@@ -350,13 +356,14 @@
   function unread(run: () => void, outcome: CommandOutcome | null, searched: boolean): View {
     const again = { run, label: texts.connections.retry };
     const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
-    // The user typed no address to check: a server found that fails is only read again.
-    if (failure === null || (searched && failure === "not_mcp")) return { kind: "unread", title: failure === null ? refusalOf(outcome) : heading(texts.connections.failures[failure]), advice: dialog.unreadAdvice, again };
+    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
+    // A server found has no address the user typed, to check or to read anew.
+    const unchecked = searched && failure === "not_mcp";
     return {
       kind: "unread",
       title: heading(texts.connections.failures[failure]),
-      advice: texts.connections.adviceBeforeAdding[failure],
-      again: failure === "not_mcp" ? { run, label: dialog.readAgain } : again,
+      advice: unchecked ? dialog.unreadAdvice : texts.connections.adviceBeforeAdding[failure],
+      again: failure === "not_mcp" && !searched ? { run, label: dialog.readAgain } : again,
     };
   }
 
@@ -386,7 +393,7 @@
             name: name.trim(),
             url: service.url,
             // The domain the registry checked; none when the user gave the address.
-            publisher: publisherOf(service.found),
+            publisher: service.kind === "found" ? publisherOf(service.server) : null,
           },
     );
     // Added since the page read its list, by Jarvis say: its name is read again.
@@ -410,8 +417,8 @@
     } else problem = refusalOf(outcome);
   }
 
-  function publisherOf(server: FoundServer | null): string | null {
-    return server !== null && server.publisher.length <= NAME_MAX ? server.publisher : null;
+  function publisherOf(server: FoundServer): string | null {
+    return server.publisher.length <= NAME_MAX ? server.publisher : null;
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
@@ -506,7 +513,7 @@
     <ServiceHeader
       service={catalogued}
       name={connection.name}
-      letter={service.kind === "typed" && service.found !== null ? connection.name.charAt(0) : undefined}
+      letter={service.kind === "found" ? letterOf(connection.name) : undefined}
     />
     {#if refusal !== null}
       <FailureStep

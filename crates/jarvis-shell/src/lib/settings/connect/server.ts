@@ -1,12 +1,28 @@
 // What the window says of a server a search found (ADR-0140).
 
+import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
 import type { FoundServer } from "../../protocol/FoundServer";
 import { texts } from "../../texts";
 import type { Service } from "../connections";
 
 /** Whether the server is the service's own: any other may be anyone's. */
 export function isOfficial(service: Service): boolean {
-  return service.kind === "known" || service.found?.official === true;
+  return service.kind === "known" || (service.kind === "found" && service.server.official);
+}
+
+/** The header of a server of the catalogue. */
+export function knownHeader(entry: CatalogueEntry) {
+  return {
+    service: entry.id,
+    name: entry.name,
+    tag: texts.connections.dialog.knownBy(entry.publisher),
+    trusted: true,
+  };
+}
+
+/** The letter drawn for a server a search found. */
+export function letterOf(name: string): string {
+  return name.charAt(0);
 }
 
 /** The header of a server a search found, under the service's name as typed. */
@@ -14,7 +30,7 @@ export function foundHeader(server: FoundServer, name: string) {
   return {
     service: null,
     name,
-    letter: name.charAt(0),
+    letter: letterOf(name),
     tag: server.official ? texts.connections.dialog.official : texts.connections.dialog.unofficial,
     trusted: server.official,
     warned: !server.official,
@@ -31,9 +47,9 @@ export function factsOf(service: Service, name: string) {
   if (service.kind === "known") {
     return { url: service.entry.url, account: dialog.yourAccount(service.entry.publisher) };
   }
-  const { url, proposal, found } = service;
-  const foundIn = found === null ? null : dialog.origins[found.origin];
-  if (found?.official === true) {
+  const { url, proposal } = service;
+  const foundIn = service.kind === "found" ? dialog.origins[service.server.origin] : null;
+  if (service.kind === "found" && service.server.official) {
     return { url, foundIn, account: proposal.account ? dialog.yourAccount(name) : dialog.noSignIn };
   }
   return { url, foundIn, account: proposal.signIn, scopes: proposal.scopes };
@@ -42,5 +58,5 @@ export function factsOf(service: Service, name: string) {
 /** Who the browser's sign-in page is from. */
 export function signInName(service: Service, name: string): string {
   if (service.kind === "known") return service.entry.publisher;
-  return service.found === null || service.found.official ? name : service.found.publisher;
+  return service.kind === "found" && !service.server.official ? service.server.publisher : name;
 }

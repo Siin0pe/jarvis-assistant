@@ -192,10 +192,11 @@ export function following(state: ConnectionState, before: ConnectionState | null
   return { kind: "waiting", signingIn: state.status === "authorizing" };
 }
 
-/** The server the window is about to add: of the catalogue, or reached by its address. */
+/** The server the window is about to add: of the catalogue, given by its address, or found by a search. */
 export type Service =
   | { kind: "known"; entry: CatalogueEntry }
-  | { kind: "typed"; url: string; proposal: Proposal; found: FoundServer | null };
+  | { kind: "typed"; url: string; proposal: Proposal }
+  | { kind: "found"; url: string; proposal: Proposal; server: FoundServer };
 
 /** What the window shows of a server before it is added. */
 export interface Proposal {

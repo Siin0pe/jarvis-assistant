@@ -10,7 +10,7 @@
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import Facts from "./Facts.svelte";
-  import { factsOf, foundHeader } from "./server";
+  import { factsOf, foundHeader, knownHeader } from "./server";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
@@ -43,12 +43,7 @@
 </script>
 
 {#if service.kind === "known"}
-  <ServiceHeader
-    service={service.entry.id}
-    name={service.entry.name}
-    tag={dialog.knownBy(service.entry.publisher)}
-    trusted
-  />
+  <ServiceHeader {...knownHeader(service.entry)} />
   <div class="can">
     <div>
       <h3>{dialog.jarvisReads}</h3>
@@ -67,23 +62,21 @@
       </ul>
     </div>
   </div>
-{:else if service.found !== null}
-  <ServiceHeader {...foundHeader(service.found, name)} />
-  <div class="can">
-    <div>
-      <h3>{dialog.opens}</h3>
-      <p>{service.proposal.account ? dialog.opensText : dialog.opensWithoutAccount}</p>
-    </div>
-  </div>
 {:else}
-  <ServiceHeader service={null} name={name.trim() || service.url} tag={dialog.typed} />
+  {#if service.kind === "found"}
+    <ServiceHeader {...foundHeader(service.server, name)} />
+  {:else}
+    <ServiceHeader service={null} name={name.trim() || service.url} tag={dialog.typed} />
+  {/if}
   <div class="can">
     <div>
       <h3>{dialog.opens}</h3>
       <p>{service.proposal.account ? dialog.opensText : dialog.opensWithoutAccount}</p>
     </div>
   </div>
-  <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
+  {#if service.kind === "typed"}
+    <TextField label={dialog.name} showLabel maxlength={NAME_MAX} bind:value={name} {onkeydown} />
+  {/if}
 {/if}
 <Facts {...factsOf(service, name)} />
 {#if problem !== null}
