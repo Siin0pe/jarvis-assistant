@@ -1,0 +1,285 @@
+//! A spoken request that goes on after a pause that closed it (ADR-0133):
+//! the rest is joined to it when the speech resumes before any answer, and
+//! is a request of its own otherwise.
+
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/orchestrator.rs"]
+mod support;
+
+use std::sync::Arc;
+
+use jarvis_core::{Clock, EventBus, Orchestrator, SessionManager};
+use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
+use jarvis_protocol::{
+    Command, EngineEvent, Event, EventEnvelope, Lang, PluginId, Timestamp, ToolCall, ToolCallId,
+    TurnId, TurnStatus, UserInput, VoiceEvent, VoiceHealth,
+};
+use serde_json::json;
+use support::{
+    DrivenEngine, FakeCards, ManualClock, done, said, setup_engine_clocked, until, wake,
+};
+use tokio::sync::broadcast;
+
+/// The start of a request, cut in the middle of a word, and its rest.
+const START: &str = "Le Bitcoin est à com";
+const REST: &str = "bien aujourd'hui";
+
+struct Rig {
+    orchestrator: Arc<Orchestrator>,
+    events: broadcast::Receiver<EventEnvelope>,
+    voice: Arc<MockVoiceLink>,
+    engine: Arc<DrivenEngine>,
+    clock: Arc<ManualClock>,
+}
+
+impl Rig {
+    /// Awake, with a turn running for [`START`].
+    async fn started() -> (Self, TurnId) {
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let voice = Arc::new(MockVoiceLink::default());
+        let engine = Arc::new(DrivenEngine::default());
+        let clock = Arc::new(ManualClock::new());
+        let orchestrator = setup_engine_clocked(
+            engine.clone(),
+            voice.clone(),
+            bus,
+            true,
+            Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+            Arc::new(FakeCards::default()),
+            clock.clone(),
+        );
+        // Its task goes on once the handle is dropped, until the orchestrator is.
+        drop(orchestrator.listen().unwrap());
+        wake(&orchestrator, &mut events).await;
+        let mut rig = Self {
+            orchestrator,
+            events,
+            voice,
+            engine,
+            clock,
+        };
+        let first = rig.says(START).await;
+        assert_eq!(first.1, START);
+        (rig, first.0)
+    }
+
+    /// Says `text` from now on, and gives the turn it starts with its request.
+    async fn says(&mut self, text: &str) -> (TurnId, String) {
+        self.says_from(self.clock.now(), text).await
+    }
+
+    /// Says `text`, its speech started at `start_ms`.
+    async fn says_from(&mut self, start_ms: Timestamp, text: &str) -> (TurnId, String) {
+        self.voice.emit(VoiceEvent::Final {
+            text: text.to_owned(),
+            lang: Lang::Fr,
+            speech_start_ms: start_ms,
+            speech_end_ms: self.clock.now(),
+        });
+        let seen = until(&mut self.events, |envelope| {
+            matches!(envelope.event, Event::TurnStarted { .. })
+        })
+        .await;
+        let started = seen.last().unwrap();
+        let Event::TurnStarted { input } = &started.event else {
+            unreachable!("the last event is the one waited for");
+        };
+        (started.turn_id.clone().unwrap(), input.text().to_owned())
+    }
+
+    /// The voice's `event`, handled by the orchestrator when this returns:
+    /// its events are handled in order, so the health sent after it comes
+    /// out last.
+    async fn hears(&mut self, event: VoiceEvent) {
+        self.voice.emit(event);
+        self.voice.emit(VoiceEvent::Health {
+            health: VoiceHealth::NoDevice,
+        });
+        until(&mut self.events, |envelope| {
+            matches!(envelope.event, Event::VoiceHealth { .. })
+        })
+        .await;
+    }
+
+    /// The running turn's engine sends `event`, seen on the bus as `wanted`.
+    async fn engine(&mut self, event: EngineEvent, wanted: impl Fn(&Event) -> bool) {
+        self.engine.send(event);
+        until(&mut self.events, |envelope| wanted(&envelope.event)).await;
+    }
+
+    async fn answers(&mut self) {
+        let text = EngineEvent::TextDelta("Que veux-tu dire ? ".to_owned());
+        self.engine(text, |event| matches!(event, Event::TurnDelta { .. }))
+            .await;
+    }
+
+    async fn ends(&mut self) {
+        self.engine(done(TurnStatus::Done), |event| {
+            matches!(event, Event::TurnEnded { .. })
+        })
+        .await;
+    }
+
+    fn status(&self, turn: &TurnId) -> TurnStatus {
+        let session = self.orchestrator.session();
+        session.turns.iter().find(|t| &t.id == turn).unwrap().status
+    }
+}
+
+#[tokio::test]
+async fn speech_that_resumes_before_the_answer_goes_on_with_the_request() {
+    let (mut rig, first) = Rig::started().await;
+    rig.clock.advance(3_000);
+    let (_, request) = rig.says(REST).await;
+    assert_eq!(request, "Le Bitcoin est à com bien aujourd'hui");
+    assert_eq!(rig.status(&first), TurnStatus::Interrupted);
+
+    // The whole request may go on in its turn.
+    let (_, request) = rig.says("à Paris").await;
+    assert_eq!(request, "Le Bitcoin est à com bien aujourd'hui à Paris");
+}
+
+#[tokio::test]
+async fn an_answer_that_comes_while_the_rest_is_said_leaves_it_joined() {
+    // Cut by the user's words.
+    let (mut rig, _) = Rig::started().await;
+    let start = rig.clock.now();
+    rig.clock.advance(1);
+    rig.answers().await;
+    rig.hears(VoiceEvent::BargeIn).await;
+    rig.clock.advance(5_000);
+    let (_, request) = rig.says_from(start, REST).await;
+    assert_eq!(request, "Le Bitcoin est à com bien aujourd'hui");
+
+    // Written to its end already.
+    let (mut rig, first) = Rig::started().await;
+    let start = rig.clock.now();
+    rig.clock.advance(1);
+    rig.answers().await;
+    rig.ends().await;
+    assert_eq!(rig.status(&first), TurnStatus::Done);
+    let (_, request) = rig.says_from(start, REST).await;
+    assert_eq!(request, "Le Bitcoin est à com bien aujourd'hui");
+}
+
+#[tokio::test]
+async fn speech_that_starts_too_late_or_after_the_answer_is_a_request_of_its_own() {
+    let (mut rig, _) = Rig::started().await;
+    rig.clock.advance(3_001);
+    assert_eq!(rig.says(REST).await.1, REST);
+
+    let (mut rig, _) = Rig::started().await;
+    rig.answers().await;
+    assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn a_cough_before_the_answer_joins_nothing() {
+    let (mut rig, _) = Rig::started().await;
+    rig.hears(VoiceEvent::SpeechStart).await;
+    rig.clock.advance(1_000);
+    rig.answers().await;
+    rig.hears(VoiceEvent::SpeechStart).await;
+    rig.hears(VoiceEvent::BargeIn).await;
+    assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn a_request_whose_tool_ran_is_never_sent_again() {
+    let (mut rig, _) = Rig::started().await;
+    let call = ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new("jarvis.clock"),
+        label: None,
+        summary: None,
+        decision: None,
+        tool: "clock.timer".to_owned(),
+        arguments: json!({}),
+    };
+    rig.engine(EngineEvent::ToolUse(call), |event| {
+        matches!(event, Event::ToolCall { .. })
+    })
+    .await;
+    assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn a_typed_request_is_not_gone_on_with() {
+    let (mut rig, _) = Rig::started().await;
+    let typed = UserInput::Text {
+        text: "Bonjour".to_owned(),
+    };
+    rig.orchestrator.submit(typed).await;
+    until(&mut rig.events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await;
+    assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn the_name_a_key_a_command_and_a_cut_by_hand_open_a_new_request() {
+    let (mut rig, _) = Rig::started().await;
+    rig.hears(VoiceEvent::Wake).await;
+    assert_eq!(rig.says(REST).await.1, REST);
+
+    let (mut rig, first) = Rig::started().await;
+    rig.orchestrator.interrupt(&first).await.unwrap();
+    assert_eq!(rig.says(REST).await.1, REST);
+
+    for command in [Command::ListenWake, Command::VoicePtt { pressed: true }] {
+        let (mut rig, _) = Rig::started().await;
+        rig.orchestrator.try_handle(command).await.unwrap();
+        assert_eq!(rig.says(REST).await.1, REST);
+    }
+
+    // A direct command is run, never joined, and closes the request.
+    let (mut rig, first) = Rig::started().await;
+    rig.hears(said("Stop.", Lang::Fr)).await;
+    assert_eq!(rig.status(&first), TurnStatus::Interrupted);
+    assert_eq!(rig.says(REST).await.1, REST);
+}
+
+#[tokio::test]
+async fn the_rest_of_the_last_request_without_the_name_is_heard() {
+    // The request that follows « Jarvis », then the 3 heard without it: the
+    // last one closes the window, its rest is still said to Jarvis.
+    let (mut rig, _) = Rig::started().await;
+    for _ in 0..3 {
+        rig.answers().await;
+        rig.ends().await;
+        assert_eq!(rig.says(START).await.1, START);
+    }
+    let (_, request) = rig.says(REST).await;
+    assert_eq!(request, "Le Bitcoin est à com bien aujourd'hui");
+}
+
+#[tokio::test]
+async fn a_rest_does_not_count_as_a_request_without_the_name() {
+    let (mut rig, _) = Rig::started().await;
+    for _ in 0..3 {
+        rig.says("et").await;
+    }
+    for _ in 0..3 {
+        rig.answers().await;
+        rig.ends().await;
+        assert_eq!(rig.says(START).await.1, START);
+    }
+}
+
+#[tokio::test]
+async fn a_request_takes_three_rests_at_most() {
+    let (mut rig, _) = Rig::started().await;
+    for _ in 0..3 {
+        rig.says("et").await;
+    }
+    assert_eq!(rig.says(REST).await.1, REST);
+}

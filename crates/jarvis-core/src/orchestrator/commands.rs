@@ -83,6 +83,7 @@ impl Orchestrator {
             // session, which the next wake resumes (EF-26); a stop closes it
             // (EF-27).
             Command::ListenWake => {
+                self.close_request();
                 self.listen.wake(WakeSource::Shortcut).await;
                 CommandOutcome::Accepted
             }

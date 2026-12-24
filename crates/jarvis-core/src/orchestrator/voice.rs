@@ -24,6 +24,7 @@ use jarvis_protocol::{
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
+use super::state::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
 use crate::listen::{Cue, Exchange, FollowUp, Said};
@@ -66,15 +67,22 @@ impl Orchestrator {
     async fn on_voice(&self, event: VoiceEvent) {
         match event {
             VoiceEvent::Wake => {
+                // Called by his name: a request of its own follows.
+                self.close_request();
                 self.listen.wake(WakeSource::WakeWord).await;
             }
             VoiceEvent::Final {
                 text,
                 lang,
+                speech_start_ms,
                 speech_end_ms,
             } => {
-                if self.listen.hears_final(self.said(&text)).await {
-                    self.on_said(text, lang, speech_end_ms).await;
+                let spoken = SpokenAt {
+                    start_ms: speech_start_ms,
+                    end_ms: speech_end_ms,
+                };
+                if self.hears(&text, spoken).await {
+                    self.on_said(text, lang, spoken).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
                     self.interrupt_said(speech_end_ms).await;
@@ -132,7 +140,24 @@ impl Orchestrator {
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
-            VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
+            VoiceEvent::SpeechStart => {
+                self.listen.on_speech_start().await;
+            }
+        }
+    }
+
+    /// Whether `text`, said at `spoken`, is a request to Jarvis: the rest of
+    /// the last one, or one the listening window hears.
+    async fn hears(&self, text: &str, spoken: SpokenAt) -> bool {
+        if DirectCommand::recognize(text).is_some() {
+            self.close_request();
+        }
+        let said = self.said(text);
+        // A flow of speech or a sound is left to the window's own rules.
+        if matches!(said.follow_up, FollowUp::Answers(_)) && self.goes_on(spoken.start_ms) {
+            self.listen.hears_rest(said).await
+        } else {
+            self.listen.hears_final(said).await
         }
     }
 
@@ -176,6 +201,7 @@ impl Orchestrator {
             if let Err(error) = self.set_voice_mode(VoiceMode::Ptt).await {
                 return CommandOutcome::Rejected { error };
             }
+            self.close_request();
             // The window is what lets the transcript through: the voice
             // finishes the utterance on the release and sends it after.
             self.listen.wake(WakeSource::Shortcut).await;

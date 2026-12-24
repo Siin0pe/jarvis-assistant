@@ -26,6 +26,7 @@ use super::Orchestrator;
 use super::confirmation::Confirmation;
 use super::ports::SpokenAnswer;
 use super::speech::SpeechFilter;
+use super::state::SpokenAt;
 use super::tool_names::ToolNames;
 use crate::DirectCommand;
 use crate::events::Delivery;
@@ -47,20 +48,15 @@ enum Handled {
 }
 
 impl Orchestrator {
-    /// A request said in `lang`, its speech ended at `speech_end_ms`: a
-    /// direct command runs at once, anything else goes to the model.
-    pub(super) async fn on_said(
-        &self,
-        text: String,
-        lang: Lang,
-        speech_end_ms: jarvis_protocol::Timestamp,
-    ) {
+    /// A request said in `lang` at `spoken`: a direct command runs at once,
+    /// anything else goes to the model.
+    pub(super) async fn on_said(&self, text: String, lang: Lang, spoken: SpokenAt) {
         let handled = match DirectCommand::recognize(&text) {
             None => Handled::ByTheModel(None),
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(?command, "direct command");
-                self.run(command, lang, speech_end_ms).await
+                self.run(command, lang, spoken.end_ms).await
             }
         };
         if let Handled::ByTheModel(instruction) = handled {
@@ -72,7 +68,7 @@ impl Orchestrator {
             }
             self.start_with(
                 UserInput::Voice { text, lang },
-                Some(speech_end_ms),
+                Some(spoken),
                 instruction,
                 None,
             )

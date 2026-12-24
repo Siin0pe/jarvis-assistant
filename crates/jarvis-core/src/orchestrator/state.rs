@@ -25,6 +25,8 @@ pub(super) struct Shared {
     pub(super) model: Option<ModelHealth>,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    /// The last turn's request, when more speech may still go on with it.
+    pub(super) open_request: Option<OpenRequest>,
     /// The sentences the voice took of the last turn it was given.
     said: Said,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
@@ -91,6 +93,23 @@ struct FirstWord {
     after_ms: Option<jarvis_protocol::Millis>,
 }
 
+/// When a request was said (epoch milliseconds).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct SpokenAt {
+    pub(super) start_ms: jarvis_protocol::Timestamp,
+    pub(super) end_ms: jarvis_protocol::Timestamp,
+}
+
+/// A spoken request its user may still be saying (ADR-0133).
+#[derive(Debug)]
+pub(super) struct OpenRequest {
+    pub(super) turn_id: TurnId,
+    /// When its answer's first text came, `None` before.
+    pub(super) answered_at_ms: Option<jarvis_protocol::Timestamp>,
+    /// How many utterances were joined to its first one.
+    pub(super) joined: u8,
+}
+
 impl Shared {
     /// A new session, on `profile`.
     pub(super) fn new(
@@ -104,6 +123,7 @@ impl Shared {
             config,
             model: None,
             heard: None,
+            open_request: None,
             said: Said::default(),
             measures: Measures::default(),
             clock,
@@ -260,6 +280,10 @@ impl Shared {
     /// turn.
     pub(super) fn first_token(&mut self, after_ms: jarvis_protocol::Millis) {
         self.measures.first_token_ms = Some(after_ms);
+        let now = self.clock.now();
+        if let Some(open) = &mut self.open_request {
+            open.answered_at_ms = Some(now);
+        }
     }
 
     /// The engine's token counts at the end of `turn_id`: the speed of its

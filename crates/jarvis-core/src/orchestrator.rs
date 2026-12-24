@@ -30,6 +30,7 @@ mod between;
 mod commands;
 mod config;
 mod confirmation;
+mod continuation;
 mod direct;
 mod first_launch;
 mod pending_wait;
@@ -175,6 +176,8 @@ impl Orchestrator {
     ///
     /// [`CommandError::UnknownTurn`] when this session never had that turn.
     pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
+        // Cut by hand: what the user says next is a request of its own.
+        self.close_request();
         let mut running = self.running.lock().await;
         if let Some(current) = running.take_if(|current| &current.turn_id == turn_id) {
             self.stop(current).await;
@@ -315,12 +318,8 @@ impl Orchestrator {
 
     /// Starts a turn, after interrupting the running one. `speech_end_ms`
     /// is when a spoken request ended, for its first word (ENF-01).
-    async fn start(
-        &self,
-        input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
-    ) -> TurnId {
-        self.start_with(input, speech_end_ms, None, None).await
+    async fn start(&self, input: UserInput, spoken: Option<state::SpokenAt>) -> TurnId {
+        self.start_with(input, spoken, None, None).await
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
@@ -329,7 +328,7 @@ impl Orchestrator {
     async fn start_with(
         &self,
         input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+        spoken: Option<state::SpokenAt>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> TurnId {
@@ -340,7 +339,7 @@ impl Orchestrator {
             self.stop(previous).await;
         }
         let profile = self.profiles.active();
-        let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
+        let mut context = self.shared.lock().begin_request(input, profile, spoken);
         // Read in the history this turn gets: a session closed meanwhile
         // leaves no answer to shorten.
         let answered = context

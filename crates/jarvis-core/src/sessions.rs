@@ -85,6 +85,11 @@ impl OpenSession {
         self.turns.iter().rev().find(|turn| &turn.id == id)
     }
 
+    /// The last turn, whatever became of it.
+    pub(crate) fn last(&self) -> Option<&Turn> {
+        self.turns.last().map(Arc::as_ref)
+    }
+
     /// The last turn that answered something, shared: « répète » reads it
     /// again.
     pub(crate) fn last_answer(&self) -> Option<Arc<Turn>> {

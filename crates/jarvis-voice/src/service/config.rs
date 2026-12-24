@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::capture::CaptureSettings;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechDetectorSettings;
+use crate::stt::EndpointSettings;
 
 /// How often the thread reads the microphone: one speech detection frame,
 /// [`FRAME_SAMPLES`](crate::FRAME_SAMPLES) at [`SAMPLE_RATE`](crate::SAMPLE_RATE).
@@ -68,6 +69,13 @@ pub(super) fn capture_settings(device: Option<String>) -> CaptureSettings {
         device,
         buffer: CAPTURE_BUFFER,
     }
+}
+
+/// How long after the last speech feeding stops: the utterance has ended or
+/// was dropped by then ([`EndpointSettings::longest_quiet`]), and one more
+/// frame.
+pub(super) fn quiet_limit(settings: &EndpointSettings) -> Duration {
+    settings.longest_quiet().saturating_add(READ_EVERY)
 }
 
 #[cfg(test)]

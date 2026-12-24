@@ -2,10 +2,11 @@
 //! the core learns of it in between. A wake by the shortcut counts it as
 //! said in the window it opens, and a barge-in marks it as said to Jarvis.
 
-use jarvis_protocol::WakeSource;
+use jarvis_protocol::{ListenState, WakeSource};
 
 use super::ListenController;
-use super::journal::{self, Marks};
+use super::follow_up::Said;
+use super::journal::{self, Marks, OnTranscript};
 use super::schedule::Timers;
 
 impl ListenController {
@@ -31,6 +32,27 @@ impl ListenController {
         if !counted {
             timers.utterance = None;
         }
+    }
+
+    /// The transcript `said` goes on with the request that runs (ADR-0133):
+    /// heard whenever Jarvis is awake, even when that request was the last
+    /// one heard without « Jarvis » and closed the window, and not counted
+    /// as another. Consumes the utterance.
+    pub async fn hears_rest(&self, said: Said) -> bool {
+        let _order = self.order.lock().await;
+        let state = self.state();
+        let heard = state == ListenState::Active;
+        let mut timers = self.timers.lock();
+        let marks = Marks::of(&timers, tokio::time::Instant::now());
+        timers.utterance = None;
+        timers.transcript = None;
+        let decision = if heard {
+            OnTranscript::Rest
+        } else {
+            OnTranscript::Outside
+        };
+        journal::transcript(state, &marks, &said, decision);
+        heard
     }
 
     /// The user's words cut Jarvis (`voice.bargein`): the utterance under

@@ -28,11 +28,12 @@
 //! recognition models, a second pass transcribes a request's audio again
 //! once it has ended ([`whole`], ADR-0100).
 
-use std::time::{Duration, Instant};
+use std::ops::Range;
+use std::time::Instant;
 
 use jarvis_protocol::{Lang, Timestamp, TurnId, VoiceEvent};
 
-use super::config::{READ_EVERY, vad_settings};
+use super::config::{quiet_limit, vad_settings};
 use crate::answer::JarvisVoice;
 use crate::echo::{EchoFilter, EchoSettings, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
@@ -127,7 +128,8 @@ impl Hearing {
         lang: Lang,
     ) -> Result<Self, SttError> {
         let endpointer = Endpointer::new(engine, settings, lang)?;
-        // The endpointer ends an utterance with text `end_silence` and the
+        // The endpointer ends an utterance with text `end_silence`
+        // (`unfinished_silence` in the middle of a sentence) and the
         // detector's start delay after its speech, and drops one without
         // text `silence_without_text` after it; the detector itself reports
         // the end `detector_silence` late. One more frame, and it is over.
@@ -389,6 +391,7 @@ impl Hearing {
         let VoiceEvent::Final {
             text,
             lang,
+            speech_start_ms,
             speech_end_ms,
         } = event
         else {
@@ -432,10 +435,11 @@ impl Hearing {
                     out.push(VoiceEvent::Final {
                         text: again.unwrap_or_else(|| said.to_owned()),
                         lang: *lang,
+                        speech_start_ms: *speech_start_ms,
                         speech_end_ms: *speech_end_ms,
                     });
                 } else if read.names {
-                    self.addressed(said, *lang, *speech_end_ms, out);
+                    self.addressed(said, *lang, *speech_start_ms..*speech_end_ms, out);
                 }
             }
         }
@@ -444,7 +448,13 @@ impl Hearing {
     /// A text heard at rest: a call sends `voice.wake`, then its request
     /// when it says one (« Jarvis, quelle heure est-il ? »); a
     /// mention or a doubt opens nothing.
-    fn addressed(&mut self, text: &str, lang: Lang, end: Timestamp, out: &mut Vec<VoiceEvent>) {
+    fn addressed(
+        &mut self,
+        text: &str,
+        lang: Lang,
+        speech: Range<Timestamp>,
+        out: &mut Vec<VoiceEvent>,
+    ) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
                 if self.may_cut() {
@@ -455,7 +465,8 @@ impl Hearing {
                     out.push(VoiceEvent::Final {
                         text: (self.whole).request(&mut self.endpointer, text, lang, request),
                         lang,
-                        speech_end_ms: end,
+                        speech_start_ms: speech.start,
+                        speech_end_ms: speech.end,
                     });
                 }
             }
@@ -476,19 +487,6 @@ impl Hearing {
         tracing::debug!("the user speaks over Jarvis");
         out.push(VoiceEvent::BargeIn);
     }
-}
-
-/// How long after the last speech the endpointer has ended or dropped the
-/// utterance: the longer of its two silences, the detector's own delay, and
-/// one more frame. Derived from the same numbers the endpointer validates;
-/// saturating so a duration past what a `usize` counts stays a value rather
-/// than a panic (the endpointer has already refused those settings).
-fn quiet_limit(settings: &EndpointSettings) -> Duration {
-    settings
-        .silence_without_text
-        .max(settings.end_silence.saturating_add(settings.detector_start))
-        .saturating_add(settings.detector_silence)
-        .saturating_add(READ_EVERY)
 }
 
 mod over_voice;

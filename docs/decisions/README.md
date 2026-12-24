@@ -128,6 +128,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0122](ADR-0122-mail-sent-after-a-card.md) | A mail is sent after one card that shows all of it, asked each time; that « oui » answers Google's approval form for this call only | Proposed |
 | [0123](ADR-0123-one-quantization-per-model.md) | The language catalogue offers five models, one quantization per model; `12gb` and `16gb-qwen4` are retired (kept only when recorded in `config.toml`), `32gb` and `32gb-glimmer` move to the 24 GB tier under the same ids, and « ou dès 8 Go + RAM » shows above 8 GB | Proposed |
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
+| [0133](ADR-0133-unfinished-requests.md) | A request whose text stops on a hesitation or an open word (« euh », « le », « de ») waits 2 s instead of 800 ms, and speech that resumes within 3 s, before any answer or tool, is joined to the request | Proposed |
 
 ## Template
 

@@ -113,6 +113,7 @@ async fn a_stop_heard_once_the_next_turn_runs_leaves_that_turn_alone() {
     s.voice.emit(VoiceEvent::Final {
         text: "Stop.".into(),
         lang: Lang::Fr,
+        speech_start_ms: jarvis_protocol::Timestamp::new(NOW_MS - 1),
         speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS - 1),
     });
     // The voice's events are handled in order: this one comes after it.

@@ -12,8 +12,9 @@ use crate::metrics::normalize::{Lang, normalize};
 use crate::metrics::wer::{WerCounts, word_errors};
 
 /// How long after a name's start its wake may come and still be its own,
-/// in seconds: the name, the endpointer's end silence (800 ms), one chunk
-/// of Nemotron (1.12 s) and the detector's delays, with a margin.
+/// in seconds: the name, the endpointer's end silence (800 ms, the text of
+/// a call ending on the name), one chunk of Nemotron (1.12 s) and the
+/// detector's delays, with a margin.
 pub const WAKE_WITHIN_S: f64 = 4.0;
 
 /// What one recording gave.
@@ -318,6 +319,7 @@ mod tests {
         let heard = VoiceEvent::Final {
             text: "il fait beau".to_owned(),
             lang: Lang::Fr,
+            speech_start_ms: jarvis_protocol::Timestamp::new(0),
             speech_end_ms: jarvis_protocol::Timestamp::new(0),
         };
         let opened = Opened::of(

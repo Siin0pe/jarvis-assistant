@@ -34,7 +34,7 @@ Scripted event streams for working on the HUD without the core are written by `c
 | CLI → core | Local pipe: Windows named pipe, Unix domain socket | Same commands as the HUD |
 
 Events published by the core: `turn.started`, `turn.delta`, `turn.working`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `turn.first_word`, `speech.state`, `speech.sentence`, `listen.state`, `listen.woke`, `telemetry.tick`, `plugin.state`, `connection.state`, `connection.removed`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`, `notice`, `notice.closed`, `settings.changed`, `update.state`, `onboarding.state`, `voice.health`, `voice.level`, `ui.show`, `shortcuts.state`, `models.state`, `popup.shown`, `popup.closed`.
-Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, end of speech), `voice.bargein`, `tts.started`, `tts.sentence`, `tts.ended`, `voice.health`; sound levels through a latest-value channel (`levels()`).
+Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, start and end of speech), `voice.bargein`, `tts.started`, `tts.sentence`, `tts.ended`, `voice.health`; sound levels through a latest-value channel (`levels()`).
 Voice commands: `tts.speak(text, turn_id, lang)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`, plus `configure(settings)`, `input_devices()`, `report_levels(on)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
@@ -45,7 +45,7 @@ Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (runni
 Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`; [ADR-0016](../decisions/ADR-0016-orchestrator-and-event-bus.md); the bus bounded to 1,024 events, [ADR-0027](../decisions/ADR-0027-bounded-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the sessions recorded by the `SessionManager` ([ADR-0039](../decisions/ADR-0039-session-manager.md)) and the permission gate built ([ADR-0024](../decisions/ADR-0024-permission-gate.md)).
 The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 
-1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
+1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published. An utterance whose speech started within 3 s of the last spoken request's turn, before its answer (`orchestrator/continuation.rs`, built, [ADR-0133](../decisions/ADR-0133-unfinished-requests.md)) replaces that turn with the whole request.
 2. Plugins subscribed to `turn.before` may add context (read-only). **Planned**: while it is not built, a manifest that names a turn hook is refused ([ADR-0062](../decisions/ADR-0062-turn-hooks-refused.md)).
 3. The engine streams `text_delta`, `tool_use`, `tool_refused`, `tool_progress`, `tool_result` and `done`. A call the gate refused is streamed as `tool_refused`: the turn keeps it, so the history and a snapshot show « refusé », and it is never published as `tool.call`.
 4. The tool calls of one model response go to the PermissionGate together, as a plan.
