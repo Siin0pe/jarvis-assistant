@@ -414,6 +414,30 @@ describe("the window that adds a connection", () => {
     expect(dialog().hasAttribute("open")).toBe(true);
   });
 
+  it("cancels again, and connects nothing, when « Annuler » was refused", async () => {
+    let refused = true;
+    const { root, dialog, sent } = await signingIn({
+      "connection.disconnect": () =>
+        Promise.resolve<CommandOutcome>(
+          refused
+            ? { status: "rejected", error: { code: "unavailable", command: "connection.disconnect" } }
+            : { status: "accepted" },
+        ),
+    });
+    button(dialog(), "Annuler").click();
+    await settle();
+    refused = false;
+    button(dialog(), "Réessayer").click();
+    await settle();
+    expect(connectionCommands(sent)).toEqual([
+      "connection.add",
+      "connection.connect",
+      "connection.disconnect",
+      "connection.disconnect",
+    ]);
+    expect(root.querySelector("dialog")).toBeNull();
+  });
+
   it("keeps the focus on a button while the page opens again", async () => {
     const { dialog } = await signingIn();
     button(dialog(), "Rouvrir la page").focus();

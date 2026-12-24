@@ -83,8 +83,8 @@
   let working = $state(false);
   /** Why the connection could not be recorded. */
   let problem = $state<string | null>(null);
-  /** Why the core refused to connect or disconnect it. */
-  let refusal = $state<string | null>(null);
+  /** Why the core refused to connect or disconnect it, and what asks that again. */
+  let refusal = $state.raw<{ why: string; again: () => void } | null>(null);
   /** The connection's state when its connect was asked. */
   let before = $state.raw<ConnectionState | null>(null);
   let reopening = $state(false);
@@ -273,17 +273,17 @@
   }
 
   /** Sends `command`; `false`, with why on screen, when the core did not take it. */
-  async function told(command: Parameters<Send>[0]): Promise<boolean> {
+  async function told(command: Parameters<Send>[0], again: () => void): Promise<boolean> {
     const outcome = await ask(command);
     if (outcome !== null && outcome.status !== "rejected") return true;
-    refusal = refusalOf(outcome);
+    refusal = { why: refusalOf(outcome), again };
     return false;
   }
 
   async function connect(connectionId: ConnectionId): Promise<void> {
     refusal = null;
     before = followed;
-    await told({ type: "connection.connect", connectionId });
+    await told({ type: "connection.connect", connectionId }, () => retry(connectionId));
   }
 
   function retry(connectionId: ConnectionId): void {
@@ -296,7 +296,8 @@
     working = true;
     reopening = true;
     connecting = (async () => {
-      if ((await told({ type: "connection.disconnect", connectionId })) && !cancelled && !gone) {
+      const signedOut = await told({ type: "connection.disconnect", connectionId }, () => reopen(connectionId));
+      if (signedOut && !cancelled && !gone) {
         await connect(connectionId);
       }
       reopening = false;
@@ -310,7 +311,7 @@
     const connectionId = view.info.connection.id;
     cancelled = true;
     await connecting;
-    if (await told({ type: "connection.disconnect", connectionId })) onclose();
+    if (await told({ type: "connection.disconnect", connectionId }, () => void cancel())) onclose();
     else cancelled = false;
   }
 
@@ -347,9 +348,9 @@
     <ServiceHeader service={service.kind === "known" ? service.entry.id : null} name={connection.name} />
     {#if refusal !== null}
       <FailureStep
-        title={heading(refusal)}
+        title={heading(refusal.why)}
         advice={dialog.unreadAdvice}
-        onretry={() => retry(connection.id)}
+        onretry={refusal.again}
         {onclose}
       />
     {:else if shown.kind === "connected"}
