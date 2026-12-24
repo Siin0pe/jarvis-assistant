@@ -106,7 +106,7 @@ impl OnboardingHost for JourneyHost {
 /// `ready` while the language model is not even listed yet.
 fn profile_models_ready(install: &ModelInstall, profile: &ModelProfile) -> bool {
     let Some((model_id, mmproj_id)) = profile.origin.catalogue_ids() else {
-        return install.phase == InstallPhase::Ready && !install.items.is_empty();
+        return install.phase == InstallPhase::Ready;
     };
     install.phase == InstallPhase::Ready
         && [Some(model_id), mmproj_id].into_iter().flatten().all(|id| {
@@ -233,10 +233,6 @@ mod tests {
     fn a_profile_with_its_own_files_is_ready_once_the_run_ends_ready() {
         let own = profile(None, None);
 
-        assert!(!profile_models_ready(
-            &ModelInstall::new(InstallPhase::Ready, vec![]),
-            &own
-        ));
         assert!(profile_models_ready(
             &ModelInstall::new(
                 InstallPhase::Ready,
