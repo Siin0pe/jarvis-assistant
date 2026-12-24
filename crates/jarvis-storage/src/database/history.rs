@@ -21,17 +21,13 @@ impl Database {
     /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn save_session(&mut self, session: &Session) -> Result<()> {
         let tx = self.conn.transaction().db()?;
-        let preview: String = session
-            .turns
-            .first()
-            .map(|turn| {
-                turn.input
-                    .text()
-                    .chars()
-                    .take(HISTORY_PREVIEW_CHARS)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let preview: String = session.turns.first().map_or_default(|turn| {
+            turn.input
+                .text()
+                .chars()
+                .take(HISTORY_PREVIEW_CHARS)
+                .collect()
+        });
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)

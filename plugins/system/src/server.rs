@@ -182,11 +182,9 @@ fn run(
                 .time_zone
                 .as_deref(),
         ),
-        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| Ok(disks()))?,
-        SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| Ok(machine()))?,
-        SystemTool::Programs => {
-            parse_json_object::<NoArgs>(arguments).map(|_none| Ok(programs()))?
-        }
+        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| disks())?,
+        SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| machine())?,
+        SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| programs())?,
         SystemTool::Volume => parse_json_object::<NoArgs>(arguments).map(|_none| read_volume())?,
         SystemTool::SetVolume => set_volume(parse_json_object::<LevelArgs>(arguments)?.level),
         SystemTool::OpenApp => open_app(&parse_json_object::<NameArgs>(arguments)?.name),

@@ -21,8 +21,7 @@ impl Onboarding {
                 .machine
                 .as_ref()
                 .filter(|_| !journey.relaunched)
-                .map(|machine| machine.recommended_recognition)
-                .unwrap_or_default(),
+                .map_or_default(|machine| machine.recommended_recognition),
         }
     }
 

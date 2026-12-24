@@ -16,8 +16,7 @@ pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
         name: tool.name.into_owned(),
         description: tool
             .description
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default(),
+            .map_or_default(std::borrow::Cow::into_owned),
         // Moved out: the tool list owns the only reference.
         input_schema: Value::Object(std::sync::Arc::unwrap_or_clone(tool.input_schema)),
     }

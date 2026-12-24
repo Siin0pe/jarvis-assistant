@@ -153,8 +153,7 @@ fn shown(handle: &HWND) -> Option<Window> {
     let program = image
         .as_deref()
         .and_then(|image| Path::new(image).file_stem())
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().into_owned());
     let app = if program.is_empty() || program == STORE_FRAME {
         AppName::Title(name_in(&title).to_owned())
     } else {
