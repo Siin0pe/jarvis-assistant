@@ -191,6 +191,11 @@ impl Orchestrator {
             return Ok(());
         }
         if self.shared.lock().knows(turn_id) {
+            // An install's mark took the ended turn's place: the end of its
+            // answer may still be playing.
+            if matches!(*running, Slot::Installing(_)) {
+                self.voice.stop().await;
+            }
             Ok(())
         } else {
             Err(CommandError::UnknownTurn {

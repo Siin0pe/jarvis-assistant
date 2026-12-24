@@ -191,6 +191,25 @@ async fn an_interrupt_answers_at_once_and_the_install_goes_on() {
 }
 
 #[tokio::test]
+async fn an_interrupt_during_an_install_cuts_the_answer_still_sounding() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), true);
+    let first = orchestrator.submit(ask("un")).await.unwrap();
+    engine.send(done(TurnStatus::Done));
+    until_ended(&mut events, &first).await;
+
+    let held = install(&orchestrator).await;
+    let stops = voice.stops();
+    let command = Command::TurnInterrupt { turn_id: first };
+    assert_eq!(
+        at_once(&orchestrator, command).await,
+        CommandOutcome::Accepted
+    );
+    assert_eq!(voice.stops(), stops + 1, "the answer is cut");
+    held.end().await;
+}
+
+#[tokio::test]
 async fn a_spoken_request_during_an_install_is_told_and_a_stop_is_taken() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, voice) = setup_engine_with_voice(engine, true);
