@@ -236,7 +236,7 @@ async fn cutting_the_microphone_rests_the_listening_and_lets_the_turn_go_on() {
     );
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
-    let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     assert_eq!(key(&s, true).await, CommandOutcome::Accepted);
     let conversation = s.orchestrator.session().id;

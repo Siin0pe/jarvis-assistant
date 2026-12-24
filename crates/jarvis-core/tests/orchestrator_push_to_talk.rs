@@ -45,7 +45,7 @@ async fn key(s: &Setup, pressed: bool) {
 
 /// An answer that never ends by itself, as far as its first words.
 async fn answering(s: &mut Setup) -> jarvis_protocol::TurnId {
-    let turn = s.orchestrator.submit(ask("résume le mail")).await;
+    let turn = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     turn
 }

@@ -22,13 +22,13 @@ impl Position {
     /// Reads an `A1` address; `None` outside Excel's grid.
     #[must_use]
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let text = text.strip_prefix('$').unwrap_or(text);
+        let text = text.trim_prefix('$');
         let column_end = text.find(|character: char| !character.is_ascii_alphabetic())?;
         let (letters, rest) = text.split_at(column_end);
         if letters.is_empty() || letters.len() > 3 {
             return None;
         }
-        let row = rest.strip_prefix('$').unwrap_or(rest);
+        let row = rest.trim_prefix('$');
         if row.is_empty() || !row.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }

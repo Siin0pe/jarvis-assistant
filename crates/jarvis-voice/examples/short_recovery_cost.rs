@@ -113,10 +113,7 @@ fn decode_all(recognizer: &OnlineRecognizer, stream: &OnlineStream) -> String {
     while recognizer.is_ready(stream) {
         recognizer.decode(stream);
     }
-    recognizer
-        .get_result(stream)
-        .map(|r| r.text)
-        .unwrap_or_default()
+    recognizer.get_result(stream).map_or_default(|r| r.text)
 }
 
 /// The resident memory in MB, read on Linux only (`/proc`); 0 elsewhere.

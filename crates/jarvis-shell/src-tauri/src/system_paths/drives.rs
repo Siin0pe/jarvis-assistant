@@ -5,10 +5,17 @@ use std::path::PathBuf;
 
 use sysinfo::Disks;
 
-/// The mount points of the removable drives, sorted (`E:\`, `/media/me/KEY`).
+/// The mount points of the removable drives, sorted (`E:\`, `/media/me/KEY`);
+/// none when the system does not list its drives.
 pub(crate) fn removable() -> Vec<PathBuf> {
-    let mut drives: Vec<PathBuf> = Disks::new_with_refreshed_list()
-        .list()
+    let disks = match Disks::new_with_refreshed_list() {
+        Ok(disks) => disks,
+        Err(err) => {
+            tracing::warn!(error = %err, "the drives were not read");
+            return Vec::new();
+        }
+    };
+    let mut drives: Vec<PathBuf> = disks
         .iter()
         .filter(|disk| disk.is_removable() && disk.total_space() > 0)
         .map(|disk| disk.mount_point().to_path_buf())

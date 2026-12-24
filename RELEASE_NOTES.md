@@ -2,6 +2,19 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.11
+
+- First launch: Jarvis asks where to put its models before downloading anything, shows the space they need, and waits until the disk has enough room.
+- Settings, "Général": move the models to another folder or disk. Jarvis checks every copied file, then restarts and removes the old folder. Uninstalling with your data also removes the folder you chose.
+- Model picker: one entry per model, without near duplicates. The two larger models are now offered from 24 GB of graphics memory, and every model above 8 GB says it can also run from 8 GB with system memory.
+- A second request like the one before, such as another reminder, is carried out instead of only being said done.
+- "Réponds-moi toujours en deux phrases" and other lasting requests are really remembered.
+- "Annule-le" with several reminders: Jarvis asks which one.
+- A folder or an application named by voice is found or offered under its real name, even with hyphens, capitals or accents.
+- Asked about what is on your screen, Jarvis looks at it instead of saying it cannot see it.
+- History: each message shows its time, and a conversation taken up on another day names each day.
+- Jarvis no longer reveals its internal instructions.
+
 ## 0.1.0-beta.10
 
 - Google Agenda and Gmail link in one click, with no Google key of your own to create.

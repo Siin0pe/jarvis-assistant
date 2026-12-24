@@ -242,8 +242,7 @@ impl ToolExecutor for ToolRegistry {
         let server = plugin
             .servers
             .first()
-            .map(|server| server.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|server| server.name.clone());
         self.insert(&plugin.plugin_id, hosted, server).await
     }
 

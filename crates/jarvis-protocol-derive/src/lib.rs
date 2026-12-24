@@ -247,11 +247,7 @@ fn serde_pairs(attrs: &[Attribute]) -> Result<Vec<(String, LitStr)>> {
                         ..
                     }) = pair.value
                     {
-                        let path = pair
-                            .path
-                            .get_ident()
-                            .map(ToString::to_string)
-                            .unwrap_or_default();
+                        let path = pair.path.get_ident().map_or_default(ToString::to_string);
                         pairs.push((path, value));
                     }
                 }

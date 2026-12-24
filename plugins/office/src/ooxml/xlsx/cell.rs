@@ -256,7 +256,7 @@ fn xml_of(content: &CellContent) -> Result<(Option<&'static str>, Vec<Node>), Of
             (Some("inlineStr"), vec![Node::Element(string)])
         }
         CellContent::Formula(formula) => {
-            let body = formula.strip_prefix('=').unwrap_or(formula);
+            let body = formula.trim_prefix('=');
             (
                 None,
                 vec![leaf("f", checked(body, MAX_FORMULA, "formula")?)],

@@ -72,7 +72,7 @@ pub(super) fn permission_gate(
 pub(super) fn installation_folders(exe_dir: &Path, plugins: &PluginSources) -> Vec<PathBuf> {
     let mut folders = vec![exe_dir.to_path_buf()];
     let programs = &plugins.programs;
-    if !programs.as_os_str().is_empty() && programs != exe_dir {
+    if !programs.is_empty() && programs != exe_dir {
         folders.push(programs.clone());
     }
     folders.extend(plugins.manifests.iter().cloned());

@@ -134,7 +134,7 @@ reason: string, } | { "code": "microphone_closed",
 /**
  * Its mode, `muted` or `ptt`.
  */
-mode: VoiceMode, } | { "code": "model_unavailable" } | { "code": "models_folder_failed", 
+mode: VoiceMode, } | { "code": "model_unavailable" } | { "code": "update_installing" } | { "code": "models_folder_failed", 
 /**
  * Why.
  */

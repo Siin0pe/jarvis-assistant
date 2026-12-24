@@ -308,6 +308,7 @@ impl Budget {
         match text.map(str::trim) {
             Some(text) if !text.is_empty() => {
                 self.take(text)?;
+                // A copy of the trimmed text only: the arguments keep theirs.
                 Ok(Some(text.to_owned()))
             }
             _ => Ok(None),
@@ -346,6 +347,7 @@ impl Budget {
             return Ok(None);
         }
         self.take(code)?;
+        // A copy of the trimmed code only: the arguments keep theirs.
         Ok(Some(CodeExample {
             language: self.optional(example.code_language.as_deref())?,
             code: code.to_owned(),

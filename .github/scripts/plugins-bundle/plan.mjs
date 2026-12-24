@@ -32,7 +32,9 @@ export function manifestNeeds(text) {
       throw new Error(`the program ${program} must be a bare name (ADR-0060)`);
     }
   }
-  const skills = strings("skills");
+  // `./skills/` names the folder `skills`: the files are matched by prefix.
+  const folder = (path) => path.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  const skills = strings("skills").map(folder);
   if (skills.length > 1) {
     throw new Error("the manifest names more than one skills folder");
   }
@@ -40,11 +42,36 @@ export function manifestNeeds(text) {
   if (pages.length > 1) {
     throw new Error("the manifest names more than one window page");
   }
-  const window = pages.length === 0 ? null : pages[0].slice(0, Math.max(0, pages[0].lastIndexOf("/")));
+  const window = pages.length === 0 ? null : folder(pages[0].slice(0, Math.max(0, pages[0].lastIndexOf("/"))));
   if (window === "" || window?.split("/").includes("..")) {
     throw new Error(`the window page ${pages[0]} must sit in a folder of the plugin`);
   }
   return { programs, skills: skills[0] ?? null, window };
+}
+
+/**
+ * The keys of a manifest's `[plugin]` section, each with its raw value. A line
+ * of the section that is not a key on one line fails rather than being
+ * skipped.
+ *
+ * @param {string} text The manifest.
+ * @returns {Map<string, string>}
+ */
+export function pluginSection(text) {
+  const values = new Map();
+  let section = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const header = /^\[\[?([^\]]+)\]\]?\s*(?:#.*)?$/.exec(line);
+    if (header) {
+      section = header[1].trim();
+    } else if (section === "plugin" && line !== "" && !line.startsWith("#")) {
+      const key = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(line);
+      if (!key) throw new Error(`the [plugin] line ${line} is not a key on one line`);
+      values.set(key[1], key[2]);
+    }
+  }
+  return values;
 }
 
 /**
@@ -57,21 +84,12 @@ export function manifestNeeds(text) {
  * @returns {{ id: string | null, requires: string[] }}
  */
 export function manifestIdentity(text) {
-  let section = null;
   let id = null;
   let requires = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    const header = /^\[\[?([^\]]+)\]\]?$/.exec(line);
-    if (header) {
-      section = header[1].trim();
-      continue;
-    }
-    if (section !== "plugin") continue;
-    const key = /^(id|requires)\s*=\s*(.*)$/.exec(line);
-    if (!key) continue;
-    const value = key[2].replace(/\s+#.*$/, "");
-    if (key[1] === "id") {
+  for (const [key, raw] of pluginSection(text)) {
+    if (key !== "id" && key !== "requires") continue;
+    const value = raw.replace(/\s+#.*$/, "");
+    if (key === "id") {
       const string = /^"([a-z0-9_.-]+)"$/.exec(value);
       if (!string) throw new Error(`the manifest's id = ${value} is not a plain string`);
       id = string[1];

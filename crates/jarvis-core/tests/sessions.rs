@@ -198,7 +198,7 @@ async fn a_stop_closes_the_conversation_and_the_next_request_opens_a_new_one() {
 async fn a_stop_interrupts_the_running_turn_and_records_it() {
     let engine = Arc::new(DrivenEngine::default());
     let (orchestrator, mut events, history, sessions) = with_engine(engine.clone());
-    let turn_id = orchestrator.submit(ask("long")).await;
+    let turn_id = orchestrator.submit(ask("long")).await.unwrap();
     engine.send(EngineEvent::TextDelta("début".into()));
     until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
 
@@ -260,7 +260,7 @@ async fn the_engine_reads_the_past_turns_without_a_copy() {
     let engine = Arc::new(RecordingEngine::default());
     let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
     for text in ["a", "b", "c"] {
-        let turn_id = orchestrator.submit(ask(text)).await;
+        let turn_id = orchestrator.submit(ask(text)).await.unwrap();
         until_ended(&mut events, &turn_id).await;
     }
     let contexts = engine.contexts.lock();
@@ -283,17 +283,17 @@ async fn the_engine_reads_the_past_turns_without_a_copy() {
 async fn a_resumed_conversation_is_read_by_the_engine_without_a_copy() {
     let engine = Arc::new(RecordingEngine::default());
     let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
-    let first = orchestrator.submit(ask("a")).await;
+    let first = orchestrator.submit(ask("a")).await.unwrap();
     until_ended(&mut events, &first).await;
     let past = orchestrator.session().id;
     orchestrator.close_session().await;
-    let other = orchestrator.submit(ask("b")).await;
+    let other = orchestrator.submit(ask("b")).await.unwrap();
     until_ended(&mut events, &other).await;
 
     let resumed = handle(&orchestrator, Command::HistoryResume { session_id: past }).await;
     assert_eq!(resumed, CommandOutcome::Accepted);
     for text in ["c", "d"] {
-        let turn_id = orchestrator.submit(ask(text)).await;
+        let turn_id = orchestrator.submit(ask(text)).await.unwrap();
         until_ended(&mut events, &turn_id).await;
     }
     let contexts = engine.contexts.lock();
@@ -329,7 +329,7 @@ async fn the_end_of_a_turn_dates_the_session() {
         Arc::new(FakeCards::default()),
         clock.clone(),
     );
-    let turn_id = orchestrator.submit(ask("a")).await;
+    let turn_id = orchestrator.submit(ask("a")).await.unwrap();
     assert_eq!(
         orchestrator.session().updated_at_ms,
         jarvis_protocol::Timestamp::new(NOW_MS),
