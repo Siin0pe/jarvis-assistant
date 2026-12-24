@@ -13,6 +13,7 @@ import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Approval from "./Approval.svelte";
+import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
 /** A store fed by `fixture` up to `atMs` after its first event, on a clock stopped there. */
 async function replayed(fixture: string, atMs: number) {
@@ -99,6 +100,42 @@ describe("the approval card", () => {
       error: null,
     });
     flushSync();
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  /** A card asked at 1 000 ms and answered 100 ms later, during its entry. */
+  async function answeredWhileEntering(reducedMotion: boolean) {
+    let now = 1_000;
+    const store = new HudStore({ now: () => now });
+    store.state.settings = settings({ reducedMotion });
+    const root = render(Approval, { store, send: sender().send });
+    const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
+    const receive = (seq: number, event: EventEnvelope["event"]) =>
+      store.receive({ seq, tsMs: now, turnId: "turn-1", event });
+    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    flushSync();
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    now = 1_100;
+    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
+    flushSync();
+    const leave = () => {
+      now = 1_100 + LEAVE_MS;
+    };
+    return { root, leave };
+  }
+
+  it("leaves from the opacity it had reached when answered during its entry", async () => {
+    const { root, leave } = await answeredWhileEntering(false);
+    const opacity = Number(find(root, "[role=dialog]").style.opacity);
+    expect(opacity).toBeCloseTo(progress(1_100, 1_000, ENTER_MS), 10);
+    expect(opacity).toBeLessThan(1);
+    leave();
+    await vi.waitFor(() => expect(root.querySelector("[role=dialog]")).toBeNull());
+  });
+
+  it("is gone at once when answered during its entry with less motion", async () => {
+    const { root } = await answeredWhileEntering(true);
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 

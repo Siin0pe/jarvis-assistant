@@ -28,8 +28,8 @@ interface Part {
 export const ENTRY = {
   core: { delayMs: 0, durationMs: 1_200, curve: UP },
   links: { delayMs: 900, durationMs: 800, curve: EASE_OUT },
-  left: { delayMs: 1_200, durationMs: 700, curve: UP },
-  right: { delayMs: 1_400, durationMs: 700, curve: UP },
+  left: { delayMs: 1_200, durationMs: 400, curve: UP },
+  right: { delayMs: 1_400, durationMs: 400, curve: UP },
 } as const satisfies Record<string, Part>;
 
 /** When the last part ends: past it, nothing of the entry moves. */

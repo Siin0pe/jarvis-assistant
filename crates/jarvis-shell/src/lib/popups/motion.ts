@@ -22,11 +22,11 @@ export interface FrameMotion {
 }
 
 /**
- * The mockups' entry (`.up` of `Popup*.dc.html`): 0.7 s, from 14 px lower
+ * The mockups' entry (`.up` of `Popup*.dc.html`): 0.4 s, from 14 px lower
  * and transparent, on `cubic-bezier(.2, .7, .2, 1)` (`--ease-out`,
  * `--duration-enter`).
  */
-export const ENTER = Object.freeze({ durationMs: 700, offsetPx: 14 });
+export const ENTER = Object.freeze({ durationMs: 400, offsetPx: 14 });
 
 /**
  * The leave, which the mockups do not draw: the entry backwards, back down

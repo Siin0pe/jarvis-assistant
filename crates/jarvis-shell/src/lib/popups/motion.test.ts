@@ -42,7 +42,7 @@ describe("frameMotion", () => {
     expect(motion.moving).toBe(true);
   });
 
-  it("rests once the entry's 0.7 s are over, and asks for no more frames", () => {
+  it("rests once the entry's 0.4 s are over, and asks for no more frames", () => {
     expect(frameMotion(open, 1_000 + ENTER.durationMs, false)).toEqual({ opacity: 1, offsetPx: 0, present: true, moving: false });
     expect(frameMotion(closed, 4_999, false)).toBe(AT_REST);
   });
