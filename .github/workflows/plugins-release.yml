@@ -86,17 +86,17 @@ jobs:
         uses: ./.github/actions/tauri-linux-deps
 
       - name: Build and package the plugins
-        run: |
-          read -ra packages <<< "$(node .github/scripts/plugins-release.mjs packages)"
-          cargo build --release --locked "${packages[@]}"
-          node .github/scripts/plugins-release.mjs pack target/release "$(rustc --print host-tuple)" "$RUNNER_TEMP/packages"
+        uses: ./.github/actions/plugin-packages
 
       - name: Upload the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-packages-${{ matrix.system }}
-          path: ${{ runner.temp }}/packages/*.zip
-          retention-days: 1
+          path: ${{ runner.temp }}/plugin-packages/*.zip
+          # Already compressed.
+          compression-level: 0
+          # As long as `publish` may wait for its approval.
+          retention-days: 30
           if-no-files-found: error
 
   publish:
@@ -107,8 +107,6 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GH_REPO: ${{ github.repository }}
       PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
     steps:
       - name: Checkout
@@ -133,24 +131,25 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/packages
 
-      # Each published list is kept as `plugins-<number>.json`: the highest is
-      # the one to follow. A failure to read the Releases stops the run, so the
+      # Each published list is kept as `plugins-<number>.json`: the highest
+      # with its signature is the one to follow. A failure to read the Releases stops the run, so the
       # numbers never start again.
       - name: Read the published list
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           releases="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
           if ! grep -qx plugins <<< "$releases"; then exit 0; fi
           assets="$(gh release view plugins --json assets --jq '.assets[].name')"
-          latest="$( { grep -Ex 'plugins-[0-9]+\.json' <<< "$assets" || true; } | sort -t- -k2 -n | tail -n 1)"
+          latest="$(node .github/scripts/plugins-release.mjs latest $assets)"
           if [ -z "$latest" ]; then exit 0; fi
           gh release download plugins --pattern "$latest" --pattern "$latest.sig" --dir "$RUNNER_TEMP/previous"
           echo "PREVIOUS=$RUNNER_TEMP/previous/$latest" >> "$GITHUB_ENV"
 
       - name: Write the list
         run: |
-          previous=()
-          if [ -n "${PREVIOUS:-}" ]; then previous=(--previous "$PREVIOUS"); fi
-          node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --pubkey "$PUBKEY" "${previous[@]}"
+          node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
 
       - name: Sign the list
         env:
@@ -167,12 +166,13 @@ jobs:
       # match it stops here, before anything is published.
       - name: Check the signed list
         run: |
-          previous=()
-          if [ -n "${PREVIOUS:-}" ]; then previous=(--previous "$PREVIOUS"); fi
-          node .github/scripts/plugins-release.mjs verify "$RUNNER_TEMP/list" --pubkey "$PUBKEY" "${previous[@]}"
+          node .github/scripts/plugins-release.mjs verify "$RUNNER_TEMP/list" --pubkey "$PUBKEY" ${PREVIOUS:+--previous "$PREVIOUS"}
 
       # The packages first, the list that names them last.
       - name: Publish to the plugins Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           releases="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
           if ! grep -qx plugins <<< "$releases"; then
@@ -188,5 +188,13 @@ jobs:
           number="$(node -p 'require("./plugins.json").number')"
           cp plugins.json "plugins-$number.json"
           cp plugins.json.sig "plugins-$number.json.sig"
-          gh release upload plugins "plugins-$number.json.sig" "plugins-$number.json"
-          gh release upload plugins plugins.json plugins.json.sig --clobber
+          # One command a file: a command uploads its files in no order. What a
+          # failed run left under this number goes first, so that a list is
+          # never beside another run's signature.
+          for file in "plugins-$number.json" "plugins-$number.json.sig"; do
+            gh release delete-asset plugins "$file" --yes 2> /dev/null || true
+          done
+          gh release upload plugins "plugins-$number.json.sig"
+          gh release upload plugins "plugins-$number.json"
+          gh release upload plugins plugins.json.sig --clobber
+          gh release upload plugins plugins.json --clobber

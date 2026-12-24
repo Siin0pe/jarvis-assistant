@@ -4,7 +4,8 @@
 
 import { createHash } from "node:crypto";
 
-import { exeSuffix } from "./plan.mjs";
+import { REPO_PATTERN } from "../release-updater-json.mjs";
+import { exeSuffix, pluginSection } from "./plan.mjs";
 
 /** The list's format, which the application reads before anything else. */
 export const FORMAT = 1;
@@ -15,7 +16,6 @@ export const SYSTEMS = ["windows-x86_64", "linux-x86_64"];
 /** The fixed GitHub Release that holds the list and the packages. */
 export const RELEASE = "plugins";
 
-const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const STRING = /^("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/;
 const ARRAY = /^\[\s*((?:"[A-Za-z0-9_.:-]+"\s*(?:,\s*)?)*)\]\s*(?:#.*)?$/;
 
@@ -36,19 +36,12 @@ export function packageName(folder, version, system) {
 
 /**
  * What the list says of a plugin, from the `[plugin]` section of its
- * manifest, each key on one line. A missing key, or a value it cannot read,
- * fails: the list would otherwise say less than the plugin asks.
+ * manifest, each key on one line. A missing key, a line of the section or a
+ * value it cannot read fails: the list would otherwise say less than the
+ * plugin asks.
  */
 export function manifestEntry(text) {
-  const values = new Map();
-  let section = null;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    const header = /^\[\[?([^\]]+)\]\]?$/.exec(line);
-    if (header) section = header[1].trim();
-    const key = section === "plugin" ? /^([A-Za-z]+)\s*=\s*(.*)$/.exec(line) : null;
-    if (key) values.set(key[1], key[2]);
-  }
+  const values = pluginSection(text);
   const string = (key) => {
     const found = STRING.exec(values.get(key) ?? "");
     if (!found) throw new Error(`the manifest's ${key} is not a string on one line`);
@@ -120,10 +113,35 @@ export function contentProblems(name, expected, entries) {
   ];
 }
 
+/** The last published list among a Release's assets that has its signature. */
+export function latestSignedList(assets) {
+  const numbered = assets.flatMap((name) => {
+    const found = /^plugins-(\d+)\.json$/.exec(name);
+    return found && assets.includes(`${name}.sig`) ? [{ name, number: Number(found[1]) }] : [];
+  });
+  return numbered.sort((a, b) => b.number - a.number)[0]?.name ?? null;
+}
+
+/** Every plugin a list has published, those it no longer offers included. */
+function everPublished(list) {
+  return [...(list?.plugins ?? []), ...(list?.retired ?? [])];
+}
+
+/** A withdrawal that names no version ever published withdraws nothing. */
+function checkWithdrawals(withdrawn, plugins, previous) {
+  const known = [...plugins.map((plugin) => plugin.manifest), ...everPublished(previous)];
+  for (const { id, version } of withdrawn) {
+    if (!known.some((plugin) => plugin.id === id && compareVersions(version, plugin.version) <= 0)) {
+      throw new Error(`WITHDRAWN names ${id} ${version}, which was never published`);
+    }
+  }
+}
+
 /**
  * The next list. A version already published keeps its packages as they were
  * published, and fails if the plugin's content changed; a lower or withdrawn
- * version fails. The number only goes up.
+ * version fails. A plugin no longer offered is kept as `retired`, so that this
+ * still holds if it comes back. The number only goes up.
  *
  * @param {object} input
  * @param {Array<{ folder: string, manifest: object, digest: string }>} input.plugins
@@ -132,7 +150,8 @@ export function contentProblems(name, expected, entries) {
  * @returns {{ list: object, added: string[] }} `added`: the packages to publish.
  */
 export function buildList({ plugins, packages, previous, withdrawn, systems, repo }) {
-  if (!REPOSITORY.test(repo ?? "")) throw new Error(`expected an owner/repo slug, got ${JSON.stringify(repo)}`);
+  if (!REPO_PATTERN.test(repo ?? "")) throw new Error(`expected an owner/repo slug, got ${JSON.stringify(repo)}`);
+  checkWithdrawals(withdrawn, plugins, previous);
   const gone = new Map(
     [...(previous?.withdrawn ?? []), ...withdrawn].map(({ id, version }) => [`${id}@${version}`, { id, version }]),
   );
@@ -140,7 +159,7 @@ export function buildList({ plugins, packages, previous, withdrawn, systems, rep
   const entries = plugins.map(({ folder, manifest, digest }) => {
     const { id, version } = manifest;
     if (gone.has(`${id}@${version}`)) throw new Error(`${id} ${version} is withdrawn: raise its version`);
-    const published = previous?.plugins.find((plugin) => plugin.id === id);
+    const published = everPublished(previous).find((plugin) => plugin.id === id);
     // A first version is compared too, so that an unreadable one fails now.
     const order = compareVersions(version, published?.version ?? "0.0.0");
     if (order < 0) throw new Error(`${id} ${version} is older than the published ${published.version}`);
@@ -164,6 +183,7 @@ export function buildList({ plugins, packages, previous, withdrawn, systems, rep
     format: FORMAT,
     number: (previous?.number ?? 0) + 1,
     plugins: entries,
+    retired: everPublished(previous).filter((old) => !entries.some((entry) => entry.id === old.id)),
     withdrawn: [...gone.values()],
   };
   return { list, added };
@@ -201,7 +221,7 @@ export function listProblems({ list, plugins, packages, previous, systems }) {
       listed.add(name);
       const found = packages.get(name);
       if (!found) {
-        const published = previous?.plugins
+        const published = everPublished(previous)
           .find((plugin) => plugin.id === entry.id && plugin.version === entry.version)
           ?.packages.find((one) => one.system === system);
         if (published?.sha256 !== wanted.sha256) problems.push(`the package ${name} is missing`);

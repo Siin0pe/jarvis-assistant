@@ -4,6 +4,8 @@
 // checks them with a throwaway key (`.github/actions/plugin-packages`).
 //
 // Usage:
+//   node .github/scripts/plugins-release.mjs latest <asset>...
+//       prints the published list to follow, if any
 //   node .github/scripts/plugins-release.mjs packages
 //       the `cargo build` arguments of every packaged program
 //   node .github/scripts/plugins-release.mjs pack <cargo-release> <triple> <packages-folder>
@@ -17,23 +19,24 @@
 // A list and its signature are `<name>.json` and `<name>.json.sig`.
 
 import { execFileSync } from "node:child_process";
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { PLUGINS, filesUnder, packageArguments, shippedPlugins } from "./plugins-bundle.mjs";
+import { sha256File } from "./download.mjs";
+import { PLUGINS, filesUnder, packageArguments, sevenZipEntries, shippedPlugins } from "./plugins-bundle.mjs";
 import {
   SYSTEMS,
   buildList,
   contentDigest,
   contentProblems,
+  latestSignedList,
   listProblems,
   manifestEntry,
   packageFiles,
   packageName,
-  sha256,
   systemOf,
 } from "./plugins-bundle/catalogue.mjs";
 import { verifySignature } from "./plugins-bundle/minisign.mjs";
@@ -41,11 +44,11 @@ import { exeSuffix } from "./plugins-bundle/plan.mjs";
 import { OFFERED, SHIPPED, WITHDRAWN } from "./plugins-bundle/shipped.mjs";
 
 /** Every packaged plugin, with what its folder says. */
-export async function listedPlugins(root = PLUGINS, folders = [...SHIPPED, ...OFFERED]) {
-  const plugins = await shippedPlugins(root, folders);
+export async function listedPlugins() {
+  const plugins = await shippedPlugins(PLUGINS, [...SHIPPED, ...OFFERED]);
   return Promise.all(
     plugins.map(async (plugin) => {
-      const folder = join(root, plugin.folder);
+      const folder = join(PLUGINS, plugin.folder);
       const sources = await filesUnder(folder);
       const files = await Promise.all(
         sources.map(async (path) => ({ path, bytes: await readFile(join(folder, path)) })),
@@ -56,21 +59,17 @@ export async function listedPlugins(root = PLUGINS, folders = [...SHIPPED, ...OF
   );
 }
 
-async function pack(release, triple, out, root = PLUGINS) {
+async function pack(release, triple, out) {
   const system = systemOf(triple);
   await mkdir(out, { recursive: true });
-  for (const plugin of await listedPlugins(root)) {
+  for (const plugin of await listedPlugins()) {
     const staging = await mkdtemp(join(tmpdir(), "plugin-"));
     try {
-      await copyFile(join(root, plugin.folder, "jarvis-plugin.toml"), join(staging, "jarvis-plugin.toml"));
-      for (const program of plugin.programs) {
-        const name = `${program}${exeSuffix(triple)}`;
-        await copyFile(join(release, name), join(staging, name));
-      }
-      for (const folder of [plugin.skills, plugin.window]) {
-        if (typeof folder === "string") {
-          await cp(join(root, plugin.folder, folder), join(staging, folder), { recursive: true });
-        }
+      const programs = plugin.programs.map((program) => `${program}${exeSuffix(triple)}`);
+      for (const path of packageFiles(plugin, system, plugin.sources)) {
+        const source = join(programs.includes(path) ? release : join(PLUGINS, plugin.folder), path);
+        await mkdir(dirname(join(staging, path)), { recursive: true });
+        await copyFile(source, join(staging, path));
       }
       const archive = join(out, packageName(plugin.folder, plugin.manifest.version, system));
       // `a` adds to an existing archive: an earlier one must not survive.
@@ -83,12 +82,8 @@ async function pack(release, triple, out, root = PLUGINS) {
   }
 }
 
-/** The files of a `.zip`, its folders left out. */
 function archiveEntries(archive) {
-  return execFileSync("7z", ["l", "-ba", "-slt", archive], { encoding: "utf8" })
-    .split(/\r?\n\r?\n/)
-    .filter((block) => !/^Folder = \+/m.test(block))
-    .flatMap((block) => /^Path = (.+?)\r?$/m.exec(block)?.[1].replaceAll("\\", "/") ?? []);
+  return sevenZipEntries(archive).map((path) => path.replaceAll("\\", "/"));
 }
 
 /** Size and SHA-256 of every `.zip` of `folder`. */
@@ -97,8 +92,8 @@ export async function packagesIn(folder) {
   return new Map(
     await Promise.all(
       names.map(async (name) => {
-        const bytes = await readFile(join(folder, name));
-        return [name, { size: bytes.length, sha256: sha256(bytes) }];
+        const path = join(folder, name);
+        return [name, { size: (await stat(path)).size, sha256: await sha256File(path) }];
       }),
     ),
   );
@@ -142,7 +137,9 @@ async function main() {
   const [command, ...rest] = positionals;
   const systems = values.system ?? SYSTEMS;
   const previous = values.previous ? await signedList(values.previous, values.pubkey) : null;
-  if (command === "packages" && rest.length === 0) {
+  if (command === "latest") {
+    console.log(latestSignedList(rest) ?? "");
+  } else if (command === "packages" && rest.length === 0) {
     console.log(packageArguments(await listedPlugins()).join(" "));
   } else if (command === "pack" && rest.length === 3) {
     const [release, triple, out] = rest;
@@ -167,7 +164,7 @@ async function main() {
     if (problems.length > 0) throw new Error(problems.join("\n"));
     console.log("the list is signed and every package is the one it names");
   } else {
-    throw new Error("usage: plugins-release.mjs packages | pack | list | verify (see the file's head)");
+    throw new Error("usage: plugins-release.mjs latest | packages | pack | list | verify (see the file's head)");
   }
 }
 

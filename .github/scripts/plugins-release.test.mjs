@@ -9,6 +9,7 @@ import {
   SYSTEMS,
   buildList,
   contentDigest,
+  latestSignedList,
   manifestEntry,
   packageFiles,
   sha256,
@@ -118,7 +119,6 @@ test("a missing package is detected", async () => {
 test("a file missing from a package, or added to it, is detected", async () => {
   await published(async ({ verify }) => {
     const problems = await verify({
-      systems: ["linux-x86_64", "windows-x86_64"],
       entries: (archive) => [...entries(archive).filter((path) => path !== "skills/a.md"), "evil"],
     });
     assert.ok(problems.includes(`${name("1.0.0", "linux-x86_64")} lacks skills/a.md`));
@@ -176,6 +176,32 @@ test("a withdrawn version stays withdrawn and cannot be listed", () => {
   );
 });
 
+test("a plugin that left the list and came back keeps its published versions", () => {
+  const other = { ...NOTES, folder: "other", manifest: { ...MANIFEST, id: "jarvis.other" } };
+  const both = new Map([...built("1.0.0"), ...SYSTEMS.map((system) => [`other-1.0.0-${system}.zip`, { size: 1, sha256: "o" }])]);
+  const first = build([NOTES, other], null, both).list;
+  const without = build([other], first, both).list;
+  assert.deepEqual(without.retired.map((plugin) => plugin.id), ["jarvis.notes"]);
+  assert.throws(() => build([{ ...NOTES, digest: "digest-2" }, other], without, both), /still 1\.0\.0/);
+  const older = { ...NOTES, manifest: { ...MANIFEST, version: "0.9.0" } };
+  assert.throws(() => build([older, other], without, built("0.9.0")), /older than the published 1\.0\.0/);
+  const back = build([NOTES, other], without, both);
+  assert.deepEqual(back.added, []);
+  assert.deepEqual(back.list.retired, []);
+});
+
+test("a withdrawal of a version never published fails", () => {
+  for (const wrong of [{ id: "jarvis.note", version: "1.0.0" }, { id: "jarvis.notes", version: "2.0.0" }]) {
+    assert.throws(() => build([NOTES], null, built("1.0.0"), { withdrawn: [wrong] }), /never published/);
+  }
+});
+
+test("the list to follow is the highest one that has its signature", () => {
+  const assets = ["plugins.json", "plugins-9.json", "plugins-9.json.sig", "plugins-10.json", "plugins-10.json.sig", "plugins-11.json"];
+  assert.equal(latestSignedList(assets), "plugins-10.json");
+  assert.equal(latestSignedList(["plugins-1.json.sig"]), null);
+});
+
 test("a system with no package fails the list", () => {
   const packages = built("1.0.0");
   packages.delete(name("1.0.0", "linux-x86_64"));
@@ -202,7 +228,9 @@ test("a manifest the list cannot read fails", () => {
   const manifest = ['[plugin]', 'id = "a"', 'name = "A « b »" # c', 'description = "d"', 'version = "1.0.0"', 'api = "1"'];
   assert.equal(manifestEntry(manifest.join("\n")).name, "A « b »");
   assert.throws(() => manifestEntry(manifest.slice(0, 5).join("\n")), /api/);
-  assert.throws(() => manifestEntry([...manifest, "permissions = [", '"files"]'].join("\n")), /permissions/);
+  assert.throws(() => manifestEntry([...manifest, "permissions = [", '"files"]'].join("\n")), /not a key on one line/);
+  assert.throws(() => manifestEntry([...manifest, '"permissions" = ["files"]'].join("\n")), /not a key on one line/);
+  assert.equal(manifestEntry([...manifest, "[[settings]] # a key", 'name = "other"'].join("\n")).name, "A « b »");
 });
 
 test("every packaged plugin's manifest is read", async () => {
@@ -216,6 +244,8 @@ test("publishing the plugins never moves the application's update files", async 
   const workflow = async (file) => readFile(new URL(`../workflows/${file}`, import.meta.url), "utf8");
   const plugins = await workflow("plugins-release.yml");
   assert.doesNotMatch(plugins, /latest(-beta)?\.json|gh release \w+ beta\b/);
+  // The token reaches the steps that call GitHub only, never `npm ci`.
+  assert.doesNotMatch(plugins, /^ {4}env:\n(?: {6}.*\n)*? {6}GH_TOKEN/m);
   assert.match(plugins, /gh release create plugins .*--prerelease --latest=false/);
   assert.deepEqual([...new Set([...plugins.matchAll(/gh release (?:create|upload) (\S+)/g)].map((match) => match[1]))], ["plugins"]);
   assert.match(plugins, /tags: \["plugins-v\*"\]/);
