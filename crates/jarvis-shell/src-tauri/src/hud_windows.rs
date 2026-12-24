@@ -324,12 +324,21 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             if window.label() == ORB_WINDOW {
                 display::orb_resized(app, *size);
             }
-            return refresh(app);
+            refresh(app);
+            if window.label() == MAIN_WINDOW {
+                display::main_moved(app);
+            }
+            return;
         }
         WindowEvent::Focused(_) => return refresh(app),
         // No event says a screen is unplugged, but the system then moves the
         // windows it held. The user cannot move the orb.
         WindowEvent::Moved(_) if window.label() == ORB_WINDOW => return display::settle(app),
+        WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+            if window.label() == MAIN_WINDOW =>
+        {
+            return display::main_moved(app);
+        }
         _ => return,
     };
     let action = action(window.label(), closing);

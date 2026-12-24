@@ -37,11 +37,11 @@
   const shown = $derived(choice.shown);
   const mode = $derived(shown?.mode ?? "fullscreen");
   const screen = $derived(known?.screens.find((s) => s.current) ?? null);
-  const unplugged = $derived(
+  const missing = $derived(
     shown !== null && shown.screen !== null && known?.screens.every((s) => s.id !== shown.screen) === true,
   );
   const screenHelp = $derived.by(() => {
-    if (unplugged) return words.screen.unpluggedHelp;
+    if (missing) return words.screen.missingHelp;
     return known?.screens.length === 1 ? words.screen.alone : undefined;
   });
 

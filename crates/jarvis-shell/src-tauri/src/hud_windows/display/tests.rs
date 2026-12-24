@@ -102,6 +102,45 @@ fn a_window_left_on_a_screen_that_is_gone_is_placed_again() {
     assert_eq!(lost.main, plan(&windowed(), &screen).steps(None));
 }
 
+fn covering() -> [DisplaySettings; 2] {
+    [DisplayMode::Fullscreen, DisplayMode::Borderless].map(|mode| DisplaySettings {
+        mode,
+        ..DisplaySettings::default()
+    })
+}
+
+#[test]
+fn a_main_window_whose_screen_is_unplugged_covers_the_one_that_stands_in_once() {
+    for settings in covering() {
+        let (gone, stands_in) = (screen_at(1920), screen_at(0));
+        let mut applied = applied(&settings, &gone);
+        for (now, steps) in [
+            (
+                MainNow::Lost,
+                plan(&settings, &stands_in).steps(Some(&plan(&settings, &gone))),
+            ),
+            // Its own steps move it, wherever the system puts it.
+            (MainNow::Shown, Vec::new()),
+            (MainNow::Lost, Vec::new()),
+        ] {
+            let seen = applied.seen_after(Cause::MainMoved, now);
+            let changes = applied.next(&stands_in, plan(&settings, &stands_in), seen);
+            assert_eq!(changes.main, steps);
+        }
+    }
+}
+
+#[test]
+fn a_failed_change_waits_for_more_than_a_move_of_the_main_window() {
+    let [settings, _] = covering();
+    let mut applied = applied(&settings, &screen_at(0));
+    applied.main = None;
+    for now in [MainNow::Shown, MainNow::Lost] {
+        assert_eq!(applied.seen_after(Cause::MainMoved, now), MainNow::Away);
+        assert_eq!(applied.seen_after(Cause::Asked, now), now);
+    }
+}
+
 #[test]
 fn a_failed_change_is_run_whole_at_the_next_occasion() {
     let screen = screen_at(0);

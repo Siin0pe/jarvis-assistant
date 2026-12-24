@@ -92,8 +92,9 @@ export const settings = {
       primary: (size: string | null) => (size === null ? "Écran principal" : `Écran principal · ${size}`),
       /** Another screen, by its place from left to right. */
       numbered: (place: number, size: string) => `Écran ${place} · ${size}`,
-      unplugged: "Écran débranché",
-      unpluggedHelp: "Jarvis s'affiche sur l'écran principal en attendant que tu le rebranches.",
+      /** A chosen screen no longer found: unplugged, or named anew by the system. */
+      missing: "Écran introuvable",
+      missingHelp: "Jarvis s'affiche sur l'écran principal. Rebranche l'écran choisi, ou choisis-en un autre.",
       alone: "Un seul écran est branché.",
     },
     resolution: {

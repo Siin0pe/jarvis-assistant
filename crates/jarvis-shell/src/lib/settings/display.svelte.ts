@@ -100,7 +100,7 @@ export function screenValue(screens: readonly ScreenInfo[], chosen: string | nul
   return chosen;
 }
 
-/** The screens to choose from, numbered from left to right, a chosen one that is unplugged last. */
+/** The screens to choose from, numbered from left to right, a chosen one that is not found last. */
 export function screenOptions(screens: readonly ScreenInfo[], chosen: string | null): SelectOption<string>[] {
   const words = texts.display.screen;
   const primary = screens.find((s) => s.primary);
@@ -111,7 +111,7 @@ export function screenOptions(screens: readonly ScreenInfo[], chosen: string | n
   return [
     { value: FOLLOWS, label: words.primary(primary === undefined ? null : sizeLabel(primary.size)) },
     ...others,
-    ...(known ? [] : [{ value: chosen, label: words.unplugged }]),
+    ...(known ? [] : [{ value: chosen, label: words.missing }]),
   ];
 }
 

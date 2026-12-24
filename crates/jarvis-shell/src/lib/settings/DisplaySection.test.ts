@@ -162,8 +162,8 @@ describe("« Affichage »", () => {
     const { root } = await open({ screen: "gone" });
     const screens = list(root, SCREEN.title);
     expect(screens.value).toBe("gone");
-    expect(screens.selectedOptions[0].textContent).toBe(SCREEN.unplugged);
-    expect(root.textContent).toContain(SCREEN.unpluggedHelp);
+    expect(screens.selectedOptions[0].textContent).toBe(SCREEN.missing);
+    expect(root.textContent).toContain(SCREEN.missingHelp);
     // The sizes are those of the screen that stands in for it.
     expect(labels(list(root, RESOLUTION.title))[0]).toBe("Celle de l'écran · 1920 × 1080");
   });

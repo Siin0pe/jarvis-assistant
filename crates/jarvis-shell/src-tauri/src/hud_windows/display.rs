@@ -71,6 +71,15 @@ enum MainNow {
     Lost,
 }
 
+/// Why the windows are looked at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cause {
+    /// The settings changed, a window came on screen or the orb moved.
+    Asked,
+    /// The main window moved or changed size, which its own steps do too.
+    MainMoved,
+}
+
 /// What must change in the windows.
 #[derive(Debug, PartialEq)]
 struct Changes {
@@ -103,6 +112,18 @@ impl Applied {
         let steps = plan.steps(before);
         self.main = Some(plan);
         Changes { orb, main: steps }
+    }
+
+    /// `now` as [`Self::next`] takes it after `cause`. A move of the main
+    /// window changes it only for another plan, as when its screen is
+    /// unplugged: its steps move it too, so running them again for a place
+    /// the system refuses, or after a failure, would never end.
+    fn seen_after(&self, cause: Cause, now: MainNow) -> MainNow {
+        match (cause, now) {
+            (Cause::MainMoved, _) if self.main.is_none() => MainNow::Away,
+            (Cause::MainMoved, MainNow::Lost) => MainNow::Shown,
+            (Cause::Asked | Cause::MainMoved, now) => now,
+        }
     }
 
     /// Whether `size` is a new one for the orb, recorded as seen. On Linux
@@ -182,6 +203,21 @@ pub(crate) fn mode<R: Runtime>(app: &AppHandle<R>) -> DisplayMode {
 /// Brings the windows to what the settings ask on the screens plugged in
 /// now, if anything differs from what was last applied. On the main thread.
 pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
+    settle_after(app, Cause::Asked);
+}
+
+/// Brings the main window, moved or resized, to the screen that stands in
+/// for the one it was on, in a mode that covers a screen: no event says a
+/// screen is unplugged, but the system then moves the windows it held. A
+/// window in its frame stays where the user or the system puts it, and so
+/// does any window under Wayland. On the main thread.
+pub(super) fn main_moved<R: Runtime>(app: &AppHandle<R>) {
+    if system::places_windows() && mode(app) != DisplayMode::Windowed {
+        settle_after(app, Cause::MainMoved);
+    }
+}
+
+fn settle_after<R: Runtime>(app: &AppHandle<R>, cause: Cause) {
     let Some(display) = app.try_state::<Display>() else {
         return;
     };
@@ -203,7 +239,11 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
     let now = main_now(&main, allowed);
     // Recorded before the windows change, the lock released: a change sends
     // the window's own events, which may come back here before it returns.
-    let changes = display.applied.lock().next(&screen, plan, now);
+    let changes = {
+        let mut applied = display.applied.lock();
+        let now = applied.seen_after(cause, now);
+        applied.next(&screen, plan, now)
+    };
     if changes.orb {
         place_orb(app, &screen, OrbSize::Current);
     }

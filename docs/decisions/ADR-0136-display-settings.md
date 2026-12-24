@@ -28,10 +28,10 @@ The common sizes, in `display/sizes.rs`: 3840 × 2160, 3440 × 1440, 2560 × 160
 ## Consequences
 
 - A smaller resolution keeps the text sharp, since the page is drawn at the screen's own pixels, and costs no less to draw.
-- A screen plugged or unplugged sends no event in Tauri. The system moves the orb off a screen that is gone, and the shell then puts it in the corner of the screen that stands in. The main window, and a screen plugged back in, wait until a window next comes back on screen.
+- A screen plugged or unplugged sends no event in Tauri. The system moves the windows off a screen that is gone: the shell then puts the orb in the corner of the screen that stands in, and has the main window cover it in the two full modes. A window in its frame stays where the system puts it. A screen plugged back in moves nothing: Jarvis goes back when a window next comes back on screen. The steps move the main window too, so a move runs them only for another plan, never again for a place the system refuses.
 - On Linux under X11, the window manager places a hidden window anew when it shows, and GTK's positions lag behind: the shell puts the orb back in its corner when it shows, hides or changes size.
 - After a change of mode made while the orb shows (by voice), the main window may be seen for an instant as it was.
-- A chosen screen is found again by its name: Windows may number its screens anew after one is unplugged, and on Linux two screens of one model lose the choice when they are moved.
+- A chosen screen is found again by its name: Windows may number its screens anew after one is unplugged, and on Linux two screens of one model lose the choice when they are moved. The settings then show « Écran introuvable », as for an unplugged one.
 - On a screen under 960 × 600 logical pixels beside its task bar (Full HD at 200 %), borderless and windowed go past the task bar, since the main window has a minimum size.
 - On Linux, borderless uses the work area GTK gives, and the window manager has the last word on places and sizes.
 - macOS is written from Tauri's interface and not checked ([ADR-0069](ADR-0069-macos-out-of-ci.md)).
