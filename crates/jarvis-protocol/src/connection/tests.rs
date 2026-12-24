@@ -187,6 +187,8 @@ fn only_an_https_domain_name_is_a_public_address() {
         "https://nas.internal/mcp",
         "https://nas.lan/mcp",
         "https://nas.home.arpa/mcp",
+        "https://home.arpa/mcp",
+        "https://localhost.localdomain/mcp",
     ] {
         assert!(!public(local), "{local}");
     }

@@ -154,8 +154,8 @@ impl ConnectionUrl {
 
     /// Whether the address may be an online server found by a search:
     /// `https`, to a domain name of two labels or more that is not one of a
-    /// local network's (`localhost`, `local` of multicast DNS, `internal`, `lan`,
-    /// `home.arpa`), never an IP address.
+    /// local network's (`localhost`, `localdomain`, `local` of multicast DNS,
+    /// `internal`, `lan`, `home.arpa`), never an IP address.
     #[must_use]
     pub fn is_public(&self) -> bool {
         let Ok(url) = url::Url::parse(&self.0) else {
@@ -167,8 +167,9 @@ impl ConnectionUrl {
         let domain = domain.trim_end_matches('.');
         let local = matches!(
             domain.rsplit('.').next(),
-            Some("localhost" | "local" | "internal" | "lan")
-        ) || domain.ends_with(".home.arpa");
+            Some("localhost" | "localdomain" | "local" | "internal" | "lan")
+        ) || domain == "home.arpa"
+            || domain.ends_with(".home.arpa");
         url.scheme() == "https" && domain.contains('.') && !local
     }
 
