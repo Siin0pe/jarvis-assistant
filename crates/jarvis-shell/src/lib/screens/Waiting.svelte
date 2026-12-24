@@ -51,6 +51,7 @@
     if (turn === null || alreadySeen(turn)) return null;
     if (turn.status === "failed") return { text: texts.answer.failed, failed: true };
     if (turn.text.trim() === "") return null;
+    if (turn.status === "interrupted") return { text: texts.answer.interrupted, failed: false };
     return { text: isRunning(turn) ? texts.answer.answering : texts.answer.answered, failed: false };
   }
 

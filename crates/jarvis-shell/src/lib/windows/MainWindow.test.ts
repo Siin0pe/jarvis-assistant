@@ -575,6 +575,24 @@ describe("Waiting layer on settings and history", () => {
     expect(status.textContent?.trim()).toBe("");
   });
 
+  it("shows the interrupted line when a turn stops mid-answer, and nothing when interrupted without text", () => {
+    const store = new HudStore({ now: () => 0 });
+    const { send } = waitingSender();
+    const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
+    const status = find(root, '.waiting [role="status"]');
+
+    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Histoire", lang: "fr" } });
+    emit(store, 2, "turn-1", { type: "turn.delta", text: "Il était une fois" });
+    emit(store, 3, "turn-1", ended("interrupted"));
+    expect(status.textContent).toContain(texts.answer.interrupted);
+    expect(status.textContent).not.toContain(texts.answer.answered);
+    expect(button(root, texts.answer.show)).not.toBeNull();
+
+    emit(store, 4, "turn-2", { type: "turn.started", input: { source: "voice", text: "Vide", lang: "fr" } });
+    emit(store, 5, "turn-2", ended("interrupted"));
+    expect(status.textContent?.trim()).toBe("");
+  });
+
   it("ignores a turn already finished before opening, but shows one still running", () => {
     const finishedStore = new HudStore({ now: () => 0 });
     emit(finishedStore, 1, "turn-old", { type: "turn.started", input: { source: "voice", text: "Avant", lang: "fr" } });
