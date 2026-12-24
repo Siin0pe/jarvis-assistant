@@ -22,20 +22,13 @@ pub(crate) struct Extracted {
 
 /// `text` without trailing whitespace, cut at a character boundary to at most
 /// `max_bytes`.
-pub(crate) fn take(text: &str, max_bytes: usize) -> Taken {
-    let text = text.trim_end();
-    if text.len() <= max_bytes {
-        return Taken {
-            text: text.to_owned(),
-            cut: false,
-        };
+pub(crate) fn take(mut text: String, max_bytes: usize) -> Taken {
+    text.truncate(text.trim_end().len());
+    let cut = text.len() > max_bytes;
+    if cut {
+        text.truncate(text.floor_char_boundary(max_bytes));
     }
-    let mut end = max_bytes;
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    Taken {
-        text: text[..end].to_owned(),
-        cut: true,
-    }
+    // The page is kept: it must not hold the room of what was cut.
+    text.shrink_to_fit();
+    Taken { text, cut }
 }

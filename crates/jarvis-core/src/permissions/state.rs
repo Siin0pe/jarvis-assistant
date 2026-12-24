@@ -65,8 +65,7 @@ impl State {
     /// gave (ADR-0112); none for a tool no manifest lists.
     pub(super) fn ids(&self, call: &ToolCall) -> Vec<String> {
         self.policy(call)
-            .map(|policy| policy.ids.clone())
-            .unwrap_or_default()
+            .map_or_default(|policy| policy.ids.clone())
     }
 
     /// Whether `tool` of `plugin` gives figures that change. Never a core

@@ -150,6 +150,7 @@ impl Cards {
 
 impl From<&Card> for StoredCard {
     fn from(card: &Card) -> Self {
+        // Copies: the cards stay in memory after the save.
         Self {
             id: card.id,
             deck: card.deck.clone(),

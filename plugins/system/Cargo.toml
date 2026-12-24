@@ -13,10 +13,9 @@ name = "jarvis-system"
 path = "src/main.rs"
 
 [dependencies]
+# The battery, the volume, the applications and the folders, the same on every system.
+jarvis-desktop.workspace = true
 jiff.workspace = true
-# A folder or an application's shortcut opened with the system's own handler,
-# detached from Jarvis.
-open = "5"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true
@@ -29,19 +28,6 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
 # A name's accents taken off, to compare it as it is heard.
 unicode-normalization.workspace = true
-
-# The Start menu's folders, the sound's volume through the Core Audio API and
-# the battery's state.
-[target.'cfg(windows)'.dependencies]
-known-folders.workspace = true
-windows = { version = "0.62", features = [
-    "System_Power",
-    "Win32_Media_Audio",
-    "Win32_Media_Audio_Endpoints",
-    "Win32_System_Com",
-    "Win32_System_Com_StructuredStorage",
-    "Win32_System_Variant",
-] }
 
 [dev-dependencies]
 jarvis-protocol.workspace = true

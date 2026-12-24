@@ -7,6 +7,8 @@ use crate::document::{Document, Part, plain};
 
 /// The Word blocks of `document`.
 pub(crate) fn blocks(document: &Document) -> Vec<Block> {
+    // Copies: every format's writer borrows the document, as the sheet's caller
+    // reads its title after the write.
     let mut blocks = vec![
         Block::Paragraph(document.kind.clone()),
         Block::Title(document.title.clone()),

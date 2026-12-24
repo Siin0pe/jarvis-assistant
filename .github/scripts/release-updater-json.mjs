@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 
 import { channelForTag } from "./release-channel.mjs";
 
-const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+export const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 /**
  * The public GitHub Release download URL for an uploaded asset.
