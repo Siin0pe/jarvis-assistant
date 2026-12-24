@@ -125,14 +125,11 @@ cargo run --release -p jarvis-bench -- stt --corpus <corpus> --out <reports fold
 
 ```sh
 cargo run --release -p jarvis-bench -- tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out <reports folder> \
-    --engine supertonic --model <data>/models/supertonic-3-int8 --voice fr=0 --voice en=0 --threads 2 --load-cpu 4
-cargo run --release -p jarvis-bench -- tts --answers <English answers> --out <reports folder> \
-    --engine pocket --model <data>/models/pocket-tts-int8 --voice en=<reference wav> --reference-seconds 10
-cargo run --release -p jarvis-bench -- tts --answers <French answers> --out <reports folder> \
-    --engine vits --model <a VITS voice folder> --voice fr=0 --load-cpu 4 --load-nice 10
+    --engine kyutai-pocket --voice fr=<data>/models/pocket-tts-fr-estelle --voice en=<data>/models/pocket-tts-en-azelma \
+    --threads 2 --load-cpu 4 --load-nice 10
 ```
 
-`--min-sentence-chars N` sets the queue's `min_sentence_chars`, `--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). A Pocket TTS voice is a reference recording (Kyutai's voices and their licenses: <https://huggingface.co/kyutai/tts-voices>); a Supertonic voice is a speaker id of the model; a VITS model speaks one language, so its answers file holds that language only. To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
+`--min-sentence-chars N` sets the queue's `min_sentence_chars`, `--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). `--precision f32|int8` chooses the weights (by default int8 where the processor has AVX2 and FMA). To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
 
 `jarvis-bench echo` measures the echo canceller: each utterance of a corpus is said over Jarvis's voice (a folder of 16 kHz WAV files, played in a loop from the scene's start) heard through a simulated room, and the microphone goes through `jarvis_voice::EchoCanceller` as the listening thread reads it. The report gives the echo return loss enhancement over the echo alone, the voice's level kept, the voice over what is left of the echo, and the canceller's real-time factor. The folders `voice/`, `mic/` and `aec/` it writes are corpora for `jarvis-bench stt`: the word error rate on each. `--jarvis-stops-after-ms N` stops Jarvis N ms after the person starts, as a barge-in does; without it Jarvis speaks over the whole utterance.
 

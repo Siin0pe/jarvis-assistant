@@ -13,7 +13,6 @@ use jarvis_bench::replay::EngineInfo;
 use jarvis_bench::tts::fake::FakeVoice;
 use jarvis_bench::tts::kyutai::{KyutaiSettings, KyutaiTts, Precision};
 use jarvis_bench::tts::report::{LangSummary, TtsReport};
-use jarvis_bench::tts::sherpa::{Model, SherpaSettings, SherpaTts};
 use jarvis_bench::tts::{answers, measure};
 use jarvis_bench::wav;
 use jarvis_protocol::Lang;
@@ -33,22 +32,10 @@ pub(crate) struct TtsArgs {
     /// Voice under test.
     #[arg(long, value_enum, default_value_t = Voice::Fake)]
     pub(crate) engine: Voice,
-    /// Model folder (a sherpa-onnx voice).
-    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits"), ("engine", "kokoro")]))]
-    pub(crate) model: Option<PathBuf>,
-    /// Voice of a language: `en=<reference wav>` for Pocket TTS,
-    /// `fr=<speaker id>` for Supertonic, VITS and Kokoro (one language for
-    /// VITS, English for Kokoro), `fr=<voice folder>` for Kyutai's Pocket
-    /// TTS (model, tokenizer and voice state, as `models.lock` installs it).
+    /// Voice of a language: `fr=<voice folder>` for Kyutai's Pocket TTS
+    /// (model, tokenizer and voice state, as `models.lock` installs it).
     #[arg(long, value_parser = parse_voice)]
     pub(crate) voice: Vec<(Lang, String)>,
-    /// A lexicon read after the model's own, for the words it lacks
-    /// (Kokoro): repeat for several.
-    #[arg(long)]
-    pub(crate) lexicon: Vec<PathBuf>,
-    /// Seconds of the reference recording used (Pocket TTS).
-    #[arg(long, default_value_t = 10.0)]
-    pub(crate) reference_seconds: f32,
     /// Inference threads.
     #[arg(long, default_value_t = 2)]
     pub(crate) threads: u32,
@@ -56,9 +43,6 @@ pub(crate) struct TtsArgs {
     /// the processor have AVX2 and FMA, f32 otherwise (ADR-0042).
     #[arg(long, value_enum, default_value_t = PrecisionArg::Auto)]
     pub(crate) precision: PrecisionArg,
-    /// Sampler steps (a sherpa-onnx voice).
-    #[arg(long, default_value_t = 5)]
-    pub(crate) steps: u32,
     /// The queue's `min_sentence_chars`.
     #[arg(long, default_value_t = 0)]
     pub(crate) min_sentence_chars: usize,
@@ -80,15 +64,6 @@ pub(crate) enum Voice {
     /// 50 ms + 2 ms per character, 60 ms of silence per character: checks
     /// the bench, not a model.
     Fake,
-    /// Kyutai's Pocket TTS through sherpa-onnx.
-    Pocket,
-    /// Supertone's Supertonic 3 through sherpa-onnx.
-    Supertonic,
-    /// A VITS voice without espeak-ng (characters or a lexicon) through
-    /// sherpa-onnx: one language.
-    Vits,
-    /// A Kokoro voice reading Misaki's English lexicon through sherpa-onnx.
-    Kokoro,
     /// Kyutai's Pocket TTS through Kyutai's own model code (vendored,
     /// ADR-0042), with its predefined voices.
     KyutaiPocket,
@@ -107,7 +82,7 @@ pub(crate) enum PrecisionArg {
 pub(crate) fn parse_voice(text: &str) -> Result<(Lang, String), String> {
     let (lang, path) = text
         .split_once('=')
-        .ok_or_else(|| format!("expected <lang>=<wav>, got {text}"))?;
+        .ok_or_else(|| format!("expected <lang>=<folder>, got {text}"))?;
     Ok((jarvis_bench::tts::parse_lang(lang)?, path.to_owned()))
 }
 
@@ -122,7 +97,7 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
     if let Some(dir) = &args.wav_out {
         std::fs::create_dir_all(dir).with_context(|| format!("WAV folder {}", dir.display()))?;
     }
-    let sherpa = sherpa_settings(args)?;
+    let kyutai = kyutai_settings(args)?;
 
     let background = args
         .load_cpu
@@ -138,7 +113,7 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
     // Started before the engine, so its model's memory is counted.
     let monitor = ResourceMonitor::start(Duration::from_millis(500))?;
     let loading = Instant::now();
-    let engine = load_voice(args, sherpa.as_ref());
+    let engine = load_voice(args, kyutai.as_ref());
     let load_seconds = loading.elapsed().as_secs_f64();
     let settings = SpeakerSettings {
         min_sentence_chars: args.min_sentence_chars,
@@ -232,40 +207,29 @@ fn speak(
     Ok((spoken, warm_up.as_secs_f64()))
 }
 
-/// Loads the voice the arguments ask for.
+/// Loads Kyutai's voices when the arguments ask for them, the fake one
+/// otherwise.
 fn load_voice(
     args: &TtsArgs,
-    sherpa: Option<&SherpaSettings>,
+    kyutai: Option<&KyutaiSettings>,
 ) -> anyhow::Result<(Box<dyn TtsEngine>, EngineInfo)> {
-    if let Some(settings) = kyutai_settings(args)? {
-        let tts = KyutaiTts::load(&settings)?;
-        return Ok((Box::new(tts), KyutaiTts::info(&settings)));
+    if let Some(settings) = kyutai {
+        let tts = KyutaiTts::load(settings)?;
+        return Ok((Box::new(tts), KyutaiTts::info(settings)));
     }
-    // `sherpa_settings` gives settings for every other engine but the fake
-    // one.
-    match sherpa {
-        None => Ok((
-            Box::new(FakeVoice::new(
-                Duration::from_millis(50),
-                Duration::from_millis(2),
-                Duration::from_millis(60),
-            )),
-            EngineInfo {
-                name: "fake".to_owned(),
-                model: "fake".to_owned(),
-                version: env!("CARGO_PKG_VERSION").to_owned(),
-                threads: args.threads,
-            },
+    Ok((
+        Box::new(FakeVoice::new(
+            Duration::from_millis(50),
+            Duration::from_millis(2),
+            Duration::from_millis(60),
         )),
-        Some(settings) => SherpaTts::load(settings)
-            .map(|tts| {
-                (
-                    Box::new(tts) as Box<dyn TtsEngine>,
-                    SherpaTts::info(settings),
-                )
-            })
-            .map_err(Into::into),
-    }
+        EngineInfo {
+            name: "fake".to_owned(),
+            model: "fake".to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            threads: args.threads,
+        },
+    ))
 }
 
 /// Writes the speech of each answer to `dir`, to listen to, named after
@@ -281,66 +245,12 @@ fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Option<Speech>]) -> an
     Ok(())
 }
 
-/// A speaker id given on the command line.
-fn speaker_id(sid: &str) -> anyhow::Result<u32> {
-    sid.parse().with_context(|| format!("speaker id {sid}"))
-}
-
-/// The sherpa-onnx voice the arguments ask for, if any.
-pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSettings>> {
-    if !args.lexicon.is_empty() && args.engine != Voice::Kokoro {
-        anyhow::bail!("--lexicon is for a Kokoro voice");
-    }
-    if args.precision != PrecisionArg::Auto && args.engine != Voice::KyutaiPocket {
-        anyhow::bail!("--precision is for Kyutai's Pocket TTS");
-    }
-    let model = match args.engine {
-        Voice::Fake | Voice::KyutaiPocket => return Ok(None),
-        Voice::Pocket => Model::Pocket {
-            voices: args
-                .voice
-                .iter()
-                .map(|(lang, wav)| (*lang, PathBuf::from(wav)))
-                .collect(),
-            reference_seconds: args.reference_seconds,
-        },
-        Voice::Supertonic => Model::Supertonic {
-            voices: args
-                .voice
-                .iter()
-                .map(|(lang, sid)| speaker_id(sid).map(|sid| (*lang, sid)))
-                .collect::<anyhow::Result<_>>()?,
-        },
-        Voice::Vits => {
-            let [(lang, sid)] = args.voice.as_slice() else {
-                anyhow::bail!("a VITS voice speaks one language: give one --voice");
-            };
-            Model::Vits {
-                voice: (*lang, speaker_id(sid)?),
-            }
-        }
-        Voice::Kokoro => {
-            let [(Lang::En, sid)] = args.voice.as_slice() else {
-                anyhow::bail!("a Kokoro voice speaks English only: give one --voice en=<id>");
-            };
-            Model::Kokoro {
-                speaker: speaker_id(sid)?,
-                extra_lexicons: args.lexicon.clone(),
-            }
-        }
-    };
-    let model_dir = args.model.clone().context("--model is required")?;
-    Ok(Some(SherpaSettings {
-        model_dir,
-        model,
-        threads: args.threads,
-        steps: args.steps,
-    }))
-}
-
 /// Kyutai's Pocket TTS voices the arguments ask for, if that is the engine.
 pub(crate) fn kyutai_settings(args: &TtsArgs) -> anyhow::Result<Option<KyutaiSettings>> {
     if args.engine != Voice::KyutaiPocket {
+        if args.precision != PrecisionArg::Auto {
+            anyhow::bail!("--precision is for Kyutai's Pocket TTS");
+        }
         return Ok(None);
     }
     if args.voice.is_empty() {
