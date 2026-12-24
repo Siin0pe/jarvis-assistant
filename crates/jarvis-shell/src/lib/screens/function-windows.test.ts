@@ -109,7 +109,7 @@ describe("the bar of functions", () => {
     for (const side of ["left", "top", "right"] as const) {
       const { root } = await mount(side);
       expect(find(root, ".side").classList.contains(side)).toBe(true);
-      expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
+      expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails", "Mes notes"]);
       document.body.innerHTML = "";
     }
   });
@@ -117,21 +117,21 @@ describe("the bar of functions", () => {
   it("follows `plugin.state` without reading the list again: an icon comes with a function turned on and goes with it", async () => {
     const { root, store } = await mount();
     publish(store, { type: "plugin.state", pluginId: "jarvis.reminders", state: { status: "disabled" } });
-    expect(names(root)).toEqual(["Fichiers et écran", "Modèles de mails"]);
+    expect(names(root)).toEqual(["Fichiers et écran", "Modèles de mails", "Mes notes"]);
     publish(store, { type: "plugin.state", pluginId: "jarvis.reminders", state: { status: "starting" } });
-    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
+    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails", "Mes notes"]);
   });
 
   it("adds no icon for a function without a window turned on", async () => {
     const { root, store } = await mount();
     publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "disabled" } });
     publish(store, { type: "plugin.state", pluginId: "jarvis.office", state: { status: "starting" } });
-    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails"]);
+    expect(names(root)).toEqual(["Fichiers et écran", "Rappels", "Modèles de mails", "Mes notes"]);
   });
 
   it("shows no bar once no function with a window is on", async () => {
     const { root, store } = await mount();
-    for (const pluginId of ["jarvis.files", "jarvis.reminders", "jarvis.mail_templates"]) {
+    for (const pluginId of ["jarvis.files", "jarvis.reminders", "jarvis.mail_templates", "jarvis.notes"]) {
       publish(store, { type: "plugin.state", pluginId, state: { status: "disabled" } });
     }
     expect(root.querySelector(".bar")).toBeNull();

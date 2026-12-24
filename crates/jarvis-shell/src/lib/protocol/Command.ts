@@ -221,7 +221,11 @@ folder: JarvisFolder, } | { "type": "connection.list" } | { "type": "connection.
 /**
  * The address of its MCP endpoint.
  */
-url: ConnectionUrl, } | { "type": "connection.add", 
+url: ConnectionUrl, } | { "type": "connection.search", 
+/**
+ * The service's name (« Notion »).
+ */
+service: ConnectionText, } | { "type": "connection.search_cancel" } | { "type": "connection.add", 
 /**
  * Its name, as the user knows it.
  */
