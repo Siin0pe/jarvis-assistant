@@ -287,6 +287,20 @@ For each release:
 
 The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version, channel, notes and updater manifest checks: `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs`, `node --test .github/scripts/release-notes.test.mjs` and `node --test .github/scripts/release-updater-json.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
 
+## Publishing the plugins
+
+The plugins are published apart from the application ([ADR-0138](decisions/ADR-0138-team-plugins-installed-afterwards.md)): `.github/workflows/plugins-release.yml` packages every plugin of `SHIPPED` and `OFFERED` (`.github/scripts/plugins-bundle/shipped.mjs`), signs their list with the update key and uploads both to the fixed `plugins` prerelease. It never touches `latest.json` or `latest-beta.json`.
+
+Once, by the repository owner: in the `release` environment (Settings, Environments), add the tag rule `plugins-v*` beside `v*`, else the `publish` job is refused. No new secret or variable.
+
+For each publication:
+
+1. Raise `version` in the manifest of each plugin whose folder changed, and merge. To stop offering a dangerous version, add `{ id, version }` to `WITHDRAWN` and raise the plugin's version or hold it back.
+2. Tag the commit of `main` and push the tag: `git tag plugins-v1`, then `git push origin plugins-v1`. The tag's number is only a name; the list's own number follows the published one.
+3. Approve the `publish` job in the `release` environment. It stops when a plugin changed under the same version, or when the private key does not match `TAURI_UPDATER_PUBKEY`.
+
+`plugins.json` is the current list; each one is also kept as `plugins-<number>.json`. Deleting those from the Release makes the numbers start again, which installed copies will refuse. The CI of every pull request that builds the application packages the plugins and checks their list with a throwaway key.
+
 ## Code conventions
 
 The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/README.md), a crate's own `AGENTS.md`; [ADR-0075](decisions/ADR-0075-agent-files-by-zone.md)). The short list below is the part every crate shares.

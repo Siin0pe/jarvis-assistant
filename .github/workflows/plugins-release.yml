@@ -1,0 +1,192 @@
+name: Plugins release
+
+# A `plugins-v*` tag on a commit of `main` packages every plugin for Windows
+# and Linux, then enters the `release` environment once to sign the list of
+# plugins and publish it (ADR-0138). Everything goes to the fixed `plugins`
+# Release, a prerelease, so it is never « latest » and the application's update
+# files do not move. A version once published is never replaced.
+on:
+  push:
+    tags: ["plugins-v*"]
+
+permissions: {}
+
+# One publication at a time: each list's number follows the one before.
+concurrency:
+  group: plugins-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check that the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag ${GITHUB_REF_NAME} is not on main: merge the commit, then tag it."
+            exit 1
+          fi
+
+      - name: Check the updater public key
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$PUBKEY" ]; then
+            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing (docs/setup.md, « Publishing the plugins »)."
+            exit 1
+          fi
+
+  build:
+    name: Package (${{ matrix.system }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-x86_64
+            os: windows-latest
+          - system: linux-x86_64
+            # The oldest runner, as for the AppImage.
+            os: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Install Tauri Linux dependencies
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Build and package the plugins
+        run: |
+          read -ra packages <<< "$(node .github/scripts/plugins-release.mjs packages)"
+          cargo build --release --locked "${packages[@]}"
+          node .github/scripts/plugins-release.mjs pack target/release "$(rustc --print host-tuple)" "$RUNNER_TEMP/packages"
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-packages-${{ matrix.system }}
+          path: ${{ runner.temp }}/packages/*.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Sign and publish the plugins
+    needs: build
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Download the packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: plugin-packages-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packages
+
+      # Each published list is kept as `plugins-<number>.json`: the highest is
+      # the one to follow. A failure to read the Releases stops the run, so the
+      # numbers never start again.
+      - name: Read the published list
+        run: |
+          releases="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
+          if ! grep -qx plugins <<< "$releases"; then exit 0; fi
+          assets="$(gh release view plugins --json assets --jq '.assets[].name')"
+          latest="$( { grep -Ex 'plugins-[0-9]+\.json' <<< "$assets" || true; } | sort -t- -k2 -n | tail -n 1)"
+          if [ -z "$latest" ]; then exit 0; fi
+          gh release download plugins --pattern "$latest" --pattern "$latest.sig" --dir "$RUNNER_TEMP/previous"
+          echo "PREVIOUS=$RUNNER_TEMP/previous/$latest" >> "$GITHUB_ENV"
+
+      - name: Write the list
+        run: |
+          previous=()
+          if [ -n "${PREVIOUS:-}" ]; then previous=(--previous "$PREVIOUS"); fi
+          node .github/scripts/plugins-release.mjs list "$RUNNER_TEMP/packages" "$RUNNER_TEMP/list" --repo "$GITHUB_REPOSITORY" --pubkey "$PUBKEY" "${previous[@]}"
+
+      - name: Sign the list
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::The signing secrets of the release environment are not set (docs/setup.md, « Cutting a release »)."
+            exit 1
+          fi
+          ./node_modules/.bin/tauri signer sign "$RUNNER_TEMP/list/plugins.json"
+
+      # Against the public key the builds embed: a private key that does not
+      # match it stops here, before anything is published.
+      - name: Check the signed list
+        run: |
+          previous=()
+          if [ -n "${PREVIOUS:-}" ]; then previous=(--previous "$PREVIOUS"); fi
+          node .github/scripts/plugins-release.mjs verify "$RUNNER_TEMP/list" --pubkey "$PUBKEY" "${previous[@]}"
+
+      # The packages first, the list that names them last.
+      - name: Publish to the plugins Release
+        run: |
+          releases="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
+          if ! grep -qx plugins <<< "$releases"; then
+            gh release create plugins --target "$GITHUB_SHA" --prerelease --latest=false --title "Jarvis plugins" --notes "The signed list of plugins and their packages. Jarvis reads it; nothing here is installed by hand."
+          fi
+          cd "$RUNNER_TEMP/list"
+          shopt -s nullglob
+          packages=(*.zip)
+          # `--clobber` only meets what a failed run left: no list names these.
+          if [ "${#packages[@]}" -gt 0 ]; then
+            gh release upload plugins "${packages[@]}" --clobber
+          fi
+          number="$(node -p 'require("./plugins.json").number')"
+          cp plugins.json "plugins-$number.json"
+          cp plugins.json.sig "plugins-$number.json.sig"
+          gh release upload plugins "plugins-$number.json.sig" "plugins-$number.json"
+          gh release upload plugins plugins.json plugins.json.sig --clobber
