@@ -3287,10 +3287,12 @@ dependencies = [
  "parking_lot 0.13.0",
  "reqwest",
  "rmcp",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
 ]
 
 [[package]]

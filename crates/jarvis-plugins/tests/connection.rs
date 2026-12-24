@@ -443,3 +443,22 @@ async fn reads_a_registered_server_with_the_rights_jarvis_asks() {
     assert!(connector.can_sign_in(&other));
     assert_eq!(authorization.scopes, ["agenda.own"]);
 }
+
+#[tokio::test]
+async fn a_dead_path_of_a_host_that_publishes_a_sign_in_asks_for_none() {
+    // What the search of a server relies on (ADR-0140): only a server that
+    // answers in MCP, or asks for a token, is kept.
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let mut connection = connection(&fake);
+    connection.url = ConnectionUrl::parse(&format!("{}/dead", fake.base)).unwrap();
+    let refused = connector.connect(&connection).await.err();
+    assert!(
+        matches!(refused, Some(ConnectError::Failed { .. })),
+        "{refused:?}"
+    );
+}

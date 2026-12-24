@@ -38,11 +38,13 @@ mod callback;
 mod failure;
 mod google;
 mod registered;
+mod registry;
 mod vault;
 
 pub use browser::{Browser, SystemBrowser};
 pub use google::google_servers;
 pub use registered::{RegisteredClient, RegisteredServer};
+pub use registry::McpRegistry;
 
 /// The HTTPS address of Jarvis's Client ID Metadata Document: an
 /// authorization server that supports them reads Jarvis's name and its
