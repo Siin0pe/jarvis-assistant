@@ -83,6 +83,8 @@ pub(super) fn wrap(pieces: &[Piece<'_>], size: f32, width: f32) -> Vec<Vec<Run>>
                 .last()
                 .unwrap_or(1);
             let rest = text.split_off(cut);
+            // The run keeps this buffer: not the room of the whole word.
+            text.shrink_to_fit();
             push(&mut current, word.font, word.color, size, 0.0, 0.0, text);
             lines.push(std::mem::take(&mut current));
             x = 0.0;

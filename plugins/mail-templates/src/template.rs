@@ -75,6 +75,7 @@ impl Template {
             )));
         }
         Ok(Self {
+            // Copies: trimmed slices of what the caller lent.
             name: name.to_owned(),
             subject: subject.to_owned(),
             body,
