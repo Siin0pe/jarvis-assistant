@@ -35,6 +35,7 @@ export function refusal(outcome: CommandOutcome): string | null {
   const { error } = outcome;
   switch (error.code) {
     case "model_unavailable":
+    case "update_installing":
     case "unknown_turn":
     case "unknown_plan":
       return refusalTexts[error.code];

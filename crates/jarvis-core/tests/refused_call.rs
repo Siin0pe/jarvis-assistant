@@ -33,7 +33,7 @@ async fn a_call_refused_by_the_user_stays_in_the_turn_marked_refused() {
         "",
     )
     .await;
-    let turn: TurnId = s.orchestrator.submit(ask("lis cette page")).await;
+    let turn: TurnId = s.orchestrator.submit(ask("lis cette page")).await.unwrap();
     let card = next_card(&mut s.events).await;
     let call_id = card.calls[0].call.id.clone();
     assert_eq!(

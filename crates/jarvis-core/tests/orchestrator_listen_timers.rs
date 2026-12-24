@@ -202,7 +202,8 @@ async fn an_answer_only_shown_opens_the_follow_up_window() {
     let turn_id = s
         .orchestrator
         .submit(support::ask("Compte avec moi."))
-        .await;
+        .await
+        .unwrap();
     until_ended(&mut s.events, &turn_id).await;
     after(19_999).await;
     s.voice.emit(said("Continue.", Lang::Fr));
