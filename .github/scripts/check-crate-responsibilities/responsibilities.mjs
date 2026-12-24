@@ -387,6 +387,12 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-system",
+    crate: "fend_core",
+    module: "jarvis_system::calculate",
+    reason: "the calculations, checked before the library reads them",
+  },
+  {
+    pkg: "jarvis-system",
     crate: "sysinfo",
     module: "jarvis_system::readings",
     reason: "the disks, processor, memory and programs the model asks about",

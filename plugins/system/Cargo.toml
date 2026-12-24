@@ -16,6 +16,7 @@ path = "src/main.rs"
 # The battery, the volume, the applications and the folders, the same on every system.
 jarvis-desktop.workspace = true
 jiff.workspace = true
+fend-core.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true
