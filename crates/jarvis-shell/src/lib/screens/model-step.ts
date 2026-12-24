@@ -7,6 +7,7 @@ import type { CommandError } from "../protocol/CommandError";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
+import { fileName } from "../file-name";
 import { texts } from "../texts";
 import { gigabytes } from "./journey/machine";
 import { mebibytesText, volumeText } from "./volume";
@@ -52,12 +53,6 @@ export function initialModelChoice(
 ): ModelProfileId | null {
   if (journey.profileChosen && active !== null && active !== "") return active;
   return proposedProfile(journey) ?? active ?? journey.models[0]?.profile ?? null;
-}
-
-/** The file's name alone, for a path a picker gave on either system. */
-export function fileName(path: string): string {
-  const name = path.split(/[\\/]/).pop() ?? path;
-  return name === "" ? path : name;
 }
 
 /**

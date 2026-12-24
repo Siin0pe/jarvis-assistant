@@ -19,11 +19,12 @@
   import { isRunning, type TurnView } from "../../stores/hud";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import FileChips from "../../ui/FileChips.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
-  import { requestOf } from "./request";
+  import { filesOf, requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
   let {
@@ -61,6 +62,7 @@
   // a turn waiting on a card asks for no frame (ENF-02).
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
+  const files = $derived(turn === null ? [] : filesOf(turn.input));
   const ending = $derived(endingOf(turn));
 
   $effect(() => {
@@ -157,7 +159,7 @@
 
 {#if turn !== null}
   <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
-    {#if request !== null}
+    {#if request !== null || files.length > 0}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
@@ -170,7 +172,7 @@
         aria-label={texts.answer.request}
         tabindex={requestBelow || requestScrolled ? 0 : -1}
       >
-        <p>« {request} »</p>
+        {#if request !== null}<p>« {request} »</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
       </div>
     {/if}
     {#if count > 0 || running || ending !== null}

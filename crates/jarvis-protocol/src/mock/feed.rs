@@ -39,6 +39,7 @@ pub fn snapshot_mid_turn() -> Feed {
                     id: TurnId::new("019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21"),
                     session_id: session_id.clone(),
                     input: UserInput::Text {
+                        attachments: None,
                         text: "Quelle heure est-il ?".to_owned(),
                     },
                     lang: Lang::Fr,
@@ -58,6 +59,7 @@ pub fn snapshot_mid_turn() -> Feed {
                     id: running,
                     session_id,
                     input: UserInput::Text {
+                        attachments: None,
                         text: "Et la météo à Lyon ?".to_owned(),
                     },
                     lang: Lang::Fr,

@@ -17,6 +17,7 @@ mod folders;
 mod gpu;
 mod hud_windows;
 mod launch;
+mod pasted_image;
 mod plugin_windows;
 mod presence;
 mod restart;
@@ -90,7 +91,8 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
         .invoke_handler(tauri::generate_handler![
             bridge::command,
             bridge::subscribe,
-            bridge::feed_ack
+            bridge::feed_ack,
+            pasted_image::save_image
         ])
         // Opens a popup's links in the system's browser; the main
         // window's capability scopes it to http(s) away from this machine.
@@ -102,8 +104,10 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        // The system's file picker: the HUD asks it for the GGUF
-        // file the user brings, then sends that path to the core.
+        // The system's file picker: the HUD asks it for the GGUF file the
+        // user brings and for the files of a request, then sends their paths
+        // to the core. The save dialog is opened from Rust alone
+        // (`pasted_image`).
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)

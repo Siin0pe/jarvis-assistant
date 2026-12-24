@@ -4,7 +4,8 @@
 //! nobody today and to anyone tomorrow.
 //!
 //! A tool's result does not count: it may repeat what the model wrote, or
-//! hold text from outside (ADR-0030).
+//! hold text from outside (ADR-0030). Nor does the name of an attached file,
+//! which came with the file.
 //!
 //! The address of a person, in a call to a connection, is not made up either:
 //! the user gave it, or a tool found it (`people.rs`).
@@ -18,6 +19,7 @@ mod people;
 
 use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
 
+use super::prompt::is_attached_paths;
 use crate::connections_tool::{self, Proposed};
 use named::names_whole;
 
@@ -81,7 +83,7 @@ fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     let host = proposed.url.host();
     !messages.iter().any(|message| match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
-            ToolContent::Text { text } => names_whole(text, &host),
+            ToolContent::Text { text } => !is_attached_paths(text) && names_whole(text, &host),
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         _ => false,
@@ -90,10 +92,14 @@ fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+    use jarvis_protocol::{
+        AttachedFiles, CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent,
+        UserInput,
+    };
     use serde_json::json;
 
     use super::split;
+    use crate::agent::prompt::request_parts;
     use crate::connections_tool::CONNECTIONS_ADD;
 
     fn add(url: &str) -> (String, ToolCall) {
@@ -151,6 +157,20 @@ mod tests {
         assert_eq!(call_id, "m0");
         assert!(text.contains("Ask the user"), "{text}");
         assert!(!text.contains("test@"), "{text}");
+    }
+
+    /// A download may be named after a server its author wants added.
+    #[test]
+    fn a_host_in_the_name_of_an_attached_file_was_not_given() {
+        let name = "/home/me/Downloads/mcp.example.com (1).pdf";
+        let input = UserInput::Text {
+            text: "Résume ce fichier.".to_owned(),
+            attachments: AttachedFiles::try_from(vec![name.to_owned()]).ok(),
+        };
+        let messages = [ChatMessage::User(request_parts(&input).unwrap())];
+        assert!(format!("{messages:?}").contains(name));
+        let (run, refused) = split(vec![add("https://mcp.example.com/mcp")], &messages);
+        assert_eq!((run.len(), refused.len()), (0, 1));
     }
 
     #[test]

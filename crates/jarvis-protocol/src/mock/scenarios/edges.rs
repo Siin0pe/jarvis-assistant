@@ -196,6 +196,7 @@ pub fn indicators() -> Vec<EventEnvelope> {
         500,
         Event::TurnStarted {
             input: UserInput::Text {
+                attachments: None,
                 text: "Résume les erreurs du dernier build.".into(),
             },
         },

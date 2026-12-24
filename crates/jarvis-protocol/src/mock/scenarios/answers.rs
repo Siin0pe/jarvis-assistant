@@ -1,6 +1,7 @@
 //! Answers streamed as the model writes them: a few characters per
 //! `turn.delta`, as llama-server's tokens arrive.
 
+use crate::attachment::AttachedFiles;
 use crate::event::{Event, EventEnvelope};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
@@ -134,6 +135,7 @@ pub fn long_answer() -> Vec<EventEnvelope> {
         300,
         Event::TurnStarted {
             input: UserInput::Text {
+                attachments: None,
                 text: "Détaille les erreurs du build".into(),
             },
         },
@@ -193,6 +195,7 @@ pub fn typed_stop() -> Vec<EventEnvelope> {
         3_000,
         Event::TurnStarted {
             input: UserInput::Text {
+                attachments: None,
                 text: "Résume la réunion de lundi".into(),
             },
         },
@@ -203,6 +206,30 @@ pub fn typed_stop() -> Vec<EventEnvelope> {
         "La réunion de lundi a fixé la date du lancement au 14 et confié les tests",
     )
     .after(200, ended(TurnStatus::Interrupted, 700, None, 1_530))
+    .done()
+}
+
+/// A typed request about two files the user attached, answered with the voice
+/// off: the words wait for no sound.
+#[must_use]
+pub fn attached_files() -> Vec<EventEnvelope> {
+    let paths = ["cours.pdf", "schéma.png"].map(|name| format!(r"C:\Users\me\Documents\{name}"));
+    let silent = Event::VoiceOutput { enabled: false };
+    let script = Script::new(Some("turn-9")).after(0, silent).after(
+        3_000,
+        Event::TurnStarted {
+            input: UserInput::Text {
+                text: "Compare le cours et le schéma".into(),
+                attachments: AttachedFiles::try_from(paths.to_vec()).ok(),
+            },
+        },
+    );
+    stream(
+        script,
+        700,
+        "Le schéma reprend les trois étapes du cours, sauf la dernière.",
+    )
+    .after(600, ended(TurnStatus::Done, 700, None, 2_400))
     .done()
 }
 

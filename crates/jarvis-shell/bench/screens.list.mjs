@@ -476,6 +476,24 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    // Two files attached, the request nearly typed; then sent.
+    name: "fullscreen-attached-typing",
+    title: "Plein écran 1280 × 800 : deux fichiers joints à une demande en cours (?demo=fullscreen&fixture=attached_files)",
+    demo: "fullscreen",
+    query: { fixture: "attached_files" },
+    t: 2700,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-465"],
+  },
+  {
+    name: "fullscreen-attached",
+    title: "Plein écran : la réponse à une demande avec deux fichiers joints (?demo=fullscreen&fixture=attached_files)",
+    demo: "fullscreen",
+    query: { fixture: "attached_files" },
+    t: 5200,
+    tickets: ["JAR-465"],
+  },
+  {
     name: "fullscreen-failed",
     title: "Plein écran : un tour en échec (?demo=fullscreen&fixture=failed_turn)",
     demo: "fullscreen",

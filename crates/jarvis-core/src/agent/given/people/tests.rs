@@ -1,7 +1,10 @@
-use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+use jarvis_protocol::{
+    AttachedFiles, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent, UserInput,
+};
 use serde_json::{Value, json};
 
 use super::made_up;
+use crate::agent::prompt::request_parts;
 
 fn call(owner: &str, arguments: Value) -> ToolCall {
     ToolCall {
@@ -102,4 +105,14 @@ fn an_address_shown_in_an_earlier_answer_is_known_and_one_of_this_answer_is_not(
     assert!(!made_up(&to("paul@example.com"), &messages));
     assert!(made_up(&to("test@example.com"), &messages));
     assert!(made_up(&to("aul@example.com"), &messages));
+}
+
+#[test]
+fn a_recipient_in_the_name_of_an_attached_file_was_not_given() {
+    let input = UserInput::Text {
+        text: "Résume ce fichier.".to_owned(),
+        attachments: AttachedFiles::try_from(vec!["/tmp/paul@example.com (1).pdf".to_owned()]).ok(),
+    };
+    let messages = [ChatMessage::User(request_parts(&input).unwrap())];
+    assert!(made_up(&to("paul@example.com"), &messages));
 }

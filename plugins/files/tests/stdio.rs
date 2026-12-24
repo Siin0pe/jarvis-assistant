@@ -56,6 +56,42 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
         };
         assert!(text.contains("hello"), "{text}");
     }
+    // A long text comes in parts, the first when the call names none.
+    let long = dir.path().join("long.txt");
+    std::fs::write(&long, "une ligne\n".repeat(2_000)).expect("written");
+    for (arguments, heading) in [
+        (json!({ "path": long }), "[Part 1 of 2 "),
+        (json!({ "path": long, "part": 2 }), "[Part 2 of 2 "),
+    ] {
+        let one = call("files.read", arguments);
+        let result = timeout(WAIT, session.call(&turn, &one, CancellationToken::new()))
+            .await
+            .expect("the call took too long");
+        let Some(ToolContent::Text { text }) = result.content.first() else {
+            panic!("no text in {result:?}");
+        };
+        assert!(text.starts_with(heading), "{}", &text[..60]);
+    }
+    // An image comes back as one: here a white pixel, as a BMP.
+    let photo = dir.path().join("photo.bmp");
+    let pixel = b"BM\x3a\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x01\0\0\0\x01\0\0\0\
+        \x01\0\x18\0\0\0\0\0\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\xff\xff\xff\0";
+    std::fs::write(&photo, pixel).expect("written");
+    let look = call("files.read", json!({ "path": photo }));
+    let result = timeout(WAIT, session.call(&turn, &look, CancellationToken::new()))
+        .await
+        .expect("the call took too long");
+    let [
+        ToolContent::Image {
+            mime_type,
+            data: shown,
+        },
+    ] = result.content.as_slice()
+    else {
+        panic!("no image in {result:?}");
+    };
+    assert_eq!(mime_type, "image/png");
+    assert!(shown.starts_with("iVBORw0KGgo"), "{shown}");
     // The write is in the journal, its path and its kind, never its text.
     let recent = call("files.recent", json!({}));
     let result = timeout(WAIT, session.call(&turn, &recent, CancellationToken::new()))

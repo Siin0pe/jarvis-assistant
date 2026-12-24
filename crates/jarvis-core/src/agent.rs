@@ -33,6 +33,7 @@ mod seen;
 mod unseen;
 
 pub(crate) use calls::error_result;
+pub(crate) use prompt::IMAGES_MAX;
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 

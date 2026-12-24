@@ -8,7 +8,8 @@ use jarvis_protocol::{
     ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolOutcome, Turn, UserInput,
 };
 
-use super::messages::{assistant, input_text, user};
+use super::messages::assistant;
+use super::request::request_parts;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
@@ -21,18 +22,24 @@ pub(super) const RAN: &str = "Done.";
 pub(super) const MAX_ARGUMENTS: usize = 1_000;
 
 /// Pushes `turn` into the conversation. A notice was said by Jarvis itself:
-/// it is an answer alone.
-pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) {
+/// it is an answer alone. The files attached to a request stay with it: the
+/// next one may go on about them.
+///
+/// # Errors
+///
+/// See [`request_parts`].
+pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), String> {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(user(input_text(input)));
+            messages.push(ChatMessage::User(request_parts(input)?));
             push_calls(messages, turn);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));
             }
         }
     }
+    Ok(())
 }
 
 /// Pushes the calls of `turn` that ran, as one plan, each with [`RAN`].

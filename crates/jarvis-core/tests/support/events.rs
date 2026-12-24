@@ -15,7 +15,10 @@ use super::setup::Setup;
 
 /// A typed request.
 pub(crate) fn ask(text: &str) -> UserInput {
-    UserInput::Text { text: text.into() }
+    UserInput::Text {
+        attachments: None,
+        text: text.into(),
+    }
 }
 
 /// A transcript of `text` said in `lang`, its speech ended at [`NOW_MS`].

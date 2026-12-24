@@ -10,7 +10,7 @@ use serde::Deserialize;
 use similar::TextDiff;
 
 use crate::error::FilesError;
-use crate::path::{READ_MAX_BYTES, absolute, found, free, name, text};
+use crate::path::{WRITE_MAX_BYTES, absolute, found, free, name, text};
 
 // One module per system (ADR-0014): the rights a new file gets.
 #[cfg(unix)]
@@ -42,8 +42,11 @@ pub struct Rename {
 /// The path or the content is refused, or the system fails.
 pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
     let target = absolute(path)?;
-    if content.len() as u64 > READ_MAX_BYTES {
-        return Err(FilesError::TooLarge(target.to_owned()));
+    if content.len() as u64 > WRITE_MAX_BYTES {
+        return Err(FilesError::TooLarge {
+            path: target.to_owned(),
+            max: WRITE_MAX_BYTES,
+        });
     }
     let old = match fs::symlink_metadata(target) {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,

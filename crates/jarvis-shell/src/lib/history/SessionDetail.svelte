@@ -10,7 +10,10 @@
   import type { Session } from "../protocol/Session";
   import { shownText } from "../stores/answer";
   import { texts } from "../texts";
+  import { fileName } from "../file-name";
+  import { filesOf } from "../fullscreen/answer/request";
   import Button from "../ui/Button.svelte";
+  import FileChips from "../ui/FileChips.svelte";
   import type { SessionActions } from "./actions.svelte";
   import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
@@ -32,7 +35,9 @@
   const detailId = $props.id();
 
   function title(session: Session): string {
-    return session.turns[0]?.input.text || texts.history.untitled;
+    const input = session.turns[0]?.input;
+    if (input === undefined) return texts.history.untitled;
+    return input.text || filesOf(input).map(fileName).join(", ") || texts.history.untitled;
   }
 
   let cancelButton: HTMLButtonElement | undefined = $state();
@@ -95,6 +100,7 @@
         {#each day.items as turn (turn.id)}
           {@const actions = actionsOf(turn)}
           {@const end = endOf(turn)}
+          {@const files = filesOf(turn.input)}
           <section class="turn">
             {#if turn.input.source === "notice"}
               <div class="message">
@@ -103,7 +109,12 @@
               </div>
             {:else}
               <div class="message asked">
-                <p class="request">{turn.input.text}</p>
+                {#if turn.input.text !== ""}
+                  <p class="request">{turn.input.text}</p>
+                {/if}
+                {#if files.length > 0}
+                  <div class="files"><FileChips paths={files} /></div>
+                {/if}
                 {@render timeOf(turn.startedAtMs)}
               </div>
             {/if}
@@ -238,6 +249,11 @@
     white-space: pre-wrap;
     background: var(--color-surface-raised);
     border-radius: var(--radius);
+  }
+
+  /* Between the bubble it belongs to and its time. */
+  .files {
+    max-width: 520px;
   }
 
   .notice {

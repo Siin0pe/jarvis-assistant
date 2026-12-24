@@ -44,7 +44,7 @@ fn sent_tokens(request: &ChatRequest) -> usize {
                 .iter()
                 .map(|part| match part {
                     ToolContent::Text { text } => estimated(text),
-                    ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => 2_048,
+                    ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => 1_280,
                 })
                 .sum(),
             ChatMessage::Assistant { text, tool_calls } => {
@@ -152,6 +152,7 @@ async fn a_long_history_beside_a_hundred_tools_drops_its_oldest_exchanges() {
             turn(
                 &format!("t{n}"),
                 UserInput::Text {
+                    attachments: None,
                     text: format!("tour-{n} {}", "a".repeat(12_000)),
                 },
                 &format!("réponse-{n} {}", "b".repeat(12_000)),

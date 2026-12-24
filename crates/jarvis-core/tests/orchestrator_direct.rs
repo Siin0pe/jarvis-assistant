@@ -315,10 +315,7 @@ async fn a_typed_pause_pauses_listening_without_the_model() {
     let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
     wake(&s.orchestrator, &mut s.events).await;
     let text = "Laisse-moi tranquille".to_owned();
-    let outcome = s
-        .orchestrator
-        .try_handle(Command::TurnSubmit { text })
-        .await;
+    let outcome = s.orchestrator.try_handle(Command::typed(text)).await;
     assert_eq!(outcome, Ok(CommandOutcome::Accepted));
     let state = ListenState::Paused;
     assert_eq!(
@@ -406,9 +403,7 @@ async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
 /// Types `text` in the HUD (`turn.submit`).
 async fn typed(orchestrator: &Orchestrator, text: &str) -> CommandOutcome {
     orchestrator
-        .try_handle(Command::TurnSubmit {
-            text: text.to_owned(),
-        })
+        .try_handle(Command::typed(text.to_owned()))
         .await
         .unwrap()
 }
@@ -491,7 +486,10 @@ async fn a_typed_oui_with_no_turn_running_is_a_request() {
     assert_eq!(
         next(&mut events).await.event,
         Event::TurnStarted {
-            input: UserInput::Text { text: "Oui".into() }
+            input: UserInput::Text {
+                attachments: None,
+                text: "Oui".into()
+            }
         }
     );
     assert_eq!(cards.decided(), Vec::new());

@@ -279,6 +279,18 @@ export const RESPONSIBILITIES = [
   {
     pkg: "jarvis-shell",
     crate: "tauri",
+    module: "jarvis_shell_lib::pasted_image",
+    reason: "ADR-0126: the command that saves a pasted image where the user says",
+  },
+  {
+    pkg: "jarvis-shell",
+    crate: "tauri_plugin_dialog",
+    module: "jarvis_shell_lib::pasted_image",
+    reason: "ADR-0126: the save dialog, opened from Rust and never by the page",
+  },
+  {
+    pkg: "jarvis-shell",
+    crate: "tauri",
     module: "jarvis_shell_lib::shortcuts::plugin",
     reason: "Tauri's global-shortcut plugin registered from Rust",
   },

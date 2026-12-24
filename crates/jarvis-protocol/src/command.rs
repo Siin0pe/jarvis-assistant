@@ -5,6 +5,7 @@ use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::attachment::AttachedFiles;
 use crate::connection::{ConnectionText, ConnectionUrl};
 use crate::ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
@@ -59,14 +60,20 @@ pub enum Command {
     /// a "oui" to a card that names untrusted sources, ADR-0030) is refused
     /// with `invalid_argument`, its reason for the user, and the turn goes on.
     ///
-    /// Only typed text: the core builds the other [`UserInput`](crate::UserInput) sources
-    /// itself (voice from `voice.final`, action from `tool.run`, notice
+    /// Only typed text and the paths of files: the core builds the other
+    /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from `tool.run`, notice
     /// from a plugin), so the HUD or the CLI can never pass a request off
     /// as a plugin's or as Jarvis's own words (ADR-0007 §6).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
-        /// The request, as typed.
+        /// The request, as typed; empty when files are sent alone.
         text: String,
+        /// The files the user attached, their paths alone: left out when
+        /// there is none. A request with files always starts a turn, its
+        /// text is never read as an answer to a card.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        attachments: Option<AttachedFiles>,
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
     /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`
@@ -463,4 +470,15 @@ pub enum Command {
         /// The connection.
         connection_id: ConnectionId,
     },
+}
+
+impl Command {
+    /// `turn.submit` with `text` and no file.
+    #[must_use]
+    pub fn typed(text: String) -> Self {
+        Self::TurnSubmit {
+            text,
+            attachments: None,
+        }
+    }
 }

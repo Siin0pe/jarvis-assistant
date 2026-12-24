@@ -16,6 +16,7 @@ fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage>
     let turn = Turn {
         input: UserInput::Text {
             text: REQUEST.to_owned(),
+            attachments: None,
         },
         output: ANSWER.to_owned(),
         tool_calls: vec![ToolCall {
@@ -36,7 +37,7 @@ fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage>
         ..context().turn
     };
     let mut messages = Vec::new();
-    past_turn::push(&mut messages, &turn);
+    past_turn::push(&mut messages, &turn).unwrap();
     messages
 }
 

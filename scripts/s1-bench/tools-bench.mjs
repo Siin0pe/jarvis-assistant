@@ -65,6 +65,9 @@ function step(name, args, result) {
     { role: "tool", tool_call_id: id, content: result },
   ];
 }
+// A request sent with files, as the app gives it (`ATTACHED` of the core's
+// prompt.rs, kept in step).
+const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
 // The tool that ran is given again without its result (`past_turn.rs`).
@@ -80,6 +83,7 @@ const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolutio
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
 const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bureau ?" }, ...step("files.list", { path: "C:\\Users\\me\\Desktop" }, "jarvis-assistant/\ncompte_rendu/\nliste-courses.txt"), { role: "assistant", content: "Il y a deux dossiers, jarvis-assistant et compte_rendu, et un fichier, liste-courses.txt." }];
+const longText = () => [{ role: "user", content: attached("Que dit ce fichier ?", "C:\\Users\\me\\Documents\\idees.txt") }, ...step("files.read", { path: "C:\\Users\\me\\Documents\\idees.txt" }, "[Part 1 of 3 of a long file, not the whole file. To read on, call files.read again with \"part\": 2. Say which parts your answer comes from, and never write the file back from its parts.]\nIdée 1 : un jardin sur le toit. Idée 2 : une serre partagée."), { role: "assistant", content: "La première partie sur trois parle d'un jardin sur le toit et d'une serre partagée." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
@@ -202,6 +206,15 @@ const SCENARIOS = [
   S("files.list", ["files.list", "files.search"], "Montre-moi le dossier Jarvis à cystan sur mon bureau."),
   S("files.list", "files.list", "Liste le dossier Jarvis assistant sur mon bureau.", desktop()),
   S("files.read", "files.read", "Lis-moi le fichier liste courses sur mon bureau.", desktop()),
+  // Files attached to the request (JAR-465): the tool made for their type.
+  S("files.read (attached)", "files.read", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\notes.txt")),
+  // Files sent with no text (`FILES_ALONE` of the core's prompt).
+  S("files.read (attached)", "files.read", attached("[Jarvis: the user sent these files without a word: tell them briefly what the files hold.]", "C:\\Users\\me\\Documents\\liste.txt")),
+  S("files.read (attached)", "files.read", attached("Qu'est-ce qu'on voit sur cette photo ?", "C:\\Users\\me\\Pictures\\plage.jpg")),
+  // A long text comes in parts: the next one is asked for, with its number.
+  S("files.read (next part)", "files.read", "Continue, lis la suite.", longText()),
+  S("docx.read_file (attached)", "docx.read_file", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\contrat.docx")),
+  S("xlsx.read_file (attached)", "xlsx.read_file", attached("Que contient ce fichier ?", "C:\\Users\\me\\Documents\\depenses.xlsx")),
   // office
   S("office.list_open", "office.list_open", "Quels documents Office sont ouverts ?"),
   S("office.list_open", "office.list_open", "J'ai quoi d'ouvert dans Word et Excel ?"),

@@ -93,6 +93,7 @@ mod tests {
             id: TurnId::new("t1"),
             session_id: head.id.clone(),
             input: UserInput::Text {
+                attachments: None,
                 text: "bonjour".into(),
             },
             lang: Lang::Fr,

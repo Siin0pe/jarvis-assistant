@@ -11,11 +11,15 @@ mod asked_again;
 mod budget;
 mod messages;
 mod past_turn;
+mod request;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
-pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
+pub(crate) use budget::{
+    Conversation, IMAGES_MAX, PromptBudget, bound, estimated_tokens, fits, tool_tokens,
+};
 pub(crate) use messages::input_text;
 use messages::text_part;
+pub(super) use request::{is_attached_paths, request_parts};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -239,7 +243,8 @@ pub(crate) fn system_prompt(
 ///
 /// # Errors
 ///
-/// The reason the system prompt cannot be written (see [`system_prompt`]).
+/// The reason the system prompt cannot be written (see [`system_prompt`]), or
+/// a request's files (see [`request_parts`]).
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
@@ -251,19 +256,22 @@ pub(crate) fn conversation(
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
+    let attachments = context.turn.input.attachments();
     let mut out_of_date = false;
     for (index, past) in context.history.iter().enumerate() {
         let last = index + 1 == context.history.len();
         match AskedAgain::of(request, input_text(&past.input), past, last) {
             AskedAgain::No => {}
             AskedAgain::TakenUp => out_of_date = true,
+            // The same words about other files ask something else.
+            AskedAgain::SameWords if past.input.attachments() != attachments => {}
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        past_turn::push(&mut messages, past);
+        past_turn::push(&mut messages, past)?;
         history_turns.push(messages.len() - before);
     }
-    let mut parts = vec![text_part(request)];
+    let mut parts = request_parts(&context.turn.input)?;
     if out_of_date {
         parts.push(text_part(EARLIER_ANSWERS));
     }

@@ -334,6 +334,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
     let current = turn(
         "t9",
         UserInput::Text {
+            attachments: None,
             text: request.to_owned(),
         },
         "",

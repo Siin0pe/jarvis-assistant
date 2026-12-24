@@ -7,9 +7,10 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 131 requests over the 39
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 170 requests over the 39
   tools (including follow-up requests for JAR-425, incomplete/complete
-  reminder requests for JAR-426 and dictated names for JAR-472, not
+  reminder requests for JAR-426, dictated names for JAR-472 and files
+  attached for JAR-465, the last two not
   measured yet). A request passes when the first tool called
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an

@@ -415,6 +415,7 @@ async fn the_history_comes_before_the_request() {
         turn(
             "t2",
             UserInput::Text {
+                attachments: None,
                 text: "résume le mail".into(),
             },
             "Le mail parle de",

@@ -10,7 +10,10 @@ pub(super) fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
     Turn {
         id: TurnId::new(id),
         session_id: SessionId::new(session),
-        input: UserInput::Text { text: text.into() },
+        input: UserInput::Text {
+            attachments: None,
+            text: text.into(),
+        },
         lang: Lang::Fr,
         output: "ok".into(),
         status: TurnStatus::Done,

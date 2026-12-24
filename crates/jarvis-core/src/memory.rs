@@ -330,7 +330,7 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
         .iter()
         .filter(|turn| turn.status == TurnStatus::Done)
         .filter_map(|turn| match &turn.input {
-            UserInput::Text { text } | UserInput::Voice { text, .. } => Some((
+            UserInput::Text { text, .. } | UserInput::Voice { text, .. } => Some((
                 text.split_whitespace().collect::<Vec<_>>().join(" "),
                 turn.ended_at_ms.unwrap_or(turn.started_at_ms),
             )),

@@ -124,9 +124,7 @@ async fn voice_test_while_a_turn_runs_is_refused_and_the_turn_goes_on() {
         Arc::new(FakeCards::default()),
     );
     let started = orchestrator
-        .try_handle(Command::TurnSubmit {
-            text: "Supprime a.txt.".to_owned(),
-        })
+        .try_handle(Command::typed("Supprime a.txt.".to_owned()))
         .await
         .unwrap();
     let CommandOutcome::TurnStarted { turn_id } = started else {

@@ -49,8 +49,10 @@ tauri-plugin-single-instance = "2.5.5"
 # system's browser, never in the webview; `capabilities/default.json` lets
 # it open http(s) addresses only, with the default program.
 tauri-plugin-opener = "2.7.3"
-# The system's file picker for « Apporter mon modèle » (JAR-265): the HUD
-# never reads the file itself, it sends the chosen path to the core.
+# The system's file picker for « Apporter mon modèle » (JAR-265) and the
+# files of a request (JAR-465): the HUD never reads a file itself, it sends
+# the chosen paths to the core. Its save dialog, opened from Rust alone, says
+# where a pasted image goes (ADR-0126).
 tauri-plugin-dialog = "2.9.0"
 # Unicode canonical caseless matching for the first-launch models folder
 # comparisons (JAR-516, ADR-0129).

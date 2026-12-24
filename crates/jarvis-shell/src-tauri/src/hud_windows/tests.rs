@@ -248,7 +248,7 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         show(HudScreen::History, None),
         show(HudScreen::Settings, Some("privacy".to_owned())),
         show(HudScreen::Fullscreen, Some("privacy".to_owned())),
-        Command::TurnSubmit { text: "x".into() },
+        Command::typed("x".into()),
         Command::VoiceOutput { enabled: false },
         Command::AutostartGet,
         Command::AutostartSet { enabled: true },

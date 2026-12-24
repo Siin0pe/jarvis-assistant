@@ -35,6 +35,11 @@ pub(super) enum Confirmation {
     Relaunching,
     /// A spoken request while the model cannot answer it: no turn starts.
     ModelNotReady,
+    /// A typed request with more files than one takes: no turn starts.
+    TooManyFiles,
+    /// A typed request with more images than the model can look at together:
+    /// no turn starts.
+    TooManyImages,
 }
 
 impl Confirmation {
@@ -64,6 +69,10 @@ impl Confirmation {
             (Self::Relaunching, Lang::En) => "Restarting it.",
             (Self::ModelNotReady, Lang::Fr) => "Le modèle n'est pas encore prêt.",
             (Self::ModelNotReady, Lang::En) => "The model isn't ready yet.",
+            (Self::TooManyFiles, Lang::Fr) => "Je prends 10 fichiers au plus par demande.",
+            (Self::TooManyFiles, Lang::En) => "I take 10 files at most per request.",
+            (Self::TooManyImages, Lang::Fr) => "Je regarde 4 images au plus par demande.",
+            (Self::TooManyImages, Lang::En) => "I look at 4 images at most per request.",
         }
     }
 }
@@ -122,6 +131,16 @@ mod tests {
                 Confirmation::ModelNotReady,
                 "Le modèle n'est pas encore prêt.",
                 "The model isn't ready yet.",
+            ),
+            (
+                Confirmation::TooManyFiles,
+                "Je prends 10 fichiers au plus par demande.",
+                "I take 10 files at most per request.",
+            ),
+            (
+                Confirmation::TooManyImages,
+                "Je regarde 4 images au plus par demande.",
+                "I look at 4 images at most per request.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

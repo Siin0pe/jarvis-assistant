@@ -6,9 +6,7 @@ use std::sync::mpsc as std_mpsc;
 
 use parking_lot::Mutex;
 
-use crate::history::{
-    HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary,
-};
+use crate::history::{HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary};
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::{ModelProfile, SavedProfiles};
 use crate::settings::CoreSettings;
@@ -389,12 +387,7 @@ impl SessionStore for MockSessionStore {
                 // As storage: the preview only, not the whole request.
                 query.query.is_none_or(|text| {
                     session.turns.first().is_some_and(|turn| {
-                        let preview: String = turn
-                            .input
-                            .text()
-                            .chars()
-                            .take(HISTORY_PREVIEW_CHARS)
-                            .collect();
+                        let preview: String = turn.input.preview();
                         preview
                             .to_ascii_lowercase()
                             .contains(&text.to_ascii_lowercase())
@@ -406,13 +399,7 @@ impl SessionStore for MockSessionStore {
                 preview: session
                     .turns
                     .first()
-                    .map(|turn| {
-                        turn.input
-                            .text()
-                            .chars()
-                            .take(HISTORY_PREVIEW_CHARS)
-                            .collect()
-                    })
+                    .map(|turn| turn.input.preview())
                     .unwrap_or_default(),
                 turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
                 created_at_ms: session.created_at_ms,
