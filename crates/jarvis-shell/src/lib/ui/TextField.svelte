@@ -10,6 +10,8 @@
     /** Shows the label above the field; hidden, it still names the field. */
     showLabel?: boolean;
     error?: string;
+    /** Marks the field wrong when the message is elsewhere on the screen. */
+    invalid?: boolean;
   }
 
   let {
@@ -18,6 +20,7 @@
     label,
     showLabel = false,
     error,
+    invalid = false,
     id: givenId,
     "aria-describedby": describedBy,
     ...rest
@@ -31,7 +34,7 @@
 
 <div class="field">
   <label for={id} class:visually-hidden={!showLabel}>{label}</label>
-  <input {...rest} {id} {type} aria-invalid={error ? true : undefined} aria-describedby={describers} bind:value />
+  <input {...rest} {id} {type} aria-invalid={error || invalid ? true : undefined} aria-describedby={describers} bind:value />
   {#if error}<p id={errorId} class="error">{error}</p>{/if}
 </div>
 

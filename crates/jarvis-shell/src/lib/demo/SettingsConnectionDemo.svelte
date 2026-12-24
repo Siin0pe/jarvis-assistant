@@ -1,0 +1,124 @@
+<script lang="ts">
+  // `?demo=settings_connection[_rights|_address|_waiting][_light]&t=2000`:
+  // the window that adds a connection, opened over « Fonctions » and played
+  // up to one screen. Its answers are written here: no fixture scripts the
+  // `connection.*` commands. The `theme_switch` stream is light from 1 s to
+  // 4 s. The part stays `aria-busy` until the screen is drawn, so a capture
+  // waits for it. Dev only.
+  import { tick } from "svelte";
+  import type { Command } from "../protocol/Command";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { HudStore } from "../stores/hud.svelte";
+  import { texts } from "../texts";
+  import SettingsDemo from "./SettingsDemo.svelte";
+
+  const demo = new URLSearchParams(location.search).get("demo") ?? "";
+  const light = demo.endsWith("_light");
+  const screen = demo.replace(/^settings_connection_?/, "").replace(/_?light$/, "");
+
+  const ADDRESS = "https://mcp.atelier.example/mcp";
+  const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
+
+  const ANSWERS: Partial<Record<Command["type"], CommandOutcome>> = {
+    "connection.list": { status: "connections", connections: [] },
+    "connection.catalogue": {
+      status: "connection_catalogue",
+      entries: [
+        {
+          id: "google_calendar",
+          name: "Google Agenda",
+          publisher: "Google",
+          url: "https://calendarmcp.googleapis.com/mcp/v1",
+          reads: ["events", "calendars", "free_time"],
+          changes: ["create_events", "update_events", "answer_invitations"],
+          signIn: "client_of_jarvis",
+        },
+        {
+          id: "gmail",
+          name: "Gmail",
+          publisher: "Google",
+          url: GMAIL,
+          reads: ["mail", "drafts", "labels", "filters"],
+          changes: ["write_drafts", "send_mail", "label_mail", "create_filters", "mark_spam", "trash_mail"],
+          signIn: "client_of_jarvis",
+        },
+      ],
+    },
+    "connection.inspect": {
+      status: "connection_metadata",
+      metadata: {
+        url: ADDRESS,
+        authorization: { issuer: "https://login.atelier.example", scopes: ["notes.read"], registration: "dynamic" },
+      },
+    },
+    "connection.add": {
+      status: "connection",
+      connection: {
+        connection: { id: "demo-gmail", name: "Gmail", url: GMAIL, publisher: "Google" },
+        state: { status: "disconnected" },
+      },
+    },
+    "connection.connect": { status: "accepted" },
+    "connection.disconnect": { status: "accepted" },
+  };
+
+  function answer(command: Command, store: HudStore): CommandOutcome | null {
+    if (command.type === "connection.connect") {
+      const seq = (store.state.seq ?? 0) + 1;
+      const state = { status: "authorizing" as const };
+      const event = { type: "connection.state" as const, connectionId: command.connectionId, state };
+      setTimeout(() => store.receive({ seq, tsMs: seq, turnId: null, event }), 0);
+    }
+    return ANSWERS[command.type] ?? null;
+  }
+
+  let busy = $state(true);
+  let root: HTMLElement | undefined = $state();
+
+  /** The element `find` gives, once the page has drawn it. */
+  async function drawn<T extends Element>(find: () => T | null | undefined): Promise<T> {
+    for (;;) {
+      const found = find();
+      if (found) return found;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+
+  const button = (label: string) =>
+    drawn(() => [...(root?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim() === label));
+
+  async function play(): Promise<void> {
+    (await button(texts.connections.add)).click();
+    const field = await drawn(() => root?.querySelector<HTMLInputElement>('input[role="combobox"]'));
+    const gmail = await drawn(() => root?.querySelector<HTMLElement>('[role="option"][id$="-gmail"]'));
+    if (screen === "address") {
+      field.value = ADDRESS;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await button(texts.connections.connect);
+    } else if (screen === "rights" || screen === "waiting") {
+      gmail.click();
+      const connect = await button(texts.connections.connect);
+      if (screen === "waiting") {
+        connect.click();
+        await button(texts.connections.dialog.reopen);
+      }
+    }
+    await tick();
+    busy = false;
+  }
+
+  void play();
+</script>
+
+<div bind:this={root} aria-busy={busy} class="contents">
+  <SettingsDemo section="functions" stream={light ? "theme_switch" : "profile_switch"} {answer} />
+</div>
+
+<style>
+  /* Lays out nothing: the window fills the page as in every other demo. */
+  .contents {
+    display: contents;
+  }
+</style>

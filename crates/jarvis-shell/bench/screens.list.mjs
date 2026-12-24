@@ -695,6 +695,20 @@ export default [
     t: 0,
     tickets: ["JAR-154", "JAR-351", "JAR-372"],
   },
+  ...[
+    ["", "le champ et les services connus"],
+    ["_rights", "les droits d'un service connu"],
+    ["_address", "les droits d'une adresse collée"],
+    ["_waiting", "l'attente du navigateur"],
+  ].flatMap(([screen, what]) =>
+    ["", "_light"].map((theme) => ({
+      name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),
+      title: `Ajouter une connexion : ${what}${theme === "" ? "" : ", thème clair"} (?demo=settings_connection${screen}${theme})`,
+      demo: `settings_connection${screen}${theme}`,
+      t: 2000,
+      tickets: ["JAR-580"],
+    })),
+  ),
   {
     name: "settings-general",
     title: "Réglages · Général, le thème, la barre des fonctions, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",

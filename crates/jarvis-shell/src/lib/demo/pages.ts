@@ -21,6 +21,7 @@ import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
+import SettingsConnectionDemo from "./SettingsConnectionDemo.svelte";
 import SettingsDemo from "./SettingsDemo.svelte";
 import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
@@ -55,6 +56,12 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The listening commands, their keys and the automatic pause.
   settings_listening: SettingsListeningDemo,
   settings_listening_wayland: SettingsWaylandDemo,
+  // The window that adds a connection, a screen at a time, in each theme.
+  ...Object.fromEntries(
+    ["", "_rights", "_address", "_waiting"].flatMap((screen) =>
+      ["", "_light"].map((theme) => [`settings_connection${screen}${theme}`, SettingsConnectionDemo]),
+    ),
+  ),
   // « Fonctions » on the rules of « Fichiers », one taken off, and « Confidentialité ».
   settings_rules: SettingsRulesDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
