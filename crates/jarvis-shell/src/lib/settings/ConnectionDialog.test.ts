@@ -369,6 +369,47 @@ describe("the window that adds a connection", () => {
     else expect(options(dialog())).toHaveLength(2);
   });
 
+  it("keeps waiting on the first search cancel across repeated edits before searching again", async () => {
+    let finishCancel = () => {};
+    let cancels = 0;
+    const { dialog, sent } = await searching({
+      "connection.search": () => new Promise<CommandOutcome>(() => {}),
+      "connection.search_cancel": () => {
+        cancels += 1;
+        if (cancels === 1) return new Promise<CommandOutcome>((resolve) => (finishCancel = () => resolve({ status: "accepted" })));
+        return Promise.resolve({ status: "accepted" });
+      },
+    });
+    await enter(dialog(), "Notion");
+    await enter(dialog(), "Linear");
+    await enter(dialog(), "Figma");
+    expect(cancels).toBe(1);
+    expect(sent.filter((command) => command.type === "connection.search")).toEqual([
+      { type: "connection.search", service: "Notion" },
+    ]);
+    finishCancel();
+    await settle();
+    expect(sent.filter((command) => command.type === "connection.search")).toEqual([
+      { type: "connection.search", service: "Notion" },
+      { type: "connection.search", service: "Figma" },
+    ]);
+  });
+
+  it("sends no search cancel when stopping while inspecting a server chosen from the list", async () => {
+    const second = "https://mcp.carnet.example/mcp";
+    const { dialog, sent } = await searching({
+      "connection.search": found(server(MCP, "one.example", false), server(second, "carnet.example", false)),
+      "connection.inspect": () => new Promise<CommandOutcome>(() => {}),
+      "connection.search_cancel": { status: "accepted" },
+    });
+    await enter(dialog(), "Carnet");
+    await settle();
+    await press(dialog(), "Enter");
+    button(dialog(), "Arrêter").click();
+    await settle();
+    expect(sent.some((command) => command.type === "connection.search_cancel")).toBe(false);
+  });
+
   it.each<[ConnectionFailure, string, string]>([
     ["not_mcp", "Lire à nouveau", texts.connections.adviceBeforeAdding.not_mcp],
     ["unreachable", "Réessayer", texts.connections.adviceBeforeAdding.unreachable],

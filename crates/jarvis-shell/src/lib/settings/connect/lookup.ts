@@ -16,7 +16,6 @@ import type { View } from "./view";
 export interface LookupHost {
   /** Sends a command; `null` when it never reached the core. */
   ask: (command: Command) => Promise<CommandOutcome | null>;
-  view: () => View;
   show: (view: View) => void;
   /** The name the server read is added under. */
   named: (name: string) => void;
@@ -39,14 +38,19 @@ export function createLookup(host: LookupHost) {
   const dialog = texts.connections.dialog;
   // The last address read or name searched, whose answer alone counts.
   let reading = 0;
+  // The `connection.search` currently in flight in the core, if any.
+  let activeSearch: number | null = null;
   // The stop of the last search, which the next one waits for: the core would
   // stop a search that reached it first.
   let stopping: Promise<unknown> = Promise.resolve();
 
-  /** Whatever is being read or searched for no longer counts, and the search stops. */
+  /** Whatever is being read or searched for no longer counts, and a running search stops. */
   function abandon(): void {
     reading += 1;
-    if (host.view().kind === "searching") stopping = host.ask({ type: "connection.search_cancel" });
+    if (activeSearch !== null) {
+      activeSearch = null;
+      stopping = host.ask({ type: "connection.search_cancel" });
+    }
   }
 
   async function search(typed: string): Promise<void> {
@@ -60,7 +64,13 @@ export function createLookup(host: LookupHost) {
     host.show({ kind: "searching", typed });
     await stopping;
     if (asked !== reading) return;
-    const outcome = await host.ask({ type: "connection.search", service: typed });
+    activeSearch = asked;
+    let outcome: CommandOutcome | null;
+    try {
+      outcome = await host.ask({ type: "connection.search", service: typed });
+    } finally {
+      if (activeSearch === asked) activeSearch = null;
+    }
     if (asked !== reading) return;
     const again = { run: () => void search(typed), label: texts.connections.retry };
     if (outcome?.status !== "connection_search") {

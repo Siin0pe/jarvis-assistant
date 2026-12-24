@@ -153,7 +153,6 @@
 
   const lookup = createLookup({
     ask,
-    view: () => view,
     show: (next) => (view = next),
     named: (proposed) => (name = proposed),
     rights,
