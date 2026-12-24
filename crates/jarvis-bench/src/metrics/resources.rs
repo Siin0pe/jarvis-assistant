@@ -38,9 +38,9 @@ pub struct ResourceMonitor {
 /// Error of the resource monitor.
 #[derive(Debug, thiserror::Error)]
 pub enum ResourceError {
-    /// The system does not give the process id.
-    #[error("process id: {0}")]
-    Pid(&'static str),
+    /// The system does not give the process or its id.
+    #[error("the process cannot be read")]
+    Reading(#[from] sysinfo::Error),
     /// The sampling thread did not start.
     #[error("sampling thread")]
     Spawn(#[source] std::io::Error),
@@ -63,13 +63,14 @@ impl ResourceMonitor {
     ///
     /// When the process id is unknown or the thread cannot start.
     pub fn start(interval: Duration) -> Result<Self, ResourceError> {
-        let pid = sysinfo::get_current_pid().map_err(ResourceError::Pid)?;
+        let pid = sysinfo::get_current_pid()?;
+        let system = System::new()?;
         let interval = interval.max(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
         let (stop, stopped) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel();
         let handle = std::thread::Builder::new()
             .name("bench-resources".into())
-            .spawn(move || sample(pid, &stopped, interval, &ready_tx))
+            .spawn(move || sample(system, pid, &stopped, interval, &ready_tx))
             .map_err(ResourceError::Spawn)?;
         // A thread that ends before it is ready makes `recv` fail; `stop`
         // then reports its panic.
@@ -97,8 +98,13 @@ impl ResourceMonitor {
     clippy::cast_precision_loss,
     reason = "memory in bytes and sample counts stay far below 2^52"
 )]
-fn sample(pid: Pid, stop: &Receiver<()>, interval: Duration, ready: &Sender<()>) -> ResourceStats {
-    let mut system = System::new();
+fn sample(
+    mut system: System,
+    pid: Pid,
+    stop: &Receiver<()>,
+    interval: Duration,
+    ready: &Sender<()>,
+) -> ResourceStats {
     let kind = ProcessRefreshKind::nothing().with_cpu().with_memory();
     let refresh = |system: &mut System| {
         system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), false, kind);

@@ -1,10 +1,12 @@
-// Data leaf: the plugins the installers ship (ADR-0077), and why
-// each other folder of `plugins/` is held back. A folder of `plugins/` that
-// is in neither list fails the tests: a new plugin is shipped or held by a
+// Data leaf: the plugins the installers ship (ADR-0077), those offered to
+// install afterwards (ADR-0138), why each other folder of `plugins/` is held
+// back, and the versions withdrawn. A folder of `plugins/` in none of the
+// three lists fails the tests: a new plugin is shipped, offered or held by a
 // decision, never by omission.
 //
 // It imports nothing: the staging and the installer check
-// (`../plugins-bundle.mjs`) read it, and a test judges it on its own.
+// (`../plugins-bundle.mjs`) and the signed list (`../plugins-release.mjs`)
+// read it, and a test judges it on its own.
 
 /**
  * The folders of `plugins/` the installers ship, on every system the release
@@ -14,6 +16,18 @@
  * is guarded first (ADR-0077).
  */
 export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates"];
+
+/**
+ * The folders of `plugins/` the signed list offers without the installers
+ * shipping them.
+ */
+export const OFFERED = [];
+
+/**
+ * The versions the signed list withdraws, as `{ id, version }`. A version
+ * once withdrawn stays in the list even if removed from here.
+ */
+export const WITHDRAWN = [];
 
 /**
  * The folders held back, each with its reason: an unfinished plugin stays

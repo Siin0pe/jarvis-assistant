@@ -384,6 +384,8 @@ pub enum Command {
     #[serde(rename = "onboarding.get")]
     OnboardingGet,
     /// Moves the journey: back at any time, forward one step when accepted.
+    /// Leaving the folder step for the first time, or the model step, is
+    /// refused (`models_folder_refused`) while the models' disk has no room.
     #[serde(rename = "onboarding.go")]
     OnboardingGo {
         /// The step to go to.

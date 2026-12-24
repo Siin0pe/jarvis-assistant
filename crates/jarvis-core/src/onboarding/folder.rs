@@ -38,15 +38,15 @@ impl Onboarding {
                 "the models folder is chosen before any download starts",
             ));
         }
-        let (location, _) =
-            self.location
-                .get()
-                .cloned()
-                .ok_or_else(|| CommandError::Unavailable {
-                    command: "onboarding.models_folder".to_owned(),
-                })?;
-        let needed = self.needed_bytes(&now).unwrap_or(0);
-        let place = tokio::task::spawn_blocking(move || location.choose(&choice, needed))
+        let location = self
+            .location
+            .get()
+            .cloned()
+            .ok_or_else(|| CommandError::Unavailable {
+                command: "onboarding.models_folder".to_owned(),
+            })?;
+        let acceptable = self.acceptable_models(&now);
+        let place = tokio::task::spawn_blocking(move || location.choose(&choice, &acceptable))
             .await
             .map_err(|error| {
                 tracing::error!(%error, "the models folder task failed");

@@ -65,20 +65,21 @@ impl QuizStore {
             self.quizzes.remove(0);
         }
         let total = questions.len();
-        let first = questions[0].question.clone();
+        let first = &questions[0].question;
+        let reply = format!(
+            "Quiz {id:?} started, {total} question{}. Ask question 1 alone, in one short \
+             sentence, and nothing else: {first} Then call study.quiz_answer with the user's \
+             answer before you judge it aloud.",
+            plural(total)
+        );
         self.quizzes.push(Quiz {
-            id: id.clone(),
+            id,
             questions,
             next: 0,
             correct: 0,
             missed: Vec::new(),
         });
-        Ok(format!(
-            "Quiz {id:?} started, {total} question{}. Ask question 1 alone, in one short \
-             sentence, and nothing else: {first} Then call study.quiz_answer with the user's \
-             answer before you judge it aloud.",
-            plural(total)
-        ))
+        Ok(reply)
     }
 
     /// Records the model's judgment of the user's answer to the current

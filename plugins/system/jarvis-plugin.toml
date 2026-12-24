@@ -2,7 +2,7 @@
 # never a text run as a program. What only reads is `access = "reads"`; opening and
 # setting the volume change something and follow each tool's permission
 # (ADR-0084). The folder to open is in `paths`, so the gate judges it
-# (ADR-0028); an application is chosen among the Start menu's shortcuts.
+# (ADR-0028); an application is chosen among those the system's menu shows.
 [plugin]
 id = "jarvis.system"
 name = "Système"

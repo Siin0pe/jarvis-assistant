@@ -80,28 +80,6 @@ fn the_folder_changes_only_on_a_first_run_before_any_download() {
 }
 
 #[test]
-fn the_needed_bytes_are_the_profile_s_and_the_speech_models() {
-    let models = [CatalogueModel {
-        profile: ModelProfileId::new("8gb"),
-        name: "Qwen3.5-9B".to_owned(),
-        download_bytes: jarvis_protocol::Bytes::new(6_598_688_544),
-        vram_mib: Mib::new(6_861),
-        card_gib: jarvis_protocol::Gib::new(8),
-        strength: jarvis_protocol::ModelStrength::Balanced,
-        fits: true,
-    }];
-    assert_eq!(
-        needed_bytes(&models, Some(&ModelProfileId::new("8gb")), 1_000),
-        Some(6_598_689_544)
-    );
-    assert_eq!(
-        needed_bytes(&models, Some(&ModelProfileId::new("other")), 1_000),
-        None
-    );
-    assert_eq!(needed_bytes(&models, None, 1_000), None);
-}
-
-#[test]
 fn each_step_is_left_on_its_own_condition() {
     assert!(may_leave(OnboardingStep::Folder, NOTHING).is_ok());
     assert!(may_leave(OnboardingStep::Welcome, NOTHING).is_ok());
@@ -293,7 +271,23 @@ fn model(profile: &str, card_gib: u32) -> CatalogueModel {
         card_gib: jarvis_protocol::Gib::new(card_gib),
         strength: jarvis_protocol::ModelStrength::Balanced,
         fits: true,
+        fits_disk: true,
     }
+}
+
+#[test]
+fn the_proposals_go_from_the_card_s_model_to_the_lightest() {
+    let from = |proposed: &str| -> Vec<String> {
+        proposals(&ModelProfileId::new(proposed), &tiers())
+            .iter()
+            .map(|profile| profile.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(from("16gb"), ["16gb", "8gb", "4gb"]);
+    assert_eq!(from("32gb"), ["32gb", "32gb-glimmer", "16gb", "8gb", "4gb"]);
+    assert_eq!(from("4gb"), ["4gb"]);
+    // A profile outside the tiers stays alone.
+    assert_eq!(from("other"), ["other"]);
 }
 
 #[test]

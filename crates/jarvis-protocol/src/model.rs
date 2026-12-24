@@ -147,6 +147,9 @@ pub struct CatalogueModel {
     /// tier still fits its proposed model, which then runs partly on the
     /// processor.
     pub fits: bool,
+    /// The models' disk has room for it, with what else a first launch
+    /// still downloads.
+    pub fits_disk: bool,
 }
 
 /// A model profile, from `[[profiles]]` in `config.toml`. Fields are
