@@ -205,7 +205,6 @@ impl Updater for TauriUpdater {
     }
 
     async fn install(&self) -> Result<(), UpdaterError> {
-        let app = self.app()?.clone();
         let (update, bytes) = {
             let mut found = self.found.lock();
             match (found.update.clone(), found.bytes.take()) {
