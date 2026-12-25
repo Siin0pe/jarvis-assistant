@@ -405,11 +405,19 @@ mod tests {
     }
 
     #[test]
-    fn a_title_past_the_documents_bound_is_refused() {
-        let mut long = args("/c/exercices.md", &two_exercises());
-        long.title = "x".repeat(MAX_EXERCISES_BYTES);
-        let error = long.documents().expect_err("the title is refused");
-        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+    fn the_title_counts_in_both_documents_bounds() {
+        // The title leaves 100 bytes: only the document given more is refused.
+        let past = "x".repeat(101);
+        for (statement, answer, refused) in [
+            (past.as_str(), "y", "the exercises is longer"),
+            ("y", past.as_str(), "the correction is longer"),
+        ] {
+            let exercises = json!([{ "level": "easy", "statement": statement, "answer": answer }]);
+            let mut long = args("/c/exercices.md", &exercises);
+            long.title = "x".repeat(MAX_EXERCISES_BYTES - 100);
+            let error = long.documents().expect_err("the document is refused");
+            assert!(error.to_string().contains(refused), "{error}");
+        }
     }
 
     #[test]

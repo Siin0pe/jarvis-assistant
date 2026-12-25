@@ -287,6 +287,12 @@ mod tests {
             .expect_err("the quiz's text is refused");
         assert!(error.to_string().contains("32 KiB"), "{error}");
 
+        // The id fits alone, and leaves no room for the question.
+        let error = store
+            .start(&"x".repeat(32 * 1024 - 10), vec![question(1)])
+            .expect_err("the id counts in the quiz's text");
+        assert!(error.to_string().contains("32 KiB"), "{error}");
+
         let id = "x".repeat(32 * 1024 + 1);
         for error in [
             store.answer(&id, true).expect_err("the id is refused"),
