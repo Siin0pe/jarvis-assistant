@@ -498,8 +498,12 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
     }
   }
 
-  assert.ok(jobs.has("module-cycles"), "module-cycles job missing");
-  assert.equal(jobs.get("module-cycles").name, "Module cycles");
+  // Branch protection requires these names: a job removed or renamed, or one
+  // skipped by a job-level `if` (reported as success), stops blocking.
+  assert.deepEqual(
+    [...jobs.values()].map((each) => each.name),
+    ["Rust", "Module cycles", "Frontend", "MSRV", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Coverage"],
+  );
   assert.ok(
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
     "module-cycles does not run check-module-cycles.mjs",
@@ -511,6 +515,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
       assert.equal(each.detects, false, "coverage should not run the detect action");
       assert.deepEqual([...each.reads], []);
     } else {
+      assert.equal(each.jobIf, null, `${id} is a required job: it takes no job-level if`);
       assert.ok(each.detects, `${id} does not run the detect action`);
       assert.deepEqual([...each.reads], ["code"], `${id} reads ${[...each.reads].join(", ")}`);
     }
