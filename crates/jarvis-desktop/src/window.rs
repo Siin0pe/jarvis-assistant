@@ -82,6 +82,8 @@ pub enum CloseOutcome {
     /// Still open after the wait: the application may be asking whether to
     /// save unsaved work.
     StillOpen,
+    /// Not asked: a dialog of its own is open and has to be answered first.
+    Blocked,
 }
 
 impl Window {

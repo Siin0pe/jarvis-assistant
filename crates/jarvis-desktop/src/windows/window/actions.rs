@@ -68,7 +68,7 @@ fn request_close(
     mut listed: impl FnMut() -> bool,
 ) -> Result<CloseOutcome, DesktopError> {
     if !enabled {
-        return Ok(CloseOutcome::StillOpen);
+        return Ok(CloseOutcome::Blocked);
     }
     post()?;
     let deadline = Instant::now() + CLOSE_WAIT;
@@ -225,7 +225,7 @@ mod tests {
                 || false,
             )
         };
-        assert!(matches!(ask(false), Ok(CloseOutcome::StillOpen)));
+        assert!(matches!(ask(false), Ok(CloseOutcome::Blocked)));
         assert!(matches!(ask(true), Ok(CloseOutcome::Closed)));
         assert_eq!(posted, 1);
     }

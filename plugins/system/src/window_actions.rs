@@ -169,6 +169,11 @@ fn close_with(
              asking whether to save unsaved work."
                 .to_owned(),
         ),
+        CloseOutcome::Blocked => Ok(
+            "Nothing was sent: the window has a dialog of its own open. Answer it, then ask to \
+             close the window again."
+                .to_owned(),
+        ),
     }
 }
 
@@ -220,6 +225,14 @@ mod tests {
                 "{bad:?}: {close_err}"
             );
         }
+    }
+
+    #[test]
+    fn a_window_under_a_dialog_is_not_said_to_have_been_asked() {
+        let list = || Ok(vec![window(20, "winword", ON_SCREEN)]);
+        let answer = close_with("w20", list, |_| Ok(CloseOutcome::Blocked)).unwrap();
+        assert!(answer.starts_with("Nothing was sent"), "{answer}");
+        assert!(!answer.contains(SECRET_TITLE), "{answer}");
     }
 
     #[test]
