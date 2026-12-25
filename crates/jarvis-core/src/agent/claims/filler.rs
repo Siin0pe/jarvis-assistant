@@ -18,7 +18,23 @@ const TOOL_WORDS: &[&str] = &["outil", "outils", "tool", "tools"];
 /// The words that make an announcement tell a limit (with any « n't »), so it
 /// is kept, and a presentation tell of what is missing.
 const LIMITS: &[&str] = &[
-    "ne", "n", "pas", "jamais", "rien", "mais", "not", "never", "nothing", "but",
+    "ne",
+    "n",
+    "pas",
+    "jamais",
+    "rien",
+    "mais",
+    "seulement",
+    "uniquement",
+    "sauf",
+    "sans",
+    "not",
+    "never",
+    "nothing",
+    "but",
+    "only",
+    "except",
+    "without",
 ];
 
 /// The refusal that the answer itself may prove false.
@@ -99,7 +115,8 @@ pub(in crate::agent) fn opening(sentence: &str) -> Option<Opening> {
                 .any(|words| after(rest.trim_start(), words).is_some())
         })
     }) || OUTPUT_ONLY.iter().any(|words| after(bare, words).is_some());
-    if !announced || tells_a_limit(bare) {
+    // The whole sentence: the « but » that links it tells a limit too.
+    if !announced || tells_a_limit(&sentence) {
         return None;
     }
     let loading = [LOAD_WORDS, TOOL_WORDS]
