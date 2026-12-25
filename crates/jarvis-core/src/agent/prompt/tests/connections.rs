@@ -4,7 +4,7 @@
 use super::*;
 
 /// The accounts of the catalogue, none linked.
-pub(super) fn every_account() -> [LinkableAccount; 5] {
+pub(super) fn every_account() -> [LinkableAccount; 6] {
     let account = |id, name: &str| LinkableAccount {
         id,
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
@@ -18,6 +18,7 @@ pub(super) fn every_account() -> [LinkableAccount; 5] {
         account(jarvis_protocol::CatalogueId::GoogleDrive, "Google Drive"),
         account(jarvis_protocol::CatalogueId::GoogleSheets, "Google Sheets"),
         account(jarvis_protocol::CatalogueId::GoogleDocs, "Google Docs"),
+        account(jarvis_protocol::CatalogueId::GoogleSlides, "Google Slides"),
     ]
 }
 

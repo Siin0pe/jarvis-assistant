@@ -20,6 +20,7 @@ export const conversation = {
       google_drive: "Lier mon Drive",
       google_sheets: "Lier mes tableaux",
       google_docs: "Lier mes documents",
+      google_slides: "Lier mes présentations",
     } satisfies Record<CatalogueId, string>,
     notNow: "Pas maintenant",
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
