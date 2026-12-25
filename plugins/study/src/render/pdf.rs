@@ -264,7 +264,7 @@ mod tests {
         let [title, number] = shown[..] else {
             panic!("a title and a number, {shown:?}");
         };
-        assert!(!title.is_empty());
+        assert!(title.starts_with(b"x"));
         let width = |text| Font::Regular.width(text, FOOTER_SIZE);
         assert!(
             width(title) + width(number) <= CONTENT_WIDTH,
