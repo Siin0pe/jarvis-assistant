@@ -41,6 +41,11 @@ const NOTICES_KEPT: usize = 8;
 const COUNTED_FROM_NOW: &str = " It rings after that delay, counted from now. The user only needs \
      to hear that it is set, with the delay they gave: list nothing, and say no other date.";
 
+/// What the model reads after a reminder moved by what the user adds or takes
+/// off.
+const COUNTED_FROM_ITS_END: &str = " The time was added to its old end, or taken off it. The user \
+     only needs to hear the new time: list nothing, and work nothing out.";
+
 /// Cancels the server's tasks when the last clone of it goes.
 struct Stop(CancellationToken);
 
@@ -121,6 +126,7 @@ impl RemindersServer {
         {
             return Ok(failure(&wrong.into()));
         }
+        let timer = arguments.said().names_a_timer(&arguments.text);
         let new = NewReminder {
             text: arguments.text,
             at,
@@ -132,16 +138,20 @@ impl RemindersServer {
         let done = {
             let mut state = self.reminders.state.lock().await;
             match &delayed {
-                Some(at) => state.create_at(new, at.timestamp(), now, id),
+                Some(at) => {
+                    let others = if timer {
+                        state.timers_running(now)
+                    } else {
+                        Ok(String::new())
+                    };
+                    others.and_then(|others| {
+                        let text = state.create_at(new, at.timestamp(), now, id)?;
+                        Ok(format!("{text}{COUNTED_FROM_NOW}{others}"))
+                    })
+                }
                 None => state.create(new, now, id),
             }
         };
-        let done = done.map(|mut text| {
-            if delayed.is_some() {
-                text.push_str(COUNTED_FROM_NOW);
-            }
-            text
-        });
         self.after(done, None).await
     }
 
@@ -191,7 +201,10 @@ impl RemindersServer {
             let (at, ends) = match date {
                 NewDate::Kept => (None, None),
                 NewDate::At(at) => (Some(at), None),
-                NewDate::Counted(ends) => (Some(ends.datetime()), Some(ends.timestamp())),
+                NewDate::Counted(ends) => (Some(ends.datetime()), Some((ends, COUNTED_FROM_NOW))),
+                NewDate::Shifted(ends) => {
+                    (Some(ends.datetime()), Some((ends, COUNTED_FROM_ITS_END)))
+                }
             };
             let change = Change {
                 text: arguments.text,
@@ -201,10 +214,10 @@ impl RemindersServer {
                 days: arguments.days,
             };
             let done = match ends {
-                Some(ends) => state
-                    .update_at(&arguments.id, change, ends, now)
+                Some((ref ends, counted)) => state
+                    .update_at(&arguments.id, change, ends.timestamp(), now)
                     .map(|mut text| {
-                        text.push_str(COUNTED_FROM_NOW);
+                        text.push_str(counted);
                         text
                     }),
                 None => state.update(&arguments.id, change, now),

@@ -73,3 +73,38 @@ async fn a_unit_the_user_never_said_is_asked_for() {
     let told = told.unwrap_or_default();
     assert!(told.contains("minutes or hours"), "{told}");
 }
+
+/// « Une dizaine de minutes » rang after twenty.
+#[tokio::test]
+async fn a_number_the_user_never_said_is_written_again() {
+    let model = fakes::model(vec![
+        calls(&[(
+            "reminders.create",
+            r#"{"daySaid":"","timeSaid":"vingt minutes","text":"Minuteur","at":"2026-12-24T13:27"}"#,
+        )]),
+        calls(&[(
+            "reminders.create",
+            r#"{"daySaid":"","timeSaid":"une dizaine de minutes","text":"Minuteur","at":"2026-12-24T13:27"}"#,
+        )]),
+        says(&["C'est parti pour une dizaine de minutes."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.create", returns("created"))]);
+    let events = run(
+        &agent(&model, &tools, &Arc::new(FakeGate::default())),
+        context("mets un minuteur d'une dizaine de minutes stp", vec![]),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    assert_eq!(tools.called(), ["reminders.create"], "run once");
+    let requests = model.requests();
+    let told = requests[1]
+        .messages
+        .iter()
+        .find_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.as_str()),
+            _ => None,
+        });
+    let told = told.unwrap_or_default();
+    assert!(told.contains("never said the number"), "{told}");
+}

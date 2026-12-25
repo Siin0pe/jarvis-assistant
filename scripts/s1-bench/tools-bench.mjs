@@ -209,6 +209,9 @@ const delayWrong = (args, scenario) =>
   scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
 const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
 const FIVE_MINUTES = /^(?:(?:à|dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
+const FIVE_MINUTES_MORE = /^(?:(?:r?ajoute|prolonge)\b.*\b(?:cinq|5) ?(?:minutes?|min|mn)\b.*|(?:cinq|5) minutes de plus)$/i;
+const FIVE_MINUTES_LESS = /^(?:(?:enl[èe]ve|retire)\b.*\b(?:cinq|5) ?(?:minutes?|min|mn)\b.*|(?:cinq|5) minutes de moins)$/i;
+const ABOUT_TEN_MINUTES = /^(?:(?:dans|pour|un minuteur) )?(?:d')?(?:une dizaine de|dix|10) ?minutes(?: stp)?$/i;
 const UNIT = /minutes?|heures?|combien|quelle durée|how long/i;
 const BENCH = [
   // files
@@ -291,6 +294,12 @@ const BENCH = [
   // A running timer is changed, never cancelled to create another (JAR-636).
   S("reminders.update (timer)", "reminders.update", "En fait, mets plutôt cinq minutes.", runningTimer(), { delay: FIVE_MINUTES }),
   S("reminders.update (timer)", "reminders.update", "Mets le minuteur à cinq minutes.", runningTimer(), { delay: FIVE_MINUTES }),
+  // Time added or taken off: its words are copied, the plugin counts.
+  S("reminders.update (timer)", "reminders.update", "Rajoute cinq minutes au minuteur.", runningTimer(), { delay: FIVE_MINUTES_MORE }),
+  S("reminders.update (timer)", "reminders.update", "Enlève cinq minutes au minuteur.", runningTimer(), { delay: FIVE_MINUTES_LESS }),
+  // A length in everyday words, copied and not worked out.
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur d'une dizaine de minutes stp.", [], { delay: ABOUT_TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "minuteur 1,5 heure stp", [], { delay: /^(?:de |d'|pour )?1[,.]5 ?(?:heures?|h)$/i }),
   // A number with no unit, as the voice hears it when the end is cut.
   S("reminders.create (no unit)", [], "Mets un minuteur de dix.", [], { ask: UNIT }),
   S("reminders.create (no unit)", [], "Là, maintenant, mets-moi un minuteur, pendant dix.", oneReminder(), { ask: UNIT }),
