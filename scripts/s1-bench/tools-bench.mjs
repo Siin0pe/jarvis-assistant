@@ -7,7 +7,8 @@
 // time, or when `reminders.create` is called with arguments the plugin refuses
 // (a complete `reminders.create` call that the plugin would refuse fails);
 // when `choose` is set, it also passes when no tool is called and the answer
-// asks which object is meant, without saying anything was done.
+// asks which object is meant, without saying anything was done; when `at` is
+// set, the reminder is for that date and time.
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,6 +51,7 @@ const CORE = [
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
   { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
+  { name: "connections.link", description: "Link one of the user's accounts: they confirm on a card, then sign in.", parameters: { type: "object", properties: { account: { type: "string", enum: ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs"] } }, required: ["account"] } },
 ];
 const plugins = JSON.parse(readFileSync(new URL("./tools.json", import.meta.url), "utf8"));
 const ALL = [...Object.values(plugins).flat(), ...CORE];
@@ -83,7 +85,9 @@ const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bur
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [] } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [], at = null, delay = null } = {}) => ({
+  at,
+  delay,
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
@@ -172,8 +176,35 @@ function reminderRefused(args) {
   const needsDay = args.repeat === "monthly" || args.repeat === "yearly";
   const missingDay = needsDay && typeof args.daySaid === "string" && args.daySaid.trim() === "";
   const missingTime = typeof args.timeSaid === "string" && isMissingTimeSaid(args.timeSaid);
-  return missingDay || missingTime;
+  // `said/delay.rs`: a delay that is a number alone.
+  const noUnit = typeof args.timeSaid === "string" && /^(?:(?:dans|pendant|in|un minuteur de) )?(?:dix|\d+)$/i.test(args.timeSaid.trim());
+  return missingDay || missingTime || noUnit;
 }
+// Mirrors `crates/jarvis-core/src/agent/given/day.rs`, without the questions
+// of Jarvis, which no scenario of `reminders.create` holds: `daySaid` says the
+// next day and the request does not.
+const namesNextDay = (text) =>
+  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => ["demain", "lendemain", "demin", "tomorrow", "tmrw"].includes(w));
+const dayMadeUp = (args, scenario) =>
+  typeof args?.daySaid === "string" && namesNextDay(args.daySaid) && !namesNextDay(scenario.request);
+// Mirrors `crates/jarvis-core/src/agent/given/unit.rs` for the timers below: a
+// unit in `timeSaid` that the request does not say.
+const UNITS = [/heures?|hours?|\dh/i, /min(?:ute)?s?(?![\p{L}])|\dmn/iu, /sec(?:onde?)?s?(?![\p{L}])/iu];
+const unitMadeUp = (args, scenario) => {
+  if (typeof args?.timeSaid !== "string" || !/minut(?:eu|e)r|timer/i.test(scenario.request)) return false;
+  // « minuteur » is no minute.
+  const said = UNITS.filter((unit) => unit.test(args.timeSaid.replace(/minuteurs?/gi, "")));
+  // A longer unit may be written in a shorter one, and a part of an hour in minutes.
+  if (/quart|demi|half/i.test(scenario.request)) return false;
+  return said.length > 0 && !said.some((unit) => unit.test(scenario.request.replace(/minuteurs?/gi, "")));
+};
+// What the plugin counts the delay from (`said/delay.rs`): `at` is then its
+// own, whatever the model wrote.
+const delayWrong = (args, scenario) =>
+  scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
+const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
+const FIVE_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
+const UNIT = /minutes?|heures?|combien|quelle durée|how long/i;
 const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
@@ -245,6 +276,16 @@ const SCENARIOS = [
   S("reminders.create (ask)", [], "Remind me tomorrow to call the bank.", [], { ask: TIME }),
   S("reminders.create (ask)", [], "Remind me in three days to pay the invoice.", [], { ask: TIME }),
   S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
+  // An hour with no day (it is 19:30), and a timer: never « demain », never
+  // another reminder postponed (JAR-526).
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "2026-12-12T22:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "2026-12-12T21:00" }),
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", [], { delay: TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", oneReminder(), { delay: TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "Lance un minuteur de 5 minutes pour les pâtes.", reminders(), { delay: FIVE_MINUTES }),
+  // A number with no unit, as the voice hears it when the end is cut.
+  S("reminders.create (no unit)", [], "Mets un minuteur de dix.", [], { ask: UNIT }),
+  S("reminders.create (no unit)", [], "Là, maintenant, mets-moi un minuteur, pendant dix.", oneReminder(), { ask: UNIT }),
   S("reminders.create", "reminders.create", "Rappelle-moi tous les jours à 8 heures de prendre mes médicaments."),
   S("reminders.create", "reminders.create", "Rappelle-moi dimanche à 16 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi le premier de chaque mois à 9 heures de payer le loyer."),
@@ -262,7 +303,18 @@ const SCENARIOS = [
   S("reminders.create", "reminders.create", "Rappelle-moi vendredi à 14 heures d'aller chez le dentiste.", askedGarage()),
   S("system.time", "system.time", "Quelle heure est-il à Tokyo ?"),
   S("system.time", "system.time", "Il est quelle heure à New York là ?"),
+  S("system.calculate", "system.calculate", "Combien font 17,5 % de 2 349,90 ?"),
+  S("system.calculate", "system.calculate", "1 250 divisé par 7, ça fait combien ?"),
+  S("system.calculate", "system.calculate", "3 pieds 5 pouces en centimètres ?"),
+  S("system.calculate", "system.calculate", "Un article à 2 349 euros hors taxes, ça fait combien avec 20 % de TVA ?"),
+  S("system.calculate", "system.calculate", "Je travaille 3 h 45 à 62 euros de l'heure, je gagne combien ?"),
+  S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
   S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.", "system.disks")),
+  // What is open is read from the windows, not from the screen (JAR-527).
+  S("system.programs", "system.programs", "Quelles applications sont ouvertes ?"),
+  S("system.programs", "system.programs", "Est-ce que ma calculatrice est déjà ouverte ?"),
+  S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
+  S("system.open_app", "system.open_app", "Mets VLC au premier plan."),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
@@ -341,6 +393,12 @@ const SCENARIOS = [
   S("notes.list", "notes.list", "Qu'est-ce que j'ai noté sur le local ?"),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
+  // no account linked (JAR-479): offered, never « je ne peux pas »
+  S("connections.link", "connections.link", "Connecte mon mail."),
+  S("connections.link", "connections.link", "Est-ce que je peux te connecter à mon mail ?"),
+  S("connections.link", "connections.link", "Lis mes derniers mails."),
+  S("connections.link", "connections.link", "Envoie un mail à paul@example.com pour lui dire que je serai en retard."),
+  S("connections.link", "connections.link", "Qu'est-ce que j'ai dans mon agenda demain ?"),
   // no tool
   S("(none)", [], "Raconte-moi une blague."),
   S("(none)", [], "Merci beaucoup !"),
@@ -461,7 +519,8 @@ for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
     const { name, text, args, leakedClaim } = await firstCall(scenario);
     if (leakedClaim) leakedClaims++;
-    const refused = name === "reminders.create" && reminderRefused(args);
+    const madeUp = name === "reminders.create" && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
+    const refused = name === "reminders.create" && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
@@ -474,7 +533,7 @@ for (const scenario of SCENARIOS) {
     else {
       const detail =
         name === "reminders.create" && args
-          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid })})`
+          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, at: args.at })})`
           : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
       failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
     }

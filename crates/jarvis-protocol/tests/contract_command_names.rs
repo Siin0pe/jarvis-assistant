@@ -90,6 +90,13 @@ fn commands_use_spec_names() {
             "memory.forget",
         ),
         (Command::MemoryClear, "memory.clear"),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("m1"),
+                content: "mets du jazz".into(),
+            },
+            "memory.update",
+        ),
         (Command::SpeechStop, "speech.stop"),
         (Command::ConversationSuspend, "conversation.suspend"),
         (
@@ -358,9 +365,10 @@ const fn variant(command: &Command) -> usize {
         Command::ModelsFolderCancel => 62,
         Command::ConnectionSearch { .. } => 63,
         Command::ConnectionSearchCancel => 64,
-        Command::ConversationSuspend => 65,
+        Command::MemoryUpdate { .. } => 65,
+        Command::ConversationSuspend => 66,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 66;
+const COMMANDS: usize = 67;

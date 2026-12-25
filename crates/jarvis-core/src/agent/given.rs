@@ -9,12 +9,18 @@
 //! The address of a person, in a call to a connection, is not made up either:
 //! the user gave it, or a tool found it (`people.rs`).
 //!
+//! The day of a reminder is the one the user said (`day.rs`), and so is the
+//! unit of a delay (`unit.rs`).
+//!
 //! Nor does a call run whose text goes on with the model's own markup
 //! (`markup.rs`).
 
+mod day;
 mod markup;
 mod named;
 mod people;
+mod request;
+mod unit;
 
 use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
 
@@ -24,13 +30,26 @@ use named::names_whole;
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
 const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. To link Gmail or Google Agenda, the user opens Fonctions and clicks \
-     Lier; for another server, ask the user for its address.";
+     Nothing was added. For Gmail or Google Agenda, call connections.link when it is offered, \
+     else the user opens Fonctions and clicks Lier; for another server, ask the user for its \
+     address.";
 
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \
      is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
      with a tool that reads their mails or events.";
+
+/// What the model reads for a day the user did not say. It never repeats it.
+const DAY_NOT_SAID: &str = "Not run: the user never said the day you wrote in daySaid. Nothing was \
+     created. Copy there the user's own words for the day, or leave it empty when they gave none: \
+     \"at\" is then the next time that hour comes, today when it is still ahead. Call the tool \
+     again now, without asking.";
+
+/// What the model reads for a unit the user did not say. It never repeats it.
+const UNIT_NOT_SAID: &str = "Not run: the user never said the unit you wrote in timeSaid. Nothing \
+     was created. If they gave one, copy their words exactly and call the tool again now. If they \
+     gave a number alone, ask them whether it is minutes or hours, and create nothing until they \
+     answer.";
 
 /// What the model reads for a call whose text holds its own markup.
 const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your own markup \
@@ -40,7 +59,7 @@ const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your 
 type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
-/// an address made up, or the model's own markup, as far as `messages` tell.
+/// an address, a day or a unit made up, or the model's own markup, as far as `messages` tell.
 pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
     let mut run = Calls::new();
     let mut refused = Vec::new();
@@ -62,6 +81,10 @@ fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<&'static str> {
         Some(NOT_GIVEN)
     } else if people::made_up(call, messages) {
         Some(NOBODY_GAVE)
+    } else if day::made_up(call, messages) {
+        Some(DAY_NOT_SAID)
+    } else if unit::made_up(call, messages) {
+        Some(UNIT_NOT_SAID)
     } else if markup::leaked(call, messages) {
         Some(MARKUP_LEAKED)
     } else {

@@ -35,6 +35,7 @@
         "showTelemetry": true,
         "functionBar": "left",
         "screenReading": "precise",
+        "contextSize": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -70,6 +71,7 @@
         "showTelemetry": true,
         "functionBar": "left",
         "screenReading": "precise",
+        "contextSize": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -114,6 +116,7 @@
         "showTelemetry": true,
         "functionBar": "left",
         "screenReading": "precise",
+        "contextSize": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -158,6 +161,7 @@
         "showTelemetry": true,
         "functionBar": "left",
         "screenReading": "precise",
+        "contextSize": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",

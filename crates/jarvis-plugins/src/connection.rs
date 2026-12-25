@@ -319,8 +319,12 @@ impl McpConnector for HttpConnector {
             stop,
         );
         let known = registered.map_or(&[][..], |server| server.known_failures);
+        let object_lookup = registered.and_then(|server| server.object_lookup);
         Ok(Box::new(
-            session.with_known_failures(known).with_offered(offered),
+            session
+                .with_known_failures(known)
+                .with_offered(offered)
+                .with_object_lookup(object_lookup),
         ))
     }
 

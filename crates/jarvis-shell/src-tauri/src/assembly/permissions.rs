@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use jarvis_core::{EventBus, OwnFolders, PermissionGate};
+use jarvis_core::{EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
 use jarvis_protocol::{Lang, PermissionSettings};
 use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
 
@@ -23,6 +23,7 @@ pub(super) fn permission_gate(
     exe_dir: &Path,
     plugins: &PluginSources,
     bus: &EventBus,
+    registry: &Arc<ToolRegistry>,
     language: Lang,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
@@ -54,6 +55,7 @@ pub(super) fn permission_gate(
         settings,
         language,
     )
+    .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
     .with_context(|| {
         format!(
             "permissions: {} cannot be used (a folder that cannot be resolved, or a rule \

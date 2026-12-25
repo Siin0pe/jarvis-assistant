@@ -3,8 +3,8 @@
   // `profile.list`, `profile.select` on a choice, and each card follows the
   // core: `models.state` for a catalogue profile's download, `model.health`
   // for loading or server failures, and « Actif » only once both the files
-  // and the server are ready. Below the profiles, « Lecture de l'écran »
-  // restarts the server too. The HUD decides nothing: a refusal puts the
+  // and the server are ready. Below the profiles, « Contexte » and
+  // « Lecture de l'écran » restart the server too. The HUD decides nothing: a refusal puts the
   // choice back where the core says it is.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -18,6 +18,7 @@
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
+  import ContextSizeRow from "./ContextSizeRow.svelte";
   import { cardState, modelStatus, profileCard, profileFiles, refusalText } from "./model";
   import ScreenReadingRow from "./ScreenReadingRow.svelte";
 
@@ -80,6 +81,9 @@
         ? tracked.text
         : "",
   );
+  const brought = $derived(cards.some(({ profile }) => profile.name === active && profile.origin.kind === "brought"));
+  /** The size the running model holds, as the telemetry reports it once it is ready. */
+  const contextUsed = $derived(hud.model?.state === "ready" ? (hud.telemetry?.contextMaxTokens ?? null) : null);
   /**
    * The checked card: the core's choice, written over by a click until the
    * core answers, and set back to the core's choice on a refusal.
@@ -239,6 +243,7 @@
     {/if}
   {/if}
 
+  <ContextSizeRow settings={hud.settings} {send} used={contextUsed} {brought} />
   <ScreenReadingRow settings={hud.settings} {send} />
 
   <div class="live" role="status">

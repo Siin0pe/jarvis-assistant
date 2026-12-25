@@ -1,6 +1,6 @@
 use jarvis_protocol::Thinking;
 
-use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, claim, could_begin, second_try};
+use super::{Claim, SECOND_TRY_THINKING_TOKENS, Watch, announces, claim, could_begin, second_try};
 
 #[test]
 fn a_claim_is_asked_again_once_before_any_tool_and_only_without_thinking() {
@@ -253,5 +253,62 @@ fn how_jarvis_is_claims_no_action() {
         "Je vais mieux faire la prochaine fois : je crée le rappel.",
     ] {
         assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+}
+
+/// After a look at the screen, and nothing followed (JAR-527).
+#[test]
+fn an_answer_that_ends_on_a_step_it_does_not_call_announces_it() {
+    for text in [
+        "Je ne vois pas la météo. Je vais essayer d'ouvrir sa page.",
+        "Le lecteur est ouvert, je vais le mettre devant.",
+        "Je vais essayer de te trouver l'onglet.",
+        "Je vais chercher ta page. 😊",
+        "J'essaie d'ouvrir la page.",
+        "Laisse-moi regarder.",
+        "Un instant, je regarde l'autre écran.",
+        "Let me check the other screen.",
+        "The page is hidden, so let me check the other screen.",
+        "Alors je regarde l'autre écran.",
+        "I'm going to open it.",
+        "D'accord, je vais ouvrir le navigateur…",
+        "The page is not visible. I'll try to open it.",
+        "I will look at the other screen.",
+    ] {
+        assert!(announces(text), "{text}");
+    }
+}
+
+#[test]
+fn an_answer_that_leaves_nothing_to_do_announces_nothing() {
+    for text in [
+        "",
+        "Le lecteur et le navigateur sont ouverts.",
+        "Je vais regarder. Le lecteur est ouvert.",
+        "Je vais bien.",
+        "Je vais te résumer la page : elle parle de musique.",
+        "Je vais te lister les fenêtres : Notes et Word.",
+        "Je vais faire simple : rien n'est ouvert.",
+        "Je vais laisser le rappel comme il est.",
+        "Je vais te laisser choisir.",
+        "I'll keep it short.",
+        "I'll let you decide.",
+        "Ton rappel dit : je vais acheter du pain.",
+        "The page doesn't let me see the price.",
+        "The site won't let me open it.",
+        "Quand je regarde ton écran, je vois le lecteur.",
+        "Quand je vais sur la page, elle est vide.",
+        "Laisse-moi te dire ce que je vois.",
+        "Je vais avoir besoin du nom du fichier.",
+        "Je vais essayer de te répondre simplement.",
+        "Dis-moi laquelle et je vais l'ouvrir.",
+        "Si tu veux, je vais la fermer.",
+        "Est-ce que je vais trop vite ?",
+        "Le mail dit : « Je vais arriver en retard. »",
+        "Paul écrit que je vais recevoir un colis.",
+        "I'll need the file's name.",
+        "Let me know and I'll open it.",
+    ] {
+        assert!(!announces(text), "{text}");
     }
 }

@@ -1,5 +1,5 @@
-//! Signals for the voice tests and the CPU example: noise, its level, and
-//! recordings read from WAV files.
+//! Signals for the voice tests: noise, its level, and recordings read from
+//! WAV files.
 //! Shared through `#[path]`.
 
 #![allow(dead_code, reason = "each file uses a different part of the helpers")]

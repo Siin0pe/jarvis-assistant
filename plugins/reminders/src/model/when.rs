@@ -60,6 +60,17 @@ pub(super) fn at(datetime: DateTime, zone: &TimeZone) -> Result<u64, RemindersEr
     )
 }
 
+/// The local date and time of `ms` since the Unix epoch, in `zone`.
+///
+/// # Errors
+///
+/// [`RemindersError::Invalid`] when `zone` is not an IANA time zone, or
+/// [`RemindersError::Time`] when `ms` is out of the clock's range.
+pub(crate) fn local(ms: u64, zone: &str) -> Result<jiff::ZonedDateTime, RemindersError> {
+    let zone = TimeZone::get(zone).map_err(|error| RemindersError::Invalid(error.to_string()))?;
+    Ok(timestamp(ms)?.to_zoned_datetime(zone))
+}
+
 /// `date` at `time`, or the next day, whichever comes after `after`.
 pub(super) fn at_or_after(
     date: Date,
@@ -174,7 +185,7 @@ fn clamped_date(year: i16, month: i8, day: i8) -> Result<Date, RemindersError> {
 }
 
 /// A timestamp in milliseconds since the Unix epoch.
-fn millis(timestamp: Timestamp) -> Result<u64, RemindersError> {
+pub(crate) fn millis(timestamp: Timestamp) -> Result<u64, RemindersError> {
     u64::try_from(timestamp.as_millisecond())
         .map_err(|_out_of_range| RemindersError::Time("before the Unix epoch".into()))
 }

@@ -8,7 +8,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
+  import { askedCalls, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -17,6 +17,8 @@
     shown = 1,
     busy = false,
     error = null,
+    keepTypingFocus = false,
+    onunfocused,
   }: {
     /** The card's request, from `permission.request`. */
     request: PermissionRequest;
@@ -30,24 +32,55 @@
     busy?: boolean;
     /** Why the last answer did not go through. */
     error?: string | null;
+    /** Leaves the focus on a filled text field or a shortcut being recorded. */
+    keepTypingFocus?: boolean;
+    /** Reports whether the card opened without taking the focus, then `false` on exit. */
+    onunfocused?: (unfocused: boolean) => void;
   } = $props();
 
   const id = $derived(`approval-${request.plan.id}`);
   const asked = $derived(askedCalls(request));
+  const account = $derived(linkedAccount(request));
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
+  const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", "tel", "password", "number"]);
+
+  /** Whether the user is typing in `element`, or recording a shortcut on it. */
+  function isTyping(element: Element | null): boolean {
+    if (element === null) return false;
+    if (element instanceof HTMLTextAreaElement) {
+      return !element.disabled && !element.readOnly && element.value.trim() !== "";
+    }
+    if (element instanceof HTMLInputElement) {
+      return TEXT_INPUT_TYPES.has(element.type) && !element.disabled && !element.readOnly && element.value.trim() !== "";
+    }
+    if (element instanceof HTMLElement) {
+      if (element.hasAttribute("data-recording-shortcut")) return true;
+      if (element.isContentEditable) return (element.textContent ?? "").trim() !== "";
+    }
+    return false;
+  }
+
   /**
    * The card takes the focus on arrival (a non-modal dialog, ENF-07) and
-   * gives it back where it was when it leaves. A focus the user moved
-   * elsewhere stays: only one still inside the card, or lost to the page,
-   * goes back (the rule of `PopupFrame`).
+   * gives it back where it was when it leaves. When `keepTypingFocus` is set,
+   * a filled text field or a shortcut being recorded keeps the focus so Enter
+   * never runs the step by mistake. A focus the user moved elsewhere stays:
+   * only one still inside the card, or lost to the page, goes back (the rule
+   * of `PopupFrame`).
    */
   function present(node: HTMLElement) {
     const before = document.activeElement;
-    node.focus({ preventScroll: true });
+    const defer = keepTypingFocus && isTyping(before);
+    if (defer) {
+      onunfocused?.(true);
+    } else {
+      node.focus({ preventScroll: true });
+    }
     return {
       destroy() {
+        if (defer) onunfocused?.(false);
         const active = document.activeElement;
         const ours = active === null || active === document.body || node.contains(active);
         if (ours && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
@@ -85,7 +118,10 @@
     {#each asked as call (call.call.id)}
       <div class="call">
         <h2>{question(call)}</h2>
-        {#if call.value !== null}
+        {#if call.value !== null && account !== null}
+          <!-- What linking the account gives, in Jarvis's words: a sentence. -->
+          <p class="gives">{call.value}</p>
+        {:else if call.value !== null}
           <code class="value">{call.value}</code>
         {/if}
         {#if call.folder !== null}
@@ -105,9 +141,11 @@
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
     <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
-      {texts.approval.run}
+      {account === null ? texts.approval.run : texts.approval.link[account]}
     </Button>
-    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>{texts.approval.no}</Button>
+    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
+      {account === null ? texts.approval.no : texts.approval.notNow}
+    </Button>
   </div>
   {#if request.always !== "never"}
     <Button size="compact" aria-disabled={busy} onclick={() => { if (!busy) onanswer("always_allow"); }}>
@@ -218,6 +256,11 @@
     white-space: pre-wrap;
     max-height: 40vh;
     overflow-y: auto;
+  }
+
+  .gives {
+    color: var(--color-text-soft);
+    line-height: 1.5;
   }
 
   .folder,

@@ -66,6 +66,10 @@ fn core_settings_read_the_screen_fast_or_precisely_and_nothing_else() {
     let value = serde_json::to_value(CoreSettings::default()).unwrap();
     assert_eq!(value["screenReading"], "precise");
     let mut value = value;
+    assert_eq!(value["contextSize"], "automatic");
+    value["contextSize"] = json!("128k");
+    let chosen: CoreSettings = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(chosen.context_size.tokens(), Some(131_072));
     value["screenReading"] = json!("fast");
     let settings: CoreSettings = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(settings.screen_reading, ScreenReading::Fast);

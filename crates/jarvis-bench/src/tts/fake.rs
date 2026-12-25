@@ -59,8 +59,8 @@ impl FakeVoice {
         self
     }
 
-    /// Fills the speech with `level` instead of silence: a device can then
-    /// tell when it stops sounding (the stop bench).
+    /// Fills the speech with `level` instead of silence, so that a test can
+    /// tell the speech from silence.
     #[must_use]
     pub fn with_level(mut self, level: f32) -> Self {
         self.level = level;

@@ -23,7 +23,7 @@ The barge-in had an order problem of its own: the core changed its listening bef
 - One click makes Jarvis silent and deaf until he is called; a user who wanted only to cut the answer and go on talking says « stop » or « Jarvis ».
 - The button is on screen more often: during each listening window too.
 - `conversation.suspend` names no turn: a click that races a new request stops that request too.
-- `PROTOCOL_VERSION` becomes 64. Plugin widgets and the orb's window may not send the command.
+- `PROTOCOL_VERSION` becomes 63. Plugin widgets and the orb's window may not send the command.
 - The time gained on a barge-in is not measured on the reference machine. A test holds a listening transition and checks that the voice is silenced meanwhile.
 
 ## Sources

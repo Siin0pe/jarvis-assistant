@@ -215,7 +215,7 @@ describe("« Arrêter » beside the entry", () => {
     const snapshot = startSnapshot();
     store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
     const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
-    const names = () => [...root.querySelectorAll("footer button")].map((b) => b.textContent?.trim());
+    const names = () => [...root.querySelectorAll("footer .composer button")].map((b) => b.textContent?.trim());
     const receive = (seq: number, event: Event) => {
       store.receive({ seq, tsMs: seq, turnId: null, event });
       flushSync();

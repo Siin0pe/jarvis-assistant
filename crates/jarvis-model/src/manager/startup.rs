@@ -67,6 +67,7 @@ impl From<LaunchFailure> for ModelError {
     fn from(failure: LaunchFailure) -> Self {
         match failure {
             LaunchFailure::NotReady(reason) => Self::NotReady(reason),
+            LaunchFailure::Cancelled => Self::Cancelled,
             other => Self::Start(other.to_string()),
         }
     }

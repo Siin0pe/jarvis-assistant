@@ -15,7 +15,7 @@
   import type { Lang } from "../../protocol/Lang";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { VoiceInfo } from "../../protocol/VoiceInfo";
-  import { refusalText, testRefusalText } from "../../settings/voice";
+  import { refusalText, runVoiceTest, testLine, type VoiceTest } from "../../settings/voice";
   import { playSample as playShippedSample, type PlaySample } from "../../settings/voice-sample";
   import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
@@ -53,8 +53,6 @@
   let putting = $state(false);
   /** Why the last change did not work, for the user. */
   let problem = $state<string | null>(null);
-  /** What the last test listen said, for the live region. */
-  let tested = $state<string | null>(null);
 
   // The `settings.changed` that follows an accepted change may come after the
   // answer; the newer of the two is shown (as the settings screen does).
@@ -62,6 +60,16 @@
   const listed = $derived(Array.isArray(voices) ? voices : null);
   const rows = $derived(current === null || listed === null ? [] : voiceChoices(listed, current));
   const chosen = $derived(current === null || listed === null ? null : chosenVoice(listed, current));
+  const testVoiceId = $derived(chosen?.id ?? null);
+  const testLang = $derived(current?.language);
+  /** How the last test listen went; a change of voice or language forgets it. */
+  let tested = $derived.by<VoiceTest | null>(() => {
+    void testVoiceId;
+    void testLang;
+    return null;
+  });
+  const testSaid = $derived(testLine(tested, testVoiceId, testLang));
+  let presses = 0;
   const hint = $derived(
     chosen === null
       ? null
@@ -113,7 +121,6 @@
     if (current === null || putting) return;
     putting = true;
     problem = null;
-    tested = null;
     const asked = { ...next, revision: current.revision };
     try {
       const outcome = await send({ type: "settings.update", settings: asked });
@@ -151,22 +158,20 @@
    */
   async function listen(): Promise<void> {
     if (current === null || putting || !canTest) return;
+    const press = ++presses;
     tested = null;
     if (chosen === null) {
-      tested = texts.journey.voiceStep.noVoice;
+      tested = { kind: "failed", text: texts.journey.voiceStep.noVoice };
       return;
     }
-    if (!chosen.installed) {
-      const played = await playSample(chosen.id);
-      tested = played ? null : texts.journey.voiceStep.notDownloaded(chosen.name);
-      return;
-    }
-    try {
-      const outcome = await send({ type: "voice.test", lang: current.language });
-      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
-    } catch {
-      tested = texts.voice.testUnreachable;
-    }
+    const said = await runVoiceTest(
+      { kind: "started", voice: chosen.id, lang: current.language },
+      chosen.installed ? null : texts.journey.voiceStep.notDownloaded(chosen.name),
+      send,
+      playSample,
+    );
+    // A later press owns the line: an older answer may come after its.
+    if (press === presses) tested = said;
   }
 
   // The core publishes the settings with the journey's state; a HUD without
@@ -261,8 +266,8 @@
 <div class="live" role="status">
   {#if current === null}
     <p class="note">{texts.voice.loading}</p>
-  {:else if tested !== null}
-    <p class="note">{tested}</p>
+  {:else if testSaid !== null}
+    <p class="note">{testSaid.text}</p>
   {/if}
 </div>
 {#if problem !== null}
