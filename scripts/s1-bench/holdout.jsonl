@@ -1,0 +1,77 @@
+{"family": "act", "lang": "fr", "request": "Faudrait que je pense à arroser le basilic vers dix-huit heures, tu me fais signe ?"}
+{"family": "act", "lang": "fr", "request": "Dans vingt-cinq minutes, secoue-moi pour la lessive."}
+{"family": "act", "lang": "fr", "request": "Balance-moi la calculette, s'te plaît."}
+{"family": "act", "lang": "fr", "request": "Monte un peu le son, j'entends que dalle."}
+{"family": "act", "lang": "fr", "request": "Fous-moi ce texte dans le presse-papiers : réunion décalée à jeudi."}
+{"family": "act", "lang": "fr", "request": "J'aurais besoin du bloc-notes, là, tout de suite."}
+{"family": "act", "lang": "fr", "request": "Demain à neuf heures moins le quart, tu me relances pour le colis."}
+{"family": "act", "lang": "fr", "request": "Lance-moi donc le navigateur."}
+{"family": "act", "lang": "fr", "request": "Coupe le micro deux secondes, on sonne à la porte."}
+{"family": "act", "lang": "en", "request": "Give me a nudge at half past four to stretch my legs."}
+{"family": "act", "lang": "en", "request": "Could you fire up the file explorer for me?"}
+{"family": "retain", "lang": "fr", "request": "Mets-toi dans le crâne que je suis allergique aux arachides."}
+{"family": "retain", "lang": "fr", "request": "Pour la suite, tutoie-moi."}
+{"family": "retain", "lang": "fr", "request": "Au fait, mon chat s'appelle Pistache, oublie pas."}
+{"family": "retain", "lang": "fr", "request": "Quand je parle du projet Héron, c'est le site de l'association."}
+{"family": "retain", "lang": "fr", "request": "Désormais les températures, tu me les donnes en Celsius."}
+{"family": "retain", "lang": "fr", "request": "Garde en tête que je bosse pas le mercredi après-midi."}
+{"family": "retain", "lang": "fr", "request": "Ma sœur Camille, son anniversaire tombe le trois mars, retiens ça."}
+{"family": "retain", "lang": "fr", "request": "J'ai horreur qu'on me réponde avec des listes à puces."}
+{"family": "retain", "lang": "fr", "request": "Note pour plus tard : le code couleur du salon, c'est bleu canard."}
+{"family": "retain", "lang": "en", "request": "Just so you know, I go by Sam from now on."}
+{"family": "retain", "lang": "en", "request": "Keep in mind that my standup is every Tuesday at ten."}
+{"family": "look", "lang": "fr", "request": "C'est quoi ce message rouge qui vient de popper ?"}
+{"family": "look", "lang": "fr", "request": "Jette un œil à mon tableau, il y a un truc qui cloche dans la colonne des totaux."}
+{"family": "look", "lang": "fr", "request": "Lis-moi ce qu'il y a au milieu de la page."}
+{"family": "look", "lang": "fr", "request": "T'en penses quoi de la mise en page que j'ai devant moi ?"}
+{"family": "look", "lang": "fr", "request": "Ce paragraphe surligné, tu peux me le reformuler plus poliment ?"}
+{"family": "look", "lang": "fr", "request": "Il dit quoi, ce graphique, en gros ?"}
+{"family": "look", "lang": "fr", "request": "Y a une faute dans ce que j'ai sélectionné ?"}
+{"family": "look", "lang": "fr", "request": "Résume-moi l'article que je suis en train de lire."}
+{"family": "look", "lang": "fr", "request": "Le bouton pour valider, il est où sur cette fenêtre ?"}
+{"family": "look", "lang": "en", "request": "What does this pop-up want from me?"}
+{"family": "look", "lang": "en", "request": "Can you make sense of the stack trace I've got up?"}
+{"family": "search", "lang": "fr", "request": "Il va flotter à Nantes ce week-end ?"}
+{"family": "search", "lang": "fr", "request": "Renseigne-toi sur les horaires d'ouverture des piscines à Lyon."}
+{"family": "search", "lang": "fr", "request": "Qui a remporté le dernier tour de France ?"}
+{"family": "search", "lang": "fr", "request": "Combien ça coûte en ce moment, un billet de train Lille-Bordeaux ?"}
+{"family": "search", "lang": "fr", "request": "Va fouiller sur le net pour une recette de gnocchis maison."}
+{"family": "search", "lang": "fr", "request": "Retrouve-moi le document où je parlais du devis de la toiture."}
+{"family": "search", "lang": "fr", "request": "J'ai paumé ma facture d'électricité, elle doit traîner quelque part dans mes dossiers."}
+{"family": "search", "lang": "fr", "request": "Est-ce qu'il y a du nouveau sur la sonde envoyée vers Jupiter ?"}
+{"family": "search", "lang": "fr", "request": "Qu'est-ce que je t'avais dit, déjà, à propos de mes vacances ?"}
+{"family": "search", "lang": "en", "request": "Any idea what the exchange rate for the yen is today?"}
+{"family": "search", "lang": "en", "request": "Dig up the latest release notes for Blender."}
+{"family": "cancel", "lang": "fr", "request": "Laisse tomber pour le dentiste, j'irai pas."}
+{"family": "cancel", "lang": "fr", "request": "Vire-moi le truc des plantes."}
+{"family": "cancel", "lang": "fr", "request": "Finalement pas la peine de me réveiller pour le colis."}
+{"family": "cancel", "lang": "fr", "request": "Ce que tu viens de programmer, défais-le."}
+{"family": "cancel", "lang": "fr", "request": "Oublie ce que je t'ai raconté sur mes horaires."}
+{"family": "cancel", "lang": "fr", "request": "Le rappel de tout à l'heure, il sert plus à rien, dégage-le."}
+{"family": "cancel", "lang": "fr", "request": "Décommande l'alerte pour la lessive."}
+{"family": "cancel", "lang": "fr", "request": "Stop, j'en veux plus, de ton pense-bête."}
+{"family": "cancel", "lang": "fr", "request": "Efface ce que tu sais sur mon chat."}
+{"family": "cancel", "lang": "en", "request": "Scrap that reminder, I've already done it."}
+{"family": "cancel", "lang": "en", "request": "Never mind the four o'clock thing, call it off."}
+{"family": "none", "lang": "fr", "request": "Ça fait combien, dix-sept fois vingt-trois ?"}
+{"family": "none", "lang": "fr", "request": "Explique-moi vite fait la différence entre un virus et une bactérie."}
+{"family": "none", "lang": "fr", "request": "Trouve-moi un synonyme de « rapide »."}
+{"family": "none", "lang": "fr", "request": "Comment on dit « parapluie » en espagnol ?"}
+{"family": "none", "lang": "fr", "request": "J'ai passé une journée pourrie."}
+{"family": "none", "lang": "fr", "request": "Raconte-moi une blague sur les canards."}
+{"family": "none", "lang": "fr", "request": "Tu sais faire quoi, au juste ?"}
+{"family": "none", "lang": "fr", "request": "Comment je fais pour programmer un rappel avec toi ?"}
+{"family": "none", "lang": "fr", "request": "Est-ce que tu as annulé quelque chose aujourd'hui ?"}
+{"family": "none", "lang": "en", "request": "Help me phrase a polite way to decline an invitation."}
+{"family": "none", "lang": "en", "request": "Are you able to delete files on your own?"}
+{"family": "question", "lang": "fr", "request": "Rappelle-moi d'appeler la banque."}
+{"family": "question", "lang": "fr", "request": "Annule-le."}
+{"family": "question", "lang": "fr", "request": "Tu peux me réveiller demain ?"}
+{"family": "question", "lang": "fr", "request": "Ouvre-moi le truc, là."}
+{"family": "question", "lang": "fr", "request": "Préviens-moi avant la réunion."}
+{"family": "question", "lang": "fr", "request": "Déplace-le à plus tard."}
+{"family": "question", "lang": "fr", "request": "Faudra pas que j'oublie le gâteau, mets-moi une alerte."}
+{"family": "question", "lang": "fr", "request": "Supprime le rappel."}
+{"family": "question", "lang": "fr", "request": "Retiens ça."}
+{"family": "question", "lang": "en", "request": "Remind me to water the plants."}
+{"family": "question", "lang": "en", "request": "Cancel it, would you?"}
