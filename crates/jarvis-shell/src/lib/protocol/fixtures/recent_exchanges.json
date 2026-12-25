@@ -1,0 +1,74 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "session.changed",
+      "exchanges": [
+        {
+          "turnId": "turn-1",
+          "request": "Quelle heure est-il ?",
+          "answer": "Il est 9 h 30."
+        },
+        {
+          "turnId": "turn-2",
+          "request": "Quel temps fait-il à Lyon ?",
+          "answer": "Ciel dégagé, 14 degrés cet après-midi."
+        },
+        {
+          "turnId": "turn-3",
+          "request": "Convertis 120 miles en kilomètres.",
+          "answer": "120 miles font environ 193 kilomètres."
+        }
+      ]
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10500,
+    "turnId": "turn-4",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Et pour demain ?"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11000,
+    "turnId": "turn-4",
+    "event": {
+      "type": "turn.delta",
+      "text": "Demain, quelques nuages le matin puis éclaircies, 15 degrés."
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12000,
+    "turnId": "turn-4",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 500,
+        "firstWordMs": null,
+        "totalMs": 1500
+      },
+      "error": null
+    }
+  }
+]

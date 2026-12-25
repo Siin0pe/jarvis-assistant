@@ -2,6 +2,7 @@
 import type { ConnectionId } from "./ConnectionId";
 import type { ConnectionState } from "./ConnectionState";
 import type { CoreSettings } from "./CoreSettings";
+import type { Exchange } from "./Exchange";
 import type { HudView } from "./HudView";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
@@ -217,7 +218,12 @@ id: NoticeId, } | { "type": "upcoming.changed",
 /**
  * The nearest item; `None` when nothing is to come.
  */
-next: UpcomingItem | null, } | { "type": "settings.changed", 
+next: UpcomingItem | null, } | { "type": "session.changed", 
+/**
+ * The new open conversation's recent answered exchanges, empty
+ * when a new conversation starts or the open one was deleted.
+ */
+exchanges: Array<Exchange>, } | { "type": "settings.changed", 
 /**
  * The new settings.
  */

@@ -7,8 +7,10 @@
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import { IDLE_HIDE_MS } from "../fullscreen/exchanges/visibility";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
+import { CLOSED_KEY } from "../notices/update";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
@@ -350,5 +352,178 @@ describe("what comes next, under the clock", () => {
     const root = shown({ atMs: at(1, 10, 30), title: "Appeler Alex" }, true);
     expect(root.querySelector("header .upcoming")).toBeNull();
     expect(root.textContent).not.toContain("Appeler Alex");
+  });
+});
+
+describe("recent exchanges on the right of the full screen", () => {
+  it("the_zone_leaves_the_orb_and_answer_in_place", () => {
+    const store = new HudStore({ now: () => 12_000 });
+    store.reload(startSnapshot());
+    const nav = navigator();
+    const root = render(Fullscreen, { nav, store, send: async () => noPlugins() });
+
+    const stageBefore = find<HTMLElement>(root, ".stage").getAttribute("style");
+    const bottomBefore = find<HTMLElement>(root, ".bottom").getAttribute("style");
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+
+    store.receive({
+      seq: 1,
+      tsMs: 10_000,
+      turnId: null,
+      event: {
+        type: "session.changed",
+        exchanges: [
+          { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
+          { turnId: "t2", request: "Météo ?", answer: "Ciel dégagé." },
+        ],
+      },
+    });
+    store.receive({ seq: 2, tsMs: 11_000, turnId: "t3", event: { type: "turn.started", input: { source: "text", text: "Et demain ?" } } });
+    store.receive({ seq: 3, tsMs: 11_500, turnId: "t3", event: { type: "turn.delta", text: "Pluie." } });
+    store.receive({
+      seq: 4,
+      tsMs: 12_000,
+      turnId: "t3",
+      event: { type: "turn.ended", status: "done", latency: { firstTokenMs: 500, firstWordMs: null, totalMs: 1000 }, error: null },
+    });
+    flushSync();
+
+    // The orb's stage and the bottom answer stay untouched.
+    expect(find<HTMLElement>(root, ".stage").getAttribute("style")).toBe(stageBefore);
+    expect(find<HTMLElement>(root, ".bottom").getAttribute("style")).toBe(bottomBefore);
+    // The 2 earlier exchanges show on the right; t3 stays only at the bottom.
+    const items = root.querySelectorAll("aside.exchanges li.item");
+    expect(items).toHaveLength(2);
+    expect(root.querySelector("aside.exchanges")?.textContent).not.toContain("Et demain ?");
+
+    // « Tout l'historique » opens the history screen.
+    find<HTMLButtonElement>(root, "aside.exchanges button.history").click();
+    expect(nav.screen).toEqual({ name: "history" });
+  });
+
+  it("hides recent exchanges when a notice or confirmation card opens", () => {
+    const store = new HudStore({ now: () => 12_000 });
+    store.reload(startSnapshot());
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+
+    store.receive({
+      seq: 1,
+      tsMs: 10_000,
+      turnId: null,
+      event: {
+        type: "session.changed",
+        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).not.toBeNull();
+
+    // A notice hides the zone completely.
+    store.receive({
+      seq: 2,
+      tsMs: 11_000,
+      turnId: null,
+      event: {
+        type: "notice",
+        notice: { id: "n1", pluginId: null, level: "info", text: "Rappel.", spoken: false, actions: [] },
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+
+    // Closing the notice brings it back.
+    store.receive({ seq: 3, tsMs: 11_500, turnId: null, event: { type: "notice.closed", id: "n1" } });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).not.toBeNull();
+
+    // A confirmation card hides the zone completely.
+    store.receive({ seq: 4, tsMs: 11_600, turnId: "t2", event: { type: "turn.started", input: { source: "text", text: "supprime" } } });
+    store.receive({
+      seq: 5,
+      tsMs: 11_700,
+      turnId: "t2",
+      event: {
+        type: "permission.request",
+        request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+  });
+
+  it("restores recent exchanges once a downloaded update notice is dismissed and paints under the function bar", () => {
+    try {
+      localStorage.removeItem(CLOSED_KEY);
+      const store = new HudStore({ now: () => 12_000 });
+      const snapshot = startSnapshot();
+      store.reload({
+        ...snapshot,
+        status: { ...snapshot.status, update: { phase: "ready", version: "0.2.0", notes: "", sizeBytes: null } },
+      });
+      const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+
+      store.receive({
+        seq: 1,
+        tsMs: 10_000,
+        turnId: null,
+        event: {
+          type: "session.changed",
+          exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+        },
+      });
+      flushSync();
+      // The open update notice hides recent exchanges.
+      expect(root.querySelector("aside.exchanges")).toBeNull();
+
+      // Dismissing the update notice brings recent exchanges back while keeping the gear mark.
+      find<HTMLButtonElement>(root, 'button[aria-label="Fermer : Version 0.2.0 prête"]').click();
+      flushSync();
+      expect(root.querySelector("aside.exchanges")).not.toBeNull();
+      expect(root.querySelector('button[aria-label="Réglages · mise à jour prête"] .mark')).not.toBeNull();
+      // Recent exchanges sit before the function bar in DOM order so a right-side bar stays on top.
+      expect(
+        [...root.querySelectorAll(".fullscreen > aside.exchanges, .fullscreen > .side")].map((el) => el.tagName),
+      ).toEqual(["ASIDE", "DIV"]);
+    } finally {
+      localStorage.removeItem(CLOSED_KEY);
+    }
+  });
+
+  it("stays faded when a notice closes after the idle minute elapsed", () => {
+    let nowMs = 12_000;
+    const store = new HudStore({ now: () => nowMs });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+
+    store.receive({
+      seq: 1,
+      tsMs: 10_000,
+      turnId: null,
+      event: {
+        type: "session.changed",
+        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+      },
+    });
+    store.receive({
+      seq: 2,
+      tsMs: 11_000,
+      turnId: null,
+      event: {
+        type: "notice",
+        notice: { id: "n1", pluginId: null, level: "info", text: "Rappel.", spoken: false, actions: [] },
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+
+    // More than 1 minute passes while the notice blocks the column.
+    nowMs = 10_000 + IDLE_HIDE_MS + 5_000;
+    store.receive({ seq: 3, tsMs: nowMs, turnId: null, event: { type: "notice.closed", id: "n1" } });
+    flushSync();
+
+    const panel = find(root, "aside.exchanges .panel");
+    expect(panel.classList.contains("faded")).toBe(true);
+    expect(panel.getAttribute("aria-hidden")).toBe("true");
   });
 });

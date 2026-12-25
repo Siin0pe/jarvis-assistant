@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::connection::ConnectionState;
+use crate::history::Exchange;
 use crate::ids::{
     ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId,
 };
@@ -49,6 +50,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "notice",
     "notice.closed",
     "upcoming.changed",
+    "session.changed",
     "settings.changed",
     "update.state",
     "onboarding.state",
@@ -302,6 +304,17 @@ pub enum Event {
     UpcomingChanged {
         /// The nearest item; `None` when nothing is to come.
         next: Option<UpcomingItem>,
+    },
+    /// The open conversation was replaced (closed, resumed, deleted, or
+    /// reopened after a failed delete): carries the new session's most
+    /// recent answered exchanges, at most
+    /// [`RECENT_EXCHANGES_MAX`](crate::RECENT_EXCHANGES_MAX), oldest first.
+    /// Never forwarded to plugin widgets.
+    #[serde(rename = "session.changed")]
+    SessionChanged {
+        /// The new open conversation's recent answered exchanges, empty
+        /// when a new conversation starts or the open one was deleted.
+        exchanges: Vec<Exchange>,
     },
     /// The core settings changed.
     #[serde(rename = "settings.changed")]
