@@ -305,21 +305,12 @@ impl Runner {
     /// completed read so a disconnect, hide or withdrawn right mid-read never
     /// publishes an event.
     async fn handle_read_done(&mut self, task: Id, item: Option<UpcomingItem>) {
-        let hidden = self.is_hidden();
         let Some((owner, asked_at)) = self.sources.iter_mut().find_map(|(owner, source)| {
             let read = source.in_flight.take_if(|read| read.task == task)?;
             Some((owner.clone(), read.asked_at))
         }) else {
             return;
         };
-        if hidden {
-            if let Some(source) = self.sources.get_mut(&owner) {
-                source.shown_at = None;
-                source.next_refresh = None;
-            }
-            self.upcoming.set(&owner, None);
-            return;
-        }
         let Some(request) = self.reader.upcoming_request(&owner) else {
             self.close_source(&owner);
             return;
@@ -332,6 +323,15 @@ impl Runner {
         {
             if let Some(source) = self.sources.get_mut(&owner) {
                 source.permitted = false;
+                source.shown_at = None;
+                source.next_refresh = None;
+            }
+            self.upcoming.set(&owner, None);
+            return;
+        }
+        // Asked after the gate's answer: the line may be hidden meanwhile.
+        if self.is_hidden() {
+            if let Some(source) = self.sources.get_mut(&owner) {
                 source.shown_at = None;
                 source.next_refresh = None;
             }

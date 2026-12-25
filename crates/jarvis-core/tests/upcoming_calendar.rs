@@ -440,6 +440,24 @@ async fn a_read_ending_once_the_line_is_hidden_publishes_nothing() {
 }
 
 #[tokio::test]
+async fn a_calendar_write_once_the_line_is_hidden_reads_nothing() {
+    let mut s = allowed();
+    let event = item(NOW_MS + HOUR_MS, "Privé");
+    s.calendar.set_next(Some(event.clone()));
+    s.start_all().await;
+    s.wait_connected().await;
+    assert_eq!(s.wait_upcoming().await, Some(event));
+
+    // The setting is hidden but its `settings.changed` is not handled yet.
+    s.hidden.store(true, Ordering::SeqCst);
+    s.publish_calendar_write("c-hidden");
+    settle().await;
+
+    assert_eq!(s.calendar.reads(), 1);
+    s.shutdown().await;
+}
+
+#[tokio::test]
 async fn right_is_checked_again_before_publishing() {
     let mut s = allowed();
     s.silence_gate_changes();
