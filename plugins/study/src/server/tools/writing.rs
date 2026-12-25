@@ -6,7 +6,6 @@ use rmcp::model::Tool;
 
 use crate::document::Format;
 use crate::exercises::MAX_EXERCISES;
-use crate::sheet::{MAX_LIST_ITEMS, MAX_SECTIONS};
 
 use super::names::{WRITE_EXERCISES, WRITE_SHEET};
 
@@ -57,7 +56,6 @@ pub(super) fn write_sheet() -> Tool {
     let list = |description: &str| {
         serde_json::json!({
             "type": "array",
-            "maxItems": MAX_LIST_ITEMS,
             "items": { "type": "string" },
             "description": description
         })
@@ -81,7 +79,6 @@ pub(super) fn write_sheet() -> Tool {
                 "sections": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": MAX_SECTIONS,
                     "items": {
                         "type": "object",
                         "properties": {
@@ -90,7 +87,6 @@ pub(super) fn write_sheet() -> Tool {
                             "points": list("Its points, one short sentence each."),
                             "definitions": {
                                 "type": "array",
-                                "maxItems": MAX_LIST_ITEMS,
                                 "items": {
                                     "type": "object",
                                     "properties": {
@@ -103,7 +99,6 @@ pub(super) fn write_sheet() -> Tool {
                             },
                             "examples": {
                                 "type": "array",
-                                "maxItems": MAX_LIST_ITEMS,
                                 "items": example()
                             },
                             "pages": { "type": "string", "description": "The course's pages: \"page 3\"." }

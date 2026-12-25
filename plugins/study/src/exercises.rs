@@ -102,7 +102,7 @@ impl ExercisesArgs {
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when the title is empty or too long, when
+    /// [`StudyError::Invalid`] when the title is empty, when
     /// there is no exercise or more than [`MAX_EXERCISES`], when a statement
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
@@ -117,6 +117,9 @@ impl ExercisesArgs {
         check_count(self.exercises.len(), MAX_EXERCISES, "exercises")?;
         let mut questions = Budget::new("exercises", MAX_EXERCISES_BYTES);
         let mut answers = Budget::new("correction", MAX_EXERCISES_BYTES);
+        // Each document shows the title.
+        questions.take(&title)?;
+        answers.take(&title)?;
         let course = questions.optional(self.course.as_deref())?;
         let mut exercise_parts = Vec::new();
         let mut answer_parts = Vec::new();
@@ -399,6 +402,14 @@ mod tests {
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         assert!(!std::path::Path::new(&path).exists());
         assert!(!dir.path().join("exercices-corrige.md").exists());
+    }
+
+    #[test]
+    fn a_title_past_the_documents_bound_is_refused() {
+        let mut long = args("/c/exercices.md", &two_exercises());
+        long.title = "x".repeat(MAX_EXERCISES_BYTES);
+        let error = long.documents().expect_err("the title is refused");
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::fmt;
 use tokio_util::sync::CancellationToken;
 
 use crate::document::{OpenDocument, Selector};
-use crate::edit::EditPlan;
+use crate::edit::Edit;
 use crate::error::OfficeError;
 
 /// The open documents a Word tool may read or change.
@@ -27,17 +27,17 @@ pub(crate) trait Word: fmt::Debug + Send + Sync {
     /// [`Word::list_open`], and `OfficeError::App` when Word refuses the read.
     fn read(&self, selector: &Selector) -> Result<String, OfficeError>;
 
-    /// Applies `plan` to one open document with Track Changes forced on, then
+    /// Applies `edit` to one open document with Track Changes forced on, then
     /// restores the setting the document had.
     ///
     /// # Errors
     ///
     /// `OfficeError::NoDocument` when nothing matches, the errors of
-    /// [`Word::list_open`], the plan's own refusal, and the restoration's.
+    /// [`Word::list_open`], the change's own refusal, and the restoration's.
     fn edit(
         &self,
         selector: &Selector,
-        plan: &EditPlan,
+        edit: &Edit,
         cancel: &CancellationToken,
-    ) -> Result<Vec<String>, OfficeError>;
+    ) -> Result<String, OfficeError>;
 }
