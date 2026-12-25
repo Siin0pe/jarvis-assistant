@@ -33,7 +33,7 @@
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { readyVersion } from "../notices/update";
+  import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
   import { pushToTalk } from "../fullscreen/microphone/hold";
@@ -220,10 +220,12 @@
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
+  let closedUpdate = $state<string | null>(storedClosedVersion.read());
+  const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
   // Shown only when the core says the line is not hidden, as the telemetry.
   const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
   const exchangesBlocked = $derived(
-    hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateReady,
+    hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
   );
   let exchangesOverActivity = $state(false);
 </script>
@@ -266,16 +268,6 @@
     <div class="content">{@render children()}</div>
   {/if}
 
-  <div class="side {side}" aria-busy={loading}>
-    <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
-  </div>
-
-  <div class="bottom">
-    {#if store !== null}
-      <Answer {turn} clock={store.clock} {reducedMotion} />
-    {/if}
-  </div>
-
   {#if store !== null && hud !== null}
     <RecentExchanges
       exchanges={hud.exchanges}
@@ -293,6 +285,16 @@
       onrecall={(recalled) => (exchangesOverActivity = recalled)}
     />
   {/if}
+
+  <div class="side {side}" aria-busy={loading}>
+    <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
+  </div>
+
+  <div class="bottom">
+    {#if store !== null}
+      <Answer {turn} clock={store.clock} {reducedMotion} />
+    {/if}
+  </div>
 
   {#each shown as open (open.id)}
     <div class="window" style:z-index={stack.indexOf(open.id) + 1}>
@@ -323,7 +325,13 @@
 
   {#if store !== null}
     <div class="notices">
-      <NoticeStack notices={store.state.notices} {send} actions update={store.state.update} />
+      <NoticeStack
+        notices={store.state.notices}
+        {send}
+        actions
+        update={store.state.update}
+        onupdateclosed={(version) => (closedUpdate = version)}
+      />
     </div>
   {/if}
 
