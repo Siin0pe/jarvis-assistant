@@ -104,7 +104,7 @@ describe("RecentExchanges", () => {
     expect(onhistory).toHaveBeenCalledOnce();
 
     // Moving focus outside the zone lets it fade back.
-    zone.dispatchEvent(new FocusEvent("focusout", { relatedTarget: document.body }));
+    handle.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }));
     flushSync();
     expect(panel.classList.contains("faded")).toBe(true);
   });

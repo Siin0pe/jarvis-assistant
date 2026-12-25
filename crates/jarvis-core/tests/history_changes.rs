@@ -465,12 +465,21 @@ async fn a_replaced_session_publishes_its_last_exchanges() {
         })
         .collect();
     assert_eq!(expected.len(), RECENT_EXCHANGES_MAX);
-    assert_eq!(resumed.event, Event::SessionChanged { exchanges: expected });
+    assert_eq!(
+        resumed.event,
+        Event::SessionChanged {
+            exchanges: expected
+        }
+    );
 
     // Deleting a past (not open) session publishes nothing.
     while s.events.try_recv().is_ok() {}
     assert_eq!(
-        handle(&s.orchestrator, Command::HistoryDelete { session_id: other }).await,
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete { session_id: other }
+        )
+        .await,
         CommandOutcome::Accepted
     );
     assert!(s.events.try_recv().is_err());
