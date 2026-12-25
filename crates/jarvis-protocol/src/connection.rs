@@ -16,6 +16,7 @@ mod ports;
 mod record;
 mod search;
 pub mod sheets;
+pub mod slides;
 
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,

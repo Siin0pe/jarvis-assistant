@@ -21,6 +21,8 @@ mod rules;
 mod sending_card;
 mod settings_card;
 mod sheets_card;
+mod shown_text;
+mod slides_card;
 mod spoken;
 mod state;
 #[cfg(test)]

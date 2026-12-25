@@ -36,6 +36,8 @@ mod permissions;
 mod session;
 #[path = "permissions_drive_objects/sheets.rs"]
 mod sheets;
+#[path = "permissions_drive_objects/slides.rs"]
+mod slides;
 
 use permissions::{
     DATA, INSTALLATION, MODELS, Paths, Saved, allowing, decide, next_card, whole, with_rules,

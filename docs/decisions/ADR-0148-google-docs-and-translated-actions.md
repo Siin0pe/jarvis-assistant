@@ -1,8 +1,8 @@
-# ADR-0148: Google Docs in the catalogue, and translated actions for compound write tools
+# ADR-0148: Google Docs and Google Slides in the catalogue, and translated actions for compound write tools
 
 - Status: Proposed
 - Date: 2026-12-25
-- Tickets: JAR-588
+- Tickets: JAR-588, JAR-590
 - Amends [ADR-0121](ADR-0121-google-client-of-jarvis.md): a server may ask fewer rights than Google lists for its tools (same rule as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md))
 
 ## Context
@@ -29,10 +29,18 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
    - `replace_in_doc` is asked each time (`replace` joins the words of `connections/policy.rs`): one call can change or empty a whole document, so « Toujours » and the rules do not cover it. `append_to_doc` only adds, and can be set to « Toujours », like the simple writes of Drive and Sheets: it then runs with no card, its arguments still checked.
    - Replacing explicitly states on the card that every occurrence changes. Arguments are parsed once for the card and the translation (`jarvis_protocol::connection::docs`), with `deny_unknown_fields`; a blank `text`, `find` or non-empty `replace` would show as nothing and is refused. Texts holding disallowed control, line-reordering or invisible characters are refused before any lookup (newlines, tabs, emoji joiners and variation selectors pass).
 
+5. **Google Slides follows (JAR-590), asking `presentations` alone**, under the same rules.
+   - Offered: `read_presentation` (`fields` kept, so a long presentation can be listed by its slides' ids), `read_slide_page`, and two actions backed by `update_presentation`. `read_slide_page_thumbnail` answers an image's address and is left out.
+   - `replace_in_slides (presentationId, find, replace)` → one `replaceAllText` with `matchCase: true`, asked each time; the card says every occurrence changes and that case counts.
+   - `add_slide (presentationId, title, text)` → one call holding `createSlide` (`TITLE_AND_BODY`, `placeholderIdMappings` with two new object ids) then an `insertText` into each, so Google applies all or none.
+   - The title is read by `read_presentation` with `fields: ["title"]` at `structuredContent.content.title`.
+   - A title of several lines is refused (it could pass on the card for the slide's text), and so is a text made only of hidden characters.
+
 ## Consequences
 
 - `PROTOCOL_VERSION` is 62: `CatalogueId::GoogleDocs`, `ConnectionReading::Documents`, and `ConnectionChange::{AppendToDocuments, ReplaceInDocuments}` are added.
-- Google Slides (JAR-590) reuses `Translated` directly for `replace_in_slides` and `add_slide` behind `update_presentation`.
+- `PROTOCOL_VERSION` is 63 with Google Slides: `CatalogueId::GoogleSlides`, `ConnectionReading::Presentations`, and `ConnectionChange::{ReplaceInPresentations, AddSlides}`.
+- No release ships with Google Slides until `slides.googleapis.com` and `slidesmcp.googleapis.com` are enabled and `presentations` (sensitive) is added to OAuth verification (JAR-504). Not tried with a real account: where the title is read, that `presentations` alone is enough, that every theme has `TITLE_AND_BODY`, and whether a replacement reaches speaker notes and layouts.
 - Formatting, tables, images, comments, suggestions, multiple tabs and empty document creation remain out of scope (document creation goes through Google Drive).
 - No release ships with Google Docs enabled until the Google Docs API (`docs.googleapis.com`) and the Docs MCP API (`docsmcp.googleapis.com`) are enabled in Jarvis's Google Cloud project and `documents` (sensitive) is added to OAuth verification (JAR-504).
 - Not tried with a real account: that `read_doc` returns the title at `structuredContent.content.title`, that `documents` alone is enough, and how Google answers `insertText` with `endOfSegmentLocation: { segmentId: "" }` and `replaceAllText` through `update_doc`.
@@ -42,4 +50,6 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
 - [Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)
 - [Google Workspace MCP server tools](https://developers.google.com/workspace/guides/mcp-server-tools)
 - [Google Docs API scopes](https://developers.google.com/workspace/docs/api/auth)
+- [Google Slides API scopes](https://developers.google.com/workspace/slides/api/scopes)
+- [Google Slides API `presentations.batchUpdate` requests](https://developers.google.com/workspace/slides/api/reference/rest/v1/presentations/request)
 - [Google Docs API `documents.batchUpdate` requests](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request)

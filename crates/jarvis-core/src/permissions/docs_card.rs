@@ -5,11 +5,10 @@
 
 use std::collections::HashMap;
 
-use icu_properties::CodePointSetData;
-use icu_properties::props::DefaultIgnorableCodePoint;
 use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments};
-use jarvis_protocol::connection::reorders_text;
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+
+use super::shown_text::{check_shown, replacement};
 
 /// The tool that reads a document's title, which tells these calls apart from
 /// another server's tools of the same names.
@@ -45,32 +44,6 @@ fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
 /// Why a Docs change cannot run, `None` when its card can show all of it.
 pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
     parse(call)?.err()
-}
-
-/// Refuses characters the card cannot show honestly: control characters other
-/// than newlines and tabs, line/paragraph separators, bidi reordering marks
-/// and invisible characters. Emoji joiners and variation selectors pass.
-fn check_shown(text: &str) -> Result<(), String> {
-    let unshown = |ch: char| {
-        let disallowed_control = ch.is_control() && !matches!(ch, '\n' | '\t');
-        disallowed_control
-            || matches!(ch, '\u{2028}' | '\u{2029}')
-            || reorders_text(ch)
-            || (is_invisible(ch)
-                && !matches!(ch, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}'))
-    };
-    if text.chars().any(unshown) {
-        return Err(
-            "a text holds invisible, control or reordering characters, which the card cannot show"
-                .to_owned(),
-        );
-    }
-    Ok(())
-}
-
-/// Unicode's `Default_Ignorable_Code_Point`: drawn as nothing.
-fn is_invisible(ch: char) -> bool {
-    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
 }
 
 /// Rewrites each Docs change of `calls` whose document Google named in
@@ -120,12 +93,7 @@ fn wording(change: Change, name: &str, lang: Lang) -> (String, String) {
                 Lang::Fr => format!("Remplacer toutes les occurrences dans « {name} »"),
                 Lang::En => format!("Replace every occurrence in “{name}”"),
             };
-            let detail = match (replace.is_empty(), lang) {
-                (true, Lang::Fr) => format!("Remplacer : {find}\nPar : (vide)"),
-                (false, Lang::Fr) => format!("Remplacer : {find}\nPar : {replace}"),
-                (true, Lang::En) => format!("Replace: {find}\nWith: (empty)"),
-                (false, Lang::En) => format!("Replace: {find}\nWith: {replace}"),
-            };
+            let detail = replacement(&find, &replace, lang);
             (title, detail)
         }
     }

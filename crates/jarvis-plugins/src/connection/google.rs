@@ -10,6 +10,7 @@ use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded};
 
 mod docs;
+mod slides;
 
 /// Google answers this for an account made without a Gmail address. Read
 /// alone, it had the model send the user to look for a setting (JAR-489).
@@ -351,9 +352,10 @@ struct GoogleServer {
 /// (<https://developers.google.com/workspace/guides/configure-mcp-servers>).
 /// Each server asks its own: Agenda never asks for the mails, Drive asks
 /// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145),
-/// Sheets asks `spreadsheets` alone (ADR-0146), and Docs asks `documents`
-/// alone (ADR-0148), without the Drive rights Google also lists for them.
-const SERVERS: [GoogleServer; 5] = [
+/// Sheets asks `spreadsheets` alone (ADR-0146), Docs `documents` and Slides
+/// `presentations` alone (ADR-0148), without the Drive rights Google also
+/// lists for them.
+const SERVERS: [GoogleServer; 6] = [
     GoogleServer {
         origin: "https://calendarmcp.googleapis.com",
         scopes: &[
@@ -401,6 +403,13 @@ const SERVERS: [GoogleServer; 5] = [
         known_failures: &[],
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
+    },
+    GoogleServer {
+        origin: "https://slidesmcp.googleapis.com",
+        scopes: &["https://www.googleapis.com/auth/presentations"],
+        known_failures: &[],
+        offered: slides::OFFERED,
+        object_lookup: Some(slides::OBJECT),
     },
 ];
 

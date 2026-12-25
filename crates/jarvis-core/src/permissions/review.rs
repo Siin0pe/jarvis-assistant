@@ -18,7 +18,7 @@ use super::ports::ObjectReader;
 use super::spoken::announcement;
 use super::{
     PermissionGate, connections_card, docs_card, drive_card, named_card, plugins_card,
-    sending_card, settings_card, sheets_card, untrusted,
+    sending_card, settings_card, sheets_card, slides_card, untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 
@@ -72,6 +72,9 @@ impl PlanGate for PermissionGate {
         // Google Docs change cards name the document and show every change
         // (ADR-0148).
         docs_card::word(&mut planned, &mut said, &objects, facts.lang);
+        // Google Slides change cards name the presentation and show every
+        // change (ADR-0148).
+        slides_card::word(&mut planned, &mut said, &objects, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
@@ -300,11 +303,12 @@ impl PermissionGate {
 
 /// Why a call is refused whether or not a card asks: « Toujours » must not let
 /// a formula or an emptied cell through a simple write (ADR-0146), nor hidden
-/// characters into a document (ADR-0148).
+/// characters into a document or a presentation (ADR-0148).
 fn refused_even_without_card(lookup_tool: Option<&str>, call: &ToolCall) -> Option<String> {
     match lookup_tool {
         Some(sheets_card::LOOKUP_TOOL) => sheets_card::invalid_call(call),
         Some(docs_card::LOOKUP_TOOL) => docs_card::invalid_call(call),
+        Some(slides_card::LOOKUP_TOOL) => slides_card::invalid_call(call),
         _ => None,
     }
 }
@@ -347,25 +351,30 @@ async fn lookup_object(
 
 /// What a lookup tool names, as the model reads it.
 fn noun(lookup_tool: &str) -> &'static str {
-    if lookup_tool == sheets_card::LOOKUP_TOOL {
-        "spreadsheet"
-    } else if lookup_tool == docs_card::LOOKUP_TOOL {
-        "document"
-    } else {
-        "file"
+    match lookup_tool {
+        sheets_card::LOOKUP_TOOL => "spreadsheet",
+        docs_card::LOOKUP_TOOL => "document",
+        slides_card::LOOKUP_TOOL => "presentation",
+        _ => "file",
     }
 }
 
 /// What the model reads when the object of a step could not be named.
 fn unnamed(lookup_tool: &str) -> &'static str {
-    if lookup_tool == sheets_card::LOOKUP_TOOL {
-        "the spreadsheet could not be named before asking the user, so nothing was done. Ask the \
-         user for its link, or to link Google Drive so that it can be found by its name"
-    } else if lookup_tool == docs_card::LOOKUP_TOOL {
-        "the document could not be named before asking the user, so nothing was done. Ask the \
-         user for its link, or to link Google Drive so that it can be found by its name"
-    } else {
-        "the file could not be named before asking the user, so the action was refused"
+    match lookup_tool {
+        sheets_card::LOOKUP_TOOL => {
+            "the spreadsheet could not be named before asking the user, so nothing was done. Ask \
+             the user for its link, or to link Google Drive so that it can be found by its name"
+        }
+        docs_card::LOOKUP_TOOL => {
+            "the document could not be named before asking the user, so nothing was done. Ask the \
+             user for its link, or to link Google Drive so that it can be found by its name"
+        }
+        slides_card::LOOKUP_TOOL => {
+            "the presentation could not be named before asking the user, so nothing was done. Ask \
+             the user for its link, or to link Google Drive so that it can be found by its name"
+        }
+        _ => "the file could not be named before asking the user, so the action was refused",
     }
 }
 

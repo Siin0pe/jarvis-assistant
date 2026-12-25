@@ -22,6 +22,8 @@ pub enum CatalogueId {
     GoogleSheets,
     /// Google Docs, Google's MCP server for Google Docs.
     GoogleDocs,
+    /// Google Slides, Google's MCP server for Google Slides.
+    GoogleSlides,
 }
 
 /// What a server of the catalogue can read.
@@ -49,6 +51,8 @@ pub enum ConnectionReading {
     Spreadsheets,
     /// The user's Google Docs documents and their text.
     Documents,
+    /// The user's Google Slides presentations and their slides.
+    Presentations,
 }
 
 /// What a server of the catalogue can change.
@@ -94,6 +98,10 @@ pub enum ConnectionChange {
     AppendToDocuments,
     /// Replace every occurrence of a passage in a document.
     ReplaceInDocuments,
+    /// Replace every occurrence of a passage in a presentation.
+    ReplaceInPresentations,
+    /// Add a slide with a title and a text.
+    AddSlides,
 }
 
 /// How Jarvis signs in to a server of the catalogue.
