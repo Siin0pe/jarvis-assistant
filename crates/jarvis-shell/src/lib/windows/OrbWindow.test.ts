@@ -31,6 +31,13 @@ function setListen(store: HudStore, listen: ListenState): void {
   flushSync();
 }
 
+/** Whether Jarvis answers aloud, as the core's event says. */
+function setVoiceOutput(store: HudStore, enabled: boolean): void {
+  lastSeq += 1;
+  store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "voice.output", enabled } });
+  flushSync();
+}
+
 /** A `send` that accepts everything and logs the commands. */
 function fakeSend(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
@@ -203,6 +210,29 @@ describe("the orb's menu", () => {
     await vi.waitFor(() =>
       expect(sent).toEqual([{ type: "listen.pause" }, { type: "listen.wake" }, { type: "listen.wake" }]),
     );
+  });
+
+  it("cuts the voice and restores it, its words following the core", async () => {
+    const { send, sent } = fakeSend();
+    const store = storeWith("idle");
+    const root = render(OrbWindow, { store, send, onopen: () => {} });
+
+    rightClick(root);
+    // Not offered before the core said whether it answers aloud, then in its place.
+    const words = () => items(root).map((each) => each.textContent?.trim());
+    expect(words()).not.toContain("Couper le son");
+    setVoiceOutput(store, true);
+    expect(words().slice(2, 5)).toEqual(["Arrêter la voix", "Couper le son", "Réglages"]);
+    item(root, "Couper le son").click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "voice.output", enabled: false }]));
+    await closed(root);
+    // Accepted, but the core has not said it changed: the words stay.
+    rightClick(root);
+    expect(item(root, "Couper le son")).toBeTruthy();
+
+    setVoiceOutput(store, false);
+    item(root, "Rétablir le son").click();
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true }));
   });
 
   it("quits Jarvis through the tray's exit, sending no command", async () => {

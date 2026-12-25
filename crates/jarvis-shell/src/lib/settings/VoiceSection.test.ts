@@ -35,6 +35,7 @@ const SETTINGS: CoreSettings = {
   showTelemetry: true,
   functionBar: "left",
   screenReading: "fast",
+  contextSize: "automatic",
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };
@@ -330,7 +331,8 @@ describe("VoiceSection", () => {
     testButton(root).click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Essai lancé : Jarvis dit une phrase avec cette voix.");
+    expect(find(root, "[role=status].live").querySelector(".problem")).toBeNull();
   });
 
   it("plays the sample of a voice still to download, and asks the core nothing", async () => {
@@ -355,12 +357,12 @@ describe("VoiceSection", () => {
     await settle();
     expect(played).toEqual(["pocket-tts-fr-estelle"]);
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Essai lancé : Jarvis dit une phrase avec cette voix.");
 
     // A HUD without the voice's sample says the voice is not downloaded.
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Cette voix n'est pas encore téléchargée.");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Cette voix n'est pas encore téléchargée.");
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
   });
 
@@ -369,7 +371,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : réessaie après sa réponse.");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Jarvis répond encore : réessaie après sa réponse.");
   });
 
   it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {

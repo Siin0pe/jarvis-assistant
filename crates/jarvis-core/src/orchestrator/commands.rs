@@ -1,11 +1,12 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
 //! profiles, listening, the history and the settings (spec §6.7):
-//! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
-//! `voice.mute`, `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
-//! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
-//! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
-//! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
-//! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
+//! `turn.submit`, `turn.interrupt`, `speech.stop`, `conversation.suspend`,
+//! `voice.output`, `voice.mute`, `voice.ptt`, `profile.list`,
+//! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`,
+//! `history.list`, `history.get`, `history.resume`, `history.delete`,
+//! `memory.list`, `memory.update`, `memory.forget`, `memory.clear`,
+//! `settings.get`, `settings.update`, `audio.devices`, `voice.list`,
+//! `voice.test`, `theme.select`, `hud.show`, `tool.run`.
 
 use std::sync::Arc;
 
@@ -59,6 +60,10 @@ impl Orchestrator {
                 self.stop_speech().await;
                 CommandOutcome::Accepted
             }
+            Command::ConversationSuspend => {
+                self.suspend().await;
+                CommandOutcome::Accepted
+            }
             Command::VoiceOutput { enabled } => {
                 self.set_voice_output(enabled).await;
                 CommandOutcome::Accepted
@@ -72,27 +77,7 @@ impl Orchestrator {
                 profiles: self.profiles.all(),
                 active: self.profiles.active().name,
             },
-            Command::ProfileSelect { profile } => {
-                // Checked first: a mistyped name never cuts the answer in
-                // progress. A real switch ends the running turn, as any new
-                // request does.
-                if self.moving() {
-                    CommandOutcome::Rejected {
-                        error: crate::models_move::moving_error(),
-                    }
-                } else if self.has_profile(&profile) {
-                    // Held until the switch is accepted: no install starts
-                    // in between.
-                    match self.interrupt_for_change().await {
-                        Ok(_running) => accepted(self.profiles.select(&profile).await),
-                        Err(error) => CommandOutcome::Rejected { error },
-                    }
-                } else {
-                    CommandOutcome::Rejected {
-                        error: CommandError::UnknownProfile { profile },
-                    }
-                }
-            }
+            Command::ProfileSelect { profile } => self.select_profile(profile).await,
             // A GGUF file the user brought: checked and recorded,
             // not chosen; `profile.select` chooses it. Adding one ends no
             // turn: the model in use does not change.
@@ -121,9 +106,10 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
-            // The memory (EF-29): listed and erased whether it is on
-            // or off.
+            // The memory (EF-29): listed, corrected and erased whether it
+            // is on or off.
             Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
+            Command::MemoryUpdate { id, content } => self.memory.update(id, content).await,
             Command::MemoryForget { id } => self.memory.forget(id).await,
             Command::MemoryClear => self.memory.clear().await,
             Command::SettingsGet => CommandOutcome::Settings {
@@ -163,6 +149,28 @@ impl Orchestrator {
             other => return Err(other),
         };
         Ok(outcome)
+    }
+
+    /// `profile.select`. Checked first: a mistyped name never cuts the answer
+    /// in progress. A real switch ends the running turn, as any new request
+    /// does.
+    async fn select_profile(&self, profile: ModelProfileId) -> CommandOutcome {
+        if self.moving() {
+            CommandOutcome::Rejected {
+                error: crate::models_move::moving_error(),
+            }
+        } else if self.has_profile(&profile) {
+            // Held until the switch is accepted: no install starts in
+            // between.
+            match self.interrupt_for_change().await {
+                Ok(_running) => accepted(self.profiles.select(&profile).await),
+                Err(error) => CommandOutcome::Rejected { error },
+            }
+        } else {
+            CommandOutcome::Rejected {
+                error: CommandError::UnknownProfile { profile },
+            }
+        }
     }
 
     /// `tool.run`: a read the gate lets run unseen runs at once and its

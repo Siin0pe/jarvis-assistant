@@ -79,7 +79,15 @@ limit: PageSize, } | { "type": "memory.forget",
 /**
  * The item.
  */
-id: MemoryId, } | { "type": "memory.clear" } | { "type": "voice.mute", 
+id: MemoryId, } | { "type": "memory.update", 
+/**
+ * The item.
+ */
+id: MemoryId, 
+/**
+ * Its new text.
+ */
+content: string, } | { "type": "memory.clear" } | { "type": "voice.mute", 
 /**
  * `true`: Jarvis hears nothing, his name included.
  */
@@ -148,7 +156,7 @@ screen: HudScreen,
 /**
  * The settings' page; refused with another screen.
  */
-page: string | null, } | { "type": "speech.stop" } | { "type": "voice.output", 
+page: string | null, } | { "type": "speech.stop" } | { "type": "conversation.suspend" } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */

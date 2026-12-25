@@ -1,13 +1,16 @@
 // What the voice section shows, read from the core's settings, microphones
-// and voices. Pure: the section only renders these and sends what
-// they build.
+// and voices. The screens only render these and send what they build;
+// `runVoiceTest` alone sends and plays, for both voice screens.
 
+import type { Send } from "../bridge/send";
 import type { SelectOption } from "../ui/Select.svelte";
 import type { AudioDevice } from "../protocol/AudioDevice";
 import type { CommandError } from "../protocol/CommandError";
 import type { CoreSettings } from "../protocol/CoreSettings";
+import type { Lang } from "../protocol/Lang";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { texts } from "../texts";
+import type { PlaySample } from "./voice-sample";
 
 /** The settings the section edits; the others are sent back as read. */
 export type VoiceChange = Partial<Pick<CoreSettings, "wakeWord" | "pushToTalk" | "inputDevice" | "voices">>;
@@ -117,6 +120,46 @@ export function withVoice(settings: CoreSettings, id: string): CoreSettings["voi
  * Why `voice.test` was refused, for the user. The core refuses it with
  * `invalid_argument` only while it answers (`Refusal::StillAnswering`).
  */
-export function testRefusalText(error: CommandError): string {
+function testRefusalText(error: CommandError): string {
   return error.code === "invalid_argument" ? texts.voice.testBusy : texts.voice.testRefused;
+}
+
+/** How the last test of a voice went. */
+export type VoiceTest = { kind: "started"; voice: string; lang: Lang } | { kind: "failed"; text: string };
+
+/**
+ * Runs the test of a voice and says how it went. `notDownloaded` is `null` for
+ * a voice the core can speak with; else the voice's sample plays, nothing is
+ * sent, and `notDownloaded` is said when the HUD has no sample.
+ */
+export async function runVoiceTest(
+  started: Extract<VoiceTest, { kind: "started" }>,
+  notDownloaded: string | null,
+  send: Send,
+  playSample: PlaySample,
+): Promise<VoiceTest> {
+  if (notDownloaded !== null) {
+    return (await playSample(started.voice)) ? started : { kind: "failed", text: notDownloaded };
+  }
+  try {
+    const outcome = await send({ type: "voice.test", lang: started.lang });
+    return outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
+  } catch {
+    return { kind: "failed", text: texts.voice.testUnreachable };
+  }
+}
+
+/**
+ * The line a test leaves on screen. A started test is said only while its
+ * voice and language are still the chosen ones: its answer may come after a
+ * change, and the language also changes outside these screens.
+ */
+export function testLine(
+  test: VoiceTest | null,
+  voice: string | null,
+  lang: Lang | undefined,
+): { text: string; failed: boolean } | null {
+  if (test === null) return null;
+  if (test.kind === "failed") return { text: test.text, failed: true };
+  return test.voice === voice && test.lang === lang ? { text: texts.voice.testStarted, failed: false } : null;
 }

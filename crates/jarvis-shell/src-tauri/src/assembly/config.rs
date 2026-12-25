@@ -1,9 +1,11 @@
 //! What `config.toml` gives the assembly: the system's time zone for the
-//! system prompt, and the theme the HUD starts on.
+//! system prompt, the theme the HUD starts on, and the store that records in it.
+
+use std::path::Path;
 
 use anyhow::Context as _;
 use jarvis_protocol::Theme;
-use jarvis_storage::Config;
+use jarvis_storage::{Config, ConfigStore, Secrets};
 
 /// The system's IANA time zone, for the date and time of the system prompt.
 ///
@@ -26,6 +28,19 @@ pub(super) fn shown_theme(config: &Config) -> Theme {
         tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");
     }
     theme
+}
+
+/// The store that records in `file`. The plugins' secrets go to the system
+/// credential store; without one, a plugin's secret setting is refused,
+/// never kept in a file.
+pub(super) fn config_store(file: &Path) -> ConfigStore {
+    match Secrets::system() {
+        Ok(secrets) => ConfigStore::new(file).with_secrets(secrets),
+        Err(err) => {
+            tracing::warn!(error = %err, "no credential store: the plugins' secrets cannot be kept");
+            ConfigStore::new(file)
+        }
+    }
 }
 
 #[cfg(test)]

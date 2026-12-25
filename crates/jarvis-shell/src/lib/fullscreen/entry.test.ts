@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ENTER_MS, LEAVE_MS } from "../approval/card";
+import { ENTER, LEAVE } from "../popups/motion";
 import { ENTERED, ENTRY, ENTRY_MS, EASE_OUT, UP, ease, entryAt } from "./entry";
 
 describe("ease", () => {
@@ -60,5 +62,16 @@ describe("the entry's timings", () => {
     expect(ms(token("duration-draw"))).toBe(ENTRY.links.durationMs);
     expect(ms(token("duration-enter"))).toBe(ENTRY.left.durationMs);
     expect(ms(token("duration-enter"))).toBe(ENTRY.right.durationMs);
+    expect(ms(token("duration-enter"))).toBe(ENTER.durationMs);
+    expect(ms(token("duration-enter"))).toBe(ENTER_MS);
+    expect(ms(token("duration-word"))).toBe(LEAVE.durationMs);
+    expect(ms(token("duration-word"))).toBe(LEAVE_MS);
+  });
+
+  it("keep every arrival and leave between 0.2 and 0.5 s", () => {
+    for (const name of ["duration-enter", "duration-word"]) {
+      expect(ms(token(name)), name).toBeGreaterThanOrEqual(200);
+      expect(ms(token(name)), name).toBeLessThanOrEqual(500);
+    }
   });
 });

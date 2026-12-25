@@ -212,14 +212,23 @@ pub enum VoiceEvent {
         /// The turn being spoken.
         turn_id: TurnId,
         /// Which of the turn's sentences, in the order the voice took them
-        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
-        /// give the last one's.
+        /// (`VoiceLink::speak`), from 0.
         index: u32,
     },
     /// Speech ended for a turn.
     #[serde(rename = "tts.ended")]
     TtsEnded {
         /// The turn that was spoken.
+        turn_id: TurnId,
+    },
+    /// A turn ended without making any sound: stopped before its first sample,
+    /// failed on every sentence, or had nothing speakable. A turn that already
+    /// sounded and was replaced by another turn before its `end_turn` arrived
+    /// may also receive `tts.silent`, which is harmless because releasing the
+    /// answer text is idempotent.
+    #[serde(rename = "tts.silent")]
+    TtsSilent {
+        /// The turn that ended without sound.
         turn_id: TurnId,
     },
     /// The chain's state changed: microphone unplugged, service restarted.

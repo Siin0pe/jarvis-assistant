@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
+use crate::account_tool;
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -308,6 +309,7 @@ fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
         .and_then(|()| plugins_tool::check(call))
         .and_then(|()| quiet_tool::check(call))
         .and_then(|()| connections_tool::check(call))
+        .and_then(|()| account_tool::check(call))
 }
 
 #[cfg(test)]

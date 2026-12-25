@@ -96,6 +96,9 @@ pub enum CommandError {
         /// The item.
         id: MemoryId,
     },
+    /// `memory.update`: another item already has this text.
+    #[error("the memory already holds this text")]
+    MemoryItemExists,
     /// No such session in the history.
     #[error("unknown session {session_id}")]
     UnknownSession {
@@ -108,8 +111,8 @@ pub enum CommandError {
     #[error("the history cannot be read or changed")]
     HistoryUnavailable,
     /// The memory cannot be read or changed (`memory.list`,
-    /// `memory.forget`, `memory.clear`): the database failed. The reason is
-    /// in the log, not here.
+    /// `memory.update`, `memory.forget`, `memory.clear`): the database
+    /// failed. The reason is in the log, not here.
     #[error("the memory cannot be read or changed")]
     MemoryUnavailable,
     /// An argument is out of range or the settings break a rule.
@@ -265,6 +268,7 @@ impl CommandError {
             Self::ConnectionsUnavailable => "connections_unavailable",
             Self::ConnectionFailed { .. } => "connection_failed",
             Self::UnknownMemoryItem { .. } => "unknown_memory_item",
+            Self::MemoryItemExists => "memory_item_exists",
             Self::UnknownSession { .. } => "unknown_session",
             Self::HistoryUnavailable => "history_unavailable",
             Self::MemoryUnavailable => "memory_unavailable",
@@ -348,6 +352,7 @@ mod tests {
             CommandError::UnknownMemoryItem {
                 id: MemoryId::new("m1"),
             },
+            CommandError::MemoryItemExists,
             CommandError::UnknownSession {
                 session_id: SessionId::new("s1"),
             },

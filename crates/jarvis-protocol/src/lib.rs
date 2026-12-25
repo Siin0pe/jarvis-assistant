@@ -33,6 +33,7 @@ pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod connection;
+pub mod context_size;
 pub mod cpu;
 pub mod event;
 pub mod feed;
@@ -56,6 +57,7 @@ pub mod process;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
+pub mod spoken_name;
 pub mod theme;
 pub mod tool;
 pub mod traits;
@@ -83,6 +85,7 @@ pub use connection::{
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
 };
+pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
@@ -96,13 +99,14 @@ pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
-pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
+pub use mcp::{AttachedServer, CallObject, McpLauncher, McpSession, NoticeSender, ServerHost};
 pub use memory::{
-    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
+    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
+    MemoryStore,
 };
 pub use model::{
-    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LARGE_CONTEXT,
+    LOCAL_MODEL_SERVER, ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -172,4 +176,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 60;
+pub const PROTOCOL_VERSION: u32 = 64;

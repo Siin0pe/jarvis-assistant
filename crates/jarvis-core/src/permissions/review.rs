@@ -2,22 +2,25 @@
 //! announced and asked, a read let run unseen, and the plugins' tools
 //! learnt and forgotten.
 
+use std::collections::HashMap;
 use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    CallObject, Decision, Event, Lang, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
+    ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::assess::{self, Assessed};
+use super::ports::ObjectReader;
 use super::spoken::announcement;
 use super::{
-    PermissionGate, connections_card, named_card, plugins_card, sending_card, settings_card,
-    untrusted,
+    PermissionGate, connections_card, docs_card, drive_card, named_card, plugins_card,
+    sending_card, settings_card, sheets_card, untrusted,
 };
-use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
+use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 
 #[async_trait]
 impl PlanGate for PermissionGate {
@@ -51,9 +54,24 @@ impl PlanGate for PermissionGate {
         plugins_card::ask_to_turn_on(&mut planned, facts);
         // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.lang);
+        // A known account is linked only on the user's « oui » (ADR-0134).
+        connections_card::ask_to_link(&mut planned, &mut said, facts.lang);
         settings_card::word(&mut planned, facts);
+        // Online objects named only by an id are read from their server before
+        // the card shows; without a name, the step is refused (ADR-0145).
+        let objects = self
+            .resolve_objects(turn_id, &mut planned, &mut said, &mut reviewed, cancel)
+            .await;
         // What a connection sends or deletes is shown whole (ADR-0122).
         sending_card::word(&mut planned, &mut said, facts.lang);
+        // Google Drive change cards name the file and hide its raw id (ADR-0145).
+        drive_card::word(&mut planned, &mut said, &objects, facts.lang);
+        // Google Sheets change cards name the spreadsheet and show every cell
+        // (ADR-0146).
+        sheets_card::word(&mut planned, &mut said, &objects, facts.lang);
+        // Google Docs change cards name the document and show every change
+        // (ADR-0148).
+        docs_card::word(&mut planned, &mut said, &objects, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
@@ -181,4 +199,180 @@ impl PlanGate for PermissionGate {
             Ok::<_, Infallible>(())
         });
     }
+}
+
+impl PermissionGate {
+    /// Reads the name of the online object each validated step acts on through
+    /// the [`ObjectReader`](super::ObjectReader) port, bounded by
+    /// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0145). A step
+    /// whose object cannot be named (or whose lookup tool is set to « Jamais »)
+    /// is moved out of `planned`/`said` and into `reviewed` as refused.
+    async fn resolve_objects(
+        &self,
+        turn_id: &TurnId,
+        planned: &mut Vec<PlannedCall>,
+        said: &mut Vec<String>,
+        reviewed: &mut Vec<Reviewed>,
+        cancel: &CancellationToken,
+    ) -> HashMap<ToolCallId, String> {
+        let mut objects = HashMap::new();
+        let Some(reader) = self.inner.objects.get() else {
+            return objects;
+        };
+        let mut kept_planned = Vec::with_capacity(planned.len());
+        let mut kept_said = Vec::with_capacity(said.len());
+        let mut cancelled = false;
+        for (item, spoken) in planned.drain(..).zip(said.drain(..)) {
+            if cancelled {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    "the turn ended before the user answered".to_owned(),
+                );
+                continue;
+            }
+            let lookup_tool = reader.lookup_tool(&item.call);
+            if let Some(reason) = refused_even_without_card(lookup_tool, &item.call) {
+                refuse_call(reviewed, item.call, reason);
+                continue;
+            }
+            if !item.needs_validation {
+                kept_planned.push(item);
+                kept_said.push(spoken);
+                continue;
+            }
+            let Some(lookup_tool) = lookup_tool else {
+                kept_planned.push(item);
+                kept_said.push(spoken);
+                continue;
+            };
+            if self.inner.state.load().rules.refuses_tool(lookup_tool) {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    format!(
+                        "the {} could not be named because reading its metadata is set to Never \
+                         (Jamais)",
+                        noun(lookup_tool)
+                    ),
+                );
+                continue;
+            }
+            if let Some(reason) = invalid_object_call(lookup_tool, &item.call) {
+                refuse_call(reviewed, item.call, reason);
+                continue;
+            }
+            let outcome =
+                lookup_object(reader.as_ref(), turn_id, &item.call, lookup_tool, cancel).await;
+            match outcome {
+                Ok(CallObject::Named(name)) => {
+                    objects.insert(item.call.id.clone(), name);
+                    kept_planned.push(item);
+                    kept_said.push(spoken);
+                }
+                // `lookup_tool` already required a name from the server:
+                // `Unneeded` (e.g. connection detached mid-review) fails closed.
+                Ok(CallObject::Unknown | CallObject::Unneeded) => {
+                    let reason = unnamed(lookup_tool);
+                    refuse_call(reviewed, item.call, reason.to_owned());
+                }
+                Err(reason) => {
+                    refuse_call(reviewed, item.call, reason);
+                    if cancel.is_cancelled() {
+                        cancelled = true;
+                        for kept in kept_planned.drain(..) {
+                            refuse_call(
+                                reviewed,
+                                kept.call,
+                                "the turn ended before the user answered".to_owned(),
+                            );
+                        }
+                        kept_said.clear();
+                    }
+                }
+            }
+        }
+        *planned = kept_planned;
+        *said = kept_said;
+        objects
+    }
+}
+
+/// Why a call is refused whether or not a card asks: « Toujours » must not let
+/// a formula or an emptied cell through a simple write (ADR-0146), nor hidden
+/// characters into a document (ADR-0148).
+fn refused_even_without_card(lookup_tool: Option<&str>, call: &ToolCall) -> Option<String> {
+    match lookup_tool {
+        Some(sheets_card::LOOKUP_TOOL) => sheets_card::invalid_call(call),
+        Some(docs_card::LOOKUP_TOOL) => docs_card::invalid_call(call),
+        _ => None,
+    }
+}
+
+/// Why an object-lookup call cannot be shown on a card before calling Google.
+fn invalid_object_call(lookup_tool: &str, call: &ToolCall) -> Option<String> {
+    if lookup_tool == "get_file_metadata" {
+        drive_card::invalid_call(call)
+    } else {
+        None
+    }
+}
+
+/// Reads one step's online object name through `reader`, bounded by
+/// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0145).
+async fn lookup_object(
+    reader: &dyn ObjectReader,
+    turn_id: &TurnId,
+    call: &ToolCall,
+    lookup_tool: &str,
+    cancel: &CancellationToken,
+) -> Result<CallObject, String> {
+    let lookup_cancel = cancel.child_token();
+    let _cancel_on_drop = lookup_cancel.clone().drop_guard();
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => {
+            Err(format!("the turn ended before the {} could be named", noun(lookup_tool)))
+        }
+        () = tokio::time::sleep(TOOL_TIMEOUT) => {
+            Err(format!(
+                "reading the {} name timed out before asking the user, so the action was \
+                 refused",
+                noun(lookup_tool)
+            ))
+        }
+        found = reader.object(turn_id, call, lookup_cancel) => Ok(found),
+    }
+}
+
+/// What a lookup tool names, as the model reads it.
+fn noun(lookup_tool: &str) -> &'static str {
+    if lookup_tool == sheets_card::LOOKUP_TOOL {
+        "spreadsheet"
+    } else if lookup_tool == docs_card::LOOKUP_TOOL {
+        "document"
+    } else {
+        "file"
+    }
+}
+
+/// What the model reads when the object of a step could not be named.
+fn unnamed(lookup_tool: &str) -> &'static str {
+    if lookup_tool == sheets_card::LOOKUP_TOOL {
+        "the spreadsheet could not be named before asking the user, so nothing was done. Ask the \
+         user for its link, or to link Google Drive so that it can be found by its name"
+    } else if lookup_tool == docs_card::LOOKUP_TOOL {
+        "the document could not be named before asking the user, so nothing was done. Ask the \
+         user for its link, or to link Google Drive so that it can be found by its name"
+    } else {
+        "the file could not be named before asking the user, so the action was refused"
+    }
+}
+
+fn refuse_call(reviewed: &mut Vec<Reviewed>, mut call: ToolCall, reason: String) {
+    call.decision = Some(Decision::Deny);
+    reviewed.push(Reviewed {
+        call,
+        verdict: Verdict::Refuse { reason },
+    });
 }

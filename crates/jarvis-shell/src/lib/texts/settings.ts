@@ -8,6 +8,7 @@ import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ScreenReading } from "../protocol/ScreenReading";
+import type { ContextSize } from "../protocol/ContextSize";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import { connectionTexts } from "./connections";
@@ -159,6 +160,32 @@ export const settings = {
     other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : la lecture de l'écran n'a pas changé.",
   },
+  /** « Contexte » (`CoreSettings::contextSize`): what the model holds at once. */
+  contextSize: {
+    title: "Contexte",
+    intro: "Ce que le modèle garde en tête : la conversation et les documents.",
+    choices: {
+      automatic: { title: "Automatique", help: "128k si la carte graphique a la place, sinon 32k." },
+      "32k": { title: "32k", help: "La taille la plus légère pour la carte graphique." },
+      "128k": {
+        title: "128k",
+        help: "Garde plus de conversation. Si la carte n'a pas la place, les réponses ralentissent.",
+      },
+      "256k": {
+        title: "256k",
+        help: "Lit les plus longs documents. Si la carte n'a pas la place, les réponses ralentissent.",
+      },
+    } satisfies Record<ContextSize, { title: string; help: string }>,
+    /** The size the running model was launched with, in thousands of tokens (« 128k »). */
+    used: (tokens: number) => `Taille utilisée : ${Math.round(tokens / 1024)}k.`,
+    /** A model the user brought is not sized by this setting. */
+    brought: "Un modèle que tu apportes garde 32k.",
+    /** Applies the choice moved with the arrow keys. */
+    apply: "Utiliser cette taille",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le contexte n'a pas changé.",
+  },
   voice: {
     title: "Voix",
     wakeWord: "Réveiller Jarvis en disant son nom",
@@ -194,6 +221,8 @@ export const settings = {
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",
+    /** The test of the voice was accepted, or its sample plays. */
+    testStarted: "Essai lancé : Jarvis dit une phrase avec cette voix.",
     loading: "Lecture des réglages…",
     loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
@@ -285,6 +314,13 @@ export const settings = {
     turnedOff: "Les souvenirs gardés restent ci-dessous.",
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => `Retenu le ${day}`,
+    edit: "Modifier",
+    /** Names the button for a screen reader, with the item's text. */
+    editThis: (content: string) => `Modifier le souvenir : ${content}`,
+    /** Names the field that takes the text's place. */
+    editField: "Texte du souvenir",
+    save: "Enregistrer",
+    corrected: "Souvenir modifié.",
     forget: "Oublier",
     /** Names the button for a screen reader, with the item's text. */
     forgetThis: (content: string) => `Oublier le souvenir : ${content}`,
@@ -310,6 +346,7 @@ export const settings = {
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
+      exists: "Jarvis retient déjà ce texte dans un autre souvenir.",
       invalid: "Jarvis refuse ce réglage.",
       other: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

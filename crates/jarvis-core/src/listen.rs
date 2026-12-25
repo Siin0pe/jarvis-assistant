@@ -59,7 +59,7 @@ use transition::{Request, Rest, next};
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
 /// neither while a turn runs or Jarvis speaks. Only a pause asked for
-/// (« pause », `listen.pause`) leads to `Paused`, which keeps the
+/// (« pause », `listen.pause`, `conversation.suspend`) leads to `Paused`, which keeps the
 /// conversation for as long as it lasts. Only what addresses Jarvis counts
 /// as an exchange: a request accepted (its turn), an answer, a card
 /// answered. Speech alone holds neither the rest nor the window: a
@@ -211,7 +211,7 @@ impl ListenController {
 
     /// Stops listening and keeps the conversation (EF-26), for as long as
     /// the pause lasts: only the user asks for it (« pause »,
-    /// `listen.pause`). At rest, nothing changes. Returns the new state.
+    /// `listen.pause`, `conversation.suspend`). At rest, nothing changes. Returns the new state.
     pub async fn pause(&self) -> ListenState {
         self.apply(Request::Pause).await
     }

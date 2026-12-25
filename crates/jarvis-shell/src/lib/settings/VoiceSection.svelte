@@ -31,11 +31,13 @@
     processedMicrophone,
     refusalText,
     SYSTEM_MICROPHONE,
-    testRefusalText,
+    runVoiceTest,
+    testLine,
     voiceInUse,
     voiceOptions,
     withVoice,
     type VoiceChange,
+    type VoiceTest,
   } from "./voice";
 
   let {
@@ -56,8 +58,6 @@
   let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
-  /** Why the last « Tester la voix » failed, for the live region. */
-  let tested: string | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
   let refusal: string | null = $state(null);
@@ -88,6 +88,15 @@
   const voice = $derived(
     shown === null ? null : listed === null ? (shown.voices[shown.language] ?? null) : voiceInUse(listed, shown),
   );
+  const testLang = $derived(shown?.language);
+  /** How the last « Tester la voix » went; a change of voice or language forgets it. */
+  let tested = $derived.by<VoiceTest | null>(() => {
+    void voice;
+    void testLang;
+    return null;
+  });
+  const testSaid = $derived(testLine(tested, voice, testLang));
+  let presses = 0;
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
   const voiceHelp = $derived(
     voices === "failed"
@@ -112,19 +121,18 @@
   }
 
   async function testVoice(): Promise<void> {
-    if (shown === null) return;
+    if (shown === null || voice === null) return;
+    const press = ++presses;
     tested = null;
     const chosen = listed?.find((one) => one.id === voice);
-    if (chosen !== undefined && !chosen.installed) {
-      tested = (await playSample(chosen.id)) ? null : texts.voice.testNotDownloaded;
-      return;
-    }
-    try {
-      const outcome = await send({ type: "voice.test", lang: shown.language });
-      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : null;
-    } catch {
-      tested = texts.voice.testUnreachable;
-    }
+    const said = await runVoiceTest(
+      { kind: "started", voice, lang: shown.language },
+      chosen !== undefined && !chosen.installed ? texts.voice.testNotDownloaded : null,
+      send,
+      playSample,
+    );
+    // A later press owns the line: an older answer may come after its.
+    if (press === presses) tested = said;
   }
 
   async function load(): Promise<void> {
@@ -290,8 +298,8 @@
     {#if refusal !== null}
       <p class="note problem">{refusal}</p>
     {/if}
-    {#if tested !== null}
-      <p class="note problem">{tested}</p>
+    {#if testSaid !== null}
+      <p class="note" class:problem={testSaid.failed}>{testSaid.text}</p>
     {/if}
   </div>
 </section>

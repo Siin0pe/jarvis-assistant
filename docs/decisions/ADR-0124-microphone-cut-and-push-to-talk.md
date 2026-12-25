@@ -20,7 +20,7 @@ The voice chain runs in three modes, `listen`, `muted` and `ptt` ([ADR-0038](ADR
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 60: the event `voice.mode`, the command `voice.mute` in place of `voice.set_mode`, the refusal `microphone_closed`, the setting `pushToTalk`. The model changes `pushToTalk` as it does `wakeWord`, with the notice that undoes it; it can never open a microphone the user cut.
+- `PROTOCOL_VERSION` is 64: the event `voice.mode`, the command `voice.mute` in place of `voice.set_mode`, the refusal `microphone_closed`, the setting `pushToTalk`. The model changes `pushToTalk` as it does `wakeWord`, with the notice that undoes it; it can never open a microphone the user cut.
 - In push to talk a reply to an answer needs the key again.
 - The first-launch journey opened again in push to talk, or while the microphone is cut, does not hear « Jarvis » in its microphone step, which then offers « Passer ».
 - The echo canceller does not know the HUD's tones: the one that says the microphone opens may enter it. It is no speech, and is not measured.

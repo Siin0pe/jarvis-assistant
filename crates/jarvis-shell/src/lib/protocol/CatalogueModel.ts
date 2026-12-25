@@ -34,6 +34,11 @@ downloadBytes: Bytes,
  */
 vramMib: Mib, 
 /**
+ * The video memory each token of context takes beyond `vramMib`'s 32k
+ * (the KV cache in `q8_0`), computed from the model file's header.
+ */
+contextBytesPerToken: Bytes, 
+/**
  * The size of the card the tier is for, in GiB.
  */
 cardGib: Gib, 

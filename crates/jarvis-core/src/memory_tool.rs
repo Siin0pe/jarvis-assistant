@@ -13,21 +13,17 @@
 use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, MEMORY_ITEM_MAX_BYTES, ToolCall, ToolSpec};
+use jarvis_protocol::{
+    CORE_PLUGIN, CoreToolName, MEMORY_ITEM_MAX_BYTES, MemoryKind, ToolCall, ToolSpec,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::Instrument;
 
+use crate::memory::{PREFERENCE_MAX_CHARS, TextRefusal, memory_text};
+
 /// Name of the core tool that remembers a preference.
 pub(crate) const MEMORY_REMEMBER: &str = CoreToolName::MemoryRemember.as_str();
-
-/// Longest preference the model may remember, in characters of UTF-8.
-///
-/// A preference is a short sentence of the user's words, and the
-/// longest request kept is [`MEMORY_ITEM_MAX_BYTES`] bytes. The byte limit also applies, so
-/// that four recalled items still fit the system prompt's budget whatever
-/// the script.
-pub(crate) const PREFERENCE_MAX_CHARS: usize = 300;
 
 /// The arguments of `memory.remember`, parsed strictly: the model's output
 /// is untrusted (ADR-0007). Flat, with one field, as [`spec`] declares it.
@@ -92,25 +88,17 @@ pub(crate) fn check(call: &ToolCall) -> Result<(), String> {
 pub(crate) fn preference(arguments: &Value) -> Result<String, String> {
     let RememberArgs { text } = RememberArgs::deserialize(arguments)
         .map_err(|err| format!("memory.remember takes a text: {err}"))?;
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if text.is_empty() {
-        return Err("memory.remember needs a preference to remember".to_owned());
-    }
-    let characters = text.chars().count();
-    if characters > PREFERENCE_MAX_CHARS {
-        return Err(format!(
+    memory_text(MemoryKind::Preference, &text).map_err(|refusal| match refusal {
+        TextRefusal::Empty => "memory.remember needs a preference to remember".to_owned(),
+        TextRefusal::TooManyCharacters(characters) => format!(
             "memory.remember takes at most {PREFERENCE_MAX_CHARS} characters; \
              this preference has {characters}"
-        ));
-    }
-    if text.len() > MEMORY_ITEM_MAX_BYTES {
-        return Err(format!(
+        ),
+        TextRefusal::TooManyBytes(bytes) => format!(
             "memory.remember takes at most {MEMORY_ITEM_MAX_BYTES} bytes of UTF-8; \
-             this preference has {}",
-            text.len()
-        ));
-    }
-    Ok(text)
+             this preference has {bytes}"
+        ),
+    })
 }
 
 /// Answers `memory.remember`: the orchestrator.

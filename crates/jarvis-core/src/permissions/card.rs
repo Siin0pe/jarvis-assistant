@@ -2,9 +2,10 @@
 //! review, answered by `permission.decide` or a spoken « oui » / « non »
 //! (ADR-0106), closed whichever way the wait ends. A card that adds a
 //! connection (ADR-0105) takes only « non » by voice: its « oui » is a
-//! click on what the user reads. A leaf of the gate: the
-//! open cards and the rules of their answers live here, and the gate only
-//! delegates to them.
+//! click on what the user reads. One that links an account Jarvis knows
+//! (ADR-0134) takes both: the user still signs in in the browser. A leaf of
+//! the gate: the open cards and the rules of their answers live here, and
+//! the gate only delegates to them.
 
 use std::collections::HashMap;
 

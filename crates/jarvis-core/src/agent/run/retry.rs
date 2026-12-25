@@ -18,8 +18,14 @@ enum State {
     /// The request asks for a figure that changes, and no tool ran yet: an
     /// answer that gives one comes from memory (JAR-507).
     Checking,
+    /// The request asks for a calculation, and no tool gave one yet: a figure is
+    /// counted by the model, and asked again once (JAR-567).
+    Counting,
     /// First answer was cut unseen and unheard; the second try runs now.
     SecondAfterCut,
+    /// The model counted by itself; the second try runs now, and its answer
+    /// stands.
+    SecondAfterCount,
     /// First answer already streamed (its claim came after sentence 1); the
     /// second try runs held, only for any tool it calls.
     SecondAfterSaid { claimed_action: bool },
@@ -30,8 +36,9 @@ enum State {
     /// never shown: whatever the tool's result asks, it tells of a success
     /// or a breakdown, or offers the same step again (JAR-500).
     UserRefused,
-    /// The first answer said Jarvis changed something, after tools that only
-    /// read; the second try runs held, only for any tool it calls (JAR-502).
+    /// The first answer said Jarvis changed something (JAR-502) or was about
+    /// to do something (JAR-527), after tools that only read; the second try
+    /// runs held, only for any tool it calls.
     SecondAfterRead,
     /// Second try ended.
     Done,
@@ -76,6 +83,14 @@ impl Retry {
         }
     }
 
+    /// The state of a turn that asks for a calculation.
+    pub(super) fn counting() -> Self {
+        Self {
+            state: State::Counting,
+            changed: false,
+        }
+    }
+
     /// How the turn's first step thinks, `turn` being its own thinking: a
     /// short one makes the model call the tool that knows the figure.
     pub(super) fn first_thinking(&self, turn: Thinking) -> Thinking {
@@ -91,14 +106,12 @@ impl Retry {
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
-        if matches!(self.state, State::UserRefused | State::SecondAfterRead) {
-            return StepText::held();
-        }
-        if self.state == State::Checking {
-            return StepText::until_checked();
-        }
-        if self.state == State::Refused {
-            return StepText::of_step(false, false, Some(Watch::ActionOnly));
+        match self.state {
+            State::UserRefused | State::SecondAfterRead => return StepText::held(),
+            State::Checking | State::Counting => return StepText::until_checked(),
+            State::SecondAfterCount => return StepText::until_ended(),
+            State::Refused => return StepText::of_step(false, false, Some(Watch::ActionOnly)),
+            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {}
         }
         if acted {
             return StepText::new(true);
@@ -109,6 +122,8 @@ impl Retry {
                 State::SecondAfterCut => StepText::of_step(false, false, Some(Watch::ActionOnly)),
                 State::Idle
                 | State::Checking
+                | State::Counting
+                | State::SecondAfterCount
                 | State::Refused
                 | State::UserRefused
                 | State::SecondAfterRead
@@ -127,24 +142,35 @@ impl Retry {
         match end {
             PlanEnd::Refused => self.state = State::Refused,
             PlanEnd::UserRefused => self.state = State::UserRefused,
-            PlanEnd::Ran
-                if matches!(
-                    self.state,
-                    State::Refused | State::UserRefused | State::SecondAfterRead
-                ) =>
-            {
-                self.state = State::Done;
+            PlanEnd::Empty => {}
+            PlanEnd::Ran | PlanEnd::Failed => {
+                self.state = match self.state {
+                    State::Refused | State::UserRefused | State::SecondAfterRead => State::Done,
+                    // Written wrong: the calculation is still to be worked out.
+                    state @ (State::Counting | State::SecondAfterCount)
+                        if end == PlanEnd::Failed =>
+                    {
+                        state
+                    }
+                    State::Checking | State::Counting | State::SecondAfterCount => State::Idle,
+                    state @ (State::Idle
+                    | State::SecondAfterCut
+                    | State::SecondAfterSaid { .. }
+                    | State::Done) => state,
+                };
             }
-            PlanEnd::Ran if self.state == State::Checking => self.state = State::Idle,
-            PlanEnd::Ran | PlanEnd::Empty => {}
         }
     }
 
-    /// A step made a watched claim and called no tool, unsaid.
+    /// A step made a watched claim, or gave a figure to check, and called no
+    /// tool, unsaid.
     pub(super) const fn after_cut(&mut self) -> Next {
         match self.state {
-            State::Idle => {
-                self.state = State::SecondAfterCut;
+            State::Idle | State::Counting => {
+                self.state = match self.state {
+                    State::Counting => State::SecondAfterCount,
+                    _ => State::SecondAfterCut,
+                };
                 Next::AskAgain {
                     thinking: Thinking::Budget(SECOND_TRY_THINKING_TOKENS),
                     add_newline: false,
@@ -159,6 +185,7 @@ impl Retry {
                 Next::SayRefused
             }
             State::SecondAfterCut
+            | State::SecondAfterCount
             | State::SecondAfterSaid { .. }
             | State::SecondAfterRead
             | State::Refused
@@ -190,7 +217,7 @@ impl Retry {
             return self.after_reading(text, thinking, said);
         }
         match self.state {
-            State::Idle => {
+            State::Idle | State::Counting => {
                 let Some(second) = claims::second_try(text, thinking, false) else {
                     return Next::Finish;
                 };
@@ -220,19 +247,21 @@ impl Retry {
             }
             // With no figure in it, a question back or a true « je ne peux
             // pas »: the model already thought.
-            State::Checking | State::UserRefused | State::SecondAfterRead | State::Done => {
-                Next::Finish
-            }
+            State::Checking
+            | State::SecondAfterCount
+            | State::UserRefused
+            | State::SecondAfterRead
+            | State::Done => Next::Finish,
         }
     }
 
     /// An answer after tools ran: asked again when they only read and it says
-    /// Jarvis changed something. The second try has nothing to run twice.
+    /// Jarvis changed something, or announces a step it does not call. The second try has nothing to run twice.
     fn after_reading(&mut self, text: &str, thinking: Thinking, said: bool) -> Next {
         let false_claim = self.state == State::Idle
             && !self.changed
             && thinking == Thinking::Off
-            && claims::says_it_changed(text);
+            && (claims::says_it_changed(text) || claims::announces(text));
         if !false_claim {
             return Next::Finish;
         }

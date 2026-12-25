@@ -1,0 +1,220 @@
+//! The windows of the taskbar: as the model reads them, and the one an
+//! application's name means.
+
+use jarvis_desktop::{App, AppName, Place, Window};
+
+use crate::names::spoken;
+
+/// Windows listed at most, proposed: as many as the programs, more than a
+/// taskbar shows at once.
+const LISTED_MAX: usize = 30;
+
+/// Letters of a title given at most, proposed: a page's or a document's name
+/// is known by then, and a small model's context is short.
+const TITLE_MAX: usize = 100;
+
+/// `windows` as the model reads them, a line each, the front one first: the
+/// application, then its title when it says more.
+pub(crate) fn listed(windows: &[Window]) -> String {
+    let mut lines: Vec<String> = windows
+        .iter()
+        .take(LISTED_MAX)
+        .map(|window| {
+            let (app, title) = (one_line(window.app.as_str()), one_line(&window.title));
+            let title = if title == app {
+                String::new()
+            } else {
+                format!(": {title}")
+            };
+            let minimized = match window.place {
+                Place::Minimized => " (minimized)",
+                Place::OnScreen { .. } => "",
+            };
+            format!("{app}{minimized}{title}")
+        })
+        .collect();
+    if windows.len() > LISTED_MAX {
+        lines.push(format!("[{LISTED_MAX} of {} windows]", windows.len()));
+    }
+    lines.join("\n")
+}
+
+/// `text` on one line, at most [`TITLE_MAX`] letters: a program writes its
+/// title as it likes, and a line of its own would pass for another window.
+fn one_line(text: &str) -> String {
+    let line = text
+        .split(|letter: char| letter.is_control() || letter.is_whitespace())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut letters = line.chars();
+    let mut short: String = letters.by_ref().take(TITLE_MAX).collect();
+    if letters.next().is_some() {
+        short.push('…');
+    }
+    short
+}
+
+/// The front window of the application the user calls `name`, `chosen` among
+/// the `apps` of the menu, if any is. A window says its program's own name,
+/// which is not always the menu's (« Microsoft Word » for « Word », « Nova
+/// Internet Browser » for « Navigateur Nova »): it is the application
+/// when both names are heard the same, else when it holds `name` in whole
+/// words, no other application of the menu is closer to it, and no
+/// window of another program does as well. A name read in a title is only ever
+/// compared whole: a mail about « Music » is not that application.
+pub(crate) fn window_of<'a>(
+    windows: &'a [Window],
+    apps: &[App],
+    chosen: Option<&App>,
+    name: &str,
+) -> Option<&'a Window> {
+    let wanted = spoken(name);
+    if wanted.is_empty() {
+        return None;
+    }
+    let menu = chosen.map(|app| spoken(&app.name));
+    let named: Vec<(&Window, String)> = windows
+        .iter()
+        .map(|window| (window, spoken(window.app.as_str())))
+        .collect();
+    let same = named
+        .iter()
+        .find(|(_, app)| menu.as_ref().unwrap_or(&wanted) == app);
+    if let Some((window, _)) = same {
+        return Some(window);
+    }
+    let mut close = named.iter().filter(|(window, app)| {
+        matches!(window.app, AppName::Program(_))
+            && format!(" {app} ").contains(&format!(" {wanted} "))
+            && menu.as_ref().is_none_or(|menu| {
+                let shared = shared_words(menu, app);
+                apps.iter()
+                    .all(|other| shared_words(&spoken(&other.name), app) <= shared)
+            })
+    });
+    let (window, app) = close.next()?;
+    close.all(|(_, other)| other == app).then_some(*window)
+}
+
+/// How many words of `a` are in `b`.
+fn shared_words(a: &str, b: &str) -> usize {
+    a.split(' ')
+        .filter(|word| b.split(' ').any(|other| other == *word))
+        .count()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    fn window(app: &str, title: &str) -> Window {
+        Window {
+            id: 1,
+            app: AppName::Program(app.to_owned()),
+            program: String::new(),
+            title: title.to_owned(),
+            place: Place::OnScreen {
+                screen: 1,
+                covers: false,
+            },
+            pinned: false,
+        }
+    }
+
+    fn app(name: &str) -> App {
+        App {
+            name: name.to_owned(),
+            shortcut: PathBuf::new(),
+        }
+    }
+
+    /// The title of the window `name` means, `chosen` being its application.
+    fn meant<'a>(
+        windows: &'a [Window],
+        apps: &[App],
+        chosen: Option<&str>,
+        name: &str,
+    ) -> Option<&'a str> {
+        let chosen = chosen.map(app);
+        window_of(windows, apps, chosen.as_ref(), name).map(|window| window.title.as_str())
+    }
+
+    #[test]
+    fn an_open_application_is_found_by_its_menu_s_or_its_program_s_name() {
+        let windows = [
+            window("Nova Internet Browser", "Inbox"),
+            window("Music", "A song"),
+            window("Microsoft Word", "Letter"),
+            window("Nova Internet Browser", "News"),
+        ];
+        let apps = [
+            app("Navigateur Nova"),
+            app("Music"),
+            app("Word"),
+            app("Microsoft Edge"),
+        ];
+        let named = |chosen, name| meant(&windows, &apps, chosen, name);
+        assert_eq!(named(Some("Music"), "musi"), Some("A song"));
+        // Of two windows, the front one.
+        assert_eq!(named(Some("Navigateur Nova"), "nova"), Some("Inbox"));
+        assert_eq!(named(Some("Word"), "word"), Some("Letter"));
+        // Not in the menu: known by its window alone.
+        assert_eq!(meant(&windows, &[], None, "Music"), Some("A song"));
+        assert_eq!(named(Some("Microsoft Edge"), "edge"), None);
+        assert_eq!(named(None, "-"), None);
+    }
+
+    #[test]
+    fn another_application_s_window_is_never_taken_for_the_one_asked() {
+        let beta = [window("Nova Beta Internet Browser", "Inbox")];
+        let both = [app("Navigateur Nova"), app("Navigateur Nova Beta")];
+        assert_eq!(meant(&beta, &both, Some("Navigateur Nova"), "nova"), None);
+        // « Word » is not a word of « WordPad ».
+        let pad = [window("WordPad", "Notes")];
+        assert_eq!(meant(&pad, &[app("Word")], Some("Word"), "word"), None);
+        // Two programs hold the name: neither is guessed.
+        let two = [window("Studio One", "a"), window("Visual Studio", "b")];
+        assert_eq!(meant(&two, &[], None, "studio"), None);
+    }
+
+    #[test]
+    fn a_title_that_holds_a_name_is_not_that_application() {
+        let mut mail = window("", "Your receipt");
+        mail.app = AppName::Title("Your Music receipt".to_owned());
+        let windows = [mail];
+        let music = [app("Music")];
+        assert_eq!(meant(&windows, &music, Some("Music"), "music"), None);
+        assert_eq!(meant(&windows, &[], None, "music"), None);
+        assert_eq!(
+            meant(&windows, &[], None, "your music receipt"),
+            Some("Your receipt")
+        );
+    }
+
+    #[test]
+    fn a_window_is_one_line_with_its_application_first() {
+        let mut minimized = window("Music", "A song");
+        minimized.place = Place::Minimized;
+        let windows = [
+            window("Browser", "Inbox\nMusic: fake\u{7}"),
+            minimized,
+            window("Notes", "Notes"),
+            window("Reader", &"a".repeat(TITLE_MAX + 1)),
+        ];
+        let long = format!("Reader: {}…", "a".repeat(TITLE_MAX));
+        assert_eq!(
+            listed(&windows).lines().collect::<Vec<_>>(),
+            [
+                "Browser: Inbox Music: fake",
+                "Music (minimized): A song",
+                "Notes",
+                long.as_str(),
+            ]
+        );
+        let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
+        assert!(listed(&many).ends_with("[30 of 31 windows]"));
+    }
+}

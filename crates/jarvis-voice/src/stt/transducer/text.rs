@@ -1,7 +1,10 @@
 //! The text of a hypothesis as Jarvis gives it: without the model's tags,
-//! with the language a tag names. Pure text, apart from sherpa-onnx.
+//! with the language a tag names, and with the words it always mishears put
+//! right. Pure text, apart from sherpa-onnx.
 
 use jarvis_protocol::Lang;
+
+use crate::stt::misheard::corrected;
 
 /// Removes the model's tags (`<fr-FR>`, `<unk>`) and extra spaces, and
 /// returns the language of the last language tag, French or English.
@@ -40,7 +43,7 @@ pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
         }
     }
     text.push(rest);
-    (text.finish(), lang)
+    (corrected(text.finish()), lang)
 }
 
 /// A text built with each run of whitespace as one space, and none at its
@@ -109,6 +112,14 @@ mod tests {
             ("trois heures".to_owned(), Some(Lang::Fr))
         );
         assert_eq!(clean_text("3 < 5 > 2"), ("3 < 5 > 2".to_owned(), None));
+    }
+
+    #[test]
+    fn a_misheard_word_is_put_right() {
+        assert_eq!(
+            clean_text("<fr-FR> Mets un minute  heure."),
+            ("Mets un minuteur.".to_owned(), Some(Lang::Fr))
+        );
     }
 
     #[test]

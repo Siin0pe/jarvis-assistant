@@ -15,7 +15,7 @@ use super::{State, events};
 use crate::aec::{EchoReference, EchoTap};
 use crate::clock::{Clock, SystemClock};
 use crate::levels::Levels;
-use crate::tts::{Speaker, SpeakerSettings};
+use crate::tts::Speaker;
 
 /// Speech the echo canceller's reference holds before the listening thread
 /// reads it: the longest sentence the speaker hands to the output at once,
@@ -100,7 +100,6 @@ pub(super) fn open(
         let speaker = Speaker::start(
             speech.engine,
             Box::new(EchoTap::new(speech.output, reference)),
-            &SpeakerSettings::default(),
             Arc::clone(&clock),
             move |event| {
                 // The listening thread hears the voice start and stop: its
