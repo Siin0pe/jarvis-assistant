@@ -520,6 +520,48 @@ export default [
     mockup: FULL_BOARD,
     tickets: ["JAR-145"],
   },
+  // The large clock on the top left, corner actions on the top right,
+  // panels kept under 181 px on screen: 960 × 600 with each side of the
+  // function bar, 1280 × 800 with links drawn, and the light theme.
+  ...[
+    ["left", "barre à gauche"],
+    ["top", "barre en haut"],
+    ["right", "barre à droite"],
+  ].map(([bar, label]) => ({
+    name: bar === "left" ? "edges-960" : `edges-960-${bar}`,
+    title: `Plein écran 960 × 600 : grande horloge, panneaux et ${label} (?demo=edges&fixture=activity_turn&bar=${bar})`,
+    demo: "edges",
+    query: { fixture: "activity_turn", bar },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  })),
+  {
+    name: "edges-1280",
+    title: "Plein écran 1280 × 800 : grande horloge, panneaux et liens (?demo=edges&fixture=activity_turn&bar=left)",
+    demo: "edges",
+    query: { fixture: "activity_turn", bar: "left" },
+    t: 3000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-light",
+    title: "Plein écran en thème clair : grande horloge, icônes à droite et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-960-light",
+    title: "Plein écran 960 × 600 en thème clair : grande horloge et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  },
   {
     // A written answer after a minute of ticks: the curves of the CPU, the
     // GPU and the speed, the figures live.

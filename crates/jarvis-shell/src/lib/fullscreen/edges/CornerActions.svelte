@@ -1,6 +1,6 @@
 <script lang="ts">
   // The full screen's discreet actions: the settings, the history, the way
-  // to the orb (as Escape) and the help, in the header's top left corner. The
+  // to the orb (as Escape) and the help, in the header's top right corner. The
   // help lists the keys that work: shown on a click, closed by a second click,
   // Escape, or the focus leaving the corner. Real buttons, named for a screen reader by their
   // `aria-label` and their tooltip; the icons are inline SVG, drawn in the
@@ -175,8 +175,8 @@
     position: absolute;
     /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
     top: 100%;
-    /* In the top left corner: it opens toward the screen. */
-    left: 0;
+    /* In the top right corner: it opens toward the screen. */
+    right: 0;
     z-index: 1;
     padding: var(--space-2) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
@@ -208,7 +208,7 @@
     );
     position: absolute;
     top: 100%;
-    left: 0;
+    right: 0;
     z-index: 2;
     isolation: isolate;
     display: block;
