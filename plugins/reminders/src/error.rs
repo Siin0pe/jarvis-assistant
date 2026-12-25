@@ -20,7 +20,7 @@ pub enum RemindersError {
     /// from now, they would replace its whole duration.
     #[error(
         "nothing was changed: timeSaid adds or removes time. Work out \"at\" from the timer's \
-         end in reminders.list and call the tool again now with timeSaid empty, without asking."
+         end in reminders.list, or from now if that end has passed, and call the tool again now with timeSaid empty, without asking."
     )]
     Relative,
     /// A change gives the user's words and no date: only a timer is counted

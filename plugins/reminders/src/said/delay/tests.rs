@@ -2,7 +2,7 @@
 
 use jiff::SignedDuration;
 
-use super::{Delay, is_the_clock_of, names_a_timer, read};
+use super::{Delay, adds_or_removes, is_the_clock_of, names_a_timer, read};
 
 fn of(seconds: i64) -> Delay {
     Delay::Of(SignedDuration::from_secs(seconds))
