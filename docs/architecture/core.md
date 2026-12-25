@@ -290,7 +290,7 @@ Status: **partly built**: the core publishes its own notices (a failed model swi
 Notices (`notice`) tell the user something without being asked: a plugin disabled after three crashes, an update ready, or a plugin's notification, sent by its MCP server as `notifications/jarvis/notice` with the `notify` permission.
 A plugin's notice can carry buttons that run its own tools (`tool.run`, announced and validated like any call), and a tag: a later notice with the same tag replaces it, and `notifications/jarvis/notice_clear` closes it (`notice.closed`).
 
-**What comes next** (built, [ADR-0150](../decisions/ADR-0150-upcoming-item-pushed-by-plugins.md)): a plugin with the `notify` permission pushes its nearest item with `notifications/jarvis/upcoming` (`PluginUpcoming { next }`, a time and a title).
+**What comes next** (built, [ADR-0151](../decisions/ADR-0151-upcoming-item-pushed-by-plugins.md)): a plugin with the `notify` permission pushes its nearest item with `notifications/jarvis/upcoming` (`PluginUpcoming { next }`, a time and a title).
 The core (`upcoming.rs`) keeps one value per plugin that runs, cuts a title at 300 characters, removes the value when the plugin starts again, fails or is turned off, and publishes `upcoming.changed { next }`, the nearest of them, only when it changes; `status` carries it.
 It reads nothing into the title and never logs it.
 

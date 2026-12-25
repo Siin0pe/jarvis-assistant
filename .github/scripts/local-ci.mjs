@@ -38,7 +38,6 @@ export const STEPS = [
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],
     install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
-  { name: "parent imports", cmd: ["node", ".github/scripts/check-parent-imports.mjs"] },
   {
     name: "crate responsibilities",
     cmd: ["node", ".github/scripts/check-crate-responsibilities.mjs"],

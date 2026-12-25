@@ -1,4 +1,4 @@
-# ADR-0150: What comes next is pushed by plugins and kept by the core
+# ADR-0151: What comes next is pushed by plugins and kept by the core
 
 - Status: Proposed
 - Date: 2026-12-25
