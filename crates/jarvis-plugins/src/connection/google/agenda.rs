@@ -1,0 +1,339 @@
+//! Reads the nearest upcoming event from Google Agenda's `list_events` tool
+//! without the model (ADR-0151). Only timed events that have not started yet,
+//! within the next 7 days, titled, neither cancelled nor declined by the user
+//! are kept; titles are cleaned for display and never logged.
+
+use jarvis_protocol::connection::{is_invisible, reorders_text};
+use jarvis_protocol::{NextEventRequest, Timestamp, UpcomingItem};
+use rmcp::model::CallToolResult;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::session::NextEventReader;
+
+/// The Google Agenda MCP tool called in the background when set to « Toujours ».
+pub(crate) const LIST_EVENTS: &str = "list_events";
+
+/// Seven days, in milliseconds: matches the default `endTime` window of
+/// Google's `list_events` (`+7 days`,
+/// <https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events>).
+const SEVEN_DAYS_MS: u64 = 7 * 24 * 60 * 60 * 1_000;
+
+/// Google Agenda's upcoming-event reader, plugged into its
+/// [`RegisteredServer`](crate::RegisteredServer).
+pub(super) const READER: NextEventReader = NextEventReader {
+    request,
+    extract,
+};
+
+/// Google Agenda's upcoming-event reader, for wiring a test server like Google Agenda.
+#[must_use]
+pub fn google_agenda_next_event() -> NextEventReader {
+    READER
+}
+
+/// The `list_events` call run when the user set the whole tool to « Toujours ».
+/// `startTime` defaults to now and `endTime` to +7 days on Google's server.
+fn request() -> NextEventRequest {
+    NextEventRequest {
+        tool: LIST_EVENTS,
+        arguments: json!({ "orderBy": "startTime" }),
+    }
+}
+
+/// The response of Google Agenda's `list_events`, keeping only the fields
+/// Jarvis reads (unknown fields from Google's schema are ignored).
+#[derive(Deserialize)]
+struct ListEventsResponse {
+    events: Option<Vec<Value>>,
+}
+
+#[derive(Deserialize)]
+struct RawEvent {
+    summary: Option<String>,
+    status: Option<String>,
+    start: Option<RawStart>,
+    attendees: Option<Vec<RawAttendee>>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawStart {
+    Object {
+        #[serde(rename = "dateTime")]
+        date_time: Option<String>,
+    },
+    Text(String),
+}
+
+#[derive(Deserialize)]
+struct RawAttendee {
+    #[serde(rename = "self")]
+    is_self: Option<bool>,
+    #[serde(rename = "responseStatus")]
+    response_status: Option<String>,
+}
+
+/// Picks the earliest qualifying event still to start after `now`, within 7
+/// days, from `list_events`'s `structuredContent`. Returns `None` on an error
+/// result, unreadable JSON, or when nothing qualifies.
+pub(crate) fn extract(result: &CallToolResult, now: Timestamp) -> Option<UpcomingItem> {
+    if result.is_error.unwrap_or(false) {
+        return None;
+    }
+    let structured = result.structured_content.as_ref()?;
+    let response: ListEventsResponse = serde_json::from_value(structured.clone()).ok()?;
+    let events = response.events?;
+    let now_ms = now.get();
+    let latest_ms = now_ms.saturating_add(SEVEN_DAYS_MS);
+    events
+        .into_iter()
+        .filter_map(|raw| parse_event(raw, now_ms, latest_ms))
+        .min_by_key(|item| item.at_ms)
+}
+
+fn parse_event(raw: Value, now_ms: u64, latest_ms: u64) -> Option<UpcomingItem> {
+    let event: RawEvent = serde_json::from_value(raw).ok()?;
+    if event
+        .status
+        .as_deref()
+        .is_some_and(|status| status.eq_ignore_ascii_case("cancelled"))
+    {
+        return None;
+    }
+    if event.attendees.is_some_and(|attendees| {
+        attendees.iter().any(|attendee| {
+            attendee.is_self == Some(true)
+                && attendee
+                    .response_status
+                    .as_deref()
+                    .is_some_and(|status| status.eq_ignore_ascii_case("declined"))
+        })
+    }) {
+        return None;
+    }
+    let title = clean_title(event.summary.as_deref()?)?;
+    let at_ms = parse_start(event.start?)?;
+    if at_ms <= now_ms || at_ms > latest_ms {
+        return None;
+    }
+    Some(UpcomingItem {
+        at_ms: Timestamp::new(at_ms),
+        title,
+    })
+}
+
+/// Parses an RFC 3339 instant with time and offset; all-day `date` values
+/// (`YYYY-MM-DD`) carry no `dateTime` and return `None`.
+fn parse_start(start: RawStart) -> Option<u64> {
+    let text = match start {
+        RawStart::Object { date_time } => date_time?,
+        RawStart::Text(text) => text,
+    };
+    let instant: jiff::Timestamp = text.parse().ok()?;
+    u64::try_from(instant.as_millisecond()).ok()
+}
+
+/// Strips control and bidirectional reordering characters from an event title
+/// and rejects titles with no visible character.
+fn clean_title(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .chars()
+        .map(|ch| {
+            if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
+                ' '
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim();
+    let visible = |ch: char| !ch.is_whitespace() && !is_invisible(ch) && ch != '\u{2800}';
+    trimmed.chars().any(visible).then(|| trimmed.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ms(iso: &str) -> u64 {
+        let Ok(instant) = iso.parse::<jiff::Timestamp>() else {
+            panic!("valid timestamp: {iso}");
+        };
+        let Ok(ms) = u64::try_from(instant.as_millisecond()) else {
+            panic!("timestamp after epoch: {iso}");
+        };
+        ms
+    }
+
+    fn answer(structured: Value, is_error: bool) -> CallToolResult {
+        let Ok(result) = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": structured,
+            "isError": is_error,
+        })) else {
+            panic!("valid tool result");
+        };
+        result
+    }
+
+    #[test]
+    fn request_asks_list_events_ordered_by_start_time() {
+        let req = request();
+        assert_eq!(req.tool, "list_events");
+        assert_eq!(req.arguments, json!({ "orderBy": "startTime" }));
+    }
+
+    #[test]
+    fn picks_the_earliest_qualifying_event_within_seven_days() {
+        let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
+        let result = answer(
+            json!({
+                "events": [
+                    {
+                        "summary": "Later",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-26T09:00:00+01:00" }
+                    },
+                    {
+                        "summary": "Dentiste",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T14:30:00+01:00" }
+                    },
+                    {
+                        "summary": "Too far",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2027-01-05T10:00:00Z" }
+                    }
+                ]
+            }),
+            false,
+        );
+        assert_eq!(
+            extract(&result, now),
+            Some(UpcomingItem {
+                at_ms: Timestamp::new(ms("2026-12-25T13:30:00Z")),
+                title: "Dentiste".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn skips_all_day_started_cancelled_declined_and_untitled_events() {
+        let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
+        let result = answer(
+            json!({
+                "events": [
+                    {
+                        "summary": "Jour férié",
+                        "status": "confirmed",
+                        "start": { "date": "2026-12-25" }
+                    },
+                    {
+                        "summary": "En cours",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T09:30:00Z" }
+                    },
+                    {
+                        "summary": "Pile maintenant",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T10:00:00Z" }
+                    },
+                    {
+                        "summary": "Annulé",
+                        "status": "cancelled",
+                        "start": { "dateTime": "2026-12-25T11:00:00Z" }
+                    },
+                    {
+                        "summary": "Refusé par moi",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T11:30:00Z" },
+                        "attendees": [
+                            { "self": true, "responseStatus": "declined" }
+                        ]
+                    },
+                    {
+                        "summary": "   ",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T12:00:00Z" }
+                    },
+                    {
+                        "summary": "\u{200b}\u{2800}",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T12:15:00Z" }
+                    },
+                    {
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T12:30:00Z" }
+                    },
+                    {
+                        "summary": "Refusé par un autre",
+                        "status": "confirmed",
+                        "start": { "dateTime": "2026-12-25T13:00:00Z" },
+                        "attendees": [
+                            { "self": false, "responseStatus": "declined" },
+                            { "self": true, "responseStatus": "accepted" }
+                        ]
+                    }
+                ]
+            }),
+            false,
+        );
+        assert_eq!(
+            extract(&result, now),
+            Some(UpcomingItem {
+                at_ms: Timestamp::new(ms("2026-12-25T13:00:00Z")),
+                title: "Refusé par un autre".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn cleans_control_and_bidi_characters_from_titles() {
+        let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
+        let result = answer(
+            json!({
+                "events": [{
+                    "summary": "Point\u{202e}équipe\n2026",
+                    "start": { "dateTime": "2026-12-25T11:00:00Z" }
+                }]
+            }),
+            false,
+        );
+        assert_eq!(
+            extract(&result, now),
+            Some(UpcomingItem {
+                at_ms: Timestamp::new(ms("2026-12-25T11:00:00Z")),
+                title: "Point équipe 2026".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn returns_none_on_error_plain_text_empty_or_unreadable_response() {
+        let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
+        let errored = answer(
+            json!({
+                "events": [{
+                    "summary": "Dentiste",
+                    "start": { "dateTime": "2026-12-25T11:00:00Z" }
+                }]
+            }),
+            true,
+        );
+        assert_eq!(extract(&errored, now), None);
+
+        let text_only: CallToolResult = serde_json::from_value(json!({
+            "content": [{ "type": "text", "text": "{\"events\":[]}" }]
+        }))
+        .expect("valid tool result");
+        assert_eq!(extract(&text_only, now), None);
+
+        assert_eq!(extract(&answer(json!({}), false), now), None);
+        assert_eq!(extract(&answer(json!({ "events": [] }), false), now), None);
+        assert_eq!(
+            extract(&answer(json!({ "events": "not-a-list" }), false), now),
+            None
+        );
+    }
+}

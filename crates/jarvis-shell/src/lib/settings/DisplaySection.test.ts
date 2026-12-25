@@ -125,8 +125,9 @@ describe("« Affichage »", () => {
     expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, UPCOMING.title]);
   });
 
-  it("keeps the next reminder off the full screen when its switch is turned off", async () => {
+  it("keeps the next reminder or event off the full screen when its switch is turned off", async () => {
     const core = await open();
+    expect(core.root.textContent).toContain(UPCOMING.calendarNote);
     const input = list(core.root, UPCOMING.title) as unknown as HTMLInputElement;
     expect(input.checked).toBe(true);
     input.click();

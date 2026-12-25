@@ -27,7 +27,7 @@ export const chrome = {
   /** The line under the full screen's date. */
   upcoming: {
     /** Read before the time and the title by a screen reader. */
-    label: "Prochain rappel :",
+    label: "À venir :",
   },
   /** The model's state in the full screen's header. */
   modelState: {

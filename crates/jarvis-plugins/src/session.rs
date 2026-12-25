@@ -4,7 +4,8 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
-    CallObject, McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId,
+    CallObject, McpSession, NextEventRequest, PluginId, ProcessExit, Timestamp, ToolCall,
+    ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -24,6 +25,22 @@ use crate::{approval, convert, describe};
 /// that exits at once waits nothing: it is a ceiling (`docs/rules/numbers.md`).
 pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// How a registered server reads its nearest upcoming item without the model
+/// (for example Google Agenda's `list_events`, ADR-0151).
+#[derive(Clone, Copy)]
+pub struct NextEventReader {
+    pub(crate) request: fn() -> NextEventRequest,
+    pub(crate) extract: fn(&CallToolResult, Timestamp) -> Option<UpcomingItem>,
+}
+
+impl std::fmt::Debug for NextEventReader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NextEventReader")
+            .field("tool", &(self.request)().tool)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A plugin's MCP server, or a connection's, reached through `rmcp`.
 pub(crate) struct RmcpSession {
     plugin_id: PluginId,
@@ -35,6 +52,8 @@ pub(crate) struct RmcpSession {
     offered: Offered,
     /// How to read an object's name from the server before showing a card.
     object_lookup: Option<ObjectLookup>,
+    /// How to read the server's nearest upcoming item without the model.
+    next_event: Option<NextEventReader>,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -75,6 +94,7 @@ impl RmcpSession {
             known_failures: &[],
             offered: Offered::default(),
             object_lookup: None,
+            next_event: None,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -97,6 +117,12 @@ impl RmcpSession {
     /// Reads the name of an object before the permission card shows.
     pub(crate) fn with_object_lookup(mut self, lookup: Option<ObjectLookup>) -> Self {
         self.object_lookup = lookup;
+        self
+    }
+
+    /// Reads the nearest upcoming item without the model when the gate allows it.
+    pub(crate) fn with_next_event(mut self, reader: Option<NextEventReader>) -> Self {
+        self.next_event = reader;
         self
     }
 
@@ -260,6 +286,60 @@ impl McpSession for RmcpSession {
                     "could not read the object name before the card"
                 );
                 CallObject::Unknown
+            }
+        }
+    }
+
+    fn next_event_request(&self) -> Option<NextEventRequest> {
+        let reader = self.next_event?;
+        let request = (reader.request)();
+        self.tools
+            .iter()
+            .any(|spec| spec.name == request.tool)
+            .then_some(request)
+    }
+
+    async fn next_event(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<UpcomingItem> {
+        let reader = self.next_event?;
+        let expected = (reader.request)();
+        if call.tool != expected.tool
+            || !self.tools.iter().any(|spec| spec.name == call.tool)
+            || cancel.is_cancelled()
+        {
+            return None;
+        }
+        let arguments = match &call.arguments {
+            serde_json::Value::Object(map) => Some(map.clone()),
+            serde_json::Value::Null => None,
+            _other => return None,
+        };
+        let mut params = CallToolRequestParams::new(call.tool.clone());
+        params.arguments = arguments;
+        let result = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return None,
+            response = self.peer.call_tool_once(params) => response,
+        };
+        match result {
+            Ok(CallToolResponse::Complete(done)) => (reader.extract)(&done, now),
+            // An approval prompt (`InputRequired`) or any other response is
+            // never answered without the user.
+            Ok(_) => None,
+            Err(err) => {
+                let failure = describe::request(&err);
+                tracing::warn!(
+                    plugin_id = %self.plugin_id,
+                    server = %self.server,
+                    tool = %call.tool,
+                    failure,
+                    "could not read the next event"
+                );
+                None
             }
         }
     }

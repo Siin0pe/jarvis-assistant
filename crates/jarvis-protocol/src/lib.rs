@@ -102,7 +102,9 @@ pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
-pub use mcp::{AttachedServer, CallObject, McpLauncher, McpSession, NoticeSender, ServerHost};
+pub use mcp::{
+    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
     MemoryStore,

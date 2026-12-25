@@ -76,8 +76,9 @@ export const settings = {
   /** « Affichage »: how the main window takes the screen. */
   display: {
     upcoming: {
-      title: "Prochain rappel sous la date",
+      title: "Prochain rappel ou événement sous la date",
       help: "Désactive-le si ton écran est partagé.",
+      calendarNote: "L'agenda ne s'affiche que si list_events est réglé sur « Toujours » dans Fonctions.",
     },
     mode: {
       title: "Mode",

@@ -234,9 +234,18 @@ fn drive_reads_the_file_title_for_the_four_id_change_tools() {
     ] {
         assert_eq!(lookup.lookup_tool_for(tool), None);
     }
-    // Agenda and Gmail are unchanged.
+    // Agenda and Gmail have no object lookup.
     assert_eq!(servers(None)[0].object_lookup, None);
     assert_eq!(servers(None)[1].object_lookup, None);
+}
+
+#[test]
+fn only_agenda_reads_its_next_event_without_the_model() {
+    let list = servers(None);
+    assert!(list[0].next_event.is_some());
+    for server in &list[1..] {
+        assert!(server.next_event.is_none());
+    }
 }
 
 #[test]

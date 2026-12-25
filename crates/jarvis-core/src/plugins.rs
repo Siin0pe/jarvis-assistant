@@ -169,6 +169,12 @@ impl PluginHost {
         Self::listed(&self.inner)
     }
 
+    /// What comes next, shared with the background sources (ADR-0151).
+    #[must_use]
+    pub fn upcoming(&self) -> Upcoming {
+        self.inner.upcoming.clone()
+    }
+
     /// The plugins of `inner`, with their state.
     fn listed(inner: &Inner) -> Vec<PluginInfo> {
         inner

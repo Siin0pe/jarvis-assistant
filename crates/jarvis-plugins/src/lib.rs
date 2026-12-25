@@ -58,13 +58,13 @@ pub mod test_support;
 
 pub use connection::{
     AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, McpRegistry,
-    RegisteredClient, RegisteredServer, SystemBrowser, google_servers,
+    RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_next_event, google_servers,
 };
 pub use known_failure::KnownFailure;
 use notices::Notices;
 pub use object_lookup::ObjectLookup;
 pub use offered::{Kept, Offered, Reworded, Translated};
-pub use session::PLUGIN_EXIT_GRACE;
+pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};
 use session::RmcpSession;
 
 /// Starts each MCP server as a child process and speaks MCP over its
