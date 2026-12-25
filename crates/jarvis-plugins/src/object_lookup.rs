@@ -2,7 +2,7 @@
 //! acts on, before the permission gate shows its card (for example a Google
 //! Drive file's title from `get_file_metadata`, ADR-0145).
 
-use jarvis_protocol::connection::reorders_text;
+use jarvis_protocol::connection::{is_invisible, reorders_text};
 use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
 use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
 use serde_json::{Map, Value};
@@ -63,7 +63,8 @@ impl ObjectLookup {
     }
 
     /// The object's name from the lookup's structured JSON, never from free
-    /// text; `None` on an error result, a missing field or a blank value.
+    /// text; `None` on an error result, a missing field or a value with no
+    /// visible character.
     #[must_use]
     pub(crate) fn extract_name(&self, result: &CallToolResult) -> Option<String> {
         if result.is_error.unwrap_or(false) {
@@ -86,7 +87,10 @@ impl ObjectLookup {
             })
             .collect();
         let trimmed = cleaned.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+        // Braille Pattern Blank (U+2800) is drawn empty even though Unicode
+        // does not classify it as Default_Ignorable.
+        let visible = |ch: char| !ch.is_whitespace() && !is_invisible(ch) && ch != '\u{2800}';
+        trimmed.chars().any(visible).then(|| trimmed.to_owned())
     }
 }
 
@@ -231,5 +235,28 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(DRIVE.extract_name(&blank), None);
+    }
+
+    #[test]
+    fn refuses_a_title_with_no_visible_character_and_keeps_visible_names_unchanged() {
+        let answer = |title: &str| -> CallToolResult {
+            serde_json::from_value(json!({
+                "content": [],
+                "structuredContent": { "title": title },
+            }))
+            .unwrap()
+        };
+        for invisible in [
+            "\u{200b}",
+            "\u{200d}\u{fe0f}",
+            "\u{3164}",
+            "\u{2800}",
+            " \u{200b} \u{2800}\u{00a0}\u{3164} \u{200d}\u{fe0f} ",
+        ] {
+            assert_eq!(DRIVE.extract_name(&answer(invisible)), None, "{invisible:?}");
+        }
+        for visible in ["Été 👨‍👩‍👧.pdf", "Budget\u{200b}2026.pdf"] {
+            assert_eq!(DRIVE.extract_name(&answer(visible)).as_deref(), Some(visible));
+        }
     }
 }

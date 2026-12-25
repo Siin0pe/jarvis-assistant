@@ -6,9 +6,7 @@
 
 use std::collections::HashMap;
 
-use icu_properties::CodePointSetData;
-use icu_properties::props::DefaultIgnorableCodePoint;
-use jarvis_protocol::connection::{reorders_text, sheets};
+use jarvis_protocol::connection::{is_invisible, reorders_text, sheets};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -172,11 +170,6 @@ fn check_shown(text: &str) -> Result<(), String> {
         );
     }
     Ok(())
-}
-
-/// Unicode's `Default_Ignorable_Code_Point`: drawn as nothing.
-fn is_invisible(ch: char) -> bool {
-    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
 }
 
 /// Whether `text` would leave its cell looking empty. A leading apostrophe is
