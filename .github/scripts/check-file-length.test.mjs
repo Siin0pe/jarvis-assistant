@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { checked, lineCount, problems } from "./check-file-length.mjs";
+import { checked, lineCount, MAX_LINES, problems } from "./check-file-length.mjs";
 
 test("counts lines as wc -l does, a last line without a newline included", () => {
   assert.equal(lineCount(""), 0);
   assert.equal(lineCount("a\n"), 1);
   assert.equal(lineCount("a\nb"), 2);
   assert.equal(lineCount("a\nb\n"), 2);
+});
+
+test("default limit allows 800 lines and refuses 801", () => {
+  assert.equal(MAX_LINES, 800);
+  assert.deepEqual(problems([{ path: "a.rs", lines: 800 }], []), []);
+  assert.equal(problems([{ path: "a.rs", lines: 801 }], []).length, 1);
 });
 
 test("a file at the limit passes, one line past it fails", () => {
