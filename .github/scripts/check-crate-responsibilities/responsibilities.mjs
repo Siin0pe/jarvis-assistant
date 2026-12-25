@@ -393,6 +393,12 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-system",
+    crate: "rust_decimal",
+    module: "jarvis_system::calculate",
+    reason: "the rounding of a result, which the calculator's library gets wrong",
+  },
+  {
+    pkg: "jarvis-system",
     crate: "sysinfo",
     module: "jarvis_system::readings",
     reason: "the disks, processor, memory and programs the model asks about",
