@@ -8,11 +8,11 @@ import source from "./Answer.svelte?raw";
 
 const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
 
+const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+
 /** The declarations of the block whose selector is exactly `selector`. */
 function declarations(selector: string): Record<string, string> {
-  const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
-    ([, head]) => head.replace(/\s+/g, " ").trim() === selector,
-  );
+  const block = blocks.find(([, head]) => head.replace(/\s+/g, " ").trim() === selector);
   if (block === undefined) throw new Error(`no block for ${selector}`);
   return Object.fromEntries(
     block[2]
@@ -37,7 +37,7 @@ describe("the answer's style", () => {
     expect(ring.outline).toBe("var(--focus-ring)");
     expect(ring["outline-offset"]).toBe("var(--space-4)");
     expect(declarations(".scroll:focus-visible").outline).toBe("none");
-    const frames = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, head]) => head.includes("frame"));
+    const frames = blocks.filter(([, head]) => head.includes("frame"));
     for (const [, , body] of frames) expect(body).not.toMatch(/mask|overflow|clip-path/);
   });
 
