@@ -19,7 +19,7 @@ pub struct Offered {
 pub enum Kept {
     /// All of them but these: their arguments alone do not say what they do.
     AllBut(&'static [&'static str]),
-    /// Those of [`Offered::reworded`] only: a tool the server adds later
+    /// Those described in `reworded` only: a tool the server adds later
     /// would have a card that shows nothing of what it writes.
     Reworded,
 }
