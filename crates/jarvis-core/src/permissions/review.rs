@@ -14,10 +14,11 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::assess::{self, Assessed};
+use super::ports::ObjectReader;
 use super::spoken::announcement;
 use super::{
-    PermissionGate, connections_card, drive_card, named_card, plugins_card, sending_card,
-    settings_card, sheets_card, untrusted,
+    PermissionGate, connections_card, docs_card, drive_card, named_card, plugins_card,
+    sending_card, settings_card, sheets_card, untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 
@@ -66,6 +67,9 @@ impl PlanGate for PermissionGate {
         // Google Sheets change cards name the spreadsheet and show every cell
         // (ADR-0146).
         sheets_card::word(&mut planned, &mut said, &objects, facts.lang);
+        // Google Docs change cards name the document and show every change
+        // (ADR-0148).
+        docs_card::word(&mut planned, &mut said, &objects, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
@@ -256,28 +260,12 @@ impl PermissionGate {
                 );
                 continue;
             }
-            if lookup_tool == "get_file_metadata"
-                && let Some(reason) = drive_card::invalid_call(&item.call)
-            {
+            if let Some(reason) = invalid_object_call(lookup_tool, &item.call) {
                 refuse_call(reviewed, item.call, reason);
                 continue;
             }
-            let lookup_cancel = cancel.child_token();
-            let _cancel_on_drop = lookup_cancel.clone().drop_guard();
-            let outcome = tokio::select! {
-                biased;
-                () = cancel.cancelled() => {
-                    Err(format!("the turn ended before the {} could be named", noun(lookup_tool)))
-                }
-                () = tokio::time::sleep(TOOL_TIMEOUT) => {
-                    Err(format!(
-                        "reading the {} name timed out before asking the user, so the action was \
-                         refused",
-                        noun(lookup_tool)
-                    ))
-                }
-                found = reader.object(turn_id, &item.call, lookup_cancel) => Ok(found),
-            };
+            let outcome =
+                lookup_object(reader.as_ref(), turn_id, &item.call, lookup_tool, cancel).await;
             match outcome {
                 Ok(CallObject::Named(name)) => {
                     objects.insert(item.call.id.clone(), name);
@@ -312,10 +300,50 @@ impl PermissionGate {
     }
 }
 
+/// Why an object-lookup call cannot be shown on a card before calling Google.
+fn invalid_object_call(lookup_tool: &str, call: &ToolCall) -> Option<String> {
+    if lookup_tool == "get_file_metadata" {
+        drive_card::invalid_call(call)
+    } else if lookup_tool == docs_card::LOOKUP_TOOL {
+        docs_card::invalid_call(call)
+    } else {
+        None
+    }
+}
+
+/// Reads one step's online object name through `reader`, bounded by
+/// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0145).
+async fn lookup_object(
+    reader: &dyn ObjectReader,
+    turn_id: &TurnId,
+    call: &ToolCall,
+    lookup_tool: &str,
+    cancel: &CancellationToken,
+) -> Result<CallObject, String> {
+    let lookup_cancel = cancel.child_token();
+    let _cancel_on_drop = lookup_cancel.clone().drop_guard();
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => {
+            Err(format!("the turn ended before the {} could be named", noun(lookup_tool)))
+        }
+        () = tokio::time::sleep(TOOL_TIMEOUT) => {
+            Err(format!(
+                "reading the {} name timed out before asking the user, so the action was \
+                 refused",
+                noun(lookup_tool)
+            ))
+        }
+        found = reader.object(turn_id, call, lookup_cancel) => Ok(found),
+    }
+}
+
 /// What a lookup tool names, as the model reads it.
 fn noun(lookup_tool: &str) -> &'static str {
     if lookup_tool == sheets_card::LOOKUP_TOOL {
         "spreadsheet"
+    } else if lookup_tool == docs_card::LOOKUP_TOOL {
+        "document"
     } else {
         "file"
     }
@@ -325,6 +353,9 @@ fn noun(lookup_tool: &str) -> &'static str {
 fn unnamed(lookup_tool: &str) -> &'static str {
     if lookup_tool == sheets_card::LOOKUP_TOOL {
         "the spreadsheet could not be named before asking the user, so nothing was done. Ask the \
+         user for its link, or to link Google Drive so that it can be found by its name"
+    } else if lookup_tool == docs_card::LOOKUP_TOOL {
+        "the document could not be named before asking the user, so nothing was done. Ask the \
          user for its link, or to link Google Drive so that it can be found by its name"
     } else {
         "the file could not be named before asking the user, so the action was refused"

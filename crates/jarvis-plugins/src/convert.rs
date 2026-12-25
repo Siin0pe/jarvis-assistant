@@ -36,15 +36,32 @@ pub(crate) fn call_params(
         Value::Null => None,
         _other => return Err("the arguments must be a JSON object".to_owned()),
     };
-    let mut meta = serde_json::Map::new();
+    let mut params = CallToolRequestParams::new(call.tool.clone());
+    params.arguments = arguments;
+    params.meta = Some(turn_meta(turn_id));
+    Ok(params)
+}
+
+/// The `tools/call` request for a translated action (ADR-0148), carrying the
+/// target server tool's name, its translated arguments, and the turn's id.
+pub(crate) fn translated_params(
+    turn_id: &TurnId,
+    tool: &'static str,
+    arguments: serde_json::Map<String, Value>,
+) -> CallToolRequestParams {
+    let mut params = CallToolRequestParams::new(tool);
+    params.arguments = Some(arguments);
+    params.meta = Some(turn_meta(turn_id));
+    params
+}
+
+fn turn_meta(turn_id: &TurnId) -> RequestMetaObject {
+    let mut meta = serde_json::Map::with_capacity(1);
     meta.insert(
         MCP_META_TURN_ID.to_owned(),
         Value::String(turn_id.as_str().to_owned()),
     );
-    let mut params = CallToolRequestParams::new(call.tool.clone());
-    params.arguments = arguments;
-    params.meta = Some(RequestMetaObject(MetaObject(meta)));
-    Ok(params)
+    RequestMetaObject(MetaObject(meta))
 }
 
 /// The result the model reads. Content the protocol has no place for

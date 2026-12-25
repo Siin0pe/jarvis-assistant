@@ -135,14 +135,16 @@ describe("connections", () => {
       entry("gmail", "Gmail"),
       entry("google_drive", "Google Drive"),
       entry("google_sheets", "Google Sheets"),
+      entry("google_docs", "Google Docs"),
     ];
     const ids = (query: string) => matching(entries, query).map((one) => one.id);
-    expect(ids("")).toEqual(["google_calendar", "gmail", "google_drive", "google_sheets"]);
+    expect(ids("")).toEqual(["google_calendar", "gmail", "google_drive", "google_sheets", "google_docs"]);
     expect(ids(" GMAIL ")).toEqual(["gmail"]);
-    expect(ids("google")).toEqual(["google_calendar", "gmail", "google_drive", "google_sheets"]);
+    expect(ids("google")).toEqual(["google_calendar", "gmail", "google_drive", "google_sheets", "google_docs"]);
     expect(ids("événements")).toEqual(["google_calendar"]);
     expect(ids("fichiers")).toEqual(["google_drive"]);
     expect(ids("tableaux")).toEqual(["google_sheets"]);
+    expect(ids("documents")).toEqual(["google_docs"]);
     expect(ids("https://gmail.example/mcp")).toEqual([]);
   });
 

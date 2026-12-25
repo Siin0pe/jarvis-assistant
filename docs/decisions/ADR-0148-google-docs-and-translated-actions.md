@@ -1,0 +1,44 @@
+# ADR-0148: Google Docs in the catalogue, and translated actions for compound write tools
+
+- Status: Proposed
+- Date: 2026-12-25
+- Tickets: JAR-588
+- Amends [ADR-0121](ADR-0121-google-client-of-jarvis.md): a server may ask fewer rights than Google lists for its tools (same rule as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md))
+
+## Context
+
+Google publishes a managed MCP server for Google Docs (`https://docsmcp.googleapis.com/mcp/v1`). It exposes only two tools: `read_doc` and `update_doc` ([mcp-server-tools](https://developers.google.com/workspace/guides/mcp-server-tools)). `update_doc` forwards `documents.batchUpdate`, accepting dozens of request types (formatting, tables, headers, images, suggestions, comments) in a raw `requests` list.
+
+Exposing `update_doc` directly fails two rules: a small local model struggles to write valid `batchUpdate` payloads, and no confirmation card could honestly display arbitrary operations ([ADR-0122](ADR-0122-mail-sent-after-a-card.md)). Google Slides (`update_presentation`, JAR-590) has the exact same shape.
+
+## Decision
+
+1. **Translated actions live in `Offered` and run in `RmcpSession` right before sending.**
+   - `Offered` carries a static slice of `Translated` actions (`name`, `description`, `target`, required string `parameters`, and a pure `translate` function).
+   - When `Offered::apply` filters `tools/list`, any tool targeted by a `Translated` action (`update_doc`) is never offered; each `Translated` action is offered as a closed JSON Schema object only when the server actually advertises its target.
+   - The model, the permission gate and the confirmation card see only the narrow action and its plain arguments. Right before `tools/call`, `RmcpSession::call` translates the arguments into the target tool's request; a direct call to the hidden target is refused at the session boundary as well.
+   - Google's MCP form elicitation approval (`approval::answers`) still reads the original `ToolCall::decision`, so a « oui » on Jarvis's card answers Google's approval once for the translated call, and no unconfirmed call runs.
+2. **Google Docs enters the catalogue after Google Sheets, asking `documents` alone.**
+   - `CatalogueId::GoogleDocs` (`https://docsmcp.googleapis.com/mcp/v1`), signed in with Jarvis's Google client, requests only `https://www.googleapis.com/auth/documents`. Drive scopes (`drive.readonly`, `drive.file`) are not asked, for the same reason as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md): if a real account shows Google requires them, they are added and shown on the rights screen.
+3. **Three tools are offered**:
+   - `read_doc` (reworded, `commentsIncluded` omitted), and no tool Google adds later (`Kept::Reworded`).
+   - `append_to_doc (documentId, text)` → `update_doc` with one `insertText` request using `endOfSegmentLocation: { segmentId: "" }` (end of the main body).
+   - `replace_in_doc (documentId, find, replace)` → `update_doc` with one `replaceAllText` request using `containsText: { text: find, matchCase: true }` (case-sensitive literal match, no `searchByRegex`) and `replaceText: replace`.
+4. **The card of each change names the document and shows every character written** (`permissions/docs_card.rs`).
+   - Before showing the card, the gate reads the document's title through `ObjectReader` ([ADR-0145](ADR-0145-google-drive-and-object-lookup.md)) by calling `read_doc` with `documentId` and keeping only `structuredContent.content.title` (never free text). Without a title, or if `read_doc` is set to « Jamais », the step is refused with no card.
+   - Replacing explicitly states on the card that every occurrence changes. Arguments are parsed with `deny_unknown_fields`, and texts holding disallowed control, line-reordering or invisible characters are refused before any lookup (newlines, tabs, emoji joiners and variation selectors pass).
+
+## Consequences
+
+- `PROTOCOL_VERSION` is 61: `CatalogueId::GoogleDocs`, `ConnectionReading::Documents`, and `ConnectionChange::{AppendToDocuments, ReplaceInDocuments}` are added.
+- Google Slides (JAR-590) reuses `Translated` directly for `replace_in_slides` and `add_slide` behind `update_presentation`.
+- Formatting, tables, images, comments, suggestions, multiple tabs and empty document creation remain out of scope (document creation goes through Google Drive).
+- No release ships with Google Docs enabled until the Google Docs API (`docs.googleapis.com`) and the Docs MCP API (`docsmcp.googleapis.com`) are enabled in Jarvis's Google Cloud project and `documents` (sensitive) is added to OAuth verification (JAR-504).
+- Not tried with a real account: that `read_doc` returns the title at `structuredContent.content.title`, that `documents` alone is enough, and how Google answers `insertText` with `endOfSegmentLocation: { segmentId: "" }` and `replaceAllText` through `update_doc`.
+
+## Sources
+
+- [Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)
+- [Google Workspace MCP server tools](https://developers.google.com/workspace/guides/mcp-server-tools)
+- [Google Docs API scopes](https://developers.google.com/workspace/docs/api/auth)
+- [Google Docs API `documents.batchUpdate` requests](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request)

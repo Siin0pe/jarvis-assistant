@@ -87,6 +87,9 @@ mod tests {
             "update_file",
             "append_values",
             "update_values",
+            "read_doc",
+            "append_to_doc",
+            "replace_in_doc",
         ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }

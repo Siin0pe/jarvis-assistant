@@ -270,17 +270,30 @@ impl McpSession for RmcpSession {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
-        let params = match convert::call_params(turn_id, call) {
-            Ok(params) => params,
-            Err(reason) => return convert::error_result(&call.id, reason),
-        };
-        if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
-            let reason = format!(
-                "Nothing was done: `{unshown}` is not an argument of this tool here. Call it \
-                 again with its other arguments."
-            );
+        if self.offered.is_target(&call.tool) {
+            let reason = format!("Nothing was done: `{}` is not offered here.", call.tool);
             return convert::error_result(&call.id, reason);
         }
+        let params = match self.offered.translate(&call.tool, &call.arguments) {
+            Some(Ok(translated)) => {
+                convert::translated_params(turn_id, translated.tool, translated.arguments)
+            }
+            Some(Err(reason)) => return convert::error_result(&call.id, reason),
+            None => {
+                let params = match convert::call_params(turn_id, call) {
+                    Ok(params) => params,
+                    Err(reason) => return convert::error_result(&call.id, reason),
+                };
+                if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
+                    let reason = format!(
+                        "Nothing was done: `{unshown}` is not an argument of this tool here. Call \
+                         it again with its other arguments."
+                    );
+                    return convert::error_result(&call.id, reason);
+                }
+                params
+            }
+        };
         let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),

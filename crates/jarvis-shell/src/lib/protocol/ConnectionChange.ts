@@ -3,4 +3,4 @@
 /**
  * What a server of the catalogue can change.
  */
-export type ConnectionChange = "create_events" | "update_events" | "answer_invitations" | "write_drafts" | "send_mail" | "label_mail" | "create_filters" | "mark_spam" | "trash_mail" | "create_files" | "update_files" | "share_files" | "trash_files" | "append_rows" | "write_cells" | "write_formulas" | "clear_cells";
+export type ConnectionChange = "create_events" | "update_events" | "answer_invitations" | "write_drafts" | "send_mail" | "label_mail" | "create_filters" | "mark_spam" | "trash_mail" | "create_files" | "update_files" | "share_files" | "trash_files" | "append_rows" | "write_cells" | "write_formulas" | "clear_cells" | "append_to_documents" | "replace_in_documents";

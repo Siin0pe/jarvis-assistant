@@ -66,6 +66,7 @@ export const connectionTexts = {
         gmail: "Tes mails et tes brouillons",
         google_drive: "Tes fichiers et leurs contenus",
         google_sheets: "Tes tableaux et leurs cellules",
+        google_docs: "Tes documents et leur texte",
       } satisfies Record<CatalogueId, string>,
       choose: "Choisir",
       added: "Déjà ajouté",
@@ -131,6 +132,7 @@ export const connectionTexts = {
         gmail: "J'ai reçu des e-mails importants aujourd'hui ?",
         google_drive: "Quels sont mes derniers fichiers dans Drive ?",
         google_sheets: "Comment te désigner un de mes tableaux Google Sheets ?",
+        google_docs: "Comment te désigner un de mes documents Google Docs ?",
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => `« ${request} »`,
       askAnything: (name: string) =>
@@ -181,6 +183,7 @@ export const connectionTexts = {
       filters: "tes filtres",
       files: "tes fichiers et leur texte",
       spreadsheets: "tes tableaux et leurs cellules",
+      documents: "tes documents et leur texte",
     } satisfies Record<ConnectionReading, string>,
     /** What it changes, after « Avec ton accord ». */
     changing: {
@@ -201,6 +204,8 @@ export const connectionTexts = {
       write_cells: "écrire dans des cellules",
       write_formulas: "écrire une formule, avec ton accord à chaque fois",
       clear_cells: "vider des cellules, avec ton accord à chaque fois",
+      append_to_documents: "ajouter du texte à la fin d'un document",
+      replace_in_documents: "remplacer un passage partout dans un document",
     } satisfies Record<ConnectionChange, string>,
   },
 } as const;
