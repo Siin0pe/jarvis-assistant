@@ -146,3 +146,29 @@ async fn invalid_docs_arguments_are_refused_before_any_lookup_or_card() {
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
     assert!(events.try_recv().is_err(), "no card published");
 }
+
+#[tokio::test]
+async fn a_docs_change_set_to_always_is_still_refused_when_a_card_could_not_show_it() {
+    let session = docs(LookupMode::Named("Compte rendu".to_owned()));
+    let lookups = Arc::clone(&session.lookups);
+    let (gate, _reg, mut events, _saved) = wired_gate(
+        with_rules(vec![whole("append_to_doc", Decision::Allow)]),
+        session,
+        "mcp:docs",
+    )
+    .await;
+    let verdict = review_one(
+        &gate,
+        call(
+            "mcp:docs",
+            "c1",
+            "append_to_doc",
+            json!({ "documentId": "d1", "text": "a\u{202e}b" }),
+        ),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert!(matches!(verdict, Verdict::Refuse { .. }), "{verdict:?}");
+    assert_eq!(lookups.load(Ordering::SeqCst), 0);
+    assert!(events.try_recv().is_err(), "no card published");
+}

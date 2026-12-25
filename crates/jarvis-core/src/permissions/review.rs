@@ -230,11 +230,7 @@ impl PermissionGate {
                 continue;
             }
             let lookup_tool = reader.lookup_tool(&item.call);
-            // Checked without a card too: « Toujours » must not let a formula
-            // or an emptied cell through a simple write (ADR-0146).
-            if lookup_tool == Some(sheets_card::LOOKUP_TOOL)
-                && let Some(reason) = sheets_card::invalid_call(&item.call)
-            {
+            if let Some(reason) = refused_even_without_card(lookup_tool, &item.call) {
                 refuse_call(reviewed, item.call, reason);
                 continue;
             }
@@ -300,12 +296,21 @@ impl PermissionGate {
     }
 }
 
+/// Why a call is refused whether or not a card asks: « Toujours » must not let
+/// a formula or an emptied cell through a simple write (ADR-0146), nor hidden
+/// characters into a document (ADR-0148).
+fn refused_even_without_card(lookup_tool: Option<&str>, call: &ToolCall) -> Option<String> {
+    match lookup_tool {
+        Some(sheets_card::LOOKUP_TOOL) => sheets_card::invalid_call(call),
+        Some(docs_card::LOOKUP_TOOL) => docs_card::invalid_call(call),
+        _ => None,
+    }
+}
+
 /// Why an object-lookup call cannot be shown on a card before calling Google.
 fn invalid_object_call(lookup_tool: &str, call: &ToolCall) -> Option<String> {
     if lookup_tool == "get_file_metadata" {
         drive_card::invalid_call(call)
-    } else if lookup_tool == docs_card::LOOKUP_TOOL {
-        docs_card::invalid_call(call)
     } else {
         None
     }
