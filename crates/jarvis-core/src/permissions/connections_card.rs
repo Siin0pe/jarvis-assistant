@@ -122,6 +122,18 @@ const fn account_card(account: CatalogueId, lang: Lang) -> (&'static str, &'stat
              for your approval each time. If Google asks, its page opens in your browser, then I \
              go on with your request.",
         ),
+        (CatalogueId::GoogleSlides, Lang::Fr) => (
+            "Lier ton Google Slides",
+            "Je pourrai lire tes présentations et y ajouter des diapos. Remplacer du texte \
+             demandera ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton \
+             navigateur, puis je reprends ta demande.",
+        ),
+        (CatalogueId::GoogleSlides, Lang::En) => (
+            "Link your Google Slides",
+            "I will be able to read your presentations and add slides to them. Replacing text \
+             will ask for your approval each time. If Google asks, its page opens in your \
+             browser, then I go on with your request.",
+        ),
     }
 }
 
@@ -193,6 +205,11 @@ mod tests {
                 "lire tes tableaux",
             ),
             ("google_docs", "Lier ton Google Docs", "lire tes documents"),
+            (
+                "google_slides",
+                "Lier ton Google Slides",
+                "lire tes présentations",
+            ),
         ] {
             let mut calls = [planned(CORE_PLUGIN, "connections.link")];
             calls[0].call.arguments = json!({ "account": account });

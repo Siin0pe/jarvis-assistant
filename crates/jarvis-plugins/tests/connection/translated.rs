@@ -1,8 +1,8 @@
-//! Real [`HttpConnector`] + `RmcpSession` against a fake Google Docs MCP
-//! server over Streamable HTTP (ADR-0148): `update_doc` is never offered,
-//! `append_to_doc` and `replace_in_doc` translate right before sending,
-//! Google's approval form is still answered after translation, and the
-//! document title comes from `read_doc`.
+//! Real [`HttpConnector`] + `RmcpSession` against fake Google Docs and
+//! Google Slides MCP servers over Streamable HTTP (ADR-0148): the compound
+//! write tools are never offered, the narrow actions translate right before
+//! sending, Google's approval form is still answered after translation, and
+//! the file's title comes from its read tool.
 
 use std::sync::Arc;
 
@@ -40,11 +40,20 @@ fn docs_tools() -> Vec<Value> {
 async fn docs_session(
     metadata: MetadataReply,
 ) -> (Fake, Box<dyn McpSession>, jarvis_protocol::Connection) {
+    translated_session("docsmcp.googleapis.com", docs_tools(), "read_doc", metadata).await
+}
+
+async fn translated_session(
+    host: &str,
+    tools: Vec<Value>,
+    lookup_tool: &'static str,
+    metadata: MetadataReply,
+) -> (Fake, Box<dyn McpSession>, jarvis_protocol::Connection) {
     let fake = Fake::start(Behaviour {
         registers_none: true,
         endpoint: Endpoint::AsksApproval,
-        tools: docs_tools(),
-        metadata_tool: Some("read_doc"),
+        tools,
+        metadata_tool: Some(lookup_tool),
         metadata,
         ..Behaviour::default()
     })
@@ -53,19 +62,19 @@ async fn docs_session(
     let Ok(origin) = reqwest::Url::parse(&fake.base) else {
         panic!("the fake's address is not an origin");
     };
-    let Some(mut docs) = google_servers()
+    let Some(mut server) = google_servers()
         .into_iter()
-        .find(|server| server.origin.host_str() == Some("docsmcp.googleapis.com"))
+        .find(|server| server.origin.host_str() == Some(host))
     else {
-        panic!("Google Docs is missing from google_servers()");
+        panic!("{host} is missing from google_servers()");
     };
-    docs.origin = origin;
-    docs.client = Some(known_client());
+    server.origin = origin;
+    server.client = Some(known_client());
     let connector = HttpConnector::new(
         Arc::new(MemoryVault::default()),
         Arc::new(FollowingBrowser::default()),
     )
-    .with_registered(vec![docs]);
+    .with_registered(vec![server]);
     let signed_in = connector.authorize(&conn, Lang::Fr).await;
     assert!(signed_in.is_ok(), "{signed_in:?}");
     let Ok(session) = connector.connect(&conn).await else {
@@ -74,7 +83,7 @@ async fn docs_session(
     (fake, session, conn)
 }
 
-fn docs_call(
+fn server_call(
     conn: &jarvis_protocol::Connection,
     tool: &str,
     decision: Option<Decision>,
@@ -105,7 +114,7 @@ async fn docs_session_offers_translated_actions_never_update_doc_and_reads_title
     assert_eq!(names, ["read_doc", "append_to_doc", "replace_in_doc"]);
     assert!(!names.contains(&"update_doc"));
 
-    let append = docs_call(
+    let append = server_call(
         &conn,
         "append_to_doc",
         Some(Decision::Ask),
@@ -125,7 +134,7 @@ async fn docs_session_offers_translated_actions_never_update_doc_and_reads_title
 async fn translated_append_and_replace_answer_googles_approval_and_send_exact_update_doc() {
     let (fake, session, conn) = docs_session(MetadataReply::Missing).await;
 
-    let append = docs_call(
+    let append = server_call(
         &conn,
         "append_to_doc",
         Some(Decision::Ask),
@@ -137,7 +146,7 @@ async fn translated_append_and_replace_answer_googles_approval_and_send_exact_up
         .outcome;
     assert_eq!(outcome, ToolOutcome::Done);
 
-    let replace = docs_call(
+    let replace = server_call(
         &conn,
         "replace_in_doc",
         Some(Decision::Ask),
@@ -182,7 +191,7 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
     let (fake, session, conn) = docs_session(MetadataReply::Missing).await;
 
     for decision in [None, Some(Decision::Allow)] {
-        let append = docs_call(
+        let append = server_call(
             &conn,
             "append_to_doc",
             decision,
@@ -194,7 +203,7 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
         assert_ne!(result.outcome, ToolOutcome::Done, "{decision:?}");
     }
 
-    let direct = docs_call(
+    let direct = server_call(
         &conn,
         "update_doc",
         Some(Decision::Ask),
@@ -207,4 +216,86 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
 
     session.stop().await;
     assert_eq!(fake.behaviour.lock().ran, [] as [Value; 0]);
+}
+
+#[tokio::test]
+async fn slides_session_names_the_presentation_and_sends_one_update_per_change() {
+    let tools = [
+        "read_presentation",
+        "read_slide_page",
+        "read_slide_page_thumbnail",
+        "update_presentation",
+    ]
+    .iter()
+    .map(|name| json!({ "name": name, "inputSchema": { "type": "object", "properties": {} } }))
+    .collect();
+    let (fake, session, conn) = translated_session(
+        "slidesmcp.googleapis.com",
+        tools,
+        "read_presentation",
+        MetadataReply::Structured(json!({ "content": { "title": "Bilan" } })),
+    )
+    .await;
+    let names: Vec<&str> = session
+        .tools()
+        .iter()
+        .map(|tool| tool.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "read_presentation",
+            "read_slide_page",
+            "replace_in_slides",
+            "add_slide",
+        ]
+    );
+
+    let replace = server_call(
+        &conn,
+        "replace_in_slides",
+        Some(Decision::Ask),
+        json!({ "presentationId": "p-1", "find": "2025", "replace": "2026" }),
+    );
+    assert_eq!(session.object_tool(&replace), Some("read_presentation"));
+    assert_eq!(
+        session
+            .object(&TurnId::new("t1"), &replace, CancellationToken::new())
+            .await,
+        CallObject::Named("Bilan".to_owned())
+    );
+    let add = server_call(
+        &conn,
+        "add_slide",
+        Some(Decision::Ask),
+        json!({ "presentationId": "p-1", "title": "Suite", "text": "Un point" }),
+    );
+    for call in [&replace, &add] {
+        let outcome = session
+            .call(&TurnId::new("t1"), call, CancellationToken::new())
+            .await
+            .outcome;
+        assert_eq!(outcome, ToolOutcome::Done, "{}", call.tool);
+    }
+    let direct = server_call(
+        &conn,
+        "update_presentation",
+        Some(Decision::Ask),
+        json!({ "presentationId": "p-1", "requests": [] }),
+    );
+    let result = session
+        .call(&TurnId::new("t1"), &direct, CancellationToken::new())
+        .await;
+    assert_ne!(result.outcome, ToolOutcome::Done);
+
+    session.stop().await;
+    let behaviour = fake.behaviour.lock();
+    assert_eq!(
+        behaviour.ran_names,
+        ["update_presentation", "update_presentation"]
+    );
+    assert_eq!(
+        behaviour.ran[1]["requests"].as_array().map(Vec::len),
+        Some(3)
+    );
 }

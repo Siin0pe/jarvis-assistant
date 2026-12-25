@@ -34,6 +34,7 @@ fn each_server_asks_only_its_own_rights() {
         "auth/drive.",
         "auth/spreadsheets",
         "auth/documents",
+        "auth/presentations",
     ]) {
         assert!(server.scopes.iter().all(|scope| scope.contains(own)));
     }
@@ -317,6 +318,14 @@ fn docs_asks_only_the_documents_right() {
 }
 
 #[test]
+fn slides_asks_only_the_presentations_right() {
+    assert_eq!(
+        servers(None)[5].scopes,
+        ["https://www.googleapis.com/auth/presentations"]
+    );
+}
+
+#[test]
 fn offered_tool_names_are_unique_across_all_google_services() {
     let raw: &[(&[&str], Offered)] = &[
         (
@@ -384,6 +393,15 @@ fn offered_tool_names_are_unique_across_all_google_services() {
             SHEETS,
         ),
         (&["read_doc", "update_doc"], docs::OFFERED),
+        (
+            &[
+                "read_presentation",
+                "read_slide_page",
+                "read_slide_page_thumbnail",
+                "update_presentation",
+            ],
+            slides::OFFERED,
+        ),
     ];
     let mut seen = HashSet::new();
     for &(names, offered) in raw {

@@ -82,7 +82,8 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
             CatalogueId::Gmail,
             CatalogueId::GoogleDrive,
             CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs
+            CatalogueId::GoogleDocs,
+            CatalogueId::GoogleSlides
         ]
     );
     let waiting = tokio::spawn({
@@ -116,7 +117,8 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
             CatalogueId::GoogleCalendar,
             CatalogueId::GoogleDrive,
             CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs
+            CatalogueId::GoogleDocs,
+            CatalogueId::GoogleSlides
         ]
     );
 }
@@ -192,7 +194,8 @@ async fn an_account_is_not_linked_without_the_users_yes_nor_a_client() {
             CatalogueId::GoogleCalendar,
             CatalogueId::GoogleDrive,
             CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs
+            CatalogueId::GoogleDocs,
+            CatalogueId::GoogleSlides
         ]
     );
     assert!(link_gmail(&link).await.is_err(), "no client for Gmail");

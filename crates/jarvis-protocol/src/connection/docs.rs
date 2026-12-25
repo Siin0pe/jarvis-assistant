@@ -5,6 +5,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::arguments::{not_blank, replacement};
+
 /// Reads a document's text and title, which the card of a change names.
 pub const READ_DOC: &str = "read_doc";
 /// The server's compound write tool, never offered to the model directly.
@@ -59,22 +61,12 @@ impl ReplaceArguments {
     ///
     /// # Errors
     ///
-    /// Why they cannot run: a wrong shape, or a blank `find` or `replace`,
-    /// which would show as nothing on the card.
+    /// Why they cannot run: a wrong shape, a blank `find` or `replace`, which
+    /// would show as nothing on the card, or a `find` of several lines.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
         let read = Self::deserialize(arguments).map_err(|err| err.to_string())?;
         not_blank("documentId", &read.document_id)?;
-        not_blank("find", &read.find)?;
-        if !read.replace.is_empty() {
-            not_blank("replace", &read.replace)?;
-        }
+        replacement(&read.find, &read.replace)?;
         Ok(read)
     }
-}
-
-fn not_blank(argument: &str, value: &str) -> Result<(), String> {
-    if value.trim().is_empty() {
-        return Err(format!("`{argument}` cannot be empty or only spaces"));
-    }
-    Ok(())
 }

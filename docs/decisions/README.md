@@ -144,7 +144,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0145](ADR-0145-google-drive-and-object-lookup.md) | Google Drive in the catalogue (`drive.readonly`, `drive.file`, nine tools); the permission gate reads a file's title from Google before showing its card (`ObjectReader`, narrow exception to [0007](ADR-0007-permission-gate-and-tool-inputs.md)), refusing the step without a title; sharing and trashing ask every time | Proposed |
 | [0146](ADR-0146-google-sheets-rights-and-simple-tools.md) | Google Sheets in the catalogue (`spreadsheets` alone, without the Drive rights, against [0121](ADR-0121-google-client-of-jarvis.md)); six simple tools; clearing and formulas asked each time; the two simple writes refuse an empty value and a formula | Proposed |
 | [0147](ADR-0147-open-windows.md) | The open windows are listed with their application and title, an open application is brought to the front, the Store's are opened, and a look at the screen goes past Jarvis's own window | Proposed |
-| [0148](ADR-0148-google-docs-and-translated-actions.md) | Google Docs in the catalogue (`documents` alone); translated actions in `Offered` and `RmcpSession` hide `update_doc` behind `append_to_doc` and `replace_in_doc` (reused by Slides); title read from `read_doc` before the card | Proposed |
+| [0148](ADR-0148-google-docs-and-translated-actions.md) | Google Docs and Slides in the catalogue (`documents`, `presentations` alone); translated actions in `Offered` and `RmcpSession` hide `update_doc` behind `append_to_doc` and `replace_in_doc`, `update_presentation` behind `replace_in_slides` and `add_slide`; title read before the card | Proposed |
 
 ## Template
 
