@@ -35,7 +35,7 @@ pub(crate) use execute::TOOL_TIMEOUT;
 use answer::{Answer, answer};
 use mail::MailWork;
 pub(crate) use parts::Parts;
-use plan::{Within, run_plan};
+use plan::{Calls, Within, run_plan};
 use retry::Next;
 use said::StepText;
 use stop::{Stop, emit};
@@ -190,9 +190,15 @@ async fn turn(
             let aside = set_aside(parts, context, calls.collect(), &request.messages);
             // A call that never ran backs no claim.
             acted |= !aside.calls.is_empty();
+            if !aside.answers.is_empty() {
+                retry.note_calls(Calls::NotAllDone);
+            }
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
-            let (calls, held) = deferred.hold(aside.calls);
+            let (calls, held, cannot_load) = deferred.hold(aside.calls);
+            if cannot_load {
+                retry.note_calls(Calls::NotAllDone);
+            }
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
@@ -200,6 +206,7 @@ async fn turn(
                 .messages
                 .extend(held.into_iter().chain(aside.answers));
             mail = mail.max(outcome.mail);
+            retry.note_calls(outcome.calls);
             retry.after_plan(outcome.end, outcome.changed);
             if outcome.tools_joined || aside.already_linked {
                 let refreshed = refresh_tools(
@@ -229,6 +236,7 @@ async fn turn(
             return Err(malformed_twice(&read));
         }
         retried = true;
+        retry.note_calls(Calls::NotAllDone);
         request.messages.extend(not_run(model_ids, read));
     }
 

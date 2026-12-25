@@ -269,3 +269,31 @@ async fn a_live_request_may_be_answered_by_a_question() {
     .await;
     assert_eq!(story, ["text:Dans quelle ville ?", "done"]);
 }
+
+#[tokio::test]
+async fn a_narrated_step_and_a_disproved_refusal_are_said_only_when_the_tool_succeeded() {
+    let refusal = "Je n'ai pas accès aux deux derniers emails… ";
+    let given = "Voici tes deux derniers emails :\n1. Alex";
+    let turn = async |behavior: Behavior| {
+        let model = fakes::model(vec![
+            writes_then_calls(&["Je charge les ", "outils nécessaires…"], "mail.read"),
+            says(&[refusal, "Voici tes deux derniers ", "emails :\n", "1. Alex"]),
+        ]);
+        let tools = FakeTools::new(&[("jarvis.mail", "mail.read", behavior)]);
+        let events = run(
+            &agent(&model, &tools, &FakeGate::allowing()),
+            context("Lis-moi mes deux derniers mails.", vec![]),
+        )
+        .await;
+        story(&events)
+    };
+
+    assert_eq!(
+        turn(returns("two mails")).await,
+        ["use", "result", &format!("text:{given}"), "done"]
+    );
+    assert_eq!(
+        turn(Behavior::Fails("no account".to_owned())).await,
+        ["use", "result", &format!("text:{refusal}{given}"), "done"]
+    );
+}

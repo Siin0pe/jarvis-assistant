@@ -50,9 +50,22 @@ pub(super) enum PlanEnd {
     Ran,
 }
 
+/// How the calls of the turn went: the worst of them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Calls {
+    /// None ran yet.
+    #[default]
+    NoneRan,
+    /// Each one succeeded.
+    AllDone,
+    /// One failed, or was refused or set aside.
+    NotAllDone,
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
+    pub(super) calls: Calls,
     pub(super) quiet: Option<Quiet>,
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
@@ -116,6 +129,7 @@ pub(super) async fn run_plan(
     if calls.is_empty() {
         return Ok(PlanOutcome {
             end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
             changed: false,
@@ -124,6 +138,7 @@ pub(super) async fn run_plan(
     }
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
+    let mut ran = Calls::NoneRan;
     let mut quiet = None;
     let mut tools_joined = false;
     let mut changed = false;
@@ -195,6 +210,11 @@ pub(super) async fn run_plan(
                 (refuse(&call, reason, cancel, events).await?, None)
             }
         };
+        ran = ran.max(if result.outcome == ToolOutcome::Done {
+            Calls::AllDone
+        } else {
+            Calls::NotAllDone
+        });
         let text = result_text(&result);
         images.extend(
             result
@@ -213,6 +233,7 @@ pub(super) async fn run_plan(
     messages.extend(images_message(images));
     Ok(PlanOutcome {
         end,
+        calls: ran,
         quiet,
         tools_joined,
         changed,

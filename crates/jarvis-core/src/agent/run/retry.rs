@@ -6,7 +6,7 @@
 use jarvis_protocol::Thinking;
 
 use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
-use super::plan::PlanEnd;
+use super::plan::{Calls, PlanEnd};
 use super::said::StepText;
 
 /// Where the turn's single retry stands.
@@ -72,6 +72,8 @@ pub(super) struct Retry {
     state: State,
     /// Whether a call that may change something ran in the turn.
     changed: bool,
+    /// How the turn's calls went so far.
+    calls: Calls,
 }
 
 impl Retry {
@@ -80,6 +82,7 @@ impl Retry {
         Self {
             state: State::Checking,
             changed: false,
+            calls: Calls::NoneRan,
         }
     }
 
@@ -88,6 +91,7 @@ impl Retry {
         Self {
             state: State::Counting,
             changed: false,
+            calls: Calls::NoneRan,
         }
     }
 
@@ -101,11 +105,22 @@ impl Retry {
         }
     }
 
+    /// Calls of the turn went as `calls`.
+    pub(super) fn note_calls(&mut self, calls: Calls) {
+        self.calls = self.calls.max(calls);
+    }
+
+    /// The text of the next step, which knows whether every call succeeded.
+    pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+        self.watched(acted, second, thinking)
+            .after_success(self.calls == Calls::AllDone)
+    }
+
     /// The text of the next step: before any tool, a first step watches for
     /// any claim while thinking is off; a second try after a cut watches for
     /// action claims so a repeated false claim is never shown (while a true
     /// refusal passes through); a second try after a said answer is held.
-    pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
+    fn watched(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
         match self.state {
             State::UserRefused | State::SecondAfterRead => return StepText::held(),
             State::Checking | State::Counting => return StepText::until_checked(),
