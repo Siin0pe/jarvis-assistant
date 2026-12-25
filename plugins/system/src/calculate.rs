@@ -54,7 +54,7 @@ static WRITTEN_WRONG: LazyLock<Result<RegexSet, regex::Error>> =
 const NUMBERS: &str = "write numbers with one point and no space: 2349.90, 1250000";
 /// A number whose thousands may be apart. `1 250` and `1.250.000` are joined,
 /// since a small model often asks the user instead of writing them again;
-/// `1.250` alone is one and a quarter, and `1.000` alone nobody can tell.
+/// `1.035` alone has decimals, and `3.500` alone nobody can tell.
 static THOUSANDS: LazyLock<Result<Regex, regex::Error>> =
     LazyLock::new(|| Regex::new(r"\b\d{1,3}(?:(?:\.\d{3})+|(?:\s\d{3})+)\b"));
 
@@ -141,10 +141,16 @@ pub fn calculate(expression: &str) -> Result<String, SystemError> {
     };
     let one_point = |number: &str| number.matches('.').count() == 1;
     let apart = numbers().any(|number| !one_point(number));
-    // Beside `1.250.000`, `350.000` has thousands and `1.035` may have.
-    if numbers().any(|number| one_point(number) && number.ends_with(".000") != apart) {
-        return Err(refused(NUMBERS));
-    }
+    // Beside `1.250.000`, `350.000` has thousands and `1.035` may have. Alone,
+    // nobody writes the last zero of 3.500, but a model that copies 3 500.
+    let unsure = numbers().find(|number| {
+        one_point(number)
+            && if apart {
+                !number.ends_with(".000")
+            } else {
+                number.ends_with('0') && !number.starts_with('0')
+            }
+    });
     let expression = if apart {
         thousands.replace_all(expression, |number: &Captures<'_>| {
             number[0].replace(|c: char| !c.is_ascii_digit(), "")
@@ -157,6 +163,21 @@ pub fn calculate(expression: &str) -> Result<String, SystemError> {
     let wrong = WRITTEN_WRONG.as_ref().map_err(broken)?;
     if let Some(rule) = wrong.matches(&expression).iter().next() {
         return Err(refused(REFUSED[rule].1));
+    }
+    if let Some(number) = unsure {
+        let whole = number.replace('.', "");
+        let decimal = if apart {
+            format!("{number}0")
+        } else {
+            number
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_owned()
+        };
+        return Err(refused(&format!(
+            "{number} is not clear: if the user wrote it with a point, it is {whole}, as in \
+             French: write {whole}; if with a comma, write {decimal}"
+        )));
     }
     let digits = DIGITS.as_ref().map_err(broken)?;
     let expression = digits.replace_all(&expression, "");
