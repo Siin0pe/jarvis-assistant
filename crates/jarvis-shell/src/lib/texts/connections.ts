@@ -205,7 +205,7 @@ export const connectionTexts = {
       write_formulas: "écrire une formule, avec ton accord à chaque fois",
       clear_cells: "vider des cellules, avec ton accord à chaque fois",
       append_to_documents: "ajouter du texte à la fin d'un document",
-      replace_in_documents: "remplacer un passage partout dans un document",
+      replace_in_documents: "remplacer un passage partout dans un document, avec ton accord à chaque fois",
     } satisfies Record<ConnectionChange, string>,
   },
 } as const;

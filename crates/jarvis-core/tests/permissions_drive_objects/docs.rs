@@ -172,3 +172,27 @@ async fn a_docs_change_set_to_always_is_still_refused_when_a_card_could_not_show
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
     assert!(events.try_recv().is_err(), "no card published");
 }
+
+#[tokio::test]
+async fn replacing_in_a_document_asks_even_when_set_to_always() {
+    let session = docs(LookupMode::Named("Compte rendu".to_owned()));
+    let (gate, _reg, mut events, _saved) = wired_gate(
+        with_rules(vec![whole("replace_in_doc", Decision::Allow)]),
+        session,
+        "mcp:docs",
+    )
+    .await;
+    let gate_task = gate.clone();
+    let tool_call = call(
+        "mcp:docs",
+        "c1",
+        "replace_in_doc",
+        json!({ "documentId": "d1", "find": "a", "replace": "" }),
+    );
+    let review = tokio::spawn(async move {
+        review_one(&gate_task, tool_call, &CancellationToken::new()).await
+    });
+    let plan = next_card(&mut events).await;
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
+    assert_eq!(review.await.unwrap(), Verdict::Allow);
+}

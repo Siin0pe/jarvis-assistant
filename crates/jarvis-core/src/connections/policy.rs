@@ -9,11 +9,12 @@
 
 use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
-/// The words of a tool that cannot be taken back, exposes data to others, or
-/// writes a formula, which can call an address on the internet (ADR-0122,
-/// ADR-0145, ADR-0146).
-const IRREVERSIBLE: [&str; 8] = [
-    "send", "reply", "forward", "delete", "share", "trash", "clear", "formula",
+/// The words of a tool that cannot be taken back, exposes data to others,
+/// writes a formula, which can call an address on the internet, or replaces
+/// every matching passage, which can empty a document (ADR-0122, ADR-0145,
+/// ADR-0146, ADR-0148).
+const IRREVERSIBLE: [&str; 9] = [
+    "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
 ];
 
 /// Why `tool`, a connection's, asks.
@@ -75,6 +76,7 @@ mod tests {
             "trash_thread",
             "batch_clear_values",
             "update_formulas",
+            "replace_in_doc",
         ] {
             assert!(reason(tool).this_time_only(), "{tool}");
         }
@@ -89,7 +91,6 @@ mod tests {
             "update_values",
             "read_doc",
             "append_to_doc",
-            "replace_in_doc",
         ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }

@@ -17,7 +17,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
    - `Offered` carries a static slice of `Translated` actions (`name`, `description`, `target`, required string `parameters`, and a pure `translate` function).
    - When `Offered::apply` filters `tools/list`, any tool targeted by a `Translated` action (`update_doc`) is never offered; each `Translated` action is offered as a closed JSON Schema object only when the server actually advertises its target.
    - The model, the permission gate and the confirmation card see only the narrow action and its plain arguments. Right before `tools/call`, `RmcpSession::call` translates the arguments into the target tool's request; a direct call to the hidden target is refused at the session boundary as well.
-   - Google's MCP form elicitation approval (`approval::answers`) still reads the original `ToolCall::decision`, so a « oui » on Jarvis's card answers Google's approval once for the translated call, and no unconfirmed call runs.
+   - Google's MCP form elicitation approval (`approval::answers`) still reads the original `ToolCall::decision`, so a « oui » on Jarvis's card answers Google's approval once for the translated call, and a form Google asks for a call with no card is left unanswered.
 2. **Google Docs enters the catalogue after Google Sheets, asking `documents` alone.**
    - `CatalogueId::GoogleDocs` (`https://docsmcp.googleapis.com/mcp/v1`), signed in with Jarvis's Google client, requests only `https://www.googleapis.com/auth/documents`. Drive scopes (`drive.readonly`, `drive.file`) are not asked, for the same reason as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md): if a real account shows Google requires them, they are added and shown on the rights screen.
 3. **Three tools are offered**:
@@ -26,6 +26,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
    - `replace_in_doc (documentId, find, replace)` → `update_doc` with one `replaceAllText` request using `containsText: { text: find, matchCase: true }` (case-sensitive literal match, no `searchByRegex`) and `replaceText: replace`.
 4. **The card of each change names the document and shows every character written** (`permissions/docs_card.rs`).
    - Before showing the card, the gate reads the document's title through `ObjectReader` ([ADR-0145](ADR-0145-google-drive-and-object-lookup.md)) by calling `read_doc` with `documentId` and keeping only `structuredContent.content.title` (never free text). Without a title, or if `read_doc` is set to « Jamais », the step is refused with no card.
+   - `replace_in_doc` is asked each time (`replace` joins the words of `connections/policy.rs`): one call can change or empty a whole document, so « Toujours » and the rules do not cover it. `append_to_doc` only adds, and can be set to « Toujours », like the simple writes of Drive and Sheets: it then runs with no card, its arguments still checked.
    - Replacing explicitly states on the card that every occurrence changes. Arguments are parsed with `deny_unknown_fields`, and texts holding disallowed control, line-reordering or invisible characters are refused before any lookup (newlines, tabs, emoji joiners and variation selectors pass).
 
 ## Consequences
