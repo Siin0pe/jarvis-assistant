@@ -55,6 +55,12 @@ pub enum SystemError {
         /// The folders heard the same, sorted.
         near: Vec<String>,
     },
+    /// A window identifier that is invalid, no longer open, or Jarvis's own.
+    #[error(
+        "window {0:?} is not among the open windows: call system.programs again to read the \
+         current list"
+    )]
+    UnknownWindow(String),
 }
 
 /// `near` as the model reads it after the error.

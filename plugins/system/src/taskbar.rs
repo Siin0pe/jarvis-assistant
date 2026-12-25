@@ -14,29 +14,39 @@ const LISTED_MAX: usize = 30;
 const TITLE_MAX: usize = 100;
 
 /// `windows` as the model reads them, a line each, the front one first: the
-/// application, then its title when it says more.
+/// identifier, then the application and its title in « » so the permission
+/// gate's card names the window (ADR-0112, ADR-0149).
 pub(crate) fn listed(windows: &[Window]) -> String {
     let mut lines: Vec<String> = windows
         .iter()
         .take(LISTED_MAX)
         .map(|window| {
             let (app, title) = (one_line(window.app.as_str()), one_line(&window.title));
-            let title = if title == app {
-                String::new()
+            let name = if title == app {
+                app
             } else {
-                format!(": {title}")
+                format!("{app}: {title}")
             };
             let minimized = match window.place {
                 Place::Minimized => " (minimized)",
                 Place::OnScreen { .. } => "",
             };
-            format!("{app}{minimized}{title}")
+            format!("- w{}: « {name} »{minimized}", window.id)
         })
         .collect();
     if windows.len() > LISTED_MAX {
         lines.push(format!("[{LISTED_MAX} of {} windows]", windows.len()));
     }
     lines.join("\n")
+}
+
+/// Parses a window identifier written by [`listed`] (`w<number>`).
+pub(crate) fn parse_window_id(id: &str) -> Option<usize> {
+    let digits = id.strip_prefix('w')?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok()
 }
 
 /// `text` on one line, at most [`TITLE_MAX`] letters: a program writes its
@@ -195,26 +205,40 @@ mod tests {
     }
 
     #[test]
-    fn a_window_is_one_line_with_its_application_first() {
+    fn a_window_is_one_line_with_its_id_and_application_first() {
         let mut minimized = window("Music", "A song");
+        minimized.id = 2;
         minimized.place = Place::Minimized;
+        let mut notes = window("Notes", "Notes");
+        notes.id = 3;
+        let mut reader = window("Reader", &"a".repeat(TITLE_MAX + 1));
+        reader.id = 4;
         let windows = [
             window("Browser", "Inbox\nMusic: fake\u{7}"),
             minimized,
-            window("Notes", "Notes"),
-            window("Reader", &"a".repeat(TITLE_MAX + 1)),
+            notes,
+            reader,
         ];
-        let long = format!("Reader: {}…", "a".repeat(TITLE_MAX));
+        let long = format!("- w4: « Reader: {}… »", "a".repeat(TITLE_MAX));
         assert_eq!(
             listed(&windows).lines().collect::<Vec<_>>(),
             [
-                "Browser: Inbox Music: fake",
-                "Music (minimized): A song",
-                "Notes",
+                "- w1: « Browser: Inbox Music: fake »",
+                "- w2: « Music: A song » (minimized)",
+                "- w3: « Notes »",
                 long.as_str(),
             ]
         );
         let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
         assert!(listed(&many).ends_with("[30 of 31 windows]"));
+    }
+
+    #[test]
+    fn only_a_plain_window_id_parses() {
+        assert_eq!(parse_window_id("w1"), Some(1));
+        assert_eq!(parse_window_id("w4200"), Some(4200));
+        for bad in ["", "1", "w", "w-1", "w+1", "w1a", " w1"] {
+            assert_eq!(parse_window_id(bad), None, "{bad:?}");
+        }
     }
 }

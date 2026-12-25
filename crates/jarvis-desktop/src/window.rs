@@ -57,6 +57,33 @@ pub enum Place {
     },
 }
 
+/// Where to put an open window (ADR-0149).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrangement {
+    /// Reduced to the taskbar.
+    Minimized,
+    /// Filling the working area of its screen.
+    Maximized,
+    /// Back to its normal size and place, when minimized or maximized.
+    Restored,
+    /// The left half of its screen's working area.
+    Left,
+    /// The right half of its screen's working area.
+    Right,
+    /// The next screen, keeping its relative place and maximized state.
+    OtherScreen,
+}
+
+/// Whether a window closed after being asked to (ADR-0149).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseOutcome {
+    /// No longer among the open windows of the taskbar.
+    Closed,
+    /// Still open after the wait: the application may be asking whether to
+    /// save unsaved work.
+    StillOpen,
+}
+
 impl Window {
     /// Whether it is one of Jarvis's own.
     #[must_use]

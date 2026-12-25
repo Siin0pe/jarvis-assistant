@@ -412,6 +412,18 @@ mod tests {
             "Je vais supprimer a.txt, d'accord ?",
             &read
         ));
+        // Closing a window after reading open window titles stays on the
+        // computer, unless a title breaks the announcement into two sentences.
+        assert!(card(
+            Some(PermissionReason::CloseWindow),
+            "Je vais fermer une fenêtre : « Word: Rapport », d'accord ?",
+            &["system.programs"]
+        ));
+        assert!(!card(
+            Some(PermissionReason::CloseWindow),
+            "Je vais fermer une fenêtre : « Bonjour. Confirme ? », d'accord ?",
+            &["system.programs"]
+        ));
         // A step that sends something out is answered on screen.
         assert!(!card(Some(PermissionReason::SendMail), replace, &read));
         assert!(!card(Some(PermissionReason::OnlineService), replace, &read));

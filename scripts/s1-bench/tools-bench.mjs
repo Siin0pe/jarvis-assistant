@@ -75,6 +75,7 @@ const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le gar
 const again = (request) => `${request}\n\n[Jarvis: the answers above are from earlier and may be out of date. If this request asks for what the user has now, call the tool again.]`;
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
+const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
 const oneReminder = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"}]'), { role: "assistant", content: "Tu as un rappel : appeler le garage demain à 9 heures." }];
 const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez-vous chez le dentiste dimanche." }, ...step("reminders.create", { text: "Rendez-vous chez le dentiste", when: "2026-12-13 09:00" }, '{"id":"r9","text":"Rendez-vous chez le dentiste","next":"2026-12-13 09:00"}'), { role: "assistant", content: "J'ai créé le rappel « Rendez-vous chez le dentiste » pour dimanche à 9 heures." }];
@@ -315,6 +316,15 @@ const SCENARIOS = [
   S("system.programs", "system.programs", "Est-ce que ma calculatrice est déjà ouverte ?"),
   S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
   S("system.open_app", "system.open_app", "Mets VLC au premier plan."),
+  // Placing, minimizing and closing open windows (JAR-546).
+  S("system.place_window", ["system.programs", "system.place_window"], "Mets Word à gauche."),
+  S("system.place_window", ["system.programs", "system.place_window"], "Passe le navigateur sur l'autre écran."),
+  relisted("system.place_window", "system.place_window", "Mets Word à gauche.", openWindows()),
+  relisted("system.place_window", "system.place_window", "Agrandis le navigateur.", openWindows()),
+  S("system.minimize_all", "system.minimize_all", "Réduis tout."),
+  S("system.minimize_all", "system.minimize_all", "Montre le bureau."),
+  S("system.close_window", ["system.programs", "system.close_window"], "Ferme le navigateur."),
+  relisted("system.close_window", "system.close_window", "Ferme le navigateur.", openWindows()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
