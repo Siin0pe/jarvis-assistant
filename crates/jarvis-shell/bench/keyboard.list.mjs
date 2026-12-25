@@ -67,8 +67,6 @@ export default [
     },
     opens("aide", "Aide", ".help:not([hidden])"),
   ]),
-  // `long_answer` has no voice event: with the voice on in the demo's state,
-  // its words are never shown. `activity_turn` has them.
   fullscreen("fullscreen-answer", "activity_turn", 12000, [
     opens("lire la réponse en grand", "Réponse de Jarvis", "dialog[open]"),
   ]),
@@ -116,12 +114,12 @@ export default [
     }),
   ),
 
-  // Settings. `autostart_setting` is not walked: its demo never ends loading
-  // without a models folder; `settings-general` shows the same section.
+  // Settings.
   screen("settings", 0, {
     flows: [{ name: "changer de section", steps: [{ tab: "Général" }, { press: "Enter" }, { shown: "[aria-current=page]:has-text('Général')" }, { kept: true }] }],
   }),
   screen("settings_theme", 0, { name: "settings-general" }),
+  screen("autostart_setting", 2500),
   screen("settings_theme_functions", 0, {
     flows: [opens("fenêtre « Ajouter une connexion »", "connexion", "dialog[open]")],
   }),
