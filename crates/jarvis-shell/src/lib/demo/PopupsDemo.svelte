@@ -1,51 +1,34 @@
 <script lang="ts">
-  // `?demo=popup_<surface>[&t=<ms>]`: the popup frame of one surface, as
-  // its mockup places it. Stopped at `&t=`, it opens at 0.3 s and
-  // closes at 3 s (`POPUP_TIMELINE`), so the bench draws both in one GIF;
-  // running, it opens once and the close button or Escape closes it, and
-  // « Rouvrir » opens it again. The web search shows its content
-  // and follows a longer timeline (`WEB_TIMELINE`): stopped, it points at
-  // each citation in turn before closing. Dev only.
+  // `?demo=popup_web[&t=<ms>]`: the web search's popup, as its mockup
+  // places it. Stopped at `&t=`, it follows `WEB_TIMELINE`: it opens,
+  // points at each citation in turn and closes, so the bench draws it all
+  // in one GIF; running, it opens once and the close button or Escape closes
+  // it, and « Rouvrir » opens it again. Dev only.
   import { onDestroy } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
-  import PopupFrame from "../popups/PopupFrame.svelte";
   import { frameMotion, rowsSettledAfterMs, type PopupTimes } from "../popups/motion";
   import WebSearchPopup from "../popups/web/WebSearchPopup.svelte";
   import Button from "../ui/Button.svelte";
-  import OrbWindow from "../windows/OrbWindow.svelte";
   import { parseDemoParams } from "./params";
-  import {
-    POPUP_TIMELINE,
-    WEB_TIMELINE,
-    pointedAt,
-    popupSamples,
-    webSample,
-    type PopupSample,
-    type PopupSurface,
-  } from "./popups";
+  import { WEB_TIMELINE, pointedAt, webSample } from "./popups";
   import { ReplayClock } from "./replay";
 
   /** At most 30 frames a second (§ 6.5); 1 ms early still counts as on time. */
   const FRAME_MS = 1000 / 30 - 1;
 
   const params = parseDemoParams(location.search);
-  const surface = (params?.name.replace(/^popup_/, "") ?? "web") as PopupSurface;
-  const sample: PopupSample | null = surface === "web" ? null : (popupSamples[surface] ?? null);
   const frozen = params?.atMs != null;
   const clock = new ReplayClock(0, params?.atMs ?? null, params?.speed ?? 1);
 
-  const timeline = surface === "web" ? WEB_TIMELINE : POPUP_TIMELINE;
   let times: PopupTimes = $state({
-    openedAtMs: timeline.openAtMs,
-    closedAtMs: frozen ? timeline.closeAtMs : null,
+    openedAtMs: WEB_TIMELINE.openAtMs,
+    closedAtMs: frozen ? WEB_TIMELINE.closeAtMs : null,
   });
   let now = $state(clock.now());
   const motion = $derived(frameMotion(times, now, prefersReducedMotion.current));
   const elapsedMs = $derived(now - times.openedAtMs);
   /** Still drawing: the frame moves, or the web sources are still coming in. */
-  const settledAfterMs = $derived(
-    surface === "web" ? rowsSettledAfterMs(webSample.sources.length, prefersReducedMotion.current) : 0,
-  );
+  const settledAfterMs = $derived(rowsSettledAfterMs(webSample.sources.length, prefersReducedMotion.current));
   const moving = $derived(motion.moving || elapsedMs < settledAfterMs);
 
   let frame: number | null = null;
@@ -90,7 +73,7 @@
 </script>
 
 <div class="desktop">
-  {#if motion.present && sample === null}
+  {#if motion.present}
     <WebSearchPopup
       data={webSample}
       {motion}
@@ -98,26 +81,8 @@
       emphasis={frozen ? pointedAt(now) : null}
       onclose={close}
     />
-  {:else if motion.present && sample}
-    <PopupFrame
-      placement={sample.placement}
-      width={sample.width}
-      title={sample.title}
-      subtitle={sample.subtitle}
-      privacy={sample.privacy}
-      {motion}
-      onclose={close}
-    >
-      <p class="later">Le contenu de cette surface arrivera avec le plugin.</p>
-    </PopupFrame>
   {:else if !frozen && times.closedAtMs !== null}
     <div class="reopen"><Button onclick={reopen}>Rouvrir</Button></div>
-  {/if}
-  {#if sample?.placement === "orb"}
-    <!-- The reduced window, its real size (`NavigationDemo`). -->
-    <div class="orb-window">
-      <OrbWindow onopen={() => {}} />
-    </div>
   {/if}
 </div>
 
@@ -129,22 +94,9 @@
     background: var(--color-bg);
   }
 
-  .later {
-    margin: 0;
-    color: var(--color-text-muted);
-  }
-
   .reopen {
     position: absolute;
     top: var(--space-24);
     left: var(--space-24);
-  }
-
-  .orb-window {
-    position: absolute;
-    right: 32px;
-    bottom: 32px;
-    width: 96px;
-    height: 96px;
   }
 </style>

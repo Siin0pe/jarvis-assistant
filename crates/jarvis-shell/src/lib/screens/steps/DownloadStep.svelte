@@ -1,8 +1,7 @@
 <script lang="ts">
-  // The journey's download step (ADR-0072): the progress screen of the
-  // first launch inside the frame. It draws the same
-  // `ModelProgress` block as `Onboarding.svelte`, so the rows, the pause, the
-  // resume and a failed row's retry cannot drift from that screen; the frame's
+  // The journey's download step (ADR-0072): the models' progress inside the
+  // frame, drawn by `ModelProgress` with its rows, pause, resume and
+  // failed-row retry. The frame's
   // « Suivant » waits for `models.state`'s `ready`, and the core verifies each
   // file by its SHA-256 before reporting it (ADR-0047).
   import type { Send } from "../../bridge/send";

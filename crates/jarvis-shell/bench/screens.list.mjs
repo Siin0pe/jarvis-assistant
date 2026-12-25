@@ -37,38 +37,6 @@ export default [
     mockup: FULL_SCREEN,
     tickets: ["JAR-132", "JAR-134"],
   },
-  {
-    name: "diag",
-    title: "Diagnostic du pont des commandes (?demo=diag)",
-    demo: "diag",
-    t: 0,
-  },
-  // The first launch: the mockup's instant, the failed model with
-  // its retry, then the end where « Continuer » is enabled; the GIF runs the
-  // stream from « Lecture des modèles… » to that end.
-  {
-    name: "onboarding",
-    title: "Premier lancement : les modèles se téléchargent (?demo=onboarding), face à la planche du haut",
-    demo: "onboarding",
-    t: 1600,
-    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-error",
-    title: "Premier lancement : un modèle a échoué, « Réessayer » proposé (?demo=onboarding)",
-    demo: "onboarding",
-    t: 3000,
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-ready",
-    title: "Premier lancement : tout est prêt, « Continuer » actif (?demo=onboarding)",
-    demo: "onboarding",
-    t: 5000,
-    tickets: ["JAR-158"],
-  },
   // The first-launch journey's frame: its eight steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
@@ -336,47 +304,6 @@ export default [
     t: 3600,
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-161"],
-  },
-  // « Regarder l'écran »: Jarvis looking (the scan line over the
-  // area, the toolbar busy), then the answer card at rest beside its
-  // mockup; the GIF runs `SCREEN_TIMELINE`: the marching ants, « Regarder »,
-  // one sweep of the scan line, the card's entry.
-  {
-    name: "popup-screen",
-    title: "Regarder l'écran : la zone, la barre et la réponse (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 4400, fps: 20 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-screen-looking",
-    title: "Regarder l'écran : Jarvis regarde, la ligne de scan passe (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 2000,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
-  },
-  // « Fichier modifié »: at rest once its lines are in, beside its
-  // mockup, then undone; the GIF runs `FILE_TIMELINE`: the entry, the lines'
-  // flash, « Annuler la modification », the diff folding back, the close.
-  {
-    name: "popup-file",
-    title: "Fichier modifié : le diff et ses actions (?demo=popup_file)",
-    demo: "popup_file",
-    t: 2700,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-file-undone",
-    title: "Fichier modifié : la modification annulée (?demo=popup_file)",
-    demo: "popup_file",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
   },
   // The Office cards, beside where Word stands: the changes come
   // in one after another, then the render's card.

@@ -130,21 +130,13 @@ export const conversation = {
     screen: {
       /** The card's heading before the plugin sends the question. */
       title: "Regard sur l'écran",
-      /** The toolbar, read by a screen reader. */
-      toolbar: "Zone à regarder",
       modes: {
         zone: "Zone",
         window: "Fenêtre",
         screen: "Écran entier",
       } satisfies Record<LookMode, string>,
-      look: "Regarder",
-      /** The look button while Jarvis looks. */
-      looking: "Jarvis regarde…",
-      /** The selection, read by a screen reader while Jarvis looks. */
+      /** The card while the plugin has not sent its answer. */
       lookingArea: "Jarvis regarde la zone choisie.",
-      privacy: PRIVACY.analyzed_locally_not_saved,
-      save: "Enregistrer l'image",
-      lookElsewhere: "Regarder ailleurs",
     },
     /** « Fichier modifié » (`PopupFichier`). */
     file: {
@@ -168,10 +160,8 @@ export const conversation = {
       } satisfies Record<DiffLine["kind"], string>,
       line: (n: number) => `ligne ${n}`,
       undo: "Annuler la modification",
-      undoing: "Annulation…",
       undone: "Modification annulée.",
       open: "Ouvrir le fichier",
-      privacy: PRIVACY.kept_undoable,
     },
     /** The Office surfaces. */
     office: {

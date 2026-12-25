@@ -22,5 +22,4 @@ export const texts = {
   ...settings,
 } as const;
 
-export { journeyTexts, refusalTexts } from "./texts/bridge";
 export { closedTexts, coreTexts, panelTexts } from "./texts/core";

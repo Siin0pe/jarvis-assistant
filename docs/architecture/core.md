@@ -246,9 +246,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
    The task stops when its window is destroyed, its page subscribes again, its channel is gone, or Jarvis exits. The app manifest declares `command`, `subscribe` and `feed_ack`;
    the main window's capability grants these three, the orb's `allow-command`, and each only the window permissions it uses.
    `hud.visibility` goes through the shell's `HudPresence` on its way to the core, which records it under the sending window's label; the core's `Telemetry` hears whether any window is seen from the task that follows it (`presence::tell_core`).
-   In the HUD, `TauriSource` (`src/lib/bridge/feed.ts`) feeds the store and the `CoreClock`, aligned on the core's `tsMs`; the main window's full screen draws the central core and its panels from that store, as the demo does (built);
-   the bridge's diagnostic page (`Live.svelte`) is a dev tool, shown by `?bridge` in a dev build only.
-   Its typed journey (built; `Journey.svelte`) uses both: a request typed in a field goes as `turn.submit`, the answer shows as its `turn.delta` arrive, « Interrompre » sends `turn.interrupt`, a « Je continue ? » card opens on `permission.request` with buttons that send `permission.decide`, and a refusal shows as the core gave it (`model_unavailable`, with the model's state beside the field while it starts).
+   In the HUD, `TauriSource` (`src/lib/bridge/feed.ts`) feeds the store and the `CoreClock`, aligned on the core's `tsMs`; the main window's full screen draws the central core and its panels from that store, as the demo does (built).
    A typed « oui » or « non » is sent as any request: while a turn runs, the core answers its open card with it instead of starting a turn (`Orchestrator::try_handle`), as `turn.submit` promises;
    one that answers nothing (no card open, or a « oui » the card takes on screen only, ADR-0106) is refused with `invalid_argument` and its reason in the user's language, and the turn goes on, where a new turn would cut it.
    `tests/journey.rs` runs the whole journey on the assembled Jarvis with a fake llama-server.
