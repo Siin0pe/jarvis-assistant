@@ -150,4 +150,4 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-shell`** (19 modules; `src-tauri/src/lib.rs`): `assembly`, `autostart`, `bridge`, `builtin_plugins`, `clock`, `cpu`, `feed`, `folders`, `gpu`, `hud_windows`, `plugin_windows`, `presence`, `restart`, `routing`, `shortcuts`, `start_failure`, `system_paths`, `tray`, `updates`.
 
-The plugins have one binary each with the modules named in their `main.rs`; the per-system code of a crate is under a `windows`, `linux`, `macos` or `unix` module (ADR-0014, checked by `check-os-less.mjs`).
+The plugins have one binary each with the modules named in their `main.rs`; the per-system code of a crate is under a `windows`, `linux`, `macos` or `unix` module (ADR-0014).
