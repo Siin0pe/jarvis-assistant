@@ -40,8 +40,7 @@ impl ObjectLookup {
             .arguments
             .get(self.id_arg)
             .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())?;
+            .filter(|value| !value.trim().is_empty())?;
         let mut arguments = Map::with_capacity(1);
         arguments.insert(self.id_arg.to_owned(), Value::String(id.to_owned()));
         let mut meta = Map::with_capacity(1);
@@ -114,6 +113,18 @@ mod tests {
         assert_eq!(wire["name"], "get_file_metadata");
         assert_eq!(wire["arguments"], json!({ "fileId": "f1" }));
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-9");
+    }
+
+    #[test]
+    fn keeps_the_id_verbatim_for_the_lookup_request() {
+        let params = DRIVE
+            .request(
+                &TurnId::new("t-9"),
+                &call("trash_file", json!({ "fileId": " f1 " })),
+            )
+            .expect("a lookup request");
+        let wire = serde_json::to_value(&params).unwrap();
+        assert_eq!(wire["arguments"], json!({ "fileId": " f1 " }));
     }
 
     #[test]
