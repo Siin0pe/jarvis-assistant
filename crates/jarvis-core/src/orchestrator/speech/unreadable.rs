@@ -50,11 +50,7 @@ fn is_id(word: &str) -> bool {
 
 /// Whether the voice can say `c`, or pauses on it.
 fn is_said(c: char) -> bool {
-    c.is_alphanumeric()
-        || c.is_whitespace()
-        || c.is_ascii()
-        || MARKS.contains(c)
-        || is_accent(c)
+    c.is_alphanumeric() || c.is_whitespace() || c.is_ascii() || MARKS.contains(c) || is_accent(c)
 }
 
 /// Whether `c` is an accent written after its letter.
