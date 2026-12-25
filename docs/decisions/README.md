@@ -152,6 +152,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0150](ADR-0150-lighter-ci.md) | Lighter CI: `check-parent-imports` removed, `check-module-cycles` in a parallel required `Module cycles` job, change detector reduced to `code`/docs with unconditional `check-agent-docs`, `Coverage` off pull requests, and file-length limit raised from 500 to 800 lines (supersedes the 500-line limit of [0041](ADR-0041-checks-never-bypassed.md)) | Accepted, cache cleanup superseded by [0152](ADR-0152-three-ci-checks-removed.md) |
 | [0151](ADR-0151-upcoming-item-pushed-by-plugins.md) | A plugin with `notify` pushes its nearest item (`notifications/jarvis/upcoming`); the core keeps one per running plugin and publishes the nearest (`upcoming.changed`); the full screen shows it under the date unless `hideUpcoming` | Proposed |
 | [0152](ADR-0152-three-ci-checks-removed.md) | The `MSRV` job, `check-os-less` and the `Cache cleanup` workflow are removed; `rust-version` stays declared, the OS rule is held by review, `check-tauri-versions` stays | Accepted |
+| [0154](ADR-0154-recent-exchanges-on-fullscreen.md) | Recent answered exchanges (up to 5) on the right of the full screen, faded after 1 min without a turn or voice and recalled by hover or focus; core publishes `session.changed` under the session lock, forbidden to plugin widgets | Proposed |
 
 ## Template
 
