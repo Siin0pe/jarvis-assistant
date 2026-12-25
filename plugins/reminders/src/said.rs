@@ -157,6 +157,11 @@ impl<'a> SaidWhen<'a> {
             .is_some_and(|time| delay::adds_or_removes(&normalize(&time.0)))
     }
 
+    /// Whether time words are given.
+    pub(crate) const fn has_time(self) -> bool {
+        self.time.is_some()
+    }
+
     /// Whether neither field is given.
     pub(crate) const fn is_absent(self) -> bool {
         self.day.is_none() && self.time.is_none()

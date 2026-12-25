@@ -171,6 +171,20 @@ async fn words_alone_do_not_move_a_reminder_that_is_no_timer() {
 }
 
 #[tokio::test]
+async fn a_new_repeat_with_a_new_time_and_no_date_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let fields = json!({ "repeat": "daily", "timeSaid": "à 8 heures" });
+    let told = refused(&server, &id, fields).await;
+    assert!(
+        told.starts_with("nothing was changed: the new date is missing"),
+        "{told}"
+    );
+    let (is_error, told) = update(&server, &id, json!({ "repeat": "daily" })).await;
+    assert!(!is_error, "{told}");
+}
+
+#[tokio::test]
 async fn a_reminder_that_is_no_timer_takes_the_date_written() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_garage(&dir).await;

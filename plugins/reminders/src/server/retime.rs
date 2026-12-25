@@ -65,11 +65,16 @@ pub(super) fn new_date(
         }
         return Ok(NewDate::At(at));
     }
-    let other = arguments.text.is_some()
-        || arguments.time_zone.is_some()
-        || arguments.repeat.is_some()
-        || arguments.days.is_some();
-    if timer.is_some() || !other {
+    let moved =
+        arguments.time_zone.is_some() || arguments.repeat.is_some() || arguments.days.is_some();
+    // A new repeat or zone given with a new time needs its date: kept, it would
+    // ring at the old one and say it was updated.
+    let keeps = if moved {
+        !said.has_time()
+    } else {
+        arguments.text.is_some()
+    };
+    if timer.is_some() || !keeps {
         return Err(RemindersError::NoNewDate);
     }
     Ok(NewDate::Kept)
