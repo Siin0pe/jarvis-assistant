@@ -24,6 +24,11 @@ export const chrome = {
   brand: {
     name: "Jarvis",
   },
+  /** The line under the full screen's date. */
+  upcoming: {
+    /** Read before the time and the title by a screen reader. */
+    label: "Prochain rappel :",
+  },
   /** The model's state in the full screen's header. */
   modelState: {
     starting: "Le modèle démarre",

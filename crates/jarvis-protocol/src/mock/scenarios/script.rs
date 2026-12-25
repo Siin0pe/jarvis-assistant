@@ -88,7 +88,8 @@ impl Script {
 /// Whether the core publishes `event` with no turn id: the state of the
 /// model, the voice, listening, the profile and the shortcuts
 /// (`publish(None, …)` in `jarvis-core` and the shell), and what is not
-/// about one turn (levels, telemetry, plugins, theme, settings, updates).
+/// about one turn (levels, telemetry, plugins, theme, settings, updates,
+/// what comes next).
 fn outside_turn(event: &Event) -> bool {
     matches!(
         event,
@@ -108,6 +109,7 @@ fn outside_turn(event: &Event) -> bool {
             | Event::ThemeChanged { .. }
             | Event::SettingsChanged { .. }
             | Event::UpdateState { .. }
+            | Event::UpcomingChanged { .. }
             | Event::ModelsState { .. }
             | Event::PopupShown { .. }
             | Event::PopupClosed { .. }

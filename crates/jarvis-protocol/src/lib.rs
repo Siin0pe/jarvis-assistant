@@ -64,6 +64,7 @@ pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod units;
+pub mod upcoming;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -165,6 +166,7 @@ pub use traits::{
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
+pub use upcoming::{PLUGIN_UPCOMING_METHOD, PluginUpcoming, UpcomingItem};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
@@ -178,4 +180,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 67;
+pub const PROTOCOL_VERSION: u32 = 68;

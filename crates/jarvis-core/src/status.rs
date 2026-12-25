@@ -97,6 +97,7 @@ impl StatusBoard {
             models: current.models,
             settings: self.orchestrator.settings(),
             shortcuts: current.shortcuts,
+            upcoming: current.upcoming,
         }
     }
 }

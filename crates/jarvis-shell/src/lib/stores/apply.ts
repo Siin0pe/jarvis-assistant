@@ -68,6 +68,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "notice.closed":
       state.notices = state.notices.filter((n) => n.id !== event.id);
       return;
+    case "upcoming.changed":
+      state.upcoming = event.next;
+      return;
     case "model.health":
       state.model = event.health;
       if (event.health.state !== "ready" && event.health.state !== "degraded") state.modelRestarts += 1;

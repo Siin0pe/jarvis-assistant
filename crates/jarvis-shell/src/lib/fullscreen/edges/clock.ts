@@ -15,7 +15,10 @@ export interface ClockText {
 }
 
 /** Date formats by language, built once. */
-const formats = new Map<Lang, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
+const formats = new Map<
+  Lang,
+  { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat; day: Intl.DateTimeFormat; dayOfYear: Intl.DateTimeFormat }
+>();
 
 function formatsOf(lang: Lang) {
   let found = formats.get(lang);
@@ -23,6 +26,8 @@ function formatsOf(lang: Lang) {
     found = {
       time: new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
       date: new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }),
+      day: new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short" }),
+      dayOfYear: new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
     };
     formats.set(lang, found);
   }
@@ -38,6 +43,20 @@ export function formatClock(ms: number, lang: Lang): ClockText {
   const pad = (n: number) => String(n).padStart(2, "0");
   const datetime = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return { time, date: date.charAt(0).toLocaleUpperCase(lang) + date.slice(1), datetime };
+}
+
+/**
+ * The time of what comes next: `10:30` when it is today at `now`, else with
+ * its day, and its year when that differs too.
+ */
+export function formatUpcoming(ms: number, now: number, lang: Lang): string {
+  const at = new Date(ms);
+  const today = new Date(now);
+  const format = formatsOf(lang);
+  const time = format.time.format(at);
+  if (at.toDateString() === today.toDateString()) return time;
+  const day = at.getFullYear() === today.getFullYear() ? format.day : format.dayOfYear;
+  return `${day.format(at)} ${time}`;
 }
 
 /** Milliseconds from `ms` to the next minute, when the clock must change. */

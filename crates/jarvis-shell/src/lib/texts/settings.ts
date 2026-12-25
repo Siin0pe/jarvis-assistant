@@ -75,6 +75,10 @@ export const settings = {
   },
   /** « Affichage »: how the main window takes the screen. */
   display: {
+    upcoming: {
+      title: "Prochain rappel sous la date",
+      help: "Désactive-le si ton écran est partagé.",
+    },
     mode: {
       title: "Mode",
       names: {

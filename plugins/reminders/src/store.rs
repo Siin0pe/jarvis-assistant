@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use jarvis_protocol::{Timestamp, UpcomingItem};
 use jiff::civil::DateTime;
 
 use crate::error::RemindersError;
@@ -331,21 +332,25 @@ impl Store {
         Ok(due)
     }
 
-    /// The earliest occurrence among the reminders, in milliseconds since
-    /// the Unix epoch; `None` when none will ring again.
+    /// The reminder that rings first, with its time; `None` when none will
+    /// ring again.
     ///
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn next_due(&self) -> Result<Option<u64>, RemindersError> {
-        let mut next = None;
+    pub(crate) fn next_up(&self) -> Result<Option<UpcomingItem>, RemindersError> {
+        let mut first: Option<(u64, &Reminder)> = None;
         for reminder in &self.reminders {
-            let occurrence = next_ms(reminder)?;
-            if let Some(occurrence) = occurrence {
-                next = Some(next.map_or(occurrence, |next: u64| next.min(occurrence)));
+            if let Some(occurrence) = next_ms(reminder)?
+                && first.is_none_or(|(at, _)| occurrence < at)
+            {
+                first = Some((occurrence, reminder));
             }
         }
-        Ok(next)
+        Ok(first.map(|(at, reminder)| UpcomingItem {
+            at_ms: Timestamp::new(at),
+            title: reminder.text.clone(),
+        }))
     }
 
     /// Records that `due` rang, unless it changed meanwhile (a snooze, a

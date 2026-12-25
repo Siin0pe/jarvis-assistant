@@ -15,6 +15,9 @@ import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
+import { settings } from "../stores/test/settings";
+import type { UpcomingItem } from "../protocol/UpcomingItem";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
 
@@ -311,5 +314,41 @@ describe("« Parler » beside the microphone", () => {
     receive(6, { type: "voice.health", health: { state: "ready" } });
     receive(7, { type: "voice.mode", mode: "ptt" });
     expect(find(root, "footer .hold .button").textContent?.trim()).toBe("Maintenir pour parler");
+  });
+});
+
+describe("what comes next, under the clock", () => {
+  const NOW = new Date(2026, 11, 1, 9, 42).getTime();
+  const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
+
+  /** The full screen at `NOW` on a core with `settings` recorded, then `next` pushed. */
+  function shown(next: UpcomingItem | null, hideUpcoming = false): HTMLElement {
+    const store = new HudStore({ now: () => 0 });
+    const recorded = settings();
+    store.state.settings = { ...recorded, display: { ...recorded.display, hideUpcoming } };
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins(), wallClock: { now: () => NOW } });
+    store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "upcoming.changed", next } });
+    flushSync();
+    return root;
+  }
+
+  const line = (root: HTMLElement) => root.querySelector("header .upcoming")?.textContent?.replace(/\s+/g, " ").trim();
+
+  it("a_reminder_is_pushed_and_shown", () => {
+    const today = shown({ atMs: at(1, 10, 30), title: "Appeler <b>Alex</b>" });
+    expect(line(today)).toBe(`${texts.upcoming.label} 10:30 Appeler <b>Alex</b>`);
+    expect(today.querySelector("header .upcoming b")).toBeNull();
+    expect(line(shown({ atMs: at(2, 9, 0), title: "Payer" }))).toContain("2 déc. 09:00 Payer");
+  });
+
+  it("nothing_to_come_shows_nothing", () => {
+    expect(shown(null).querySelector("header .upcoming")).toBeNull();
+    expect(shown({ atMs: at(1, 9, 41), title: "Passé" }).querySelector("header .upcoming")).toBeNull();
+  });
+
+  it("a_hidden_line_shows_nothing", () => {
+    const root = shown({ atMs: at(1, 10, 30), title: "Appeler Alex" }, true);
+    expect(root.querySelector("header .upcoming")).toBeNull();
+    expect(root.textContent).not.toContain("Appeler Alex");
   });
 });

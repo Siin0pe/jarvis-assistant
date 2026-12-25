@@ -98,8 +98,9 @@ pub enum EventScope {
     Conversation,
 }
 
-/// Scope of a core event type for widgets: `None` for an unknown type and
-/// for `ui.show`, which is for the HUD only.
+/// Scope of a core event type for widgets: `None` for an unknown type, for
+/// `ui.show`, which is for the HUD only, and for `upcoming.changed`, whose
+/// title is the user's text and which no widget is granted.
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {

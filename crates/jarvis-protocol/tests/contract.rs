@@ -11,7 +11,7 @@ use jarvis_protocol::{
     ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
     PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote, ProfileOrigin,
     ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UserDecision, UserInput, VoiceEvent, check_version,
+    UpcomingItem, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -223,6 +223,15 @@ fn events_use_spec_names() {
                 id: NoticeId::new("n1"),
             },
             "notice.closed",
+        ),
+        (
+            Event::UpcomingChanged {
+                next: Some(UpcomingItem {
+                    at_ms: jarvis_protocol::Timestamp::new(1_796_636_000_000),
+                    title: "Appeler Alex".into(),
+                }),
+            },
+            "upcoming.changed",
         ),
         (
             Event::PopupShown {

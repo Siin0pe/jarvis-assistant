@@ -490,6 +490,15 @@ export default [
     tickets: ["JAR-541"],
   },
   {
+    name: "edges-upcoming",
+    title: "Plein écran 960 × 600 : le prochain rappel sous la date (?demo=edges&fixture=upcoming_reminder)",
+    demo: "edges",
+    query: { fixture: "upcoming_reminder" },
+    t: 1000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-543"],
+  },
+  {
     // A written answer after a minute of ticks: the curves of the CPU, the
     // GPU and the speed, the figures live.
     name: "edges-indicators",
