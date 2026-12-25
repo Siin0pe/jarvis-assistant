@@ -21,11 +21,13 @@ use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
+mod calculation;
 mod calls;
 mod claims;
 mod given;
 mod leak;
 mod live;
+mod pending;
 mod ports;
 mod prompt;
 mod run;
@@ -36,6 +38,7 @@ pub(crate) use calls::error_result;
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
+pub use claims::{Claim, claim};
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,

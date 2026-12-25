@@ -3,9 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use jiff::civil::{Date, Weekday};
-
-use crate::said::MissingWhen;
+use crate::said::{MissingWhen, WrongDay};
 
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
@@ -14,6 +12,24 @@ pub enum RemindersError {
     /// actually gave (`daySaid`, `timeSaid`).
     #[error(transparent)]
     Missing(#[from] MissingWhen),
+    /// The words of a change give no delay to count: the reminder stays as it
+    /// was.
+    #[error("nothing was changed: {}", .0.reason())]
+    Unchanged(MissingWhen),
+    /// The words of a change add time to a timer or take some off: counted
+    /// from now, they would replace its whole duration.
+    #[error(
+        "nothing was changed: timeSaid adds or removes time. Work out \"at\" from the timer's \
+         end in reminders.list, or from now if that end has passed, and call the tool again now with timeSaid empty, without asking."
+    )]
+    Relative,
+    /// A change gives the user's words and no date: only a timer is counted
+    /// from them.
+    #[error(
+        "nothing was changed: the new date is missing. Work out \"at\" from today and the \
+         user's words and call the tool again now, without asking."
+    )]
+    NoNewDate,
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),
@@ -32,21 +48,9 @@ pub enum RemindersError {
         /// The present, in the same time zone.
         now: String,
     },
-    /// The date of a one-time reminder is not on the weekday the user said:
-    /// the model worked it out wrong.
-    #[error(
-        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
-         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
-         tool again now, without asking."
-    )]
-    WrongWeekday {
-        /// The date the model gave.
-        at: Date,
-        /// The weekday of that date.
-        found: Weekday,
-        /// The weekday the user said.
-        said: Weekday,
-    },
+    /// The date of a one-time reminder is not the day the user's words give.
+    #[error(transparent)]
+    WrongDay(#[from] WrongDay),
     /// The text is empty or longer than the notice can carry.
     #[error("the reminder's text must hold 1 to {max} characters")]
     BadText {

@@ -125,6 +125,24 @@ fn waits_when_a_dot_may_be_a_decimal_point() {
 }
 
 #[test]
+fn tells_which_sentences_start_a_line() {
+    let mut splitter = SentenceSplitter::new();
+    let mut sentences = Vec::new();
+    for delta in ["Un. Deux.", "\n", "Trois.", "\n\nQua", "tre."] {
+        sentences.extend(splitter.feed_lines(delta));
+    }
+    sentences.extend(splitter.flush_lines());
+    let breaks: Vec<(&str, usize)> = sentences
+        .iter()
+        .map(|sentence| (sentence.text.as_str(), sentence.breaks))
+        .collect();
+    assert_eq!(
+        breaks,
+        [("Un.", 0), ("Deux.", 0), ("Trois.", 1), ("Quatre.", 2)]
+    );
+}
+
+#[test]
 fn flush_returns_the_rest_once() {
     let mut splitter = SentenceSplitter::new();
     assert_eq!(

@@ -77,10 +77,8 @@ thread-priority = "3.1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [dev-dependencies]
-anyhow.workspace = true
 # Tests load the bundled `models.lock` manifest through `ManifestVoiceModels`.
 jarvis-models.workspace = true
-proptest.workspace = true
 tempfile.workspace = true
 # Drops a speaker from an async task (JAR-121).
 tokio = { workspace = true, features = ["macros", "rt", "time"] }

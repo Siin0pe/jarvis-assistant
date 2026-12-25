@@ -61,20 +61,21 @@ mod windows {
             .unwrap();
     }
 
-    /// How many `ping` processes have `marker` among their arguments.
+    /// How many `ping` processes have `marker` among their arguments, `None`
+    /// when the processes cannot be read.
     ///
     /// Reads the process list in this process (`sysinfo`): a PowerShell
     /// started per check took up to 4 s under load, of a 10 s window.
-    fn pings(marker: &str) -> usize {
+    fn pings(marker: &str) -> Option<usize> {
         use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-        let mut system = System::new();
+        let mut system = System::new().ok()?;
         system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
             ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
         );
-        system
+        let count = system
             .processes()
             .values()
             .filter(|process| process.name().eq_ignore_ascii_case("PING.EXE"))
@@ -84,14 +85,15 @@ mod windows {
                     .iter()
                     .any(|arg| arg.to_string_lossy() == marker)
             })
-            .count()
+            .count();
+        Some(count)
     }
 
     /// Polls `pings(marker)` until it is `count`, for 10 s at most.
     async fn until_pings(marker: &str, count: usize) -> bool {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         while tokio::time::Instant::now() < deadline {
-            if pings(marker) == count {
+            if pings(marker) == Some(count) {
                 return true;
             }
             tokio::time::sleep(Duration::from_millis(200)).await;

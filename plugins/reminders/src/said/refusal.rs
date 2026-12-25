@@ -1,0 +1,92 @@
+//! Why a reminder is not created from the user's words, as the model reads
+//! it.
+
+use std::fmt;
+
+use jiff::civil::{Date, DateTime, Weekday};
+
+/// Which part of the reminder's date or time the user left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissingWhen {
+    /// The user gave no time of day and no delay in minutes or hours.
+    Time,
+    /// A monthly or yearly reminder has no day of the month or year.
+    Day,
+    /// Neither the day (for a monthly or yearly reminder) nor the time was
+    /// given.
+    DayAndTime,
+    /// A delay is a number alone: « un minuteur de dix ».
+    Unit,
+    /// A number alone, for a reminder: an hour of the clock, as the answer to
+    /// « À quelle heure ? », or a delay.
+    HourOrDelay,
+    /// The time of a timer is neither a delay nor an hour.
+    Unread,
+}
+
+impl MissingWhen {
+    /// What is missing and what to do, without saying what was not done: a
+    /// creation and a change begin differently.
+    pub(crate) const fn reason(self) -> &'static str {
+        match self {
+            Self::Time => "the user gave no time. Ask the user for it, and propose none.",
+            Self::Day => "the user gave no day. Ask the user for it, and propose none.",
+            Self::DayAndTime => {
+                "the user gave no day and no time. Ask the user for it, and propose none."
+            }
+            Self::Unit => {
+                "the user gave a number alone. Ask the user whether it is minutes or hours, \
+                 and create nothing until they answer."
+            }
+            Self::HourOrDelay => {
+                "timeSaid is a number alone. If the user gave an hour of the clock, call the \
+                 tool again now with \"à\" before it in timeSaid, without asking. If it is a \
+                 delay, ask whether it is minutes or hours."
+            }
+            Self::Unread => {
+                "timeSaid gives no delay that can be read. Call the tool again now with the \
+                 delay the user gave and its unit, such as \"10 minutes\" or \"1 h 30\"; if \
+                 they gave none, ask them how long."
+            }
+        }
+    }
+}
+
+/// The refusal of a creation.
+impl fmt::Display for MissingWhen {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Not created: {}", self.reason())
+    }
+}
+
+impl std::error::Error for MissingWhen {}
+
+/// Why the date the model worked out is not the day the user's words give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WrongDay {
+    /// The date is not on the weekday the user said.
+    #[error(
+        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
+         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
+         tool again now, without asking."
+    )]
+    Weekday {
+        /// The date the model gave.
+        at: Date,
+        /// The weekday of that date.
+        found: Weekday,
+        /// The weekday the user said.
+        said: Weekday,
+    },
+    /// The user gave an hour and no day, and the date is not the next time
+    /// that hour comes: the model chose the day alone.
+    #[error(
+        "nothing was changed: \"at\" is another day than the next time that hour comes, and \
+         daySaid is empty. Call the tool again now, without asking: if the user gave a day, copy \
+         their words for it in daySaid; if they gave none, \"at\" is {next}."
+    )]
+    NotNext {
+        /// The next time the hour comes, in the reminder's time zone.
+        next: DateTime,
+    },
+}

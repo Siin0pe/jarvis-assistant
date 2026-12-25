@@ -146,7 +146,7 @@ impl OfficeServer {
         }
         // Every Office call blocks on COM: it runs on the blocking pool, never
         // on an async thread. The token goes with it, so a « stop » still
-        // stops between two changes.
+        // reaches a change not made yet.
         let office = self.clone();
         let token = cancel.clone();
         let task = tokio::task::spawn_blocking(move || run(&office, job, &token));
@@ -175,11 +175,11 @@ fn run(
     }
     match job {
         Work::ListOpen => list(office),
-        Work::Read(args) => read(office.word.as_ref(), &args.document),
+        Work::Read(args) => read(office.word.as_ref(), args.document),
         Work::Edit(args) => edit(office.word.as_ref(), args, cancel),
         Work::FileRead(args) => file_read(&args.path),
         Work::FileEdit(args) => file_edit(args, cancel),
-        Work::PptxRead(args) => pptx_read(office.powerpoint.as_ref(), &args),
+        Work::PptxRead(args) => pptx_read(office.powerpoint.as_ref(), args),
         Work::PptxEdit(args) => pptx_edit(office.powerpoint.as_ref(), args, cancel),
         Work::XlsxRead(args) => xlsx_read(office.excel.as_ref(), args),
         Work::XlsxWrite(args) => xlsx_write(office.excel.as_ref(), args, cancel),
@@ -230,7 +230,7 @@ fn document_line(document: &OpenDocument) -> String {
 }
 
 /// Reads one Word document.
-fn read(word: &dyn Word, document: &str) -> Result<String, OfficeError> {
+fn read(word: &dyn Word, document: String) -> Result<String, OfficeError> {
     let text = word.read(&Selector::parse(document))?;
     if text.is_empty() {
         Ok("The document is empty.".to_owned())
@@ -239,19 +239,15 @@ fn read(word: &dyn Word, document: &str) -> Result<String, OfficeError> {
     }
 }
 
-/// Applies one edit plan to one Word document.
+/// Applies one edit to one Word document.
 fn edit(
     word: &dyn Word,
-    args: EditArgs,
+    mut args: EditArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
-    let selector = Selector::parse(&args.document);
-    let plan = args.plan()?;
-    let report = word.edit(&selector, &plan, cancel)?;
-    if report.is_empty() {
-        return Err(OfficeError::NothingToDo);
-    }
-    Ok(report.join("\n"))
+    let selector = Selector::parse(std::mem::take(&mut args.document));
+    let change = args.plan()?;
+    word.edit(&selector, &change, cancel)
 }
 
 /// Reads one closed `.docx` file.
@@ -264,21 +260,17 @@ fn file_read(path: &str) -> Result<String, OfficeError> {
     }
 }
 
-/// Applies one edit plan to one closed `.docx` file, as tracked changes.
-fn file_edit(args: FileEditArgs, cancel: &CancellationToken) -> Result<String, OfficeError> {
-    let path = args.path.clone();
-    let plan = args.plan()?;
-    let report = docx::edit(&path, &plan, cancel)?;
-    if report.is_empty() {
-        return Err(OfficeError::NothingToDo);
-    }
-    Ok(report.join("\n"))
+/// Applies one edit to one closed `.docx` file, as tracked changes.
+fn file_edit(mut args: FileEditArgs, cancel: &CancellationToken) -> Result<String, OfficeError> {
+    let path = std::mem::take(&mut args.path);
+    let change = args.plan()?;
+    docx::edit(&path, &change, cancel)
 }
 
 /// Reads one `PowerPoint` presentation.
-fn pptx_read(powerpoint: &dyn PowerPoint, args: &PptxReadArgs) -> Result<String, OfficeError> {
-    let selector = Selector::parse(&args.document);
+fn pptx_read(powerpoint: &dyn PowerPoint, args: PptxReadArgs) -> Result<String, OfficeError> {
     let slide = args.slide()?;
+    let selector = Selector::parse(args.document);
     Ok(deck_text(&powerpoint.read(&selector, slide)?))
 }
 
@@ -324,17 +316,17 @@ fn slide_text(slide: &Slide) -> String {
 /// Applies one edit to one `PowerPoint` presentation.
 fn pptx_edit(
     powerpoint: &dyn PowerPoint,
-    args: PptxEditArgs,
+    mut args: PptxEditArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
-    let selector = Selector::parse(&args.document);
+    let selector = Selector::parse(std::mem::take(&mut args.document));
     let edit = args.plan()?;
     powerpoint.edit(&selector, &edit, cancel)
 }
 
 /// Reads one Excel workbook.
-fn xlsx_read(excel: &dyn Excel, args: XlsxReadArgs) -> Result<String, OfficeError> {
-    let selector = Selector::parse(&args.document);
+fn xlsx_read(excel: &dyn Excel, mut args: XlsxReadArgs) -> Result<String, OfficeError> {
+    let selector = Selector::parse(std::mem::take(&mut args.document));
     let (sheet, range) = args.check()?;
     let range = range.map(|range| range.to_string());
     let found = excel.read(&selector, sheet.as_deref(), range.as_deref())?;
@@ -384,10 +376,10 @@ fn sheet_text(sheet: &Sheet) -> String {
 /// Writes one cell of one Excel workbook.
 fn xlsx_write(
     excel: &dyn Excel,
-    args: XlsxWriteArgs,
+    mut args: XlsxWriteArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
-    let selector = Selector::parse(&args.document);
+    let selector = Selector::parse(std::mem::take(&mut args.document));
     let write = args.plan()?;
     excel.write(&selector, &write, cancel)
 }

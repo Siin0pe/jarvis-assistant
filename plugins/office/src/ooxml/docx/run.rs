@@ -75,6 +75,7 @@ pub(super) fn push_run(out: &mut Vec<Node>, rpr: Option<&Element>, text: &str) {
 /// must not repeat a revision id that already belongs to another run.
 #[must_use]
 pub(super) fn without_change(rpr: &Element) -> Element {
+    // A copy: the document's tree and the runs split from this one still read `rpr`.
     let mut copy = rpr.clone();
     copy.children.retain(|node| {
         !matches!(
@@ -99,6 +100,7 @@ pub(super) fn push_deleted(
     }
     let mut part = Element::new("w:delText");
     part.set_attr("xml:space", "preserve");
+    // The new node owns its text, a slice of a run's.
     part.children.push(Node::Text(text.to_owned()));
     run.push(part);
     deleted.push(run);

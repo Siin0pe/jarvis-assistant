@@ -34,10 +34,12 @@ impl TurnLog {
         error: Option<String>,
         usage: Option<TokenUsage>,
     ) {
-        let latency = {
-            // One lock for the first word and the end (which records): a
-            // first word heard meanwhile is either in this latency or
-            // recorded after it, never lost nor overtaken.
+        {
+            // One lock for the first word, the end (which records), and
+            // publishing `turn.ended`: a first word heard meanwhile is
+            // either in this latency or recorded after it, `session_at` sees
+            // both the ended turn and its `seq` or neither, and `turn.ended`
+            // always precedes any `session.changed`.
             let mut shared = self.shared.lock();
             let latency = LatencyStats {
                 first_token_ms,
@@ -48,13 +50,12 @@ impl TurnLog {
             };
             shared.measured(&self.turn_id, usage);
             shared.end(&self.turn_id, status, latency);
-            latency
-        };
-        self.publish(Event::TurnEnded {
-            status,
-            latency,
-            error,
-        });
+            self.publish(Event::TurnEnded {
+                status,
+                latency,
+                error,
+            });
+        }
         self.listen.on_turn_ended().await;
     }
 

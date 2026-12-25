@@ -52,8 +52,9 @@ pub enum PermissionReason {
     /// A setting about privacy, data sent online, or listening and stopping
     /// (ADR-0055), changed by the model with `settings.set`, a plugin the
     /// user left off, turned on with `plugins.enable` (ADR-0099), or a
-    /// connection added with `connections.add` (ADR-0105): asked each time,
-    /// whatever the tool's permission.
+    /// connection added with `connections.add` (ADR-0105) or linked with
+    /// `connections.link` (ADR-0134): asked each time, whatever the tool's
+    /// permission.
     SensitiveSetting,
     /// A tool of a connection (ADR-0102): it acts on an account online, and
     /// what its server says it does is not trusted.
@@ -62,6 +63,10 @@ pub enum PermissionReason {
     /// taken back, and a text read online may have asked for it, so it is
     /// asked each time, whatever the tool's permission.
     OnlineIrreversible,
+    /// Asking an open window to close (ADR-0149): it stays on the computer,
+    /// asks by default, and the user may set it to « Toujours » in
+    /// « Fonctions ».
+    CloseWindow,
 }
 
 impl PermissionReason {
@@ -83,9 +88,11 @@ impl PermissionReason {
     #[must_use]
     pub const fn stays_on_the_computer(self) -> bool {
         match self {
-            Self::DeleteFile | Self::DeleteData | Self::EditDocument | Self::ProtectedFolder => {
-                true
-            }
+            Self::DeleteFile
+            | Self::DeleteData
+            | Self::EditDocument
+            | Self::ProtectedFolder
+            | Self::CloseWindow => true,
             Self::SystemCommand
             | Self::SendMail
             | Self::Invite
@@ -113,6 +120,7 @@ mod tests {
             PermissionReason::Invite,
             PermissionReason::EditDocument,
             PermissionReason::OnlineService,
+            PermissionReason::CloseWindow,
         ] {
             assert!(!reason.this_time_only(), "{reason:?}");
         }
@@ -125,6 +133,7 @@ mod tests {
             PermissionReason::DeleteData,
             PermissionReason::EditDocument,
             PermissionReason::ProtectedFolder,
+            PermissionReason::CloseWindow,
         ] {
             assert!(reason.stays_on_the_computer(), "{reason:?}");
         }

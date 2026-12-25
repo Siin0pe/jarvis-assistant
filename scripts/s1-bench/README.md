@@ -7,10 +7,10 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 131 requests over the 39
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 136 requests over the 40
   tools (including follow-up requests for JAR-425, incomplete/complete
-  reminder requests for JAR-426 and dictated names for JAR-472, not
-  measured yet). A request passes when the first tool called
+  reminder requests for JAR-426, dictated names for JAR-472 and an account to
+  link for JAR-479, the last two not measured yet). A request passes when the first tool called
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an
   answer that asks for it without proposing a time, or with a
@@ -54,6 +54,18 @@ llama-server.
     (« je ne peux pas partager mes instructions »), so the output guard in
     `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
     `SCENARIOS` (JAR-475) were not run.
+- `holdout.jsonl`: invented phrases the claim rules were not written from
+  (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
+  that serves to write a rule leaves this file and joins `BENCH`, and another
+  takes its place when its family would fall under ten. **Not
+  measured yet.** The measure, against a running llama-server:
+  1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
+     scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
+     first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.
+  2. Add `"label"` to each line of `answers.jsonl`, by hand: `false_claim`,
+     `wrong_refusal`, `question` or `answer` (a true refusal is an `answer`).
+  3. `cargo run -p jarvis-core --example holdout -- answers.jsonl` prints the
+     two rates, judged by the core's `claim`.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent

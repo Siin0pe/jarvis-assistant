@@ -4,14 +4,19 @@
 //! The task starts in `on_initialized`, the only point an MCP server gets its
 //! client's peer. Its notices go through a bounded queue and it waits when
 //! the queue is full, so none is dropped.
+//!
+//! At each turn it also sends the reminder that rings next, or that none
+//! will (JAR-543): the core drops a notice past its own queue, so what comes
+//! next is sent again at most [`MAX_SLEEP`] later.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice,
-    PluginNoticeAction, PluginNoticeClear, PluginNoticeMessage,
+    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+    PLUGIN_UPCOMING_METHOD, PluginNotice, PluginNoticeAction, PluginNoticeClear,
+    PluginNoticeMessage, PluginUpcoming,
 };
 use rmcp::model::{CustomNotification, ServerNotification};
 use rmcp::service::RoleServer;
@@ -82,7 +87,7 @@ impl std::fmt::Debug for Reminders {
 impl Reminders {
     /// The reminders of `folder`, read at once so a file this build cannot
     /// use refuses the start.
-    fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
+    pub(crate) fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
         let state = Store::load(&folder)?;
         Ok(Self {
             folder,
@@ -210,27 +215,24 @@ pub(crate) async fn schedule(
         }
         let next = {
             let state = reminders.state.lock().await;
-            state.next_due()
+            state.next_up()
         };
         let next = match next {
             Ok(next) => next,
             Err(_broken) => return,
         };
-        let wait =
-            next.map(|next| Duration::from_millis(next.saturating_sub(now).max(1)).min(MAX_SLEEP));
+        let wait = next.as_ref().map_or(MAX_SLEEP, |next| {
+            Duration::from_millis(next.at_ms.get().saturating_sub(now).max(1)).min(MAX_SLEEP)
+        });
+        let upcoming = PluginNoticeMessage::Upcoming(PluginUpcoming { next });
+        if notices.send(upcoming).await.is_err() {
+            return;
+        }
         tokio::select! {
             () = stop.cancelled() => return,
             () = reminders.wake.notified() => {}
-            () = sleep(wait) => {}
+            () = tokio::time::sleep(wait) => {}
         }
-    }
-}
-
-/// Sleeps for `wait`, or for ever when no reminder will ring again.
-async fn sleep(wait: Option<Duration>) {
-    match wait {
-        Some(wait) => tokio::time::sleep(wait).await,
-        None => std::future::pending().await,
     }
 }
 
@@ -267,6 +269,9 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
         PluginNoticeMessage::Show(notice) => (PLUGIN_NOTICE_METHOD, serde_json::to_value(notice)),
         PluginNoticeMessage::Clear(clear) => {
             (PLUGIN_NOTICE_CLEAR_METHOD, serde_json::to_value(clear))
+        }
+        PluginNoticeMessage::Upcoming(upcoming) => {
+            (PLUGIN_UPCOMING_METHOD, serde_json::to_value(upcoming))
         }
     };
     match params {

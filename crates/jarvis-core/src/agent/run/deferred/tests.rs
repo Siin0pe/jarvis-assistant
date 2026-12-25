@@ -200,14 +200,15 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
             },
         )
     };
-    let (run, held) = deferred.hold(vec![call("files.read"), call("linear_5")]);
+    let (run, held, cannot_load) = deferred.hold(vec![call("files.read"), call("linear_5")]);
+    assert!(!cannot_load);
     assert_eq!(run.len(), 1);
     assert_eq!(run[0].1.tool, "files.read");
     assert!(matches!(&held[..], [ChatMessage::Tool { call_id, text }]
         if call_id == "m-linear_5" && text.contains("call it again")));
     assert!(deferred.add_asked(&mut kept));
     // Loaded: the next call of it runs.
-    let (run, held) = deferred.hold(vec![call("linear_5")]);
+    let (run, held, _) = deferred.hold(vec![call("linear_5")]);
     assert_eq!(run.len(), 1);
     assert_eq!(held.len(), 0);
 }
@@ -282,4 +283,10 @@ fn a_plugin_waits_too_when_the_connections_waiting_is_not_enough() {
     let (mut owners, specs) = owned(&[("files", 400), ("study", 600), ("mcp:linear", 4_000)]);
     let (kept, _) = Deferred::split(&mut owners, specs, 32_768, 900);
     assert_eq!(names(&kept), ["ui.show", "files.tool", TOOLS_LOAD]);
+}
+
+#[test]
+fn a_context_above_32k_defers_tools_as_32k_does() {
+    assert_eq!(share(262_144), share(32_768));
+    assert!(share(8_192) < share(32_768));
 }

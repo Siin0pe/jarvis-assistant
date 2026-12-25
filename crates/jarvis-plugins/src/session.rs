@@ -3,7 +3,10 @@
 
 use async_trait::async_trait;
 use jarvis_process::Child;
-use jarvis_protocol::{McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId};
+use jarvis_protocol::{
+    CallObject, McpSession, NextEventRequest, PluginId, ProcessExit, Timestamp, ToolCall,
+    ToolResult, ToolSpec, TurnId, UpcomingItem,
+};
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
 use rmcp::{ClientHandler, Peer};
@@ -11,6 +14,7 @@ use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::known_failure::{KnownFailure, explained};
+use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 use crate::{approval, convert, describe};
 
@@ -21,6 +25,24 @@ use crate::{approval, convert, describe};
 /// that exits at once waits nothing: it is a ceiling (`docs/rules/numbers.md`).
 pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// How a registered server reads its nearest upcoming item without the model
+/// (for example Google Agenda's `list_events`, ADR-0151).
+#[derive(Clone, Copy)]
+pub struct NextEventReader {
+    pub(crate) request: fn() -> NextEventRequest,
+    /// The error says why an answer cannot be read, without its content.
+    pub(crate) extract:
+        fn(&CallToolResult, Timestamp) -> Result<Option<UpcomingItem>, &'static str>,
+}
+
+impl std::fmt::Debug for NextEventReader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NextEventReader")
+            .field("tool", &(self.request)().tool)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A plugin's MCP server, or a connection's, reached through `rmcp`.
 pub(crate) struct RmcpSession {
     plugin_id: PluginId,
@@ -30,6 +52,10 @@ pub(crate) struct RmcpSession {
     known_failures: &'static [KnownFailure],
     /// The arguments the model was not given.
     offered: Offered,
+    /// How to read an object's name from the server before showing a card.
+    object_lookup: Option<ObjectLookup>,
+    /// How to read the server's nearest upcoming item without the model.
+    next_event: Option<NextEventReader>,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -69,6 +95,8 @@ impl RmcpSession {
             tools,
             known_failures: &[],
             offered: Offered::default(),
+            object_lookup: None,
+            next_event: None,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -85,6 +113,18 @@ impl RmcpSession {
     /// Refuses a call that uses an argument `offered` keeps from the model.
     pub(crate) fn with_offered(mut self, offered: Offered) -> Self {
         self.offered = offered;
+        self
+    }
+
+    /// Reads the name of an object before the permission card shows.
+    pub(crate) fn with_object_lookup(mut self, lookup: Option<ObjectLookup>) -> Self {
+        self.object_lookup = lookup;
+        self
+    }
+
+    /// Reads the nearest upcoming item without the model when the gate allows it.
+    pub(crate) fn with_next_event(mut self, reader: Option<NextEventReader>) -> Self {
+        self.next_event = reader;
         self
     }
 
@@ -206,23 +246,137 @@ impl McpSession for RmcpSession {
         &self.tools
     }
 
+    fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
+        self.object_lookup?.lookup_tool_for(&call.tool)
+    }
+
+    async fn object(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject {
+        let Some(lookup) = self.object_lookup else {
+            return CallObject::Unneeded;
+        };
+        if lookup.lookup_tool_for(&call.tool).is_none() {
+            return CallObject::Unneeded;
+        }
+        if cancel.is_cancelled() {
+            return CallObject::Unknown;
+        }
+        let Some(params) = lookup.request(turn_id, call) else {
+            return CallObject::Unknown;
+        };
+        let result = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return CallObject::Unknown,
+            response = self.peer.call_tool_once(params) => response,
+        };
+        match result {
+            Ok(CallToolResponse::Complete(done)) => lookup
+                .extract_name(&done)
+                .map_or(CallObject::Unknown, CallObject::Named),
+            Ok(_) => CallObject::Unknown,
+            Err(err) => {
+                let failure = describe::request(&err);
+                tracing::warn!(
+                    plugin_id = %self.plugin_id,
+                    server = %self.server,
+                    tool = %call.tool,
+                    failure,
+                    "could not read the object name before the card"
+                );
+                CallObject::Unknown
+            }
+        }
+    }
+
+    fn next_event_request(&self) -> Option<NextEventRequest> {
+        let reader = self.next_event?;
+        let request = (reader.request)();
+        self.tools
+            .iter()
+            .any(|spec| spec.name == request.tool)
+            .then_some(request)
+    }
+
+    async fn next_event(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<UpcomingItem> {
+        let reader = self.next_event?;
+        let expected = (reader.request)();
+        if call.tool != expected.tool
+            || !self.tools.iter().any(|spec| spec.name == call.tool)
+            || cancel.is_cancelled()
+        {
+            return None;
+        }
+        let arguments = match &call.arguments {
+            serde_json::Value::Object(map) => Some(map.clone()),
+            serde_json::Value::Null => None,
+            _other => return None,
+        };
+        let mut params = CallToolRequestParams::new(call.tool.clone());
+        params.arguments = arguments;
+        let result = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return None,
+            response = self.peer.call_tool_once(params) => response,
+        };
+        let failure = match result {
+            Ok(CallToolResponse::Complete(done)) => match (reader.extract)(&done, now) {
+                Ok(item) => return item,
+                Err(reason) => reason.to_owned(),
+            },
+            // An approval prompt (`InputRequired`) or any other response is
+            // never answered without the user.
+            Ok(_) => "the server asked for something only the user can answer".to_owned(),
+            Err(err) => describe::request(&err),
+        };
+        tracing::warn!(
+            plugin_id = %self.plugin_id,
+            server = %self.server,
+            tool = %call.tool,
+            failure,
+            "could not read the next event"
+        );
+        None
+    }
+
     async fn call(
         &self,
         turn_id: &TurnId,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
-        let params = match convert::call_params(turn_id, call) {
-            Ok(params) => params,
-            Err(reason) => return convert::error_result(&call.id, reason),
-        };
-        if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
-            let reason = format!(
-                "Nothing was done: `{unshown}` is not an argument of this tool here. Call it \
-                 again with its other arguments."
-            );
+        if self.offered.is_target(&call.tool) {
+            let reason = format!("Nothing was done: `{}` is not offered here.", call.tool);
             return convert::error_result(&call.id, reason);
         }
+        let params = match self.offered.translate(&call.tool, &call.arguments) {
+            Some(Ok(translated)) => {
+                convert::translated_params(turn_id, translated.tool, translated.arguments)
+            }
+            Some(Err(reason)) => return convert::error_result(&call.id, reason),
+            None => {
+                let params = match convert::call_params(turn_id, call) {
+                    Ok(params) => params,
+                    Err(reason) => return convert::error_result(&call.id, reason),
+                };
+                if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
+                    let reason = format!(
+                        "Nothing was done: `{unshown}` is not an argument of this tool here. Call \
+                         it again with its other arguments."
+                    );
+                    return convert::error_result(&call.id, reason);
+                }
+                params
+            }
+        };
         let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),

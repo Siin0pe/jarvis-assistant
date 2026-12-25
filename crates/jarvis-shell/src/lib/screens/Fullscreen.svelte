@@ -3,12 +3,14 @@
   // and the corner actions, the bar of functions on the side the settings
   // say, each icon opening its function's window over the full screen,
   // and the telemetry with the keyboard hints. At the bottom, the request and the
-  // answer word by word, the keyboard entry and « Arrêter ». The
+  // answer word by word, the microphone, the
+  // keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. The core's notices
   // pile up at the top right, with their buttons, and a downloaded update's
-  // with them; while it waits, the gear leads to « Mises à jour ».
+  // with them; while it waits, the gear leads to « Mises à jour ». Beside the
+  // keyboard entry, a button cuts Jarvis's voice and restores it.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -17,23 +19,31 @@
   import Composer from "../fullscreen/answer/Composer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
-  import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
+  import { coreMode } from "../fullscreen/core/mode";
+  import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
+  import { linkPoints } from "../fullscreen/links";
+  import { activityRows } from "../fullscreen/panels/activity";
+  import { CHIPS_FROM_BOTTOM, panelMaxHeight, panelTop, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
+  import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { readyVersion } from "../notices/update";
+  import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
+  import { pushToTalk } from "../fullscreen/microphone/hold";
+  import Microphone from "../fullscreen/microphone/Microphone.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
+  import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import { processorName } from "./journey/machine";
   import { stillMotion } from "../still";
@@ -79,40 +89,27 @@
   // The system's preference or the core's setting, whichever asks (ENF-07).
   const reducedMotion = $derived(stillMotion(store?.state.settings?.reducedMotion));
   const system = currentKeySystem();
-  const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
+  /** The microphone's mode; `null` until the core said it. */
+  const voiceMode = $derived(store?.state.voiceMode ?? null);
+  const hints = $derived(keyHints(store?.state.shortcuts ?? null, system, voiceMode));
 
-  /** Whether Space is held for push to talk: one press per hold. */
-  let talking = false;
+  /** Space and the held button: the core hears one press, one release. */
+  const hold = pushToTalk((command) => (send ?? coreSend)(command));
 
-  /** Space starts a request: once, and never on a control it operates. */
+  /** Space starts a request: once, never on a control it operates, nor on a microphone the user cut. */
   function onpttkeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.defaultPrevented || talking || !startsPushToTalk(event)) return;
-    talking = true;
-    tellPushToTalk(true);
+    if (event.repeat || event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
+    hold.press();
   }
 
   /** Space ends the request where the audio stops. */
   function onpttkeyup(event: KeyboardEvent): void {
-    if (event.key === " ") release();
-  }
-
-  /** A window that loses the focus, or a screen left, sees no key release. */
-  function release(): void {
-    if (!talking) return;
-    talking = false;
-    tellPushToTalk(false);
-  }
-
-  /** The key state to the core; the HUD has no place to show its refusal. */
-  function tellPushToTalk(pressed: boolean): void {
-    void (send ?? coreSend)({ type: "voice.ptt", pressed }).catch((error: unknown) => {
-      console.error("push to talk did not reach the core", error);
-    });
+    if (event.key === " ") hold.release();
   }
 
   // Another screen may come while the key is held (`ui.show`, Escape): its
   // release would never be seen, the microphone left in push to talk.
-  onDestroy(release);
+  onDestroy(hold.release);
 
   /** The bar says it loads (`aria-busy`) until the first answer of `plugin.list`. */
   let loading = $state(true);
@@ -134,6 +131,7 @@
   });
 
   const hud = $derived(store?.state ?? null);
+  const mode = $derived(hud === null ? "rest" : coreMode(hud));
   // A fresh store reads the recorded settings in its first snapshot:
   // before it comes, nothing is shown from a setting we do not know.
   const lang = $derived(hud?.settings?.language ?? "fr");
@@ -211,6 +209,13 @@
   }
   const scale = $derived(stageScale(height));
   const offset = $derived(stageOffset(height));
+  const panelsTop = $derived(panelTop(height));
+  const panelsMaxHeight = $derived(panelMaxHeight(height));
+  // Screen-space geometry of the right-hand panel slot for recent exchanges.
+  const exchangesTop = $derived(offset + panelsTop * scale);
+  const exchangesMaxHeight = $derived(panelsMaxHeight === null ? null : panelsMaxHeight * scale);
+  const narrow = $derived(width > 0 && linkPoints("right", width, panelsTop) === null);
+  const hasActivity = $derived(activityRows(hud?.turn ?? null, lang).rows.length > 0);
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
@@ -218,9 +223,17 @@
   // Read once by the core at start; shown as the journey's machine step does.
   const processor = $derived(processorName(hud?.onboarding?.machine?.processor?.name ?? ""));
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
+  let closedUpdate = $state<string | null>(storedClosedVersion.read());
+  const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
+  // Shown only when the core says the line is not hidden, as the telemetry.
+  const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
+  const exchangesBlocked = $derived(
+    hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
+  );
+  let exchangesOverActivity = $state(false);
 </script>
 
-<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
+<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
 
 <div
   class="fullscreen"
@@ -231,7 +244,15 @@
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage" style:transform={place}><Stage {store} framed /></div>
+    <div class="stage" style:transform={place}>
+      <Stage
+        {store}
+        framed
+        panelTop={panelsTop}
+        panelMaxHeight={panelsMaxHeight}
+        hideActivity={exchangesOverActivity}
+      />
+    </div>
   {/if}
 
   <Header
@@ -240,12 +261,32 @@
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: updateReady ? "updates" : DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
+    onreduce={() => void nav.reduce()}
     {hints}
     {updateReady}
+    {upcoming}
   />
 
   {#if children !== undefined}
     <div class="content">{@render children()}</div>
+  {/if}
+
+  {#if store !== null && hud !== null}
+    <RecentExchanges
+      exchanges={hud.exchanges}
+      currentTurnId={hud.turn?.id ?? null}
+      active={isRunning(hud.turn) || hud.speaking.value}
+      lastActivityAtMs={hud.lastActivityAtMs}
+      clock={store.clock}
+      {reducedMotion}
+      blocked={exchangesBlocked}
+      activityShown={hasActivity}
+      {narrow}
+      topPx={exchangesTop}
+      maxHeightPx={exchangesMaxHeight}
+      onhistory={() => nav.open({ name: "history" })}
+      onrecall={(recalled) => (exchangesOverActivity = recalled)}
+    />
   {/if}
 
   <div class="side {side}" aria-busy={loading}>
@@ -287,7 +328,13 @@
 
   {#if store !== null}
     <div class="notices">
-      <NoticeStack notices={store.state.notices} {send} actions update={store.state.update} />
+      <NoticeStack
+        notices={store.state.notices}
+        {send}
+        actions
+        update={store.state.update}
+        onupdateclosed={(version) => (closedUpdate = version)}
+      />
     </div>
   {/if}
 
@@ -298,12 +345,29 @@
       <span></span>
     {/if}
     {#if store !== null}
-      <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
+      <div class="entry">
+        {#if voiceMode !== null && hud?.settings}
+          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+        {/if}
+        <!-- Typing waits for the bridge to show what it starts. -->
+        <Composer
+          {turn}
+          speaking={hud?.speaking.value ?? false}
+          listening={hud?.listen?.value === "active"}
+          send={send ?? coreSend}
+          ready={canAnswer(hud?.model ?? null)}
+          {draft}
+        />
+      </div>
     {:else}
       <span></span>
     {/if}
-    <span></span>
+    <!-- Nothing until the core said whether it answers aloud. -->
+    {#if hud !== null && hud.voiceOutput !== null}
+      <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
+    {:else}
+      <span></span>
+    {/if}
   </footer>
 </div>
 
@@ -415,4 +479,9 @@
     gap: var(--space-24);
   }
 
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-10);
+  }
 </style>

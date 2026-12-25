@@ -1,6 +1,6 @@
 # jarvis-assistant
 
-Jarvis is a voice-driven desktop assistant: a language model served by llama.cpp, speech recognition and synthesis, a HUD, and built-in plugins (files, web search, reminders, Office, study, writing, screen, system, mail templates).
+Jarvis is a voice-driven desktop assistant: a language model served by llama.cpp, speech recognition and synthesis, a HUD, and built-in plugins (files, web search, reminders, Office, study, writing, screen, system, mail templates, notes).
 
 **Platforms:** Windows 10 and 11, x64. Linux x86_64: development builds only, some functions are Windows-only ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)). macOS: not built ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)).
 
@@ -30,8 +30,9 @@ crates/
   jarvis-process/     child processes that die with Jarvis, with their whole tree
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
   jarvis-ooxml/       OOXML packages and Word documents: the ZIP container, an XML tree, page-aware .docx reading and a new sheet
+  jarvis-desktop/     the computer, the same on Windows, Linux and macOS: battery, sound volume, applications
   jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
-  jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
+  jarvis-bench/       voice benches: replays audio into an engine, speaks answers, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins; echo/ is the test plugin, never shipped, files/ is jarvis.files, office/ drives Word, PowerPoint and Excel through COM and edits closed .docx files, reminders/ is jarvis.reminders, screen/ looks at the screen, study/ writes revision sheets and exercises from course files and runs oral quizzes, websearch/ searches the Web and reads pages, writing/ rewrites the selected text in any application
 models.lock           model manifest: address, size and SHA-256 of each model file

@@ -1,6 +1,6 @@
 # ADR-0021: A weekly, grouped Renovate
 
-- Status: Accepted
+- Status: Accepted; the MSRV check in CI superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-05
 - Tickets: JAR-53
 - Extends: [ADR-0019](ADR-0019-renovate-dependency-updates.md) (its configuration of Renovate)
@@ -20,7 +20,7 @@ In `.github/renovate.json`, on top of ADR-0019:
 3. **Tauri keeps its own pull request** (ADR-0011): the `tauri` rule, after the preset, sets `groupName` and also `groupSlug: "tauri"`. The preset sets `groupSlug: "all-minor-patch"` for every package, and a later rule overrides only the options it sets: without its own slug, Tauri would share the weekly group's branch.
 4. **No rebase on every merge**: `rebaseWhen: "conflicted"`. A pull request behind `main` is updated by hand ("Update branch") before it is merged, as the ruleset requires.
 5. **A release waits 3 days**: `minimumReleaseAge: "3 days"`. With the default `internalChecksFilter: "strict"`, no branch is created before. A quick fix release replaces the faulty one in the same pull request, and a compromised release has time to be pulled.
-6. **No version above the MSRV**: `allowedVersions` holds `parking_lot` below 0.13 and `sysinfo` below 0.39. Raising the MSRV stays a deliberate change (ADR-0008); it lifts these rules.
+6. **No version above the MSRV**: an `allowedVersions` rule holds a dependency whose new version needs a newer Rust. Raising the MSRV stays a deliberate change (ADR-0008); it lifts these rules. None is left since JAR-570 raised it to 1.101: `parking_lot` was held below 0.13 and `sysinfo` below 0.39.
 
 Security updates are not delayed: Renovate's `vulnerabilityAlerts` default sets `schedule: []`, `minimumReleaseAge: null` and `prCreation: "immediate"` (Renovate 45.15.3 configuration schema).
 
@@ -29,7 +29,7 @@ Security updates are not delayed: Renovate's `vulnerabilityAlerts` default sets 
 - At most one grouped pull request a week, plus Tauri and the majors; a security fix any time.
 - A pull request stays behind `main` until someone updates it; its CI runs again then, once.
 - A new minor waits up to 3 days, and up to the next Monday morning.
-- Raising the MSRV removes the `parking_lot` and `sysinfo` rules in the same change.
+- Raising the MSRV removes the rules it makes useless in the same change.
 - Checked before merging: Renovate's `renovate-config-validator --strict` accepts the file, and a local dry run (`renovate --platform=local --dry-run=lookup`, Renovate 45.15.3) plans the Tauri updates in `renovate/tauri` and proposes nothing for `parking_lot` and `sysinfo`.
 
 ## Sources

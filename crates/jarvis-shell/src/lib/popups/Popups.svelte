@@ -2,27 +2,31 @@
   // The popups a plugin showed (ADR-0067), read from the core's
   // `popup.shown` and `popup.closed`: the newest open one is drawn in its
   // place, and the one before it once its leave has ended. The frame's
-  // motion is a pure function of the HUD's clock, drawn at most 30 frames a
-  // second (§ 6.5) and not at all at rest or with reduced motion (ENF-07).
+  // motion and its content's are pure functions of the HUD's clock, drawn at
+  // most 30 frames a second (§ 6.5) and not at all at rest or with reduced
+  // motion (ENF-07).
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
-  import type { Clock } from "../clock";
+  import { systemClock, type Clock } from "../clock";
   import type { PopupView } from "../stores/hud";
   import { stillMotion } from "../still";
   import PopupCard from "./PopupCard.svelte";
   import { frameMotion } from "./motion";
+  import { contentSettledAtMs } from "./settle";
 
   interface Props {
     /** The popups the store keeps, oldest first. */
     popups: readonly PopupView[];
-    /** The HUD's clock, in ms. */
+    /** The HUD's clock, in ms: the core's, which `popup.shown` is stamped with. */
     clock: Clock;
+    /** The calendar's time, since the epoch: when a file was changed is told on it. */
+    calendar?: Clock;
     send: Send;
     /** The core's `reducedMotion` setting; the system's preference also counts. */
     reducedMotion: boolean;
   }
 
-  let { popups, clock, send, reducedMotion }: Props = $props();
+  let { popups, clock, calendar = systemClock, send, reducedMotion }: Props = $props();
 
   /** At most 30 frames a second (§ 6.5); 1 ms early still counts as on time. */
   const FRAME_MS = 1000 / 30 - 1;
@@ -39,7 +43,9 @@
   );
   /** The newest popup still on screen: a closed one keeps its place while it leaves. */
   const shown = $derived(views.filter((entry) => entry.motion.present).at(-1) ?? null);
-  const moving = $derived(views.some((entry) => entry.motion.moving));
+  /** The drawn popup's rows or lines are still coming in, after its frame. */
+  const filling = $derived(shown !== null && shown.view.closedAtMs === null && now < contentSettledAtMs(shown.view));
+  const moving = $derived(filling || views.some((entry) => entry.motion.moving));
   /** The next popup due, when the clock is behind its `popup.shown`. */
   const nextOpeningMs = $derived(
     views.reduce(
@@ -50,6 +56,12 @@
       Number.POSITIVE_INFINITY,
     ),
   );
+
+  /** Read again at each frame drawn. */
+  const calendarMs = $derived.by(() => {
+    void now;
+    return calendar.now();
+  });
 
   let frameId: number | null = null;
   let wait: ReturnType<typeof setTimeout> | null = null;
@@ -116,5 +128,5 @@
 </script>
 
 {#if shown !== null}
-  <PopupCard view={shown.view} nowMs={now} reducedMotion={still} {send} onclose={close} />
+  <PopupCard view={shown.view} nowMs={now} {calendarMs} reducedMotion={still} {send} onclose={close} />
 {/if}

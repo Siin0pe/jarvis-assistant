@@ -11,6 +11,7 @@ import type { SessionId } from "./SessionId";
 import type { ShortcutStatus } from "./ShortcutStatus";
 import type { Theme } from "./Theme";
 import type { TurnId } from "./TurnId";
+import type { UpcomingItem } from "./UpcomingItem";
 import type { UpdateState } from "./UpdateState";
 import type { VoiceHealth } from "./VoiceHealth";
 import type { VoiceMode } from "./VoiceMode";
@@ -24,7 +25,7 @@ export type CoreStatus = {
  */
 listen: ListenState, 
 /**
- * Microphone mode.
+ * Microphone mode (`voice.mode`), whether or not a key is held.
  */
 voiceMode: VoiceMode, 
 /**
@@ -97,4 +98,9 @@ settings: CoreSettings,
  * Each global shortcut and whether it works (`shortcuts.state`), kept
  * by the bus; empty until the shell published one.
  */
-shortcuts: Array<ShortcutStatus>, };
+shortcuts: Array<ShortcutStatus>, 
+/**
+ * What comes next (`upcoming.changed`), kept by the bus; `None` when
+ * nothing is to come.
+ */
+upcoming: UpcomingItem | null, };

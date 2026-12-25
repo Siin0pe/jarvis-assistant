@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
+    CommandError, CommandOutcome, Event, HistoryCursor, PageSize, SessionId, StoreError,
 };
 
 use super::Orchestrator;
@@ -44,7 +44,15 @@ impl Orchestrator {
             // Held while the session changes: no turn starts in between.
             let _running = self.interrupt_held().await;
             let profile = self.profiles.active();
-            self.shared.lock().take(&profile)
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
         };
         self.remember(&closed);
     }
@@ -72,9 +80,15 @@ impl Orchestrator {
             Err(err) => return unavailable(&err),
         };
         // Held while the session changes, as `close_session` holds it.
-        let closed = {
-            let _running = self.interrupt_held().await;
-            self.shared.lock().resume(session)
+        let closed = match self.interrupt_for_change().await {
+            Ok(_running) => {
+                let mut shared = self.shared.lock();
+                let closed = shared.resume(session);
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
+                closed
+            }
+            Err(error) => return CommandOutcome::Rejected { error },
         };
         self.remember(&closed);
         CommandOutcome::Accepted
@@ -92,6 +106,12 @@ impl Orchestrator {
     /// never recorded.
     pub(super) async fn history_delete(&self, session_id: SessionId) -> CommandOutcome {
         let _change = self.history_change.lock().await;
+        // Refused while an update installs, the open session or another.
+        if self.running.lock().await.installing() {
+            return CommandOutcome::Rejected {
+                error: CommandError::UpdateInstalling,
+            };
+        }
         let open = {
             let shared = self.shared.lock();
             shared.session.id() == &session_id && !shared.session.is_empty()
@@ -99,29 +119,46 @@ impl Orchestrator {
         if !open {
             return deleted(self.sessions.delete(session_id.clone()).await, session_id);
         }
-        let _running = self.interrupt_held().await;
+        let _running = match self.interrupt_for_change().await {
+            Ok(running) => running,
+            Err(error) => return CommandOutcome::Rejected { error },
+        };
         let profile = self.profiles.active();
-        let closed = self.shared.lock().take(&profile);
+        let closed = {
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
+        };
         match self.sessions.delete(session_id.clone()).await {
             // Its turns may all have been waiting to be written: deleted
             // before they were, it is no less gone.
             Ok(_) => CommandOutcome::Accepted,
             Err(err) => {
                 // The new empty session gives nothing to the memory.
-                drop(self.shared.lock().reopen(closed));
+                let mut shared = self.shared.lock();
+                drop(shared.reopen(closed));
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
                 unavailable(&err)
             }
         }
     }
 
-    /// Hands a closed session's requests to the memory (ADR-0039), once
-    /// the manager has written its turns. A deleted session gives none.
+    /// Hands a closed session's requests since it was opened to the memory
+    /// (ADR-0039), once the manager has written its turns. A deleted session
+    /// gives none.
     fn remember(&self, closed: &OpenSession) {
         let sessions = Arc::clone(&self.sessions);
         self.memory.keep_after(
             async move { sessions.flush().await },
             closed.id(),
-            &closed.history(),
+            closed.turns_since_opened(),
         );
     }
 

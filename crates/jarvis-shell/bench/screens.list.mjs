@@ -37,38 +37,6 @@ export default [
     mockup: FULL_SCREEN,
     tickets: ["JAR-132", "JAR-134"],
   },
-  {
-    name: "diag",
-    title: "Diagnostic du pont des commandes (?demo=diag)",
-    demo: "diag",
-    t: 0,
-  },
-  // The first launch: the mockup's instant, the failed model with
-  // its retry, then the end where « Continuer » is enabled; the GIF runs the
-  // stream from « Lecture des modèles… » to that end.
-  {
-    name: "onboarding",
-    title: "Premier lancement : les modèles se téléchargent (?demo=onboarding), face à la planche du haut",
-    demo: "onboarding",
-    t: 1600,
-    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-error",
-    title: "Premier lancement : un modèle a échoué, « Réessayer » proposé (?demo=onboarding)",
-    demo: "onboarding",
-    t: 3000,
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-ready",
-    title: "Premier lancement : tout est prêt, « Continuer » actif (?demo=onboarding)",
-    demo: "onboarding",
-    t: 5000,
-    tickets: ["JAR-158"],
-  },
   // The first-launch journey's frame: its eight steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
@@ -337,47 +305,6 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-161"],
   },
-  // « Regarder l'écran »: Jarvis looking (the scan line over the
-  // area, the toolbar busy), then the answer card at rest beside its
-  // mockup; the GIF runs `SCREEN_TIMELINE`: the marching ants, « Regarder »,
-  // one sweep of the scan line, the card's entry.
-  {
-    name: "popup-screen",
-    title: "Regarder l'écran : la zone, la barre et la réponse (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 4400, fps: 20 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-screen-looking",
-    title: "Regarder l'écran : Jarvis regarde, la ligne de scan passe (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 2000,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
-  },
-  // « Fichier modifié »: at rest once its lines are in, beside its
-  // mockup, then undone; the GIF runs `FILE_TIMELINE`: the entry, the lines'
-  // flash, « Annuler la modification », the diff folding back, the close.
-  {
-    name: "popup-file",
-    title: "Fichier modifié : le diff et ses actions (?demo=popup_file)",
-    demo: "popup_file",
-    t: 2700,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-file-undone",
-    title: "Fichier modifié : la modification annulée (?demo=popup_file)",
-    demo: "popup_file",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
-  },
   // The Office cards, beside where Word stands: the changes come
   // in one after another, then the render's card.
   {
@@ -520,6 +447,90 @@ export default [
     mockup: FULL_BOARD,
     tickets: ["JAR-145"],
   },
+  // The large clock on the top left, corner actions on the top right,
+  // panels kept under 181 px on screen: 960 × 600 with each side of the
+  // function bar, 1280 × 800 with links drawn, and the light theme.
+  ...[
+    ["left", "barre à gauche"],
+    ["top", "barre en haut"],
+    ["right", "barre à droite"],
+  ].map(([bar, label]) => ({
+    name: bar === "left" ? "edges-960" : `edges-960-${bar}`,
+    title: `Plein écran 960 × 600 : grande horloge, panneaux et ${label} (?demo=edges&fixture=activity_turn&bar=${bar})`,
+    demo: "edges",
+    query: { fixture: "activity_turn", bar },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  })),
+  {
+    name: "edges-1280",
+    title: "Plein écran 1280 × 800 : grande horloge, panneaux et liens (?demo=edges&fixture=activity_turn&bar=left)",
+    demo: "edges",
+    query: { fixture: "activity_turn", bar: "left" },
+    t: 3000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-light",
+    title: "Plein écran en thème clair : grande horloge, icônes à droite et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-960-light",
+    title: "Plein écran 960 × 600 en thème clair : grande horloge et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-upcoming",
+    title: "Plein écran 960 × 600 : le prochain rappel sous la date (?demo=edges&fixture=upcoming_reminder)",
+    demo: "edges",
+    query: { fixture: "upcoming_reminder" },
+    t: 1000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-543"],
+  },
+  {
+    name: "fullscreen-recent-exchanges",
+    title: "Plein écran : derniers échanges affichés à droite (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-faded",
+    title: "Plein écran : derniers échanges effacés après 1 minute, poignée visible (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 65000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-light",
+    title: "Plein écran en thème clair : derniers échanges à droite (?demo=edges&fixture=recent_exchanges&theme=light)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges", theme: "light" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-960",
+    title: "Plein écran 960 × 600 : poignée seule sous 1168 px (?demo=edges&fixture=recent_exchanges)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-571"],
+  },
   {
     // A written answer after a minute of ticks: the curves of the CPU, the
     // GPU and the speed, the figures live.
@@ -592,6 +603,21 @@ export default [
     tickets: ["JAR-441"],
   },
   {
+    // « Contexte » sits below the profile cards: the demo scrolls to it.
+    name: "settings-context",
+    title: "Réglages · Modèle : « Contexte » (?demo=settings_context)",
+    demo: "settings_context",
+    t: 500,
+    tickets: ["JAR-586"],
+  },
+  {
+    name: "settings-context-light",
+    title: "Réglages · Modèle : « Contexte », en thème clair (?demo=settings_context)",
+    demo: "settings_context",
+    t: 2000,
+    tickets: ["JAR-586"],
+  },
+  {
     // A switch from Standard to Léger: the server restarts (`model.health`),
     // the graphics memory follows `telemetry.tick`, then `profile.changed`
     // moves « Actif ».
@@ -601,6 +627,46 @@ export default [
     t: 2000,
     animation: { fromMs: 500, durationMs: 5000, fps: 15 },
     tickets: ["JAR-150"],
+  },
+  {
+    // The microphone's buttons by « Écrire »: ready « Parler », cut from 1 s
+    // to 2.5 s, open again, then in push to talk from 4 s with the button to
+    // hold.
+    name: "microphone",
+    title: "Micro coupé, rétabli, puis appuyer pour parler (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 1500,
+    mockup: FULL_SCREEN,
+    animation: { fromMs: 0, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-510", "JAR-572"],
+  },
+  {
+    name: "microphone-talk",
+    title: "Bouton « Parler » prêt à côté de la coupure du micro (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-572"],
+  },
+  {
+    name: "microphone-talk-1280",
+    title: "Plein écran 1280 × 800 : bouton « Parler » et télémétrie (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-572"],
+  },
+  {
+    name: "microphone-push-to-talk",
+    title: "Appuyer pour parler : le bouton à maintenir (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 4500,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-510", "JAR-572"],
   },
   {
     // The voice column: waking on the name goes off and on, then
@@ -627,6 +693,13 @@ export default [
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
     tickets: ["JAR-152", "JAR-153"],
+  },
+  {
+    name: "settings-memory-edit",
+    title: "Réglages · Mémoire, un souvenir en cours de correction (?demo=settings_memory_edit)",
+    demo: "settings_memory_edit",
+    t: 0,
+    tickets: ["JAR-548"],
   },
   {
     // The update of 0.2.0: `update.state` checks, carries the bytes, then
@@ -695,6 +768,27 @@ export default [
     t: 0,
     tickets: ["JAR-154", "JAR-351", "JAR-372"],
   },
+  ...[
+    ["", "le champ et les services connus", "JAR-580"],
+    ["_rights", "les droits d'un service connu", "JAR-580"],
+    ["_address", "les droits d'une adresse collée", "JAR-580"],
+    ["_waiting", "l'attente du navigateur", "JAR-580"],
+    ["_ready", "« C'est prêt » et son exemple", "JAR-581"],
+    ["_searching", "la recherche d'un service en cours", "JAR-582"],
+    ["_found", "le serveur officiel trouvé", "JAR-582"],
+    ["_unofficial", "le serveur non officiel et son avertissement", "JAR-582"],
+    ["_servers", "plusieurs serveurs au choix", "JAR-582"],
+    ["_none", "le service introuvable", "JAR-582"],
+    ["_unreachable", "le service injoignable", "JAR-582"],
+  ].flatMap(([screen, what, ticket]) =>
+    ["", "_light"].map((theme) => ({
+      name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),
+      title: `Ajouter une connexion : ${what}${theme === "" ? "" : ", thème clair"} (?demo=settings_connection${screen}${theme})`,
+      demo: `settings_connection${screen}${theme}`,
+      t: 2000,
+      tickets: [ticket],
+    })),
+  ),
   {
     name: "settings-general",
     title: "Réglages · Général, le thème, la barre des fonctions, le démarrage et « Relancer l'accueil » (?demo=settings_theme)",
@@ -702,6 +796,42 @@ export default [
     t: 0,
     tickets: ["JAR-154", "JAR-269", "JAR-351", "JAR-368"],
   },
+  // The settings while Jarvis asks for approval, sends a notice and answers:
+  // the waiting layer over the screen, in both themes.
+  {
+    name: "settings-waiting",
+    title: "Réglages : carte d'accord, message et réponse en attente (?demo=settings_waiting)",
+    demo: "settings_waiting",
+    t: 500,
+    tickets: ["JAR-624"],
+  },
+  {
+    name: "settings-waiting-light",
+    title: "Réglages en thème clair : carte d'accord, message et réponse en attente (?demo=settings_waiting&theme=light)",
+    demo: "settings_waiting",
+    query: { theme: "light" },
+    t: 500,
+    tickets: ["JAR-624"],
+  },
+  ...[
+    ["", "plein écran sur l'écran principal"],
+    ["_borderless", "plein écran fenêtré, second écran, 1920 × 1080"],
+    ["_windowed", "fenêtré, 1600 × 900"],
+    ["_unplugged", "l'écran choisi débranché"],
+    ["_unread", "les écrans illisibles, le mode seul"],
+  ].flatMap(([kind, what]) =>
+    // The `theme_switch` stream turns the light theme on at 1 s.
+    [
+      { name: "settings-display", theme: "", t: 0 },
+      { name: "settings-light-display", theme: " en thème clair", t: 2000 },
+    ].map(({ name, theme, t }) => ({
+      name: `${name}${kind.replace("_", "-")}`,
+      title: `Réglages${theme} · Affichage, ${what} (?demo=settings_display${kind})`,
+      demo: `settings_display${kind}`,
+      t,
+      tickets: ["JAR-521"],
+    })),
+  ),
   {
     // « Relancer l'accueil » sits below the other rows: the demo scrolls to
     // it, as the bench captures no scrolling.
@@ -823,6 +953,21 @@ export default [
     tickets: ["JAR-439"],
   },
   {
+    // The notes' window: a note to add, the search, the notes.
+    name: "notes-window",
+    title: "Fenêtre des notes (?demo=notes_window)",
+    demo: "notes_window",
+    t: 0,
+    tickets: ["JAR-577"],
+  },
+  {
+    name: "notes-window-light",
+    title: "Fenêtre des notes en thème clair (?demo=notes_window_light)",
+    demo: "notes_window_light",
+    t: 0,
+    tickets: ["JAR-577"],
+  },
+  {
     // The revision cards' window: today's cards, the decks, a card to add.
     name: "function-window-study",
     title: "Fenêtre des révisions (?demo=function_window_study)",
@@ -925,7 +1070,7 @@ export default [
   },
   // The start with the computer, with no mockup of its own: the
   // question of the first launch, answered « Oui » at 1.6 s, and the switch
-  // of « Fonctions », turned on at 1.6 s.
+  // of « Général », turned on at 1.6 s.
   {
     name: "autostart-question",
     title: "Premier lancement : lancer au démarrage ? (?demo=autostart_question)",
@@ -937,7 +1082,7 @@ export default [
   },
   {
     name: "autostart-setting",
-    title: "Réglages · Fonctions : « Lancer au démarrage » (?demo=autostart_setting)",
+    title: "Réglages · Général : « Lancer au démarrage » (?demo=autostart_setting)",
     demo: "autostart_setting",
     t: 2500,
     mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },

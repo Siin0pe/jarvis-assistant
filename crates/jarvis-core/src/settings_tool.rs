@@ -185,7 +185,9 @@ pub(crate) fn needs_card(call: &ToolCall) -> Result<bool, String> {
     change(&call.arguments).map(|change| change.setting.needs_card)
 }
 
-/// The two tools as the model sees them.
+/// The two tools as the model sees them. Their arguments are parsed strictly
+/// ([`GetArgs`], [`SetArgs`]), so the schemas leave `additionalProperties` out:
+/// both are written in the system prompt, within its 2,500 tokens.
 pub(crate) fn specs() -> [ToolSpec; 2] {
     let keys: Vec<&str> = SETTINGS.iter().map(|setting| setting.key).collect();
     [
@@ -195,7 +197,7 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
                           installed voices and microphones. Call it before settings.set, and \
                           when the user asks what you can change, such as your voice."
                 .to_owned(),
-            input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+            input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
@@ -213,7 +215,6 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
                     "value": { "description": "The new value, of the type settings.get gives." },
                 },
                 "required": ["key", "value"],
-                "additionalProperties": false,
             }),
         },
     ]

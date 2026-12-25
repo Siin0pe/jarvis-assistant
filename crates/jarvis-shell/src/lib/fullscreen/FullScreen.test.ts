@@ -82,4 +82,12 @@ describe("the full screen's panels", () => {
     advance(21_000 + LEAVE.durationMs + 100);
     expect(activityPanel(root)).toBeNull();
   });
+
+  it("apply the panel top and height bound passed by the stage", async () => {
+    const { store } = await replayed(20_000);
+    const root = render(FullScreen, { store, framed: true, panelTop: 254, panelMaxHeight: 414 });
+    const screen = find<HTMLElement>(root, ".screen");
+    expect(screen.style.getPropertyValue("--panel-top")).toBe("254px");
+    expect(screen.style.getPropertyValue("--panel-max-height")).toBe("414px");
+  });
 });

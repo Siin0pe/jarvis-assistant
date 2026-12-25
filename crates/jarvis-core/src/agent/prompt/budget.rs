@@ -38,9 +38,10 @@ impl PromptBudget {
 
     /// The estimated tokens the tools' definitions may take (proposed): half
     /// the budget, as for one tool result, so the conversation always keeps
-    /// the other half.
+    /// the other half. A context above 32k gives them no more: more tools
+    /// make the model choose worse.
     pub(crate) fn tools_share(self) -> usize {
-        self.tokens / 2
+        self.tokens.min(PROMPT_TOKENS) / 2
     }
 }
 
@@ -252,7 +253,7 @@ pub(crate) fn bound(
 /// it, keeping whole characters, and ends it with the truncation note. A
 /// `text` longer than the note always gets shorter.
 fn truncate(text: &mut String, excess: usize) {
-    let body = text.strip_suffix(TRUNCATED).unwrap_or(text).len();
+    let body = text.trim_suffix(TRUNCATED).len();
     // The note's own length on top, so what is added is cut too.
     let cut = excess.saturating_mul(3).saturating_add(TRUNCATED.len() + 3);
     text.truncate(text.floor_char_boundary(body.saturating_sub(cut)));

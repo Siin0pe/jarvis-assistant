@@ -15,7 +15,6 @@ use std::collections::BTreeMap;
 use jarvis_protocol::{CommandError, CommandOutcome, Lang, voice_sample};
 
 use super::Orchestrator;
-use super::running::Running;
 use super::voice_replies::{Refusal, test_speech_id};
 
 impl Orchestrator {
@@ -39,7 +38,7 @@ impl Orchestrator {
     /// `speak` never waits (it queues), so nothing is held across a wait.
     pub(super) async fn test_voice(&self, lang: Lang) -> CommandOutcome {
         let running = self.running.lock().await;
-        if running.as_ref().is_some_and(Running::is_live) {
+        if running.live_turn().is_some() {
             return self.refuse(Refusal::StillAnswering);
         }
         // Its own id, marked as a test's: the core tells its speech from an

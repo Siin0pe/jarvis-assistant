@@ -256,6 +256,34 @@ mod unsupported;
 mod windows; // job object
 ```
 
+A need of the crate itself takes the same shape, its trait in a leaf both the parent and each system's file import, and a struct of one name in every file:
+
+```rust
+// crates/jarvis-desktop/src/contract.rs: a trait per need
+pub(crate) trait VolumeControl {
+    fn read(&self) -> Result<Volume, DesktopError>;
+    fn set(&self, level: Level) -> Result<Volume, DesktopError>;
+}
+
+// crates/jarvis-desktop/src/windows/volume.rs (linux/ and macos/ declare the same struct)
+pub(crate) struct SystemVolume;
+impl VolumeControl for SystemVolume { /* Core Audio */ }
+
+// crates/jarvis-desktop/src/lib.rs: the system chosen once, for every need
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use self::linux as system;
+
+pub fn read_volume() -> Result<Volume, DesktopError> {
+    system::SystemVolume.read()
+}
+```
+
 When a library already describes the capability, pick its implementation behind one constructor instead of adding a trait: `Secrets::system()` chooses the credential store with one `#[cfg]` function per system.
 
 ## Ports and adapters
@@ -432,10 +460,22 @@ mod tests {
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-core/tests/agent_loop.rs
-#[path = "support/fakes.rs"]
-mod fakes;
+// crates/jarvis-model/tests/chat.rs
+#[path = "support/fake_http.rs"]
+mod fake_http;
 ```
+
+- A crate with many test files links them as one binary, as `jarvis-core` does: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):
+
+```rust
+// crates/jarvis-core/tests/it/support.rs
+#[path = "../support/fakes.rs"]
+pub(crate) mod fakes;
+
+// crates/jarvis-core/tests/it/agent_loop.rs
+use crate::support::fakes;
+```
+
 - Every new behaviour and every bug fix gets a test that fails without the change.
 - Code that reads untrusted input (the model's stream and tool calls, a transcript) gets [`proptest`](https://docs.rs/proptest) properties next to its examples, in the same `mod tests`: the same output whatever the cutting of a stream (`SentenceSplitter`, `ChatStream`, cuts inside a UTF-8 character included), an oracle written from the contract (`ui_show`'s schema), and no panic on any `String` or bytes. Keep the default 256 cases; run more locally with `PROPTEST_CASES=20000`. A failing case is saved in `proptest-regressions/`: turn it into a named `#[test]` with the fix.
 - A generator follows the format's specification, not intuition: CommonMark reads `<à@jarvis.fr>` as text, because an address autolink is ASCII only. Check the spec before calling such a failure a bug.

@@ -31,11 +31,10 @@ export function refusal(outcome: CommandOutcome): string | null {
   switch (outcome.error.code) {
     case "model_unavailable":
       return texts.entry.modelUnavailable;
+    case "update_installing":
+      return texts.entry.updateInstalling;
     case "invalid_argument":
       return outcome.error.reason;
-    case "unknown_turn":
-      // « Arrêter » on a turn that ended meanwhile: nothing left to stop.
-      return null;
     default:
       return texts.entry.refused;
   }

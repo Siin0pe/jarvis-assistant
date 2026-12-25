@@ -132,9 +132,12 @@ fn footer(operations: &mut Vec<Operation>, title: &str, page: usize, count: usiz
     let number_width = Font::Regular.width(&number, FOOTER_SIZE);
     let mut title = encode(title);
     let room = CONTENT_WIDTH - number_width - 24.0;
-    while !title.is_empty() && Font::Regular.width(&title, FOOTER_SIZE) > room {
-        title.pop();
-    }
+    // The longest prefix that fits: a title as long as a document's text is
+    // cut without measuring what is left of it at each byte taken off.
+    let fits = (1..=title.len())
+        .take_while(|&end| Font::Regular.width(&title[..end], FOOTER_SIZE) <= room)
+        .count();
+    title.truncate(fits);
     operations.push(Operation::new("BT", vec![]));
     text(
         operations,
@@ -247,6 +250,27 @@ mod tests {
         for expected in ["Les pointeurs en C", "Declarer un pointeur", "int *p = &x;"] {
             assert!(text.contains(expected), "{expected:?} in {text:?}");
         }
+    }
+
+    #[test]
+    fn a_footer_cuts_a_very_long_title_to_the_room_beside_the_number() {
+        let mut operations = Vec::new();
+        footer(&mut operations, &"x".repeat(32 * 1024), 1, 1);
+        let shown: Vec<&[u8]> = operations
+            .iter()
+            .filter(|operation| operation.operator == "Tj")
+            .filter_map(|operation| operation.operands[0].as_str().ok())
+            .collect();
+        let [title, number] = shown[..] else {
+            panic!("a title and a number, {shown:?}");
+        };
+        assert!(title.starts_with(b"x"));
+        let width = |text| Font::Regular.width(text, FOOTER_SIZE);
+        assert!(
+            width(title) + width(number) <= CONTENT_WIDTH,
+            "{}",
+            title.len()
+        );
     }
 
     #[test]

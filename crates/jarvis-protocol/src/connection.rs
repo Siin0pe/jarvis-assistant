@@ -7,12 +7,20 @@
 //! Its tools go through the same permission gate as a plugin's, and what they
 //! return is text from outside (ADR-0030).
 
+use icu_properties::CodePointSetData;
+use icu_properties::props::DefaultIgnorableCodePoint;
+
 use crate::ids::{ConnectionId, PluginId};
 
 mod address;
+mod arguments;
 mod catalogue;
+pub mod docs;
 mod ports;
 mod record;
+mod search;
+pub mod sheets;
+pub mod slides;
 
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
@@ -26,11 +34,28 @@ pub use record::{
     ClientRegistration, Connection, ConnectionAuthorization, ConnectionFailure, ConnectionInfo,
     ConnectionMetadata, ConnectionState, ConnectionTool,
 };
+pub use search::{
+    ConnectionSearch, FoundServer, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin,
+    ServerRegistry,
+};
 
 /// What starts the plugin id that owns a connection's tools in the engine
 /// (`mcp:<connection id>`). A built-in plugin's id never holds a colon, so
 /// the two never meet.
 pub const CONNECTION_OWNER_PREFIX: &str = "mcp:";
+
+/// Whether `ch` changes the reading order of the text around it on screen, so
+/// that a card would show something else than what is written.
+#[must_use]
+pub fn reorders_text(ch: char) -> bool {
+    matches!(ch, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Whether `ch` is a Unicode `Default_Ignorable_Code_Point`, drawn as nothing.
+#[must_use]
+pub fn is_invisible(ch: char) -> bool {
+    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
+}
 
 impl ConnectionId {
     /// The plugin id that owns this connection's tools in the engine, the

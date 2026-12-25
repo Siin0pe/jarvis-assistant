@@ -10,6 +10,7 @@ use super::file::FILE_NAME;
 use super::*;
 use crate::model::{MAX_TEXT_CHARS, parse_at};
 
+mod near;
 mod past;
 
 /// The first occurrence of a reminder in `Europe/Paris`.
@@ -238,8 +239,8 @@ fn a_repeating_reminder_missed_for_days_rings_once() {
     assert_eq!(due.len(), 1);
     store.mark_rung(&due[0], now).expect("rung");
     assert_eq!(store.due(now).expect("due"), Vec::new());
-    let next = store.next_due().expect("a next occurrence");
-    assert_eq!(next, Some(instant("2026-12-11T09:00:00")));
+    let next = store.next_up().expect("a next occurrence").expect("one");
+    assert_eq!(next.at_ms.get(), instant("2026-12-11T09:00:00"));
 }
 
 #[test]
@@ -400,7 +401,7 @@ fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
     store.create(call, 0, "rem-1".into()).expect("created");
     store.reminders[0].snoozed_until_ms = Some(u64::MAX);
     store
-        .list()
+        .list(0)
         .expect_err("the snooze is past the clock's range");
     let change = Change {
         at: Some(at("2026-12-10T10:30:00")),
@@ -410,7 +411,7 @@ fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
         store.update("rem-1", change, 0).expect("repaired"),
         "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
-    store.list().expect("listed again");
+    store.list(0).expect("listed again");
 }
 
 #[test]
@@ -487,12 +488,12 @@ fn a_list_says_when_each_rings() {
             "rem-1".into(),
         )
         .expect("created");
-    let listed = store.list().expect("listed");
+    let listed = store.list(0).expect("listed");
     assert!(listed.contains("rem-1"), "{listed}");
     assert!(listed.contains("appeler Paul"), "{listed}");
     assert!(
         listed.contains("2026-12-10 09:00 (UTC+01:00), Thursday"),
         "{listed}"
     );
-    assert_eq!(Store::default().list().expect("empty"), "No reminder.");
+    assert_eq!(Store::default().list(0).expect("empty"), "No reminder.");
 }

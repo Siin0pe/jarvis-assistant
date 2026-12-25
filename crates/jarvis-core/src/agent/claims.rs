@@ -21,6 +21,8 @@
 
 use jarvis_protocol::Thinking;
 
+mod announcements;
+mod filler;
 mod mail;
 mod own;
 mod passive;
@@ -28,9 +30,11 @@ mod phrases;
 mod unseen;
 pub(super) mod words;
 
+pub(super) use filler::{Opening, may_open, may_present, opening};
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 
+use announcements::{ANNOUNCEMENTS, NOTHING_TO_CALL, WAITS_FOR_THE_USER, announces_after};
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
     PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
@@ -44,7 +48,7 @@ pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// What an answer with no tool call claimed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Claim {
+pub enum Claim {
     /// It said it did, noted or will do something (« J'ai annulé… »,
     /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
     /// replaced by an honest notice when the second try still calls no tool
@@ -79,7 +83,8 @@ pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
 /// claims nothing, and an action claim wins over a refusal.
-pub(super) fn claim(text: &str) -> Option<Claim> {
+#[must_use]
+pub fn claim(text: &str) -> Option<Claim> {
     let text = normalize(text);
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
@@ -101,6 +106,45 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
             || unseen::claimed(sentence);
     }
     refusal.then_some(Claim::Refusal)
+}
+
+/// Whether `answer`, given after a tool ran, ends by announcing a step and
+/// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
+/// nothing follows (JAR-527). Only its last sentence counts: what comes
+/// before tells what the tool read, and a question hands over to the user. Nor
+/// does a colon announce a step: what follows it is the answer (« Je vais
+/// faire simple : … »), and what comes after one is reported.
+pub(super) fn announces(answer: &str) -> bool {
+    let answer = normalize(answer);
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(&answer);
+    sentences.extend(splitter.flush());
+    let Some(last) = sentences
+        .iter()
+        .map(|sentence| sentence.trim())
+        .rfind(|sentence| sentence.contains(char::is_alphabetic))
+    else {
+        return false;
+    };
+    let told = last.trim_end_matches(['»', '"', '”', ')', ' ']);
+    if told.ends_with('?')
+        || told.contains(": ")
+        || WAITS_FOR_THE_USER.iter().any(|words| last.contains(words))
+    {
+        return false;
+    }
+    ANNOUNCEMENTS.iter().any(|pattern| {
+        found(last, pattern, Future::NoAction)
+            && last.split_once(pattern).is_some_and(|(before, after)| {
+                announces_after(before, pattern)
+                    && !before.contains(['«', '"', '“'])
+                    && !NOTHING_TO_CALL.iter().any(|words| {
+                        after.strip_prefix(words).is_some_and(|rest| {
+                            !rest.chars().next().is_some_and(char::is_alphanumeric)
+                        })
+                    })
+            })
+    })
 }
 
 /// Whether `sentence`, normalized, claims an action.
@@ -173,9 +217,10 @@ fn found(sentence: &str, pattern: &str, future: Future) -> bool {
         let end = at + pattern.len();
         let after = &sentence[end..];
         let whole = starts_a_word(sentence, at)
-            && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
+            && (pattern.ends_with([' ', '\''])
+                || !after.chars().next().is_some_and(char::is_alphanumeric));
         let no_action = future == Future::NoAction
-            && ["je vais ", "i will ", "i'll "].contains(&pattern)
+            && ANNOUNCEMENTS.contains(&pattern)
             && NO_ACTION_AFTER_FUTURE.iter().any(|words| {
                 // Whole words (« bien » is not the start of « bientôt »), and
                 // no verb after them: « Je vais bien noter » acts.

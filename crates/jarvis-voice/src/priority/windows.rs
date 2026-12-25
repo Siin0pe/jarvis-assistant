@@ -17,7 +17,7 @@
 use std::io;
 
 use thread_priority::{
-    Error, ThreadPriority, WinAPIThreadPriority, get_current_thread_priority,
+    Error, ThreadPriority as OsThreadPriority, WinAPIThreadPriority, get_current_thread_priority,
     set_current_thread_priority,
 };
 use windows_sys::Win32::System::Threading::{
@@ -26,7 +26,22 @@ use windows_sys::Win32::System::Threading::{
     ProcessPowerThrottling, SetProcessInformation,
 };
 
+use super::contract::{PriorityError, ThreadPriority};
 use super::level::{Priority, Raised};
+
+/// The system's thread priority.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SystemPriority;
+
+impl ThreadPriority for SystemPriority {
+    fn raise_current(&self) -> Result<Raised, PriorityError> {
+        raise_current().map_err(PriorityError)
+    }
+
+    fn current(&self) -> Result<Priority, PriorityError> {
+        current().map_err(PriorityError)
+    }
+}
 
 /// The priority the voice threads ask for (ADR-0035).
 const VOICE: WinAPIThreadPriority = WinAPIThreadPriority::AboveNormal;
@@ -37,10 +52,10 @@ fn state_size() -> io::Result<u32> {
     u32::try_from(size_of::<PROCESS_POWER_THROTTLING_STATE>()).map_err(io::Error::other)
 }
 
-pub(super) fn raise_current() -> io::Result<Raised> {
+fn raise_current() -> io::Result<Raised> {
     let before = thread_priority()?;
     if before < VOICE as i32 {
-        set_current_thread_priority(ThreadPriority::Os(VOICE.into())).map_err(os_error)?;
+        set_current_thread_priority(OsThreadPriority::Os(VOICE.into())).map_err(os_error)?;
     }
     // A process left to the system's levels still speaks, slower out of
     // focus: the thread's own priority is kept either way.
@@ -53,7 +68,7 @@ pub(super) fn raise_current() -> io::Result<Raised> {
     })
 }
 
-pub(super) fn current() -> io::Result<Priority> {
+fn current() -> io::Result<Priority> {
     thread_priority().map(Priority::Relative)
 }
 

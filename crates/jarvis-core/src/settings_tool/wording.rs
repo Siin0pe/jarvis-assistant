@@ -88,11 +88,20 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("left"), Target::Core("/functionBar")) => words("gauche", "left"),
         (_, Some("top"), Target::Core("/functionBar")) => words("haut", "top"),
         (_, Some("right"), Target::Core("/functionBar")) => words("droite", "right"),
+        (_, Some("fullscreen"), Target::Core("/display/mode")) => {
+            words("plein écran", "full screen")
+        }
+        (_, Some("borderless"), Target::Core("/display/mode")) => {
+            words("plein écran fenêtré", "borderless window")
+        }
+        (_, Some("windowed"), Target::Core("/display/mode")) => words("fenêtré", "windowed"),
         (_, Some("medium"), Target::Core("/recognitionModel")) => words("moyen", "medium"),
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
         (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
         (_, Some("precise"), Target::Core("/screenReading")) => words("précise", "precise"),
-        (_, Some("automatic"), Target::Core("/graphics")) => words("automatique", "automatic"),
+        (_, Some("automatic"), Target::Core("/contextSize" | "/graphics")) => {
+            words("automatique", "automatic")
+        }
         (_, Some("cuda"), Target::Core("/graphics")) => words("CUDA", "CUDA"),
         (_, Some("vulkan"), Target::Core("/graphics")) => words("Vulkan", "Vulkan"),
         (_, Some("processor"), Target::Core("/graphics")) => words("processeur", "processor"),
@@ -256,6 +265,7 @@ mod tests {
             ("autoPauseMs", json!(60_005), "60,005 s", "60.005 s"),
             ("memory", json!(true), "activé", "on"),
             ("wakeWord", json!(false), "désactivé", "off"),
+            ("pushToTalk", json!(true), "activé", "on"),
             ("theme", json!("light"), "clair", "light"),
             ("theme", json!("dark"), "sombre", "dark"),
             ("language", json!("en"), "anglais", "English"),
@@ -265,11 +275,31 @@ mod tests {
             ("functionBar", json!("left"), "gauche", "left"),
             ("functionBar", json!("top"), "haut", "top"),
             ("functionBar", json!("right"), "droite", "right"),
+            (
+                "displayMode",
+                json!("fullscreen"),
+                "plein écran",
+                "full screen",
+            ),
+            (
+                "displayMode",
+                json!("borderless"),
+                "plein écran fenêtré",
+                "borderless window",
+            ),
+            ("displayMode", json!("windowed"), "fenêtré", "windowed"),
             ("recognitionModel", json!("light"), "léger", "light"),
             ("recognitionModel", json!("medium"), "moyen", "medium"),
             ("recognitionModel", json!("heavy"), "lourd", "heavy"),
             ("screenReading", json!("fast"), "rapide", "fast"),
             ("screenReading", json!("precise"), "précise", "precise"),
+            (
+                "contextSize",
+                json!("automatic"),
+                "automatique",
+                "automatic",
+            ),
+            ("contextSize", json!("128k"), "128k", "128k"),
             ("graphics", json!("automatic"), "automatique", "automatic"),
             ("graphics", json!("cuda"), "CUDA", "CUDA"),
             ("graphics", json!("vulkan"), "Vulkan", "Vulkan"),

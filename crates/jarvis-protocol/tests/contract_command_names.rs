@@ -5,7 +5,7 @@
 use jarvis_protocol::{
     Command, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder, Lang, MemoryId,
     ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId, PluginId,
-    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision, VoiceMode,
+    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
 };
 use serde_json::json;
 
@@ -39,12 +39,7 @@ fn commands_use_spec_names() {
             "profile.add",
         ),
         (Command::ListenWake, "listen.wake"),
-        (
-            Command::VoiceSetMode {
-                mode: VoiceMode::Ptt,
-            },
-            "voice.set_mode",
-        ),
+        (Command::VoiceMute { muted: true }, "voice.mute"),
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
         (Command::TurnSubmit { text: "hi".into() }, "turn.submit"),
         (
@@ -90,7 +85,15 @@ fn commands_use_spec_names() {
             "memory.forget",
         ),
         (Command::MemoryClear, "memory.clear"),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("m1"),
+                content: "mets du jazz".into(),
+            },
+            "memory.update",
+        ),
         (Command::SpeechStop, "speech.stop"),
+        (Command::ConversationSuspend, "conversation.suspend"),
         (
             Command::ToolRun {
                 plugin_id: plugin(),
@@ -121,6 +124,13 @@ fn commands_use_spec_names() {
         ),
         (Command::ConnectionList, "connection.list"),
         (Command::ConnectionCatalogue, "connection.catalogue"),
+        (
+            Command::ConnectionSearch {
+                service: ConnectionText::new("Notion").unwrap(),
+            },
+            "connection.search",
+        ),
+        (Command::ConnectionSearchCancel, "connection.search_cancel"),
         (
             Command::ConnectionInspect { url: url() },
             "connection.inspect",
@@ -238,6 +248,7 @@ fn commands_use_spec_names() {
         (Command::ModelsFolderCancel, "modelsFolder.cancel"),
         (Command::AutostartGet, "autostart.get"),
         (Command::AutostartSet { enabled: true }, "autostart.set"),
+        (Command::DisplayScreens, "display.screens"),
         (Command::OnboardingGet, "onboarding.get"),
         (
             Command::OnboardingGo {
@@ -301,7 +312,7 @@ const fn variant(command: &Command) -> usize {
         Command::MemoryList { .. } => 13,
         Command::MemoryForget { .. } => 14,
         Command::MemoryClear => 15,
-        Command::VoiceSetMode { .. } => 16,
+        Command::VoiceMute { .. } => 16,
         Command::VoicePtt { .. } => 17,
         Command::ToolRun { .. } => 18,
         Command::PluginSettings { .. } => 19,
@@ -348,8 +359,13 @@ const fn variant(command: &Command) -> usize {
         Command::ModelsFolderCheck { .. } => 60,
         Command::ModelsFolderMove { .. } => 61,
         Command::ModelsFolderCancel => 62,
+        Command::ConnectionSearch { .. } => 63,
+        Command::ConnectionSearchCancel => 64,
+        Command::MemoryUpdate { .. } => 65,
+        Command::ConversationSuspend => 66,
+        Command::DisplayScreens => 67,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 63;
+const COMMANDS: usize = 68;

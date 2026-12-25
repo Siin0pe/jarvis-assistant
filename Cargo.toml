@@ -10,6 +10,7 @@ members = [
     "crates/jarvis-process",
     "crates/jarvis-plugins",
     "crates/jarvis-ooxml",
+    "crates/jarvis-desktop",
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
@@ -19,6 +20,7 @@ members = [
     "plugins/study",
     "plugins/writing",
     "plugins/mail-templates",
+    "plugins/notes",
     "plugins/system",
     "crates/jarvis-models",
     "crates/jarvis-cli",
@@ -32,9 +34,9 @@ members = [
 exclude = ["vendor", ".claude"]
 
 [workspace.package]
-version = "0.1.0-beta.10"
+version = "0.1.0-beta.12"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.101"
 license = "MIT"
 repository = "https://github.com/Siin0pe/jarvis-assistant"
 # Internal crates, never published to crates.io.
@@ -49,6 +51,7 @@ jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }
 jarvis-plugins = { path = "crates/jarvis-plugins" }
 jarvis-ooxml = { path = "crates/jarvis-ooxml" }
+jarvis-desktop = { path = "crates/jarvis-desktop" }
 jarvis-echo = { path = "plugins/echo" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
@@ -107,9 +110,11 @@ linkify = "0.12"
 # Local date and time in the user's time zone, for the system prompt
 # (JAR-59). Bundles the time zone database on Windows.
 jiff = "1"
+# Numbers said as words, French and English, in a delay (JAR-526).
+text2num = "2"
 # Mutexes without poisoning: a panic releases the lock, so no
-# `PoisonError` handling is needed. 0.12 is the version Tauri already uses.
-parking_lot = "0.12"
+# `PoisonError` handling is needed. Tauri's `tao` still brings its own 0.12.
+parking_lot = "0.13"
 # A settings snapshot read without a lock and replaced at once (JAR-8): the
 # permission gate's state, read at every step, changed by the user.
 arc-swap = "1"
@@ -130,6 +135,14 @@ caseless = "0.2"
 # NFC, to match a `deny` rule whatever way an accent is written (macOS,
 # JAR-122). Already compiled for `caseless`.
 unicode-normalization = "0.1"
+# The invisible characters a confirmation card refuses (ADR-0146); already in
+# the tree through `url`.
+icu_properties = "2.4"
+# Exact calculations with units, for `system.calculate` (JAR-567): no file
+# nor network, and limits on the length and size of a calculation.
+calculette = "0.2.0"
+# The numbers copied from the user in a calculation. Already compiled for `tauri`.
+regex = "1.13"
 # The globs of the permission rules, matched against canonical paths and
 # values (JAR-8).
 globset = "0.4"
@@ -165,9 +178,8 @@ process-wrap = { version = "11", default-features = false, features = [
 # The signal numbers of the system (`SIGKILL`), for `process-wrap` on Linux.
 libc = "0.2"
 # Processes and CPU of the machine: the tree kill test of `jarvis-model` on
-# Windows, the CPU and memory of a bench (JAR-83). 0.38: the last version
-# that builds with Rust 1.94, the MSRV (0.39 needs 1.95).
-sysinfo = { version = "0.38", default-features = false }
+# Windows, the CPU and memory of a bench (JAR-83).
+sysinfo = { version = "0.40", default-features = false }
 # A size as a person reads it (« 12.3 GiB »): the drives and disks the model reads.
 bytesize = "2.9"
 # The Windows clipboard, read and written without unsafe code of our own
@@ -223,6 +235,11 @@ missing_docs = "warn"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
+
+# Cargo's own lints. A dependency of the workspace that no crate inherits fails
+# every command that reads the manifests.
+[workspace.lints.cargo]
+unused_workspace_dependencies = "deny"
 
 [workspace.lints.clippy]
 # Groups at priority -1 so the targeted settings below take precedence.

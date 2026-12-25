@@ -100,15 +100,19 @@ export async function filesUnder(folder) {
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"));
 }
 
+/** The files 7-Zip lists in `archive` (a `.zip`, an NSIS installer), folders left out. */
+export function sevenZipEntries(archive) {
+  return execFileSync("7z", ["l", "-ba", "-slt", archive], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+    .split(/\r?\n\r?\n/)
+    .filter((block) => !/^Folder = \+/m.test(block))
+    .flatMap((block) => /^Path = (.+?)\r?$/m.exec(block)?.[1] ?? []);
+}
+
 /** The files of a built installer. */
 async function installerEntries(format, installer) {
   if (format === "nsis") {
     // 7-Zip reads NSIS installers; it is on GitHub's Windows runners.
-    const listing = execFileSync("7z", ["l", "-ba", "-slt", installer], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    return listing
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith("Path = "))
-      .map((line) => line.slice("Path = ".length));
+    return sevenZipEntries(installer);
   }
   if (format === "deb") {
     // `dpkg-deb -c` lists the data archive like `tar -tv`: the path is last.

@@ -8,7 +8,9 @@ mod activity;
 mod answers;
 mod cards;
 mod edges;
+mod exchanges;
 mod idle;
+mod microphone;
 mod models;
 mod navigation;
 mod popups;
@@ -19,6 +21,7 @@ mod shortcuts;
 mod states;
 mod theme;
 mod turns;
+mod upcoming;
 mod updates;
 mod voice_settings;
 
@@ -26,7 +29,9 @@ pub use activity::activity_turn;
 pub use answers::{answer_stream, long_answer, long_request, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{indicators, model_down, model_starting, web_search};
+pub use exchanges::recent_exchanges;
 pub use idle::{idle_events, reminder_notice};
+pub use microphone::microphone_modes;
 pub use models::first_start;
 pub use navigation::navigation;
 pub use popups::{popup_file_change, popup_office_changes, popup_screen_look, popup_sources};
@@ -38,6 +43,7 @@ pub use states::{
 };
 pub use theme::theme_switch;
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
+pub use upcoming::upcoming_reminder;
 pub use updates::updates;
 pub use voice_settings::voice_settings;
 
@@ -73,6 +79,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("indicators", indicators()),
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),
+        ("microphone_modes", microphone_modes()),
         ("voice_settings", voice_settings()),
         ("shortcuts_unavailable", shortcuts_unavailable()),
         ("theme_switch", theme_switch()),
@@ -83,6 +90,8 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("popup_file_change", popup_file_change()),
         ("popup_office_changes", popup_office_changes()),
         ("updates", updates()),
+        ("upcoming_reminder", upcoming_reminder()),
+        ("recent_exchanges", recent_exchanges()),
     ]
 }
 
@@ -125,11 +134,14 @@ mod tests {
                         | Event::ListenWoke { .. }
                         | Event::ProfileChanged { .. }
                         | Event::VoiceOutput { .. }
+                        | Event::VoiceMode { .. }
                         | Event::ShortcutsState { .. }
                         | Event::ModelsState { .. }
                         | Event::PopupShown { .. }
                         | Event::PopupClosed { .. }
                         | Event::UpdateState { .. }
+                        | Event::UpcomingChanged { .. }
+                        | Event::SessionChanged { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

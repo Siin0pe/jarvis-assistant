@@ -102,7 +102,7 @@ impl ExercisesArgs {
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when the title is empty or too long, when
+    /// [`StudyError::Invalid`] when the title is empty, when
     /// there is no exercise or more than [`MAX_EXERCISES`], when a statement
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
@@ -117,6 +117,9 @@ impl ExercisesArgs {
         check_count(self.exercises.len(), MAX_EXERCISES, "exercises")?;
         let mut questions = Budget::new("exercises", MAX_EXERCISES_BYTES);
         let mut answers = Budget::new("correction", MAX_EXERCISES_BYTES);
+        // Each document shows the title.
+        questions.take(&title)?;
+        answers.take(&title)?;
         let course = questions.optional(self.course.as_deref())?;
         let mut exercise_parts = Vec::new();
         let mut answer_parts = Vec::new();
@@ -140,7 +143,7 @@ impl ExercisesArgs {
                     labels.source,
                     &mut exercise_parts,
                 )?;
-                exercise.answer_parts(&name, &mut answers, &mut answer_parts)?;
+                exercise.answer_parts(name, &mut answers, &mut answer_parts)?;
             }
         }
         let exercises = Document {
@@ -173,6 +176,7 @@ impl ExerciseArgs {
         let statement = budget
             .optional(Some(self.statement.as_str()))?
             .ok_or_else(|| StudyError::Invalid(format!("{name} has no statement")))?;
+        // A copy: `answer_parts` takes the name after this.
         parts.push(Part::Subheading(name.to_owned()));
         parts.extend(paragraphs(&statement));
         if let Some(code) = self.code_example(budget, self.code.as_deref())? {
@@ -187,7 +191,7 @@ impl ExerciseArgs {
     /// Appends the exercise's heading, answer and answer code.
     fn answer_parts(
         &self,
-        name: &str,
+        name: String,
         budget: &mut Budget,
         parts: &mut Vec<Part>,
     ) -> Result<(), StudyError> {
@@ -196,7 +200,7 @@ impl ExerciseArgs {
         if answer.is_none() && code.is_none() {
             return Err(StudyError::Invalid(format!("{name} has no answer")));
         }
-        parts.push(Part::Subheading(name.to_owned()));
+        parts.push(Part::Subheading(name));
         if let Some(answer) = answer {
             parts.extend(paragraphs(&answer));
         }
@@ -215,6 +219,8 @@ impl ExerciseArgs {
         let Some(code) = code else {
             return Ok(None);
         };
+        // Copies: the exercise, borrowed here, keeps its code, and its language
+        // serves both the statement and the answer.
         budget.example(&ExampleArgs {
             code: code.to_owned(),
             code_language: self.code_language.clone(),
@@ -282,12 +288,9 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
         "{stem}{CORRECTION_SUFFIX}.{}",
         extension.to_ascii_lowercase()
     ));
-    correction
-        .into_os_string()
-        .into_string()
-        .map_err(|not_utf8| {
-            StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
-        })
+    correction.into_string().map_err(|not_utf8| {
+        StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
+    })
 }
 
 #[cfg(test)]
@@ -399,6 +402,22 @@ mod tests {
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         assert!(!std::path::Path::new(&path).exists());
         assert!(!dir.path().join("exercices-corrige.md").exists());
+    }
+
+    #[test]
+    fn the_title_counts_in_both_documents_bounds() {
+        // The title leaves 100 bytes: only the document given more is refused.
+        let past = "x".repeat(101);
+        for (statement, answer, refused) in [
+            (past.as_str(), "y", "the exercises is longer"),
+            ("y", past.as_str(), "the correction is longer"),
+        ] {
+            let exercises = json!([{ "level": "easy", "statement": statement, "answer": answer }]);
+            let mut long = args("/c/exercices.md", &exercises);
+            long.title = "x".repeat(MAX_EXERCISES_BYTES - 100);
+            let error = long.documents().expect_err("the document is refused");
+            assert!(error.to_string().contains(refused), "{error}");
+        }
     }
 
     #[test]

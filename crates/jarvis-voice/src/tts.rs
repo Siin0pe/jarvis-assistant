@@ -18,5 +18,5 @@ mod voices;
 pub use engine::{StartedVoices, VoiceSwitch, Voices};
 pub use output::SystemOutput;
 pub use ports::{AudioOutput, OutputError, Speech, TtsEngine, TtsError};
-pub use speaker::{Speaker, SpeakerError, SpeakerSettings};
+pub use speaker::{Speaker, SpeakerError};
 pub use voices::{CatalogVoice, VoiceCatalog, VoiceSetupError};

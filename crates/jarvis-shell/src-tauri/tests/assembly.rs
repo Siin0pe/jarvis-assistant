@@ -22,8 +22,8 @@ use std::time::Duration;
 
 use fake_llama::{ANSWER, FakeLlama, HeldCard};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, GraphicsChoice, ModelHealth, OnboardingStep,
-    TurnStatus, VoiceHealth,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, GraphicsChoice, ModelHealth,
+    OnboardingStep, TurnStatus, VoiceHealth, VoiceMode,
 };
 use jarvis_shell_lib::Jarvis;
 use shell::{Setup, assemble_with, setup, setup_at, until, until_health};
@@ -195,6 +195,34 @@ async fn the_voice_output_survives_a_restart() {
         .unwrap();
     drop(restarted);
     assert!(assemble(&setup).unwrap().orchestrator().voice_output());
+}
+
+#[tokio::test]
+async fn push_to_talk_recorded_is_the_mode_of_the_next_start() {
+    let setup = setup();
+    let first = assemble(&setup).unwrap();
+    let settings = Box::new(CoreSettings {
+        push_to_talk: true,
+        ..first.orchestrator().settings()
+    });
+    let update = Command::SettingsUpdate { settings };
+    assert_eq!(
+        first.handle(update).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+    drop(first);
+
+    let restarted = assemble(&setup).unwrap();
+    let mut events = restarted.bus().subscribe();
+    restarted.start().await.unwrap();
+    // Told to the voice, not only read in the settings.
+    let told = until(&mut events, |event| match event {
+        Event::VoiceMode { mode } => Some(*mode),
+        _ => None,
+    })
+    .await;
+    assert_eq!(told, VoiceMode::Ptt);
+    restarted.stop().await;
 }
 
 #[tokio::test]

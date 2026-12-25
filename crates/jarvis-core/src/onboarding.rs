@@ -159,6 +159,12 @@ impl Onboarding {
     /// journey's other models (ADR-0114).
     pub async fn apply_machine(&self, profiles: &ProfileManager, orchestrator: &Orchestrator) {
         let machine = self.journey.lock().machine.clone();
+        profiles.card_memory(
+            machine
+                .as_ref()
+                .and_then(|machine| machine.card.as_ref())
+                .and_then(|card| card.vram_total_mib),
+        );
         profiles.limit_brought_model(machine.and_then(|machine| machine.brought_model_max_mib));
         if let Some(model) = self.first_launch_recognition()
             && let CommandOutcome::Rejected { error } =

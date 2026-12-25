@@ -16,10 +16,10 @@
 
 mod lexicon;
 
+use jarvis_protocol::spoken_name::{is_spoken_name, sounds_like_name};
 use lexicon::{
     AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS,
-    HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, REQUEST_OPENERS,
-    SPELLINGS, YOU,
+    HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, REQUEST_OPENERS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
@@ -193,7 +193,7 @@ fn request_at_head(text: &str, before_words: &[&Word], after: &str) -> String {
 /// (« Tu en penses quoi, Jarvis ? » is « Tu en penses quoi ? »).
 fn request_around(before: &str, after: &str) -> String {
     let before = before.trim_end();
-    let before = before.strip_suffix(',').unwrap_or(before).trim_end();
+    let before = before.trim_suffix(',').trim_end();
     // A comma after the name goes with it; any other punctuation stays as
     // written, its space included (« penses ? »).
     let after = after
@@ -242,7 +242,7 @@ fn words(text: &str) -> Vec<Word> {
         let joined = format!("j{}", words[i + 1].key);
         if words[i].key == "j"
             && matches!(&text[words[i].end..words[i + 1].start], "'" | "\u{2019}")
-            && is_name(&joined)
+            && is_spoken_name(&joined)
         {
             let next = words.remove(i + 1);
             words[i].end = next.end;
@@ -290,7 +290,7 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
             opens = true;
         }
         let key = word.key.as_str();
-        if is_name(key) || (opens && half_heard(text, word, words.get(i + 1))) {
+        if is_spoken_name(key) || (opens && half_heard(text, word, words.get(i + 1))) {
             found.push(i);
         }
         opens &= is_interjection(key);
@@ -305,7 +305,7 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
 fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
     let glued = GLUED
         .iter()
-        .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_name));
+        .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_spoken_name));
     let alone = text[..word.start].trim().is_empty()
         && text[word.end..]
             .chars()
@@ -317,22 +317,6 @@ fn half_heard(text: &str, word: &Word, next: Option<&Word>) -> bool {
                 && text[word.end..next.start].trim().is_empty()
         });
     glued || (sounds_like_name(&word.key, HEARD_ONSETS) && request_follows)
-}
-
-/// Whether a folded word sounds like « Jarvis » heard with another first
-/// sound: a sound of `onsets` ([`HEARD_ONSETS`] or [`HEARD_ALONE_ONSETS`]), `a`, an optional `r`, `v` and an
-/// ending of [`NAME_ENDINGS`], repeated letters reduced (« Travis »,
-/// « Tavis », « Charvis »).
-fn sounds_like_name(key: &str, onsets: &[&str]) -> bool {
-    let reduced = reduced(key);
-    onsets.iter().any(|onset| {
-        reduced
-            .strip_prefix(onset)
-            .and_then(|rest| rest.strip_prefix('a'))
-            .map(|rest| rest.strip_prefix('r').unwrap_or(rest))
-            .and_then(|rest| rest.strip_prefix('v'))
-            .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
-    })
 }
 
 /// Whether a folded word may stand before a call: an interjection, or a
@@ -348,29 +332,6 @@ fn is_yes_or_no(key: &str) -> bool {
         ShortAnswer::of_word(key),
         Some(ShortAnswer::Yes | ShortAnswer::No)
     )
-}
-
-/// Whether a folded word is a sure spelling of « Jarvis »: `j` or `dj`,
-/// `arv`, and an ending of [`NAME_ENDINGS`], or one of [`SPELLINGS`],
-/// repeated letters reduced.
-fn is_name(key: &str) -> bool {
-    let reduced = reduced(key);
-    if SPELLINGS.contains(&reduced.as_str()) {
-        return true;
-    }
-    let rest = reduced
-        .strip_prefix("dj")
-        .or_else(|| reduced.strip_prefix('j'));
-    rest.and_then(|rest| rest.strip_prefix("arv"))
-        .is_some_and(|ending| NAME_ENDINGS.contains(&ending))
-}
-
-/// `key` with each run of one letter reduced to one (« jarvisse » is
-/// `jarvise`).
-fn reduced(key: &str) -> String {
-    let mut letters: Vec<char> = key.chars().collect();
-    letters.dedup();
-    letters.into_iter().collect()
 }
 
 /// The byte offsets right after each end of sentence in `text`: « . »,
@@ -422,22 +383,7 @@ fn has_letters(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressing, HEARD_ALONE_ONSETS, HEARD_ONSETS, is_name, sounds_like_name};
-
-    #[test]
-    fn spellings_of_the_name_are_reduced_before_they_are_compared() {
-        for name in [
-            "jarvis", "jarvisse", "jarviss", "jarvi", "djarvis", "jarvys", "javis", "javvis",
-            "jardis", "jarvist", "jarves", "jarvice", "jarviste", "janvis", "jarvez",
-        ] {
-            assert!(is_name(name), "{name}");
-        }
-        for word in [
-            "jarret", "jardin", "jarvik", "gervais", "jervis", "arrive", "jarive",
-        ] {
-            assert!(!is_name(word), "{word}");
-        }
-    }
+    use super::{Addressing, HEARD_ALONE_ONSETS, HEARD_ONSETS, sounds_like_name};
 
     #[test]
     fn words_that_sound_like_the_name_with_another_first_sound_are_heard() {

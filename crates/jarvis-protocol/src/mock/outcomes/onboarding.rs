@@ -125,6 +125,11 @@ fn demo_model(
         name: name.to_owned(),
         download_bytes: crate::Bytes::new(download_bytes),
         vram_mib: crate::Mib::new(vram_mib),
+        context_bytes_per_token: crate::Bytes::new(match profile {
+            "16gb" => 34_816,
+            "32gb" => 10_880,
+            _ => 17_408,
+        }),
         card_gib: crate::Gib::new(card_gib),
         strength,
         fits,

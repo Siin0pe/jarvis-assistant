@@ -1,20 +1,22 @@
 <script lang="ts">
-  // The full screen's header: the corner actions alone in the top
-  // left corner, and the clock in Jarvis's language in the top right one,
-  // the model's state under it, small, while it is not ready.
+  // The full screen's header: the clock (57 px) and date (18 px) in the top
+  // left corner, and the corner actions in the top right one, with the
+  // model's state under them, small, while it is not ready.
   // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
-  // reached by Escape and by the tray icon's « Passer en mode orbe », so the header
-  // has no « Réduire » button.
+  // reached by a corner action, by Escape and by the tray icon's « Passer en
+  // mode orbe ».
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
+  import type { UpcomingItem } from "../../protocol/UpcomingItem";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
   import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
+  import Upcoming from "./Upcoming.svelte";
 
   let {
     lang,
@@ -22,8 +24,10 @@
     wallClock,
     onsettings,
     onhistory,
+    onreduce,
     hints = [],
     updateReady = false,
+    upcoming = null,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -35,10 +39,14 @@
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
+    /** Reduces Jarvis to the orb from the header's corner. */
+    onreduce: () => void;
     /** The keys that work, listed by the corner's help. */
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits: the gear carries its mark. */
     updateReady?: boolean;
+    /** What comes next, under the date; `null` shows nothing. */
+    upcoming?: UpcomingItem | null;
   } = $props();
 
   let now = $state(0);
@@ -71,13 +79,14 @@
 <header>
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} {updateReady} /></div>
-  </div>
-  <div class="end">
     <time class="clock" datetime={clock.datetime}>
       <span class="time num">{clock.time}</span>
-      <span class="date text-caption">{clock.date}</span>
+      <span class="date">{clock.date}</span>
     </time>
+    <Upcoming next={upcoming} {now} {lang} />
+  </div>
+  <div class="end">
+    <div class="actions"><CornerActions {onsettings} {onhistory} {onreduce} {hints} {updateReady} /></div>
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
@@ -109,10 +118,14 @@
     margin: 0;
   }
 
-  /* The actions' 44 px targets reach past the header's edge, so their
-     20 px icons line up with it, 56 px in like the clock. */
+  .start {
+    max-width: 320px;
+  }
+
+  /* The actions' 44 px targets reach past the header's right edge, so their
+     20 px icons line up with the margin, 56 px in like the clock. */
   .actions {
-    margin-left: calc(-1 * (var(--target-min) - 20px) / 2);
+    margin-right: calc(-1 * (var(--target-min) - 20px) / 2);
     margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
   }
 
@@ -122,8 +135,7 @@
     align-items: flex-end;
   }
 
-  /* Under the clock, small and to its right edge: the corner keeps only
-     its actions. */
+  /* Under the corner actions, small and flush with the right margin. */
   .model {
     display: flex;
     flex-wrap: wrap;
@@ -177,16 +189,19 @@
   .clock {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
   }
 
   .time {
-    font-size: var(--text-title);
+    font-size: var(--text-clock);
     font-weight: var(--weight-light);
     line-height: 1;
   }
 
   .date {
     margin-top: var(--space-4);
+    font-size: var(--text-heading);
+    line-height: var(--leading-list);
+    color: var(--color-text-muted);
   }
 </style>

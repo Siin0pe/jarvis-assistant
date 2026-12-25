@@ -10,12 +10,15 @@ impl Jarvis {
     /// as interrupted, its partial answer kept), stops the plugins and the model server,
     /// then waits for the last turns and settings to be recorded.
     pub async fn stop(&self) {
+        // First: an install that ends from here on restarts nothing.
+        self.updates.quitting();
         // Nothing is measured for a HUD that is gone.
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), (), (), ()) = tokio::join!(
+        let (server, (), (), (), (), (), ()) = tokio::join!(
             self.server.stop(),
+            self.upcoming.shutdown(),
             self.plugins.shutdown(),
             self.connections.shutdown(),
             self.sessions.flush(),

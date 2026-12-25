@@ -139,7 +139,7 @@ async fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
         }
         head.extend_from_slice(&buffer[..read]);
     }
-    Ok(String::from_utf8_lossy(&head).into_owned())
+    Ok(String::from_utf8_lossy_owned(head))
 }
 
 /// The target of a `GET` request line, such as `/callback?code=…`.

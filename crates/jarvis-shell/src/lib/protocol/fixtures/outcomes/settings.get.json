@@ -7,6 +7,7 @@
     "autoPauseMs": 60000,
     "followUpMs": 20000,
     "wakeWord": true,
+    "pushToTalk": false,
     "inputDevice": null,
     "voices": {},
     "voiceOutput": true,
@@ -20,7 +21,15 @@
     "reducedMotion": false,
     "showTelemetry": true,
     "functionBar": "left",
+    "display": {
+      "mode": "fullscreen",
+      "screen": null,
+      "resolution": null,
+      "windowSize": null,
+      "hideUpcoming": false
+    },
     "screenReading": "precise",
+    "contextSize": "automatic",
     "graphics": "automatic",
     "shortcuts": {
       "wake": "Control+Space",

@@ -187,6 +187,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     content: text("Rappel reporté à 15 h 10."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    awaits: None,
                 },
                 duration_ms: None,
             },

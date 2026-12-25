@@ -1,6 +1,5 @@
 //! The voice's events and direct commands (spec §6.1, §6.2): the wake word
-//! wakes Jarvis, the push-to-talk key opens the conversation without it
-//! (`voice.ptt`), a spoken request starts a turn or runs a direct
+//! wakes Jarvis, a spoken request starts a turn or runs a direct
 //! command (`direct.rs`), a barge-in ends the turn, and the speech state
 //! and the first word heard (ENF-01, published as `turn.first_word`) come
 //! from `tts.started` / `tts.ended`, and the sentence the voice reads
@@ -18,9 +17,7 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{
-    CommandError, CommandOutcome, Event, ListenState, VoiceEvent, VoiceMode, WakeSource,
-};
+use jarvis_protocol::{Event, ListenState, VoiceEvent, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
@@ -87,6 +84,9 @@ impl Orchestrator {
                 self.listen.settle().await;
             }
             VoiceEvent::BargeIn => {
+                // First: the listening may wait for a transition under way,
+                // and he would speak meanwhile.
+                self.voice.stop().await;
                 self.listen.on_barge_in().await;
                 self.interrupt_current().await;
             }
@@ -129,10 +129,16 @@ impl Orchestrator {
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
+            VoiceEvent::TtsSilent { turn_id } if is_test_speech(&turn_id) => {}
+            VoiceEvent::TtsSilent { turn_id } => {
+                self.bus
+                    .publish(Some(turn_id), Event::SpeechSentence { end: None });
+            }
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
+            VoiceEvent::Released { press } => self.listen.voice_released(press).await,
         }
     }
 
@@ -160,44 +166,17 @@ impl Orchestrator {
             && self.running_turn().await.is_some()
     }
 
-    /// The push-to-talk key (`voice.ptt`): the microphone runs in
-    /// `Ptt` mode while it is held, so the voice hears a request without
-    /// the wake word and ends the utterance where the audio stops when it
-    /// is released (`voice.final`). The press opens the listening window
-    /// that hears that final; the release puts the microphone back in
-    /// `Listen`, the mode Jarvis runs in otherwise.
+    /// « Arrêter » (`conversation.suspend`): silences Jarvis, pauses
+    /// listening, then interrupts the turn that runs, and keeps the
+    /// conversation (ADR-0127).
     ///
-    /// The key's two commands are applied one at a time: a quick tap sends
-    /// the release while the press is still telling the voice, and the
-    /// other order would leave the key held.
-    pub(super) async fn push_to_talk(&self, pressed: bool) -> CommandOutcome {
-        let _key = self.ptt.lock().await;
-        if pressed {
-            if let Err(error) = self.set_voice_mode(VoiceMode::Ptt).await {
-                return CommandOutcome::Rejected { error };
-            }
-            // The window is what lets the transcript through: the voice
-            // finishes the utterance on the release and sends it after.
-            self.listen.wake(WakeSource::Shortcut).await;
-            self.voice.push_to_talk(true).await;
-        } else {
-            // First, so the voice ends the utterance at once; then the
-            // microphone listens for « Jarvis » again.
-            self.voice.push_to_talk(false).await;
-            if let Err(error) = self.set_voice_mode(VoiceMode::Listen).await {
-                return CommandOutcome::Rejected { error };
-            }
-        }
-        CommandOutcome::Accepted
-    }
-
-    /// Puts the microphone in `mode`, for `voice.ptt`.
-    async fn set_voice_mode(&self, mode: VoiceMode) -> Result<(), CommandError> {
-        self.voice
-            .set_mode(mode)
-            .await
-            .map_err(|error| CommandError::VoiceUnavailable {
-                reason: error.to_string(),
-            })
+    /// The voice first: a listening transition under way would delay it.
+    /// The turn last: what is said while it ends is no longer a request.
+    pub(super) async fn suspend(&self) {
+        self.voice.stop().await;
+        self.listen.pause().await;
+        self.interrupt_current().await;
+        // After the turn's end: what it declared is forgotten too.
+        self.forget_awaited();
     }
 }

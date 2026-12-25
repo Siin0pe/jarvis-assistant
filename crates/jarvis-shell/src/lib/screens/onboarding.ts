@@ -1,4 +1,4 @@
-// What the first launch shows of `models.state`: one row per part
+// What the download step shows of `models.state`: one row per part
 // of the models Jarvis needs (a voice per language), the whole's progress in
 // gigabytes and the core's time left. Pure: the screen only renders these.
 
@@ -124,9 +124,4 @@ export function remainingText(install: ModelInstall | null): string | null {
     case "failed":
       return null;
   }
-}
-
-/** « Continuer » waits for the core to report every model ready. */
-export function canContinue(install: ModelInstall | null): boolean {
-  return install?.phase === "ready";
 }

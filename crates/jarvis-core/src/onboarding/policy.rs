@@ -5,8 +5,9 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Gib, GraphicsCard, Hardware, MINIMUM_DRIVER_MAJOR, MachineState,
-    Mib, ModelProfileId, OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
+    Bytes, CATALOGUE_CONTEXT, CatalogueModel, CatalogueTier, ContextSize, Gib, GraphicsCard,
+    Hardware, LARGE_CONTEXT, MINIMUM_DRIVER_MAJOR, MachineState, Mib, ModelProfileId,
+    OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
 };
 
 /// What the core knows of the machine when it judges a step.
@@ -195,6 +196,32 @@ pub const FIT_FREE_MIB: Mib = Mib::new(1_024);
 #[must_use]
 pub fn brought_model_max_mib(vram_mib: Option<Mib>) -> Option<Mib> {
     vram_mib.map(|total| total.saturating_sub(FIT_FREE_MIB))
+}
+
+/// The context, in tokens, a model of the catalogue is launched with for
+/// `choice`. A size chosen by hand is kept whatever the card: what does not
+/// fit goes to RAM. Automatic takes 128k when the model (`model_mib` at 32k),
+/// the KV cache the 96k more tokens take and [`FIT_FREE_MIB`] fit the card's
+/// `vram_mib`, else 32k, as for an unknown card.
+#[must_use]
+pub fn context_size(
+    choice: ContextSize,
+    model_mib: Mib,
+    bytes_per_token: Bytes,
+    vram_mib: Option<Mib>,
+) -> u32 {
+    if let Some(tokens) = choice.tokens() {
+        return tokens;
+    }
+    let extra = u64::from(LARGE_CONTEXT - CATALOGUE_CONTEXT);
+    let extra_mib = Bytes::new(extra.saturating_mul(bytes_per_token.get())).mib_rounded_up();
+    let needed = u64::from(model_mib.get())
+        .saturating_add(u64::from(extra_mib.get()))
+        .saturating_add(u64::from(FIT_FREE_MIB.get()));
+    match vram_mib {
+        Some(card) if needed <= u64::from(card.get()) => LARGE_CONTEXT,
+        _ => CATALOGUE_CONTEXT,
+    }
 }
 
 /// Minimum graphics card memory, in GiB, for a model larger than the card to

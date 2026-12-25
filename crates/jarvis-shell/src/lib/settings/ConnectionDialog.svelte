@@ -1,78 +1,144 @@
 <script lang="ts">
-  // The window that adds a connection (ADR-0102): the address of a server
-  // online, read with `connection.inspect` so the user sees who signs them
-  // in and what it asks before anything is recorded; then a name and a
-  // publisher, `connection.add` and `connection.connect`, after which the
-  // window follows the connection's state (the sign-in in the browser,
-  // connected, refused, expired) and offers to try again. The servers of
-  // the catalogue come first, each linked in one click. Mounted while
-  // open: it opens modal, and gives the focus back when it goes.
+  // The window that adds a connection (ADR-0103): one field for a service's
+  // name or a server's address, then its rights, the sign-in in the browser
+  // and how it ended. A name the catalogue does not hold is searched for
+  // (`connection.search`, ADR-0140), and the server chosen is read before it
+  // is shown. Connected, a known service offers a request
+  // that « Essayer » sends. Nothing is recorded before « Se
+  // connecter » (`connection.add`, then `connection.connect`). After a failure
+  // « Réessayer » only connects; after a refused command it repeats that one.
+  // « Annuler » and « Rouvrir la page » sign out first. Each step is a
+  // component of `connect/`. Mounted while open: it opens modal,
+  // and gives the focus back when it goes.
+  import { tick, untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
+  import type { CatalogueId } from "../protocol/CatalogueId";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { ConnectionState } from "../protocol/ConnectionState";
+  import type { FoundServer } from "../protocol/FoundServer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Corners from "../ui/Corners.svelte";
-  import TextField from "../ui/TextField.svelte";
-  import CatalogueList from "./CatalogueList.svelte";
+  import Actions from "./connect/Actions.svelte";
+  import AddedStep from "./connect/AddedStep.svelte";
+  import AlertBox from "./connect/AlertBox.svelte";
+  import ChooseStep from "./connect/ChooseStep.svelte";
+  import FailureStep from "./connect/FailureStep.svelte";
+  import FoundStep from "./connect/FoundStep.svelte";
+  import { isOfficial, letterOf, signInName } from "./connect/server";
+  import ReadyStep from "./connect/ReadyStep.svelte";
+  import RightsStep from "./connect/RightsStep.svelte";
+  import ServiceHeader from "./connect/ServiceHeader.svelte";
+  import Spinner from "./connect/Spinner.svelte";
+  import Trail from "./connect/Trail.svelte";
+  import WaitingStep from "./connect/WaitingStep.svelte";
+  import { createLookup, heading } from "./connect/lookup";
+  import { presentModal } from "./connect/present";
+  import type { View } from "./connect/view";
   import {
-    connectionLine,
-    connectionRefusal,
-    proposal,
-    proposedName,
+    addedAt,
+    connectionText,
+    entryAt,
+    following,
+    isConnected,
+    looksLikeAddress,
+    refusalOf,
     typedAddress,
-    type Proposal,
+    type Service,
   } from "./connections";
 
   let {
     connections,
+    states,
     send,
+    reducedMotion = null,
     onadded,
+    onshow,
+    onconversation,
     onclose,
   }: {
+    /** The connections the page lists. */
+    connections: readonly ConnectionInfo[];
     /** Each connection's last state, by id, as the store holds them. */
-    connections: Readonly<Record<ConnectionId, ConnectionState | null>>;
+    states: Readonly<Record<ConnectionId, ConnectionState | null>>;
     send: Send;
+    reducedMotion?: boolean | null;
     /** A connection was recorded: the page lists it and shows it. */
     onadded: (info: ConnectionInfo) => void;
+    /** Shows the page of a connection already recorded. */
+    onshow: (connectionId: ConnectionId) => void;
+    /** Shows the conversation, once Jarvis took the example. */
+    onconversation: () => void;
     onclose: () => void;
   } = $props();
 
-  type Step =
-    | { kind: "address" }
-    | { kind: "proposal"; url: string; proposal: Proposal }
-    | { kind: "follow"; added: ConnectionInfo };
+  const dialog = texts.connections.dialog;
 
-  let step = $state<Step>({ kind: "address" });
+  let view = $state.raw<View>({ kind: "choose" });
   let address = $state("");
   let name = $state("");
-  let publisher = $state("");
   let known = $state.raw<readonly CatalogueEntry[]>([]);
   let working = $state(false);
+  /** Why the connection could not be recorded. */
   let problem = $state<string | null>(null);
+  /** Why the core refused to connect or disconnect it, and what asks that again. */
+  let refusal = $state.raw<{ why: string; again: () => void } | null>(null);
+  /** The connection's state when its connect was asked. */
+  let before = $state.raw<ConnectionState | null>(null);
+  let reopening = $state(false);
+  let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
-  const followed = $derived(
-    step.kind === "follow" ? (connections[step.added.connection.id] ?? step.added.state) : null,
-  );
+  // The connect or reopen under way, which a cancel waits for.
+  let connecting: Promise<void> = Promise.resolve();
+  let cancelled = false;
+  let gone = false;
 
-  function present(dialog: HTMLDialogElement) {
-    const before = document.activeElement;
-    dialog.showModal();
-    return {
-      destroy() {
-        if (dialog.open) dialog.close();
-        if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
-      },
-    };
+  const followed = $derived(view.kind === "follow" ? (states[view.info.connection.id] ?? view.info.state) : null);
+  const shown = $derived(followed === null ? null : following(followed, before, reopening));
+  const step = $derived(
+    view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
+  );
+  const screen = $derived(`${view.kind} ${refusal === null ? (shown?.kind ?? "") : "refused"}`);
+
+  // Each new screen takes the focus: its field, else its main button. The
+  // wait takes it on the title: a second Enter after « Se connecter » must
+  // not press « Annuler ».
+  $effect(() => {
+    const waiting = screen === "follow waiting";
+    void tick().then(() => {
+      const next =
+        (waiting ? box?.querySelector<HTMLElement>("h2") : null) ??
+        box?.querySelector<HTMLElement>("input") ??
+        box?.querySelector<HTMLElement>("button.primary") ??
+        box?.querySelector<HTMLElement>("button");
+      untrack(() => next?.focus());
+    });
+  });
+
+  function leaving(): void {
+    lookup.abandon();
+    gone = true;
   }
 
+  /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
   function oncancel(event: Event): void {
     event.preventDefault();
-    onclose();
+    if (view.kind === "rights" && working) return;
+    if (shown?.kind === "waiting" && refusal === null) void cancel();
+    else onclose();
+  }
+
+  /**
+   * The browser closes a modal at a second Escape in a row, whatever
+   * `oncancel` refused: a window the page still mounts opens again.
+   */
+  function closed(): void {
+    if (!gone && box !== undefined && !box.open) box.showModal();
   }
 
   /** Sends `command`; `null` when it never reached the core. */
@@ -84,160 +150,288 @@
     }
   }
 
-  async function read(): Promise<void> {
-    if (working) return;
-    const url = typedAddress(address);
-    if (url === null) {
-      problem = texts.connections.dialog.badUrl;
-      return;
-    }
-    working = true;
-    problem = null;
-    const outcome = await ask({ type: "connection.inspect", url });
-    working = false;
-    if (outcome === null) problem = texts.connections.refused.unreachable;
-    else if (outcome.status === "rejected") problem = connectionRefusal(outcome.error);
-    else if (outcome.status === "connection_metadata") {
-      name = proposedName(outcome.metadata.url);
-      step = { kind: "proposal", url: outcome.metadata.url, proposal: proposal(outcome.metadata) };
-    } else problem = texts.connections.refused.other;
-  }
+  const lookup = createLookup({
+    ask,
+    show: (next) => (view = next),
+    named: (proposed) => (name = proposed),
+    rights,
+    known: () => known,
+    alreadyAdded,
+  });
 
   // Without the catalogue the window still adds a server by its address.
   void ask({ type: "connection.catalogue" }).then((outcome) => {
     if (outcome?.status === "connection_catalogue") known = outcome.entries;
   });
 
-  async function addTyped(url: string): Promise<void> {
-    if (name.trim() === "") return;
-    await add(name.trim(), url, publisher.trim() === "" ? null : publisher.trim());
+  function home(): void {
+    lookup.abandon();
+    address = "";
+    view = { kind: "choose" };
   }
 
-  async function add(name: string, url: string, publisher: string | null): Promise<void> {
+  function edited(): void {
+    lookup.abandon();
+    view = { kind: "choose" };
+  }
+
+  function rights(service: Service): void {
+    problem = null;
+    view = { kind: "rights", service };
+  }
+
+  function added(service: CatalogueId | null, name: string, connectionId: ConnectionId): void {
+    view = { kind: "added", service, name, connectionId };
+  }
+
+  function pick(entry: CatalogueEntry): void {
+    const existing = addedAt(connections, entry.url);
+    if (existing !== null) added(entry.id, existing.connection.name, existing.connection.id);
+    else rights({ kind: "known", entry });
+  }
+
+  /** Shows the way to the page of the connection already at `url`, if there is one. */
+  function alreadyAdded(url: string, entry: CatalogueEntry | undefined): boolean {
+    const existing = addedAt(connections, url);
+    if (existing !== null) added(entry?.id ?? null, existing.connection.name, existing.connection.id);
+    return existing !== null;
+  }
+
+  function entered(typed: string): void {
+    if (view.kind === "added") return show(view.connectionId);
+    if (view.kind === "searching") return;
+    // Enter never passes the warning of another server than the service's.
+    if (view.kind === "found") {
+      if (isOfficial(view.service)) rights(view.service);
+      return;
+    }
+    const url = typedAddress(typed);
+    if (url !== null) void lookup.read(url);
+    else if (looksLikeAddress(typed)) view = { kind: "unread", title: dialog.badUrl, advice: null, again: null };
+    else void lookup.search(typed);
+  }
+
+  async function add(service: Service): Promise<void> {
     if (working) return;
     working = true;
     problem = null;
-    const outcome = await ask({ type: "connection.add", name, url, publisher });
-    if (outcome === null || outcome.status !== "connection") {
-      working = false;
-      problem = outcome === null ? texts.connections.refused.unreachable : refusalOf(outcome);
-      return;
-    }
-    onadded(outcome.connection);
-    step = { kind: "follow", added: outcome.connection };
+    const outcome = await ask(
+      service.kind === "known"
+        ? {
+            type: "connection.add",
+            name: service.entry.name,
+            url: service.entry.url,
+            publisher: service.entry.publisher,
+          }
+        : {
+            type: "connection.add",
+            name: name.trim(),
+            url: service.url,
+            // The domain the registry checked; none when the user gave the address.
+            publisher: service.kind === "found" ? publisherOf(service.server) : null,
+          },
+    );
+    // Added since the page read its list, by Jarvis say: its name is read again.
+    const twin = outcome?.status === "rejected" && outcome.error.code === "connection_exists" ? outcome.error : null;
+    const listed = twin === null ? null : await ask({ type: "connection.list" });
     working = false;
-    await connect(outcome.connection.connection.id);
+    const recorded = outcome?.status === "connection" ? outcome.connection : null;
+    if (recorded !== null) onadded(recorded);
+    // The page went away: nothing to connect.
+    if (gone) return;
+    if (recorded !== null) {
+      view = { kind: "follow", service, info: recorded };
+      connecting = connect(recorded.connection.id);
+    } else if (twin !== null) {
+      const entry = service.kind === "known" ? service.entry : null;
+      const found =
+        listed?.status === "connections"
+          ? listed.connections.find((info) => info.connection.id === twin.connectionId)
+          : undefined;
+      added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
+    } else problem = refusalOf(outcome);
+  }
+
+  function publisherOf(server: FoundServer): string | null {
+    return connectionText(server.publisher);
+  }
+
+  /** Sends `command`; `false`, with why on screen, when the core did not take it. */
+  async function told(command: Parameters<Send>[0], again: () => void): Promise<boolean> {
+    const outcome = await ask(command);
+    if (outcome !== null && outcome.status !== "rejected") return true;
+    refusal = { why: refusalOf(outcome), again };
+    return false;
   }
 
   async function connect(connectionId: ConnectionId): Promise<void> {
+    refusal = null;
+    before = followed;
+    await told({ type: "connection.connect", connectionId }, () => retry(connectionId));
+  }
+
+  function retry(connectionId: ConnectionId): void {
+    cancelled = false;
+    connecting = connect(connectionId);
+  }
+
+  function reopen(connectionId: ConnectionId): void {
     if (working) return;
     working = true;
-    problem = null;
-    const outcome = await ask({ type: "connection.connect", connectionId });
-    working = false;
-    if (outcome === null) problem = texts.connections.refused.unreachable;
-    else if (outcome.status === "rejected") problem = connectionRefusal(outcome.error);
+    reopening = true;
+    connecting = (async () => {
+      const signedOut = await told({ type: "connection.disconnect", connectionId }, () => reopen(connectionId));
+      if (signedOut && !cancelled && !gone) {
+        await connect(connectionId);
+      }
+      reopening = false;
+      working = false;
+    })();
   }
 
-  function refusalOf(outcome: CommandOutcome): string {
-    return outcome.status === "rejected" ? connectionRefusal(outcome.error) : texts.connections.refused.other;
+  /** Stops the wait for good, then closes. */
+  async function cancel(): Promise<void> {
+    if (view.kind !== "follow" || cancelled) return;
+    const connectionId = view.info.connection.id;
+    cancelled = true;
+    await connecting;
+    if (await told({ type: "connection.disconnect", connectionId }, () => void cancel())) onclose();
+    else cancelled = false;
   }
 
-  function onenter(event: KeyboardEvent, action: () => void): void {
-    if (event.key === "Enter" && !event.isComposing) {
-      event.preventDefault();
-      action();
+  /** Sends the example, then leaves for the conversation; else why Jarvis did not take it. */
+  async function tryIt(example: string): Promise<string | null> {
+    const text = example.trim();
+    if (text === "") return null;
+    const outcome = await ask({ type: "turn.submit", text });
+    // Closed while waiting: the user stays where they are.
+    if (gone) return null;
+    const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);
+    if (why === null) {
+      onclose();
+      onconversation();
     }
+    return why;
+  }
+
+  function show(connectionId: ConnectionId): void {
+    onshow(connectionId);
+    onclose();
+  }
+
+  function isOn(connectionId: ConnectionId): boolean {
+    const state = states[connectionId] ?? connections.find((info) => info.connection.id === connectionId)?.state;
+    return state !== undefined && isConnected(state);
   }
 </script>
 
-<dialog class="window" aria-labelledby="{id}-title" use:present {oncancel}>
+<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
   <Corners />
-  <h2 id="{id}-title" class="text-section">{texts.connections.dialog.title}</h2>
+  <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
+  <Trail {step} />
 
-  {#if step.kind === "address"}
-    {#if known.length > 0}
-      <CatalogueList entries={known} {working} onlink={(entry) => void add(entry.name, entry.url, entry.publisher)} />
-      <h3 class="text-label">{texts.connections.dialog.other}</h3>
-    {/if}
-    <TextField
-      label={texts.connections.dialog.url}
-      showLabel
-      placeholder={texts.connections.dialog.urlPlaceholder}
-      autocomplete="off"
-      spellcheck={false}
-      bind:value={address}
-      onkeydown={(event) => onenter(event, () => void read())}
+  {#if view.kind === "rights"}
+    {@const service = view.service}
+    <RightsStep {service} bind:name {working} {problem} onconnect={() => void add(service)} onback={home} />
+  {:else if view.kind === "unsupported"}
+    <ServiceHeader service={null} name={view.name} />
+    <FailureStep
+      title={heading(texts.connections.failures.authorization_unsupported)}
+      advice={texts.connections.adviceBeforeAdding.authorization_unsupported}
+      onanother={home}
+      {onclose}
     />
-    <div class="actions">
-      <Button variant="primary" aria-disabled={working} onclick={() => void read()}>
-        {working ? texts.connections.dialog.reading : texts.connections.dialog.read}
-      </Button>
-      <Button onclick={onclose}>{texts.connections.cancel}</Button>
-    </div>
-  {:else if step.kind === "proposal"}
-    {@const url = step.url}
-    <dl class="facts">
-      <dt>{texts.connections.address}</dt>
-      <dd>{url}</dd>
-      <dt>{texts.connections.dialog.signIn}</dt>
-      <dd>{step.proposal.signIn}</dd>
-      <dt>{texts.connections.dialog.scopes}</dt>
-      <dd>{step.proposal.scopes}</dd>
-    </dl>
-    {#if step.proposal.unsupported}
-      <p class="problem">{texts.connections.failures.authorization_unsupported}</p>
+  {:else if view.kind === "follow" && shown !== null}
+    {@const service = view.service}
+    {@const connection = view.info.connection}
+    {@const catalogued = entryAt(known, connection.url)?.id ?? null}
+    <ServiceHeader
+      service={catalogued}
+      name={connection.name}
+      letter={service.kind === "found" ? letterOf(connection.name) : undefined}
+    />
+    {#if refusal !== null}
+      <FailureStep
+        title={heading(refusal.why)}
+        advice={dialog.unreadAdvice}
+        onretry={refusal.again}
+        {onclose}
+      />
+    {:else if shown.kind === "connected"}
+      <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
+    {:else if shown.kind === "failed"}
+      {@const unsupported = shown.failure === "authorization_unsupported"}
+      <FailureStep
+        title={heading(texts.connections.failures[shown.failure])}
+        advice={texts.connections.advice[shown.failure]}
+        onretry={unsupported ? null : () => retry(connection.id)}
+        onanother={unsupported ? home : null}
+        {onclose}
+      />
     {:else}
-      <TextField
-        label={texts.connections.dialog.name}
-        showLabel
-        maxlength={80}
-        bind:value={name}
-        onkeydown={(event) => onenter(event, () => void addTyped(url))}
-      />
-      <TextField
-        label={texts.connections.dialog.publisher}
-        showLabel
-        maxlength={80}
-        bind:value={publisher}
-        onkeydown={(event) => onenter(event, () => void addTyped(url))}
+      <WaitingStep
+        who={signInName(service, connection.name)}
+        signingIn={shown.signingIn}
+        {working}
+        {reducedMotion}
+        onreopen={() => reopen(connection.id)}
+        oncancel={() => void cancel()}
       />
     {/if}
-    <div class="actions">
-      {#if !step.proposal.unsupported}
-        <Button
-          variant="primary"
-          aria-disabled={working || name.trim() === ""}
-          onclick={() => void addTyped(url)}
-        >
-          {working ? texts.connections.dialog.adding : texts.connections.dialog.addAndConnect}
-        </Button>
-      {/if}
-      <Button onclick={onclose}>{texts.connections.cancel}</Button>
-    </div>
-  {:else if followed !== null}
-    {@const line = connectionLine(followed)}
-    {@const connectionId = step.added.connection.id}
-    <p class="name">{step.added.connection.name}</p>
-    <p class:problem={line.problem} role="status">
-      {followed.status === "connected" ? texts.connections.dialog.connectedTools(followed.tools.length) : line.text}
-    </p>
-    {#if followed.status === "authorizing"}
-      <p class="hint">{texts.connections.authorizingHint}</p>
+  {:else}
+    <ChooseStep
+      bind:value={address}
+      entries={known}
+      {connections}
+      invalid={view.kind === "unread"}
+      onedit={edited}
+      onpick={pick}
+      onenter={entered}
+      servers={view.kind === "servers" ? view.servers : null}
+      onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}
+      children={view.kind === "choose" ? undefined : came}
+    />
+    {#if view.kind === "choose"}
+      <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
     {/if}
-    <div class="actions">
-      {#if followed.status === "failed" || followed.status === "disconnected"}
-        <Button variant="primary" aria-disabled={working} onclick={() => void connect(connectionId)}>
-          {texts.connections.retry}
-        </Button>
-      {/if}
-      <Button variant={followed.status === "connected" ? "primary" : "secondary"} onclick={onclose}>
-        {followed.status === "connected" ? texts.connections.dialog.finish : texts.connections.dialog.close}
-      </Button>
-    </div>
   {/if}
-  <p class="problem" role="alert">{problem ?? ""}</p>
 </dialog>
+
+{#snippet came()}
+  {#if view.kind === "reading"}
+    <Spinner text={dialog.reading} {reducedMotion} />
+    <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
+  {:else if view.kind === "searching"}
+    <Spinner text={dialog.searching(view.typed)} {reducedMotion} />
+    <Actions><Button onclick={home}>{dialog.stop}</Button></Actions>
+  {:else if view.kind === "servers"}
+    <Actions>
+      <Button onclick={home}>{dialog.searchOther}</Button>
+      <Button onclick={onclose}>{dialog.close}</Button>
+    </Actions>
+  {:else if view.kind === "found"}
+    {@const service = view.service}
+    <FoundStep {service} {name} onproceed={() => rights(service)} onanother={home} />
+  {:else if view.kind === "unread"}
+    {@const again = view.again}
+    <AlertBox title={view.title} advice={view.advice} />
+    <Actions>
+      {#if again !== null}
+        <Button variant="primary" onclick={again.run}>{again.label}</Button>
+      {/if}
+      <Button onclick={onclose}>{dialog.close}</Button>
+    </Actions>
+  {:else if view.kind === "added"}
+    {@const connectionId = view.connectionId}
+    <AddedStep
+      service={view.service}
+      name={view.name}
+      connected={isOn(connectionId)}
+      onshow={() => show(connectionId)}
+      onanother={home}
+    />
+  {/if}
+{/snippet}
 
 <style>
   .window {
@@ -263,57 +457,8 @@
     gap: var(--space-16);
   }
 
-  h2,
-  h3,
-  p,
-  dl,
-  dd {
-    margin: 0;
-  }
-
   h2 {
+    margin: 0;
     line-height: var(--leading-title);
-  }
-
-  .facts {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-8) var(--space-16);
-    font-size: var(--text-small);
-  }
-
-  .facts dt {
-    color: var(--color-text-muted);
-  }
-
-  .facts dd {
-    color: var(--color-text-soft);
-    overflow-wrap: anywhere;
-  }
-
-  .name {
-    font-family: var(--font-condensed);
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-  }
-
-  .hint {
-    font-size: var(--text-small);
-    color: var(--color-accent);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-8);
-  }
-
-  .problem {
-    font-size: var(--text-small);
-    color: var(--color-danger);
-  }
-
-  .problem:empty {
-    display: none;
   }
 </style>

@@ -1,31 +1,19 @@
-//! What opens: an application chosen among the Start menu's shortcuts, or a
-//! folder the gate checked. Nothing the model writes is run: an
-//! application's name only picks one of the shortcuts the system lists, and
+//! What opens: an application chosen among those the system's menu
+//! shows, or one already open, whose window is brought to the front; or a folder the gate checked. Nothing the model writes is run: an
+//! application's name only picks one of those the system lists or shows, and
 //! a folder is opened only when it is a folder.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use unicode_normalization::UnicodeNormalization as _;
-use unicode_normalization::char::is_combining_mark;
+use jarvis_desktop::{
+    App, DesktopError, Window, applications, open_application, open_windows, raise_window,
+};
 
-use crate::apps::App;
 use crate::error::SystemError;
-
-// One module per system (ADR-0014): where the applications are listed.
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use self::windows as system;
-
-#[cfg(not(windows))]
-mod other;
-#[cfg(not(windows))]
-use self::other as system;
-
-/// Closest names given at most when no application has the name asked.
-const NEAR_MAX: usize = 5;
+use crate::names::{NEAR_MAX, near, spoken};
+use crate::taskbar::window_of;
 
 /// Entries of a folder read at most for the names heard the same as a
 /// missing one, proposed: as many as `files.list` reads (ADR-0063).
@@ -34,18 +22,58 @@ const ENTRIES_MAX: usize = 1_000;
 /// Opens the application named `name`, case ignored: the one of that name,
 /// else the only one heard the same (« bloc notes » for `Bloc-notes`), else
 /// the shortest whose name starts with it, else the shortest that holds it.
+/// An application already open has its window brought to the front instead,
+/// one the menu does not list included.
 ///
 /// # Errors
 ///
 /// No application has a name close to it, several are heard the same, this
 /// system lists none, or the system refuses to open it.
 pub fn open_app(name: &str) -> Result<String, SystemError> {
-    let apps = system::apps()?;
-    let app = choose(&apps, name)?;
-    open::that_detached(&app.shortcut).map_err(|source| SystemError::Io {
-        what: format!("{} could not be opened", app.name),
-        source,
-    })?;
+    // A system that cannot list its windows opens the application, as it
+    // does when none is open.
+    let windows = open_windows().unwrap_or_default();
+    open_or_raise(
+        name,
+        applications(),
+        &windows,
+        raise_window,
+        open_application,
+    )
+}
+
+/// [`open_app`] among the `listed` applications and the open `windows`,
+/// through `raise` and `open`.
+fn open_or_raise(
+    name: &str,
+    listed: Result<Vec<App>, DesktopError>,
+    windows: &[Window],
+    raise: impl Fn(&Window) -> Result<(), DesktopError>,
+    open: impl Fn(&App) -> Result<(), DesktopError>,
+) -> Result<String, SystemError> {
+    let (apps, unlisted) = match listed {
+        Ok(apps) => (apps, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let chosen = choose(&apps, name);
+    let menu = chosen.as_ref().ok().copied();
+    if let Some(window) = window_of(windows, &apps, menu, name)
+        // One the system keeps behind is asked of the application itself,
+        // which comes to the front when it runs once only.
+        && raise(window).is_ok()
+    {
+        // Never the window's own name: a program writes it as it likes, and
+        // this answer is not marked as text from outside.
+        let shown = menu.map_or(name, |app| &app.name);
+        return Ok(format!(
+            "{shown} was already open: its window is now in front."
+        ));
+    }
+    if let Some(error) = unlisted {
+        return Err(error.into());
+    }
+    let app = chosen?;
+    open(app)?;
     Ok(format!("{} is opening.", app.name))
 }
 
@@ -84,59 +112,7 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     // once would open an application nobody named.
     let found = shortest(&|candidate| candidate.starts_with(&exact))
         .or_else(|| shortest(&|candidate| candidate.contains(&exact)));
-    found.ok_or_else(|| no_app(near(apps, &wanted)))
-}
-
-/// `name` as it is heard: lower case, no accent however it is written
-/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
-/// and one space for any run of spaces, hyphens and underscores, which
-/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
-/// The files plugin's `path.rs` holds the same rule: change both.
-fn spoken(name: &str) -> String {
-    let bare = name
-        .nfd()
-        .filter(|letter| !is_combining_mark(*letter))
-        .collect::<String>()
-        .to_lowercase()
-        .replace('œ', "oe")
-        .replace('æ', "ae");
-    bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// Letters two words must start with alike to be close.
-const SHARED_START: usize = 4;
-
-/// The names of `apps` with a word that starts like a word of `wanted`
-/// (its first [`SHARED_START`] letters), at most [`NEAR_MAX`], sorted.
-fn near(apps: &[App], wanted: &str) -> Vec<String> {
-    let words: Vec<&str> = wanted
-        .split(|letter: char| !letter.is_alphanumeric())
-        .filter(|word| word.chars().count() >= SHARED_START)
-        .collect();
-    let mut names: Vec<String> = apps
-        .iter()
-        .filter(|app| {
-            let candidate = spoken(&app.name);
-            words.iter().any(|word| {
-                candidate
-                    .split(|letter: char| !letter.is_alphanumeric())
-                    .any(|part| shared_start(part, word) >= SHARED_START)
-            })
-        })
-        .map(|app| app.name.clone())
-        .collect();
-    names.sort();
-    names.dedup();
-    names.truncate(NEAR_MAX);
-    names
-}
-
-/// How many letters `a` and `b` start with alike.
-fn shared_start(a: &str, b: &str) -> usize {
-    a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count()
+    found.ok_or_else(|| no_app(near(apps.iter().map(|app| app.name.as_str()), &wanted)))
 }
 
 /// The folders of the nearest existing folder above `path` whose name is
@@ -198,16 +174,16 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
             near,
         });
     }
-    open::that_detached(folder).map_err(|source| SystemError::Io {
-        what: format!("{} could not be opened", folder.display()),
-        source,
-    })?;
+    jarvis_desktop::open_folder(folder)?;
     Ok(format!("{} is open.", folder.display()))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::path::PathBuf;
+
+    use jarvis_desktop::{AppName, Place};
 
     use super::*;
 
@@ -219,6 +195,53 @@ mod tests {
                 shortcut: PathBuf::from(format!("{name}.lnk")),
             })
             .collect()
+    }
+
+    #[test]
+    fn an_open_application_is_brought_to_the_front_and_opened_only_when_that_fails() {
+        let window = |app: &str| Window {
+            id: 1,
+            app: AppName::Program(app.to_owned()),
+            program: app.to_owned(),
+            title: "A title".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        // What is said, then what was done.
+        let asked = |name: &str, menu: &[&str], raised: bool| {
+            let done = RefCell::new(Vec::new());
+            let said = open_or_raise(
+                name,
+                Ok(apps(menu)),
+                &[window("Music Player")],
+                |window| {
+                    done.borrow_mut().push(format!("raise {}", window.program));
+                    raised
+                        .then_some(())
+                        .ok_or(DesktopError::Unavailable("the front"))
+                },
+                |app| {
+                    done.borrow_mut().push(format!("open {}", app.name));
+                    Ok(())
+                },
+            );
+            (said.ok(), done.into_inner())
+        };
+        let front = |name: &str| {
+            let said = format!("{name} was already open: its window is now in front.");
+            (Some(said), vec!["raise Music Player".to_owned()])
+        };
+        assert_eq!(asked("music", &["Music"], true), front("Music"));
+        // In no menu: said as it was asked, never as its window says.
+        assert_eq!(asked("music", &[], true), front("music"));
+        assert_eq!(
+            asked("music", &["Music"], false),
+            (
+                Some("Music is opening.".to_owned()),
+                vec!["raise Music Player".to_owned(), "open Music".to_owned()]
+            )
+        );
+        assert_eq!(asked("word", &["Word"], true).1, ["open Word"]);
     }
 
     #[test]

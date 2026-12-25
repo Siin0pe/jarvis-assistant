@@ -163,8 +163,10 @@ fn a_value_is_read_by_the_settings_own_type() {
     ok("quietHours", json!({ "startMin": 1320, "endMin": 420 }));
     ok("updateChannel", json!("beta"));
     ok("functionBar", json!("right"));
+    ok("displayMode", json!("windowed"));
     ok("recognitionModel", json!("heavy"));
     ok("screenReading", json!("precise"));
+    ok("contextSize", json!("128k"));
     ok("graphics", json!("vulkan"));
 
     for (key, value) in [
@@ -174,8 +176,10 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("theme", json!("blue")),
         ("updateChannel", json!("nightly")),
         ("functionBar", json!("bottom")),
+        ("displayMode", json!("tiled")),
         ("recognitionModel", json!("huge")),
         ("screenReading", json!("sharp")),
+        ("contextSize", json!("64k")),
         ("graphics", json!("Vulkan1")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),

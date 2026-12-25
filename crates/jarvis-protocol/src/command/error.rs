@@ -10,6 +10,7 @@ use crate::ids::{
     ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 use crate::shortcut::ShortcutAction;
+use crate::voice::VoiceMode;
 
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]
@@ -95,6 +96,9 @@ pub enum CommandError {
         /// The item.
         id: MemoryId,
     },
+    /// `memory.update`: another item already has this text.
+    #[error("the memory already holds this text")]
+    MemoryItemExists,
     /// No such session in the history.
     #[error("unknown session {session_id}")]
     UnknownSession {
@@ -107,8 +111,8 @@ pub enum CommandError {
     #[error("the history cannot be read or changed")]
     HistoryUnavailable,
     /// The memory cannot be read or changed (`memory.list`,
-    /// `memory.forget`, `memory.clear`): the database failed. The reason is
-    /// in the log, not here.
+    /// `memory.update`, `memory.forget`, `memory.clear`): the database
+    /// failed. The reason is in the log, not here.
     #[error("the memory cannot be read or changed")]
     MemoryUnavailable,
     /// An argument is out of range or the settings break a rule.
@@ -206,9 +210,21 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
+    /// The microphone does not listen by itself: cut (`voice.ptt`,
+    /// `listen.wake`), or in push to talk (`listen.wake`).
+    #[error("the microphone does not listen by itself")]
+    MicrophoneClosed {
+        /// Its mode, `muted` or `ptt`.
+        mode: VoiceMode,
+    },
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
+    /// An update is being installed: nothing that starts a turn, or changes
+    /// the conversation or the model, is taken until Jarvis restarts or the
+    /// install fails.
+    #[error("Jarvis is installing an update")]
+    UpdateInstalling,
     /// A models folder operation was refused: see `failure` for what the
     /// user can do about it.
     #[error("the models folder cannot be changed: {failure:?}")]
@@ -252,6 +268,7 @@ impl CommandError {
             Self::ConnectionsUnavailable => "connections_unavailable",
             Self::ConnectionFailed { .. } => "connection_failed",
             Self::UnknownMemoryItem { .. } => "unknown_memory_item",
+            Self::MemoryItemExists => "memory_item_exists",
             Self::UnknownSession { .. } => "unknown_session",
             Self::HistoryUnavailable => "history_unavailable",
             Self::MemoryUnavailable => "memory_unavailable",
@@ -268,7 +285,9 @@ impl CommandError {
             Self::SplitGguf { .. } => "split_gguf",
             Self::ModelTooLarge { .. } => "model_too_large",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
+            Self::MicrophoneClosed { .. } => "microphone_closed",
             Self::ModelUnavailable => "model_unavailable",
+            Self::UpdateInstalling => "update_installing",
             Self::ModelsFolderFailed { .. } => "models_folder_failed",
             Self::Unavailable { .. } => "unavailable",
             Self::VersionMismatch { .. } => "version_mismatch",
@@ -333,6 +352,7 @@ mod tests {
             CommandError::UnknownMemoryItem {
                 id: MemoryId::new("m1"),
             },
+            CommandError::MemoryItemExists,
             CommandError::UnknownSession {
                 session_id: SessionId::new("s1"),
             },
@@ -375,7 +395,11 @@ mod tests {
             CommandError::VoiceUnavailable {
                 reason: String::new(),
             },
+            CommandError::MicrophoneClosed {
+                mode: VoiceMode::Muted,
+            },
             CommandError::ModelUnavailable,
+            CommandError::UpdateInstalling,
             CommandError::ModelsFolderFailed {
                 failure: crate::ModelsFolderFailure::Busy,
             },

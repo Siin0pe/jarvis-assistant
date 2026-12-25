@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 use super::cards::FakeCards;
 use super::clock::FixedClock;
 use super::profiles::FakeProfiles;
-use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
+use crate::support::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
 
 /// An orchestrator and what a test looks at.
 pub(crate) struct Setup<V = MockVoiceLink> {
@@ -65,13 +65,23 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     voice_output: bool,
     voice: Arc<V>,
 ) -> Setup<V> {
+    setup_config(answers, tools, config(voice_output), voice)
+}
+
+/// The same, with the given configuration.
+pub(crate) fn setup_config<V: VoiceLink + 'static>(
+    answers: Vec<Answer>,
+    tools: Arc<FakeTools>,
+    config: OrchestratorConfig,
+    voice: Arc<V>,
+) -> Setup<V> {
     let model = fakes::model(answers);
     let memory_store = Arc::new(MockMemoryStore::new());
     let memory = Arc::new(Memory::new(memory_store.clone()));
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing())
         .with_memory(Arc::clone(&memory));
     let profiles = Arc::new(FakeProfiles::new());
-    let settings = Arc::new(MockSettingsStore::new(voice_output));
+    let settings = Arc::new(MockSettingsStore::new(config.settings.voice_output));
     let history = Arc::new(MockSessionStore::new());
     let sessions = Arc::new(SessionManager::new(history.clone()));
     let bus = EventBus::new();
@@ -88,7 +98,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
             clock: Arc::new(FixedClock),
         },
         bus,
-        config(voice_output),
+        config,
     ));
     Setup {
         orchestrator,

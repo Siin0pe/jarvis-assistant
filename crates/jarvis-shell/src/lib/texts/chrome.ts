@@ -5,7 +5,8 @@
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
-import { UNREACHABLE } from "./shared";
+import type { VoiceMode } from "../protocol/VoiceMode";
+import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 import type { BadgeState } from "./vocabulary";
 
 export const chrome = {
@@ -22,6 +23,11 @@ export const chrome = {
   },
   brand: {
     name: "Jarvis",
+  },
+  /** The line under the full screen's date. */
+  upcoming: {
+    /** Read before the time and the title by a screen reader. */
+    label: "À venir :",
   },
   /** The model's state in the full screen's header. */
   modelState: {
@@ -52,6 +58,8 @@ export const chrome = {
     /** The gear while a downloaded update waits: it opens « Mises à jour ». */
     settingsUpdate: "Réglages · mise à jour prête",
     history: "Historique",
+    /** The corner's way to the orb, as Escape does. */
+    reduce: "Réduire en orbe",
     /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",
     /** The reduced window's button, read by a screen reader. */
@@ -114,6 +122,11 @@ export const chrome = {
       waiting: "Attend ta réponse",
       waking: "S'éveille",
     } satisfies Record<OrbState, string>,
+    /** At rest, while the microphone does not listen by itself. */
+    closed: {
+      muted: "Au repos, micro coupé",
+      ptt: "Au repos, appuyer pour parler",
+    } satisfies Record<Exclude<VoiceMode, "listen">, string>,
     /** What each state looks like, under the six orbs of the mockup's frame. */
     captions: {
       rest: "Au repos, attend « Jarvis »",
@@ -134,7 +147,7 @@ export const chrome = {
       label: "Menu de Jarvis",
       open: "Ouvrir en plein écran",
       /** The listening item, as the tray icon's: pause, resume, or start. */
-      pause: "Mettre l'écoute en pause",
+      pause: PAUSE_LISTENING,
       resume: "Reprendre l'écoute",
       listen: "Écouter",
       stop: "Arrêter la voix",
@@ -142,6 +155,8 @@ export const chrome = {
       quit: "Quitter Jarvis",
       /** The core refused an item. */
       refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+      /** « Écouter » while the microphone is cut, or in push to talk. */
+      closed: "Mon micro n'écoute pas : change-le en plein écran.",
       /** The item never reached the core. */
       unsent: "Jarvis ne répond pas : rien n'a changé.",
     },

@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
+mod update;
+
 fn arguments(value: &Value) -> Map<String, Value> {
     value.as_object().expect("an object").clone()
 }
@@ -203,4 +205,213 @@ async fn create_accepts_a_call_without_said_fields_and_one_with_valid_said_field
     let (is_error, text) = response_text(&from_model);
     assert!(!is_error, "{text}");
     assert!(text.contains("appeler le garage"), "{text}");
+}
+
+/// Thursday 24 December 2026, 13:07 in Paris.
+struct Afternoon;
+
+impl ring::Clock for Afternoon {
+    fn now_ms(&self) -> u64 {
+        1_798_114_020_000
+    }
+}
+
+/// « Rappelle-moi à quinze heures », said at 13:07, was kept for the next
+/// day (JAR-526).
+#[tokio::test]
+async fn an_hour_with_no_day_is_kept_for_the_next_time_it_comes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    let cancel = CancellationToken::new();
+    let call = |day: &str, time: &str, at: &str| {
+        arguments(&json!({
+            "daySaid": day,
+            "timeSaid": time,
+            "text": "sortir le chien",
+            "at": at,
+            "timeZone": "Europe/Paris"
+        }))
+    };
+    let hour = "à quinze heures";
+
+    let refused = server
+        .create(call("", hour, "2026-12-25T15:00"), &cancel)
+        .await
+        .expect("a tool error");
+    let (is_error, text) = response_text(&refused);
+    assert!(is_error, "{text}");
+    assert!(text.contains("\"at\" is 2026-12-24T15:00:00"), "{text}");
+
+    for (day, time, at) in [
+        ("", hour, "2026-12-24T15:00"),
+        ("demain", hour, "2026-12-25T15:00"),
+        ("", "vendredi à 15 h", "2026-12-25T15:00"),
+        ("", "dans 30 heures", "2026-12-25T19:07"),
+        ("", "30 heures", "2026-12-25T19:07"),
+        ("", "une heure avant", "2027-01-08T13:00"),
+    ] {
+        let kept = server.create(call(day, time, at), &cancel).await;
+        let (is_error, text) = response_text(&kept.expect("created"));
+        assert!(!is_error, "{day} {time}: {text}");
+    }
+}
+
+/// A server at 13:07 on 24 December 2026.
+fn afternoon(dir: &tempfile::TempDir) -> RemindersServer {
+    let mut server = RemindersServer::open(dir.path()).expect("server opens");
+    server.reminders =
+        Arc::new(Reminders::open(dir.path().into(), Arc::new(Afternoon)).expect("opened"));
+    server
+}
+
+/// Whether a call with these words is refused, and what the model reads.
+async fn said(server: &RemindersServer, [day, time, text, at]: [&str; 4]) -> (bool, String) {
+    let call = arguments(&json!({
+        "daySaid": day,
+        "timeSaid": time,
+        "text": text,
+        "at": at,
+        "timeZone": "Europe/Paris"
+    }));
+    let response = server.create(call, &CancellationToken::new()).await;
+    response_text(&response.expect("a tool result"))
+}
+
+/// A date the model may write wrong.
+const TOMORROW: &str = "2026-12-25T18:00";
+
+/// The timers tried in the application: the model's date was up to a minute
+/// short, and « dix heures » was kept beside a date ten minutes away
+/// (JAR-526).
+#[tokio::test]
+async fn a_timer_starts_now_whatever_date_the_model_wrote() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    for (day, time, text, at, rings) in [
+        ("", "dix minutes", "Minuteur", TOMORROW, "24 13:17"),
+        (
+            "maintenant",
+            "2 heures",
+            "Minuteur thé",
+            TOMORROW,
+            "24 15:07",
+        ),
+        (
+            "là, maintenant",
+            "sur 3 minutes",
+            "Compte à rebours",
+            TOMORROW,
+            "24 13:10",
+        ),
+        ("", "dans une heure et demie", "le four", "", "24 14:37"),
+        (
+            "",
+            "de deux heures",
+            "Minuteur four",
+            "2026-12-25T02:00",
+            "24 15:07",
+        ),
+        (
+            "",
+            "3 heures",
+            "Minuteur pain",
+            "2026-12-24T15:00",
+            "24 16:07",
+        ),
+        (
+            "",
+            "3 heures",
+            "Minuteur four",
+            "2026-12-25T03:00",
+            "24 16:07",
+        ),
+        (
+            "dans 4 minutes",
+            "4 minutes",
+            "Minuteur",
+            TOMORROW,
+            "24 13:11",
+        ),
+        ("right away", "neuf minutes", "Timer", TOMORROW, "24 13:16"),
+    ] {
+        let (refused, told) = said(&server, [day, time, text, at]).await;
+        assert!(!refused, "{time}: {told}");
+        assert!(
+            told.contains(&format!("next 2026-12-{rings}")),
+            "{time}: {told}"
+        );
+        assert!(told.contains("list nothing"), "{told}");
+        assert!(!told.contains("there are two"), "{told}");
+    }
+    let (_, told) = said(&server, ["", "10 minutes", "minuteur", TOMORROW]).await;
+    assert!(told.contains("there are two"), "{told}");
+}
+
+/// The user says when it starts, or an hour: the date is the model's.
+#[tokio::test]
+async fn a_start_or_an_hour_the_user_gave_is_kept() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    for (day, time, text, at) in [
+        (
+            "demain",
+            "dix minutes à 18 h",
+            "Minuteur",
+            "2026-12-25T18:10",
+        ),
+        (
+            "",
+            "à 18 h, un minuteur de dix minutes",
+            "Minuteur",
+            "2026-12-24T18:10",
+        ),
+        (
+            "",
+            "dix minutes dans une heure",
+            "Minuteur",
+            "2026-12-24T14:17",
+        ),
+        ("", "until 6:30 pm", "Timer", "2026-12-24T18:30"),
+        ("", "pour 18 h 30", "Minuteur soir", "2026-12-24T18:30"),
+        ("", "18 h 45", "Minuteur", "2026-12-24T18:45"),
+        ("demain", "neuf", "le livre", "2026-12-25T09:00"),
+    ] {
+        let (refused, told) = said(&server, [day, time, text, at]).await;
+        assert!(!refused, "{time}: {told}");
+        assert!(told.contains(&at.replace('T', " ")), "{time}: {told}");
+        assert!(!told.contains("list nothing"), "{told}");
+    }
+}
+
+#[tokio::test]
+async fn a_delay_with_no_unit_or_that_cannot_be_read_creates_nothing() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    for (day, time, text, expected) in [
+        ("", "dix", "Minuteur", "minutes or hours"),
+        ("demain", "dix", "Minuteur", "minutes or hours"),
+        ("", "dans dix", "le four", "minutes or hours"),
+        ("", "dans 1,5 heure", "Minuteur", "1 h 30"),
+        // The answer to « À quelle heure ? »: written again, not asked again.
+        ("", "dix-huit", "le four", "\"à\" before it"),
+    ] {
+        let (refused, told) = said(&server, [day, time, text, TOMORROW]).await;
+        assert!(refused && told.contains(expected), "{time}: {told}");
+    }
+    assert!(!dir.path().join("reminders.json").exists());
+}
+
+/// Jarvis announced the first line of the list, another reminder's.
+#[tokio::test]
+async fn the_next_to_ring_is_listed_first() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    said(&server, ["demain", "à 18 h", "le garage", TOMORROW]).await;
+    said(&server, ["", "dix minutes", "Minuteur", ""]).await;
+    let listed = server
+        .list(arguments(&json!({})), &CancellationToken::new())
+        .await;
+    let (_, listed) = response_text(&listed.expect("listed"));
+    let first = listed.lines().next().unwrap_or_default();
+    assert!(first.contains("13:17"), "{listed}");
 }

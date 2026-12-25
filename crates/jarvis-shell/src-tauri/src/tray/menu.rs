@@ -16,7 +16,7 @@ use jarvis_protocol::{Command, HudScreen, Lang, ListenState, UpdateState};
 pub(crate) enum Item {
     /// Restarts on the downloaded update; shown only while one waits.
     Install,
-    /// Shows the main window, full screen.
+    /// Shows the main window, in its mode.
     Open,
     /// Reduces Jarvis to the orb.
     Orb,

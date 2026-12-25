@@ -17,6 +17,7 @@ use jarvis_protocol::{
     ConnectionMetadata, ConnectionUrl, ConnectionVault, Lang, McpConnector, McpSession,
 };
 use reqwest::Client;
+use reqwest::redirect::Policy;
 use rmcp::model::{
     ClientCapabilities, ClientConfig, ElicitationCapability, FormElicitationCapability,
     ProtocolVersion,
@@ -38,11 +39,13 @@ mod callback;
 mod failure;
 mod google;
 mod registered;
+mod registry;
 mod vault;
 
 pub use browser::{Browser, SystemBrowser};
-pub use google::google_servers;
+pub use google::{google_agenda_next_event, google_servers};
 pub use registered::{RegisteredClient, RegisteredServer};
+pub use registry::McpRegistry;
 
 /// The HTTPS address of Jarvis's Client ID Metadata Document: an
 /// authorization server that supports them reads Jarvis's name and its
@@ -127,12 +130,38 @@ impl HttpConnector {
     }
 }
 
+/// The most redirects one request follows: rmcp's own limit.
+const REDIRECTS_MAX: usize = 10;
+
+/// rmcp's redirect policy for its default client, which a client of our own
+/// loses: only a 307 or a 308 to the same origin is followed. Any other would
+/// let a server send Jarvis's requests elsewhere, to this machine or its
+/// network included.
+fn same_origin_redirects() -> Policy {
+    Policy::custom(|attempt| {
+        let keeps_body = matches!(
+            attempt.status(),
+            reqwest::StatusCode::TEMPORARY_REDIRECT | reqwest::StatusCode::PERMANENT_REDIRECT
+        );
+        let same_origin = attempt
+            .previous()
+            .first()
+            .is_some_and(|first| first.origin() == attempt.url().origin());
+        if !keeps_body || !same_origin || attempt.previous().len() > REDIRECTS_MAX {
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
+    })
+}
+
 /// The HTTP client of the MCP requests: the system's TLS and proxy, a time
 /// limit to reach the server, none on a whole response, which may be a
-/// stream of events.
+/// stream of events, and [`same_origin_redirects`].
 fn http_client() -> Result<Client, ConnectError> {
     Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
+        .redirect(same_origin_redirects())
         .build()
         .map_err(|err| ConnectError::Failed {
             failure: ConnectionFailure::Unreachable,
@@ -290,8 +319,14 @@ impl McpConnector for HttpConnector {
             stop,
         );
         let known = registered.map_or(&[][..], |server| server.known_failures);
+        let object_lookup = registered.and_then(|server| server.object_lookup);
+        let next_event = registered.and_then(|server| server.next_event);
         Ok(Box::new(
-            session.with_known_failures(known).with_offered(offered),
+            session
+                .with_known_failures(known)
+                .with_offered(offered)
+                .with_object_lookup(object_lookup)
+                .with_next_event(next_event),
         ))
     }
 

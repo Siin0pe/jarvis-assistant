@@ -7,12 +7,12 @@
 //! conversation, the running turn, the profile, the settings and the voice
 //! output from the [`Orchestrator`], and the model's health it relays; the
 //! open cards from the gate ([`Cards`]); the states only events carry (the
-//! voice's health, the theme, the update, the open notices, the
-//! shortcuts) from the [`EventBus`], which keeps them as it publishes them.
+//! voice's health, the theme, the update, the open notices, what comes
+//! next, the shortcuts) from the [`EventBus`], which keeps them as it publishes them.
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Command, CommandOutcome, CoreStatus, VoiceMode};
+use jarvis_protocol::{Command, CommandOutcome, CoreStatus};
 
 use crate::events::EventBus;
 use crate::orchestrator::{Cards, Orchestrator};
@@ -80,9 +80,7 @@ impl StatusBoard {
         let current = self.bus.current();
         CoreStatus {
             listen: self.orchestrator.listen_state(),
-            // The mode the voice chain runs in between push-to-talk
-            // presses (`voice.ptt`): wake word and voice activity.
-            voice_mode: VoiceMode::Listen,
+            voice_mode: self.orchestrator.voice_mode(),
             voice_output: self.orchestrator.voice_output(),
             session_id: self.orchestrator.session_id(),
             active_turn: self.orchestrator.active_turn(),
@@ -99,6 +97,7 @@ impl StatusBoard {
             models: current.models,
             settings: self.orchestrator.settings(),
             shortcuts: current.shortcuts,
+            upcoming: current.upcoming,
         }
     }
 }

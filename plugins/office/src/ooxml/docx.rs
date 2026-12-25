@@ -1,7 +1,7 @@
 //! A `.docx` file edited as `OOXML`, without Office.
 //!
 //! The main part, `word/document.xml`, is read into the tree of
-//! `jarvis-ooxml`, the plan changes it, and it is written back into the
+//! `jarvis-ooxml`, the edit changes it, and it is written back into the
 //! package. Every change is a tracked change by `Jarvis`: text is deleted in
 //! `w:del` / `w:delText` and added in `w:ins`, and formatting is changed
 //! through `w:rPrChange`, so the user can accept or reject each one in Word.
@@ -22,7 +22,7 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 
 use self::mark::Mark;
-use crate::edit::{Document, EditPlan, apply_plan};
+use crate::edit::{Document, Edit, apply_edit};
 use crate::error::OfficeError;
 use crate::format::Format;
 use jarvis_ooxml::package::Package;
@@ -43,29 +43,29 @@ pub(crate) fn read(path: &str) -> Result<String, OfficeError> {
     Ok(jarvis_ooxml::docx::read(path)?)
 }
 
-/// Applies `plan` to a closed Word document, as tracked changes.
+/// Applies `change` to a closed Word document, as tracked changes.
 ///
 /// # Errors
 ///
-/// The errors of [`read`], the plan's own refusal (a text it does not find, a
+/// The errors of [`read`], the change's own refusal (a text it does not find, a
 /// format it cannot write), [`OfficeError::Cancelled`] when the call is
 /// cancelled before the file is written, and [`OfficeError::Io`] when the new
 /// package cannot replace the file.
 pub(crate) fn edit(
     path: &str,
-    plan: &EditPlan,
+    change: &Edit,
     cancel: &CancellationToken,
-) -> Result<Vec<String>, OfficeError> {
-    edit_at(path, plan, cancel, &jiff::Timestamp::now().to_string())
+) -> Result<String, OfficeError> {
+    edit_at(path, change, cancel, jiff::Timestamp::now().to_string())
 }
 
 /// [`edit()`] with the date every revision carries, for a test to know.
 fn edit_at(
     path: &str,
-    plan: &EditPlan,
+    change: &Edit,
     cancel: &CancellationToken,
-    date: &str,
-) -> Result<Vec<String>, OfficeError> {
+    date: String,
+) -> Result<String, OfficeError> {
     let path = jarvis_ooxml::docx::document_path(path)?;
     let document = jarvis_ooxml::docx::load(&path)?;
     let next_id = max_id(document.root().ok_or_else(no_body)?).saturating_add(1);
@@ -75,7 +75,7 @@ fn edit_at(
             mark: Mark::new(date, next_id),
         }),
     };
-    let report = apply_plan(&server, plan, cancel)?;
+    let report = apply_edit(&server, change, cancel)?;
     if cancel.is_cancelled() {
         return Err(OfficeError::Cancelled);
     }
@@ -88,7 +88,7 @@ fn edit_at(
     Ok(report)
 }
 
-/// A closed document being changed, behind the trait the plan is written for.
+/// A closed document being changed, behind the trait an edit is written for.
 struct DocxDocument {
     state: RefCell<State>,
 }

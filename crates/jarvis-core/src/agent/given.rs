@@ -9,12 +9,18 @@
 //! The address of a person, in a call to a connection, is not made up either:
 //! the user gave it, or a tool found it (`people.rs`).
 //!
+//! The day of a reminder is the one the user said (`day.rs`), and so is the
+//! unit of a delay (`unit.rs`).
+//!
 //! Nor does a call run whose text goes on with the model's own markup
 //! (`markup.rs`).
 
+mod day;
 mod markup;
 mod named;
 mod people;
+mod request;
+mod unit;
 
 use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
 
@@ -24,13 +30,26 @@ use named::names_whole;
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
 const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. To link Gmail or Google Agenda, the user opens Fonctions and clicks \
-     Lier; for another server, ask the user for its address.";
+     Nothing was added. For Gmail or Google Agenda, call connections.link when it is offered, \
+     else the user opens Fonctions and clicks Lier; for another server, ask the user for its \
+     address.";
 
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \
      is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
      with a tool that reads their mails or events.";
+
+/// What the model reads for a day the user did not say. It never repeats it.
+const DAY_NOT_SAID: &str = "Not run: the user never said the day you wrote in daySaid. Nothing was \
+     created or changed. Copy there the user's own words for the day, or leave it empty when they gave none: \
+     \"at\" is then the next time that hour comes, today when it is still ahead; a change of an \
+     existing reminder keeps its day in \"at\". Call the tool again now, without asking.";
+
+/// What the model reads for a unit the user did not say. It never repeats it.
+const UNIT_NOT_SAID: &str = "Not run: the user never said the unit you wrote in timeSaid. Nothing \
+     was created or changed. If they gave one, copy their words exactly and call the tool again now. If they \
+     gave a number alone, ask them whether it is minutes or hours, and create nothing until they \
+     answer.";
 
 /// What the model reads for a call whose text holds its own markup.
 const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your own markup \
@@ -40,7 +59,7 @@ const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your 
 type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
-/// an address made up, or the model's own markup, as far as `messages` tell.
+/// an address, a day or a unit made up, or the model's own markup, as far as `messages` tell.
 pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
     let mut run = Calls::new();
     let mut refused = Vec::new();
@@ -62,6 +81,10 @@ fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<&'static str> {
         Some(NOT_GIVEN)
     } else if people::made_up(call, messages) {
         Some(NOBODY_GAVE)
+    } else if day::made_up(call, messages) {
+        Some(DAY_NOT_SAID)
+    } else if unit::made_up(call, messages) {
+        Some(UNIT_NOT_SAID)
     } else if markup::leaked(call, messages) {
         Some(MARKUP_LEAKED)
     } else {
@@ -93,8 +116,33 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
     use serde_json::json;
 
-    use super::split;
+    use super::{DAY_NOT_SAID, split};
     use crate::connections_tool::CONNECTIONS_ADD;
+
+    /// A day refused on a change must not move the reminder to today
+    /// (JAR-636).
+    #[test]
+    fn a_day_refused_on_a_change_is_not_told_to_move_the_reminder() {
+        let call = ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new("jarvis.reminders"),
+            tool: "reminders.update".to_owned(),
+            arguments: json!({ "id": "r1", "daySaid": "demain" }),
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        let asked = ChatMessage::User(vec![ToolContent::Text {
+            text: "Décale-le à 19 heures.".to_owned(),
+        }]);
+        let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked]);
+        assert!(run.is_empty(), "{run:?}");
+        assert!(matches!(
+            refused.as_slice(),
+            [ChatMessage::Tool { text, .. }] if text == DAY_NOT_SAID
+        ));
+        assert!(DAY_NOT_SAID.contains("keeps its day"));
+    }
 
     fn add(url: &str) -> (String, ToolCall) {
         let call = ToolCall {

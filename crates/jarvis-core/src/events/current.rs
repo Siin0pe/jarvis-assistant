@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 
 use jarvis_protocol::{
     Event, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
-    UpdateState, VoiceHealth,
+    UpcomingItem, UpdateState, VoiceHealth,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
@@ -37,6 +37,8 @@ pub(crate) struct Current {
     pub(crate) onboarding: Option<OnboardingState>,
     /// `notice` not yet `notice.closed`, oldest first.
     pub(crate) notices: VecDeque<Notice>,
+    /// `upcoming.changed`: what comes next.
+    pub(crate) upcoming: Option<UpcomingItem>,
     /// `speech.state`: Jarvis's voice plays.
     pub(crate) speaking: bool,
     /// `models.state`; `None` until the installation has read what is
@@ -63,6 +65,7 @@ impl Current {
                 self.notices.push_back(notice.clone());
             }
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
+            Event::UpcomingChanged { next } => self.upcoming.clone_from(next),
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
             Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),
@@ -97,7 +100,9 @@ impl Current {
             | Event::VoiceLevel { .. }
             | Event::UiShow { .. }
             | Event::VoiceOutput { .. }
-            | Event::ModelsFolderState { .. } => {}
+            | Event::VoiceMode { .. }
+            | Event::ModelsFolderState { .. }
+            | Event::SessionChanged { .. } => {}
         }
     }
 
@@ -182,6 +187,17 @@ mod tests {
             state: jarvis_protocol::UpdateState::Checking,
         });
         assert_eq!(current.update, Some(jarvis_protocol::UpdateState::Checking));
+
+        let upcoming = jarvis_protocol::UpcomingItem {
+            at_ms: jarvis_protocol::Timestamp::new(10),
+            title: "Appeler Alex".to_owned(),
+        };
+        current.apply(&Event::UpcomingChanged {
+            next: Some(upcoming.clone()),
+        });
+        assert_eq!(current.upcoming, Some(upcoming));
+        current.apply(&Event::UpcomingChanged { next: None });
+        assert_eq!(current.upcoming, None);
 
         current.apply(&Event::SpeechState { speaking: true });
         assert!(current.speaking);

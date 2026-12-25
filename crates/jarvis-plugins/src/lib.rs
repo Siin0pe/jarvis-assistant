@@ -50,20 +50,22 @@ mod convert;
 mod describe;
 mod known_failure;
 mod notices;
+mod object_lookup;
 mod offered;
 mod session;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
 pub use connection::{
-    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, RegisteredClient,
-    RegisteredServer, SystemBrowser, google_servers,
+    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, McpRegistry,
+    RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_next_event, google_servers,
 };
 pub use known_failure::KnownFailure;
 use notices::Notices;
-pub use offered::{Offered, Reworded};
-pub use session::PLUGIN_EXIT_GRACE;
+pub use object_lookup::ObjectLookup;
+pub use offered::{Kept, Offered, Reworded, Translated};
 use session::RmcpSession;
+pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};
 
 /// Starts each MCP server as a child process and speaks MCP over its
 /// standard input and output (the stdio transport).

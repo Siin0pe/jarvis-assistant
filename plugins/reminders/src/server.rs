@@ -25,13 +25,21 @@ use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::store::{Change, NewReminder};
 
 mod args;
+mod retime;
 mod tools;
 
 use args::{CreateArgs, IdArgs, ListArgs, SnoozeArgs, UpdateArgs};
+use retime::NewDate;
 
 /// Notices waiting for the client: enough for several reminders ringing
 /// together. The scheduler waits when it is full, so none is dropped.
 const NOTICES_KEPT: usize = 8;
+
+/// What the model reads after a reminder whose delay the plugin counted. It
+/// listed the reminders after a timer and said the date of another one
+/// (JAR-526).
+const COUNTED_FROM_NOW: &str = " It rings after that delay, counted from now. The user only needs \
+     to hear that it is set, with the delay they gave: list nothing, and say no other date.";
 
 /// Cancels the server's tasks when the last clone of it goes.
 struct Stop(CancellationToken);
@@ -77,27 +85,42 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: CreateArgs = parse_json_object(arguments)?;
+        let mut arguments: CreateArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
         if let Err(missing) = arguments.said().check(arguments.repeat.needs_day()) {
             return Ok(failure(&missing.into()));
         }
-        let at = crate::model::parse_at(&arguments.at).map_err(|error| invalid(&error))?;
-        if arguments.repeat == Repeat::Once
-            && let Some(said) = arguments.said().other_weekday(at)
-        {
-            return Ok(failure(&RemindersError::WrongWeekday {
-                at: at.date(),
-                found: at.weekday(),
-                said,
-            }));
-        }
-        let zone = match arguments.time_zone {
+        let zone = match arguments.time_zone.take() {
             Some(zone) => zone,
             None => system_zone().map_err(|error| invalid(&error))?,
         };
+        let now = self.reminders.clock.now_ms();
+        let local = crate::model::local(now, &zone).map_err(|error| invalid(&error))?;
+        let at = crate::model::parse_at(&arguments.at);
+        let once = arguments.repeat == Repeat::Once;
+        let delayed = if once {
+            match arguments
+                .said()
+                .delayed(&arguments.text, at.as_ref().ok().copied(), &local)
+            {
+                Ok(delayed) => delayed,
+                Err(missing) => return Ok(failure(&missing.into())),
+            }
+        } else {
+            None
+        };
+        let at = match &delayed {
+            Some(at) => at.datetime(),
+            None => at.map_err(|error| invalid(&error))?,
+        };
+        if once
+            && delayed.is_none()
+            && let Err(wrong) = arguments.said().check_date(at, local.datetime())
+        {
+            return Ok(failure(&wrong.into()));
+        }
         let new = NewReminder {
             text: arguments.text,
             at,
@@ -105,12 +128,20 @@ impl RemindersServer {
             repeat: arguments.repeat,
             days: arguments.days,
         };
-        let now = self.reminders.clock.now_ms();
         let id = Uuid::now_v7().to_string();
         let done = {
             let mut state = self.reminders.state.lock().await;
-            state.create(new, now, id)
+            match &delayed {
+                Some(at) => state.create_at(new, at.timestamp(), now, id),
+                None => state.create(new, now, id),
+            }
         };
+        let done = done.map(|mut text| {
+            if delayed.is_some() {
+                text.push_str(COUNTED_FROM_NOW);
+            }
+            text
+        });
         self.after(done, None).await
     }
 
@@ -124,8 +155,9 @@ impl RemindersServer {
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
+        let now = self.reminders.clock.now_ms();
         let state = self.reminders.state.lock().await;
-        match state.list() {
+        match state.list(now) {
             Ok(text) => Ok(answer(text)),
             Err(error) => Ok(failure(&error)),
         }
@@ -141,22 +173,46 @@ impl RemindersServer {
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
-        let change = Change {
-            text: arguments.text,
-            at: match arguments.at {
-                Some(at) => Some(crate::model::parse_at(&at).map_err(|error| invalid(&error))?),
-                None => None,
-            },
-            time_zone: arguments.time_zone,
-            repeat: arguments.repeat,
-            days: arguments.days,
-        };
         let now = self.reminders.clock.now_ms();
-        let done = {
+        // Read, counted and changed under one hold of the lock.
+        let (done, counted) = {
             let mut state = self.reminders.state.lock().await;
-            state.update(&arguments.id, change, now)
+            let Some(reminder) = state
+                .reminders
+                .iter()
+                .find(|reminder| reminder.id == arguments.id)
+            else {
+                return Ok(failure(&RemindersError::Unknown(arguments.id)));
+            };
+            let date = match retime::new_date(reminder, &arguments, now) {
+                Ok(date) => date,
+                Err(error) => return Ok(failure(&error)),
+            };
+            let (at, ends) = match date {
+                NewDate::Kept => (None, None),
+                NewDate::At(at) => (Some(at), None),
+                NewDate::Counted(ends) => (Some(ends.datetime()), Some(ends.timestamp())),
+            };
+            let change = Change {
+                text: arguments.text,
+                at,
+                time_zone: arguments.time_zone,
+                repeat: arguments.repeat,
+                days: arguments.days,
+            };
+            let done = match ends {
+                Some(ends) => state
+                    .update_at(&arguments.id, change, ends, now)
+                    .map(|mut text| {
+                        text.push_str(COUNTED_FROM_NOW);
+                        text
+                    }),
+                None => state.update(&arguments.id, change, now),
+            };
+            (done, ends.is_some())
         };
-        self.after(done, None).await
+        // A timer counted again closes the notice it may have rung.
+        self.after(done, counted.then_some(arguments.id)).await
     }
 
     /// Marks a reminder as done.
@@ -214,7 +270,7 @@ impl RemindersServer {
     }
 
     /// Saves a change, tells the scheduler, and closes the notice of a
-    /// reminder the user answered.
+    /// reminder the user answered or whose timer starts again.
     async fn after(
         &self,
         done: Result<String, RemindersError>,

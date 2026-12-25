@@ -185,6 +185,7 @@ fn append_line(paragraph: &mut Element, line: &str) {
         && run.local_name() == "r"
         && let Some(text) = run.elements_mut().find(|part| part.local_name() == "t")
     {
+        // The new node owns its text, a slice of the text to append.
         text.children.push(Node::Text(line.to_owned()));
         return;
     }

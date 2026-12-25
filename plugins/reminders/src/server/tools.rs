@@ -55,13 +55,13 @@ pub(crate) fn list() -> Vec<Tool> {
     let day_said = || {
         json!({
             "type": "string",
-            "description": "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day."
+            "description": "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day: never fill it yourself."
         })
     };
     let time_said = || {
         json!({
             "type": "string",
-            "description": "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
+            "description": "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". Never add a unit the user did not say: \"dix\" stays \"dix\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
         })
     };
     let minutes = || {
@@ -74,7 +74,7 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating. The user's request gives the date: compute it from the current date and time zone in the system prompt.",
+            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time zone in the system prompt.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -101,11 +101,13 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             UPDATE,
-            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew.",
+            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with timeSaid, never cancel it to create another: it then counts from now. timeSaid is only for a whole new duration: to add or remove time, leave it empty and write the new end in at.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
                     "id": id(),
+                    "daySaid": day_said(),
+                    "timeSaid": time_said(),
                     "text": text(),
                     "at": at(),
                     "timeZone": time_zone(),
@@ -152,7 +154,7 @@ pub(crate) fn list() -> Vec<Tool> {
 #[cfg(test)]
 mod tests {
     use super::list;
-    use crate::names::{CANCEL, CREATE, RemindersTool};
+    use crate::names::{CANCEL, CREATE, RemindersTool, SNOOZE};
 
     #[test]
     fn the_tools_served_are_every_name_in_order() {
@@ -176,6 +178,26 @@ mod tests {
         );
     }
 
+    /// « Un minuteur de dix minutes » postponed tomorrow's reminder: the
+    /// description of `reminders.create` names the timer. Saying it in
+    /// `reminders.snooze` too made « rappelle-le-moi dans un quart d'heure »
+    /// create a second reminder (JAR-526). Measured on the tools bench:
+    /// measure again before changing it.
+    #[test]
+    fn a_timer_is_named_by_create_and_not_by_snooze() {
+        let tools = list();
+        let said = |name| {
+            let tool = tools.iter().find(|tool| tool.name == name).unwrap();
+            tool.description.as_deref().unwrap_or_default()
+        };
+        assert!(said(CREATE).contains("un minuteur de dix minutes"));
+        assert_eq!(
+            said(SNOOZE),
+            "Postpone a ringing reminder by a number of minutes. To answer a reminder that just \
+             rang, call reminders.list first to find its id."
+        );
+    }
+
     #[test]
     fn create_requires_day_said_and_time_said_first_with_measured_descriptions() {
         let create = list()
@@ -185,7 +207,7 @@ mod tests {
         assert_eq!(
             create.description.as_deref(),
             Some(
-                "Create a reminder, one time or repeating. The user's request gives the date: compute it from the current date and time zone in the system prompt."
+                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time zone in the system prompt."
             )
         );
         let properties = create.input_schema["properties"]
@@ -194,13 +216,13 @@ mod tests {
         assert_eq!(
             properties["daySaid"]["description"].as_str(),
             Some(
-                "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day."
+                "The user's own words that give the day, copied exactly, for example \"demain\", \"dans trois jours\", \"tous les lundis\" or \"le premier de chaque mois\". Empty when the user gave no day: never fill it yourself."
             )
         );
         assert_eq!(
             properties["timeSaid"]["description"].as_str(),
             Some(
-                "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
+                "The user's own words that give the time of day, or a delay in minutes or hours, copied exactly, for example \"à 9 heures\", \"à midi\" or \"dans une heure\". Never add a unit the user did not say: \"dix\" stays \"dix\". A day or a number of days is not a time. Empty when the user gave no time: never fill it yourself."
             )
         );
         let required: Vec<&str> = create.input_schema["required"]

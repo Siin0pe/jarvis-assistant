@@ -23,6 +23,9 @@ pub(super) struct Shared {
     pub(super) config: OrchestratorConfig,
     /// The last state relayed from the model server; `None` before any.
     pub(super) model: Option<ModelHealth>,
+    /// The user cut the microphone (`voice.mute`): never recorded, a
+    /// start opens it.
+    pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
     /// The sentences the voice took of the last turn it was given.
@@ -103,6 +106,7 @@ impl Shared {
             session: OpenSession::new(profile.name.clone(), clock.now()),
             config,
             model: None,
+            muted: false,
             heard: None,
             said: Said::default(),
             measures: Measures::default(),
@@ -349,6 +353,21 @@ impl Shared {
     /// memory.
     pub(super) fn resume(&mut self, session: Session) -> OpenSession {
         self.reopen(OpenSession::resumed(session))
+    }
+
+    /// The user left what a plugin waited for (« stop », a pause): the next
+    /// request is not held to it, after a restart either. A running turn is
+    /// recorded at its end.
+    pub(super) fn forget_awaited(&mut self) {
+        for turn_id in self.session.forget_awaited() {
+            if self
+                .session
+                .turn(&turn_id)
+                .is_some_and(|turn| turn.status.is_final())
+            {
+                self.record(&turn_id);
+            }
+        }
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

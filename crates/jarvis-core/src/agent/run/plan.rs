@@ -17,6 +17,7 @@ use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
+use crate::account_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
@@ -34,8 +35,8 @@ impl<'a> Within<'a> {
     }
 }
 
-/// What became of a plan's calls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What became of a plan's calls: the most that one of them reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
     /// It held none: each waits for its tool to load.
     Empty,
@@ -43,19 +44,61 @@ pub(super) enum PlanEnd {
     Refused,
     /// None ran, and the user refused one at least.
     UserRefused,
-    /// At least one ran.
+    /// At least one ran, and none succeeded.
+    Failed,
+    /// At least one succeeded.
     Ran,
+}
+
+/// How the calls of the turn went: the worst of them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Calls {
+    /// None ran yet.
+    #[default]
+    NoneRan,
+    /// Each one succeeded.
+    AllDone,
+    /// One failed, or was refused or set aside.
+    NotAllDone,
+}
+
+impl Calls {
+    /// How one call with `outcome` went.
+    fn of(outcome: ToolOutcome) -> Self {
+        if outcome == ToolOutcome::Done {
+            Self::AllDone
+        } else {
+            Self::NotAllDone
+        }
+    }
 }
 
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
+    pub(super) calls: Calls,
     pub(super) quiet: Option<Quiet>,
-    pub(super) plugins_enabled: bool,
+    /// Whether the plugins or the connections give new tools: the loop reads
+    /// them again.
+    pub(super) tools_joined: bool,
     /// Whether a call that may change something ran.
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+}
+
+impl PlanOutcome {
+    /// The outcome of a plan that holds no call.
+    fn empty() -> Self {
+        Self {
+            end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::Nothing,
+        }
+    }
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -96,7 +139,8 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
 /// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+/// `turn.stop` ends the turn, and whether new tools joined
+/// (`plugins.enable`, `connections.link`).
 pub(super) async fn run_plan(
     parts: &Parts,
     Within { turn, deferred }: Within<'_>,
@@ -108,18 +152,13 @@ pub(super) async fn run_plan(
 ) -> Result<PlanOutcome, Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome {
-            end: PlanEnd::Empty,
-            quiet: None,
-            plugins_enabled: false,
-            changed: false,
-            mail: MailWork::Nothing,
-        });
+        return Ok(PlanOutcome::empty());
     }
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
+    let mut ran = Calls::NoneRan;
     let mut quiet = None;
-    let mut plugins_enabled = false;
+    let mut tools_joined = false;
     let mut changed = false;
     let mut mail = MailWork::default();
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
@@ -142,7 +181,6 @@ pub(super) async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
-                end = PlanEnd::Ran;
                 changed |= !parts.gate.changes_nothing(allowed);
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
                 if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
@@ -152,13 +190,16 @@ pub(super) async fn run_plan(
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
+                let result = execute(parts, deferred, turn, allowed, cancel, events)
                     .await
                     .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();
                 quiet = stronger(quiet, quiet_tool::quiet(allowed));
+                end = end.max(PlanEnd::Failed);
                 if result.outcome == ToolOutcome::Done {
-                    plugins_enabled |= plugins_tool::is_enable(allowed);
+                    end = PlanEnd::Ran;
+                    tools_joined |=
+                        plugins_tool::is_enable(allowed) || account_tool::is_link(allowed);
                     mail = mail.max(MailWork::of(allowed));
                 }
                 // Read by the model from here on, whatever it says.
@@ -177,9 +218,7 @@ pub(super) async fn run_plan(
                 call: refused,
                 verdict: Verdict::UserRefused,
             }) => {
-                if end == PlanEnd::Refused {
-                    end = PlanEnd::UserRefused;
-                }
+                end = end.max(PlanEnd::UserRefused);
                 (refuse(refused, USER_REFUSED, cancel, events).await?, None)
             }
             // Never run a call the gate did not see, and let the turn show
@@ -189,6 +228,7 @@ pub(super) async fn run_plan(
                 (refuse(&call, reason, cancel, events).await?, None)
             }
         };
+        ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
         images.extend(
             result
@@ -207,8 +247,9 @@ pub(super) async fn run_plan(
     messages.extend(images_message(images));
     Ok(PlanOutcome {
         end,
+        calls: ran,
         quiet,
-        plugins_enabled,
+        tools_joined,
         changed,
         mail,
     })

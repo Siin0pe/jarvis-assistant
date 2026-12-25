@@ -54,10 +54,7 @@ pub(crate) enum OfficeError {
     /// The tool's arguments do not name a change, or name an impossible one.
     #[error("{0}")]
     Invalid(String),
-    /// Nothing was asked to change.
-    #[error("nothing to do")]
-    NothingToDo,
-    /// The call was cancelled before it started, or between two changes.
+    /// The call was cancelled before it was done.
     #[error("the call was cancelled")]
     Cancelled,
     /// An Office application's own refusal, already read as text.

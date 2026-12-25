@@ -7,14 +7,17 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, EngineError, McpLauncher, McpSession, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProcessExit, ToolCall, ToolResult, TurnId,
+    CORE_TOOLS, CallObject, EngineError, McpLauncher, McpSession, NextEventRequest,
+    PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, Timestamp, ToolCall, ToolResult,
+    TurnId, UpcomingItem,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{RegisteredTool, ToolExecutor, error_result};
+use crate::permissions::ObjectReader;
+use crate::upcoming::UpcomingReader;
 
 /// Plugin notices waiting for the core, at most; a notice past them is
 /// dropped and logged by the MCP client ([ADR-0029]; the
@@ -242,8 +245,7 @@ impl ToolExecutor for ToolRegistry {
         let server = plugin
             .servers
             .first()
-            .map(|server| server.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|server| server.name.clone());
         self.insert(&plugin.plugin_id, hosted, server).await
     }
 
@@ -295,5 +297,76 @@ impl ToolExecutor for ToolRegistry {
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.received.lock().take()
+    }
+}
+
+#[async_trait]
+impl ObjectReader for ToolRegistry {
+    fn lookup_tool(&self, call: &ToolCall) -> Option<&'static str> {
+        let plugins = self.plugins.read();
+        let hosted = plugins.get(&call.plugin_id)?;
+        let &index = hosted.tools.get(&call.tool)?;
+        hosted.sessions[index].object_tool(call)
+    }
+
+    async fn object(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject {
+        let session = {
+            let plugins = self.plugins.read();
+            let Some(hosted) = plugins.get(&call.plugin_id) else {
+                return CallObject::Unneeded;
+            };
+            let Some(&index) = hosted.tools.get(&call.tool) else {
+                return CallObject::Unneeded;
+            };
+            Arc::clone(&hosted.sessions[index])
+        };
+        session.object(turn_id, call, cancel).await
+    }
+}
+
+#[async_trait]
+impl UpcomingReader for ToolRegistry {
+    fn upcoming_requests(&self) -> Vec<(PluginId, NextEventRequest)> {
+        let plugins = self.plugins.read();
+        let mut found = Vec::new();
+        for (owner, hosted) in plugins.iter() {
+            if let Some(request) = hosted
+                .sessions
+                .iter()
+                .find_map(|session| session.next_event_request())
+            {
+                found.push((owner.clone(), request));
+            }
+        }
+        found
+    }
+
+    fn upcoming_request(&self, owner: &PluginId) -> Option<NextEventRequest> {
+        let plugins = self.plugins.read();
+        let hosted = plugins.get(owner)?;
+        hosted
+            .sessions
+            .iter()
+            .find_map(|session| session.next_event_request())
+    }
+
+    async fn next_event(
+        &self,
+        call: &ToolCall,
+        now: Timestamp,
+        cancel: CancellationToken,
+    ) -> Option<UpcomingItem> {
+        let session = {
+            let plugins = self.plugins.read();
+            let hosted = plugins.get(&call.plugin_id)?;
+            let &index = hosted.tools.get(&call.tool)?;
+            Arc::clone(&hosted.sessions[index])
+        };
+        session.next_event(call, now, cancel).await
     }
 }

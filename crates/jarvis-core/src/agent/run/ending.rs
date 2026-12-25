@@ -74,6 +74,22 @@ pub(super) async fn say_not_checked(
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
 }
 
+/// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
+/// own line when the answer said something.
+pub(super) async fn say_reminder(
+    reminder: String,
+    after_text: bool,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let delta = if after_text {
+        format!("\n{reminder}")
+    } else {
+        reminder
+    };
+    emit(events, cancel, EngineEvent::TextDelta(delta)).await
+}
+
 /// Says the step the user refused is left undone, in the turn's language.
 pub(super) async fn say_refused(
     lang: Lang,

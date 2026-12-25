@@ -29,9 +29,8 @@ export const firstLaunch = {
     unreachable: "Jarvis ne répond pas : rien n'a changé.",
     retry: "Réessayer",
   },
+  /** The models' download. */
   onboarding: {
-    /** The first launch's heading (mockup 04, top board). */
-    title: "Jarvis s'installe",
     /** The progress bar's accessible name. */
     download: "Téléchargement des modèles",
     /** « 8,1 Go sur 13,4 Go »; each size already carries its unit. */
@@ -70,9 +69,6 @@ export const firstLaunch = {
     retryAll: "Réessayer les modèles en échec",
     /** The state line when a run ended with a failed model. */
     stopped: "Le téléchargement s'est arrêté.",
-    /** The first launch's way out, once every model is ready. */
-    continue: "Continuer",
-    light: "Installer plutôt le modèle léger",
     /** A command the core never received (the bridge is down). */
     unreachable: UNREACHABLE,
     /** Why a model, or the whole installation, failed: what to do about it. */

@@ -84,6 +84,7 @@ impl TurnText {
             }
             EngineEvent::Speed(_)
             | EngineEvent::ToolSlow(_)
+            | EngineEvent::ToolAwaitsUser(_)
             | EngineEvent::ToolProgress { .. }
             | EngineEvent::ToolResult { .. } => String::new(),
         }
@@ -247,6 +248,11 @@ impl Relay {
                         .await;
                 }
             }
+            EngineEvent::ToolAwaitsUser(awaited) => {
+                wait.hush();
+                self.dismiss_wait(wait_notice);
+                *wait_notice = Some(PendingWait::shown(log, awaited, last_call.take()));
+            }
             EngineEvent::ToolUse(call) => {
                 // Kept to dismiss a ToolSlow notice on ToolResult; `call` moves into `on_tool_use`.
                 *last_call = Some(call.id.clone());
@@ -288,7 +294,7 @@ impl Relay {
                 // An interrupted answer stops where it is: its last words
                 // are not spoken.
                 if status != TurnStatus::Interrupted
-                    && let Some(rest) = text.sentences.flush()
+                    && let Some(rest) = text.sentences.flush_lines()
                 {
                     speech
                         .speak(&self.log, &self.cancel, &rest, text.answer.length())
@@ -319,7 +325,7 @@ impl Relay {
         let piece = text.answer.text(piece);
         wait.text(tokio::time::Instant::now());
         self.dismiss_wait(wait_notice);
-        let ready = text.sentences.feed(&piece);
+        let ready = text.sentences.feed_lines(&piece);
         // The sentences ready end before what the splitter holds.
         let end = text
             .answer

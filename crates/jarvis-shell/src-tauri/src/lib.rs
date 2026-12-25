@@ -16,7 +16,6 @@ mod feed;
 mod folders;
 mod gpu;
 mod hud_windows;
-mod launch;
 mod plugin_windows;
 mod presence;
 mod restart;
@@ -79,8 +78,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 let windows = context
                     .app_handle()
                     .try_state::<bridge::Bridge>()
-                    .map(|bridge| bridge.jarvis.plugin_windows().clone())
-                    .unwrap_or_default();
+                    .map_or_default(|bridge| bridge.jarvis.plugin_windows().clone());
                 let path = request.uri().path().to_owned();
                 tauri::async_runtime::spawn_blocking(move || {
                     responder.respond(plugin_windows::respond(&windows, &path));
@@ -93,7 +91,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::feed_ack
         ])
         // Opens a popup's links in the system's browser; the main
-        // window's capability scopes it to http(s) away from this machine.
+        // window's capability scopes it to http(s).
         // Without its page script, which would hand every `_blank` or
         // Ctrl-clicked link to the opener: the HUD opens only the links it
         // means to (`bridge/external.ts`).
@@ -169,11 +167,6 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// background: the window opens at once, the orb alone when the program was
 /// given `--hidden`, as the system's start entry does.
 ///
-/// Before anything else, this process hands over to the `x86-64-v3` build
-/// when it sits beside this one and the processor runs its Pocket TTS int8
-/// kernels faster (`launch`): no thread runs yet, so the handover
-/// costs nothing and a machine with AVX but no AVX2 keeps this build.
-///
 /// Once the logs are started, an error of the start is logged, and so is a
 /// panic of any thread. The caller shows the returned error to the user
 /// with [`show_start_failure`].
@@ -190,18 +183,10 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// Tauri creates the windows of its configuration and their webview in
 /// `run_return`, and panics when it cannot (`Failed to setup app`). The
 /// panic is logged, then unwinds out of this function.
-#[expect(
-    clippy::too_many_lines,
-    reason = "the application's start wiring, in one place"
-)]
 pub fn run() -> anyhow::Result<i32> {
-    let handover_failure = launch::relaunch_if_faster();
     let data = DataDir::resolve()?;
     let files = LogFiles::new(data.logs_dir(), LOG_FILES_KEPT)?;
     let logs = jarvis_storage::logs::init(&files)?;
-    if let Some(failure) = handover_failure {
-        tracing::warn!(%failure, "this build goes on, the voice in f32");
-    }
     jarvis_storage::logs::log_panics();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 
@@ -227,12 +212,12 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let opening = prepare_windows(&mut context, jarvis.status().onboarding.as_ref());
+    let opening = prepare_windows(&mut context, &jarvis);
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             bind_updater(&updater, app.handle());
-            hud_windows::place_orb(app.handle());
+            start_display(app.handle(), &starting);
             hud_windows::fill_at_start(app.handle(), opening);
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
@@ -279,6 +264,7 @@ pub fn run() -> anyhow::Result<i32> {
                 jarvis: Arc::clone(&starting),
                 folders: system_folders(app.handle(), &data),
                 shortcuts,
+                screens: hud_windows::display::ScreenService::new(app.handle()),
                 presence,
                 autostart: AutostartService::new(
                     login_item(app.env()),
@@ -350,14 +336,11 @@ fn follow_models_folder_restart(bus: jarvis_core::EventBus, exit: tauri::AppHand
 /// What this start opens, the windows of `context` prepared for it:
 /// `--hidden` opens the orb alone, or no window while the first-launch
 /// journey is open.
-fn prepare_windows(
-    context: &mut tauri::Context,
-    journey: Option<&jarvis_protocol::OnboardingState>,
-) -> hud_windows::Opening {
+fn prepare_windows(context: &mut tauri::Context, jarvis: &Jarvis) -> hud_windows::Opening {
     let hidden = started_hidden(std::env::args_os().skip(1));
-    let opening = hud_windows::Opening::of(hidden, journey);
+    let opening = hud_windows::Opening::of(hidden, jarvis.status().onboarding.as_ref());
     tracing::info!(?opening, "windows at start");
-    opening.prepare(context.config_mut());
+    opening.prepare(context.config_mut(), &jarvis.settings().display);
     opening
 }
 
@@ -371,12 +354,21 @@ fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
     }
 }
 
+/// Places the windows as the settings « Affichage » ask, then follows them.
+fn start_display(app: &tauri::AppHandle, jarvis: &Jarvis) {
+    // Subscribed before the settings are read: no change falls between.
+    let events = jarvis.bus().subscribe();
+    let core = Arc::clone(jarvis.orchestrator());
+    hud_windows::display::start(app, move || core.settings().display, events);
+}
+
 /// Brings the main window back: what a second launch of Jarvis does before
 /// it exits, and what a start with no visible window does.
 fn show_main(app: &tauri::AppHandle) {
     hud_windows::restore(
         app.get_webview_window(hud_windows::MAIN_WINDOW).as_ref(),
         app.get_webview_window(hud_windows::ORB_WINDOW).as_ref(),
+        hud_windows::display::mode(app),
     );
 }
 

@@ -18,6 +18,8 @@ use crate::plugin::ToolPolicy;
 use crate::process::ProcessExit;
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
+use crate::units::Timestamp;
+use crate::upcoming::UpcomingItem;
 
 /// Where a plugin's notices go: the core reads them one at a time. Bounded,
 /// as a plugin is another process and may send without end (ADR-0029).
@@ -48,11 +50,81 @@ pub trait McpLauncher: Send + Sync {
     ) -> Result<Box<dyn McpSession>, EngineError>;
 }
 
+/// The object a tool call acts on, read from its server before the
+/// permission gate shows its card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallObject {
+    /// This call does not need an object name from the server.
+    Unneeded,
+    /// The object's name as the server gave it.
+    Named(String),
+    /// The object could not be named (missing id, lookup failed, cancelled or
+    /// refused): the gate refuses the step.
+    Unknown,
+}
+
+/// The tool call a server uses to read its nearest upcoming item without the
+/// model (for example Google Agenda's `list_events`, ADR-0151).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NextEventRequest {
+    /// The server tool to call.
+    pub tool: &'static str,
+    /// Its JSON arguments.
+    pub arguments: serde_json::Value,
+}
+
 /// One running MCP server of a plugin.
 #[async_trait]
 pub trait McpSession: Send + Sync {
     /// The tools the server listed when it started.
     fn tools(&self) -> &[ToolSpec];
+
+    /// The lookup tool [`object`](Self::object) calls for `call`, when it
+    /// needs an object name from the server. The permission gate checks
+    /// whether the user set that tool to « Jamais » before calling
+    /// [`object`](Self::object).
+    fn object_tool(&self, _call: &ToolCall) -> Option<&'static str> {
+        None
+    }
+
+    /// The name of the object `call` acts on, read from the server before
+    /// the permission gate shows its card.
+    ///
+    /// Cancel safe: when `cancel` fires, the lookup stops and returns
+    /// [`CallObject::Unknown`].
+    async fn object(
+        &self,
+        _turn_id: &TurnId,
+        _call: &ToolCall,
+        _cancel: CancellationToken,
+    ) -> CallObject {
+        CallObject::Unneeded
+    }
+
+    /// The tool call [`next_event`](Self::next_event) runs when this session
+    /// can report a nearest upcoming item without the model (for example
+    /// Google Agenda's `list_events`, ADR-0151). The core checks the user's
+    /// permission on this call through the gate before calling
+    /// [`next_event`](Self::next_event).
+    fn next_event_request(&self) -> Option<NextEventRequest> {
+        None
+    }
+
+    /// Reads the nearest upcoming item still to start after `now`, using the
+    /// gate-approved `call` built from
+    /// [`next_event_request`](Self::next_event_request).
+    ///
+    /// Returns `None` when nothing qualifies, when the server fails, returns
+    /// unreadable data or asks an approval, or when `cancel` fires.
+    /// Cancel safe.
+    async fn next_event(
+        &self,
+        _call: &ToolCall,
+        _now: Timestamp,
+        _cancel: CancellationToken,
+    ) -> Option<UpcomingItem> {
+        None
+    }
 
     /// Calls `call.tool` with `call.arguments`, the turn's id in
     /// `_meta["jarvis/turnId"]` ([`crate::MCP_META_TURN_ID`], ENF-10).

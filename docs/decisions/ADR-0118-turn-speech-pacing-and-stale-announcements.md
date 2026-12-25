@@ -4,6 +4,7 @@
 - Date: 2026-12-20
 - Ticket: JAR-450
 - Amends: [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md), [ADR-0031](ADR-0031-wait-announcement.md), [ADR-0079](ADR-0079-announcement-written-to-be-heard.md), [ADR-0108](ADR-0108-slow-tool-says-its-wait.md)
+- Amended by: [ADR-0153](ADR-0153-narrated-steps-and-disproved-refusals.md): a whole sentence that announces or refuses no longer goes out before a tool call
 
 ## Context
 

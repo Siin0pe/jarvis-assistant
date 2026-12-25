@@ -5,6 +5,7 @@ import type { CatalogueEntry } from "./CatalogueEntry";
 import type { CommandError } from "./CommandError";
 import type { ConnectionInfo } from "./ConnectionInfo";
 import type { ConnectionMetadata } from "./ConnectionMetadata";
+import type { ConnectionSearch } from "./ConnectionSearch";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
 import type { HistoryCursor } from "./HistoryCursor";
@@ -16,6 +17,7 @@ import type { ModelsFolderCheck } from "./ModelsFolderCheck";
 import type { OnboardingState } from "./OnboardingState";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
+import type { ScreenInfo } from "./ScreenInfo";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
@@ -119,7 +121,16 @@ check: ModelsFolderCheck, } | { "status": "autostart",
 /**
  * Jarvis's start with the computer.
  */
-autostart: Autostart, } | { "status": "onboarding", 
+autostart: Autostart, } | { "status": "screens", 
+/**
+ * The screens, from left to right.
+ */
+screens: Array<ScreenInfo>, 
+/**
+ * Whether Jarvis can choose the screen of his windows: `false` in
+ * a Wayland session, where the system places them.
+ */
+placeable: boolean, } | { "status": "onboarding", 
 /**
  * Where the journey stands.
  */
@@ -139,7 +150,11 @@ connection: ConnectionInfo, } | { "status": "connection_metadata",
 /**
  * What the server publishes about its sign-in.
  */
-metadata: ConnectionMetadata, } | { "status": "rejected", 
+metadata: ConnectionMetadata, } | { "status": "connection_search", 
+/**
+ * What the search ended with.
+ */
+search: ConnectionSearch, } | { "status": "rejected", 
 /**
  * Why.
  */

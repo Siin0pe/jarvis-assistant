@@ -1,9 +1,10 @@
 //! The client side of a plugin's MCP session: forwards the plugin's notices
-//! (`notifications/jarvis/notice`, `notice_clear`) to the core.
+//! (`notifications/jarvis/notice`, `notice_clear`) and what it has next
+//! (`upcoming`) to the core.
 
 use jarvis_protocol::{
-    NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginId, PluginNotice,
-    PluginNoticeClear, PluginNoticeMessage,
+    NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PLUGIN_UPCOMING_METHOD,
+    PluginId, PluginNotice, PluginNoticeClear, PluginNoticeMessage, PluginUpcoming,
 };
 use rmcp::ClientHandler;
 use rmcp::model::CustomNotification;
@@ -35,6 +36,9 @@ impl Notices {
             PLUGIN_NOTICE_CLEAR_METHOD => notification
                 .params_as::<PluginNoticeClear>()
                 .map(|clear| clear.map(PluginNoticeMessage::Clear)),
+            PLUGIN_UPCOMING_METHOD => notification
+                .params_as::<PluginUpcoming>()
+                .map(|upcoming| upcoming.map(PluginNoticeMessage::Upcoming)),
             _ => {
                 tracing::debug!(plugin_id = %self.plugin_id, method, "unknown plugin notification ignored");
                 return;
@@ -111,6 +115,27 @@ mod tests {
             matches!(&second, PluginNoticeMessage::Clear(clear) if clear.tag == "mail"),
             "{second:?}"
         );
+    }
+
+    #[test]
+    fn forwards_what_comes_next_and_drops_an_unknown_field() {
+        let (sender, mut received) = mpsc::channel(4);
+        let notices = Notices::new(PluginId::new("jarvis.echo"), sender);
+        for params in [
+            json!({ "next": null, "extra": 1 }),
+            json!({ "next": { "atMs": 5, "title": "x" } }),
+        ] {
+            notices.forward(&CustomNotification::new(
+                PLUGIN_UPCOMING_METHOD,
+                Some(params),
+            ));
+        }
+        let (_, kept) = received.try_recv().unwrap();
+        assert!(
+            matches!(&kept, PluginNoticeMessage::Upcoming(pushed) if pushed.next.as_ref().is_some_and(|next| next.title == "x")),
+            "{kept:?}"
+        );
+        assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
     }
 
     #[test]

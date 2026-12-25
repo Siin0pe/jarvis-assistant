@@ -143,8 +143,7 @@ pub(super) fn validate(
             format!("{} is inside a folder Jarvis guards", target.display()),
         ));
     }
-    let (existing, probe) = existing_ancestor(target)?;
-    check_components(&existing, target)?;
+    let probe = existing_ancestor(target)?;
     let meta = fs::metadata(&probe).map_err(|err| failure_io(&probe, &err))?;
     if !meta.is_dir() {
         return Err(ModelsFolderError::new(
@@ -210,7 +209,7 @@ fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError>
             ));
         }
         for parent in entry.relative.ancestors().skip(1) {
-            if parent.as_os_str().is_empty() {
+            if parent.is_empty() {
                 continue;
             }
             let path = target.join(parent);
@@ -227,12 +226,10 @@ fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError>
     Ok(())
 }
 
-fn existing_ancestor(target: &Path) -> Result<(PathBuf, PathBuf), ModelsFolderError> {
+fn existing_ancestor(target: &Path) -> Result<PathBuf, ModelsFolderError> {
     for ancestor in target.ancestors() {
         match fs::symlink_metadata(ancestor) {
-            Ok(meta) if meta.is_dir() => {
-                return Ok((ancestor.to_path_buf(), ancestor.to_path_buf()));
-            }
+            Ok(meta) if meta.is_dir() => return Ok(ancestor.to_path_buf()),
             Ok(meta) if meta.file_type().is_symlink() => {
                 return Err(ModelsFolderError::new(
                     ModelsFolderFailure::Symlink,
@@ -250,32 +247,4 @@ fn existing_ancestor(target: &Path) -> Result<(PathBuf, PathBuf), ModelsFolderEr
         }
     }
     Err(folder(target, "no existing folder above the destination"))
-}
-
-fn check_components(existing: &Path, target: &Path) -> Result<(), ModelsFolderError> {
-    let mut path = existing.to_path_buf();
-    let Ok(relative) = target.strip_prefix(existing) else {
-        return Ok(());
-    };
-    for part in relative.components() {
-        path.push(part);
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(ModelsFolderError::new(
-                    ModelsFolderFailure::Symlink,
-                    format!("{} is a symbolic link", path.display()),
-                ));
-            }
-            Ok(meta) if !meta.is_dir() => {
-                return Err(ModelsFolderError::new(
-                    ModelsFolderFailure::Conflict,
-                    format!("{} is not a folder", path.display()),
-                ));
-            }
-            Ok(_) => {}
-            Err(err) if err.kind() == io::ErrorKind::NotFound => break,
-            Err(err) => return Err(failure_io(&path, &err)),
-        }
-    }
-    Ok(())
 }

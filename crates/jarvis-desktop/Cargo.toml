@@ -1,0 +1,50 @@
+[package]
+name = "jarvis-desktop"
+description = "The computer Jarvis runs on, the same on every system: its battery, its sound volume, its applications, its open windows and its folders."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A shortcut, an application or a folder opened with the system's own handler.
+open = "5"
+thiserror.workspace = true
+
+# The Start menu's folders, the sound's volume through the Core Audio API, the
+# battery's state, the Store's applications through the shell, and the open
+# windows without unsafe code of this crate's own (exact: 0.0.x breaks at will).
+[target.'cfg(windows)'.dependencies]
+known-folders.workspace = true
+windows = { version = "0.62", features = [
+    "System_Power",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+winsafe = { version = "=0.0.29", features = ["dwm", "user", "version"] }
+
+# The applications' `.desktop` files, and the sound server's protocol, which
+# PulseAudio and PipeWire both speak: pure Rust, no system library to install.
+[target.'cfg(target_os = "linux")'.dependencies]
+freedesktop-desktop-entry = "0.8"
+pulseaudio = "0.3"
+
+# Apple's own interfaces: IOKit's power sources and Core Audio.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-audio-toolbox = { version = "0.3", default-features = false, features = ["std", "AudioServices", "objc2-core-audio"] }
+objc2-core-audio = { version = "0.3", default-features = false, features = ["std", "AudioHardware"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
+objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "ps"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -9,6 +9,7 @@
 //! the listening states and their timers; the [`Telemetry`] a visible HUD
 //! gets; the [`PluginHost`] with its [`ToolRegistry`]; and the
 //! [`ConnectionHost`], whose MCP servers online sit beside the plugins.
+//! [`claim`] judges an answer that called no tool, as the agent loop does.
 //!
 //! # Example
 //!
@@ -21,6 +22,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+mod account_tool;
 mod agent;
 mod clock;
 mod connections;
@@ -49,14 +51,15 @@ mod settings_tool;
 mod status;
 mod telemetry;
 mod ui_show;
+mod upcoming;
 mod update;
 
 pub use agent::{
-    AgentLoop, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
-    Verdict,
+    AgentLoop, Claim, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed,
+    ToolExecutor, Verdict, claim,
 };
 pub use clock::Clock;
-pub use connections::{CONNECT_TIMEOUT, ConnectionHost};
+pub use connections::{CONNECT_TIMEOUT, ConnectionHost, ServerSearch};
 pub use connections_tool::ConnectionLink;
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
@@ -73,10 +76,10 @@ pub use onboarding::{
     policy as onboarding_policy,
 };
 pub use orchestrator::{
-    Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
-    TurnMeasures,
+    BetweenAnswers, Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
+    SpokenAnswer, TurnMeasures,
 };
-pub use permissions::{OwnFolders, PathResolver, PermissionGate};
+pub use permissions::{ObjectReader, OwnFolders, PathResolver, PermissionGate};
 pub use plugins::{
     BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };
@@ -89,6 +92,9 @@ pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};
 pub use status::StatusBoard;
 pub use telemetry::{TELEMETRY_TICK, Telemetry};
+pub use upcoming::{
+    HiddenFlag, REFRESH_EVERY as UPCOMING_REFRESH_EVERY, Upcoming, UpcomingReader, UpcomingWatch,
+};
 pub use update::{
     AutoCheck, BeforeExit, CHECK_EVERY, Channel, PROGRESS_TICK as UPDATE_PROGRESS_TICK, Turns,
     UpdateManager, UpdatePorts,

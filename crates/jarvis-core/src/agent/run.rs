@@ -14,9 +14,11 @@ use super::given;
 use super::leak;
 use super::prompt;
 use super::seen;
+use crate::account_tool;
 
 mod action;
 mod answer;
+mod declined;
 mod deferred;
 mod ending;
 mod execute;
@@ -31,10 +33,11 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
-use plan::{Within, run_plan};
-use retry::Next;
+use plan::{Calls, Within, run_plan};
+use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
@@ -133,6 +136,7 @@ async fn turn(
         mut history_turns,
         mut request,
         mut retry,
+        memories,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
@@ -143,17 +147,15 @@ async fn turn(
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
-        // The turn grows with its tool results.
-        prompt::bound(&mut request.messages, &mut history_turns, with_tools);
-        prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
-            .map_err(Stop::ContextFull)?;
+        let size = context.profile.ctx_size;
+        let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
-        let Answer::Given { text, finish, said } =
-            answer(parts, &request, step, lang, cancel, events).await?
-        else {
-            let Some(second) = finish_no_calls(retry.after_cut(), lang, cancel, events).await?
-            else {
+        let answered = answer(parts, &request, step, lang, cancel, events).await?;
+        request.messages.truncate(kept);
+        let Answer::Given { text, finish, said } = answered else {
+            let next = retry.after_cut();
+            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
             request.thinking = second;
@@ -172,39 +174,43 @@ async fn turn(
             if next == Next::Finish {
                 return correct_mail(parts, &text, mail, lang, cancel, events).await;
             }
-            let Some(second) = finish_no_calls(next, lang, cancel, events).await? else {
+            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
             request.thinking = second;
             continue;
         }
-        // An id the model passes must come from a tool result (ADR-0112).
-        let read: Vec<Result<ToolCall, String>> = requested
-            .iter()
-            .map(|call| seen::checked(&*parts.gate, reader.read(call)?, &request.messages))
-            .collect();
+        let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
         request.messages.push(assistant_answer(text, requested));
 
         if read.iter().all(Result::is_ok) {
-            let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let (calls, not_given) = given::split(calls.collect(), &request.messages);
-            // A call that never ran backs no claim.
-            acted |= !calls.is_empty();
+            let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
-            // A deferred tool called without loading it is loaded, not run.
-            let (calls, held) = deferred.hold(calls);
+            let messages = &request.messages;
+            let aside = set_aside(parts, context, &deferred, &mut retry, calls, messages);
+            acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
+            let calls = aside.calls;
+            let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            request.messages.extend(held.into_iter().chain(not_given));
+            request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
-            retry.after_plan(outcome.end, outcome.changed);
-            if outcome.plugins_enabled {
-                let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
+            retry.note_calls(outcome.calls);
+            retry.after_plan(&proposed, outcome.end, outcome.changed);
+            if outcome.tools_joined || aside.already_linked {
+                let refreshed = refresh_tools(
+                    parts,
+                    context,
+                    budget,
+                    &mut deferred,
+                    &memories,
+                    &mut request,
+                    cancel,
+                )
+                .await?;
                 reader.set_owners(refreshed.owners);
-                deferred = refreshed.deferred;
-                request.tools = refreshed.specs;
                 with_tools = refreshed.with_tools;
             } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
@@ -221,6 +227,7 @@ async fn turn(
             return Err(malformed_twice(&read));
         }
         retried = true;
+        retry.note_calls(Calls::NotAllDone);
         request.messages.extend(not_run(model_ids, read));
     }
 
@@ -228,6 +235,94 @@ async fn turn(
         finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
+}
+
+/// Makes the next request fit, then adds what its step alone reads: the line
+/// of a second try for an awaited tool. Returns how many messages the
+/// conversation keeps after it: kept, the line's arguments would pass for the
+/// user's words (`given.rs`).
+fn make_room(
+    request: &mut ChatRequest,
+    history_turns: &mut Vec<usize>,
+    with_tools: prompt::PromptBudget,
+    retry: &Retry,
+    ctx_size: u32,
+) -> Result<usize, Stop> {
+    let line = retry
+        .second_try_line()
+        .map(|text| ChatMessage::User(vec![ToolContent::Text { text }]));
+    let added = usize::from(line.is_some());
+    request.messages.extend(line);
+    // The turn grows with its tool results.
+    prompt::bound(&mut request.messages, history_turns, with_tools);
+    prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)?;
+    Ok(request.messages.len() - added)
+}
+
+/// Each call the model `requested`, read, or what is wrong with it. An id it
+/// passes must come from a tool result (ADR-0112).
+fn read_calls(
+    parts: &Parts,
+    reader: &mut CallReader<'_>,
+    requested: &[RequestedToolCall],
+    messages: &[ChatMessage],
+) -> Vec<Result<ToolCall, String>> {
+    requested
+        .iter()
+        .map(|call| seen::checked(&*parts.gate, reader.read(call)?, messages))
+        .collect()
+}
+
+/// The calls of one answer, those that must not run answered instead.
+struct SetAside {
+    calls: Vec<(String, ToolCall)>,
+    answers: Vec<ChatMessage>,
+    /// Whether a call is left to run or to load: one that never ran backs no
+    /// claim.
+    acted: bool,
+    /// Whether one asked to link an account linked since the turn began, or
+    /// in it: that account's tools join the turn.
+    already_linked: bool,
+}
+
+/// Sets aside the calls with an address nobody gave (`given`) and those that
+/// link an account already linked (`account_tool`) or one the user said « not
+/// now » to (`declined`); holds those of a tool not loaded yet.
+fn set_aside(
+    parts: &Parts,
+    context: &TurnContext,
+    deferred: &Deferred,
+    retry: &mut Retry,
+    calls: Vec<(String, ToolCall)>,
+    messages: &[ChatMessage],
+) -> SetAside {
+    let (calls, mut answers) = given::split(calls, messages);
+    let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
+    let already_linked = !linked.is_empty();
+    let (calls, refused) = declined::split(calls, context, messages);
+    answers.extend(linked.into_iter().chain(refused));
+    let acted = !calls.is_empty();
+    let set_aside_one = !answers.is_empty();
+    // A deferred tool called without loading it is loaded, not run.
+    let (calls, mut held, cannot_load) = deferred.hold(calls);
+    held.append(&mut answers);
+    if set_aside_one || cannot_load {
+        retry.note_calls(Calls::NotAllDone);
+    }
+    SetAside {
+        calls,
+        answers: held,
+        acted,
+        already_linked,
+    }
+}
+
+/// Each call that was `read`, with the id the model gave it.
+fn paired(model_ids: Vec<String>, read: Vec<Result<ToolCall, String>>) -> Vec<(String, ToolCall)> {
+    model_ids
+        .into_iter()
+        .zip(read.into_iter().flatten())
+        .collect()
 }
 
 /// The assistant's answer with the calls it asks for.
@@ -257,6 +352,7 @@ async fn finish_turn(
 /// when the loop asks the model again, or `None` when the turn ends.
 async fn finish_no_calls(
     next: Next,
+    retry: &Retry,
     lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -281,6 +377,13 @@ async fn finish_no_calls(
         }
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
+            Ok(None)
+        }
+        Next::SayReminder { after_text } => {
+            if let Some(pending) = retry.pending() {
+                let reminder = pending.reminder(lang);
+                ending::say_reminder(reminder, after_text, cancel, events).await?;
+            }
             Ok(None)
         }
         Next::Finish => Ok(None),

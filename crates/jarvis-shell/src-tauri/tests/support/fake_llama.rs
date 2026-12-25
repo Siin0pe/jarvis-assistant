@@ -161,8 +161,7 @@ impl Reply {
             .iter()
             .rev()
             .find(|message| message["role"] == "user")
-            .map(|message| message["content"].to_string())
-            .unwrap_or_default();
+            .map_or_default(|message| message["content"].to_string());
         if last_user.contains("Montre") {
             Self::Call("ui.show", r#"{"view":"fullscreen"}"#)
         } else if last_user.contains("Perroquet") {

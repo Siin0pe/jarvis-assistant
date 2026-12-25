@@ -1,18 +1,37 @@
 //! Why a system command was not done.
 
-use std::io;
 use std::path::PathBuf;
+
+use jarvis_desktop::DesktopError;
 
 /// A refused or failed command, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum SystemError {
-    /// This system has no way to do it here yet.
-    #[error("{0} is not available on this system")]
-    Unavailable(&'static str),
+    /// A calculation written wrong, or without a result.
+    #[error(
+        "your expression was not worked out: {0}. Call again with a corrected one, without \
+         asking the user; if it has no result, say so and never give one from memory"
+    )]
+    Calculation(String),
+    /// Not a time of day, nor a time that passes, in hours and minutes.
+    #[error("{0:?} is not hours and minutes: write it like \"06:30\"")]
+    BadTime(String),
+    /// A start or an end asked, with no time it lasts: the user gave both.
+    #[error(
+        "\"lasts\" is missing: when the user gives a start and an end, call system.duration \
+         with \"start\" and \"end\""
+    )]
+    NoLasts,
+    /// The system did not give its disks, memory or programs.
+    #[error("the computer could not be read: {0}")]
+    Reading(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// The computer refused, or has no way to do it.
+    #[error(transparent)]
+    Desktop(#[from] DesktopError),
     /// A volume outside 0 to 100.
     #[error("the volume is a whole number from 0 to 100, not {0}")]
     BadLevel(u32),
-    /// No application of the Start menu has this name; `near` holds the
+    /// No application of the system's menu has this name; `near` holds the
     /// closest ones.
     #[error("no application is named {name:?}{}", near_list(near))]
     NoApp {
@@ -36,22 +55,12 @@ pub enum SystemError {
         /// The folders heard the same, sorted.
         near: Vec<String>,
     },
-    /// The system refused.
-    #[error("{what}: {source}")]
-    Io {
-        /// What was being done.
-        what: String,
-        /// The system's reason.
-        source: io::Error,
-    },
-    /// A system interface refused, with its own message.
-    #[error("{what}: {message}")]
-    System {
-        /// What was being done.
-        what: &'static str,
-        /// The system's message.
-        message: String,
-    },
+    /// A window identifier that is invalid, no longer open, or Jarvis's own.
+    #[error(
+        "this window is not among the open windows: call system.programs again to read the \
+         current list"
+    )]
+    UnknownWindow,
 }
 
 /// `near` as the model reads it after the error.

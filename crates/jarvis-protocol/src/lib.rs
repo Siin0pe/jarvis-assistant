@@ -33,7 +33,9 @@ pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod connection;
+pub mod context_size;
 pub mod cpu;
+pub mod display;
 pub mod event;
 pub mod feed;
 pub mod folder;
@@ -56,11 +58,13 @@ pub mod process;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
+pub mod spoken_name;
 pub mod theme;
 pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod units;
+pub mod upcoming;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -79,29 +83,35 @@ pub use connection::{
     CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
     CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
     ConnectionAuthorization, ConnectionChange, ConnectionFailure, ConnectionInfo,
-    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionState, ConnectionStore,
-    ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, McpConnector,
+    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionState,
+    ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
+    McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
 };
+pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
+pub use display::{DisplayMode, DisplaySettings, PixelSize, ScreenInfo};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
 pub use gpu::{GpuBackend, GpuProbe, GpuSample, GraphicsCard, GraphicsChoice};
 pub use history::{
-    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
-    SessionHead, SessionSummary,
+    Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
+    PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
 };
 pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
-pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
+pub use mcp::{
+    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+};
 pub use memory::{
-    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
+    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
+    MemoryStore,
 };
 pub use model::{
-    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LARGE_CONTEXT,
+    LOCAL_MODEL_SERVER, ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -147,8 +157,8 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Localized, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
-    ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel,
+    ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
@@ -158,6 +168,7 @@ pub use traits::{
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
+pub use upcoming::{PLUGIN_UPCOMING_METHOD, PluginUpcoming, UpcomingItem};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
@@ -171,4 +182,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 57;
+pub const PROTOCOL_VERSION: u32 = 71;

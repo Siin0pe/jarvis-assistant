@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::connection::ConnectionState;
+use crate::history::Exchange;
 use crate::ids::{
     ConnectionId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId,
 };
@@ -19,8 +20,9 @@ use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
+use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
-use crate::voice::{ListenState, VoiceHealth, WakeSource};
+use crate::voice::{ListenState, VoiceHealth, VoiceMode, WakeSource};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -47,11 +49,14 @@ pub const EVENT_TYPES: &[&str] = &[
     "theme.changed",
     "notice",
     "notice.closed",
+    "upcoming.changed",
+    "session.changed",
     "settings.changed",
     "update.state",
     "onboarding.state",
     "voice.health",
     "voice.level",
+    "voice.mode",
     "ui.show",
     "shortcuts.state",
     "models.state",
@@ -194,8 +199,8 @@ pub enum Event {
         /// Where the sentence ends in the turn's answer, the text of its
         /// `turn.delta`s put together, in UTF-16 code units (JavaScript's
         /// `length`). `None`: the voice reads no more of the answer (it
-        /// refused a sentence, or the answer had nothing to read), whose
-        /// rest shows as it comes.
+        /// refused a sentence, the answer had nothing to read, or the turn
+        /// ended without sound), whose rest shows as it comes.
         end: Option<u32>,
     },
     /// The listening state changed, including the automatic pause (EF-28).
@@ -297,6 +302,23 @@ pub enum Event {
         /// The notice.
         id: NoticeId,
     },
+    /// What comes next changed (JAR-543): the HUD shows it under the clock.
+    #[serde(rename = "upcoming.changed")]
+    UpcomingChanged {
+        /// The nearest item; `None` when nothing is to come.
+        next: Option<UpcomingItem>,
+    },
+    /// The open conversation was replaced (closed, resumed, deleted, or
+    /// reopened after a failed delete): carries the new session's most
+    /// recent answered exchanges, at most
+    /// [`RECENT_EXCHANGES_MAX`](crate::RECENT_EXCHANGES_MAX), oldest first.
+    /// Never forwarded to plugin widgets.
+    #[serde(rename = "session.changed")]
+    SessionChanged {
+        /// The new open conversation's recent answered exchanges, empty
+        /// when a new conversation starts or the open one was deleted.
+        exchanges: Vec<Exchange>,
+    },
     /// The core settings changed.
     #[serde(rename = "settings.changed")]
     SettingsChanged {
@@ -344,6 +366,14 @@ pub enum Event {
     VoiceOutput {
         /// `false`: answers are text only.
         enabled: bool,
+    },
+    /// The microphone was cut, opened again, or put in push to talk
+    /// (`voice.mute`, or `pushToTalk` in the settings), once the voice
+    /// took the mode. A key held in the `listen` mode publishes nothing.
+    #[serde(rename = "voice.mode")]
+    VoiceMode {
+        /// The mode in use.
+        mode: VoiceMode,
     },
     /// The global shortcuts were registered at start, or one changed
     /// (`shortcut.set`): their keys and whether they work.

@@ -22,12 +22,16 @@ import {
   recommendedRow,
 } from "./model-step";
 
+/** Each profile's video memory per token of context, as the catalogue gives it. */
+const PER_TOKEN: Record<string, number> = { "4gb": 17_408, "8gb": 17_408, "12gb": 17_408, "16gb": 34_816, "32gb": 10_880 };
+
 function model(profile: string, name: string, cardGib: number, fits = true): CatalogueModel {
   return {
     profile,
     name,
     downloadBytes: 1_000_000_000,
     vramMib: cardGib * 1024,
+    contextBytesPerToken: PER_TOKEN[profile] ?? 0,
     cardGib,
     strength: "balanced",
     fits,

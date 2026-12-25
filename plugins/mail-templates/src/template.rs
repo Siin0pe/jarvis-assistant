@@ -51,7 +51,7 @@ impl Template {
     ///
     /// [`TemplatesError::Invalid`] when the name or the text is empty or too
     /// long, or the subject holds a line break.
-    pub(crate) fn new(name: &str, subject: &str, body: &str) -> Result<Self, TemplatesError> {
+    pub(crate) fn new(name: &str, subject: &str, body: String) -> Result<Self, TemplatesError> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > NAME_MAX_CHARS {
             return Err(TemplatesError::Invalid(format!(
@@ -75,9 +75,10 @@ impl Template {
             )));
         }
         Ok(Self {
+            // Copies: trimmed slices of what the caller lent.
             name: name.to_owned(),
             subject: subject.to_owned(),
-            body: body.to_owned(),
+            body,
         })
     }
 
@@ -217,7 +218,7 @@ mod tests {
     use super::*;
 
     fn template(subject: &str, body: &str) -> Template {
-        Template::new("Relance devis", subject, body).unwrap()
+        Template::new("Relance devis", subject, body.to_owned()).unwrap()
     }
 
     fn values(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -276,12 +277,12 @@ mod tests {
 
     #[test]
     fn a_template_is_bounded_and_its_subject_is_one_line() {
-        assert!(Template::new(" ", "s", "b").is_err());
-        assert!(Template::new("n", "s", "  ").is_err());
-        assert!(Template::new("n", "s\nBcc: x", "b").is_err());
-        assert!(Template::new("n", "s", &"x".repeat(TEXT_MAX_CHARS)).is_err());
-        assert!(Template::new(&"n".repeat(NAME_MAX_CHARS + 1), "s", "b").is_err());
-        assert!(Template::new("n", "", "b").is_ok());
+        assert!(Template::new(" ", "s", "b".to_owned()).is_err());
+        assert!(Template::new("n", "s", "  ".to_owned()).is_err());
+        assert!(Template::new("n", "s\nBcc: x", "b".to_owned()).is_err());
+        assert!(Template::new("n", "s", "x".repeat(TEXT_MAX_CHARS)).is_err());
+        assert!(Template::new(&"n".repeat(NAME_MAX_CHARS + 1), "s", "b".to_owned()).is_err());
+        assert!(Template::new("n", "", "b".to_owned()).is_ok());
     }
 
     #[test]

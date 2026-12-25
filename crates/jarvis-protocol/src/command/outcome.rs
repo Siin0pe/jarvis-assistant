@@ -8,7 +8,8 @@ use ts_rs::TS;
 use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
-use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata};
+use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata, ConnectionSearch};
+use crate::display::ScreenInfo;
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
 use crate::memory::{MemoryCursor, MemoryItem};
@@ -130,6 +131,14 @@ pub enum CommandOutcome {
         /// Jarvis's start with the computer.
         autostart: Autostart,
     },
+    /// Answer to `display.screens`.
+    Screens {
+        /// The screens, from left to right.
+        screens: Vec<ScreenInfo>,
+        /// Whether Jarvis can choose the screen of his windows: `false` in
+        /// a Wayland session, where the system places them.
+        placeable: bool,
+    },
     /// Answer to the `onboarding.*` commands: the journey once changed.
     Onboarding {
         /// Where the journey stands.
@@ -154,6 +163,11 @@ pub enum CommandOutcome {
     ConnectionMetadata {
         /// What the server publishes about its sign-in.
         metadata: ConnectionMetadata,
+    },
+    /// Answer to `connection.search`.
+    ConnectionSearch {
+        /// What the search ended with.
+        search: ConnectionSearch,
     },
     /// Refused.
     Rejected {

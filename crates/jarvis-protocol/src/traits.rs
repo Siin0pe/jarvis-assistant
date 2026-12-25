@@ -24,6 +24,7 @@ use crate::screen_reading::ScreenReading;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
+use crate::upcoming::PluginUpcoming;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
 
 mod stores;
@@ -103,6 +104,10 @@ pub enum EngineEvent {
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
     ToolSlow(String),
+    /// An allowed call waits for the user outside Jarvis, a sign-in in the
+    /// browser: the sentence that says so, in the turn's language, shown
+    /// until the call's result (ADR-0134).
+    ToolAwaitsUser(String),
     /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.
@@ -183,6 +188,8 @@ pub enum PluginNoticeMessage {
     Show(PluginNotice),
     /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
     Clear(PluginNoticeClear),
+    /// [`crate::upcoming::PLUGIN_UPCOMING_METHOD`].
+    Upcoming(PluginUpcoming),
 }
 
 /// Errors of an [`Engine`].
@@ -298,18 +305,22 @@ pub trait VoiceLink: Send + Sync {
         self.speak(text, turn_id, lang).await
     }
     /// No more sentences for `turn_id`: the core calls it once after a
-    /// turn's last [`speak`](Self::speak). The voice then speaks a sentence
-    /// it held back and sends `tts.ended` after the turn's last sound.
+    /// turn's last [`speak`](Self::speak). The voice sends `tts.ended` after
+    /// the turn's last sound, or `tts.silent` when the turn ended without
+    /// making any sound, or had sounded before another turn did.
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
-    /// Changes how the microphone is used (`voice.set_mode`).
+    /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and
     /// listening to a request (`Active`): shortcut, resume, end of conversation.
     async fn set_listen_state(&self, state: ListenState);
-    /// Push-to-talk key pressed or released, in `Ptt` mode.
-    async fn push_to_talk(&self, pressed: bool);
+    /// Push-to-talk key pressed or released, in `Ptt` mode; `press` is the
+    /// number of the press. The chain answers each release with
+    /// [`VoiceEvent::Released`] and its press, after the transcript of the
+    /// utterance it ended.
+    async fn push_to_talk(&self, pressed: bool, press: u32);
     /// Applies the voice settings: waking on the name, microphone,
     /// voices. Called at start and on `settings.changed`.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
@@ -348,6 +359,9 @@ pub enum ModelError {
     /// The server could not be stopped cleanly.
     #[error("model server failed to stop: {0}")]
     Stop(String),
+    /// A `stop` or another `start` replaced this launch: not a failure.
+    #[error("model server start cancelled")]
+    Cancelled,
 }
 
 /// The language model, one streamed answer per request (spec §6.2).
@@ -427,7 +441,8 @@ pub trait ModelServer: Send + Sync {
     ///
     /// [`ModelError::Start`] or [`ModelError::NotReady`] when it does not come
     /// up, and [`ModelError::Stop`] when the server it replaces cannot be
-    /// killed.
+    /// killed. [`ModelError::Cancelled`] when a `stop` or another `start`
+    /// replaced this launch, never reported as a failure.
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
     /// Stops the server.
     ///

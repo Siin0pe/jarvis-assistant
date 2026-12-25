@@ -80,6 +80,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     content: text("Shown."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    awaits: None,
                 },
                 duration_ms: None,
             },

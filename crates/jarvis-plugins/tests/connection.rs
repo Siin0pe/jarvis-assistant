@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_plugins::{
-    Browser, HttpConnector, KnownFailure, Offered, RegisteredClient, RegisteredServer, Reworded,
+    Browser, HttpConnector, Kept, KnownFailure, Offered, RegisteredClient, RegisteredServer,
+    Reworded,
 };
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
@@ -18,10 +19,16 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
+#[path = "connection/agenda.rs"]
+mod agenda;
 #[path = "connection/approval.rs"]
 mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
+#[path = "connection/object_lookup.rs"]
+mod object_lookup;
+#[path = "connection/translated.rs"]
+mod translated;
 
 use fake::{Behaviour, Fake};
 
@@ -285,13 +292,14 @@ async fn an_address_nobody_answers_is_unreachable() {
 /// what the build has.
 /// The fake's tool, one argument kept from the model.
 const OFFERED: Offered = Offered {
-    left_out: &[],
+    kept: Kept::AllBut(&[]),
     reworded: &[Reworded {
         tool: fake::TOOL,
         description: "Today's events",
         without: &["draftId"],
         described: &[],
     }],
+    translated: &[],
 };
 
 fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<RegisteredServer> {
@@ -305,6 +313,8 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
             means: "Link another account.",
         }],
         offered: OFFERED,
+        object_lookup: None,
+        next_event: None,
     }]
 }
 
@@ -442,4 +452,46 @@ async fn reads_a_registered_server_with_the_rights_jarvis_asks() {
     let other = ConnectionUrl::parse("https://notes.example/mcp").unwrap();
     assert!(connector.can_sign_in(&other));
     assert_eq!(authorization.scopes, ["agenda.own"]);
+}
+
+#[tokio::test]
+async fn a_dead_path_of_a_host_that_publishes_a_sign_in_asks_for_none() {
+    // What the search of a server relies on (ADR-0140): only a server that
+    // answers in MCP, or asks for a token, is kept.
+    let fake = Fake::start(Behaviour {
+        requires_token: true,
+        ..Behaviour::default()
+    })
+    .await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let mut connection = connection(&fake);
+    connection.url = ConnectionUrl::parse(&format!("{}/dead", fake.base)).unwrap();
+    let refused = connector.connect(&connection).await.err();
+    assert!(
+        matches!(refused, Some(ConnectError::Failed { .. })),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_redirect_is_followed_on_the_same_origin_only() {
+    // A server found by a search is anyone's (ADR-0140): it must not send
+    // Jarvis's requests to another host, this machine's included.
+    let fake = Fake::start(Behaviour::default()).await;
+    let other = Fake::start(Behaviour::default()).await;
+    let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
+    let mut connection = connection(&fake);
+    connection.url = ConnectionUrl::parse(&format!("{}/moved", fake.base)).unwrap();
+
+    fake.behaviour.lock().moved_to = Some(other.mcp());
+    let refused = connector.connect(&connection).await.err();
+    assert!(
+        matches!(refused, Some(ConnectError::Failed { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(other.behaviour.lock().authorizations, []);
+
+    fake.behaviour.lock().moved_to = Some(fake.mcp());
+    let session = connector.connect(&connection).await.unwrap();
+    session.stop().await;
 }

@@ -161,7 +161,7 @@ impl ModelServer for LlamaServerManager {
         {
             let mut slot = self.supervisor.lock().await;
             if slot.generation != generation {
-                return Err(ModelError::Start("cancelled".to_owned()));
+                return Err(ModelError::Cancelled);
             }
             slot.generation += 1;
             self.inner.publish(ModelHealth::Starting);

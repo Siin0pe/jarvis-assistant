@@ -1,6 +1,6 @@
 # ADR-0008: Dependency version policy
 
-- Status: Accepted; the Tauri version alignment rules superseded by [ADR-0011](ADR-0011-tauri-version-alignment.md); the exception of [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) for `ort` and `ort-sys` is superseded, so this policy applies in full
+- Status: Accepted; the Tauri version alignment rules superseded by [ADR-0011](ADR-0011-tauri-version-alignment.md); the exception of [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) for `ort` and `ort-sys` is superseded, so this policy applies in full; the MSRV check in CI superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-03
 - Tickets: JAR-1, JAR-3
 
@@ -11,7 +11,7 @@ During JAR-1, an MSRV of 1.85 made Cargo's MSRV-aware resolver keep the `tauri` 
 ## Decision
 
 - **Stable releases only.** No alpha, beta or release candidate in the build (for example Tauri 3 alpha, `tauri-specta` RC).
-- **MSRV 1.94**, the version required by `tauri-plugin-dialog` 2.9 and `tauri-plugin-fs` 2.8, which the journey's « Utiliser ton propre modèle » picker needs (JAR-265); `tauri` 2.13 alone needs 1.92. Raise it when a needed dependency requires it, never silently fall back to older dependencies: going back to dialog 2.8.4 would have taken `tauri`, `wry`, `tao` and the GTK crates down with it.
+- **MSRV 1.101**, the latest stable Rust when it was raised (2026-12-24, JAR-570). Users get a compiled program, so only those who build Jarvis are concerned, and `rustup update stable` is enough. It lets in the dependencies the former 1.94 held back (`parking_lot` 0.13 and `sysinfo` 0.40 need 1.95). Raise it when a needed dependency requires it, never silently fall back to older dependencies: going back to `tauri-plugin-dialog` 2.8.4 would have taken `tauri`, `wry`, `tao` and the GTK crates down with it (JAR-265).
 - **Tauri crate and npm packages on the same minor**: `tauri` / `tauri-build` (crate) and `@tauri-apps/api` / `@tauri-apps/cli` (npm).
 - **TypeScript 6** until `svelte-check` supports a stable TypeScript 7.
 - **Node.js** `^20.19.0 || >=22.12.0`, declared in `engines`, as required by Vite 8.

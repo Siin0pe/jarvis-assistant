@@ -1,12 +1,6 @@
 //! Helpers of the session tests: commands, spoken and typed turns,
 //! and an orchestrator over a given engine with its history store. Shared by
-//! `sessions.rs` and `history.rs` through `#[path]`, next to
-//! `orchestrator.rs`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the support"
-)]
+//! `sessions.rs` and `history.rs`, next to `orchestrator.rs`.
 
 use std::sync::Arc;
 
@@ -16,7 +10,7 @@ use jarvis_protocol::{
     Command, CommandOutcome, Engine, Event, Lang, ListenState, TurnId, VoiceEvent,
 };
 
-use crate::support::{self, NOW_MS, ask, until, until_ended};
+use crate::support::orchestrator::{self as support, NOW_MS, ask, until, until_ended};
 
 pub(crate) async fn handle(orchestrator: &Orchestrator, command: Command) -> CommandOutcome {
     orchestrator.try_handle(command).await.unwrap()
@@ -46,7 +40,7 @@ pub(crate) async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
 
 /// Asks `text` and waits for the turn's end.
 pub(crate) async fn turn(s: &mut support::Setup, text: &str) -> TurnId {
-    let turn_id = s.orchestrator.submit(ask(text)).await;
+    let turn_id = s.orchestrator.submit(ask(text)).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     turn_id
 }
