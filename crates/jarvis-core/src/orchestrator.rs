@@ -34,6 +34,7 @@ mod confirmation;
 mod direct;
 mod first_launch;
 mod interrupt;
+mod markdown;
 mod microphone;
 mod pending_wait;
 mod ports;

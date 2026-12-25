@@ -6,14 +6,16 @@
 //!
 //! Each sentence is parsed with `pulldown-cmark`, the CommonMark parser
 //! rustdoc uses. Only what spans several sentences is tracked here: a code
-//! fence, a written call, and emphasis opened in one sentence and closed in
-//! the next.
+//! block, followed line by line as the screen follows it (`Markdown`), a
+//! written call, and emphasis opened in one sentence and closed in the next.
 
 use std::sync::Arc;
 
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
 
+use super::markdown::Markdown;
 use super::tool_names::ToolNames;
+use crate::sentence::Sentence;
 
 mod unreadable;
 
@@ -28,8 +30,8 @@ const CALL_MARKS: [&str; 3] = ["<function=", "\"arguments\":", "\"arguments\" :"
 /// Turns the sentences of one answer into text to speak.
 #[derive(Debug)]
 pub(super) struct SpeechFilter {
-    /// Inside a fenced code block: nothing is spoken until it closes.
-    in_code: bool,
+    /// The lines read so far: nothing of a code block is spoken.
+    lines: Markdown,
     /// Inside a call written as text: nothing is spoken until it closes.
     in_call: bool,
     /// The tools' names, and what is said in their place.
@@ -48,26 +50,49 @@ impl SpeechFilter {
     /// A filter that says the tools of `names` by their labels.
     pub(super) fn new(names: Arc<ToolNames>) -> Self {
         Self {
-            in_code: false,
+            lines: Markdown::default(),
             in_call: false,
             names,
         }
     }
 
-    /// The text to speak for `sentence`, or `None` when nothing is left to
-    /// say (a code line, a fence, a rule like `---`), when it writes a call,
-    /// or when it names a tool with no label: a sentence cut of its tool's
-    /// name would mean nothing. A tool with a label is said by its label,
-    /// never by its name.
-    pub(super) fn speakable(&mut self, sentence: &str) -> Option<String> {
+    /// The text to speak for `line`, a line of its own: a line break in a
+    /// value it quotes opens no block. See [`Self::said_of`].
+    pub(super) fn speakable(&mut self, line: &str) -> Option<String> {
+        self.lines.break_line();
+        for c in line.chars() {
+            self.lines.pass(if c == '\n' { ' ' } else { c });
+        }
+        self.said_of(line)
+    }
+
+    /// The text to speak for the next sentence of an answer, which may go on
+    /// with the line of the one ahead of it. See [`Self::said_of`].
+    pub(super) fn speakable_next(&mut self, sentence: &Sentence) -> Option<String> {
+        if sentence.breaks == 0 {
+            // The splitter trimmed it: « 1. » then a fence is still one.
+            self.lines.pass(' ');
+        }
+        // Two of them end a quoted block left open, as on screen.
+        for _ in 0..sentence.breaks {
+            self.lines.break_line();
+        }
+        for c in sentence.text.chars() {
+            self.lines.pass(c);
+        }
+        self.said_of(&sentence.text)
+    }
+
+    /// The text to speak for `sentence`, just read into `lines`, or `None`
+    /// when nothing is left to say (a code line, a fence, a rule like `---`),
+    /// when it writes a call, or when it names a tool with no label: a
+    /// sentence cut of its tool's name would mean nothing. A tool with a
+    /// label is said by its label, never by its name.
+    fn said_of(&mut self, sentence: &str) -> Option<String> {
+        if self.lines.in_code() {
+            return None;
+        }
         let line = sentence.trim();
-        if line.starts_with("```") || line.starts_with("~~~") {
-            self.in_code = !self.in_code;
-            return None;
-        }
-        if self.in_code {
-            return None;
-        }
         if self.in_call || line.contains(CALL_OPEN) {
             self.in_call = match (line.rfind(CALL_OPEN), line.rfind(CALL_CLOSE)) {
                 (Some(open), Some(close)) => open > close,
@@ -145,6 +170,7 @@ mod tests {
 
     use super::*;
     use crate::plugins_tool::SpokenTool;
+    use crate::sentence::SentenceSplitter;
 
     /// A filter that knows `tools` beside the core's, said in `lang`.
     fn knowing(tools: &[SpokenTool], lang: Lang) -> SpeechFilter {
@@ -205,6 +231,67 @@ mod tests {
             ["Voici le code :", "Fin."]
         );
         assert_eq!(spoken(&["**", "  ", "| --- |"]), Vec::<String>::new());
+    }
+
+    /// What is said of `answer`, cut into sentences as a turn cuts it.
+    fn spoken_answer(answer: &str) -> Vec<String> {
+        let mut splitter = SentenceSplitter::new();
+        let mut sentences = splitter.feed_lines(answer);
+        sentences.extend(splitter.flush_lines());
+        let mut filter = SpeechFilter::default();
+        sentences
+            .iter()
+            .filter_map(|sentence| filter.speakable_next(sentence))
+            .collect()
+    }
+
+    #[test]
+    fn a_block_opened_on_a_list_or_quote_line_is_not_read() {
+        for block in [
+            ["- ```sh", "  ls -la", "  ```"],
+            ["1. ```python", "   x = 1", "   ```"],
+            ["> ```", "> rm -r build", "> ```"],
+        ] {
+            let mut lines = block.to_vec();
+            lines.push("Suite.");
+            assert_eq!(spoken(&lines), ["Suite."], "{block:?}");
+        }
+    }
+
+    #[test]
+    fn inline_code_in_three_backticks_mutes_nothing() {
+        assert_eq!(
+            spoken(&["```ls``` liste les fichiers.", "Suite."]),
+            ["ls liste les fichiers.", "Suite."]
+        );
+    }
+
+    #[test]
+    fn a_quoted_list_number_cut_from_its_fence_still_opens_the_block() {
+        assert_eq!(spoken_answer("> 1. ```\n> ls\n> ```\nSuite."), ["Suite."]);
+    }
+
+    #[test]
+    fn code_cut_by_the_splitter_opens_and_closes_no_block() {
+        assert_eq!(
+            spoken_answer("Tape ```cd a. ``` puis valide.\nSuite."),
+            ["Tape cd a.", "Suite."]
+        );
+        assert_eq!(
+            spoken_answer("> ```\n> echo a. ```\n> ```\nSuite."),
+            ["Suite."]
+        );
+    }
+
+    #[test]
+    fn a_blank_line_ends_a_quoted_block_left_open() {
+        assert_eq!(spoken_answer("> ```\n> ls\n\n> Suite."), ["Suite."]);
+    }
+
+    #[test]
+    fn a_line_break_in_a_whole_line_opens_no_block() {
+        let announcement = "Je vais écrire « Voici :\n```\nls », d'accord ?";
+        assert!(SpeechFilter::default().speakable(announcement).is_some());
     }
 
     #[test]

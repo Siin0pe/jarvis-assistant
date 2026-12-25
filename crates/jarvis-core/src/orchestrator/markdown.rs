@@ -1,7 +1,7 @@
 //! What the text of an answer read so far says of the text to come: whether
-//! it stands in a fenced code block or in an address, where a name is left as
-//! written. Read one character at a time, so the cuts between deltas change
-//! nothing.
+//! it stands in a fenced code block or in an address. The screen leaves a
+//! name as written there, and the voice says nothing of a block. Read one
+//! character at a time, so the cuts between deltas change nothing.
 
 /// The fences and addresses of the text read so far.
 #[derive(Debug, Default)]
@@ -81,11 +81,15 @@ impl Markdown {
 
     /// Whether the word that comes is code or an address, left as written.
     pub(super) fn verbatim(&self) -> bool {
+        self.in_code() || matches!(self.address, Address::Inside)
+    }
+
+    /// Whether the line being read is in a code block, or is a fence's.
+    pub(super) fn in_code(&self) -> bool {
         // A line that starts short of the block's quotes has left the block.
         self.fence
             .is_some_and(|open| !matches!(self.line, Line::Start) || self.quotes >= open.quotes)
             || matches!(self.line, Line::Opening(..) | Line::Marks(_, 3..))
-            || matches!(self.address, Address::Inside)
     }
 
     pub(super) fn pass(&mut self, c: char) {
