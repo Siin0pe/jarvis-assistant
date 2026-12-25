@@ -21,10 +21,11 @@ use std::time::Duration;
 
 use fakes::{FakeTools, says};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, EngineEvent, Event, SessionId, TurnStatus,
+    Command, CommandError, CommandOutcome, EngineEvent, Event, Exchange, RECENT_EXCHANGES_MAX,
+    SessionId, TurnStatus,
 };
 use sessions::{handle, turn, with_engine};
-use support::{DrivenEngine, ask, done, setup, until, until_ended};
+use support::{DrivenEngine, ask, done, next, setup, until, until_ended};
 
 fn unknown(session_id: &SessionId) -> CommandOutcome {
     CommandOutcome::Rejected {
@@ -405,4 +406,148 @@ async fn a_conversation_deleted_while_it_is_resumed_stays_deleted() {
     turn(&mut s, "c").await;
     s.sessions.flush().await;
     assert_eq!(s.history.session(&past), None, "never recorded again");
+}
+
+#[tokio::test]
+async fn a_replaced_session_publishes_its_last_exchanges() {
+    let answers = ["r1", "r2", "r3", "r4", "r5", "r6", "other"]
+        .into_iter()
+        .map(|text| says(&[text]))
+        .collect();
+    let mut s = setup(answers, FakeTools::new(&[]), false);
+    let mut ids = Vec::new();
+    for i in 1..=6 {
+        ids.push(turn(&mut s, &format!("q{i}")).await);
+    }
+    let past = s.orchestrator.session().id;
+
+    // Closing the session publishes an empty list.
+    handle(&s.orchestrator, Command::ListenStop).await;
+    let closed = until(&mut s.events, |e| {
+        matches!(e.event, Event::SessionChanged { .. })
+    })
+    .await
+    .pop()
+    .unwrap();
+    assert_eq!(closed.turn_id, None);
+    assert_eq!(
+        closed.event,
+        Event::SessionChanged {
+            exchanges: Vec::new()
+        }
+    );
+
+    // Another session with a turn, then resuming `past` publishes its last 5 exchanges.
+    turn(&mut s, "other").await;
+    let other = s.orchestrator.session().id;
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryResume {
+                session_id: past.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    let resumed = until(&mut s.events, |e| {
+        matches!(e.event, Event::SessionChanged { .. })
+    })
+    .await
+    .pop()
+    .unwrap();
+    assert_eq!(resumed.turn_id, None);
+    let expected: Vec<Exchange> = (2..=6)
+        .map(|i| Exchange {
+            turn_id: ids[i - 1].clone(),
+            request: Some(format!("q{i}")),
+            answer: format!("r{i}"),
+        })
+        .collect();
+    assert_eq!(expected.len(), RECENT_EXCHANGES_MAX);
+    assert_eq!(
+        resumed.event,
+        Event::SessionChanged {
+            exchanges: expected
+        }
+    );
+
+    // Deleting a past (not open) session publishes nothing.
+    while s.events.try_recv().is_ok() {}
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete { session_id: other }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn a_deleted_session_leaves_no_exchange() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
+    let running = orchestrator.submit(ask("en cours")).await.unwrap();
+    engine.send(EngineEvent::TextDelta("début".into()));
+    until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
+    let open = orchestrator.session().id;
+
+    assert_eq!(
+        handle(&orchestrator, Command::HistoryDelete { session_id: open }).await,
+        CommandOutcome::Accepted
+    );
+    // `turn.ended` always precedes `session.changed`.
+    let ended = until_ended(&mut events, &running).await;
+    assert!(matches!(
+        ended.last().unwrap().event,
+        Event::TurnEnded {
+            status: TurnStatus::Interrupted,
+            ..
+        }
+    ));
+    let changed = next(&mut events).await;
+    assert_eq!(changed.turn_id, None);
+    assert_eq!(
+        changed.event,
+        Event::SessionChanged {
+            exchanges: Vec::new()
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_failed_delete_publishes_them_again() {
+    let mut s = setup(vec![says(&["réponse"])], FakeTools::new(&[]), false);
+    let turn_id = turn(&mut s, "question").await;
+    s.sessions.flush().await;
+    let open = s.orchestrator.session().id;
+    s.history.fail(true);
+    while s.events.try_recv().is_ok() {}
+
+    assert_eq!(
+        handle(&s.orchestrator, Command::HistoryDelete { session_id: open }).await,
+        CommandOutcome::Rejected {
+            error: CommandError::HistoryUnavailable
+        }
+    );
+    let cleared = next(&mut s.events).await;
+    assert_eq!(
+        cleared.event,
+        Event::SessionChanged {
+            exchanges: Vec::new()
+        }
+    );
+    let reopened = next(&mut s.events).await;
+    assert_eq!(
+        reopened.event,
+        Event::SessionChanged {
+            exchanges: vec![Exchange {
+                turn_id,
+                request: Some("question".into()),
+                answer: "réponse".into(),
+            }]
+        }
+    );
 }

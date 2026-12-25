@@ -101,7 +101,8 @@ impl Current {
             | Event::UiShow { .. }
             | Event::VoiceOutput { .. }
             | Event::VoiceMode { .. }
-            | Event::ModelsFolderState { .. } => {}
+            | Event::ModelsFolderState { .. }
+            | Event::SessionChanged { .. } => {}
         }
     }
 

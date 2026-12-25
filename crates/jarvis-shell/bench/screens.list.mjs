@@ -499,6 +499,39 @@ export default [
     tickets: ["JAR-543"],
   },
   {
+    name: "fullscreen-recent-exchanges",
+    title: "Plein écran : derniers échanges affichés à droite (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-faded",
+    title: "Plein écran : derniers échanges effacés après 1 minute, poignée visible (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 65000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-light",
+    title: "Plein écran en thème clair : derniers échanges à droite (?demo=edges&fixture=recent_exchanges&theme=light)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges", theme: "light" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-960",
+    title: "Plein écran 960 × 600 : poignée seule sous 1168 px (?demo=edges&fixture=recent_exchanges)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-571"],
+  },
+  {
     // A written answer after a minute of ticks: the curves of the CPU, the
     // GPU and the speed, the figures live.
     name: "edges-indicators",
