@@ -167,9 +167,8 @@ impl Retry {
             State::UserRefused | State::SecondAfterRead | State::Awaiting => {
                 return StepText::held();
             }
-            State::SecondAwaiting => return StepText::until_ended(),
+            State::SecondAwaiting | State::SecondAfterCount => return StepText::until_ended(),
             State::Checking | State::Counting => return StepText::until_checked(),
-            State::SecondAfterCount => return StepText::until_ended(),
             State::Refused => return StepText::of_step(false, false, Some(Watch::ActionOnly)),
             State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {}
         }
