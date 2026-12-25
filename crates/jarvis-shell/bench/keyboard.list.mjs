@@ -102,6 +102,14 @@ export default [
       },
     ],
   }),
+  screen("reduced_answer", 3000, {
+    flows: [
+      {
+        name: "fermer la réponse",
+        steps: [{ tab: "Fermer" }, { press: "Enter" }, { gone: ".reply" }],
+      },
+    ],
+  }),
 
   // The confirmation card.
   ...["card_orb", "card_orb_untrusted", "card_orb_delete", "card_fullscreen"].map((demo) =>
