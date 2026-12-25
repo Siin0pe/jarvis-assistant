@@ -105,7 +105,10 @@ mod tests {
     #[test]
     fn builds_the_metadata_request_with_the_turn_id() {
         let params = DRIVE
-            .request(&TurnId::new("t-9"), &call("trash_file", json!({ "fileId": "f1" })))
+            .request(
+                &TurnId::new("t-9"),
+                &call("trash_file", json!({ "fileId": "f1" })),
+            )
             .expect("a lookup request");
         let wire = serde_json::to_value(&params).unwrap();
         assert_eq!(wire["name"], "get_file_metadata");
@@ -115,9 +118,16 @@ mod tests {
 
     #[test]
     fn refuses_a_missing_or_blank_id() {
-        for arguments in [json!({}), json!({ "fileId": "" }), json!({ "fileId": "   " }), json!({ "fileId": 42 })] {
+        for arguments in [
+            json!({}),
+            json!({ "fileId": "" }),
+            json!({ "fileId": "   " }),
+            json!({ "fileId": 42 }),
+        ] {
             assert!(
-                DRIVE.request(&TurnId::new("t-1"), &call("trash_file", arguments)).is_none()
+                DRIVE
+                    .request(&TurnId::new("t-1"), &call("trash_file", arguments))
+                    .is_none()
             );
         }
     }

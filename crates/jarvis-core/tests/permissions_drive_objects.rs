@@ -18,16 +18,18 @@ use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
-#[path = "permissions_drive_objects/session.rs"]
-mod session;
 #[path = "support/fakes.rs"]
 mod fakes;
 #[path = "support/mcp.rs"]
 mod mcp;
 #[path = "support/permissions.rs"]
 mod permissions;
+#[path = "permissions_drive_objects/session.rs"]
+mod session;
 
-use permissions::{DATA, INSTALLATION, MODELS, Paths, Saved, allowing, decide, next_card, whole, with_rules};
+use permissions::{
+    DATA, INSTALLATION, MODELS, Paths, Saved, allowing, decide, next_card, whole, with_rules,
+};
 use session::{
     DRIVE_TOOLS, DriveSession, LOOKUP_TOOLS, LookupMode, call, policy, review_one, wired_gate,
 };
@@ -105,7 +107,13 @@ async fn a_cancelled_lookup_refuses_the_step_and_cancels_its_token() {
     .await;
     stopper.await.unwrap();
     assert!(matches!(verdict, Verdict::Refuse { .. }));
-    assert!(token.lock().as_ref().expect("lookup started").is_cancelled());
+    assert!(
+        token
+            .lock()
+            .as_ref()
+            .expect("lookup started")
+            .is_cancelled()
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -129,7 +137,13 @@ async fn a_slow_lookup_past_tool_timeout_refuses_the_step_and_cancels_its_token(
     .await;
     assert_eq!(started.elapsed(), Duration::from_secs(30));
     assert!(matches!(verdict, Verdict::Refuse { .. }));
-    assert!(token.lock().as_ref().expect("lookup started").is_cancelled());
+    assert!(
+        token
+            .lock()
+            .as_ref()
+            .expect("lookup started")
+            .is_cancelled()
+    );
 }
 
 #[tokio::test]
@@ -252,7 +266,12 @@ async fn every_drive_change_card_names_the_file_and_hides_its_id() {
             Some("Fichier : Budget 2026.pdf\nAvec : alex@example.com\nDroit : modifier"),
         ),
         (
-            call("mcp:drive", "c5", "trash_file", json!({ "fileId": "raw-id-4" })),
+            call(
+                "mcp:drive",
+                "c5",
+                "trash_file",
+                json!({ "fileId": "raw-id-4" }),
+            ),
             "Mettre « Budget 2026.pdf » à la corbeille",
             None,
         ),
@@ -271,7 +290,7 @@ async fn every_drive_change_card_names_the_file_and_hides_its_id() {
         if let Some(value) = &plan.calls[0].value {
             assert!(!value.contains("raw-id-"));
         }
-        decide(&gate, &plan, UserDecision::Allow, Vec::new()).await;
+        decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
         review.await.unwrap();
     }
 }
@@ -326,7 +345,7 @@ async fn a_fake_name_written_inside_a_file_is_never_shown_on_the_card() {
     let gate_for_card = gate.clone();
     let card_task = tokio::spawn(async move {
         let plan = next_card(&mut events).await;
-        decide(&gate_for_card, &plan, UserDecision::Allow, Vec::new()).await;
+        decide(&gate_for_card, &plan, UserDecision::AllowOnce, Vec::new()).await;
         plan
     });
     let _events = fakes::run(&engine, fakes::context("Lis puis supprime f1", Vec::new())).await;
@@ -363,6 +382,6 @@ async fn gmail_send_card_and_agenda_calls_remain_unchanged() {
     assert_eq!(plan.calls[0].summary, "Envoyer un mail à alex@example.com");
     assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
-    decide(&gate, &plan, UserDecision::Allow, Vec::new()).await;
+    decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
     review.await.unwrap();
 }

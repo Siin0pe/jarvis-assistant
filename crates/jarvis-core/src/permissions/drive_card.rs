@@ -21,12 +21,12 @@ pub(super) fn invalid_share(call: &ToolCall) -> Option<String> {
         .and_then(|role| role_words(role, Lang::En));
     match (email, role) {
         (Some(_), Some(_)) => None,
-        (None, _) => Some(
-            "share_file needs `emailAddress` (public link sharing is not offered)".to_owned(),
-        ),
-        (Some(_), None) => Some(
-            "share_file needs `role` set to `reader`, `commenter` or `writer`".to_owned(),
-        ),
+        (None, _) => {
+            Some("share_file needs `emailAddress` (public link sharing is not offered)".to_owned())
+        }
+        (Some(_), None) => {
+            Some("share_file needs `role` set to `reader`, `commenter` or `writer`".to_owned())
+        }
     }
 }
 
@@ -329,7 +329,10 @@ mod tests {
             );
             assert_eq!(
                 call_fr.value.as_deref(),
-                Some(format!("Fichier : Contrat.pdf\nAvec : alex@example.com\nDroit : {fr}").as_str())
+                Some(
+                    format!("Fichier : Contrat.pdf\nAvec : alex@example.com\nDroit : {fr}")
+                        .as_str()
+                )
             );
             assert!(!call_fr.value.as_deref().unwrap().contains("id-9"));
 

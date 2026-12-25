@@ -6,9 +6,7 @@
 use std::sync::Arc;
 
 use jarvis_plugins::{HttpConnector, ObjectLookup, Offered, RegisteredServer};
-use jarvis_protocol::{
-    CallObject, Lang, McpConnector, McpSession, ToolCall, ToolCallId, TurnId,
-};
+use jarvis_protocol::{CallObject, Lang, McpConnector, McpSession, ToolCall, ToolCallId, TurnId};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
@@ -22,7 +20,9 @@ const DRIVE_LOOKUP: ObjectLookup = ObjectLookup {
     name_field: "title",
 };
 
-async fn drive_session(behaviour: Behaviour) -> (Fake, Box<dyn McpSession>, jarvis_protocol::Connection) {
+async fn drive_session(
+    behaviour: Behaviour,
+) -> (Fake, Box<dyn McpSession>, jarvis_protocol::Connection) {
     let fake = Fake::start(Behaviour {
         registers_none: true,
         ..behaviour
