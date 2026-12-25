@@ -13,6 +13,15 @@ pub enum SystemError {
          asking the user; if it has no result, say so and never give one from memory"
     )]
     Calculation(String),
+    /// Not a time of day, nor a time that passes, in hours and minutes.
+    #[error("{0:?} is not hours and minutes: write it like \"06:30\"")]
+    BadTime(String),
+    /// A start or an end asked, with no time it lasts: the user gave both.
+    #[error(
+        "\"lasts\" is missing: when the user gives a start and an end, call system.duration \
+         with \"start\" and \"end\""
+    )]
+    NoLasts,
     /// The system did not give its disks, memory or programs.
     #[error("the computer could not be read: {0}")]
     Reading(#[source] Box<dyn std::error::Error + Send + Sync>),
