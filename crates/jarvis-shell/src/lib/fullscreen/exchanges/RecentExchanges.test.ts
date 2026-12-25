@@ -228,10 +228,14 @@ describe("RecentExchanges", () => {
     expect(find(still, ".panel").classList.contains("still")).toBe(true);
 
     // Check stylesheet: uses `--duration-word` (0.25 s), disables transition on `.still`,
-    // clamps request to 1 line and answer to 2 lines, and uses only design tokens.
+    // clamps request to 1 line and answer to 2 lines, bridges the gap between handle and
+    // panel for hover recall, keeps exact handle height, and uses only design tokens.
     const css = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toContain("var(--duration-word)");
     expect(css).toMatch(/\.panel\.still[\s\S]*?transition:\s*none/);
+    expect(css).toMatch(/\.exchanges\.still\s+\.handle[\s\S]*?transition:\s*none/);
+    expect(css).toMatch(/\.handle\s*\{[^}]*height:\s*var\(--handle-height\)/);
+    expect(css).toMatch(/\.panel::before\s*\{[^}]*bottom:\s*100%[^}]*height:\s*var\(--handle-gap\)/);
     expect(css).toMatch(/\.request\s*\{[^}]*white-space:\s*nowrap/);
     expect(css).toMatch(/\.answer\s*\{[^}]*-webkit-line-clamp:\s*2/);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|color-mix\(/i);

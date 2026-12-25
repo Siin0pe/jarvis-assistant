@@ -71,7 +71,9 @@
 
   // Single timer on the store's clock for the 1-minute fade: suspended while
   // a turn runs, Jarvis speaks, or the user hovers or focuses the zone.
-  $effect(() => {
+  // `$effect.pre` refreshes `now` before the DOM updates so clearing a notice
+  // or card after the minute never flashes an expired list for one frame.
+  $effect.pre(() => {
     const current = clock.now();
     now = current;
     if (shown.length === 0 || blocked || active || recalled || lastActivityAtMs === null) return;
@@ -146,6 +148,7 @@
 {#if vis.present}
   <aside
     class="exchanges"
+    class:still={reducedMotion}
     aria-label={texts.exchanges.title}
     style:--exchanges-top="{topPx}px"
     style:--exchanges-max-height={maxHeightPx === null ? null : `${maxHeightPx}px`}
@@ -217,8 +220,12 @@
 
   .handle {
     pointer-events: auto;
-    min-height: var(--handle-height);
-    padding: var(--space-4) var(--space-10);
+    box-sizing: border-box;
+    height: var(--handle-height);
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    padding: 0 var(--space-10);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-panel-glass);
@@ -237,6 +244,7 @@
   }
 
   .panel {
+    position: relative;
     pointer-events: auto;
     width: 100%;
     max-height: var(--exchanges-max-height, none);
@@ -252,6 +260,19 @@
     transition:
       opacity var(--duration-word) var(--ease-fade),
       visibility 0s linear 0s;
+  }
+
+  /* Bridges the gap between the handle and the visible panel so moving the
+     pointer down from the handle into the list never fires `mouseleave` on
+     the `pointer-events: none` container; inherits `pointer-events: none`
+     when faded. */
+  .panel::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    height: var(--handle-gap);
   }
 
   .panel.opaque {
@@ -270,7 +291,9 @@
   }
 
   .panel.still,
-  .panel.still.faded {
+  .panel.still.faded,
+  .exchanges.still .handle,
+  .exchanges.still .history {
     transition: none;
   }
 
