@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::{Rig, rig, texts};
+use super::{Rig, SPOKEN_MS, rig, speech_ms, texts};
 
 /// What Jarvis says in the replays of a voice over his own: the
 /// recognizer hears his echo first, in the same utterance as the user's
@@ -80,6 +80,8 @@ fn a_request_said_after_jarvis_s_echo_in_a_conversation_is_the_user_s_words() {
         texts(&events),
         ["BargeIn", "final: attends quelle heure est-il ?"]
     );
+    // The speech began on his echo: the user's start is not known.
+    assert_eq!(speech_ms(&events), [None]);
 }
 
 #[test]
@@ -103,4 +105,27 @@ fn jarvis_s_echo_ending_on_a_word_misheard_asks_nothing() {
         .collect();
     events.extend(rig.read(3_000, false, true));
     assert_eq!(events, []);
+}
+
+#[test]
+fn an_echo_told_once_jarvis_is_silent_hides_when_the_user_began() {
+    // His voice ends before a word is written: only the whole text is
+    // judged.
+    let mut rig = over_jarvis("demain il fera beau attends quelle heure est-il ?");
+    assert_eq!(rig.read(2_000, false, true), []);
+    assert_eq!(rig.read(96, true, true), []);
+    rig.hearing.silent(&TurnId::new("t1"), rig.now);
+    let mut events = rig.read(3_000, true, true);
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(texts(&events), ["final: attends quelle heure est-il ?"]);
+    assert_eq!(speech_ms(&events), [None]);
+}
+
+#[test]
+fn a_voice_over_jarvis_with_no_echo_tells_when_it_began() {
+    let mut rig = over_jarvis("attends quelle heure est-il ?");
+    let mut events = rig.read(2_000, false, true);
+    events.extend(rig.read(1_000, true, true));
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }

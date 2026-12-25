@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId};
 
-use super::{Rig, rig, rig_of, texts};
+use super::{Rig, SPOKEN_MS, rig, rig_of, speech_ms, texts};
 use crate::stt::{ScriptedStt, ScriptedUtterance};
 
 /// A rig at rest whose name is listened for (ADR-0080).
@@ -19,10 +19,9 @@ fn at_rest(text: &str) -> Rig {
 #[test]
 fn a_call_at_rest_sends_the_wake_then_its_request() {
     let mut rig = at_rest("Jarvis, quelle heure est-il ?");
-    assert_eq!(
-        texts(&rig.utterance(false)),
-        ["Wake", "final: quelle heure est-il ?"]
-    );
+    let events = rig.utterance(false);
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
 
 #[test]

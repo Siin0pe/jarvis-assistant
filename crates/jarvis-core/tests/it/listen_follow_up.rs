@@ -203,3 +203,44 @@ async fn an_interruption_past_200_characters_is_heard() {
     s.listen.on_speech_start().await;
     assert!(!s.listen.hears_final(said(FollowUp::Flow)).await);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_question_past_the_bound_hears_its_answer_and_nothing_else() {
+    let mut s = answered().await;
+    // Three requests without « Jarvis »: the third asks on a card.
+    for _ in 0..3 {
+        assert!(
+            s.listen
+                .hears_final(said(FollowUp::Answers(Cue::None)))
+                .await
+        );
+        s.listen.on_turn_started().await;
+        s.listen.on_question().await;
+    }
+    // A television starts no fourth turn, and the window keeps its end.
+    assert!(
+        !s.listen
+            .hears_final(said(FollowUp::Answers(Cue::None)))
+            .await
+    );
+    assert!(!s.listen.hears_final(said(FollowUp::Flow)).await);
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Command)))
+            .await
+    );
+    // The answer that follows opens no window, as before.
+    s.listen.on_turn_ended().await;
+    rested(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_question_opens_no_window_at_rest() {
+    let mut s = answered().await;
+    after(20_001).await;
+    rested(&mut s);
+    // Asked by a typed request.
+    s.listen.on_turn_started().await;
+    s.listen.on_question().await;
+    assert!(!s.listen.hears_requests());
+}

@@ -372,6 +372,7 @@ fn voice_events_use_spec_names() {
             VoiceEvent::Final {
                 text: "bonjour".into(),
                 lang: Lang::Fr,
+                speech_start_ms: Some(jarvis_protocol::Timestamp::new(1_796_302_799_000)),
                 speech_end_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
             },
             "voice.final",

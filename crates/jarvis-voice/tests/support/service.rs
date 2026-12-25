@@ -145,7 +145,12 @@ pub(crate) struct FakeEngine {
 impl TtsEngine for FakeEngine {
     fn synthesize(&mut self, text: &str, _lang: Lang) -> Result<Speech, TtsError> {
         self.synthesized.lock().push(text.to_owned());
-        let samples = usize::try_from(self.sentence.as_millis()).unwrap() * 16;
+        // « silent »: a sentence the synthesis gives no sound for.
+        let samples = if text.contains("silent") {
+            0
+        } else {
+            usize::try_from(self.sentence.as_millis()).unwrap() * 16
+        };
         Ok(Speech {
             samples: vec![0.0; samples],
             sample_rate: 16_000,

@@ -95,6 +95,9 @@ pub(super) enum Opener {
     Wake,
     /// Jarvis's answer: only a reply to the conversation is heard.
     Answer,
+    /// A card's question: heard as after an answer, then only a direct
+    /// command is (« oui », « non », « supprime-le »).
+    Question,
 }
 
 /// The push-to-talk key, as the listening window sees it.

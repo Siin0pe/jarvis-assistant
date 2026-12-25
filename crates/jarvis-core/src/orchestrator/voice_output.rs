@@ -47,7 +47,7 @@ impl Orchestrator {
         // A later change may have turned the voice back on since this one:
         // the value in force decides, never the one this change asked for.
         if !enabled && !self.voice_output() {
-            self.voice.stop().await;
+            self.cut_voice().await;
         }
     }
 
