@@ -41,6 +41,37 @@ async fn a_spoken_turn_is_ended_once_after_its_last_sentence() {
 }
 
 #[tokio::test]
+async fn code_at_the_start_of_a_line_mutes_nothing_of_the_turn() {
+    let mut s = setup(
+        vec![says(&[
+            "```ls``` liste les fichiers.\n",
+            "Tape ```cd a. ",
+            "``` puis valide.\nSuite.",
+        ])],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let turn = s.orchestrator.submit(ask("aide-moi")).await.unwrap();
+    until_ended(&mut s.events, &turn).await;
+    let heard = ["ls liste les fichiers.", "Tape cd a.", "Suite."];
+    let spoken = |s: &support::Setup| -> Vec<String> {
+        s.voice
+            .spoken()
+            .into_iter()
+            .map(|(_, text, _)| text)
+            .collect()
+    };
+    assert_eq!(spoken(&s), heard);
+
+    // « répète » reads the answer's lines the same way.
+    s.voice.emit(said("répète", Lang::Fr));
+    support::eventually(|| s.voice.spoken().len() == 2 * heard.len()).await;
+    assert_eq!(spoken(&s)[heard.len()..], heard);
+}
+
+#[tokio::test]
 async fn a_turn_not_spoken_is_not_ended_on_the_voice() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
     let turn = s.orchestrator.submit(ask("salut")).await.unwrap();

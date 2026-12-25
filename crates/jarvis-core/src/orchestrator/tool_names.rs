@@ -6,11 +6,9 @@ use std::sync::Arc;
 
 use jarvis_protocol::{CoreToolName, Lang, ToolLabel};
 
+use super::markdown::Markdown;
 use crate::core_label::core_label;
 use crate::plugins_tool::SpokenTool;
-use markdown::Markdown;
-
-mod markdown;
 
 /// The names of the tools the model may write, each with what the user
 /// reads in its place. A name is known only when it holds a `.` or a `_`,
@@ -85,8 +83,9 @@ impl ToolNames {
     }
 
     /// `sentence`, as the voice takes it, with the label of each tool it
-    /// names in place of its name. No code block is followed: the voice
-    /// drops the blocks itself, and says whatever it keeps.
+    /// names in place of its name. No code block is followed here: the
+    /// voice's filter reads the answer's lines as the screen does, and says
+    /// nothing of a block nor of its fences.
     pub(super) fn said(&self, sentence: &str) -> String {
         self.whole(sentence, Markdown::ignoring_blocks())
     }
