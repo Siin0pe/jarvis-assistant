@@ -474,9 +474,17 @@ async fn unshown_drive_arguments_are_refused_before_any_lookup_or_card() {
                 "permissionId": "anyoneWithLink",
             }),
         ),
-        ("c2", "update_file", json!({ "fileId": "f1", "title": "x", "parentId": "p1" })),
+        (
+            "c2",
+            "update_file",
+            json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
+        ),
         ("c3", "update_file", json!({ "fileId": "f1", "title": 42 })),
-        ("c4", "update_file", json!({ "fileId": "f1", "starred": "true" })),
+        (
+            "c4",
+            "update_file",
+            json!({ "fileId": "f1", "starred": "true" }),
+        ),
         ("c5", "update_file", json!({ "fileId": "f1" })),
     ] {
         let tool_call = call("mcp:drive", id, tool, arguments);

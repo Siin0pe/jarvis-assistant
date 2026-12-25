@@ -292,11 +292,17 @@ fn update_file_refuses_wrong_type_null_empty_and_unknown_arguments() {
             (json!({ "fileId": "f1", "title": "" }), "title"),
             (json!({ "fileId": "f1", "title": "   " }), "title"),
             (json!({ "fileId": "f1", "description": 42 }), "description"),
-            (json!({ "fileId": "f1", "description": null }), "description"),
+            (
+                json!({ "fileId": "f1", "description": null }),
+                "description",
+            ),
             (json!({ "fileId": "f1", "starred": "true" }), "starred"),
             (json!({ "fileId": "f1", "starred": 1 }), "starred"),
             (json!({ "fileId": "f1", "starred": null }), "starred"),
-            (json!({ "fileId": "f1", "title": "x", "parentId": "p1" }), "parentId"),
+            (
+                json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
+                "parentId",
+            ),
         ],
     );
     assert!(invalid_call(&make_call("update_file", json!(null))).is_some());
@@ -345,7 +351,10 @@ fn share_file_refuses_wrong_type_null_empty_bad_role_and_unknown_arguments() {
     assert_refused_naming(
         "share_file",
         &[
-            (json!({ "emailAddress": "alex@example.com", "role": "reader" }), "fileId"),
+            (
+                json!({ "emailAddress": "alex@example.com", "role": "reader" }),
+                "fileId",
+            ),
             (ok(json!({ "fileId": 42 })), "fileId"),
             (ok(json!({ "fileId": null })), "fileId"),
             (ok(json!({ "fileId": "" })), "fileId"),
@@ -354,12 +363,18 @@ fn share_file_refuses_wrong_type_null_empty_bad_role_and_unknown_arguments() {
             (ok(json!({ "emailAddress": null })), "emailAddress"),
             (ok(json!({ "emailAddress": "" })), "emailAddress"),
             (ok(json!({ "emailAddress": "   " })), "emailAddress"),
-            (json!({ "fileId": "f1", "emailAddress": "alex@example.com" }), "role"),
+            (
+                json!({ "fileId": "f1", "emailAddress": "alex@example.com" }),
+                "role",
+            ),
             (ok(json!({ "role": 42 })), "role"),
             (ok(json!({ "role": null })), "role"),
             (ok(json!({ "role": "" })), "role"),
             (ok(json!({ "role": "owner" })), "role"),
-            (ok(json!({ "permissionId": "anyoneWithLink" })), "permissionId"),
+            (
+                ok(json!({ "permissionId": "anyoneWithLink" })),
+                "permissionId",
+            ),
         ],
     );
     assert!(invalid_call(&make_call("share_file", json!([]))).is_some());
@@ -413,10 +428,18 @@ fn mistyped_create_file_is_never_refused_and_lists_its_raw_values() {
         let (call_fr, said_fr) = worded("create_file", None, arguments.clone(), Lang::Fr);
         assert_eq!(said_fr, "Créer un fichier", "{arguments}");
         assert_eq!(call_fr.summary, said_fr, "{arguments}");
-        assert_eq!(call_fr.value.as_deref(), Some(expected_value), "{arguments}");
+        assert_eq!(
+            call_fr.value.as_deref(),
+            Some(expected_value),
+            "{arguments}"
+        );
 
         let (call_en, said_en) = worded("create_file", None, arguments.clone(), Lang::En);
         assert_eq!(said_en, "Create a file", "{arguments}");
-        assert_eq!(call_en.value.as_deref(), Some(expected_value), "{arguments}");
+        assert_eq!(
+            call_en.value.as_deref(),
+            Some(expected_value),
+            "{arguments}"
+        );
     }
 }

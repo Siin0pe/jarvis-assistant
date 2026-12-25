@@ -158,9 +158,19 @@ where
 struct CreateFile<'a> {
     #[serde(borrow, deserialize_with = "non_empty_title")]
     title: &'a str,
-    #[serde(rename = "textContent", default, borrow, deserialize_with = "some_text_content")]
+    #[serde(
+        rename = "textContent",
+        default,
+        borrow,
+        deserialize_with = "some_text_content"
+    )]
     text_content: Option<&'a str>,
-    #[serde(rename = "contentMimeType", default, borrow, deserialize_with = "some_mime_type")]
+    #[serde(
+        rename = "contentMimeType",
+        default,
+        borrow,
+        deserialize_with = "some_mime_type"
+    )]
     content_mime_type: Option<&'a str>,
 }
 
@@ -318,7 +328,11 @@ fn wording(call: &ToolCall, file: Option<&str>, lang: Lang) -> Option<(String, O
 
 fn create_file(arguments: &Value, lang: Lang) -> Option<(String, Option<String>)> {
     let map = arguments.as_object()?;
-    if map.is_empty() || !map.keys().all(|key| CREATE_FILE_KEYS.contains(&key.as_str())) {
+    if map.is_empty()
+        || !map
+            .keys()
+            .all(|key| CREATE_FILE_KEYS.contains(&key.as_str()))
+    {
         return None;
     }
     let Ok(read) = CreateFile::deserialize(arguments) else {
