@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use fend_core::{Context, CustomUnitAttribute, Interrupt, evaluate_with_interrupt};
-use regex::{Regex, RegexSet};
+use regex::{Captures, Regex, RegexSet};
 
 use crate::error::SystemError;
 
@@ -17,10 +17,7 @@ const REFUSED: [(&str, &str); 7] = [
     // Eight in all is simpler to count, and enough.
     (r"(?s)^.{121}|(\(.*){9}", "too long: do it in several calls"),
     // A comma separates thousands, and `1 250/7` is 1 + 250/7.
-    (
-        r",|\d\s+\d|\d\.\d*\.",
-        "write numbers with one point and no space: 2349.90, 1250000",
-    ),
+    (r",|\d\s+\d|\d\.\d*\.", NUMBERS),
     (r"\d{4}-\d\d-\d\d", "it does not count between dates"),
     (
         r"\d\s*%\s*([^\so]|$)",
@@ -41,6 +38,14 @@ const REFUSED: [(&str, &str); 7] = [
 ];
 static WRITTEN_WRONG: LazyLock<Result<RegexSet, regex::Error>> =
     LazyLock::new(|| RegexSet::new(REFUSED.map(|(pattern, _)| pattern)));
+
+/// What a number not read is told.
+const NUMBERS: &str = "write numbers with one point and no space: 2349.90, 1250000";
+/// A number whose thousands may be apart. `1 250`, `1.250.000` and `350.000`
+/// are joined, since a small model often asks the user instead of writing them
+/// again; `1.250` alone is one and a quarter.
+static THOUSANDS: LazyLock<Result<Regex, regex::Error>> =
+    LazyLock::new(|| Regex::new(r"\b\d{1,3}(?:(?:\.\d{3})+|(?:\s\d{3})+)\b"));
 
 /// What a quantity is divided by, unit included: `fend-core` reads
 /// `437 km / 5 hours` as `(437 km / 5) * hours`. A word after a number is its
@@ -93,12 +98,25 @@ impl Interrupt for Deadline {
 pub fn calculate(expression: &str) -> Result<String, SystemError> {
     let refused = |why: &str| SystemError::Calculation(why.to_owned());
     let broken = |error: &regex::Error| refused(&error.to_string());
+    let thousands = THOUSANDS.as_ref().map_err(broken)?;
+    let joined = thousands.replace_all(expression, |number: &Captures<'_>| {
+        let number = &number[0];
+        if number.matches('.').count() == 1 && !number.ends_with(".000") {
+            return number.to_owned();
+        }
+        number.replace(|c: char| !c.is_ascii_digit(), "")
+    });
+    // Beside `1.250.000`, `1.035` is a decimal or a thousand: nobody can tell.
+    if joined != expression && thousands.is_match(&joined) {
+        return Err(refused(NUMBERS));
+    }
+    let expression = joined;
     let wrong = WRITTEN_WRONG.as_ref().map_err(broken)?;
-    if let Some(rule) = wrong.matches(expression).iter().next() {
+    if let Some(rule) = wrong.matches(&expression).iter().next() {
         return Err(refused(REFUSED[rule].1));
     }
     let divisor = DIVISOR.as_ref().map_err(broken)?;
-    let expression = divisor.replace_all(expression, "$1($2)");
+    let expression = divisor.replace_all(&expression, "$1($2)");
     let mut context = Context::new();
     for (one, many, english) in FRENCH {
         context.define_custom_unit_v1(one, many, english, &CustomUnitAttribute::Alias);
