@@ -408,15 +408,9 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-system",
-    crate: "fend_core",
+    crate: "calculette",
     module: "jarvis_system::calculate",
-    reason: "the calculations, checked before the library reads them",
-  },
-  {
-    pkg: "jarvis-system",
-    crate: "rust_decimal",
-    module: "jarvis_system::calculate",
-    reason: "the rounding of a result, which the calculator's library gets wrong",
+    reason: "the calculations, exact and with their units",
   },
   {
     pkg: "jarvis-system",
