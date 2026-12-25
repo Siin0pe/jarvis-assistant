@@ -124,11 +124,9 @@ pub enum Command {
         /// The plugin.
         plugin_id: PluginId,
     },
-    /// Start listening, as the shortcut does (EF-01); resumes a paused
-    /// conversation (EF-26). While Jarvis speaks, silences the voice first
-    /// and interrupts the running turn, unless a validation card waits,
-    /// where only the voice stops. Refused (`microphone_closed`) while the
-    /// microphone does not listen by itself: cut, or in push to talk.
+    /// Start listening (EF-01, EF-26); while Jarvis speaks, silences him
+    /// first and interrupts the turn unless a card waits. Refused
+    /// (`microphone_closed`) while cut or in push to talk.
     #[serde(rename = "listen.wake")]
     ListenWake,
     /// Stop listening and keep the conversation (EF-26).
