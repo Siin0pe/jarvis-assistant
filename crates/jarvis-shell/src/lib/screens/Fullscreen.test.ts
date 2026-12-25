@@ -492,7 +492,8 @@ describe("recent exchanges on the right of the full screen", () => {
   it("stays faded when a notice closes after the idle minute elapsed", () => {
     let nowMs = 12_000;
     const store = new HudStore({ now: () => nowMs });
-    store.reload(startSnapshot());
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
     const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
 
     store.receive({
