@@ -21,7 +21,9 @@ pub const CHANGES: &[&str] = &[APPEND_TO_DOC, REPLACE_IN_DOC];
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppendArguments {
+    /// The document to change.
     pub document_id: String,
+    /// What is added at its end.
     pub text: String,
 }
 
@@ -29,15 +31,21 @@ pub struct AppendArguments {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReplaceArguments {
+    /// The document to change.
     pub document_id: String,
+    /// The exact text replaced, everywhere it is.
     pub find: String,
     /// Empty removes every occurrence of `find`.
     pub replace: String,
 }
 
 impl AppendArguments {
-    /// `arguments`, or why they cannot run: a blank text would show as
-    /// nothing on the card.
+    /// Reads `arguments`.
+    ///
+    /// # Errors
+    ///
+    /// Why they cannot run: a wrong shape, or a blank text, which would show
+    /// as nothing on the card.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
         let read = Self::deserialize(arguments).map_err(|err| err.to_string())?;
         not_blank("documentId", &read.document_id)?;
@@ -47,8 +55,12 @@ impl AppendArguments {
 }
 
 impl ReplaceArguments {
-    /// `arguments`, or why they cannot run: a blank `find` or `replace` would
-    /// show as nothing on the card. An empty `replace` is said as such there.
+    /// Reads `arguments`. An empty `replace` is said as such on the card.
+    ///
+    /// # Errors
+    ///
+    /// Why they cannot run: a wrong shape, or a blank `find` or `replace`,
+    /// which would show as nothing on the card.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
         let read = Self::deserialize(arguments).map_err(|err| err.to_string())?;
         not_blank("documentId", &read.document_id)?;
