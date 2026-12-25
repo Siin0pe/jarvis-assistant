@@ -7,7 +7,7 @@
 [plugin]
 id = "jarvis.system"
 name = "Système"
-description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume."
+description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme les fenêtres."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
