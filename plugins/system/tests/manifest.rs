@@ -23,6 +23,8 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
         [
             ("system.time", true, vec![]),
             ("system.calculate", true, vec![]),
+            ("system.duration", true, vec![]),
+            ("system.when", true, vec![]),
             ("system.disks", true, vec![]),
             ("system.machine", true, vec![]),
             ("system.programs", true, vec![]),

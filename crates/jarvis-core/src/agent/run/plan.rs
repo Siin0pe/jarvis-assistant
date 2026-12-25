@@ -34,8 +34,8 @@ impl<'a> Within<'a> {
     }
 }
 
-/// What became of a plan's calls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What became of a plan's calls: the most that one of them reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
     /// It held none: each waits for its tool to load.
     Empty,
@@ -43,7 +43,9 @@ pub(super) enum PlanEnd {
     Refused,
     /// None ran, and the user refused one at least.
     UserRefused,
-    /// At least one ran.
+    /// At least one ran, and none succeeded.
+    Failed,
+    /// At least one succeeded.
     Ran,
 }
 
@@ -142,7 +144,6 @@ pub(super) async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
-                end = PlanEnd::Ran;
                 changed |= !parts.gate.changes_nothing(allowed);
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
                 if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
@@ -157,7 +158,9 @@ pub(super) async fn run_plan(
                     .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();
                 quiet = stronger(quiet, quiet_tool::quiet(allowed));
+                end = end.max(PlanEnd::Failed);
                 if result.outcome == ToolOutcome::Done {
+                    end = PlanEnd::Ran;
                     plugins_enabled |= plugins_tool::is_enable(allowed);
                     mail = mail.max(MailWork::of(allowed));
                 }
@@ -177,9 +180,7 @@ pub(super) async fn run_plan(
                 call: refused,
                 verdict: Verdict::UserRefused,
             }) => {
-                if end == PlanEnd::Refused {
-                    end = PlanEnd::UserRefused;
-                }
+                end = end.max(PlanEnd::UserRefused);
                 (refuse(refused, USER_REFUSED, cancel, events).await?, None)
             }
             // Never run a call the gate did not see, and let the turn show
