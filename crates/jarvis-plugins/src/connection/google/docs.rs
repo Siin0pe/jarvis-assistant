@@ -82,7 +82,7 @@ pub(super) const OBJECT: ObjectLookup = ObjectLookup {
 /// the end of the main document body (`endOfSegmentLocation` with empty
 /// `segmentId`, Google Docs API v1).
 fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
-    let read = AppendArguments::parse(arguments).map_err(refused)?;
+    let read = AppendArguments::parse(arguments).map_err(|reason| refused(&reason))?;
     Ok(update_request(
         read.document_id,
         json!({
@@ -97,7 +97,7 @@ fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
 /// Translates `replace_in_doc` into one `update_doc` `replaceAllText` request
 /// with `matchCase: true` and literal matching (no regular expression).
 fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
-    let read = ReplaceArguments::parse(arguments).map_err(refused)?;
+    let read = ReplaceArguments::parse(arguments).map_err(|reason| refused(&reason))?;
     Ok(update_request(
         read.document_id,
         json!({
@@ -112,7 +112,7 @@ fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
     ))
 }
 
-fn refused(reason: String) -> String {
+fn refused(reason: &str) -> String {
     format!("Nothing was done: {reason}.")
 }
 
