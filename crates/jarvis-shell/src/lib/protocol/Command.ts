@@ -157,7 +157,7 @@ screen: HudScreen,
 /**
  * The settings' page; refused with another screen.
  */
-page: string | null, } | { "type": "speech.stop" } | { "type": "voice.output", 
+page: string | null, } | { "type": "speech.stop" } | { "type": "conversation.suspend" } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */

@@ -87,6 +87,9 @@ impl Orchestrator {
                 self.listen.settle().await;
             }
             VoiceEvent::BargeIn => {
+                // First: the listening may wait for a transition under way,
+                // and he would speak meanwhile.
+                self.voice.stop().await;
                 self.listen.on_barge_in().await;
                 self.interrupt_current().await;
             }
@@ -163,6 +166,18 @@ impl Orchestrator {
         self.listen.state() == ListenState::Active
             && DirectCommand::recognize(text) == Some(DirectCommand::Interrupt)
             && self.running_turn().await.is_some()
+    }
+
+    /// « Arrêter » (`conversation.suspend`): silences Jarvis, pauses
+    /// listening, then interrupts the turn that runs, and keeps the
+    /// conversation (ADR-0127).
+    ///
+    /// The voice first: a listening transition under way would delay it.
+    /// The turn last: what is said while it ends is no longer a request.
+    pub(super) async fn suspend(&self) {
+        self.voice.stop().await;
+        self.listen.pause().await;
+        self.interrupt_current().await;
     }
 
     /// The push-to-talk key (`voice.ptt`): the microphone runs in

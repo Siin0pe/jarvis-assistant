@@ -3,3 +3,6 @@
 
 /** A command the core never received (the bridge is down). */
 export const UNREACHABLE = "Jarvis ne répond pas : rien n'a changé.";
+
+/** Pausing the listening, in the orb's menu and beside the keyboard entry. */
+export const PAUSE_LISTENING = "Mettre l'écoute en pause";

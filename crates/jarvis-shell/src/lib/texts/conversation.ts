@@ -5,7 +5,7 @@ import type { CatalogueId } from "../protocol/CatalogueId";
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
-import { UNREACHABLE } from "./shared";
+import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 
 export const conversation = {
   approval: {
@@ -63,8 +63,10 @@ export const conversation = {
     label: "Écrire à Jarvis",
     placeholder: "Écris ta demande, Entrée pour l'envoyer",
     send: "Envoyer",
-    /** Sends `turn.interrupt` for the running turn. */
+    /** Sends `conversation.suspend` while an answer runs or is spoken. */
     stop: "Arrêter",
+    /** The same command while Jarvis only listens. */
+    pause: PAUSE_LISTENING,
     /** The core could not be reached. */
     unreachable: "Jarvis ne répond pas : la demande n'est pas partie.",
     modelUnavailable: "Le modèle n'est pas prêt : réessaie dans un instant.",

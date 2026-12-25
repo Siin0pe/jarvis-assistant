@@ -57,6 +57,7 @@ pub mod process;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
+pub mod spoken_name;
 pub mod theme;
 pub mod tool;
 pub mod traits;
@@ -175,4 +176,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 62;
+pub const PROTOCOL_VERSION: u32 = 63;

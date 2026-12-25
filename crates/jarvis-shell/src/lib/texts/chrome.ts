@@ -5,7 +5,7 @@
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
-import { UNREACHABLE } from "./shared";
+import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 import type { BadgeState } from "./vocabulary";
 
 export const chrome = {
@@ -134,7 +134,7 @@ export const chrome = {
       label: "Menu de Jarvis",
       open: "Ouvrir en plein écran",
       /** The listening item, as the tray icon's: pause, resume, or start. */
-      pause: "Mettre l'écoute en pause",
+      pause: PAUSE_LISTENING,
       resume: "Reprendre l'écoute",
       listen: "Écouter",
       stop: "Arrêter la voix",

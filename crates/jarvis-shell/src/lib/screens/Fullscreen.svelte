@@ -298,7 +298,14 @@
     {/if}
     {#if store !== null}
       <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
+      <Composer
+        {turn}
+        speaking={hud?.speaking.value ?? false}
+        listening={hud?.listen?.value === "active"}
+        send={send ?? coreSend}
+        ready={canAnswer(hud?.model ?? null)}
+        {draft}
+      />
     {:else}
       <span></span>
     {/if}

@@ -98,6 +98,7 @@ fn commands_use_spec_names() {
             "memory.update",
         ),
         (Command::SpeechStop, "speech.stop"),
+        (Command::ConversationSuspend, "conversation.suspend"),
         (
             Command::ToolRun {
                 plugin_id: plugin(),
@@ -365,8 +366,9 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionSearch { .. } => 63,
         Command::ConnectionSearchCancel => 64,
         Command::MemoryUpdate { .. } => 65,
+        Command::ConversationSuspend => 66,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 66;
+const COMMANDS: usize = 67;
