@@ -181,7 +181,10 @@ fn drive_blocks_arguments_the_card_cannot_show() {
         Some("parentId")
     );
     assert_eq!(
-        DRIVE.unshown("create_file", &json!({ "title": "a", "pregeneratedId": "g1" })),
+        DRIVE.unshown(
+            "create_file",
+            &json!({ "title": "a", "pregeneratedId": "g1" })
+        ),
         Some("pregeneratedId")
     );
     assert_eq!(

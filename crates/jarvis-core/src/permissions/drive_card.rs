@@ -26,7 +26,10 @@ pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
     let Some(arguments) = call.arguments.as_object() else {
         return Some(format!("{} arguments must be a JSON object", call.tool));
     };
-    if let Some(extra) = arguments.keys().find(|key| !allowed.contains(&key.as_str())) {
+    if let Some(extra) = arguments
+        .keys()
+        .find(|key| !allowed.contains(&key.as_str()))
+    {
         return Some(format!(
             "`{extra}` cannot be shown on the confirmation card for `{}`",
             call.tool

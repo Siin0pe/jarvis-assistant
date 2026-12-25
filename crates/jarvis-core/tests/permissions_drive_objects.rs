@@ -443,7 +443,11 @@ async fn cancelling_a_lookup_publishes_no_card_for_sibling_steps() {
     .await;
     stopper.await.unwrap();
     assert_eq!(reviewed.len(), 2);
-    assert!(reviewed.iter().all(|one| matches!(one.verdict, Verdict::Refuse { .. })));
+    assert!(
+        reviewed
+            .iter()
+            .all(|one| matches!(one.verdict, Verdict::Refuse { .. }))
+    );
     assert!(events.try_recv().is_err(), "no ghost plan or card");
 }
 
