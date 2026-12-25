@@ -244,6 +244,11 @@ mod tests {
         assert_eq!(event_scope("nonsense.event"), None);
         assert_eq!(event_scope("ui.show"), None);
         assert_eq!(event_scope("turn.delta"), Some(EventScope::Conversation));
+        // Its title is the user's text.
+        assert_eq!(
+            event_scope("upcoming.changed"),
+            Some(EventScope::Conversation)
+        );
         assert_eq!(event_scope("listen.state"), Some(EventScope::Public));
     }
 }
