@@ -65,6 +65,7 @@ export const connectionTexts = {
         google_calendar: "Tes événements et tes disponibilités",
         gmail: "Tes mails et tes brouillons",
         google_drive: "Tes fichiers et leurs contenus",
+        google_sheets: "Tes tableaux et leurs cellules",
       } satisfies Record<CatalogueId, string>,
       choose: "Choisir",
       added: "Déjà ajouté",
@@ -129,6 +130,7 @@ export const connectionTexts = {
         google_calendar: "Qu'est-ce que j'ai demain ?",
         gmail: "J'ai reçu des e-mails importants aujourd'hui ?",
         google_drive: "Quels sont mes derniers fichiers dans Drive ?",
+        google_sheets: "Comment te désigner un de mes tableaux Google Sheets ?",
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => `« ${request} »`,
       askAnything: (name: string) =>
@@ -178,6 +180,7 @@ export const connectionTexts = {
       labels: "tes libellés",
       filters: "tes filtres",
       files: "tes fichiers et leur texte",
+      spreadsheets: "tes tableaux et leurs cellules",
     } satisfies Record<ConnectionReading, string>,
     /** What it changes, after « Avec ton accord ». */
     changing: {
@@ -194,6 +197,10 @@ export const connectionTexts = {
       update_files: "renommer ou modifier un fichier créé par Jarvis",
       share_files: "partager un fichier créé par Jarvis, avec ton accord à chaque fois",
       trash_files: "mettre à la corbeille un fichier créé par Jarvis, avec ton accord à chaque fois",
+      append_rows: "ajouter une ligne à un tableau",
+      write_cells: "écrire dans des cellules",
+      write_formulas: "écrire une formule, avec ton accord à chaque fois",
+      clear_cells: "vider des cellules, avec ton accord à chaque fois",
     } satisfies Record<ConnectionChange, string>,
   },
 } as const;

@@ -2,6 +2,7 @@
 //! acts on, before the permission gate shows its card (for example a Google
 //! Drive file's title from `get_file_metadata`, ADR-0145).
 
+use jarvis_protocol::connection::reorders_text;
 use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
 use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
 use serde_json::{Map, Value};
@@ -16,8 +17,11 @@ pub struct ObjectLookup {
     pub lookup_tool: &'static str,
     /// The identifier argument on both the call and the lookup tool.
     pub id_arg: &'static str,
-    /// The field in the lookup's structured JSON holding the name.
-    pub name_field: &'static str,
+    /// The field mask sent as `fields`, so the server returns the name and
+    /// nothing else; empty when the lookup tool takes none.
+    pub fields: &'static [&'static str],
+    /// Where the lookup's structured JSON holds the name, as a JSON pointer.
+    pub name_pointer: &'static str,
 }
 
 impl ObjectLookup {
@@ -41,8 +45,12 @@ impl ObjectLookup {
             .get(self.id_arg)
             .and_then(Value::as_str)
             .filter(|value| !value.trim().is_empty())?;
-        let mut arguments = Map::with_capacity(1);
+        let mut arguments = Map::with_capacity(2);
         arguments.insert(self.id_arg.to_owned(), Value::String(id.to_owned()));
+        if !self.fields.is_empty() {
+            let fields = self.fields.iter().map(|&field| field.into()).collect();
+            arguments.insert("fields".to_owned(), Value::Array(fields));
+        }
         let mut meta = Map::with_capacity(1);
         meta.insert(
             MCP_META_TURN_ID.to_owned(),
@@ -64,11 +72,18 @@ impl ObjectLookup {
         let raw = result
             .structured_content
             .as_ref()?
-            .get(self.name_field)
+            .pointer(self.name_pointer)
             .and_then(Value::as_str)?;
         let cleaned: String = raw
             .chars()
-            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            // A shared file's title must not rearrange the card around it.
+            .map(|ch| {
+                if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
+                    ' '
+                } else {
+                    ch
+                }
+            })
             .collect();
         let trimmed = cleaned.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
@@ -86,7 +101,16 @@ mod tests {
         tools: &["copy_file", "update_file", "share_file", "trash_file"],
         lookup_tool: "get_file_metadata",
         id_arg: "fileId",
-        name_field: "title",
+        fields: &[],
+        name_pointer: "/title",
+    };
+
+    const SHEETS: ObjectLookup = ObjectLookup {
+        tools: &["update_values"],
+        lookup_tool: "get_spreadsheet",
+        id_arg: "spreadsheetId",
+        fields: &["properties.title"],
+        name_pointer: "/content/properties/title",
     };
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
@@ -113,6 +137,31 @@ mod tests {
         assert_eq!(wire["name"], "get_file_metadata");
         assert_eq!(wire["arguments"], json!({ "fileId": "f1" }));
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-9");
+    }
+
+    #[test]
+    fn a_spreadsheet_is_asked_for_its_title_alone_and_read_where_it_is_nested() {
+        let params = SHEETS
+            .request(
+                &TurnId::new("t-9"),
+                &call("update_values", json!({ "spreadsheetId": "s1" })),
+            )
+            .expect("a lookup request");
+        let wire = serde_json::to_value(&params).unwrap();
+        assert_eq!(wire["name"], "get_spreadsheet");
+        assert_eq!(
+            wire["arguments"],
+            json!({ "spreadsheetId": "s1", "fields": ["properties.title"] })
+        );
+        let answer = |content: Value| -> CallToolResult {
+            serde_json::from_value(json!({ "content": [], "structuredContent": content })).unwrap()
+        };
+        let named = answer(json!({ "content": { "properties": { "title": "Dépenses" } } }));
+        assert_eq!(SHEETS.extract_name(&named).as_deref(), Some("Dépenses"));
+        assert_eq!(
+            SHEETS.extract_name(&answer(json!({ "title": "Dépenses" }))),
+            None
+        );
     }
 
     #[test]
@@ -165,6 +214,16 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(DRIVE.extract_name(&errored), None);
+
+        let reordering: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "title": "Frais\u{202e}2026\u{2028}bis" },
+        }))
+        .unwrap();
+        assert_eq!(
+            DRIVE.extract_name(&reordering).as_deref(),
+            Some("Frais 2026 bis")
+        );
 
         let blank: CallToolResult = serde_json::from_value(json!({
             "content": [],

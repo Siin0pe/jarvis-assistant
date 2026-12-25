@@ -133,6 +133,9 @@ caseless = "0.2"
 # NFC, to match a `deny` rule whatever way an accent is written (macOS,
 # JAR-122). Already compiled for `caseless`.
 unicode-normalization = "0.1"
+# The invisible characters a confirmation card refuses (ADR-0146); already in
+# the tree through `url`.
+icu_properties = "2.4"
 # Exact calculations with units, for `system.calculate` (JAR-567): no
 # dependency, no file nor network, and it stops when asked.
 fend-core = "1.5"

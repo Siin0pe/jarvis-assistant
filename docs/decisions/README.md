@@ -138,6 +138,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0143](ADR-0143-one-x86-build.md) | One x86 build ships and the voice speaks in f32 there: no second `x86-64-v3` program is looked for at launch (supersedes the last paragraph of [0042](ADR-0042-pocket-tts-voices.md), point 4) | Accepted |
 | [0144](ADR-0144-short-sentences-not-joined.md) | A sentence is spoken alone, at once: the queue joins no short sentence (supersedes the `min_sentence_chars` part of [0042](ADR-0042-pocket-tts-voices.md)) | Accepted |
 | [0145](ADR-0145-google-drive-and-object-lookup.md) | Google Drive in the catalogue (`drive.readonly`, `drive.file`, nine tools); the permission gate reads a file's title from Google before showing its card (`ObjectReader`, narrow exception to [0007](ADR-0007-permission-gate-and-tool-inputs.md)), refusing the step without a title; sharing and trashing ask every time | Proposed |
+| [0146](ADR-0146-google-sheets-rights-and-simple-tools.md) | Google Sheets in the catalogue (`spreadsheets` alone, without the Drive rights, against [0121](ADR-0121-google-client-of-jarvis.md)); six simple tools; clearing and formulas asked each time; the two simple writes refuse an empty value and a formula | Proposed |
 
 ## Template
 

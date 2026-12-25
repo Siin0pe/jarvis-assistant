@@ -3,4 +3,4 @@
 /**
  * What a server of the catalogue can read.
  */
-export type ConnectionReading = "events" | "calendars" | "free_time" | "mail" | "drafts" | "labels" | "filters" | "files";
+export type ConnectionReading = "events" | "calendars" | "free_time" | "mail" | "drafts" | "labels" | "filters" | "files" | "spreadsheets";

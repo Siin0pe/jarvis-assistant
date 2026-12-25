@@ -9,9 +9,12 @@
 
 use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
-/// The words of a tool that cannot be taken back or exposes data to others
-/// (ADR-0122, ADR-0145).
-const IRREVERSIBLE: [&str; 6] = ["send", "reply", "forward", "delete", "share", "trash"];
+/// The words of a tool that cannot be taken back, exposes data to others, or
+/// writes a formula, which can call an address on the internet (ADR-0122,
+/// ADR-0145, ADR-0146).
+const IRREVERSIBLE: [&str; 8] = [
+    "send", "reply", "forward", "delete", "share", "trash", "clear", "formula",
+];
 
 /// Why `tool`, a connection's, asks.
 pub(super) fn reason(tool: &str) -> PermissionReason {
@@ -70,6 +73,8 @@ mod tests {
             "trash_file",
             "trash_message",
             "trash_thread",
+            "batch_clear_values",
+            "update_formulas",
         ] {
             assert!(reason(tool).this_time_only(), "{tool}");
         }
@@ -80,6 +85,8 @@ mod tests {
             "create_file",
             "copy_file",
             "update_file",
+            "append_values",
+            "update_values",
         ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }

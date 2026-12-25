@@ -26,10 +26,12 @@ fn half_a_client_or_an_empty_one_is_none() {
 fn each_server_asks_only_its_own_rights() {
     let servers = servers(None);
     assert_eq!(servers.len(), SERVERS.len());
-    for (server, own) in servers
-        .iter()
-        .zip(["auth/calendar.", "auth/gmail.", "auth/drive."])
-    {
+    for (server, own) in servers.iter().zip([
+        "auth/calendar.",
+        "auth/gmail.",
+        "auth/drive.",
+        "auth/spreadsheets",
+    ]) {
         assert!(server.scopes.iter().all(|scope| scope.contains(own)));
     }
     assert_eq!(
@@ -231,4 +233,74 @@ fn drive_reads_the_file_title_for_the_four_id_change_tools() {
     // Agenda and Gmail are unchanged.
     assert_eq!(servers(None)[0].object_lookup, None);
     assert_eq!(servers(None)[1].object_lookup, None);
+}
+
+#[test]
+fn sheets_asks_only_the_spreadsheets_right() {
+    assert_eq!(
+        servers(None)[3].scopes,
+        ["https://www.googleapis.com/auth/spreadsheets"]
+    );
+}
+
+#[test]
+fn sheets_offers_only_the_six_simple_tools() {
+    let all = [
+        "get_spreadsheet",
+        "get_values",
+        "update_spreadsheet",
+        "update_values",
+        "update_formulas",
+        "insert_dimension",
+        "copy_sheet_to_another_spreadsheet",
+        "batch_clear_values",
+        "append_values",
+        "a_tool_google_adds_later",
+    ]
+    .into_iter()
+    .map(|name| drive_tool(name, &json!({})))
+    .collect();
+
+    let offered = SHEETS.apply(all);
+    let names: Vec<&str> = offered.iter().map(|tool| tool.name.as_ref()).collect();
+    assert_eq!(
+        names,
+        [
+            "get_spreadsheet",
+            "get_values",
+            "update_values",
+            "update_formulas",
+            "batch_clear_values",
+            "append_values",
+        ]
+    );
+}
+
+#[test]
+fn a_spreadsheets_cells_are_not_read_through_its_description() {
+    for argument in ["includeGridData", "ranges", "fields", "commentsIncluded"] {
+        let mut arguments = json!({ "spreadsheetId": "s1" });
+        arguments[argument] = json!(true);
+        assert_eq!(
+            SHEETS.unshown("get_spreadsheet", &arguments),
+            Some(argument)
+        );
+    }
+}
+
+#[test]
+fn sheets_reads_the_title_for_the_four_change_tools() {
+    let sheets = &servers(None)[3];
+    let lookup = sheets.object_lookup.expect("Sheets looks up titles");
+    for tool in [
+        "append_values",
+        "update_values",
+        "update_formulas",
+        "batch_clear_values",
+    ] {
+        assert_eq!(lookup.lookup_tool_for(tool), Some("get_spreadsheet"));
+    }
+    for tool in ["get_spreadsheet", "get_values"] {
+        assert_eq!(lookup.lookup_tool_for(tool), None);
+    }
 }

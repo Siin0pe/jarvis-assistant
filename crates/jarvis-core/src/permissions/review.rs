@@ -17,7 +17,7 @@ use super::assess::{self, Assessed};
 use super::spoken::announcement;
 use super::{
     PermissionGate, connections_card, drive_card, named_card, plugins_card, sending_card,
-    settings_card, untrusted,
+    settings_card, sheets_card, untrusted,
 };
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 
@@ -63,6 +63,9 @@ impl PlanGate for PermissionGate {
         sending_card::word(&mut planned, &mut said, facts.lang);
         // Google Drive change cards name the file and hide its raw id (ADR-0145).
         drive_card::word(&mut planned, &mut said, &objects, facts.lang);
+        // Google Sheets change cards name the spreadsheet and show every cell
+        // (ADR-0146).
+        sheets_card::word(&mut planned, &mut said, &objects, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
@@ -222,12 +225,21 @@ impl PermissionGate {
                 );
                 continue;
             }
+            let lookup_tool = reader.lookup_tool(&item.call);
+            // Checked without a card too: « Toujours » must not let a formula
+            // or an emptied cell through a simple write (ADR-0146).
+            if lookup_tool == Some(sheets_card::LOOKUP_TOOL)
+                && let Some(reason) = sheets_card::invalid_call(&item.call)
+            {
+                refuse_call(reviewed, item.call, reason);
+                continue;
+            }
             if !item.needs_validation {
                 kept_planned.push(item);
                 kept_said.push(spoken);
                 continue;
             }
-            let Some(lookup_tool) = reader.lookup_tool(&item.call) else {
+            let Some(lookup_tool) = lookup_tool else {
                 kept_planned.push(item);
                 kept_said.push(spoken);
                 continue;
@@ -236,9 +248,11 @@ impl PermissionGate {
                 refuse_call(
                     reviewed,
                     item.call,
-                    "the file could not be named because reading its metadata is set to Never \
-                     (Jamais)"
-                        .to_owned(),
+                    format!(
+                        "the {} could not be named because reading its metadata is set to Never \
+                         (Jamais)",
+                        noun(lookup_tool)
+                    ),
                 );
                 continue;
             }
@@ -252,9 +266,15 @@ impl PermissionGate {
             let _cancel_on_drop = lookup_cancel.clone().drop_guard();
             let outcome = tokio::select! {
                 biased;
-                () = cancel.cancelled() => Err("the turn ended before the file could be named"),
+                () = cancel.cancelled() => {
+                    Err(format!("the turn ended before the {} could be named", noun(lookup_tool)))
+                }
                 () = tokio::time::sleep(TOOL_TIMEOUT) => {
-                    Err("reading the file name timed out before asking the user, so the action was refused")
+                    Err(format!(
+                        "reading the {} name timed out before asking the user, so the action was \
+                         refused",
+                        noun(lookup_tool)
+                    ))
                 }
                 found = reader.object(turn_id, &item.call, lookup_cancel) => Ok(found),
             };
@@ -267,16 +287,11 @@ impl PermissionGate {
                 // `lookup_tool` already required a name from the server:
                 // `Unneeded` (e.g. connection detached mid-review) fails closed.
                 Ok(CallObject::Unknown | CallObject::Unneeded) => {
-                    refuse_call(
-                        reviewed,
-                        item.call,
-                        "the file could not be named before asking the user, so the action was \
-                         refused"
-                            .to_owned(),
-                    );
+                    let reason = unnamed(lookup_tool);
+                    refuse_call(reviewed, item.call, reason.to_owned());
                 }
                 Err(reason) => {
-                    refuse_call(reviewed, item.call, reason.to_owned());
+                    refuse_call(reviewed, item.call, reason);
                     if cancel.is_cancelled() {
                         cancelled = true;
                         for kept in kept_planned.drain(..) {
@@ -294,6 +309,25 @@ impl PermissionGate {
         *planned = kept_planned;
         *said = kept_said;
         objects
+    }
+}
+
+/// What a lookup tool names, as the model reads it.
+fn noun(lookup_tool: &str) -> &'static str {
+    if lookup_tool == sheets_card::LOOKUP_TOOL {
+        "spreadsheet"
+    } else {
+        "file"
+    }
+}
+
+/// What the model reads when the object of a step could not be named.
+fn unnamed(lookup_tool: &str) -> &'static str {
+    if lookup_tool == sheets_card::LOOKUP_TOOL {
+        "the spreadsheet could not be named before asking the user, so nothing was done. Ask the \
+         user for its link, or to link Google Drive so that it can be found by its name"
+    } else {
+        "the file could not be named before asking the user, so the action was refused"
     }
 }
 
