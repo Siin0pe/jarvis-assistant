@@ -1,8 +1,8 @@
-//! Real [`HttpConnector`] + `RmcpSession` against a fake Google Docs MCP
-//! server over Streamable HTTP (ADR-0148): `update_doc` is never offered,
-//! `append_to_doc` and `replace_in_doc` translate right before sending,
-//! Google's approval form is still answered after translation, and the
-//! document title comes from `read_doc`.
+//! Real [`HttpConnector`] + `RmcpSession` against fake Google Docs and
+//! Google Slides MCP servers over Streamable HTTP (ADR-0148): the compound
+//! write tools are never offered, the narrow actions translate right before
+//! sending, Google's approval form is still answered after translation, and
+//! the file's title comes from its read tool.
 
 use std::sync::Arc;
 
@@ -83,7 +83,7 @@ async fn translated_session(
     (fake, session, conn)
 }
 
-fn docs_call(
+fn server_call(
     conn: &jarvis_protocol::Connection,
     tool: &str,
     decision: Option<Decision>,
@@ -114,7 +114,7 @@ async fn docs_session_offers_translated_actions_never_update_doc_and_reads_title
     assert_eq!(names, ["read_doc", "append_to_doc", "replace_in_doc"]);
     assert!(!names.contains(&"update_doc"));
 
-    let append = docs_call(
+    let append = server_call(
         &conn,
         "append_to_doc",
         Some(Decision::Ask),
@@ -134,7 +134,7 @@ async fn docs_session_offers_translated_actions_never_update_doc_and_reads_title
 async fn translated_append_and_replace_answer_googles_approval_and_send_exact_update_doc() {
     let (fake, session, conn) = docs_session(MetadataReply::Missing).await;
 
-    let append = docs_call(
+    let append = server_call(
         &conn,
         "append_to_doc",
         Some(Decision::Ask),
@@ -146,7 +146,7 @@ async fn translated_append_and_replace_answer_googles_approval_and_send_exact_up
         .outcome;
     assert_eq!(outcome, ToolOutcome::Done);
 
-    let replace = docs_call(
+    let replace = server_call(
         &conn,
         "replace_in_doc",
         Some(Decision::Ask),
@@ -191,7 +191,7 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
     let (fake, session, conn) = docs_session(MetadataReply::Missing).await;
 
     for decision in [None, Some(Decision::Allow)] {
-        let append = docs_call(
+        let append = server_call(
             &conn,
             "append_to_doc",
             decision,
@@ -203,7 +203,7 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
         assert_ne!(result.outcome, ToolOutcome::Done, "{decision:?}");
     }
 
-    let direct = docs_call(
+    let direct = server_call(
         &conn,
         "update_doc",
         Some(Decision::Ask),
@@ -251,7 +251,7 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
         ]
     );
 
-    let replace = docs_call(
+    let replace = server_call(
         &conn,
         "replace_in_slides",
         Some(Decision::Ask),
@@ -264,7 +264,7 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
             .await,
         CallObject::Named("Bilan".to_owned())
     );
-    let add = docs_call(
+    let add = server_call(
         &conn,
         "add_slide",
         Some(Decision::Ask),
@@ -277,7 +277,7 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
             .outcome;
         assert_eq!(outcome, ToolOutcome::Done, "{}", call.tool);
     }
-    let direct = docs_call(
+    let direct = server_call(
         &conn,
         "update_presentation",
         Some(Decision::Ask),
