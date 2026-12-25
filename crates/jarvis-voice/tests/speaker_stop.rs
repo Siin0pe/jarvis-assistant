@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use jarvis_protocol::Lang;
 use jarvis_voice::Speaker;
 use tts::{
-    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
-    started, synthesized, turn, wait_for,
+    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, silent, speaker,
+    speaker_with, started, synthesized, turn, wait_for,
 };
 
 const NEXT: &str = "Une nouvelle réponse, après la coupure.";
@@ -243,5 +243,59 @@ fn tts_ended_does_not_wait_for_a_synthesis_under_way() {
     assert_eq!(
         heard(&log.entries()),
         [started("a"), played(FIRST), ended("a")]
+    );
+}
+
+/// A stop after `end_turn` and before the first sound sends `tts.silent`
+/// alone, so the core releases the answer text.
+#[test]
+fn stop_after_end_turn_before_first_sound_sends_tts_silent() {
+    let (speaker, log, woken, release_tx) = speaker_holding(FIRST);
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    wait_for(&log, &woken, &synthesized(FIRST));
+    speaker.stop();
+    release_tx.send(()).unwrap();
+    let entries = wait_for(&log, &woken, &silent("a"));
+    speaker.shutdown();
+    assert_eq!(heard(&log.entries()), [silent("a")], "{entries:#?}");
+}
+
+/// A stop before the first sound followed by `end_turn` sends `tts.silent`
+/// alone.
+#[test]
+fn stop_before_first_sound_then_end_turn_sends_tts_silent() {
+    let (speaker, log, woken, release_tx) = speaker_holding(FIRST);
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    wait_for(&log, &woken, &synthesized(FIRST));
+    speaker.stop();
+    speaker.end_turn(turn("a")).unwrap();
+    release_tx.send(()).unwrap();
+    let entries = wait_for(&log, &woken, &silent("a"));
+    speaker.shutdown();
+    assert_eq!(heard(&log.entries()), [silent("a")], "{entries:#?}");
+}
+
+/// A turn that already sounded before a stop sends `tts.ended` and never
+/// `tts.silent` when its `end_turn` arrives.
+#[test]
+fn a_turn_already_heard_then_cut_sends_no_tts_silent() {
+    let (speaker, log, woken) = speaker();
+    let ten_seconds = "x".repeat(10_000);
+    speaker
+        .speak(ten_seconds.clone(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    wait_for(&log, &woken, &played(&ten_seconds));
+    speaker.stop();
+    wait_for(&log, &woken, &ended("a"));
+    speaker.shutdown();
+    assert_eq!(
+        heard(&log.entries()),
+        [started("a"), played(&ten_seconds), ended("a")]
     );
 }

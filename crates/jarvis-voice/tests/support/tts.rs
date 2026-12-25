@@ -238,6 +238,10 @@ pub(crate) fn ended(id: &str) -> Entry {
     Entry::Event(VoiceEvent::TtsEnded { turn_id: turn(id) })
 }
 
+pub(crate) fn silent(id: &str) -> Entry {
+    Entry::Event(VoiceEvent::TtsSilent { turn_id: turn(id) })
+}
+
 pub(crate) fn synthesized(text: &str) -> Entry {
     Entry::Synthesized(text.to_owned())
 }
