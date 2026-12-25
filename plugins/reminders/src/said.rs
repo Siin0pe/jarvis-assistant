@@ -150,6 +150,13 @@ impl<'a> SaidWhen<'a> {
             .any(|said| delay::names_a_timer(&normalize(said)))
     }
 
+    /// Whether the time words add time or take some off: « rajoute cinq
+    /// minutes », « dix minutes de moins ».
+    pub(crate) fn adds_or_removes(self) -> bool {
+        self.time
+            .is_some_and(|time| delay::adds_or_removes(&normalize(&time.0)))
+    }
+
     /// Whether neither field is given.
     pub(crate) const fn is_absent(self) -> bool {
         self.day.is_none() && self.time.is_none()

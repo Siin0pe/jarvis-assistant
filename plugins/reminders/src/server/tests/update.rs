@@ -105,6 +105,24 @@ async fn a_duration_that_cannot_be_read_leaves_the_timer_running() {
 }
 
 #[tokio::test]
+async fn time_added_to_a_timer_is_not_counted_from_now() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    for words in ["cinq minutes de plus", "rajoute cinq minutes"] {
+        let fields = json!({ "timeSaid": words, "at": "2026-12-24T13:22" });
+        let told = refused(&server, &id, fields).await;
+        assert!(
+            told.starts_with("nothing was changed: timeSaid adds or removes time"),
+            "{told}"
+        );
+    }
+    let fields = json!({ "timeSaid": "", "at": "2026-12-24T13:22" });
+    let (is_error, told) = update(&server, &id, fields).await;
+    assert!(!is_error, "{told}");
+    assert!(told.contains("next 2026-12-24 13:22"), "{told}");
+}
+
+#[tokio::test]
 async fn an_hour_with_no_date_leaves_the_timer_running() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_timer(&dir).await;

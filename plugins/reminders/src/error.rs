@@ -16,6 +16,13 @@ pub enum RemindersError {
     /// was.
     #[error("nothing was changed: {}", .0.reason())]
     Unchanged(MissingWhen),
+    /// The words of a change add time to a timer or take some off: counted
+    /// from now, they would replace its whole duration.
+    #[error(
+        "nothing was changed: timeSaid adds or removes time. Work out \"at\" from the timer's \
+         end in reminders.list and call the tool again now with timeSaid empty, without asking."
+    )]
+    Relative,
     /// A change gives the user's words and no date: only a timer is counted
     /// from them.
     #[error(

@@ -24,8 +24,9 @@ pub(super) enum NewDate {
 /// # Errors
 ///
 /// [`RemindersError::Unchanged`] or [`RemindersError::NoNewDate`] when the
-/// user's words give no date and the model wrote none, and the errors of a
-/// date the model wrote wrong.
+/// user's words give no date and the model wrote none,
+/// [`RemindersError::Relative`] when they add time to a timer or take some
+/// off, and the errors of a date the model wrote wrong.
 pub(super) fn new_date(
     reminder: &Reminder,
     arguments: &UpdateArgs,
@@ -47,6 +48,9 @@ pub(super) fn new_date(
         .chain(&arguments.text)
         .find(|text| said.names_a_timer(text));
     if once && let Some(text) = timer {
+        if said.adds_or_removes() {
+            return Err(RemindersError::Relative);
+        }
         let written = at.as_ref().and_then(|at| at.as_ref().ok()).copied();
         if let Some(ends) = said
             .delayed(text, written, &now)
