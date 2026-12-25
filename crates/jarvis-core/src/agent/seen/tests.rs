@@ -107,6 +107,40 @@ fn the_name_of_an_id_is_the_one_its_listing_gives() {
 }
 
 #[test]
+fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
+    let close = |id: &str| ToolCall {
+        id: ToolCallId::new("t1.3"),
+        plugin_id: PluginId::new("jarvis.system"),
+        tool: "system.close_window".to_owned(),
+        arguments: json!({ "id": id }),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    let windows = listed(
+        "Open windows, the front one first:\n\
+         - w10: « Word: Rapport annuel »\n\
+         - w42: « Music: A song » (minimized)\n\
+         - w9: « Browser: Lire « Dune » — Notes » (minimized)",
+    );
+    let messages = [windows];
+    assert!(by_pointers(close("w42"), &ids(), &messages).is_ok());
+    assert!(by_pointers(close("w4"), &ids(), &messages).is_err());
+    assert_eq!(
+        name_by_pointers(&close("w10"), &ids(), &messages),
+        Some("Word: Rapport annuel")
+    );
+    assert_eq!(
+        name_by_pointers(&close("w42"), &ids(), &messages),
+        Some("Music: A song")
+    );
+    assert_eq!(
+        name_by_pointers(&close("w9"), &ids(), &messages),
+        Some("Browser: Lire « Dune » — Notes")
+    );
+}
+
+#[test]
 fn an_object_not_surely_named_has_no_name() {
     let call = cancel(&json!(ID));
     let other = format!("- {ID}: « Autre chose » (once)");
