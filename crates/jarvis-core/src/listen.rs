@@ -407,13 +407,11 @@ impl ListenController {
         let cut = {
             let mut timers = self.timers.lock();
             timers.speaking = false;
-            let cut = std::mem::take(&mut timers.speech_cut);
-            if cut {
-                self.arm_exchange(&mut timers);
-            }
-            cut
+            std::mem::take(&mut timers.speech_cut)
         };
-        if !cut {
+        if cut {
+            self.cut_spoken_in_order().await;
+        } else {
             self.answered_in_order().await;
         }
     }
