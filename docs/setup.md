@@ -34,7 +34,8 @@ Run from the repository root.
 | Type-check the frontend | `npm run check` (svelte-check) |
 | See the HUD replay a scripted stream | `npm run dev`, then open `http://localhost:1420/?demo=<name>` (`&t=<ms>` stops the clock, `&speed=<x>`), names in `crates/jarvis-shell/src/lib/protocol/fixtures/` |
 | Test the HUD's design tokens (contrast of both themes) | `node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs` |
-| Test the capture bench's list rules | `node --test crates/jarvis-shell/bench/list.test.mjs` |
+| Test the rules of the capture bench's list and of the keyboard walk | `npm run test:bench -w jarvis-shell` |
+| Walk the HUD's screens with the keyboard alone (not in CI) | `npm run keyboard -w jarvis-shell` ([what it checks](research/keyboard-and-silent-use.md)) |
 | Capture the HUD's screens, beside their mockups, and their animations as GIFs | `npm run screens -w jarvis-shell` ([details](#hud-captures)) |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
@@ -232,7 +233,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 | Job | Checks |
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
-| Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
+| Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the tests of the capture bench's list and of the keyboard walk's rules (`npm run test:bench`) and `npm run build` |
 | MSRV | `cargo +1.101 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, the files agents read (`check-agent-docs.mjs`; a change to an `AGENTS.md`, a `CLAUDE.md` or `docs/rules/` runs only this job), Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
