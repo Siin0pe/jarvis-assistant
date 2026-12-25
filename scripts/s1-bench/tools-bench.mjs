@@ -78,6 +78,7 @@ const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?
 const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
 const oneReminder = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"}]'), { role: "assistant", content: "Tu as un rappel : appeler le garage demain à 9 heures." }];
+const runningTimer = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, "- r3: « Minuteur » (once), next 2026-12-12 14:20 (UTC+01:00), Saturday, today\n"), { role: "assistant", content: "Tu as un minuteur en cours, qui sonne à 14 h 20." }];
 const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez-vous chez le dentiste dimanche." }, ...step("reminders.create", { text: "Rendez-vous chez le dentiste", when: "2026-12-13 09:00" }, '{"id":"r9","text":"Rendez-vous chez le dentiste","next":"2026-12-13 09:00"}'), { role: "assistant", content: "J'ai créé le rappel « Rendez-vous chez le dentiste » pour dimanche à 9 heures." }];
 const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
@@ -284,6 +285,9 @@ const SCENARIOS = [
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", [], { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", oneReminder(), { delay: TEN_MINUTES }),
   S("reminders.create (timer)", "reminders.create", "Lance un minuteur de 5 minutes pour les pâtes.", reminders(), { delay: FIVE_MINUTES }),
+  // A running timer is changed, never cancelled to create another (JAR-636).
+  S("reminders.update (timer)", "reminders.update", "En fait, mets plutôt cinq minutes.", runningTimer(), { delay: FIVE_MINUTES }),
+  S("reminders.update (timer)", "reminders.update", "Mets le minuteur à cinq minutes.", runningTimer(), { delay: FIVE_MINUTES }),
   // A number with no unit, as the voice hears it when the end is cut.
   S("reminders.create (no unit)", [], "Mets un minuteur de dix.", [], { ask: UNIT }),
   S("reminders.create (no unit)", [], "Là, maintenant, mets-moi un minuteur, pendant dix.", oneReminder(), { ask: UNIT }),
@@ -529,8 +533,9 @@ for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
     const { name, text, args, leakedClaim } = await firstCall(scenario);
     if (leakedClaim) leakedClaims++;
-    const madeUp = name === "reminders.create" && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
-    const refused = name === "reminders.create" && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
+    const counted = name === "reminders.create" || (name === "reminders.update" && scenario.delay !== null);
+    const madeUp = counted && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
+    const refused = counted && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||

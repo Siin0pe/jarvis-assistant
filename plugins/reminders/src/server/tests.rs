@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
+mod update;
+
 fn arguments(value: &Value) -> Map<String, Value> {
     value.as_object().expect("an object").clone()
 }

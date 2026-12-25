@@ -12,6 +12,17 @@ pub enum RemindersError {
     /// actually gave (`daySaid`, `timeSaid`).
     #[error(transparent)]
     Missing(#[from] MissingWhen),
+    /// The words of a change give no delay to count: the reminder stays as it
+    /// was.
+    #[error("nothing was changed: {}", .0.reason())]
+    Unchanged(MissingWhen),
+    /// A change gives the user's words and no date: only a timer is counted
+    /// from them.
+    #[error(
+        "nothing was changed: the new date is missing. Work out \"at\" from today and the \
+         user's words and call the tool again now, without asking."
+    )]
+    NoNewDate,
     /// An argument that names no usable date or time zone.
     #[error("{0}")]
     Invalid(String),

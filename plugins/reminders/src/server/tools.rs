@@ -101,11 +101,13 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             UPDATE,
-            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew.",
+            "Change a reminder's text, date, time zone or repeat. A new date or repeat starts it anew. To change how long a timer lasts (\"mets plutôt cinq minutes\"), call this with timeSaid, never cancel it to create another: it then counts from now.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
                     "id": id(),
+                    "daySaid": day_said(),
+                    "timeSaid": time_said(),
                     "text": text(),
                     "at": at(),
                     "timeZone": time_zone(),

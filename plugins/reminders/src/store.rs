@@ -198,6 +198,34 @@ impl Store {
         change: Change,
         now_ms: u64,
     ) -> Result<String, RemindersError> {
+        self.change(id, change, None, now_ms)
+    }
+
+    /// [`update`](Self::update), for a delay that ends at the instant `ends`,
+    /// of which the new date of `change` is the local time, as
+    /// [`create_at`](Self::create_at).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`update`](Self::update).
+    pub(crate) fn update_at(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: jiff::Timestamp,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
+        self.change(id, change, Some(ends), now_ms)
+    }
+
+    /// Changes a reminder, to its new date or to the instant `ends`.
+    fn change(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: Option<jiff::Timestamp>,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
         let reschedules = change.reschedules();
         let index = self
             .reminders
@@ -229,9 +257,13 @@ impl Store {
         }
         reminder.check()?;
         if reschedules {
-            to_come(&reminder, now_ms)?;
+            let ends = ends.map(model::millis).transpose()?;
+            let first = reminder.first_ms()?;
             reminder.last_rung_ms = None;
-            reminder.snoozed_until_ms = None;
+            reminder.snoozed_until_ms = ends.filter(|ends| *ends != first);
+            if reminder.snoozed_until_ms.is_none() {
+                to_come(&reminder, now_ms)?;
+            }
         }
         let after = describe(&reminder, now_ms)?;
         self.reminders[index] = reminder;
