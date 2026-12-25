@@ -30,7 +30,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 61: `CatalogueId::GoogleDocs`, `ConnectionReading::Documents`, and `ConnectionChange::{AppendToDocuments, ReplaceInDocuments}` are added.
+- `PROTOCOL_VERSION` is 62: `CatalogueId::GoogleDocs`, `ConnectionReading::Documents`, and `ConnectionChange::{AppendToDocuments, ReplaceInDocuments}` are added.
 - Google Slides (JAR-590) reuses `Translated` directly for `replace_in_slides` and `add_slide` behind `update_presentation`.
 - Formatting, tables, images, comments, suggestions, multiple tabs and empty document creation remain out of scope (document creation goes through Google Drive).
 - No release ships with Google Docs enabled until the Google Docs API (`docs.googleapis.com`) and the Docs MCP API (`docsmcp.googleapis.com`) are enabled in Jarvis's Google Cloud project and `documents` (sensitive) is added to OAuth verification (JAR-504).
