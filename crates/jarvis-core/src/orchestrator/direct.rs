@@ -96,10 +96,7 @@ impl Orchestrator {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => {
-                self.interrupt_said(speech_end_ms).await;
-                self.forget_awaited();
-            }
+            DirectCommand::Interrupt => self.interrupt_said(speech_end_ms).await,
             DirectCommand::Pause => self.pause(lang).await,
             DirectCommand::EndSession => {
                 self.end_conversation().await;

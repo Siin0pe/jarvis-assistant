@@ -14,10 +14,12 @@ use crate::support::orchestrator as support;
 
 use std::time::Duration;
 
-use fakes::{Behavior, FakeTools, calls, says};
-use jarvis_protocol::{Awaits, Command, CommandOutcome, Lang, TurnId};
+use fakes::{Answer, Behavior, FakeTools, calls, says, text};
+use jarvis_protocol::{
+    Awaits, Command, CommandOutcome, Event, Lang, Timestamp, TurnId, VoiceEvent, VoiceHealth,
+};
 use serde_json::json;
-use support::{Setup, ask, said, setup, spoken_turn, until_ended, wake};
+use support::{NOW_MS, Setup, ask, said, setup, spoken_turn, until, until_ended, wake};
 
 fn quiz() -> std::sync::Arc<FakeTools> {
     let awaits = Awaits {
@@ -107,4 +109,63 @@ async fn a_pause_or_a_stop_from_the_screen_frees_the_next_request() {
         left(&s, &first).await;
         assert_eq!(next_request(&mut s).await, 1, "{command:?}");
     }
+}
+
+#[tokio::test]
+async fn a_stop_said_over_the_turn_that_asks_frees_the_next_request() {
+    let answers = vec![
+        calls(&[("study.quiz_start", "{}")]),
+        Answer::Hang(text(&["Qui"])),
+        says(&["Bravo."]),
+    ];
+    let mut s = setup(answers, quiz(), true);
+    // Its task goes on once the handle is dropped, until the orchestrator is.
+    drop(s.orchestrator.listen().unwrap());
+    wake(&s.orchestrator, &mut s.events).await;
+    let first = s.orchestrator.submit(ask("Interroge-moi.")).await.unwrap();
+    // The tool has declared its wait once the model is asked again.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while s.model.requests().len() < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the turn never went on");
+    s.voice.emit(said("Stop.", Lang::Fr));
+    until_ended(&mut s.events, &first).await;
+    left(&s, &first).await;
+    assert_eq!(next_request(&mut s).await, 1);
+}
+
+#[tokio::test]
+async fn a_stop_heard_once_the_next_turn_runs_keeps_the_wait() {
+    let mut s = setup(
+        vec![
+            calls(&[("study.quiz_start", "{}")]),
+            says(&["Qui ?"]),
+            Answer::Hang(text(&["Victor"])),
+        ],
+        quiz(),
+        true,
+    );
+    drop(s.orchestrator.listen().unwrap());
+    wake(&s.orchestrator, &mut s.events).await;
+    let first = spoken_turn(&mut s, "Interroge-moi.", Lang::Fr).await;
+    s.orchestrator.submit(ask("Victor Hugo")).await.unwrap();
+
+    // Said before that request: its transcript comes late.
+    s.voice.emit(VoiceEvent::Final {
+        text: "Stop.".into(),
+        lang: Lang::Fr,
+        speech_end_ms: Timestamp::new(NOW_MS - 1),
+    });
+    // The voice's events are handled in order: this one comes after it.
+    s.voice.emit(VoiceEvent::Health {
+        health: VoiceHealth::NoDevice,
+    });
+    until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::VoiceHealth { .. })
+    })
+    .await;
+    assert!(waits(&s, &first).await);
 }
