@@ -1,4 +1,4 @@
-use jarvis_protocol::{CORE_PLUGIN, Localized, ToolConfirmation, ToolLabel};
+use jarvis_protocol::{CORE_PLUGIN, Localized, ToolConfirmation};
 use serde_json::json;
 
 use super::*;
@@ -168,6 +168,16 @@ fn a_refused_connection_says_a_short_step_not_its_card() {
         receipt(&added, &rules, Refused, None, Lang::Fr).as_deref(),
         Some("Ajouter la connexion mcp.example.com")
     );
+}
+
+#[test]
+fn a_refused_plugin_is_said_by_its_name() {
+    let rules = core_policy("plugins.enable").expect("a policy");
+    let mut enable = call(CORE_PLUGIN, "plugins.enable");
+    enable.arguments = json!({ "plugin": "jarvis.files" });
+    let said = receipt(&enable, &rules, Refused, Some("Fichiers"), Lang::Fr).expect("a receipt");
+    assert!(said.ends_with(" : « Fichiers »"), "{said}");
+    assert!(!said.contains("jarvis.files"), "{said}");
 }
 
 #[test]

@@ -4,7 +4,8 @@
 //! model's answer, so they hold when the answer is wrong.
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, Lang, PermissionReason, ToolCall, ToolEffect, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, Lang, PermissionReason, ToolCall, ToolEffect, ToolLabel, ToolOutcome,
+    ToolRules,
 };
 
 use super::assess::brief;
@@ -69,9 +70,18 @@ fn finished(step: &str, lang: Lang) -> String {
 /// The step as its card names it, a file by its name, else the tool's label,
 /// else words: never the tool's name, which means nothing to the user.
 fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> String {
+    // The object is given by a value the user may not know, a plugin's
+    // identifier (`plugins.enable`): its name says it, not the summary.
+    if let (Some(name), Some(label), true) = (name, &rules.label, rules.ids.is_empty()) {
+        return format!(
+            "{}{}",
+            labelled(label, lang),
+            named_card::quoted(name, lang)
+        );
+    }
     if let Some(template) = &rules.summary {
         let mut step = brief(template.get(lang), &call.arguments, &rules.paths);
-        if let Some(name) = name.filter(|_| !rules.ids.is_empty()) {
+        if let Some(name) = name {
             step.push_str(&named_card::quoted(name, lang));
         }
         return step;
@@ -86,12 +96,18 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
         return summary.clone();
     }
     match (&rules.label, lang) {
-        (Some(label), Lang::Fr) => label.fr.clone(),
-        (Some(label), Lang::En) => label.en.clone(),
+        (Some(label), _) => labelled(label, lang).to_owned(),
         (None, Lang::Fr) if online => "Une action en ligne".to_owned(),
         (None, Lang::En) if online => "An action online".to_owned(),
         (None, Lang::Fr) => "Une action".to_owned(),
         (None, Lang::En) => "An action".to_owned(),
+    }
+}
+
+fn labelled(label: &ToolLabel, lang: Lang) -> &str {
+    match lang {
+        Lang::Fr => &label.fr,
+        Lang::En => &label.en,
     }
 }
 
