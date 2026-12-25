@@ -363,12 +363,11 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
     s.clock.set(NOW_MS + 5_001);
     tokio::time::advance(Duration::from_millis(5_001)).await;
     // First cleared when started, then replaced by `after_start`.
-    let mut seen = Vec::new();
-    seen.push(s.next_upcoming_paused().await);
-    if seen.last() == Some(&None) {
-        seen.push(s.next_upcoming_paused().await);
-    }
-    assert_eq!(seen.last(), Some(&Some(after_start)));
+    let next = match s.next_upcoming_paused().await {
+        None => s.next_upcoming_paused().await,
+        some => some,
+    };
+    assert_eq!(next, Some(after_start));
     assert_eq!(s.calendar.reads(), 3);
 
     // 4. Five minutes later, periodic refresh runs again.

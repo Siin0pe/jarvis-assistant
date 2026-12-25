@@ -79,7 +79,7 @@ pub(crate) fn extract(result: &CallToolResult, now: Timestamp) -> Option<Upcomin
         return None;
     }
     let structured = result.structured_content.as_ref()?;
-    let response: ListEventsResponse = serde_json::from_value(structured.clone()).ok()?;
+    let response = ListEventsResponse::deserialize(structured).ok()?;
     let events = response.events?;
     let now_ms = now.get();
     let latest_ms = now_ms.saturating_add(SEVEN_DAYS_MS);

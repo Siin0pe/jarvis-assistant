@@ -29,7 +29,7 @@ use crate::events::EventBus;
 
 /// How often a permitted connected source is read again when nothing else
 /// triggers a refresh: 5 minutes (ADR-0086 precedent, ADR-0151, proposed).
-pub const REFRESH_EVERY: Duration = Duration::from_secs(5 * 60);
+pub const REFRESH_EVERY: Duration = Duration::from_mins(5);
 
 /// In-flight read results waiting for the watcher task; at most one read per
 /// connected source runs at once, so 16 holds more than any desktop setup.
@@ -41,8 +41,8 @@ const READ_RESULTS_KEPT: usize = 16;
 const PENDING_CALLS_KEPT: usize = 64;
 
 /// Whether the user hid the upcoming line
-/// (`jarvis_protocol::DisplaySettings::hide_upcoming`), read at start and
-/// after any bus lag so the watcher never keeps a stale flag.
+/// ([`DisplaySettings::hide_upcoming`](jarvis_protocol::DisplaySettings::hide_upcoming)),
+/// read at start and after any bus lag so the watcher never keeps a stale flag.
 pub type HiddenFlag = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// Owns the single background task that reads permitted connected sources and
