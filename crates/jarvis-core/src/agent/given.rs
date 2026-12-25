@@ -136,7 +136,7 @@ mod tests {
             text: "Décale-le à 19 heures.".to_owned(),
         }]);
         let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked]);
-        assert!(run.is_empty());
+        assert!(run.is_empty(), "{run:?}");
         assert!(matches!(
             refused.as_slice(),
             [ChatMessage::Tool { text, .. }] if text == DAY_NOT_SAID
