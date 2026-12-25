@@ -69,17 +69,6 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-      - name: Install cargo-modules
-        if: steps.changes.outputs.code == 'true'
-        # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
-        run: cargo install cargo-modules@0.28.0 --locked
-
-      - name: Check that each outside crate stays in the module that owns it
-        if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
-        # violations are in the script.
-        run: node .github/scripts/check-crate-responsibilities.mjs
-
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.code == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
@@ -189,6 +178,12 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
+
+      - name: Check that each outside crate stays in the module that owns it
+        if: steps.changes.outputs.code == 'true'
+        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
+        # violations are in the script.
+        run: node .github/scripts/check-crate-responsibilities.mjs
 
   frontend:
     name: Frontend
