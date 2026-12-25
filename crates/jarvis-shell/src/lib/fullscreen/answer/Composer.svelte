@@ -241,7 +241,7 @@
 
 <svelte:window onkeydown={onwindowkey} onclick={onwindowclick} onpaste={onwindowpaste} />
 
-<div class="composer" bind:this={composer}>
+<div class="composer" class:beside={answering || listening} bind:this={composer}>
   {#if open}
     <form onsubmit={submit}>
       <button
@@ -318,7 +318,7 @@
   input,
   textarea {
     box-sizing: border-box;
-    width: clamp(180px, 24vw, 420px);
+    width: clamp(220px, 24vw, 420px);
     min-height: var(--target-compact);
     padding: 0 var(--space-4);
     border: 0;
@@ -332,6 +332,13 @@
     max-height: 25vh;
     line-height: var(--leading-body);
     resize: none;
+  }
+
+  /* Beside « Mettre l'écoute en pause », the row leaves the voice's button in
+     the window, 960 px wide at least: 830 px is the rest of the row. */
+  .beside input,
+  .beside textarea {
+    width: clamp(130px, min(24vw, 100vw - 830px), 420px);
   }
 
   input::placeholder {

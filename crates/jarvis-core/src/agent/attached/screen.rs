@@ -32,9 +32,11 @@ const PICTURES: [&str; 14] = [
 const PICTURES_AFTER: [&str; 6] = ["shot", "shots", "capture", "captures", "bleu", "bleus"];
 
 /// What sets aside the screen it comes before: « pas mon écran », « a blue
-/// screen », and « cet écran », the one on the image.
-const ASIDE: [&str; 13] = [
+/// screen », « cet écran », the one on the image, and « en plein écran », a way
+/// to show something.
+const ASIDE: [&str; 15] = [
     "pas", "non", "not", "blue", "ce", "cet", "ces", "this", "these", "un", "des", "a", "an",
+    "plein", "full",
 ];
 
 /// The French words that make « screen » a capture: « le screen ».
@@ -168,6 +170,8 @@ mod tests {
             "Fais une description de cette capture d'écran",
             "Take a look at this screenshot",
             "J'ai pris une capture d'écran, tu vois quoi ?",
+            "Mets la fenêtre en plein écran et décris cette image",
+            "Go full screen, then describe this picture",
         ] {
             assert!(!names_the_screen(text), "{text}");
         }

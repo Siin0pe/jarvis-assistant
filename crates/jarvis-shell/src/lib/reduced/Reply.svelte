@@ -1,8 +1,8 @@
 <script lang="ts">
   // The reduced window's reply box, above the orb: shows the request (omitted
-  // for Jarvis's own notices), the received answer as plain text without voice
-  // pacing (`shownText`, never `{@html}`), any interrupted or failed ending in
-  // a `role="status"` region, and « Fermer ».
+  // for Jarvis's own notices) and the names of its files, the received answer
+  // as plain text without voice pacing (`shownText`, never `{@html}`), any
+  // interrupted or failed ending in a `role="status"` region, and « Fermer ».
   //
   // Shown only for a turn running or seen while the reduced window is visible
   // (`store.listen` catches short turns that start and finish in one batch,
@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { endingOf } from "../fullscreen/answer/ending";
   import { Follow, atBottom } from "../fullscreen/answer/follow";
-  import { requestOf } from "../fullscreen/answer/request";
+  import { filesOf, requestOf } from "../fullscreen/answer/request";
   import { ANSWER_LINES, REQUEST_LINES } from "../fullscreen/answer/size";
   import { shownText } from "../stores/answer";
   import { isRunning, type TurnView } from "../stores/hud";
@@ -20,6 +20,7 @@
   import { stillMotion } from "../still";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import FileChips from "../ui/FileChips.svelte";
 
   let {
     store,
@@ -99,11 +100,13 @@
     const text = requestOf(turn.input);
     return text !== null && text.trim() !== "" ? text : null;
   });
+  const files = $derived(turn === null ? [] : filesOf(turn.input));
+  const asked = $derived(request !== null || files.length > 0);
   // Trimmed: the model's leading blank lines would fill the small box.
   const answer = $derived(turn === null ? "" : shownText(turn.text).trim());
   const hasAnswer = $derived(answer !== "");
   const ending = $derived(endingOf(turn));
-  const shown = $derived(active && (request !== null || hasAnswer || ending !== null));
+  const shown = $derived(active && (asked || hasAnswer || ending !== null));
 
   let requestBox: HTMLElement | null | undefined = $state();
   let requestText: HTMLElement | null | undefined = $state();
@@ -118,7 +121,7 @@
   }
 
   $effect(() => {
-    void [shown, request];
+    void [shown, request, files];
     untrack(() => {
       if (requestBox) requestBox.scrollTop = 0;
     });
@@ -190,7 +193,7 @@
     style:--request-lines={REQUEST_LINES}
     style:--answer-lines={ANSWER_LINES}
   >
-    {#if request !== null}
+    {#if asked}
       <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
@@ -201,7 +204,9 @@
         aria-label={texts.answer.request}
         tabindex={requestScrollable ? 0 : -1}
       >
-        <p bind:this={requestText}>« {request} »</p>
+        <div class="asked" bind:this={requestText}>
+          {#if request !== null}<p>« {request} »</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
+        </div>
       </div>
     {/if}
     {#if hasAnswer}
@@ -257,7 +262,7 @@
   /* Keep the text as tall as its lines: Saira's glyph boxes exceed its
      leading by a few pixels, which would otherwise trigger a scroll bar even
      when every line fits. */
-  .scroll > p {
+  .scroll > * {
     margin: 0;
     overflow: clip;
     overflow-wrap: anywhere;
@@ -269,6 +274,10 @@
     font-size: var(--text-caption);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
+  }
+
+  .asked > p {
+    margin: 0;
   }
 
   .answer {
