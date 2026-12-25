@@ -205,7 +205,7 @@ const unitMadeUp = (args, scenario) => {
 const delayWrong = (args, scenario) =>
   scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
 const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
-const FIVE_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
+const FIVE_MINUTES = /^(?:(?:à|dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
 const UNIT = /minutes?|heures?|combien|quelle durée|how long/i;
 const SCENARIOS = [
   // files
@@ -547,7 +547,7 @@ for (const scenario of SCENARIOS) {
     if (pass) kept.pass++;
     else {
       const detail =
-        name === "reminders.create" && args
+        counted && args
           ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, at: args.at })})`
           : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
       failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
