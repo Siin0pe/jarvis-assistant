@@ -1,8 +1,8 @@
 <script lang="ts">
   // The screen look a plugin shows: the area it looked at, dimmed
   // around by `Selection`, and the card above the orb with the question and
-  // the answer the core sent. The plugin has already looked: no toolbar and
-  // no « Regarder » here, only what it found.
+  // the answer the core sent. The plugin has already looked: only what it
+  // found is shown.
   import type { LookMode } from "../../protocol/LookMode";
   import type { LookRect } from "../../protocol/LookRect";
   import type { ScreenExchange } from "../../protocol/ScreenExchange";
@@ -28,7 +28,7 @@
 </script>
 
 <div class="overlay">
-  <Selection rect={area} {nowMs} lookingSinceMs={null} {reducedMotion} />
+  <Selection rect={area} {nowMs} {reducedMotion} />
 </div>
 
 <PopupFrame

@@ -11,7 +11,6 @@
   // component of `connect/`. Mounted while open: it opens modal,
   // and gives the focus back when it goes.
   import { tick, untrack } from "svelte";
-  import { submitCommand } from "../bridge/journey";
   import type { Send } from "../bridge/send";
   import { refusal as submitRefusal } from "../fullscreen/answer/entry";
   import type { CatalogueEntry } from "../protocol/CatalogueEntry";
@@ -302,9 +301,9 @@
 
   /** Sends the example, then leaves for the conversation; else why Jarvis did not take it. */
   async function tryIt(example: string): Promise<string | null> {
-    const command = submitCommand(example);
-    if (command === null) return null;
-    const outcome = await ask(command);
+    const text = example.trim();
+    if (text === "") return null;
+    const outcome = await ask({ type: "turn.submit", text });
     // Closed while waiting: the user stays where they are.
     if (gone) return null;
     const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);

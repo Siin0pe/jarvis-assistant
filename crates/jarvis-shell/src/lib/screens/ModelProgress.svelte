@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The models' progress, shared by the first-launch screen and the
+  // The models' progress, shared by « Réglages, Modèle » and the
   // journey's « Le téléchargement » step: the whole's bytes and the
   // core's time left, one row per part with its own bytes and state, a pause,
   // a resume, and « Réessayer » under the row that failed. It shows what

@@ -40,7 +40,6 @@ export default [
     ["microphone", "mic", "failed"],
     ["microphone", "mic", "timeout"],
   ].map(([step, key, value]) => ({ name: `journey-${step}-${value}`, demo: "journey", query: { step, [key]: value }, t: 1600 })),
-  screen("onboarding", 3000),
   screen("autostart_question", 800),
   {
     name: "journey-next",
@@ -177,7 +176,5 @@ export default [
 
   // Popups.
   screen("popup_web", 2600),
-  screen("popup_screen", 4400),
-  screen("popup_file", 2700),
   screen("popup_office", 4000),
 ];

@@ -16,7 +16,7 @@ import type { ModelPart } from "../protocol/ModelPart";
 
 /** The instant the mockup draws: « 8,1 Go sur 13,4 Go », about 3 minutes left. */
 export const ONBOARDING_STILL_MS = 1_600;
-/** Where the stream ends: every model ready, « Continuer » enabled. */
+/** Where the stream ends: every model ready. */
 export const ONBOARDING_END_MS = 5_000;
 
 const GB = 1_000_000_000;

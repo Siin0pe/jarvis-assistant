@@ -4,14 +4,12 @@
   // Values belong to the demo, so the controls can be tried; none reaches the core.
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
-  import Chip from "../ui/Chip.svelte";
   import Kbd from "../ui/Kbd.svelte";
   import Panel from "../ui/Panel.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
-  import Slider from "../ui/Slider.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
@@ -20,21 +18,13 @@
   let model = $state("standard");
   let wake = $state(true);
   let speak = $state(true);
-  let volume = $state(60);
   let voice = $state("deep");
   let microphone = $state("system");
   let web = $state(true);
   let lightTheme = $state(false);
   let search = $state("");
-  let chip = $state("web");
 
   const MICROPHONES = [{ value: "system", label: "Micro du système" }];
-  const CHIPS = [
-    { id: "web", label: "Web" },
-    { id: "screen", label: "Écran" },
-    { id: "files", label: "Fichiers" },
-    { id: "settings", label: "Réglages" },
-  ];
 </script>
 
 <div class="boards">
@@ -59,9 +49,6 @@
           </SettingRow>
           <SettingRow label="Répondre à voix haute">
             {#snippet control(id)}<Checkbox {id} bind:checked={speak} />{/snippet}
-          </SettingRow>
-          <SettingRow label="Volume de la voix">
-            {#snippet control(id)}<Slider {id} bind:value={volume} />{/snippet}
           </SettingRow>
           <SettingRow label="Voix de Jarvis">
             {#snippet control(id)}<Select {id} options={VOICES} bind:value={voice} />{/snippet}
@@ -95,7 +82,7 @@
   </section>
 
   <section class="board full" aria-labelledby="b-full">
-    <h3 id="b-full" class="text-caption">Plein écran · panneaux et raccourcis</h3>
+    <h3 id="b-full" class="text-caption">Plein écran · panneaux</h3>
     <div class="panels">
       <Panel title="Recherche web">
         <p class="text-caption flush">3 pages</p>
@@ -104,11 +91,6 @@
         <p class="text-caption flush">Deux crochets, fond plein</p>
       </Panel>
     </div>
-    <nav aria-label="Fonctions" class="row">
-      {#each CHIPS as item (item.id)}
-        <Chip selected={chip === item.id} onclick={() => (chip = item.id)}>{item.label}</Chip>
-      {/each}
-    </nav>
   </section>
 
   <section class="board install" aria-labelledby="b-install">
