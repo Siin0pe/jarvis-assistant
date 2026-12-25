@@ -70,6 +70,7 @@ fn only_what_the_answer_covers_gives_way_to_it() {
         !refusal.gives_way_to(given)
             && !refusal.gives_way_to("Voici les mails qui parlent de ton agenda :")
             && !refusal.gives_way_to("Voici les mails de ton agenda :")
+            && !refusal.gives_way_to("Voici les mails mentionnant ton agenda :")
     }));
     assert!(Opening::Announcement.gives_way_to(given));
     for next in [

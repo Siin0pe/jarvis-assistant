@@ -187,10 +187,11 @@ fn presented(sentence: &str) -> Option<Vec<String>> {
     let determined = words(rest)
         .next()
         .is_some_and(|word| DETERMINERS.contains(&word));
-    // The first word is the determiner, and « des » attaches only later.
+    // The first word is the determiner: another one, or « des » later, opens
+    // what is only mentioned (« les mails mentionnant ton agenda »).
     let head = words(rest)
         .skip(1)
-        .take_while(|word| !ATTACHES.contains(word));
+        .take_while(|word| !ATTACHES.contains(word) && !DETERMINERS.contains(word));
     (determined && bare.ends_with(':') && !tells_a_limit(bare)).then(|| content(head))
 }
 
