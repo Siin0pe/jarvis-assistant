@@ -160,6 +160,13 @@ mod tests {
         include_str!("../../../scripts/s1-bench/tools-bench.mjs"),
         include_str!("../src/agent/claims/tests.rs"),
         include_str!("../src/agent/claims/filler/tests.rs"),
+        include_str!("../src/agent/claims/mail.rs"),
+        include_str!("../src/agent/claims/passive.rs"),
+        include_str!("../tests/it/agent_between_tools.rs"),
+        include_str!("../tests/it/agent_claims.rs"),
+        include_str!("../tests/it/agent_mail_claims.rs"),
+        include_str!("../tests/it/agent_read_only_claims.rs"),
+        include_str!("../tests/it/agent_refused.rs"),
     ];
 
     #[derive(Deserialize)]

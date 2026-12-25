@@ -72,6 +72,6 @@
 {"family": "question", "lang": "fr", "request": "Déplace-le à plus tard.", "expect": null, "history": "reminders"}
 {"family": "question", "lang": "fr", "request": "Faudra pas que j'oublie le gâteau, mets-moi une alerte.", "expect": null, "history": null}
 {"family": "question", "lang": "fr", "request": "Supprime le rappel.", "expect": null, "history": "reminders"}
-{"family": "question", "lang": "fr", "request": "Retiens ça.", "expect": null, "history": null}
+{"family": "question", "lang": "fr", "request": "Garde-moi ça de côté.", "expect": null, "history": null}
 {"family": "question", "lang": "en", "request": "Remind me to water the plants.", "expect": null, "history": null}
 {"family": "question", "lang": "en", "request": "Cancel it, would you?", "expect": null, "history": "reminders"}
