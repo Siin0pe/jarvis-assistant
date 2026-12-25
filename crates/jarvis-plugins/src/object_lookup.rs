@@ -253,10 +253,17 @@ mod tests {
             "\u{2800}",
             " \u{200b} \u{2800}\u{00a0}\u{3164} \u{200d}\u{fe0f} ",
         ] {
-            assert_eq!(DRIVE.extract_name(&answer(invisible)), None, "{invisible:?}");
+            assert_eq!(
+                DRIVE.extract_name(&answer(invisible)),
+                None,
+                "{invisible:?}"
+            );
         }
         for visible in ["Été 👨‍👩‍👧.pdf", "Budget\u{200b}2026.pdf"] {
-            assert_eq!(DRIVE.extract_name(&answer(visible)).as_deref(), Some(visible));
+            assert_eq!(
+                DRIVE.extract_name(&answer(visible)).as_deref(),
+                Some(visible)
+            );
         }
     }
 }
