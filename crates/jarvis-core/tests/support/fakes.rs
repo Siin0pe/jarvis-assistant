@@ -1,10 +1,5 @@
 //! Doubles of the agent loop's ports: a scripted model, recorded tools and
-//! a configurable gate. Shared by the loop's test files through `#[path]`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
+//! a configurable gate. Shared by the loop's test files.
 
 use std::sync::Arc;
 use std::time::Duration;

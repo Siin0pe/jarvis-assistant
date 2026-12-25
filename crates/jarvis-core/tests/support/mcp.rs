@@ -1,10 +1,5 @@
 //! A fake MCP launcher: sessions that answer at once, crash on demand and
-//! count their starts and stops. Shared through `#[path]`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
+//! count their starts and stops.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

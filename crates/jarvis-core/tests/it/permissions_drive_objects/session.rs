@@ -1,0 +1,254 @@
+//! Fake Drive/Gmail MCP session and gate wiring for
+//! `permissions_drive_objects.rs`.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use async_trait::async_trait;
+use jarvis_core::{
+    EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
+    ToolRegistry, Verdict,
+};
+use jarvis_protocol::{
+    CallObject, Lang, McpSession, PermissionReason, PermissionSettings, PluginId, ProcessExit,
+    ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
+    TurnId,
+};
+use parking_lot::Mutex;
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
+
+use crate::support::mcp;
+use crate::support::permissions::{DATA, INSTALLATION, MODELS, Paths, Saved};
+
+pub(crate) const LOOKUP_TOOLS: &[&str] = &["copy_file", "update_file", "share_file", "trash_file"];
+pub(crate) const DRIVE_TOOLS: &[&str] = &[
+    "search_files",
+    "list_recent_files",
+    "get_file_metadata",
+    "read_file_content",
+    "create_file",
+    "copy_file",
+    "update_file",
+    "share_file",
+    "trash_file",
+];
+
+#[derive(Clone)]
+pub(crate) enum LookupMode {
+    Named(String),
+    Unknown,
+    Unneeded,
+    Hold {
+        reached: Arc<Notify>,
+        token: Arc<Mutex<Option<CancellationToken>>>,
+    },
+}
+
+pub(crate) struct DriveSession {
+    tools: Vec<ToolSpec>,
+    mode: LookupMode,
+    pub(crate) lookups: Arc<AtomicUsize>,
+    pub(crate) file_content: String,
+    lookup_tools: &'static [&'static str],
+    reader: &'static str,
+}
+
+impl DriveSession {
+    pub(crate) fn new(
+        tools: &[&str],
+        mode: LookupMode,
+        lookup_tools: &'static [&'static str],
+    ) -> Self {
+        let tools = tools
+            .iter()
+            .map(|&name| ToolSpec {
+                name: name.to_owned(),
+                description: "a tool".to_owned(),
+                input_schema: json!({ "type": "object" }),
+            })
+            .collect();
+        Self {
+            tools,
+            mode,
+            lookups: Arc::new(AtomicUsize::new(0)),
+            file_content: String::new(),
+            lookup_tools,
+            reader: "get_file_metadata",
+        }
+    }
+
+    /// Names its objects through `reader` rather than Drive's lookup tool.
+    pub(crate) fn read_by(mut self, reader: &'static str) -> Self {
+        self.reader = reader;
+        self
+    }
+}
+
+#[async_trait]
+impl McpSession for DriveSession {
+    fn tools(&self) -> &[ToolSpec] {
+        &self.tools
+    }
+
+    fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
+        self.lookup_tools
+            .contains(&call.tool.as_str())
+            .then_some(self.reader)
+    }
+
+    async fn object(
+        &self,
+        _turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject {
+        if !self.lookup_tools.contains(&call.tool.as_str()) {
+            return CallObject::Unneeded;
+        }
+        self.lookups.fetch_add(1, Ordering::SeqCst);
+        match &self.mode {
+            LookupMode::Named(name) => CallObject::Named(name.clone()),
+            LookupMode::Unknown => CallObject::Unknown,
+            LookupMode::Unneeded => CallObject::Unneeded,
+            LookupMode::Hold { reached, token } => {
+                *token.lock() = Some(cancel.clone());
+                reached.notify_one();
+                cancel.cancelled().await;
+                CallObject::Unknown
+            }
+        }
+    }
+
+    async fn call(
+        &self,
+        _turn_id: &TurnId,
+        call: &ToolCall,
+        _cancel: CancellationToken,
+    ) -> ToolResult {
+        let text = if call.tool == "read_file_content" && !self.file_content.is_empty() {
+            self.file_content.clone()
+        } else {
+            format!("ran {}", call.tool)
+        };
+        ToolResult {
+            call_id: call.id.clone(),
+            content: vec![ToolContent::Text { text }],
+            outcome: ToolOutcome::Done,
+            undo: None,
+        }
+    }
+
+    async fn stopped(&self) -> ProcessExit {
+        std::future::pending().await
+    }
+
+    async fn stop(&self) {}
+}
+
+pub(crate) fn policy(tool: &str) -> ToolPolicy {
+    let lower = tool.to_lowercase();
+    let irreversible = [
+        "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
+    ]
+    .iter()
+    .any(|word| lower.contains(word));
+    ToolPolicy {
+        ids: Vec::new(),
+        name: tool.to_owned(),
+        confirm: Some(if irreversible {
+            PermissionReason::OnlineIrreversible
+        } else {
+            PermissionReason::OnlineService
+        }),
+        confirm_when: None,
+        access: ToolAccess::Changes,
+        summary: None,
+        label: None,
+        paths: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: true,
+        live_data: false,
+        slow: None,
+    }
+}
+
+pub(crate) fn call(plugin: &str, id: &str, tool: &str, arguments: Value) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new(id),
+        plugin_id: PluginId::new(plugin),
+        tool: tool.to_owned(),
+        arguments,
+        decision: None,
+        summary: None,
+        label: None,
+    }
+}
+
+pub(crate) async fn review_many(
+    gate: &PermissionGate,
+    tool_calls: Vec<ToolCall>,
+    cancel: &CancellationToken,
+) -> Vec<Reviewed> {
+    let (named, settings, off) = (HashMap::new(), HashMap::new(), HashMap::new());
+    let facts = PlanFacts {
+        lang: Lang::Fr,
+        untrusted_sources: &[],
+        settings_now: &settings,
+        plugins_off: &off,
+        named: &named,
+    };
+    gate.review(&TurnId::new("t1"), tool_calls, &facts, cancel)
+        .await
+}
+
+pub(crate) async fn review_one(
+    gate: &PermissionGate,
+    tool_call: ToolCall,
+    cancel: &CancellationToken,
+) -> Verdict {
+    review_many(gate, vec![tool_call], cancel)
+        .await
+        .pop()
+        .expect("one verdict")
+        .verdict
+}
+
+pub(crate) async fn wired_gate(
+    settings: PermissionSettings,
+    session: DriveSession,
+    owner: &str,
+) -> (
+    PermissionGate,
+    Arc<ToolRegistry>,
+    tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>,
+    Arc<Saved>,
+) {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let saved = Arc::new(Saved::default());
+    let registry = Arc::new(ToolRegistry::new(mcp::FakeLauncher::with(&[])));
+    let policies: Vec<ToolPolicy> = session.tools().iter().map(|s| policy(&s.name)).collect();
+    let gate = PermissionGate::new(
+        bus,
+        Arc::new(Paths),
+        saved.clone(),
+        OwnFolders {
+            data: DATA,
+            models: MODELS,
+            installation: &[INSTALLATION],
+        },
+        settings,
+        Lang::Fr,
+    )
+    .unwrap()
+    .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);
+    let owner = PluginId::new(owner);
+    gate.register(&owner, policies);
+    jarvis_core::ToolExecutor::attach(registry.as_ref(), &owner, Box::new(session))
+        .await
+        .unwrap();
+    (gate, registry, events, saved)
+}
