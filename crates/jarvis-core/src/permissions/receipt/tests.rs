@@ -138,6 +138,11 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
             "Connexion ajoutée : mcp.example.com",
         ),
         (
+            "connections.link",
+            json!({ "account": "gmail" }),
+            "Compte lié : Gmail",
+        ),
+        (
             "settings.set",
             json!({ "key": "language", "value": "en" }),
             "Réglage en place, langue des réponses : anglais",
@@ -163,6 +168,26 @@ fn a_refused_connection_says_a_short_step_not_its_card() {
         receipt(&added, &rules, Refused, None, Lang::Fr).as_deref(),
         Some("Ajouter la connexion mcp.example.com")
     );
+}
+
+#[test]
+fn an_account_is_named_whether_it_was_linked_or_not() {
+    let rules = core_policy("connections.link").expect("a policy");
+    let mut link = call(CORE_PLUGIN, "connections.link");
+    // The card's words, which are not the receipt's.
+    link.summary = Some("Lier ton agenda Google".to_owned());
+    link.arguments = json!({ "account": "google_calendar" });
+    for (outcome, lang, said) in [
+        (Done, Lang::Fr, "Compte lié : Google Agenda"),
+        (Done, Lang::En, "Account linked: Google Calendar"),
+        (Refused, Lang::Fr, "Lier Google Agenda"),
+        (Failed, Lang::En, "Link Google Calendar"),
+    ] {
+        assert_eq!(
+            receipt(&link, &rules, outcome, None, lang).as_deref(),
+            Some(said)
+        );
+    }
 }
 
 #[test]

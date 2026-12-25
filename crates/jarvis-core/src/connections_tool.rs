@@ -18,10 +18,12 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CORE_PLUGIN, ConnectionText, ConnectionUrl, CoreToolName, Decision, Lang, ToolCall, ToolSpec,
+    CORE_PLUGIN, CatalogueId, ConnectionState, ConnectionText, ConnectionUrl, CoreToolName,
+    Decision, Lang, ToolCall, ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::sync::watch;
 use tracing::Instrument;
 
 /// Name of the core tool that adds a connection.
@@ -138,6 +140,30 @@ pub(crate) trait ConnectionControl: Send + Sync {
 
     /// The connections the user added, as the prompt names them.
     fn known(&self) -> Vec<KnownConnection>;
+
+    /// The accounts of the catalogue the user can link: those not connected
+    /// that this build can sign in to.
+    fn linkable(&self) -> Vec<LinkableAccount>;
+
+    /// Records `account`'s connection unless it is already, and starts
+    /// connecting it, its sign-in page opening in the browser; says why not
+    /// otherwise.
+    async fn link(self: Arc<Self>, account: CatalogueId) -> Result<Linking, String>;
+}
+
+/// An account of the catalogue the user has not linked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LinkableAccount {
+    pub(crate) id: CatalogueId,
+    /// Its name, as the user knows it (« Gmail »).
+    pub(crate) name: ConnectionText,
+}
+
+/// An account being linked: its connection's state, as it changes.
+#[derive(Debug)]
+pub(crate) struct Linking {
+    pub(crate) name: ConnectionText,
+    pub(crate) state: watch::Receiver<ConnectionState>,
 }
 
 /// A connection as the system prompt names it, so the model never claims
@@ -171,7 +197,7 @@ impl ConnectionLink {
         }
     }
 
-    fn control(&self) -> Option<Arc<dyn ConnectionControl>> {
+    pub(crate) fn control(&self) -> Option<Arc<dyn ConnectionControl>> {
         self.0.get().and_then(Weak::upgrade)
     }
 
@@ -184,6 +210,12 @@ impl ConnectionLink {
     pub(crate) fn known(&self) -> Vec<KnownConnection> {
         self.control()
             .map_or_else(Vec::new, |control| control.known())
+    }
+
+    /// The accounts the user can link; none while nothing answers the link.
+    pub(crate) fn linkable(&self) -> Vec<LinkableAccount> {
+        self.control()
+            .map_or_else(Vec::new, |control| control.linkable())
     }
 }
 

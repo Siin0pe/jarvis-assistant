@@ -115,6 +115,22 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
 }
 
 #[test]
+fn a_command_and_the_name_are_recognized_as_they_are_misheard() {
+    for (text, command) in [
+        ("Pose.", Pause),
+        ("Jarvis, pose !", Pause),
+        ("Jarvise, pose.", Pause),
+        ("Pose, Jarvisse.", Pause),
+        ("Jarvisse, stop !", Interrupt),
+        ("Stop, Jarvise.", Interrupt),
+        ("J’arvis, stop.", Interrupt),
+        ("Merci Jarvi.", CloseFollowUp),
+    ] {
+        assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
+    }
+}
+
+#[test]
 fn a_phrase_close_to_a_command_goes_to_the_model() {
     for text in [
         "",
@@ -142,6 +158,9 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Mets la musique en pause.",
         "Mets-toi en pause dans dix minutes.",
         "Pause the music.",
+        "Jarvis, pose une question.",
+        "Pose le téléphone.",
+        "Jarvisse",
         "Arrête d'écouter la radio.",
         "Arrête de m'écouter quand je chante.",
         "Stop listening to me when I sing.",
@@ -202,6 +221,7 @@ fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
         "Stop, stop, stop !",
         "Stop. Stop.",
         "Jarvis, stop, Jarvis, stop.",
+        "Jarvisse, stop, Jarvise, stop.",
         "Stop, arrête.",
         "Arrête, arrête !",
         "Tais-toi, tais-toi.",
@@ -283,7 +303,7 @@ fn marks() -> impl Strategy<Value = String> {
 fn name() -> impl Strategy<Value = String> {
     prop_oneof![
         Just(String::new()),
-        select(vec!["Jarvis", "jarvis", "JARVIS"]).prop_map(str::to_owned),
+        select(vec!["Jarvis", "jarvis", "JARVIS", "Jarvise", "Jarvisse",]).prop_map(str::to_owned),
     ]
 }
 
@@ -291,7 +311,7 @@ fn name() -> impl Strategy<Value = String> {
 fn other_word() -> impl Strategy<Value = String> {
     "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
         let word = words(word).concat();
-        word != NAME
+        !is_spoken_name(&word)
             && !SPLIT_PHRASES
                 .iter()
                 .any(|(phrase, _)| phrase.contains(&word))

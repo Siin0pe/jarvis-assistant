@@ -25,6 +25,7 @@ use uuid::Uuid;
 use crate::events::EventBus;
 
 mod catalogue;
+mod linked;
 mod official;
 mod policy;
 mod proposed;
@@ -38,7 +39,7 @@ mod tests;
 
 pub use run::CONNECT_TIMEOUT;
 pub use search::ServerSearch;
-use state::{Entry, Inner};
+use state::{Entry, Inner, unknown};
 
 /// Hosts the connections.
 #[derive(Clone)]
@@ -67,14 +68,7 @@ impl ConnectionHost {
         let entries = recorded
             .into_iter()
             .map(catalogue::moved)
-            .map(|connection| {
-                let entry = Entry {
-                    connection,
-                    state: ConnectionState::Disconnected,
-                    run: None,
-                };
-                (entry.connection.id.clone(), entry)
-            })
+            .map(|connection| (connection.id.clone(), Entry::disconnected(connection)))
             .collect();
         Self {
             inner: Arc::new(Inner {
@@ -110,7 +104,7 @@ impl ConnectionHost {
             .values()
             .map(|entry| ConnectionInfo {
                 connection: entry.connection.clone(),
-                state: entry.state.clone(),
+                state: entry.state.borrow().clone(),
             })
             .collect()
     }
@@ -180,14 +174,10 @@ impl ConnectionHost {
             connection: connection.clone(),
             state: ConnectionState::Disconnected,
         };
-        self.inner.entries.lock().insert(
-            connection.id.clone(),
-            Entry {
-                connection,
-                state: ConnectionState::Disconnected,
-                run: None,
-            },
-        );
+        self.inner
+            .entries
+            .lock()
+            .insert(connection.id.clone(), Entry::disconnected(connection));
         self.inner.bus.publish(
             None,
             Event::ConnectionState {
@@ -326,10 +316,7 @@ impl ConnectionHost {
                 connections: self.list(),
             },
             Command::ConnectionCatalogue => CommandOutcome::ConnectionCatalogue {
-                entries: catalogue::entries()
-                    .into_iter()
-                    .filter(|entry| self.inner.connector.can_sign_in(&entry.url))
-                    .collect(),
+                entries: self.inner.offered().collect(),
             },
             Command::ConnectionInspect { url } => answer(self.inspect(&url).await),
             Command::ConnectionAdd {
@@ -360,10 +347,4 @@ async fn blocking(
     };
     tracing::warn!(error = %failed, "the connections cannot be recorded");
     Err(CommandError::ConnectionsUnavailable)
-}
-
-fn unknown(id: &ConnectionId) -> CommandError {
-    CommandError::UnknownConnection {
-        connection_id: id.clone(),
-    }
 }

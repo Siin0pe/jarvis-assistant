@@ -1,6 +1,6 @@
 # ADR-0041: Checks run before every push, are never bypassed, and their exceptions expire
 
-- Status: Accepted
+- Status: Accepted; 500-line file-length limit superseded by [ADR-0150](ADR-0150-lighter-ci.md)
 - Date: 2026-12-06
 
 ## Context

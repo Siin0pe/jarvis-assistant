@@ -140,7 +140,7 @@
   --focus-offset: 2px;
   /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
   --focus-offset-chamfer: 3px;
-  /* The 6 px chamfer of a button or a chip, for `clip-path`. */
+  /* The 6 px chamfer of a button, for `clip-path`. */
   --clip-chamfer-sm: polygon(
     var(--chamfer-sm) 0,
     100% 0,
@@ -157,7 +157,7 @@
   /* WCAG 2.5.5 target size, as the mockups' buttons. */
   --target-min: 44px;
   --field-min: 40px;
-  /* A button in a list row (« Oublier ») and a chip: under 44 px, over WCAG 2.5.8's 24 px. */
+  /* A button in a list row (« Oublier »): under 44 px, over WCAG 2.5.8's 24 px. */
   --target-compact: 36px;
   /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
   --control-size: 20px;
@@ -172,7 +172,7 @@
   --duration-switch: 0.15s;
   --duration-word: 0.25s;
   --duration-fade: 0.6s;
-  --duration-enter: 0.7s;
+  --duration-enter: 0.4s;
   --duration-draw: 0.8s;
   --duration-caret: 1s;
   --duration-boot: 1.2s;
@@ -206,6 +206,7 @@
   --text-title: 30px;
   --text-display: 44px;
   --text-figure: 46px;
+  --text-clock: 57px;
 
   --leading-tight: 1.1;
   --leading-title: 1.2;

@@ -2,9 +2,9 @@
   // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
   // word fading in (at the pace of the voice when it reads the answer,
-  // `reveal.ts`), a caret after it while the turn runs, and how it ended
-  // when it was stopped or failed. Each has its own box with a height of
-  // whole lines (`size.ts`), so a long request never runs into the answer
+  // `reveal.ts`), a caret after it while the turn runs or until the first
+  // word shows, and how it ended when it was stopped or failed. Each has its
+  // own box with a height of whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
@@ -164,60 +164,64 @@
 {#if turn !== null}
   <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
     {#if request !== null}
-      <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        class="request scroll"
-        class:scrolled={requestScrolled}
-        class:below={requestBelow}
-        bind:this={requestBox}
-        onscroll={onrequestscroll}
-        role="region"
-        aria-label={texts.answer.request}
-        tabindex={requestBelow || requestScrolled ? 0 : -1}
-      >
-        <p>« {request} »</p>
+      <div class="frame request-frame">
+        <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="request scroll"
+          class:scrolled={requestScrolled}
+          class:below={requestBelow}
+          bind:this={requestBox}
+          onscroll={onrequestscroll}
+          role="region"
+          aria-label={texts.answer.request}
+          tabindex={requestBelow || requestScrolled ? 0 : -1}
+        >
+          <p>« {request} »</p>
+        </div>
       </div>
     {/if}
-    {#if count > 0 || running || ending !== null || receipts.length > 0}
-      <!-- Focusable so a long answer scrolls with the keyboard too, and opens
-           large with Enter: a region keeps its words read, which a button's
-           role would hide behind its label. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-      <div
-        class="answer scroll"
-        class:scrolled
-        class:below={!following}
-        class:compact={size === "compact"}
-        class:openable
-        bind:this={box}
-        {onscroll}
-        onclick={openWhole}
-        {onkeydown}
-        role="region"
-        aria-label={texts.answer.region}
-        aria-describedby={openable ? hintId : undefined}
-        tabindex={count > 0 || receipts.length > 0 ? 0 : -1}
-      >
-        <p class="text-answer" bind:this={text}>
-          {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
-              settled + j,
-              opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
-              class="ending"
-              class:failed={ending?.failed ?? false}
-              role="status">{ending?.text ?? ""}</span
-            >
-        </p>
-        <!-- Mounted before its first line, so a screen reader hears it. -->
-        <ul class="receipts" aria-label={texts.answer.receipts} aria-live="polite">
-          {#each brief.shown as receipt (receipt.id)}
-            <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
-          {/each}
-          {#if brief.others > 0}
-            <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone)}</li>
-          {/if}
-        </ul>
+    {#if openable || running || ending !== null || receipts.length > 0}
+      <div class="frame answer-frame">
+        <!-- Focusable so a long answer scrolls with the keyboard too, and opens
+             large with Enter: a region keeps its words read, which a button's
+             role would hide behind its label. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
+        <div
+          class="answer scroll"
+          class:scrolled
+          class:below={!following}
+          class:compact={size === "compact"}
+          class:openable
+          bind:this={box}
+          {onscroll}
+          onclick={openWhole}
+          {onkeydown}
+          role="region"
+          aria-label={texts.answer.region}
+          aria-describedby={openable ? hintId : undefined}
+          tabindex={openable || receipts.length > 0 ? 0 : -1}
+        >
+          <p class="text-answer" bind:this={text}>
+            {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
+                settled + j,
+                opacityAt(schedule.times[settled + j] ?? 0, frame.now),
+              )}{/each}{#if running || (openable && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+                class="ending"
+                class:failed={ending?.failed ?? false}
+                role="status">{ending?.text ?? ""}</span
+              >
+          </p>
+          <!-- Mounted before its first line, so a screen reader hears it. -->
+          <ul class="receipts" aria-label={texts.answer.receipts} aria-live="polite">
+            {#each brief.shown as receipt (receipt.id)}
+              <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+            {/each}
+            {#if brief.others > 0}
+              <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone)}</li>
+            {/if}
+          </ul>
+        </div>
       </div>
     {/if}
   </div>
@@ -243,13 +247,32 @@
     margin: 0;
   }
 
+  /* Each box sits in a frame that draws its keyboard focus: the box's fade
+     is a mask, which would cut its own outline away. */
+  .frame {
+    /* Never squeezed by the other box: each keeps its own height. */
+    flex-shrink: 0;
+  }
+
+  .frame:has(> .scroll:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--space-4);
+  }
+
+  .request-frame {
+    width: 100%;
+  }
+
+  .answer-frame {
+    /* `size.ts` counts what the box's lines of this width hold. */
+    max-width: 820px;
+  }
+
   /* The request and the answer each scroll in a box of whole lines, the
      heights `stage.ts` keeps room for, so neither runs into the
      other nor under the footer. No scroll bar: a short fade at the edge
      says there is more, and the wheel and the keyboard still scroll. */
   .scroll {
-    /* Never squeezed by the other box: each keeps its own height. */
-    flex-shrink: 0;
     max-height: calc(var(--lines) * var(--line));
     /* The fade at an edge with more text past it: a third of a line, so
        the lines in the box stay readable. */
@@ -294,8 +317,7 @@
   }
 
   .scroll:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: var(--space-4);
+    outline: none;
   }
 
   .request {
@@ -303,7 +325,6 @@
     --line: calc(var(--leading-body) * var(--text-section));
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
-    width: 100%;
     font-size: var(--text-section);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
@@ -321,8 +342,6 @@
     /* A whole line: the words that went up fade out, and a smaller line
        cut at the box's top never shows half its letters sharp. */
     --fade-top: var(--line);
-    /* `size.ts` counts what the box's lines of this width hold. */
-    max-width: 820px;
   }
 
   /* An answer that opens large: under the pointer, a faint glow of the

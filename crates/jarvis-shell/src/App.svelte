@@ -25,10 +25,13 @@
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
   // demo branch and the demo modules with it.
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
-  const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
   // Once the windows have moved, the shell looks at them again.
-  const windows = tauriWindowSwitch(() => visibility.report());
+  const windows = tauriWindowSwitch(
+    () => visibility.report(),
+    // Full screen until the settings say otherwise, as Jarvis opens.
+    () => (live?.state.settings?.display.mode ?? "fullscreen") === "fullscreen",
+  );
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
   let view: View | null = $state(null);
@@ -39,13 +42,6 @@
   $effect(() => {
     void live?.state.seq;
     feedError = null;
-  });
-
-  let Bridge: Component<{ store: HudStore; send: typeof send; error: string | null }> | null = $state(null);
-
-  $effect(() => {
-    if (!import.meta.env.DEV || !bridgePage) return;
-    void import("./lib/bridge/Live.svelte").then((page) => (Bridge = page.default));
   });
 
   // Each window tells the core whether it is seen (§ 6.7); outside Tauri
@@ -125,13 +121,9 @@
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />
 {:else}
-  {#if Bridge !== null && live !== null}
-    <Bridge store={live} {send} error={feedError} />
-  {:else}
-    <MainWindow store={live} {send} {windows} />
-    {#if feedError !== null}
-      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
-    {/if}
+  <MainWindow store={live} {send} {windows} />
+  {#if feedError !== null}
+    <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
   {/if}
 {/if}
 

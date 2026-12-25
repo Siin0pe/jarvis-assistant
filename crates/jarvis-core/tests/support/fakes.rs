@@ -80,7 +80,7 @@ pub(crate) enum Behavior {
     Returns(Vec<ToolContent>),
     /// Returns this content after running this long.
     Takes(Duration, Vec<ToolContent>),
-    /// Fails with this error.
+    /// Fails with this message.
     Fails(String),
     /// Never answers.
     Hangs,
@@ -185,9 +185,9 @@ impl ToolExecutor for FakeTools {
                     receipt: None,
                 }
             }
-            Behavior::Fails(error) => ToolResult {
+            Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
-                content: vec![ToolContent::Text { text: error }],
+                content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,
                 undo: None,
                 receipt: None,

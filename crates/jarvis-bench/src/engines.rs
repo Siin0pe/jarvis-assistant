@@ -1,32 +1,27 @@
-//! Real engines under test, run by sherpa-onnx.
-//!
-//! - [`Streaming`]: a streaming transducer as the product runs it,
-//!   [`jarvis_voice::StreamingTransducer`] (Nemotron 3.5 ASR Streaming,
-//!   Zipformer).
-//! - [`window::SlidingWindow`]: a model that only transcribes whole audio
-//!   (Parakeet TDT, Canary), passed over the stream in a sliding window.
-
-pub mod offline;
-pub mod window;
+//! The real engine under test, run by sherpa-onnx: [`Streaming`], a
+//! streaming transducer as the product runs it,
+//! [`jarvis_voice::StreamingTransducer`] (Nemotron 3.5 ASR Streaming,
+//! Zipformer).
 
 use std::path::Path;
 
 use jarvis_voice::{
     StreamingTransducer, SttEngine, Transcript, TransducerFiles, TransducerSettings,
 };
+use sherpa_onnx::version;
 
 use crate::metrics::normalize::Lang;
 use crate::replay::{EngineError, EngineInfo, Hypothesis, Recognizer};
 
 /// The sherpa-onnx library the engines run, for the report.
 #[must_use]
-pub fn sherpa_onnx_version() -> String {
-    format!("sherpa-onnx {}", sherpa_onnx::version())
+fn sherpa_onnx_version() -> String {
+    format!("sherpa-onnx {}", version())
 }
 
 /// Name of a model, from its folder.
 #[must_use]
-pub fn model_name(dir: &Path) -> String {
+fn model_name(dir: &Path) -> String {
     dir.file_name().map_or_else(
         || dir.display().to_string(),
         |n| n.to_string_lossy().into_owned(),

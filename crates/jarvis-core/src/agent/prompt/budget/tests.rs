@@ -149,3 +149,14 @@ fn a_short_result_is_never_made_longer() {
     assert_eq!(messages.len(), 4);
     assert!(matches!(&messages[3], ChatMessage::Tool { text, .. } if text == "ok"));
 }
+
+#[test]
+fn a_larger_context_keeps_more_of_the_conversation_and_no_more_tools() {
+    let at_32k = PromptBudget::of_ctx_size(32_768);
+    for (ctx_size, tokens) in [(131_072, 96_000), (262_144, 192_000)] {
+        let larger = PromptBudget::of_ctx_size(ctx_size);
+        assert_eq!(larger.tokens, tokens);
+        assert_eq!(larger.tools_share(), at_32k.tools_share());
+    }
+    assert_eq!(PromptBudget::of_ctx_size(8_192).tools_share(), 3_000);
+}

@@ -5,10 +5,8 @@
   import type { Snippet } from "svelte";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
-  import Chip from "../ui/Chip.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
   import Select from "../ui/Select.svelte";
-  import Slider from "../ui/Slider.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
   import { VOICES } from "./voices";
@@ -38,9 +36,7 @@
     { name: "Case à cocher", cell: checkbox },
     { name: "Carte de choix", cell: radioCard },
     { name: "Liste déroulante", hasError: true, cell: select },
-    { name: "Curseur", cell: slider },
     { name: "Champ texte", hasError: true, cell: textField },
-    { name: "Puce", cell: chip },
   ];
 </script>
 
@@ -88,10 +84,6 @@
   />
 {/snippet}
 
-{#snippet slider(state: DemoState)}
-  <Slider label="Volume de la voix" value={60} disabled={state === "disabled"} />
-{/snippet}
-
 {#snippet textField(state: DemoState)}
   <TextField
     type="search"
@@ -101,13 +93,6 @@
     value={state === "error" ? "build" : ""}
     error={state === "error" ? "La recherche n'a pas abouti." : undefined}
   />
-{/snippet}
-
-{#snippet chip(state: DemoState)}
-  <span class="pair">
-    <Chip selected disabled={state === "disabled"}>Web</Chip>
-    <Chip disabled={state === "disabled"}>Écran</Chip>
-  </span>
 {/snippet}
 
 <table>

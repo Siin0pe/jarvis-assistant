@@ -28,7 +28,7 @@ use tokio_util::sync::CancellationToken;
 /// The microphone's rate, the chain's.
 pub(crate) const RATE: u32 = 16_000;
 /// One audio callback, and one rendered period of the loudspeaker: WASAPI's
-/// default device period, as `jarvis-bench`'s paced devices use.
+/// default device period.
 const PERIOD: Duration = Duration::from_millis(10);
 const PERIOD_SAMPLES: usize = 160;
 /// How loud Jarvis's voice comes back into the microphone: -12 dB, a

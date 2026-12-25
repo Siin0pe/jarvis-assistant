@@ -7,6 +7,7 @@ use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;
 
 use crate::known_failure::KnownFailure;
+use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 
 /// An OAuth client registered by hand with an authorization server.
@@ -41,6 +42,8 @@ pub struct RegisteredServer {
     pub known_failures: &'static [KnownFailure],
     /// The tools the model gets.
     pub offered: Offered,
+    /// How to read the name of an object before the permission card shows.
+    pub object_lookup: Option<ObjectLookup>,
 }
 
 impl RegisteredServer {
@@ -73,6 +76,7 @@ mod tests {
             parameters: vec![("access_type", "offline")],
             known_failures: &[],
             offered: Offered::default(),
+            object_lookup: None,
         }
     }
 

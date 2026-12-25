@@ -9,8 +9,9 @@ use super::untrusted;
 /// user's choice being the tool's, not one recipient's or one path's.
 /// Nothing for `memory.remember`: each preference is the user's words, and
 /// a card asked after text from outside (ADR-0030) is asked again next
-/// time. Nothing for `plugins.enable` nor `connections.add` either:
-/// « toujours » would let the model turn any plugin on, or add any server.
+/// time. Nothing for `plugins.enable`, `connections.add` nor
+/// `connections.link` either: « toujours » would let the model turn any
+/// plugin on, add any server, or link an account.
 pub(super) fn always_allow(call: &ToolCall) -> Option<PermissionRule> {
     (!untrusted::asked_once(call)).then(|| PermissionRule {
         tool: call.tool.clone(),
@@ -45,6 +46,8 @@ mod tests {
             json!({ "url": "https://mcp.example.com/mcp" }),
         );
         assert_eq!(always_allow(&add), None);
+        let link = core_call("connections.link", json!({ "account": "gmail" }));
+        assert_eq!(always_allow(&link), None);
     }
 
     /// « Toujours » on a card is the tool's permission, as in « Fonctions »:

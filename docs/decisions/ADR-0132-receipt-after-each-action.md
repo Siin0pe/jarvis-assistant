@@ -18,16 +18,17 @@ The core already knows what ran: the call the gate reviewed, its arguments, and 
 3. **Only an outcome `done` says that it was done.** A refused or failed call carries the step's summary, and the HUD marks it « ✕ … , refusé » or « ✕ … , échec ». A tool that did not answer within its time may have acted: the word is « échec », never « non effectué ».
    A failure shows under the answer once the turn has ended, and not when a later call of the same tool, with the same summary, succeeded: a plugin tells the model of its own mistake (a wrong date) and the model calls again, so the action went well. A summary that names no object is not compared, since the later call may be another action. The history keeps both.
    A core tool that did nothing fails: `memory.remember` with the memory off is an error, not a success.
-4. **A changing tool without a receipt** says « Fait : » and its summary, else its label, else « Une action ». Never its identifier. Every tool of a connection is a change for the gate, which trusts no word of its server. The tools of the catalogue's servers are known by name (`connections/words.rs`): each change has its words (« Brouillon créé », « Événement créé »), and a lookup has no receipt. A tool of any other server always has one, « Fait : Une action en ligne », whatever its name says: a receipt too many is better than a change that shows nothing. A mail sent says to whom.
+4. **A changing tool without a receipt** says « Fait : » and its summary, else its label, else « Une action ». Never its identifier. Every tool of a connection is a change for the gate, which trusts no word of its server. The tools of the catalogue's servers are known by name (`connections/words.rs`): each change has its words (« Brouillon créé », « Événement créé »), and a lookup has no receipt. A tool of any other server always has one, « Fait : Une action en ligne », whatever its name says: a receipt too many is better than a change that shows nothing. A mail sent says to whom. An account linked says which one (« Compte lié : Gmail »).
 5. **The model does not read it**, and the plugin's server cannot write it: the gate sets the field after the tool's answer.
 6. **It is shown, not spoken.** It sits under the answer as soon as the result comes (a failure, once the turn has ended), before the first word if the answer has none yet, in the whole answer's panel, and in the history in place of the summary. Speaking it would delay or repeat the answer; the checks on what Jarvis says stay as they are.
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 61. The field is optional: a turn recorded before it reads as it was, and shows its summaries as before, so the database needs no migration.
+- `PROTOCOL_VERSION` is 68. The field is optional: a turn recorded before it reads as it was, and shows its summaries as before, so the database needs no migration.
 - The tests read every shipped manifest: a tool that changes something without a receipt in both languages fails (`tests/plugins.rs` of `jarvis-protocol`).
 - A file is shown by its name, never by its whole path, whether the step was done or not; a move shows each file with its folder.
 - The box under the answer keeps two lines for the receipts: past two, the last one and how many others, with how many of those were not done. The whole answer's panel and the history show them all.
+- The reduced window's reply box (`reduced/Reply.svelte`) shows no receipt: they are in the full screen and in the history.
 - A lookup of a server outside the catalogue says « Fait : Une action en ligne ». A tool Google adds does too, until `connections/words.rs` names it.
 - Jarvis's sentence before a change of Gmail or Google Agenda names it (« créer un brouillon ») instead of « utiliser un outil ».
 - A call that ran over its time, then succeeded when called again, shows only the success under the answer, though the first one may have acted. The history shows the two.

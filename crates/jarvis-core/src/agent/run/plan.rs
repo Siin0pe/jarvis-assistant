@@ -17,6 +17,7 @@ use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
+use crate::account_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
@@ -34,8 +35,8 @@ impl<'a> Within<'a> {
     }
 }
 
-/// What became of a plan's calls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What became of a plan's calls: the most that one of them reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
     /// It held none: each waits for its tool to load.
     Empty,
@@ -43,7 +44,9 @@ pub(super) enum PlanEnd {
     Refused,
     /// None ran, and the user refused one at least.
     UserRefused,
-    /// At least one ran.
+    /// At least one ran, and none succeeded.
+    Failed,
+    /// At least one succeeded.
     Ran,
 }
 
@@ -51,7 +54,9 @@ pub(super) enum PlanEnd {
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
     pub(super) quiet: Option<Quiet>,
-    pub(super) plugins_enabled: bool,
+    /// Whether the plugins or the connections give new tools: the loop reads
+    /// them again.
+    pub(super) tools_joined: bool,
     /// Whether a call that may change something ran.
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
@@ -107,7 +112,8 @@ fn images_of(result: &ToolResult) -> impl Iterator<Item = ToolContent> {
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
 /// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+/// `turn.stop` ends the turn, and whether new tools joined
+/// (`plugins.enable`, `connections.link`).
 pub(super) async fn run_plan(
     parts: &Parts,
     Within { turn, deferred }: Within<'_>,
@@ -122,7 +128,7 @@ pub(super) async fn run_plan(
         return Ok(PlanOutcome {
             end: PlanEnd::Empty,
             quiet: None,
-            plugins_enabled: false,
+            tools_joined: false,
             changed: false,
             mail: MailWork::Nothing,
         });
@@ -130,7 +136,7 @@ pub(super) async fn run_plan(
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
     let mut quiet = None;
-    let mut plugins_enabled = false;
+    let mut tools_joined = false;
     let mut changed = false;
     let mut mail = MailWork::default();
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
@@ -154,7 +160,6 @@ pub(super) async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
-                end = PlanEnd::Ran;
                 changed |= !parts.gate.changes_nothing(allowed);
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
                 if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
@@ -164,13 +169,16 @@ pub(super) async fn run_plan(
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
+                let result = execute(parts, deferred, turn, allowed, cancel, events)
                     .await
                     .ok_or(Stop::Interrupted)?;
                 let duration = started.elapsed();
                 quiet = stronger(quiet, quiet_tool::quiet(allowed));
+                end = end.max(PlanEnd::Failed);
                 if result.outcome == ToolOutcome::Done {
-                    plugins_enabled |= plugins_tool::is_enable(allowed);
+                    end = PlanEnd::Ran;
+                    tools_joined |=
+                        plugins_tool::is_enable(allowed) || account_tool::is_link(allowed);
                     mail = mail.max(MailWork::of(allowed));
                 }
                 // Read by the model from here on, whatever it says.
@@ -189,9 +197,7 @@ pub(super) async fn run_plan(
                 call: refused,
                 verdict: Verdict::UserRefused,
             }) => {
-                if end == PlanEnd::Refused {
-                    end = PlanEnd::UserRefused;
-                }
+                end = end.max(PlanEnd::UserRefused);
                 (refuse(refused, USER_REFUSED, cancel, events).await?, None)
             }
             // Never run a call the gate did not see, and let the turn show
@@ -219,7 +225,7 @@ pub(super) async fn run_plan(
     Ok(PlanOutcome {
         end,
         quiet,
-        plugins_enabled,
+        tools_joined,
         changed,
         mail,
     })

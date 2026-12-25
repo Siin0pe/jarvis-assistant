@@ -27,9 +27,10 @@ fn localized(en: &str, fr: &str) -> Localized {
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set`, `memory.remember`, `plugins.enable` and
-/// `connections.add`, steps like any other. « Always » covers one setting only
-/// (ADR-0010), and nothing for a preference: each one is the user's words.
+/// `settings.set`, `memory.remember`, `plugins.enable`, `connections.add`
+/// and `connections.link`, steps like any other. « Always » covers one
+/// setting only (ADR-0010), and nothing for a preference: each one is the
+/// user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
 /// for a plugin's tool no manifest describes (ADR-0053): the gate
 /// knows nothing of it, and a permissive default would let it through.
@@ -67,6 +68,16 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             // `connections_card` words the card, and `connections_tool`
             // the receipt, from the address.
             summary: Some(localized("Add a connection", "Ajouter une connexion")),
+            ..reads(name)
+        },
+        CoreToolName::ConnectionsLink => ToolRules {
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // `connections_card` words the card, and `account_tool` the
+            // receipt, from the account.
+            summary: Some(localized("Link an account", "Lier un compte")),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolRules {
@@ -187,6 +198,14 @@ mod tests {
         assert!(!add.effect.reads_only(), "it adds a connection");
         assert_eq!(add.always_allow_by, None);
         assert!(!add.untrusted_output, "the core's own tool");
+    }
+
+    #[test]
+    fn linking_an_account_is_a_step_with_no_always() {
+        let link = core_policy(CoreToolName::ConnectionsLink.as_str()).expect("a core tool");
+        assert!(!link.effect.reads_only(), "it links an account");
+        assert_eq!(link.always_allow_by, None);
+        assert!(!link.untrusted_output, "the core's own tool");
     }
 
     #[test]

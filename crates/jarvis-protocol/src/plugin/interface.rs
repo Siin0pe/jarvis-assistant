@@ -115,7 +115,7 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         "turn.ended" | "turn.first_word" | "turn.working" | "speech.state" | "speech.sentence"
         | "listen.state" | "listen.woke" | "telemetry.tick" | "plugin.state" | "model.health"
         | "profile.changed" | "voice.output" | "theme.changed" | "settings.changed"
-        | "update.state" | "onboarding.state" | "voice.health" | "voice.level"
+        | "update.state" | "onboarding.state" | "voice.health" | "voice.level" | "voice.mode"
         | "shortcuts.state" | "models.state" | "modelsFolder.state" | "connection.state"
         | "connection.removed" => EventScope::Public,
         _ => return None,

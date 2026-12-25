@@ -4,10 +4,12 @@
 
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
+import type { DisplayMode } from "../protocol/DisplayMode";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
 import type { ScreenReading } from "../protocol/ScreenReading";
+import type { ContextSize } from "../protocol/ContextSize";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import { connectionTexts } from "./connections";
@@ -18,6 +20,7 @@ export const settings = {
   settings: {
     functions: "Fonctions",
     general: "Général",
+    display: "Affichage",
     model: "Modèle et voix",
     listening: "Écoute et mémoire",
     updates: "Mises à jour",
@@ -68,6 +71,51 @@ export const settings = {
       conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
       other: "La barre n'a pas bougé. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : la barre n'a pas bougé.",
+    },
+  },
+  /** « Affichage »: how the main window takes the screen. */
+  display: {
+    mode: {
+      title: "Mode",
+      names: {
+        fullscreen: "Plein écran",
+        borderless: "Plein écran fenêtré",
+        windowed: "Fenêtré",
+      } satisfies Record<DisplayMode, string>,
+      help: {
+        fullscreen: "Jarvis occupe tout l'écran, barre des tâches comprise.",
+        borderless: "Jarvis occupe l'écran et laisse la barre des tâches visible.",
+        windowed: "Jarvis s'ouvre dans une fenêtre que tu peux déplacer et redimensionner.",
+      } satisfies Record<DisplayMode, string>,
+    },
+    screen: {
+      title: "Écran",
+      primary: (size: string | null) => (size === null ? "Écran principal" : `Écran principal · ${size}`),
+      /** Another screen, by its place from left to right. */
+      numbered: (place: number, size: string) => `Écran ${place} · ${size}`,
+      /** A chosen screen no longer found: unplugged, or named anew by the system. */
+      missing: "Écran introuvable",
+      missingHelp: "Jarvis s'affiche sur l'écran principal. Rebranche l'écran choisi, ou choisis-en un autre.",
+      alone: "Un seul écran est branché.",
+    },
+    resolution: {
+      title: "Résolution",
+      own: (size: string) => `Celle de l'écran · ${size}`,
+      help: "Une résolution plus petite agrandit tout dans Jarvis. Tes autres applications ne changent pas.",
+    },
+    windowSize: {
+      title: "Taille de la fenêtre",
+      own: "Taille par défaut",
+      help: "Jarvis reprend cette taille à chaque démarrage.",
+    },
+    /** The settings could not be read: the list waits for them. */
+    unknown: "Jarvis n'a pas pu lire les réglages d'affichage.",
+    /** The screens could not be read: their rows are left out. */
+    screensUnknown: "Jarvis n'a pas pu lire tes écrans : tu peux seulement choisir le mode.",
+    refused: {
+      conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+      other: "L'affichage n'a pas changé. Réessaie dans un instant.",
+      unreachable: "Jarvis ne répond pas : l'affichage n'a pas changé.",
     },
   },
   theme: {
@@ -159,12 +207,42 @@ export const settings = {
     other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : la lecture de l'écran n'a pas changé.",
   },
+  /** « Contexte » (`CoreSettings::contextSize`): what the model holds at once. */
+  contextSize: {
+    title: "Contexte",
+    intro: "Ce que le modèle garde en tête : la conversation et les documents.",
+    choices: {
+      automatic: { title: "Automatique", help: "128k si la carte graphique a la place, sinon 32k." },
+      "32k": { title: "32k", help: "La taille la plus légère pour la carte graphique." },
+      "128k": {
+        title: "128k",
+        help: "Garde plus de conversation. Si la carte n'a pas la place, les réponses ralentissent.",
+      },
+      "256k": {
+        title: "256k",
+        help: "Lit les plus longs documents. Si la carte n'a pas la place, les réponses ralentissent.",
+      },
+    } satisfies Record<ContextSize, { title: string; help: string }>,
+    /** The size the running model was launched with, in thousands of tokens (« 128k »). */
+    used: (tokens: number) => `Taille utilisée : ${Math.round(tokens / 1024)}k.`,
+    /** A model the user brought is not sized by this setting. */
+    brought: "Un modèle que tu apportes garde 32k.",
+    /** Applies the choice moved with the arrow keys. */
+    apply: "Utiliser cette taille",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le contexte n'a pas changé.",
+  },
   voice: {
     title: "Voix",
     wakeWord: "Réveiller Jarvis en disant son nom",
     voiceOutput: "Réponses à voix haute",
     /** Waking on the name is off: nothing is transcribed at rest. */
     wakeWordOff: "Le raccourci réveille toujours Jarvis.",
+    /** Push to talk is on: the name wakes nobody. */
+    wakeWordPushToTalk: "Sans effet quand « Appuyer pour parler » est activé.",
+    pushToTalk: "Appuyer pour parler",
+    pushToTalkHelp: "Jarvis n'écoute que si tu maintiens Espace ou le bouton du plein écran.",
     voice: "Voix de Jarvis",
     /** The voice in use while its model downloads. */
     downloading: (name: string) => `${name} (en téléchargement)`,
@@ -190,6 +268,8 @@ export const settings = {
     /** `audio.devices` was refused or did not answer: the list is unknown. */
     devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",
+    /** The test of the voice was accepted, or its sample plays. */
+    testStarted: "Essai lancé : Jarvis dit une phrase avec cette voix.",
     loading: "Lecture des réglages…",
     loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
@@ -281,6 +361,13 @@ export const settings = {
     turnedOff: "Les souvenirs gardés restent ci-dessous.",
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => `Retenu le ${day}`,
+    edit: "Modifier",
+    /** Names the button for a screen reader, with the item's text. */
+    editThis: (content: string) => `Modifier le souvenir : ${content}`,
+    /** Names the field that takes the text's place. */
+    editField: "Texte du souvenir",
+    save: "Enregistrer",
+    corrected: "Souvenir modifié.",
     forget: "Oublier",
     /** Names the button for a screen reader, with the item's text. */
     forgetThis: (content: string) => `Oublier le souvenir : ${content}`,
@@ -306,6 +393,7 @@ export const settings = {
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
+      exists: "Jarvis retient déjà ce texte dans un autre souvenir.",
       invalid: "Jarvis refuse ce réglage.",
       other: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

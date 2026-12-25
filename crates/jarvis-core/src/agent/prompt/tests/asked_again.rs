@@ -30,7 +30,9 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
     context.turn.input = UserInput::Text {
         text: request.to_owned(),
     };
-    let mut messages = conversation(&context, &[], &[], &[], &[]).unwrap().messages;
+    let mut messages = conversation(&context, &[], &[], &[], &[], &[])
+        .unwrap()
+        .messages;
     messages.remove(0);
     messages
 }

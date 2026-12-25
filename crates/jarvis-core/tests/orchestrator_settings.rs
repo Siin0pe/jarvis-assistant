@@ -348,8 +348,8 @@ impl VoiceLink for HeldDevices {
     async fn set_listen_state(&self, state: ListenState) {
         self.voice.set_listen_state(state).await;
     }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.voice.push_to_talk(pressed).await;
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        self.voice.push_to_talk(pressed, press).await;
     }
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
         self.voice.configure(settings).await
@@ -380,6 +380,7 @@ async fn a_change_during_the_checks_makes_the_update_a_conflict() {
     let settings = CoreSettings {
         input_device: Some("default".into()),
         thinking: true,
+        push_to_talk: true,
         ..s.orchestrator.settings()
     };
     let update = tokio::spawn({
@@ -408,6 +409,8 @@ async fn a_change_during_the_checks_makes_the_update_a_conflict() {
     let in_use = s.orchestrator.settings();
     assert!(!in_use.voice_output);
     assert!(!in_use.thinking);
+    // Told the new mode first, the voice is back in the one in force.
+    assert_eq!(voice.voice.mode(), VoiceMode::Listen);
 }
 
 #[tokio::test]

@@ -37,6 +37,10 @@
   } = $props();
 
   const shown = $derived(orbState(store.state));
+  const label = $derived.by(() => {
+    const mode = store.state.voiceMode;
+    return shown === "rest" && (mode === "muted" || mode === "ptt") ? texts.orb.closed[mode] : texts.orb.states[shown];
+  });
   // The system's preference or the core's setting, whichever asks (ENF-07).
   const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
@@ -184,7 +188,7 @@
       />
     {/if}
   </svg>
-  <span class="label" role="status" aria-live="polite">{ringing ? texts.orb.woke : texts.orb.states[shown]}</span>
+  <span class="label" role="status" aria-live="polite">{ringing ? texts.orb.woke : label}</span>
 </span>
 
 <style>
