@@ -99,7 +99,7 @@
   const shown = $derived(active && (request !== null || hasAnswer || ending !== null));
 
   let requestBox: HTMLElement | null | undefined = $state();
-  let requestText: HTMLElement | undefined = $state();
+  let requestText: HTMLElement | null | undefined = $state();
   let requestScrollable = $state(false);
 
   function updateRequestScroll(): void {
@@ -119,14 +119,14 @@
   });
 
   $effect(() => {
-    if (requestText === undefined || typeof ResizeObserver === "undefined") return;
+    if (!requestText || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => updateRequestScroll());
     observer.observe(requestText);
     return () => observer.disconnect();
   });
 
   let box: HTMLElement | null | undefined = $state();
-  let answerText: HTMLElement | undefined = $state();
+  let answerText: HTMLElement | null | undefined = $state();
   const follow = new Follow();
   let answerScrollable = $state(false);
 
@@ -148,7 +148,7 @@
   });
 
   $effect(() => {
-    if (answerText === undefined || typeof ResizeObserver === "undefined") return;
+    if (!answerText || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => repin());
     observer.observe(answerText);
     return () => observer.disconnect();

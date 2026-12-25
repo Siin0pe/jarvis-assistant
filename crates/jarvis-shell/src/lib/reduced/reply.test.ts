@@ -4,7 +4,7 @@
 // short turns, visibility, snapshots, speech tail after `turn.ended`, closing,
 // « répète », approval cards, notices, endings, scrolling and focus.
 import { flushSync } from "svelte";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { liveProps } from "../fullscreen/answer/test/live.svelte";
 import type { Event } from "../protocol/Event";
@@ -108,6 +108,8 @@ function closeButton(root: HTMLElement): HTMLButtonElement {
 }
 
 describe("the reduced window's reply box", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("shows the request then the received answer with the voice on and with it off", () => {
     const { store, root } = mountBubble();
     expect(replyOf(root)).toBeNull();
@@ -381,5 +383,32 @@ describe("the reduced window's reply box", () => {
     send(store, "turn-scroll", { type: "turn.delta", text: " Troisième partie." });
     expect(scrolledTo.length).toBe(before);
     expect(answer.scrollTop).toBe(40);
+  });
+
+  it("stops observing a paragraph that leaves the page", () => {
+    // A browser refuses to observe anything but an element; happy-dom does not.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(target: unknown): void {
+          if (!(target instanceof Element)) throw new TypeError("parameter 1 is not of type 'Element'");
+        }
+        disconnect(): void {}
+      },
+    );
+    const { store, root } = mountBubble();
+    send(store, "turn-1", {
+      type: "turn.started",
+      input: { source: "voice", text: "Question", lang: "fr" },
+    });
+    send(store, "turn-1", { type: "turn.delta", text: "Réponse." });
+    send(store, "turn-1", ended("done"));
+
+    // The next turn has neither a request nor an answer yet: both paragraphs go.
+    send(store, "turn-2", {
+      type: "turn.started",
+      input: { source: "notice", pluginId: null, text: "Rappel" },
+    });
+    expect(replyOf(root)).toBeNull();
   });
 });
