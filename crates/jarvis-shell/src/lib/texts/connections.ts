@@ -130,7 +130,7 @@ export const connectionTexts = {
         google_calendar: "Qu'est-ce que j'ai demain ?",
         gmail: "J'ai reçu des e-mails importants aujourd'hui ?",
         google_drive: "Quels sont mes derniers fichiers dans Drive ?",
-        google_sheets: "Lis la plage A1:D20 du tableau dont je te donne le lien.",
+        google_sheets: "Comment te désigner un de mes tableaux Google Sheets ?",
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => `« ${request} »`,
       askAnything: (name: string) =>

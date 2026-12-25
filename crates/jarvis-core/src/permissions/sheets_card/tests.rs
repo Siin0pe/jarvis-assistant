@@ -1,3 +1,4 @@
+use jarvis_protocol::connection::sheets;
 use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
 use serde_json::json;
 
@@ -110,7 +111,13 @@ fn the_simple_writes_refuse_an_empty_value_and_a_formula() {
                 json!({ "spreadsheetId": "s", "range": "A1", "values": [["ok", value]] }),
             ))
         };
-        for empty in [json!(""), json!("  "), json!(null)] {
+        for empty in [
+            json!(""),
+            json!("  "),
+            json!(null),
+            json!("'"),
+            json!("\u{200d}"),
+        ] {
             let reason = refusal(empty.clone()).expect("refused");
             assert!(reason.contains("batch_clear_values"), "{tool} {empty}");
         }
@@ -119,6 +126,10 @@ fn the_simple_writes_refuse_an_empty_value_and_a_formula() {
             " =IMPORTDATA(\"https://example.com\")",
             "+IMPORTDATA(\"https://example.com\")",
             "-SUM(A1)",
+            "+A1",
+            "-B2*100",
+            "+'Feuille 2'!A1",
+            "+total",
         ] {
             let reason = refusal(json!(formula)).expect("refused");
             assert!(reason.contains("update_formulas"), "{tool} {formula}");
@@ -126,7 +137,8 @@ fn the_simple_writes_refuse_an_empty_value_and_a_formula() {
         for text in [
             json!("-12"),
             json!("+33 (0)6 12 34 56 78"),
-            json!("-20 % (promo)"),
+            json!("-20 %"),
+            json!("👩\u{200d}💻 ❤\u{fe0f}"),
             json!("+33 6 12 34 56 78"),
             json!(0),
             json!(false),
@@ -158,6 +170,14 @@ fn a_text_that_reorders_the_line_is_refused() {
             json!({ "range": "A1", "values": [["a\u{2066}b"]] }),
         ),
         ("batch_clear_values", json!({ "ranges": ["A1\u{202e}"] })),
+        (
+            "update_values",
+            json!({ "range": "A1", "values": [["Courses\u{200b}"]] }),
+        ),
+        (
+            "append_values",
+            json!({ "range": "A1", "values": [["Courses\u{e0041}"]] }),
+        ),
     ] {
         assert!(invalid_call(&call(tool, arguments)).is_some(), "{tool}");
     }
@@ -186,6 +206,10 @@ fn what_the_card_cannot_show_is_refused() {
             "update_formulas",
             json!({ "range": "A1", "formulas": [[["=1"]]] }),
         ),
+        (
+            "update_formulas",
+            json!({ "range": "A1", "formulas": [["=A1", "(inchangée)"]] }),
+        ),
         ("batch_clear_values", json!({ "ranges": [] })),
         ("batch_clear_values", json!({ "ranges": "A1" })),
         ("batch_clear_values", json!({ "ranges": [1] })),
@@ -194,6 +218,13 @@ fn what_the_card_cannot_show_is_refused() {
             invalid_call(&call(tool, arguments.clone())).is_some(),
             "{tool} {arguments}"
         );
+    }
+}
+
+#[test]
+fn every_tool_that_changes_a_spreadsheet_has_its_card() {
+    for tool in sheets::CHANGES {
+        assert!(parse(&call(tool, json!({}))).is_some(), "{tool}");
     }
 }
 

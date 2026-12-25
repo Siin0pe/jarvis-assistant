@@ -2,6 +2,7 @@
 //! acts on, before the permission gate shows its card (for example a Google
 //! Drive file's title from `get_file_metadata`, ADR-0145).
 
+use jarvis_protocol::connection::reorders_text;
 use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
 use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
 use serde_json::{Map, Value};
@@ -75,7 +76,14 @@ impl ObjectLookup {
             .and_then(Value::as_str)?;
         let cleaned: String = raw
             .chars()
-            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            // A shared file's title must not rearrange the card around it.
+            .map(|ch| {
+                if ch.is_control() || reorders_text(ch) {
+                    ' '
+                } else {
+                    ch
+                }
+            })
             .collect();
         let trimmed = cleaned.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
@@ -206,6 +214,16 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(DRIVE.extract_name(&errored), None);
+
+        let reordering: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "title": "Frais\u{202e}2026" },
+        }))
+        .unwrap();
+        assert_eq!(
+            DRIVE.extract_name(&reordering).as_deref(),
+            Some("Frais 2026")
+        );
 
         let blank: CallToolResult = serde_json::from_value(json!({
             "content": [],

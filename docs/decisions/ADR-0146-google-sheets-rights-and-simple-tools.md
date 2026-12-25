@@ -14,15 +14,15 @@ One of its write tools, `update_spreadsheet`, takes a list of dozens of operatio
 ## Decision
 
 1. **Sheets asks `spreadsheets` alone.** The Drive rights would open every file of the user for one service. If a real account shows Google requires them, they are added and the rights screen says so.
-2. **Six tools are offered**: `get_spreadsheet`, `get_values`, `append_values`, `update_values`, `update_formulas`, `batch_clear_values`. `update_spreadsheet`, `insert_dimension` and `copy_sheet_to_another_spreadsheet` are left out. `get_spreadsheet` is offered without the arguments that would return cells, so a large sheet is read by range.
-3. **The card names the spreadsheet**, its title read with `get_spreadsheet` (`fields: ["properties.title"]`) through the lookup of [ADR-0145](ADR-0145-google-drive-and-object-lookup.md), with the same rules: no title, no step. It shows the range and every cell written, one row per line (`permissions/sheets_card.rs`). The arguments are parsed into types; a call it cannot show whole is refused, one whose text reorders the line included.
-4. **Clearing cells and writing formulas are asked each time** (`clear` and `formula` join `IRREVERSIBLE`). `append_values` and `update_values` refuse an empty value and a value Sheets could read as a formula (`=`, or `+` or `-` before a function call), before any card and even where « Toujours » opens none: otherwise the other two tools' approval is bypassed.
+2. **Six tools are offered**: `get_spreadsheet`, `get_values`, `append_values`, `update_values`, `update_formulas`, `batch_clear_values`. `update_spreadsheet`, `insert_dimension` and `copy_sheet_to_another_spreadsheet` are left out, as is any tool Google adds later. `get_spreadsheet` is offered without the arguments that would return cells, so a large sheet is read by range.
+3. **The card of a change names the spreadsheet**, its title read with `get_spreadsheet` (`fields: ["properties.title"]`) through the lookup of [ADR-0145](ADR-0145-google-drive-and-object-lookup.md), with the same rules: no title, no step. It shows the range and every cell written, one row per line (`permissions/sheets_card.rs`). The arguments are parsed into types; a call it cannot show whole is refused, one whose text reorders the line or holds invisible characters included (the joiners and variation selectors of emoji pass).
+4. **Clearing cells and writing formulas are asked each time** (`clear` and `formula` join `IRREVERSIBLE`). `append_values` and `update_values` refuse an empty value and a value Sheets could read as a formula (`=`, or `+` or `-` before letters, which may name a cell, a range or a function), before any card and even where « Toujours » opens none: otherwise the other two tools' approval is bypassed.
 
 ## Consequences
 
 - `PROTOCOL_VERSION` moves: `CatalogueId::GoogleSheets`, `ConnectionReading::Spreadsheets`, and `ConnectionChange::{AppendRows, WriteCells, WriteFormulas, ClearCells}`.
 - A connection's tool whose name holds `clear` or `formula` is asked each time, whatever its server.
-- A value that starts with `=`, such as a literal text, cannot be written by the simple tools.
+- A literal text that starts with `=`, or with `+` or `-` and holds letters (« - Loyer »), cannot be written by the simple tools.
 - No release ships with Google Sheets enabled until the Sheets API and the Sheets MCP API are enabled in Jarvis's Google Cloud project and `spreadsheets` is added to verification (JAR-504).
 - Not tried with a real account: where the title is in `get_spreadsheet`'s answer, and whether `spreadsheets` alone is enough.
 

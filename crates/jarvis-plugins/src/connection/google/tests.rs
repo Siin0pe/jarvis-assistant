@@ -255,6 +255,7 @@ fn sheets_offers_only_the_six_simple_tools() {
         "copy_sheet_to_another_spreadsheet",
         "batch_clear_values",
         "append_values",
+        "a_tool_google_adds_later",
     ]
     .into_iter()
     .map(|name| drive_tool(name, &json!({})))

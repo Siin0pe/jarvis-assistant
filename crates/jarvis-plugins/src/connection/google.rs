@@ -1,12 +1,13 @@
 //! Google's MCP servers, signed in to with Jarvis's own Google client
 //! (ADR-0121): Google registers no client on its own.
 
+use jarvis_protocol::connection::sheets;
 use reqwest::Url;
 
 use super::registered::{RegisteredClient, RegisteredServer};
 use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
-use crate::offered::{Offered, Reworded};
+use crate::offered::{Kept, Offered, Reworded};
 
 /// Google answers this for an account made without a Gmail address. Read
 /// alone, it had the model send the user to look for a setting (JAR-489).
@@ -28,11 +29,11 @@ const UNSHOWN: &[&str] = &["draftId", "htmlBody", "attachments"];
 /// reading tools say where an id comes from: asked for the last mails, the
 /// model loaded `get_thread` alone and asked the user for an id (JAR-488).
 const GMAIL: Offered = Offered {
-    left_out: &[
+    kept: Kept::AllBut(&[
         "reply",
         "apply_sensitive_thread_label",
         "apply_sensitive_message_label",
-    ],
+    ]),
     reworded: &[
         Reworded {
             tool: "search_threads",
@@ -91,7 +92,7 @@ const GMAIL: Offered = Offered {
 /// Agenda's tools as the model gets them. `delete_event` names an event by
 /// its id alone: the card could not say which one goes.
 const AGENDA: Offered = Offered {
-    left_out: &["delete_event"],
+    kept: Kept::AllBut(&["delete_event"]),
     reworded: &[],
 };
 
@@ -101,7 +102,7 @@ const AGENDA: Offered = Offered {
 /// folder; `permissionId` and `chatSpaceId` are kept out of `share_file` so
 /// sharing targets an e-mail address, never a public link.
 const DRIVE: Offered = Offered {
-    left_out: &[
+    kept: Kept::AllBut(&[
         "download_file_content",
         "upload_file_revision",
         "request_access",
@@ -111,7 +112,7 @@ const DRIVE: Offered = Offered {
         "list_file_revisions",
         "list_shared_drives",
         "get_shared_drive_metadata",
-    ],
+    ]),
     reworded: &[
         Reworded {
             tool: "search_files",
@@ -244,17 +245,13 @@ const ROWS: (&str, &str) = (
 );
 
 /// Google Sheets' tools as the model gets them (ADR-0146): the six simple
-/// ones. `update_spreadsheet` takes operations no card could show, and the
-/// two others left out change the shape of a spreadsheet.
+/// ones, and no tool Google adds later. `update_spreadsheet` takes operations
+/// no card could show, and the two others change the shape of a spreadsheet.
 const SHEETS: Offered = Offered {
-    left_out: &[
-        "update_spreadsheet",
-        "insert_dimension",
-        "copy_sheet_to_another_spreadsheet",
-    ],
+    kept: Kept::Reworded,
     reworded: &[
         Reworded {
-            tool: "get_spreadsheet",
+            tool: sheets::GET_SPREADSHEET,
             description: "Reads a Google Sheets spreadsheet's title, sheet names and sizes, not \
                 its cells. `spreadsheetId` is in the link the user pasted \
                 (docs.google.com/spreadsheets/d/ID/edit) or comes from search_files when Google \
@@ -274,39 +271,40 @@ const SHEETS: Offered = Offered {
             described: &[],
         },
         Reworded {
-            tool: "append_values",
+            tool: sheets::APPEND_VALUES,
             description: "Adds rows after the last row of the table at `range` (e.g. \
                 `Sheet1!A1`). `values` is a list of rows, each a list of cells: \
                 [[\"2026-03-01\", \"Café\", 12]]. No empty cell and no formula here: \
                 update_formulas writes formulas. The user reads every value on a card. \
-                `spreadsheetId` is in the link the user pasted or comes from search_files.",
+                `spreadsheetId` is in the link the user pasted or comes from search_files; \
+                otherwise ask the user for the link.",
             without: &[],
             described: &[ROWS],
         },
         Reworded {
-            tool: "update_values",
+            tool: sheets::UPDATE_VALUES,
             description: "Writes values in the cells of `range` (e.g. `Sheet1!B2:C3`). `values` \
                 is a list of rows, each a list of cells. No empty value and no formula here: \
                 batch_clear_values empties cells, update_formulas writes formulas. The user \
                 reads every value on a card. `spreadsheetId` is in the link the user pasted or \
-                comes from search_files.",
+                comes from search_files; otherwise ask the user for the link.",
             without: &[],
             described: &[ROWS],
         },
         Reworded {
-            tool: "update_formulas",
+            tool: sheets::UPDATE_FORMULAS,
             description: "Writes formulas in the cells of `range`. `formulas` is a list of rows, \
                 each a list of formulas starting with `=`: [[\"=SUM(B2:B10)\"]]. Asked on a card \
                 every time. `spreadsheetId` is in the link the user pasted or comes from \
-                search_files.",
+                search_files; otherwise ask the user for the link.",
             without: &[],
             described: &[],
         },
         Reworded {
-            tool: "batch_clear_values",
+            tool: sheets::BATCH_CLEAR_VALUES,
             description: "Empties the cells of the `ranges` (e.g. [\"Sheet1!A2:C2\"]). Asked on a \
                 card every time. `spreadsheetId` is in the link the user pasted or comes from \
-                search_files.",
+                search_files; otherwise ask the user for the link.",
             without: &[],
             described: &[],
         },
@@ -317,13 +315,8 @@ const SHEETS: Offered = Offered {
 /// that names it only by `spreadsheetId` (ADR-0146). The field and where it is
 /// read follow the REST API and the tool's output schema; no account tried it.
 const SHEETS_OBJECT: ObjectLookup = ObjectLookup {
-    tools: &[
-        "append_values",
-        "update_values",
-        "update_formulas",
-        "batch_clear_values",
-    ],
-    lookup_tool: "get_spreadsheet",
+    tools: sheets::CHANGES,
+    lookup_tool: sheets::GET_SPREADSHEET,
     id_arg: "spreadsheetId",
     fields: &["properties.title"],
     name_pointer: "/content/properties/title",

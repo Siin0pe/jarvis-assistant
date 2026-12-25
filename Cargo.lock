@@ -3112,6 +3112,7 @@ dependencies = [
  "caseless",
  "futures",
  "globset",
+ "icu_properties",
  "jarvis-protocol",
  "jiff 1.1.0",
  "linkify",

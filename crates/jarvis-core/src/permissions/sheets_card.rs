@@ -6,6 +6,9 @@
 
 use std::collections::HashMap;
 
+use icu_properties::CodePointSetData;
+use icu_properties::props::DefaultIgnorableCodePoint;
+use jarvis_protocol::connection::{reorders_text, sheets};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -13,7 +16,7 @@ use serde_json::{Number, Value};
 
 /// The tool that reads a spreadsheet's title, which tells these calls apart
 /// from another server's tools of the same names.
-pub(super) const LOOKUP_TOOL: &str = "get_spreadsheet";
+pub(super) const LOOKUP_TOOL: &str = sheets::GET_SPREADSHEET;
 
 /// A cell as the model sent it; a list or an object is not one.
 #[derive(Debug, Deserialize)]
@@ -65,13 +68,16 @@ enum Change {
 fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
     let arguments = &call.arguments;
     let change = match call.tool.as_str() {
-        "append_values" => simple(arguments).map(|(range, rows)| Change::Append { range, rows }),
-        "update_values" => simple(arguments).map(|(range, rows)| Change::Write { range, rows }),
-        "update_formulas" => FormulasArguments::deserialize(arguments)
-            .map_err(|err| err.to_string())
-            .and_then(|read| table(read.range, read.formulas))
-            .map(|(range, rows)| Change::Formulas { range, rows }),
-        "batch_clear_values" => ClearArguments::deserialize(arguments)
+        sheets::APPEND_VALUES => {
+            simple(arguments).map(|(range, rows)| Change::Append { range, rows })
+        }
+        sheets::UPDATE_VALUES => {
+            simple(arguments).map(|(range, rows)| Change::Write { range, rows })
+        }
+        sheets::UPDATE_FORMULAS => {
+            formulas(arguments).map(|(range, rows)| Change::Formulas { range, rows })
+        }
+        sheets::BATCH_CLEAR_VALUES => ClearArguments::deserialize(arguments)
             .map_err(|err| err.to_string())
             .and_then(|read| {
                 if read.ranges.is_empty() {
@@ -101,17 +107,33 @@ fn simple(arguments: &Value) -> Result<(String, Vec<Vec<Cell>>), String> {
     for cell in rows.iter().flatten() {
         match cell {
             Cell::Skipped(()) => return Err(EMPTY.to_owned()),
-            Cell::Text(text) if text.trim().is_empty() => return Err(EMPTY.to_owned()),
-            Cell::Text(text) if is_formula(text) => {
-                return Err("a value here cannot be a formula. Use `update_formulas`".to_owned());
-            }
+            Cell::Text(text) if is_blank(text) => return Err(EMPTY.to_owned()),
+            Cell::Text(text) if is_formula(text) => return Err(FORMULA.to_owned()),
             Cell::Text(_) | Cell::Bool(_) | Cell::Number(_) => {}
         }
     }
     Ok((range, rows))
 }
 
+/// The range and rows of a write of formulas. A text that is no formula is
+/// refused: written, it could read on the card as a cell left alone.
+fn formulas(arguments: &Value) -> Result<(String, Vec<Vec<Cell>>), String> {
+    let read = FormulasArguments::deserialize(arguments).map_err(|err| err.to_string())?;
+    let (range, rows) = table(read.range, read.formulas)?;
+    let plain = |cell: &Cell| matches!(cell, Cell::Text(text) if !text.is_empty() && !text.starts_with('='));
+    if rows.iter().flatten().any(plain) {
+        return Err(
+            "a formula starts with `=`. Write other values with `update_values`".to_owned(),
+        );
+    }
+    Ok((range, rows))
+}
+
 const EMPTY: &str = "an empty value is not allowed here. To empty cells, use `batch_clear_values`";
+
+const FORMULA: &str = "a value here cannot be read as a formula: a text that starts with `=`, or \
+     with `+` or `-` and holds letters. Write a text without that sign, or a formula with \
+     `update_formulas`";
 
 fn table(range: String, rows: Vec<Vec<Cell>>) -> Result<(String, Vec<Vec<Cell>>), String> {
     check_range(&range)?;
@@ -120,7 +142,7 @@ fn table(range: String, rows: Vec<Vec<Cell>>) -> Result<(String, Vec<Vec<Cell>>)
     }
     for cell in rows.iter().flatten() {
         if let Cell::Text(text) = cell {
-            check_order(text)?;
+            check_shown(text)?;
         }
     }
     Ok((range, rows))
@@ -130,38 +152,49 @@ fn check_range(range: &str) -> Result<(), String> {
     if range.trim().is_empty() {
         return Err("a range is empty; write one such as \"Sheet1!A1\"".to_owned());
     }
-    check_order(range)
+    check_shown(range)
 }
 
-/// Refuses the characters that reorder text on screen: the card would show
-/// something else than what is written.
-fn check_order(text: &str) -> Result<(), String> {
-    let reorders = |ch| matches!(ch, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
-    if text.chars().any(reorders) {
+/// Refuses the characters the card cannot show: those that reorder a line,
+/// and the invisible ones, which would be written without being read. The
+/// joiners and variation selectors that emoji are made of pass.
+fn check_shown(text: &str) -> Result<(), String> {
+    let unshown = |ch| {
+        reorders_text(ch)
+            || (is_invisible(ch)
+                && !matches!(ch, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}'))
+    };
+    if text.chars().any(unshown) {
         return Err(
-            "a text holds characters that change the reading order, which the card cannot show"
+            "a text holds invisible characters, or some that change the reading order, which the \
+             card cannot show"
                 .to_owned(),
         );
     }
     Ok(())
 }
 
-/// Whether Sheets could read `text` as a formula: `=`, or a `+` or `-` before
-/// a function call, which its interface accepts too.
-fn is_formula(text: &str) -> bool {
-    let text = text.trim_start();
-    text.starts_with('=') || (text.starts_with(['+', '-']) && calls_a_function(text))
+/// Unicode's `Default_Ignorable_Code_Point`: drawn as nothing.
+fn is_invisible(ch: char) -> bool {
+    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
 }
 
-/// Whether a `(` of `text` follows a name that starts with a letter.
-fn calls_a_function(text: &str) -> bool {
-    text.match_indices('(').any(|(at, _)| {
-        text[..at]
-            .trim_end()
-            .rsplit(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '.'))
-            .next()
-            .is_some_and(|name| name.starts_with(char::is_alphabetic))
-    })
+/// Whether `text` would leave its cell looking empty. A leading apostrophe is
+/// how a sheet is told that what follows is text.
+fn is_blank(text: &str) -> bool {
+    let text = text.trim();
+    text.strip_prefix('\'')
+        .unwrap_or(text)
+        .chars()
+        .all(|ch| ch.is_whitespace() || is_invisible(ch))
+}
+
+/// Whether Sheets could read `text` as a formula: `=`, or a `+` or `-` before
+/// letters, which may name a cell, a range or a function. A signed number or
+/// phone number holds none.
+fn is_formula(text: &str) -> bool {
+    let text = text.trim_start();
+    text.starts_with('=') || (text.starts_with(['+', '-']) && text.chars().any(char::is_alphabetic))
 }
 
 /// Rewrites each Sheets change of `calls` whose spreadsheet Google named in

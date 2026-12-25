@@ -8,10 +8,27 @@ use serde_json::Value;
 /// What Jarvis changes in a server's list of tools.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Offered {
-    /// Tools left out: their arguments alone do not say what they do.
-    pub left_out: &'static [&'static str],
+    /// Which of the server's tools the model gets.
+    pub kept: Kept,
     /// Tools given in other words, without some of their arguments.
     pub reworded: &'static [Reworded],
+}
+
+/// Which of a server's tools the model gets.
+#[derive(Debug, Clone, Copy)]
+pub enum Kept {
+    /// All of them but these: their arguments alone do not say what they do.
+    AllBut(&'static [&'static str]),
+    /// Those of [`Offered::reworded`] only: a tool the server adds later
+    /// would have a card that shows nothing of what it writes.
+    Reworded,
+}
+
+impl Default for Kept {
+    /// A server Jarvis knows nothing of keeps all its tools.
+    fn default() -> Self {
+        Self::AllBut(&[])
+    }
 }
 
 /// A tool described by Jarvis rather than by its server.
@@ -34,7 +51,10 @@ impl Offered {
     pub(crate) fn apply(self, tools: Vec<Tool>) -> Vec<Tool> {
         tools
             .into_iter()
-            .filter(|tool| !self.left_out.contains(&tool.name.as_ref()))
+            .filter(|tool| match self.kept {
+                Kept::AllBut(left_out) => !left_out.contains(&tool.name.as_ref()),
+                Kept::Reworded => self.reworded(&tool.name).is_some(),
+            })
             .map(|mut tool| {
                 if let Some(reworded) = self.reworded(&tool.name) {
                     tool.description = Some(reworded.description.into());
@@ -85,7 +105,7 @@ mod tests {
     use super::*;
 
     const OFFERED: Offered = Offered {
-        left_out: &["reply"],
+        kept: Kept::AllBut(&["reply"]),
         reworded: &[Reworded {
             tool: "send",
             description: "Ours.",

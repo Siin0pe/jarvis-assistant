@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_plugins::{
-    Browser, HttpConnector, KnownFailure, Offered, RegisteredClient, RegisteredServer, Reworded,
+    Browser, HttpConnector, Kept, KnownFailure, Offered, RegisteredClient, RegisteredServer,
+    Reworded,
 };
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
@@ -287,7 +288,7 @@ async fn an_address_nobody_answers_is_unreachable() {
 /// what the build has.
 /// The fake's tool, one argument kept from the model.
 const OFFERED: Offered = Offered {
-    left_out: &[],
+    kept: Kept::AllBut(&[]),
     reworded: &[Reworded {
         tool: fake::TOOL,
         description: "Today's events",
