@@ -82,7 +82,12 @@ impl SpeechFilter {
         if self.names.names_unlabelled(line) {
             return None;
         }
-        let mut text = plain_text(&self.names.labelled(line));
+        let plain = plain_text(&self.names.said(line));
+        // Some names stand as words only once the marks are gone (`_name_`).
+        if self.names.names_unlabelled(&plain) {
+            return None;
+        }
+        let mut text = self.names.said(&plain);
         // Marks of emphasis that spans sentences stay unparsed in each one.
         text.retain(|c| !matches!(c, '*' | '`'));
         let text = unreadable::readable(&text)?;
@@ -274,6 +279,38 @@ mod tests {
                 .as_deref(),
             Some("“Replace the selected text” needs your answer.")
         );
+    }
+
+    /// What a French voice that knows `writing.replace_selection` says of
+    /// `sentence`.
+    fn said_with_the_label(sentence: &str) -> Option<String> {
+        knowing(&[tool("writing.replace_selection", true)], Lang::Fr).speakable(sentence)
+    }
+
+    #[test]
+    fn a_tool_behind_a_marker_with_no_space_is_said_by_its_label() {
+        assert_eq!(
+            said_with_the_label("*``` writing.replace_selection ").as_deref(),
+            Some("« Remplacer le texte sélectionné »")
+        );
+    }
+
+    #[test]
+    fn a_tool_in_a_code_span_glued_to_a_word_is_said_by_its_label() {
+        assert_eq!(
+            said_with_the_label("* ``` writing.replace_selection ```x").as_deref(),
+            Some("« Remplacer le texte sélectionné »x")
+        );
+    }
+
+    #[test]
+    fn a_tool_left_in_the_plain_text_is_never_said() {
+        assert_eq!(
+            said_with_the_label("_writing.replace_selection_").as_deref(),
+            Some("« Remplacer le texte sélectionné »")
+        );
+        let mut unlabelled = knowing(&[tool("mail.sort", false)], Lang::Fr);
+        assert_eq!(unlabelled.speakable("Je lance _mail.sort_."), None);
     }
 
     #[test]

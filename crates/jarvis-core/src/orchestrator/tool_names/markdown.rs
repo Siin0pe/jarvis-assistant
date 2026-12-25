@@ -14,6 +14,8 @@ pub(super) struct Markdown {
     quotes: usize,
     line: Line,
     address: Address,
+    /// Only the addresses are followed.
+    ignores_blocks: bool,
 }
 
 /// What opened a code block.
@@ -41,6 +43,8 @@ enum Line {
     Start,
     /// The digits of an ordered list's marker.
     Number,
+    /// Past a list's marker, which is one only if a blank follows.
+    Marker,
     /// This many of this fence mark.
     Marks(char, usize),
     /// Past an opening fence, on its line.
@@ -62,6 +66,14 @@ enum Address {
 }
 
 impl Markdown {
+    /// For a text in which no code block is to be found.
+    pub(super) fn ignoring_blocks() -> Self {
+        Self {
+            ignores_blocks: true,
+            ..Self::default()
+        }
+    }
+
     /// The last character read.
     pub(super) fn before(&self) -> Option<char> {
         self.before
@@ -85,6 +97,9 @@ impl Markdown {
             (_, ':') => Address::Colon,
             _ => Address::No,
         };
+        if self.ignores_blocks {
+            return;
+        }
         if c == '\n' {
             self.end_line();
             return;
@@ -100,10 +115,10 @@ impl Markdown {
         }
         let in_code = self.fence.is_some();
         self.line = match self.line {
-            Line::Start if c.is_whitespace() => Line::Start,
-            Line::Start if !in_code && matches!(c, '-' | '*' | '+') => Line::Start,
+            Line::Start | Line::Marker if c.is_whitespace() => Line::Start,
+            Line::Start if !in_code && matches!(c, '-' | '*' | '+') => Line::Marker,
             Line::Start | Line::Number if !in_code && c.is_ascii_digit() => Line::Number,
-            Line::Number if matches!(c, '.' | ')') => Line::Start,
+            Line::Number if matches!(c, '.' | ')') => Line::Marker,
             Line::Start if matches!(c, '`' | '~') => Line::Marks(c, 1),
             Line::Marks(mark, count) if c == mark => Line::Marks(mark, count + 1),
             Line::Marks(mark, count @ 3..) => match self.fence {
@@ -115,7 +130,12 @@ impl Markdown {
             Line::Opening('`', _) if c == '`' => Line::Text,
             Line::Opening(mark, count) => Line::Opening(mark, count),
             Line::Closing if c.is_whitespace() => Line::Closing,
-            Line::Start | Line::Number | Line::Marks(..) | Line::Closing | Line::Text => Line::Text,
+            Line::Start
+            | Line::Number
+            | Line::Marker
+            | Line::Marks(..)
+            | Line::Closing
+            | Line::Text => Line::Text,
         };
     }
 

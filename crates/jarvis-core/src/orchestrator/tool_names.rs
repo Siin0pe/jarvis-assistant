@@ -84,11 +84,23 @@ impl ToolNames {
             })
     }
 
-    /// `line`, a whole text, with the label of each tool it names in place
-    /// of its name.
-    pub(super) fn labelled(&self, line: &str) -> String {
-        let mut shown = String::with_capacity(line.len());
-        self.label_into(&mut shown, line, &mut Markdown::default(), true);
+    /// `sentence`, as the voice takes it, with the label of each tool it
+    /// names in place of its name. No code block is followed: the voice
+    /// drops the blocks itself, and says whatever it keeps.
+    pub(super) fn said(&self, sentence: &str) -> String {
+        self.whole(sentence, Markdown::ignoring_blocks())
+    }
+
+    /// What the screen shows of `text`, a whole answer: what the deltas of
+    /// `ShownNames` must add up to.
+    #[cfg(test)]
+    fn labelled(&self, text: &str) -> String {
+        self.whole(text, Markdown::default())
+    }
+
+    fn whole(&self, text: &str, mut read: Markdown) -> String {
+        let mut shown = String::with_capacity(text.len());
+        self.label_into(&mut shown, text, &mut read, true);
         shown
     }
 
@@ -360,6 +372,16 @@ mod tests {
             shown(Lang::Fr, &["`ui.show` et ``` ui.show"]).concat(),
             "`« Afficher une vue »` et ``` « Afficher une vue »"
         );
+    }
+
+    #[test]
+    fn a_marker_with_no_space_opens_no_code_block() {
+        for marker in ["*", "-", "+", "1.", "1)"] {
+            assert_eq!(
+                shown(Lang::Fr, &[&format!("{marker}```\nui.show")]).concat(),
+                format!("{marker}```\n« Afficher une vue »")
+            );
+        }
     }
 
     #[test]
