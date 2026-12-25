@@ -8,7 +8,7 @@
     reason = "test harness helpers assert setup invariants"
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -405,6 +405,9 @@ pub(crate) struct Setup {
     pub(crate) clock: Arc<ManualClock>,
     pub(crate) hidden: Arc<AtomicBool>,
     launcher: Arc<RemindersLauncher>,
+    /// `upcoming.changed` events seen while waiting for another lifecycle event
+    /// (for example `ConnectionState::Connected`), so they are never lost.
+    upcoming_queue: VecDeque<Option<UpcomingItem>>,
 }
 
 impl Setup {
@@ -490,14 +493,15 @@ impl Setup {
             clock,
             hidden: hidden_flag,
             launcher,
+            upcoming_queue: VecDeque::new(),
         }
     }
 
     pub(crate) async fn start_all(&mut self) {
+        // Start and wait for the reminders plugin before starting connections,
+        // so `ConnectionState::Connected` cannot arrive ahead of
+        // `PluginState::Running` and be discarded here.
         self.plugins.start();
-        self.watch.start();
-        self.connections.start();
-        // Wait for the reminders plugin to start so it can push items.
         self.next_event(|event| {
             matches!(
                 event,
@@ -509,6 +513,8 @@ impl Setup {
             .then_some(())
         })
         .await;
+        self.watch.start();
+        self.connections.start();
     }
 
     pub(crate) async fn wait_connected(&mut self) {
@@ -564,8 +570,11 @@ impl Setup {
     }
 
     pub(crate) async fn wait_upcoming(&mut self) -> Option<UpcomingItem> {
+        if let Some(next) = self.upcoming_queue.pop_front() {
+            return next;
+        }
         self.wait_event(|event| match event {
-            Event::UpcomingChanged { next } => Some(next),
+            Event::UpcomingChanged { next } => Some(next.clone()),
             _ => None,
         })
         .await
@@ -574,39 +583,44 @@ impl Setup {
     /// Awaits the next `upcoming.changed` without a tokio timer, safe on
     /// `start_paused = true` when the gate runs `spawn_blocking`.
     pub(crate) async fn next_upcoming_paused(&mut self) -> Option<UpcomingItem> {
+        if let Some(next) = self.upcoming_queue.pop_front() {
+            return next;
+        }
         self.next_event(|event| match event {
-            Event::UpcomingChanged { next } => Some(next),
+            Event::UpcomingChanged { next } => Some(next.clone()),
             _ => None,
         })
         .await
     }
 
-    async fn next_event<T>(&mut self, mut pick: impl FnMut(Event) -> Option<T>) -> T {
+    async fn next_event<T>(&mut self, mut pick: impl FnMut(&Event) -> Option<T>) -> T {
         loop {
             let envelope = self.events.recv().await.expect("bus open");
-            if let Some(found) = pick(envelope.event) {
+            if matches!(
+                envelope.event,
+                Event::PermissionRequest { .. } | Event::ToolPlan { .. }
+            ) {
+                panic!("background calendar check opened a card or plan");
+            }
+            if let Some(found) = pick(&envelope.event) {
                 return found;
+            }
+            if let Event::UpcomingChanged { next } = envelope.event {
+                self.upcoming_queue.push_back(next);
             }
         }
     }
 
-    pub(crate) async fn wait_event<T>(&mut self, mut pick: impl FnMut(Event) -> Option<T>) -> T {
-        tokio::time::timeout(WAIT, async {
-            loop {
-                let envelope = self.events.recv().await.expect("bus open");
-                if let Some(found) = pick(envelope.event) {
-                    return found;
-                }
-            }
-        })
-        .await
-        .expect("expected event in time")
+    pub(crate) async fn wait_event<T>(&mut self, pick: impl FnMut(&Event) -> Option<T>) -> T {
+        tokio::time::timeout(WAIT, self.next_event(pick))
+            .await
+            .expect("expected event in time")
     }
 
     /// Drains currently queued events and asserts none is a permission card or
     /// tool plan, returning all `upcoming.changed` values seen.
     pub(crate) fn drain_without_cards(&mut self) -> Vec<Option<UpcomingItem>> {
-        let mut upcoming = Vec::new();
+        let mut upcoming: Vec<Option<UpcomingItem>> = self.upcoming_queue.drain(..).collect();
         while let Ok(envelope) = self.events.try_recv() {
             match envelope.event {
                 Event::PermissionRequest { .. } | Event::ToolPlan { .. } => {
