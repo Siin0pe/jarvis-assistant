@@ -13,6 +13,10 @@ use crate::events::EventBus;
 /// A title's most characters; a longer one is cut, never refused.
 const TITLE_CHARS: usize = 300;
 
+/// The latest time a date holds, in milliseconds (ECMA-262, « Time Values
+/// and Time Range »): past it, the HUD cannot write the time.
+const LATEST_MS: u64 = 8_640_000_000_000_000;
+
 /// The nearest item of the plugins that run. Cloned to each part that
 /// changes it; all share one state.
 #[derive(Debug, Clone)]
@@ -62,6 +66,13 @@ impl Upcoming {
             tracing::debug!(plugin_id = %plugin_id, "upcoming item of a stopped plugin dropped");
             return;
         };
+        let next = next.filter(|item| {
+            let held = item.at_ms.get() <= LATEST_MS;
+            if !held {
+                tracing::warn!(plugin_id = %plugin_id, "upcoming item past every date dropped");
+            }
+            held
+        });
         *source = next.map(cut);
         self.publish(&mut state);
     }

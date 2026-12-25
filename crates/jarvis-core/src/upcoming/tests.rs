@@ -62,6 +62,21 @@ fn a_stopped_plugin_removes_its_value() {
 }
 
 #[test]
+fn a_time_no_date_holds_is_taken_as_nothing() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let upcoming = Upcoming::new(bus);
+    let plugin = PluginId::new("a");
+    upcoming.open(&plugin);
+    upcoming.set(&plugin, Some(item(LATEST_MS, "last")));
+    upcoming.set(&plugin, Some(item(LATEST_MS + 1, "past every date")));
+    assert_eq!(
+        published(&mut events),
+        [Some(item(LATEST_MS, "last")), None]
+    );
+}
+
+#[test]
 fn a_long_title_is_cut_and_kept() {
     let bus = EventBus::new();
     let mut events = bus.subscribe();
