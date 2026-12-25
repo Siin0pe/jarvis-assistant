@@ -242,7 +242,9 @@ impl PermissionGate {
                 );
                 continue;
             }
-            if let Some(reason) = drive_card::invalid_share(&item.call) {
+            if lookup_tool == "get_file_metadata"
+                && let Some(reason) = drive_card::invalid_call(&item.call)
+            {
                 refuse_call(reviewed, item.call, reason);
                 continue;
             }

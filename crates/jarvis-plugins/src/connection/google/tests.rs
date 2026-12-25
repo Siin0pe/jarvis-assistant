@@ -110,6 +110,7 @@ fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
                 "mimeType": {},
                 "base64Content": {},
                 "parentId": {},
+                "pregeneratedId": {},
                 "disableConversionToGoogleType": {},
             }),
         ),
@@ -178,6 +179,10 @@ fn drive_blocks_arguments_the_card_cannot_show() {
     assert_eq!(
         DRIVE.unshown("create_file", &json!({ "title": "a", "parentId": "p1" })),
         Some("parentId")
+    );
+    assert_eq!(
+        DRIVE.unshown("create_file", &json!({ "title": "a", "pregeneratedId": "g1" })),
+        Some("pregeneratedId")
     );
     assert_eq!(
         DRIVE.unshown(

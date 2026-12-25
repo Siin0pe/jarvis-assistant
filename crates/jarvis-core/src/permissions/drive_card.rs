@@ -8,17 +8,39 @@ use std::collections::HashMap;
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 use serde_json::{Map, Value};
 
-/// Why a Drive `share_file` call cannot be described on a card, `None` when it
-/// names both a recipient e-mail address and a known access role.
-pub(super) fn invalid_share(call: &ToolCall) -> Option<String> {
-    if call.tool != "share_file" {
-        return None;
+/// The arguments each Drive lookup tool's card can describe (ADR-0145).
+fn allowed_keys(tool: &str) -> Option<&'static [&'static str]> {
+    match tool {
+        "copy_file" => Some(&["fileId", "title"]),
+        "update_file" => Some(&["fileId", "title", "description", "starred"]),
+        "share_file" => Some(&["fileId", "emailAddress", "role"]),
+        "trash_file" => Some(&["fileId"]),
+        _ => None,
     }
-    let arguments = call.arguments.as_object();
-    let email = arguments.and_then(|map| non_empty(map, "emailAddress"));
-    let role = arguments
-        .and_then(|map| non_empty(map, "role"))
-        .and_then(|role| role_words(role, Lang::En));
+}
+
+/// Why a Drive lookup call cannot be described honestly on a card, `None` when
+/// every argument it carries is shown and valid (ADR-0145).
+pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
+    let allowed = allowed_keys(&call.tool)?;
+    let Some(arguments) = call.arguments.as_object() else {
+        return Some(format!("{} arguments must be a JSON object", call.tool));
+    };
+    if let Some(extra) = arguments.keys().find(|key| !allowed.contains(&key.as_str())) {
+        return Some(format!(
+            "`{extra}` cannot be shown on the confirmation card for `{}`",
+            call.tool
+        ));
+    }
+    if call.tool == "share_file" {
+        return invalid_share(arguments);
+    }
+    None
+}
+
+fn invalid_share(arguments: &Map<String, Value>) -> Option<String> {
+    let email = non_empty(arguments, "emailAddress");
+    let role = non_empty(arguments, "role").and_then(|role| role_words(role, Lang::En));
     match (email, role) {
         (Some(_), Some(_)) => None,
         (None, _) => {
@@ -69,7 +91,7 @@ fn wording(
     lang: Lang,
 ) -> Option<(String, Option<String>)> {
     match tool {
-        "create_file" => Some(create_file(arguments, lang)),
+        "create_file" => create_file(arguments, lang),
         "copy_file" => Some(copy_file(file?, arguments, lang)),
         "update_file" => Some(update_file(file?, arguments, lang)),
         "share_file" => share_file(file?, arguments, lang),
@@ -78,12 +100,15 @@ fn wording(
     }
 }
 
-fn create_file(arguments: &Map<String, Value>, lang: Lang) -> (String, Option<String>) {
-    let title = match (non_empty(arguments, "title"), lang) {
-        (Some(name), Lang::Fr) => format!("Créer le fichier « {name} »"),
-        (Some(name), Lang::En) => format!("Create the file “{name}”"),
-        (None, Lang::Fr) => "Créer un fichier".to_owned(),
-        (None, Lang::En) => "Create a file".to_owned(),
+fn create_file(arguments: &Map<String, Value>, lang: Lang) -> Option<(String, Option<String>)> {
+    const ALLOWED: &[&str] = &["title", "textContent", "contentMimeType"];
+    if !arguments.keys().all(|key| ALLOWED.contains(&key.as_str())) {
+        return None;
+    }
+    let name = non_empty(arguments, "title")?;
+    let title = match lang {
+        Lang::Fr => format!("Créer le fichier « {name} »"),
+        Lang::En => format!("Create the file “{name}”"),
     };
     let mime = non_empty(arguments, "contentMimeType");
     let text = arguments
@@ -98,7 +123,7 @@ fn create_file(arguments: &Map<String, Value>, lang: Lang) -> (String, Option<St
         (Some(mime), None, Lang::En) => Some(format!("Type: {mime}")),
         (None, None, _) => None,
     };
-    (title, detail)
+    Some((title, detail))
 }
 
 fn copy_file(file: &str, arguments: &Map<String, Value>, lang: Lang) -> (String, Option<String>) {
@@ -374,5 +399,54 @@ mod tests {
         assert_eq!(said, "Utiliser un outil");
         assert_eq!(call.summary, "send_message");
         assert_eq!(call.value.as_deref(), Some("raw"));
+    }
+
+    #[test]
+    fn third_party_create_file_and_unshown_drive_arguments_are_guarded() {
+        let (other, said) = worded(
+            "create_file",
+            None,
+            json!({ "path": "README.md", "content": "hi" }),
+            Lang::Fr,
+        );
+        assert_eq!(said, "Utiliser un outil");
+        assert_eq!(other.summary, "create_file");
+        assert_eq!(other.value.as_deref(), Some("raw"));
+
+        let make = |tool: &str, arguments: Value| ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}drive-1")),
+            tool: tool.to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        assert!(
+            invalid_call(&make(
+                "share_file",
+                json!({
+                    "fileId": "f1",
+                    "emailAddress": "alex@example.com",
+                    "role": "reader",
+                    "permissionId": "anyoneWithLink",
+                }),
+            ))
+            .is_some()
+        );
+        assert!(
+            invalid_call(&make(
+                "update_file",
+                json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
+            ))
+            .is_some()
+        );
+        assert!(
+            invalid_call(&make(
+                "share_file",
+                json!({ "fileId": "f1", "emailAddress": "alex@example.com", "role": "reader" }),
+            ))
+            .is_none()
+        );
     }
 }

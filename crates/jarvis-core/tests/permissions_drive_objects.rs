@@ -446,3 +446,39 @@ async fn cancelling_a_lookup_publishes_no_card_for_sibling_steps() {
     assert!(reviewed.iter().all(|one| matches!(one.verdict, Verdict::Refuse { .. })));
     assert!(events.try_recv().is_err(), "no ghost plan or card");
 }
+
+#[tokio::test]
+async fn unshown_drive_arguments_are_refused_before_any_lookup_or_card() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        LOOKUP_TOOLS,
+    );
+    let lookups = Arc::clone(&drive.lookups);
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    for tool_call in [
+        call(
+            "mcp:drive",
+            "c1",
+            "share_file",
+            json!({
+                "fileId": "f1",
+                "emailAddress": "alex@example.com",
+                "role": "reader",
+                "permissionId": "anyoneWithLink",
+            }),
+        ),
+        call(
+            "mcp:drive",
+            "c2",
+            "update_file",
+            json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
+        ),
+    ] {
+        let verdict = review_one(&gate, tool_call, &CancellationToken::new()).await;
+        assert!(matches!(verdict, Verdict::Refuse { .. }));
+    }
+    assert_eq!(lookups.load(Ordering::SeqCst), 0);
+    assert!(events.try_recv().is_err(), "no card published");
+}

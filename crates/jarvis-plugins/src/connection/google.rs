@@ -171,6 +171,7 @@ const DRIVE: Offered = Offered {
                 "mimeType",
                 "base64Content",
                 "parentId",
+                "pregeneratedId",
                 "disableConversionToGoogleType",
             ],
             described: &[
