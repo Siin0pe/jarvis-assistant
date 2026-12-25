@@ -222,7 +222,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             DRIVE.extract_name(&reordering).as_deref(),
-            Some("Frais 2026")
+            Some("Frais 2026 bis")
         );
 
         let blank: CallToolResult = serde_json::from_value(json!({
