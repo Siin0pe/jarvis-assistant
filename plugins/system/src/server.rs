@@ -229,12 +229,18 @@ mod tests {
         assert!(refused("system.time", json!({ "command": "format c:" })));
         assert!(refused("system.set_volume", json!({ "level": "fort" })));
         assert!(refused("system.run", json!({})));
-        assert!(refused("system.place_window", json!({ "id": "w1", "place": "top_left" })));
+        assert!(refused(
+            "system.place_window",
+            json!({ "id": "w1", "place": "top_left" })
+        ));
         assert!(refused(
             "system.place_window",
             json!({ "id": "w1", "place": "left", "extra": true })
         ));
         assert!(refused("system.minimize_all", json!({ "id": "w1" })));
-        assert!(refused("system.close_window", json!({ "id": "w1", "force": true })));
+        assert!(refused(
+            "system.close_window",
+            json!({ "id": "w1", "force": true })
+        ));
     }
 }

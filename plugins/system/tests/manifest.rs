@@ -6,7 +6,13 @@ use jarvis_protocol::{PermissionReason, PluginManifest};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
-type Declared<'a> = (&'a str, bool, Vec<&'a str>, Vec<&'a str>, Option<PermissionReason>);
+type Declared<'a> = (
+    &'a str,
+    bool,
+    Vec<&'a str>,
+    Vec<&'a str>,
+    Option<PermissionReason>,
+);
 
 #[test]
 fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
@@ -18,7 +24,13 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
         .map(|tool| {
             let paths = tool.paths.iter().map(String::as_str).collect();
             let ids = tool.ids.iter().map(String::as_str).collect();
-            (tool.name.as_str(), tool.access.reads_only(), paths, ids, tool.confirm)
+            (
+                tool.name.as_str(),
+                tool.access.reads_only(),
+                paths,
+                ids,
+                tool.confirm,
+            )
         })
         .collect();
     assert_eq!(

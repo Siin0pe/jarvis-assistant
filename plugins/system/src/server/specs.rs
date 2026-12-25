@@ -133,6 +133,51 @@ fn when_as_read() -> (&'static str, Value) {
     )
 }
 
+/// What `system.place_window` does and what it takes, as the model reads it.
+fn place_window_as_read() -> (&'static str, Value) {
+    (
+        "Move, minimize, maximize or restore an open window, chosen by its id from \
+         system.programs. Call system.programs first to get the id; never guess one. \
+         Example: \"mets Word à gauche\" → {\"id\":\"w1234\",\"place\":\"left\"}; \
+         \"passe le navigateur sur l'autre écran\" → \
+         {\"id\":\"w5678\",\"place\":\"other_screen\"}.",
+        json!({
+            "id": {
+                "type": "string",
+                "description": "The window's id from system.programs, like \"w1234\".",
+            },
+            "place": {
+                "type": "string",
+                "enum": [
+                    "minimized",
+                    "maximized",
+                    "restored",
+                    "left",
+                    "right",
+                    "other_screen",
+                ],
+                "description": "Where to put the window.",
+            },
+        }),
+    )
+}
+
+/// What `system.close_window` does and what it takes, as the model reads it.
+fn close_window_as_read() -> (&'static str, Value) {
+    (
+        "Ask an open window to close, chosen by its id from system.programs. It \
+         never kills the application, which may still ask to save unsaved work. Call \
+         system.programs first to get the id; never guess one. \
+         Example: \"ferme le navigateur\" → {\"id\":\"w5678\"}.",
+        json!({
+            "id": {
+                "type": "string",
+                "description": "The window's id from system.programs, like \"w5678\".",
+            },
+        }),
+    )
+}
+
 /// All tools exposed by `jarvis.system`, in manifest order.
 pub(super) fn tools() -> Vec<Tool> {
     SystemTool::ALL
@@ -211,49 +256,14 @@ pub(super) fn tools() -> Vec<Tool> {
                      Example: \"ouvre mes téléchargements\" → {\"path\":\"téléchargements\"}.",
                     json!({ "path": { "type": "string", "description": PATH } }),
                 ),
-                SystemTool::PlaceWindow => (
-                    "Move, minimize, maximize or restore an open window, chosen by its id from \
-                     system.programs. Call system.programs first to get the id; never guess one. \
-                     Example: \"mets Word à gauche\" → {\"id\":\"w1234\",\"place\":\"left\"}; \
-                     \"passe le navigateur sur l'autre écran\" → \
-                     {\"id\":\"w5678\",\"place\":\"other_screen\"}.",
-                    json!({
-                        "id": {
-                            "type": "string",
-                            "description": "The window's id from system.programs, like \"w1234\".",
-                        },
-                        "place": {
-                            "type": "string",
-                            "enum": [
-                                "minimized",
-                                "maximized",
-                                "restored",
-                                "left",
-                                "right",
-                                "other_screen",
-                            ],
-                            "description": "Where to put the window.",
-                        },
-                    }),
-                ),
+                SystemTool::PlaceWindow => place_window_as_read(),
                 SystemTool::MinimizeAll => (
                     "Minimize every open window except Jarvis's own. \
                      Example: \"réduis tout\" → {}; \
                      \"montre le bureau\" → {}.",
                     json!({}),
                 ),
-                SystemTool::CloseWindow => (
-                    "Ask an open window to close, chosen by its id from system.programs. It \
-                     never kills the application, which may still ask to save unsaved work. Call \
-                     system.programs first to get the id; never guess one. \
-                     Example: \"ferme le navigateur\" → {\"id\":\"w5678\"}.",
-                    json!({
-                        "id": {
-                            "type": "string",
-                            "description": "The window's id from system.programs, like \"w5678\".",
-                        },
-                    }),
-                ),
+                SystemTool::CloseWindow => close_window_as_read(),
             };
             tool(each.name(), description, &properties)
         })

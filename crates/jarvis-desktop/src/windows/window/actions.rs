@@ -33,7 +33,7 @@ pub(super) fn place(window: &Window, arrangement: Arrangement) -> Result<(), Des
             .ShowWindowAsync(co::SW::MINIMIZE)
             .map_err(DesktopError::system(what)),
         Arrangement::Maximized => handle
-            .ShowWindowAsync(co::SW::MAXIMIZE)
+            .ShowWindowAsync(co::SW::SHOWMAXIMIZED)
             .map_err(DesktopError::system(what)),
         Arrangement::Restored => handle
             .ShowWindowAsync(co::SW::RESTORE)
@@ -102,7 +102,7 @@ fn move_to_other_screen(handle: &HWND, what: &'static str) -> Result<(), Desktop
     move_to(handle, rect.moved_to(from, to), what)?;
     if was_maximized {
         handle
-            .ShowWindowAsync(co::SW::MAXIMIZE)
+            .ShowWindowAsync(co::SW::SHOWMAXIMIZED)
             .map_err(DesktopError::system(what))?;
     }
     Ok(())
@@ -184,9 +184,9 @@ fn monitors(what: &'static str) -> Result<Vec<(usize, Area)>, DesktopError> {
     reason = "winsafe marks HWND::PostMessage unsafe, and no maintained safe crate posts WM_CLOSE without another Windows binding (ADR-0149)"
 )]
 fn post_close(handle: &HWND) -> SysResult<()> {
-    // SAFETY: `msg::wm::Close {}` carries no pointer (`wParam = 0`,
+    // SAFETY: `msg::WmClose {}` carries no pointer (`wParam = 0`,
     // `lParam = 0`), and `handle` was just read from `EnumWindows`.
-    unsafe { handle.PostMessage(msg::wm::Close {}) }
+    unsafe { handle.PostMessage(msg::WmClose {}) }
 }
 
 #[cfg(test)]

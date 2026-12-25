@@ -63,12 +63,7 @@ impl Area {
     /// place within `to`, with its size bounded to `to`'s working area.
     pub(crate) fn moved_to(self, from: Self, to: Self) -> Self {
         let (left, right) = move_axis(
-            self.left,
-            self.right,
-            from.left,
-            from.right,
-            to.left,
-            to.right,
+            self.left, self.right, from.left, from.right, to.left, to.right,
         );
         let (top, bottom) = move_axis(
             self.top,
@@ -214,7 +209,10 @@ mod tests {
 
         // Right half on 1920 moves to start at the midpoint of 2560, keeping size.
         let right_half = area(960, 0, 1920, 1040);
-        assert_eq!(right_half.moved_to(primary, wide), area(3200, 0, 4160, 1040));
+        assert_eq!(
+            right_half.moved_to(primary, wide),
+            area(3200, 0, 4160, 1040)
+        );
 
         // A window slightly past the left edge is clamped inside the destination.
         let past_edge = area(-8, 0, 792, 600);

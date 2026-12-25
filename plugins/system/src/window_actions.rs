@@ -207,22 +207,28 @@ mod tests {
         };
         for bad in ["", "20", "w", "wabc", "w999", "w10", "w11"] {
             let err = place_with(bad, WindowPlace::Left, windows, |_, _| Ok(())).unwrap_err();
-            assert!(matches!(err, SystemError::UnknownWindow(_)), "{bad:?}: {err}");
+            assert!(
+                matches!(err, SystemError::UnknownWindow(_)),
+                "{bad:?}: {err}"
+            );
             let text = err.to_string();
             assert!(text.contains("system.programs"), "{text}");
             assert!(!text.contains(SECRET_TITLE), "{text}");
             assert!(!text.contains(SECRET_APP), "{text}");
 
             let close_err = close_with(bad, windows, |_| Ok(CloseOutcome::Closed)).unwrap_err();
-            assert!(matches!(close_err, SystemError::UnknownWindow(_)), "{bad:?}: {close_err}");
+            assert!(
+                matches!(close_err, SystemError::UnknownWindow(_)),
+                "{bad:?}: {close_err}"
+            );
         }
     }
 
     #[test]
     fn a_window_closed_meanwhile_fails_on_place_and_close() {
         // Gone before the action reads the list again.
-        let gone = place_with("w20", WindowPlace::Right, || Ok(Vec::new()), |_, _| Ok(()))
-            .unwrap_err();
+        let gone =
+            place_with("w20", WindowPlace::Right, || Ok(Vec::new()), |_, _| Ok(())).unwrap_err();
         assert!(matches!(gone, SystemError::UnknownWindow(_)));
 
         // Gone right as the OS call runs.

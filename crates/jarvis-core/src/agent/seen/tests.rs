@@ -126,8 +126,14 @@ fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
     let messages = [windows];
     assert!(by_pointers(close("w42"), &ids(), &messages).is_ok());
     assert!(by_pointers(close("w4"), &ids(), &messages).is_err());
-    assert_eq!(name_by_pointers(&close("w10"), &ids(), &messages), Some("Word: Rapport annuel"));
-    assert_eq!(name_by_pointers(&close("w42"), &ids(), &messages), Some("Music: A song"));
+    assert_eq!(
+        name_by_pointers(&close("w10"), &ids(), &messages),
+        Some("Word: Rapport annuel")
+    );
+    assert_eq!(
+        name_by_pointers(&close("w42"), &ids(), &messages),
+        Some("Music: A song")
+    );
     assert_eq!(
         name_by_pointers(&close("w9"), &ids(), &messages),
         Some("Browser: Lire « Dune » — Notes")
