@@ -118,7 +118,9 @@ fn declined_before(history: &[Arc<Turn>], account: CatalogueId) -> bool {
                 .tool_results
                 .iter()
                 .find(|result| result.call_id == call.id)?;
-            Some(*result == refused_result(&call.id, USER_REFUSED))
+            // Not the whole result: it also holds its receipt (ADR-0132).
+            let refused = refused_result(&call.id, USER_REFUSED);
+            Some(result.outcome == refused.outcome && result.content == refused.content)
         })
         .unwrap_or(false)
 }

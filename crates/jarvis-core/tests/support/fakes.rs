@@ -300,6 +300,18 @@ impl PlanGate for FakeGate {
             .collect()
     }
 
+    /// As the real gate: a refused change says the step that was not done.
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
+        (outcome == ToolOutcome::Refused && !self.changes_nothing(call))
+            .then(|| "Une action".to_owned())
+    }
+
     async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
         self.unseen.contains(&call.tool).then_some(call)
     }
