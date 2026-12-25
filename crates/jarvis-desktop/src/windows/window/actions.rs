@@ -52,9 +52,27 @@ pub(super) fn close(window: &Window) -> Result<CloseOutcome, DesktopError> {
         what,
         message: "it was closed".to_owned(),
     })?;
-    post_close(&handle).map_err(DesktopError::system(what))?;
+    request_close(
+        handle.IsWindowEnabled(),
+        || post_close(&handle).map_err(DesktopError::system(what)),
+        || is_listed(window.id),
+    )
+}
+
+/// Posts the request and waits for the window to leave the taskbar. A disabled
+/// window has a dialog of its own open: its close button does nothing then, and
+/// a `WM_CLOSE` posted anyway may destroy it under that dialog, so none is.
+fn request_close(
+    enabled: bool,
+    post: impl FnOnce() -> Result<(), DesktopError>,
+    mut listed: impl FnMut() -> bool,
+) -> Result<CloseOutcome, DesktopError> {
+    if !enabled {
+        return Ok(CloseOutcome::StillOpen);
+    }
+    post()?;
     let deadline = Instant::now() + CLOSE_WAIT;
-    while is_listed(window.id) {
+    while listed() {
         if Instant::now() >= deadline {
             return Ok(CloseOutcome::StillOpen);
         }
@@ -193,6 +211,24 @@ fn post_close(handle: &HWND) -> SysResult<()> {
 mod tests {
     use super::*;
     use crate::window::{AppName, Place};
+
+    #[test]
+    fn a_window_under_its_own_dialog_is_not_asked_to_close() {
+        let mut posted = 0;
+        let mut ask = |enabled| {
+            request_close(
+                enabled,
+                || {
+                    posted += 1;
+                    Ok(())
+                },
+                || false,
+            )
+        };
+        assert!(matches!(ask(false), Ok(CloseOutcome::StillOpen)));
+        assert!(matches!(ask(true), Ok(CloseOutcome::Closed)));
+        assert_eq!(posted, 1);
+    }
 
     #[test]
     fn a_closed_window_is_never_placed_or_closed() {

@@ -24,7 +24,7 @@ Two applications can be open in several windows at once (two browser windows, tw
    - `minimized`, `maximized`, `restored` call `ShowWindowAsync`, which never waits on a hung program;
    - `left`, `right`, `other_screen` first restore a minimized or maximized window and poll until it is neither (up to `FRONT_WAIT`, 500 ms; a window minimized from maximized restores as maximized and is restored once more), then call `SetWindowPos` with `SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_NOACTIVATE` using pure geometry in `area.rs` on `rcWork` (the same desktop coordinate space as `windows/window.rs`, never mixed with `DWMWA_EXTENDED_FRAME_BOUNDS`);
    - `other_screen` checks `EnumDisplayMonitors` first, refuses with a clear error when only one screen is connected, cycles to the next monitor keeping relative position and bounding size to the target working area, and re-maximizes a window that was maximized;
-   - `close_window` posts `WM_CLOSE` via `HWND::PostMessage` (the single `unsafe` block in `windows/window/actions.rs`, documented with `// SAFETY:`), never terminates the process so unsaved-work dialogs stay intact, and polls the taskbar list for up to 2 s (`CLOSE_WAIT`, proposed) before reporting `Closed` or `StillOpen` (not an error);
+   - `close_window` posts `WM_CLOSE` via `HWND::PostMessage` (the single `unsafe` block in `windows/window/actions.rs`, documented with `// SAFETY:`), never terminates the process so unsaved-work dialogs stay intact, and polls the taskbar list for up to 2 s (`CLOSE_WAIT`, proposed) before reporting `Closed` or `StillOpen` (not an error); a disabled window, one with a dialog of its own open, is sent nothing and reported `StillOpen`;
    - an elevated (administrator) window returns the system's error without retrying.
 5. **Linux and macOS** report that moving or closing windows is not available on this system, matching `open_windows` and `raise_window`.
 
@@ -32,6 +32,7 @@ Two applications can be open in several windows at once (two browser windows, tw
 
 - Two windows of the same application stay distinct and are named on the confirmation card.
 - A spoken « oui » confirms closing a window after `system.programs`, unless a page or mail title splits the announcement into two sentences (which falls back to clicking on screen, [ADR-0106](ADR-0106-spoken-yes-to-a-step-heard.md)).
+- Two limits on what that « oui » answers: an announcement past its length says the steps without the titles, which stay on the card (ADR-0106, point 3), and a window whose title changed between two listings of the turn is not named at all ([ADR-0112](ADR-0112-ids-come-from-a-tool.md)). The application may still ask to save before it closes.
 - `PROTOCOL_VERSION` bumps to 67 and `PermissionReason.ts` gains `"close_window"`.
 - On Windows, `SetWindowPos` on `rcWork` can leave a thin invisible border margin on some windows because DWM shadows sit inside `GetWindowRect`; this stays to check during Windows testing.
 - Out of scope: layout grids, virtual desktops, exact pixel sizing, Linux/macOS window control, and interacting inside an application's page (JAR-528).
