@@ -16,6 +16,7 @@
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
   import OrbMenu from "../reduced/OrbMenu.svelte";
+  import Reply from "../reduced/Reply.svelte";
   import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
@@ -166,6 +167,7 @@
     {/if}
     {#if store !== null}
       <NoticeStack notices={store.state.notices} {send} />
+      <Reply {store} {visible} />
     {/if}
     {#if send !== undefined && menuOpen}
       <div class="menu-root" bind:this={menuRoot}>
