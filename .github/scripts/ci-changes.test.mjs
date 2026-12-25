@@ -276,9 +276,11 @@ test("reads the merge commit and refuses a non-merge HEAD or mismatched head", (
     base: BASE,
     head: HEAD,
   });
-  for (const output of [`${MERGE} ${BASE}\n`, `${MERGE} ${BASE} ${HEAD} ${MERGE}\n`, "not a sha\n"]) {
+  for (const output of [`${MERGE} ${BASE}\n`, `${MERGE} ${BASE} ${HEAD} ${MERGE}\n`]) {
     assert.throws(() => mergeCommit({ runGit: () => output }), /not a merge commit/);
   }
+  // Three words, so the parent count passes and only the SHA check refuses it.
+  assert.throws(() => mergeCommit({ runGit: () => "not a sha\n" }), /unexpected revision/);
   assert.throws(
     () => pullRequestPaths({ runGit: () => `${MERGE} ${BASE} ${HEAD}`, expectHead: "d".repeat(40) }),
     /was built from/,
