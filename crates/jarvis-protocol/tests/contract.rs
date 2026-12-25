@@ -337,7 +337,7 @@ fn events_use_spec_names() {
 
 #[test]
 fn voice_events_use_spec_names() {
-    let turn = TurnId::new("t1");
+    let id = || TurnId::new("t1");
     let cases = [
         (VoiceEvent::Wake, "voice.wake"),
         (
@@ -349,20 +349,16 @@ fn voice_events_use_spec_names() {
             "voice.final",
         ),
         (VoiceEvent::BargeIn, "voice.bargein"),
-        (
-            VoiceEvent::TtsStarted {
-                turn_id: turn.clone(),
-            },
-            "tts.started",
-        ),
+        (VoiceEvent::TtsStarted { turn_id: id() }, "tts.started"),
         (
             VoiceEvent::TtsSentence {
-                turn_id: turn.clone(),
+                turn_id: id(),
                 index: 2,
             },
             "tts.sentence",
         ),
-        (VoiceEvent::TtsEnded { turn_id: turn }, "tts.ended"),
+        (VoiceEvent::TtsEnded { turn_id: id() }, "tts.ended"),
+        (VoiceEvent::TtsSilent { turn_id: id() }, "tts.silent"),
         (VoiceEvent::SpeechStart, "voice.speech_start"),
         (
             VoiceEvent::Health {

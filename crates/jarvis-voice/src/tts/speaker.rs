@@ -6,7 +6,8 @@
 //!                                                   (tts.started at a turn's
 //!                                                    first sound, tts.sentence
 //!                                                    at each sentence's,
-//!                                                    tts.ended)
+//!                                                    tts.ended, or tts.silent
+//!                                                    when none sounded)
 //! ```
 //!
 //! Each message carries its turn, and the channels keep their order: a
@@ -65,8 +66,10 @@ pub enum SpeakerError {
 /// sample of each turn goes to the output, `tts.sentence` just before the
 /// first sample of each of its sentences, `tts.ended` once its last sample
 /// was handed to the output and [`end_turn`](Self::end_turn) is called, when
-/// another turn starts speaking, or when [`stop`](Self::stop) cut it. The
-/// voice link calls `end_turn` when the core has sent the turn's last
+/// another turn starts speaking, or when [`stop`](Self::stop) cut it, and
+/// `tts.silent` when [`end_turn`](Self::end_turn) arrives for a turn that
+/// never started sounding, or for one that sounded before another turn did.
+/// The voice link calls `end_turn` when the core has sent the turn's last
 /// sentence.
 ///
 /// Dropping the speaker stops the sound within 10 ms of audio and drops the
@@ -217,7 +220,8 @@ impl Speaker {
     }
 
     /// No more sentences for `turn_id`: `tts.ended` follows the turn's last
-    /// sample.
+    /// sample, or `tts.silent` when the turn ended without making any sound.
+    /// A turn that sounded before another turn did gets `tts.silent` too.
     ///
     /// # Errors
     ///

@@ -9,6 +9,7 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::super::calculation::asks_calculation;
 use super::super::live::asks_live_figure;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
@@ -171,6 +172,8 @@ pub(super) async fn prepare(
     let input = prompt::input_text(&context.turn.input);
     let retry = if owes_live_figure(parts, input, &owners, &request.tools) {
         Retry::checking()
+    } else if asks_calculation(input) && !request.tools.is_empty() {
+        Retry::counting()
     } else {
         Retry::default()
     };

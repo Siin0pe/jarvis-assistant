@@ -213,6 +213,16 @@ pub enum VoiceEvent {
         /// The turn that was spoken.
         turn_id: TurnId,
     },
+    /// A turn ended without making any sound: stopped before its first sample,
+    /// failed on every sentence, or had nothing speakable. A turn that already
+    /// sounded and was replaced by another turn before its `end_turn` arrived
+    /// may also receive `tts.silent`, which is harmless because releasing the
+    /// answer text is idempotent.
+    #[serde(rename = "tts.silent")]
+    TtsSilent {
+        /// The turn that ended without sound.
+        turn_id: TurnId,
+    },
     /// The chain's state changed: microphone unplugged, service restarted.
     #[serde(rename = "voice.health")]
     Health {
