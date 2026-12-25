@@ -65,7 +65,12 @@ const CHANGES: &[&str] = &[
 ];
 
 /// Words that say so in pairs: « cinq minutes de plus ». « Plus tard » is none.
-const CHANGE_PAIRS: &[[&str; 2]] = &[["de", "plus"], ["en", "plus"], ["de", "moins"], ["en", "moins"]];
+const CHANGE_PAIRS: &[[&str; 2]] = &[
+    ["de", "plus"],
+    ["en", "plus"],
+    ["de", "moins"],
+    ["en", "moins"],
+];
 
 /// Whether `said`, normalized, adds time or takes some off, so its duration is
 /// not the whole new one.

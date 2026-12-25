@@ -151,3 +151,10 @@ fn a_delay_ends_that_long_after_now_to_the_second() {
     let at = super::after(&now, SignedDuration::from_mins(10)).unwrap();
     assert_eq!(at.datetime().to_string(), "2026-12-24T16:22:27");
 }
+
+#[test]
+fn later_on_is_no_time_added() {
+    assert!(adds_or_removes("dix minutes de plus"));
+    assert!(adds_or_removes("enlève cinq minutes"));
+    assert!(!adds_or_removes("dix minutes plus tard"));
+}
