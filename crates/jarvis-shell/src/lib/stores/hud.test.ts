@@ -6,7 +6,14 @@ import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import type { PopupSurface } from "../protocol/PopupSurface";
 import type { PrivacyNote } from "../protocol/PrivacyNote";
-import { apply, HISTORY_MS, initialState, POPUPS_KEPT } from "./hud";
+import {
+  apply,
+  HISTORY_MS,
+  initialState,
+  POPUPS_KEPT,
+  RECENT_EXCHANGES_MAX,
+  visibleExchanges,
+} from "./hud";
 import { stateAt } from "./replayed";
 import { reload } from "./snapshot";
 
@@ -514,5 +521,86 @@ describe("the telemetry's history", () => {
     // The first ticks went out of the minute.
     expect(oldest.atMs).toBeGreaterThan(10_000);
     expect(newest.tokensPerSecond).toBe(end.telemetry?.tokensPerSecond);
+  });
+});
+
+describe("recent exchanges of the open conversation", () => {
+  const ended: Event = {
+    type: "turn.ended",
+    status: "done",
+    latency: { firstTokenMs: 100, firstWordMs: null, totalMs: 200 },
+    error: null,
+  };
+
+  function runTurn(state: ReturnType<typeof initialState>, seq: number, id: string, request: string, answer: string): number {
+    apply(state, envelope(seq, { type: "turn.started", input: { source: "text", text: request } }, id));
+    if (answer !== "") apply(state, envelope(seq + 1, { type: "turn.delta", text: answer }, id));
+    apply(state, envelope(seq + 2, ended, id));
+    return seq + 3;
+  }
+
+  it("adds each answered turn on turn.ended, skips empty ones, and excludes the turn shown at the bottom", () => {
+    const state = initialState();
+    let seq = 1;
+    for (let i = 1; i <= 6; i++) seq = runTurn(state, seq, `t${i}`, `q${i}`, `r${i}`);
+    // A turn with no answer is skipped.
+    seq = runTurn(state, seq, "t-empty", "vide ?", "   ");
+
+    // Bottom shows t-empty; the right column keeps the 5 newest answered exchanges.
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null).map((e) => e.turnId)).toEqual([
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+    ]);
+    // When t6 is shown at the bottom, it is excluded and the 5 earlier ones show.
+    expect(visibleExchanges(state.exchanges, "t6").map((e) => e.turnId)).toEqual(["t1", "t2", "t3", "t4", "t5"]);
+    expect(visibleExchanges(state.exchanges, "t6")).toHaveLength(RECENT_EXCHANGES_MAX);
+  });
+
+  it("loads answered exchanges from a snapshot, replaces instead of merging, and never duplicates a turnId", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    // Pre-existing stale exchange must be replaced, not merged.
+    apply(state, envelope(1, { type: "session.changed", exchanges: [{ turnId: "old", request: "old", answer: "old" }] }, null));
+
+    reload(state, feed);
+    // In snapshot_mid_turn, turn 1 is done ("Quelle heure est-il ?") and turn 2 is running.
+    expect(state.exchanges).toEqual([
+      { turnId: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
+    ]);
+    // Replaying the same turn's end never duplicates it by turnId.
+    const nextSeq = feed.seq + 1;
+    state.turn = {
+      ...state.turn!,
+      id: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21",
+      input: { source: "text", text: "Quelle heure est-il ?" },
+      text: "Il est 9 h 30.",
+    };
+    apply(state, envelope(nextSeq, ended, "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21"));
+    expect(state.exchanges).toHaveLength(1);
+  });
+
+  it("a_deleted_session_leaves_no_exchange", () => {
+    const state = initialState();
+    let seq = runTurn(state, 1, "t1", "Bonjour", "Salut.");
+    seq = runTurn(state, seq, "t2", "Météo ?", "Soleil.");
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toHaveLength(1);
+
+    apply(state, envelope(seq, { type: "session.changed", exchanges: [] }, null));
+    expect(state.exchanges).toEqual([]);
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual([]);
+  });
+
+  it("replaces exchanges when a past session is resumed", () => {
+    const state = initialState();
+    const seq = runTurn(state, 1, "t1", "Un", "Deux");
+    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse." }];
+    apply(state, envelope(seq, { type: "session.changed", exchanges: resumed }, null));
+    expect(state.exchanges).toEqual(resumed);
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual(resumed);
   });
 });

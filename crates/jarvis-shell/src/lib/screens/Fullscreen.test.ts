@@ -352,3 +352,100 @@ describe("what comes next, under the clock", () => {
     expect(root.textContent).not.toContain("Appeler Alex");
   });
 });
+
+describe("recent exchanges on the right of the full screen", () => {
+  it("the_zone_leaves_the_orb_and_answer_in_place", () => {
+    const store = new HudStore({ now: () => 12_000 });
+    store.reload(startSnapshot());
+    const nav = navigator();
+    const root = render(Fullscreen, { nav, store, send: async () => noPlugins() });
+
+    const stageBefore = find<HTMLElement>(root, ".stage").getAttribute("style");
+    const bottomBefore = find<HTMLElement>(root, ".bottom").getAttribute("style");
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+
+    store.receive({
+      seq: 1,
+      tsMs: 10_000,
+      turnId: null,
+      event: {
+        type: "session.changed",
+        exchanges: [
+          { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
+          { turnId: "t2", request: "Météo ?", answer: "Ciel dégagé." },
+        ],
+      },
+    });
+    store.receive({ seq: 2, tsMs: 11_000, turnId: "t3", event: { type: "turn.started", input: { source: "text", text: "Et demain ?" } } });
+    store.receive({ seq: 3, tsMs: 11_500, turnId: "t3", event: { type: "turn.delta", text: "Pluie." } });
+    store.receive({
+      seq: 4,
+      tsMs: 12_000,
+      turnId: "t3",
+      event: { type: "turn.ended", status: "done", latency: { firstTokenMs: 500, firstWordMs: null, totalMs: 1000 }, error: null },
+    });
+    flushSync();
+
+    // The orb's stage and the bottom answer stay untouched.
+    expect(find<HTMLElement>(root, ".stage").getAttribute("style")).toBe(stageBefore);
+    expect(find<HTMLElement>(root, ".bottom").getAttribute("style")).toBe(bottomBefore);
+    // The 2 earlier exchanges show on the right; t3 stays only at the bottom.
+    const items = root.querySelectorAll("aside.exchanges li.item");
+    expect(items).toHaveLength(2);
+    expect(root.querySelector("aside.exchanges")?.textContent).not.toContain("Et demain ?");
+
+    // « Tout l'historique » opens the history screen.
+    find<HTMLButtonElement>(root, "aside.exchanges button.history").click();
+    expect(nav.screen).toEqual({ name: "history" });
+  });
+
+  it("hides recent exchanges when a notice or confirmation card opens", () => {
+    const store = new HudStore({ now: () => 12_000 });
+    store.reload(startSnapshot());
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+
+    store.receive({
+      seq: 1,
+      tsMs: 10_000,
+      turnId: null,
+      event: {
+        type: "session.changed",
+        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).not.toBeNull();
+
+    // A notice hides the zone completely.
+    store.receive({
+      seq: 2,
+      tsMs: 11_000,
+      turnId: null,
+      event: {
+        type: "notice",
+        notice: { id: "n1", pluginId: null, level: "info", text: "Rappel.", spoken: false, actions: [] },
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+
+    // Closing the notice brings it back.
+    store.receive({ seq: 3, tsMs: 11_500, turnId: null, event: { type: "notice.closed", id: "n1" } });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).not.toBeNull();
+
+    // A confirmation card hides the zone completely.
+    store.receive({ seq: 4, tsMs: 11_600, turnId: "t2", event: { type: "turn.started", input: { source: "text", text: "supprime" } } });
+    store.receive({
+      seq: 5,
+      tsMs: 11_700,
+      turnId: "t2",
+      event: {
+        type: "permission.request",
+        request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+      },
+    });
+    flushSync();
+    expect(root.querySelector("aside.exchanges")).toBeNull();
+  });
+});

@@ -75,6 +75,7 @@ export default [
   ]),
   fullscreen("fullscreen-failed", "failed_turn", 1500, []),
   fullscreen("fullscreen-activity", "activity_turn", 3000, []),
+  fullscreen("fullscreen-recent-exchanges", "recent_exchanges", 2000, []),
   screen("edges", 1500),
   screen("notices_fullscreen", 3300),
 

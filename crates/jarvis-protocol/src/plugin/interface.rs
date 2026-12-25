@@ -98,9 +98,10 @@ pub enum EventScope {
     Conversation,
 }
 
-/// Scope of a core event type for widgets: `None` for an unknown type and
-/// for `ui.show`, which is for the HUD only. `upcoming.changed` carries the
-/// user's text: it needs the right to read the conversation, as a notice.
+/// Scope of a core event type for widgets: `None` for an unknown type, for
+/// `ui.show` and for `session.changed`, which are for the HUD only.
+/// `upcoming.changed` carries the user's text: it needs the right to read
+/// the conversation, as a notice.
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
@@ -243,6 +244,7 @@ mod tests {
     fn an_unknown_event_has_no_scope() {
         assert_eq!(event_scope("nonsense.event"), None);
         assert_eq!(event_scope("ui.show"), None);
+        assert_eq!(event_scope("session.changed"), None);
         assert_eq!(event_scope("turn.delta"), Some(EventScope::Conversation));
         // Its title is the user's text.
         assert_eq!(

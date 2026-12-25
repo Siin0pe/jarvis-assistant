@@ -9,8 +9,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize, Session, SessionHead,
-    SessionId, SessionStore, StoreError, Timestamp, Turn, TurnId, TurnStatus,
+    Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
+    RECENT_EXCHANGES_MAX, Session, SessionHead, SessionId, SessionStore, StoreError, Timestamp,
+    Turn, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -128,6 +129,32 @@ impl OpenSession {
     /// Whether a turn answered something yet.
     pub(crate) fn has_answer(&self) -> bool {
         self.turns.iter().any(|turn| !turn.output.trim().is_empty())
+    }
+
+    /// The most recent answered turns, oldest first, at most
+    /// [`RECENT_EXCHANGES_MAX`]: carried by `session.changed` for the full
+    /// screen's recent exchanges.
+    pub(crate) fn recent_exchanges(&self) -> Vec<Exchange> {
+        let mut recent: Vec<Exchange> = self
+            .turns
+            .iter()
+            .rev()
+            .filter(|turn| turn.status.is_final() && !turn.output.trim().is_empty())
+            .take(RECENT_EXCHANGES_MAX)
+            .map(|turn| Exchange {
+                // Cloned because the open session keeps its turns as history.
+                turn_id: turn.id.clone(),
+                request: match &turn.input {
+                    UserInput::Notice { .. } => None,
+                    UserInput::Text { text }
+                    | UserInput::Voice { text, .. }
+                    | UserInput::Action { text, .. } => Some(text.clone()),
+                },
+                answer: turn.output.clone(),
+            })
+            .collect();
+        recent.reverse();
+        recent
     }
 
     /// The turn `id`, to change. Copied first only when an engine still
