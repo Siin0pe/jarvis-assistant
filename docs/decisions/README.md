@@ -69,9 +69,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
 | [0064](ADR-0064-tool-labels.md) | A tool has a label in each language, optional in the manifest; the HUD picks the settings' language | Proposed |
-| [0067](ADR-0067-plugin-popups.md) | Plugin popups: a closed list of typed surfaces, a closed privacy note, buttons that are tools | Proposed |
 | [0065](ADR-0065-office-files-by-path.md) | A `.docx` that is not open is reached by its own tools, on a `path` the gate canonicalizes and checks; the COM tools never open a file | Proposed |
 | [0066](ADR-0066-update-manager.md) | Updates from GitHub Releases through an `Updater` port, a core `UpdateManager` and a Tauri adapter; no `jarvis-update` crate; never installed during a turn | Proposed |
+| [0067](ADR-0067-plugin-popups.md) | Plugin popups: a closed list of typed surfaces, a closed privacy note, buttons that are tools | Proposed |
 | [0068](ADR-0068-stepped-clock.md) | A `Clock` port for the voice and its benches, stepped by the test; real-time tests kept apart | Accepted |
 | [0069](ADR-0069-macos-out-of-ci.md) | macOS no longer built nor tested in CI, no macOS release; Jarvis stays multi-OS by design, Windows the reference, Linux checked | Accepted |
 | [0070](ADR-0070-llama-server-cuda-sidecar.md) | The release ships the CUDA build of llama-server (llama.cpp b13098, CUDA 13.5, native Blackwell code) and NVIDIA's runtime files as a Tauri sidecar and resources, added by the release's `--config`; a missing or old driver is said in the `down` reason | Proposed |
@@ -139,6 +139,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0144](ADR-0144-short-sentences-not-joined.md) | A sentence is spoken alone, at once: the queue joins no short sentence (supersedes the `min_sentence_chars` part of [0042](ADR-0042-pocket-tts-voices.md)) | Accepted |
 | [0145](ADR-0145-google-drive-and-object-lookup.md) | Google Drive in the catalogue (`drive.readonly`, `drive.file`, nine tools); the permission gate reads a file's title from Google before showing its card (`ObjectReader`, narrow exception to [0007](ADR-0007-permission-gate-and-tool-inputs.md)), refusing the step without a title; sharing and trashing ask every time | Proposed |
 | [0146](ADR-0146-google-sheets-rights-and-simple-tools.md) | Google Sheets in the catalogue (`spreadsheets` alone, without the Drive rights, against [0121](ADR-0121-google-client-of-jarvis.md)); six simple tools; clearing and formulas asked each time; the two simple writes refuse an empty value and a formula | Proposed |
+| [0147](ADR-0147-open-windows.md) | The open windows are listed with their application and title, an open application is brought to the front, the Store's are opened, and a look at the screen goes past Jarvis's own window | Proposed |
 
 ## Template
 

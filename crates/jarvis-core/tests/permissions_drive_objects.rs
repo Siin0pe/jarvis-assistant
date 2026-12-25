@@ -463,9 +463,8 @@ async fn unshown_drive_arguments_are_refused_before_any_lookup_or_card() {
     let lookups = Arc::clone(&drive.lookups);
     let (gate, _reg, mut events, _saved) =
         wired_gate(permissions::settings(), drive, "mcp:drive").await;
-    for tool_call in [
-        call(
-            "mcp:drive",
+    for (id, tool, arguments) in [
+        (
             "c1",
             "share_file",
             json!({
@@ -475,13 +474,20 @@ async fn unshown_drive_arguments_are_refused_before_any_lookup_or_card() {
                 "permissionId": "anyoneWithLink",
             }),
         ),
-        call(
-            "mcp:drive",
+        (
             "c2",
             "update_file",
             json!({ "fileId": "f1", "title": "x", "parentId": "p1" }),
         ),
+        ("c3", "update_file", json!({ "fileId": "f1", "title": 42 })),
+        (
+            "c4",
+            "update_file",
+            json!({ "fileId": "f1", "starred": "true" }),
+        ),
+        ("c5", "update_file", json!({ "fileId": "f1" })),
     ] {
+        let tool_call = call("mcp:drive", id, tool, arguments);
         let verdict = review_one(&gate, tool_call, &CancellationToken::new()).await;
         assert!(matches!(verdict, Verdict::Refuse { .. }));
     }

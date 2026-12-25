@@ -309,6 +309,11 @@ const SCENARIOS = [
   S("system.calculate", "system.calculate", "Je travaille 3 h 45 à 62 euros de l'heure, je gagne combien ?"),
   S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
   S("system.disks", ["system.disks", "files.drives"], again("Et maintenant, il reste combien de place ?"), said("Il me reste combien de place sur mes disques ?", "Il te reste 465,9 Go libres sur C: et 1,0 To libres sur D:.", "system.disks")),
+  // What is open is read from the windows, not from the screen (JAR-527).
+  S("system.programs", "system.programs", "Quelles applications sont ouvertes ?"),
+  S("system.programs", "system.programs", "Est-ce que ma calculatrice est déjà ouverte ?"),
+  S("system.open_app", "system.open_app", "Ouvre la calculatrice."),
+  S("system.open_app", "system.open_app", "Mets VLC au premier plan."),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),

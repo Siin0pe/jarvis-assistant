@@ -379,11 +379,32 @@ export const RESPONSIBILITIES = [
     reason: "the Windows clipboard, read, written and put back without unsafe code of the plugin's own",
   },
   {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::clipboard",
+    platforms: ["windows"],
+    reason: "the copy keys sent to the application that holds the selection",
+  },
+  {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::focus",
+    platforms: ["windows"],
+    reason: "the focus given back to the window that holds the selection",
+  },
+  {
     pkg: "jarvis-desktop",
     crate: "known_folders",
     module: "jarvis_desktop::windows::apps",
     platforms: ["windows"],
     reason: "the Start menu's folders from the Known Folders API, never an environment variable",
+  },
+  {
+    pkg: "jarvis-desktop",
+    crate: "winsafe",
+    module: "jarvis_desktop::windows::window",
+    platforms: ["windows"],
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0147)",
   },
   {
     pkg: "jarvis-system",
