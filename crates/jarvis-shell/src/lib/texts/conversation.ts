@@ -61,10 +61,20 @@ export const conversation = {
   microphone: {
     cut: "Couper le micro",
     open: "Rétablir le micro",
+    /** Click to speak, in hands-free mode. */
+    talk: "Parler",
     /** Held to speak, in push to talk. */
     hold: "Maintenir pour parler",
+    /** Why the talk button is disabled. */
+    muted: "Micro coupé",
+    noDevice: "Aucun micro",
+    unavailable: "Voix indisponible",
+    starting: "La voix démarre",
     refused: "Le micro n'a pas changé. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
+    /** Shown when `listen.wake` is refused or never reached the core. */
+    wakeRefused: "L'écoute n'a pas démarré. Réessaie dans un instant.",
+    wakeUnreachable: "Jarvis ne répond pas : l'écoute n'a pas démarré.",
   },
   entry: {
     /** The button that opens the field. */

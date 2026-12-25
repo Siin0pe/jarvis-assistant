@@ -8,7 +8,7 @@
   import Button from "../../ui/Button.svelte";
   import type { Hold } from "./hold";
 
-  let { hold }: { hold: Hold } = $props();
+  let { hold, label = texts.microphone.hold }: { hold: Hold; label?: string } = $props();
 
   onDestroy(() => hold.release());
 
@@ -43,7 +43,7 @@
     {onkeyup}
     onblur={hold.release}
   >
-    {texts.microphone.hold}
+    {label}
   </Button>
 </span>
 

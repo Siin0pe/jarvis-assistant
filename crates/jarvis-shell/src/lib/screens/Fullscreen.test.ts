@@ -261,3 +261,55 @@ describe("« Arrêter » beside the entry", () => {
     expect(names()).toEqual(["Écrire", "Arrêter"]);
   });
 });
+
+describe("« Parler » beside the microphone", () => {
+  it("sits between the microphone icon and « Écrire », follows the core's state, and sends listen.wake", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      return command.type === "listen.wake" ? { status: "accepted" } : noPlugins();
+    };
+    const root = render(Fullscreen, { nav: navigator(), store, send });
+    sent.length = 0;
+
+    const entryButtons = () =>
+      [...root.querySelectorAll("footer .entry button")].map(
+        (b) => b.getAttribute("aria-label") ?? b.textContent?.trim(),
+      );
+    const receive = (seq: number, event: Event) => {
+      store.receive({ seq, tsMs: seq, turnId: null, event });
+      flushSync();
+    };
+
+    expect(entryButtons()).toEqual(["Couper le micro", "Parler", "Écrire"]);
+    find<HTMLButtonElement>(root, "footer .talk .button").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent).toEqual([{ type: "listen.wake" }]);
+
+    receive(1, { type: "listen.state", state: "active" });
+    expect(entryButtons()).toEqual(["Couper le micro", "Je t'écoute", "Écrire", "Mettre l'écoute en pause"]);
+
+    receive(2, { type: "speech.state", speaking: true });
+    const speaking = find<HTMLButtonElement>(root, "footer .talk .button");
+    expect(speaking.textContent?.trim()).toBe("Parler");
+    expect(speaking.hasAttribute("aria-disabled")).toBe(false);
+
+    receive(3, { type: "voice.mode", mode: "muted" });
+    const muted = find<HTMLButtonElement>(root, "footer .talk .button");
+    expect(muted.textContent?.trim()).toBe("Micro coupé");
+    expect(muted.getAttribute("aria-disabled")).toBe("true");
+
+    receive(4, { type: "voice.mode", mode: "listen" });
+    receive(5, { type: "voice.health", health: { state: "no_device" } });
+    const noMic = find<HTMLButtonElement>(root, "footer .talk .button");
+    expect(noMic.textContent?.trim()).toBe("Aucun micro");
+    expect(noMic.getAttribute("aria-disabled")).toBe("true");
+
+    receive(6, { type: "voice.health", health: { state: "ready" } });
+    receive(7, { type: "voice.mode", mode: "ptt" });
+    expect(find(root, "footer .hold .button").textContent?.trim()).toBe("Maintenir pour parler");
+  });
+});

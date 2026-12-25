@@ -660,8 +660,9 @@ export default [
     tickets: ["JAR-150"],
   },
   {
-    // The microphone's button by « Écrire »: cut from 1 s to 2.5 s, then in
-    // push to talk from 4 s with the button to hold.
+    // The microphone's buttons by « Écrire »: ready « Parler », cut from 1 s
+    // to 2.5 s, open again, then in push to talk from 4 s with the button to
+    // hold.
     name: "microphone",
     title: "Micro coupé, rétabli, puis appuyer pour parler (?demo=fullscreen&fixture=microphone_modes)",
     demo: "fullscreen",
@@ -669,7 +670,25 @@ export default [
     t: 1500,
     mockup: FULL_SCREEN,
     animation: { fromMs: 0, durationMs: 5000, fps: 15 },
-    tickets: ["JAR-510"],
+    tickets: ["JAR-510", "JAR-572"],
+  },
+  {
+    name: "microphone-talk",
+    title: "Bouton « Parler » prêt à côté de la coupure du micro (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-572"],
+  },
+  {
+    name: "microphone-talk-1280",
+    title: "Plein écran 1280 × 800 : bouton « Parler » et télémétrie (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-572"],
   },
   {
     name: "microphone-push-to-talk",
@@ -678,7 +697,7 @@ export default [
     query: { fixture: "microphone_modes" },
     t: 4500,
     mockup: FULL_SCREEN,
-    tickets: ["JAR-510"],
+    tickets: ["JAR-510", "JAR-572"],
   },
   {
     // The voice column: waking on the name goes off and on, then

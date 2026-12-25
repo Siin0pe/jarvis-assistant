@@ -98,4 +98,18 @@ impl ListenController {
             self.apply_in_order(Request::Rest(Rest::NothingHolds)).await;
         }
     }
+
+    /// Whether Jarvis speaks now, marking that speech as cut so its late
+    /// `tts.ended` does not reopen a follow-up window over the one
+    /// `listen.wake` opens. Takes only the synchronous timers lock, never
+    /// `order`, so silencing never waits for a listening transition.
+    #[must_use]
+    pub(crate) fn cut_speech(&self) -> bool {
+        let mut timers = self.timers.lock();
+        if !timers.speaking {
+            return false;
+        }
+        timers.speech_cut = true;
+        true
+    }
 }
