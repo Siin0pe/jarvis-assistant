@@ -146,7 +146,7 @@ impl OfficeServer {
         }
         // Every Office call blocks on COM: it runs on the blocking pool, never
         // on an async thread. The token goes with it, so a « stop » still
-        // stops between two changes.
+        // reaches a change not made yet.
         let office = self.clone();
         let token = cancel.clone();
         let task = tokio::task::spawn_blocking(move || run(&office, job, &token));
@@ -239,19 +239,15 @@ fn read(word: &dyn Word, document: String) -> Result<String, OfficeError> {
     }
 }
 
-/// Applies one edit plan to one Word document.
+/// Applies one edit to one Word document.
 fn edit(
     word: &dyn Word,
     mut args: EditArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
     let selector = Selector::parse(std::mem::take(&mut args.document));
-    let plan = args.plan()?;
-    let report = word.edit(&selector, &plan, cancel)?;
-    if report.is_empty() {
-        return Err(OfficeError::NothingToDo);
-    }
-    Ok(report.join("\n"))
+    let change = args.plan()?;
+    word.edit(&selector, &change, cancel)
 }
 
 /// Reads one closed `.docx` file.
@@ -264,15 +260,11 @@ fn file_read(path: &str) -> Result<String, OfficeError> {
     }
 }
 
-/// Applies one edit plan to one closed `.docx` file, as tracked changes.
+/// Applies one edit to one closed `.docx` file, as tracked changes.
 fn file_edit(mut args: FileEditArgs, cancel: &CancellationToken) -> Result<String, OfficeError> {
     let path = std::mem::take(&mut args.path);
-    let plan = args.plan()?;
-    let report = docx::edit(&path, &plan, cancel)?;
-    if report.is_empty() {
-        return Err(OfficeError::NothingToDo);
-    }
-    Ok(report.join("\n"))
+    let change = args.plan()?;
+    docx::edit(&path, &change, cancel)
 }
 
 /// Reads one `PowerPoint` presentation.
