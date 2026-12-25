@@ -10,6 +10,7 @@ use crate::plugins_tool::OffPlugin;
 mod asked_again;
 mod budget;
 mod messages;
+mod numbers;
 mod past_turn;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
@@ -263,7 +264,7 @@ pub(crate) fn conversation(
         past_turn::push(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
-    let mut parts = vec![text_part(request)];
+    let mut parts = vec![text_part(&numbers::plain(request, context.turn.lang))];
     if out_of_date {
         parts.push(text_part(EARLIER_ANSWERS));
     }

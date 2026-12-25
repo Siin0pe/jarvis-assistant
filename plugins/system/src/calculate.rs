@@ -13,12 +13,14 @@ use crate::error::SystemError;
 /// What `fend-core` reads as something else than its writer meant, or for
 /// ever, and what the model is told to write instead. From its manual:
 /// <https://github.com/printfn/fend/blob/main/documentation/chapters/expressions.md>.
-const REFUSED: [(&str, &str); 9] = [
+const REFUSED: [(&str, &str); 10] = [
     // Read again at each parenthesis inside another: 2 s for 18 of them.
     // Eight in all is simpler to count, and enough.
     (r"(?s)^.{121}|(\(.*){9}", "too long: do it in several calls"),
     // A comma separates thousands, and `1 250/7` is 1 + 250/7.
     (r",|\d\s+\d|\d\.\d*\.", NUMBERS),
+    // Nobody writes that last zero but a model that copies French thousands.
+    (r"\b[1-9]\d{0,2}\.\d\d0\b", "write 3500 or 3.5, not 3.500"),
     (r"\d{4}-\d\d-\d\d", "it does not count between dates"),
     (
         r"\d\s*%\s*([^\so]|$)",
@@ -52,11 +54,10 @@ static WRITTEN_WRONG: LazyLock<Result<RegexSet, regex::Error>> =
 
 /// What a number not read is told.
 const NUMBERS: &str = "write numbers with one point and no space: 2349.90, 1250000";
-/// A number whose thousands may be apart. `1 250` and `1.250.000` are joined,
-/// since a small model often asks the user instead of writing them again;
-/// `1.035` alone has decimals, and `3.500` alone nobody can tell.
+/// A number whose thousands are apart, `1 250` or `1.250.000`: joined, since a
+/// small model often asks the user instead of writing it again.
 static THOUSANDS: LazyLock<Result<Regex, regex::Error>> =
-    LazyLock::new(|| Regex::new(r"\b\d{1,3}(?:(?:\.\d{3})+|(?:\s\d{3})+)\b"));
+    LazyLock::new(|| Regex::new(r"\b\d{1,3}(?:(?:\.\d{3}){2,}|(?:\s\d{3})+)\b"));
 
 /// A quantity in two units or more, `3 hours 45 minutes`: one number for what
 /// multiplies or divides it, which `fend-core` does not read.
@@ -134,50 +135,14 @@ pub fn calculate(expression: &str) -> Result<String, SystemError> {
     let refused = |why: &str| SystemError::Calculation(why.to_owned());
     let broken = |error: &regex::Error| refused(&error.to_string());
     let thousands = THOUSANDS.as_ref().map_err(broken)?;
-    let numbers = || {
-        thousands
-            .find_iter(expression)
-            .map(|number| number.as_str())
-    };
-    let one_point = |number: &str| number.matches('.').count() == 1;
-    let apart = numbers().any(|number| !one_point(number));
-    // Beside `1.250.000`, `350.000` has thousands and `1.035` may have. Alone,
-    // nobody writes the last zero of 3.500, but a model that copies 3 500.
-    let unsure = numbers().find(|number| {
-        one_point(number)
-            && if apart {
-                !number.ends_with(".000")
-            } else {
-                number.ends_with('0') && !number.starts_with('0')
-            }
+    let expression = thousands.replace_all(expression, |number: &Captures<'_>| {
+        number[0].replace(|c: char| !c.is_ascii_digit(), "")
     });
-    let expression = if apart {
-        thousands.replace_all(expression, |number: &Captures<'_>| {
-            number[0].replace(|c: char| !c.is_ascii_digit(), "")
-        })
-    } else {
-        expression.into()
-    };
     // `fend-core` reads « en » as exanewtons.
     let expression = expression.replace(" en ", " to ");
     let wrong = WRITTEN_WRONG.as_ref().map_err(broken)?;
     if let Some(rule) = wrong.matches(&expression).iter().next() {
         return Err(refused(REFUSED[rule].1));
-    }
-    if let Some(number) = unsure {
-        let whole = number.replace('.', "");
-        let decimal = if apart {
-            format!("{number}0")
-        } else {
-            number
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-                .to_owned()
-        };
-        return Err(refused(&format!(
-            "{number} is not clear: if the user wrote it with a point, it is {whole}, as in \
-             French: write {whole}; if with a comma, write {decimal}"
-        )));
     }
     let digits = DIGITS.as_ref().map_err(broken)?;
     let expression = digits.replace_all(&expression, "");

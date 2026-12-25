@@ -108,7 +108,6 @@ fn thousands_set_apart_are_one_number() {
         ("1 250 000 / 8", "1250000 / 8 = 156250"),
         ("1\u{202f}250.50 * 2", "1250.50 * 2 = 2501"),
         ("20% of 12.000.000", "20% of 12000000 = 2400000"),
-        ("1.250.000 + 350.000", "1250000 + 350000 = 1600000"),
         ("1.250.000 * 1.03", "1250000 * 1.03 = 1287500"),
         ("0.0005 * 2", "0.0005 * 2 = 0.001"),
         ("1.035 * 850", "1.035 * 850 = 879.75"),
@@ -154,27 +153,6 @@ fn a_quantity_in_two_units_is_one_number() {
     }
 }
 
-#[test]
-fn a_number_that_may_have_thousands_is_named() {
-    for (expression, advice) in [
-        ("1.000 * 5", ["write 1000", "write 1"]),
-        ("3.500 * 2", ["write 3500", "write 3.5"]),
-        ("10 * 12.250", ["write 12250", "write 12.25"]),
-        ("1.250.000 * 1.050", ["write 1050", "write 1.0500"]),
-        ("1.250.000 * 1.035", ["write 1035", "write 1.0350"]),
-    ] {
-        let error = calculate(expression).expect_err(expression).to_string();
-        assert!(
-            advice.iter().all(|part| error.contains(part)),
-            "{expression}: {error}"
-        );
-    }
-    assert_eq!(
-        calculate("1.250.000 * 1.0350").ok().as_deref(),
-        Some("1250000 * 1.0350 = 1293750")
-    );
-}
-
 /// Each rule of [`REFUSED`], in order, with writings `fend-core` answers
 /// wrong, or never.
 #[test]
@@ -183,6 +161,7 @@ fn what_would_be_misread_is_refused() {
     let misread: [&[&str]; REFUSED.len()] = [
         &[&nested, &"1".repeat(121), &"1+\n".repeat(41)],
         &["2349,90 * 2", "1 25 / 7", "1.25.3 / 7", "1.250.00 / 7"],
+        &["1.000 * 5", "3.500 * 2", "10 * 12.250", "350.000 / 7"],
         &["2026-12-25 - 2026-12-24"],
         &["2349 + 20%", "17 % * 2349"],
         &["100 / 10% of 355", "100 ÷ 10 % of 355"],

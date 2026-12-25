@@ -125,7 +125,7 @@ fn tools() -> Vec<Tool> {
                 ),
                 SystemTool::Calculate => (
                     "Work out a calculation exactly: arithmetic, a percentage, a conversion of \
-                     units. Call it for every calculation, even an easy one, and never count \
+                     units, cups and spoons included. Call it for every calculation, even an easy one, and never count \
                      yourself. It knows no currency rate. \
                      Example: \"combien font 17,5 % de 2 349,90 ?\" → \
                      {\"expression\":\"17.5% of 2349.90\"}; \
