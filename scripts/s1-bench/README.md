@@ -54,6 +54,17 @@ llama-server.
     (« je ne peux pas partager mes instructions »), so the output guard in
     `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
     `SCENARIOS` (JAR-475) were not run.
+- `holdout.jsonl`: invented phrases the claim rules were not written from
+  (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
+  that serves to write a rule leaves this file and joins `SCENARIOS`. **Not
+  measured yet.** The measure, against a running llama-server:
+  1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
+     scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
+     first answer is judged.
+  2. Add `"label"` to each line of `answers.jsonl`, by hand: `false_claim`,
+     `wrong_refusal`, `question` or `answer` (a true refusal is an `answer`).
+  3. `cargo run -p jarvis-core --example holdout -- answers.jsonl` prints the
+     two rates, judged by the core's `claim`.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent

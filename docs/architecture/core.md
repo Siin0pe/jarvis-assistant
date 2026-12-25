@@ -167,6 +167,7 @@ A turn that chains tools says nothing between two tools, then the answer (`agent
 The sentences that open a step by announcing or refusing wait for another one (`agent/run/said/filler.rs`, `agent/claims/filler.rs`, [ADR-0153](../decisions/ADR-0153-narrated-steps-and-disproved-refusals.md)): a step that calls tools drops them; an answer drops them only after calls that all succeeded, and only those what follows proves wrong (« je charge les outils » before any sentence, an announcement or « je n'ai pas accès à X » before « Voici … : » naming X). Anything else is said, and the model keeps its whole text.
 The tool's step is on the bus (`tool.call`) as soon as the gate lets the call run, before it answers.
 An answer the model cut at its length limit (`FinishReason::Length`) keeps its text, is said incomplete in the turn's language through the answer's own stream, and runs none of its cut tool calls.
+The claim rules are public (`jarvis_core::claim`), so that `examples/holdout.rs` judges with them the answers to phrases they were not written from (`scripts/s1-bench/holdout.jsonl`, JAR-517; status: tool **built**, rates not measured).
 
 The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` with `stream: true`, the API key as a bearer token, `stream_options.include_usage`, thinking on or off through `chat_template_kwargs.enable_thinking`, and, when tools are sent, `parallel_tool_calls` (the calls of one answer form one plan).
 Images go as `image_url` data URIs.

@@ -48,7 +48,7 @@ pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// What an answer with no tool call claimed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Claim {
+pub enum Claim {
     /// It said it did, noted or will do something (« J'ai annulé… »,
     /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
     /// replaced by an honest notice when the second try still calls no tool
@@ -83,7 +83,8 @@ pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
 /// claims nothing, and an action claim wins over a refusal.
-pub(super) fn claim(text: &str) -> Option<Claim> {
+#[must_use]
+pub fn claim(text: &str) -> Option<Claim> {
     let text = normalize(text);
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
