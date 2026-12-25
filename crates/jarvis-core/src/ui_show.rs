@@ -22,7 +22,7 @@ const MODEL_PAGE: (&str, &str) = (
 /// `nav/screen.ts`), each with what the user sets there: the result of
 /// `ui.show` gives it to the model, so it can tell the user what the page
 /// changes and go on with the rest of the request.
-const PAGES: [(&str, &str); 6] = [
+const PAGES: [(&str, &str); 7] = [
     (
         "functions",
         "the plugins: each one turned on or off, its settings, what its tools may do and the \
@@ -32,6 +32,11 @@ const PAGES: [(&str, &str); 6] = [
         "general",
         "the light theme, where the function bar sits, starting with the computer, and the \
          first-launch journey again",
+    ),
+    (
+        "display",
+        "how the window takes the screen (full screen, borderless or windowed), the screen it \
+         opens on and its resolution",
     ),
     MODEL_PAGE,
     (

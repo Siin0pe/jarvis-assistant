@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The full screen's corner actions: the settings and the history
-// open from the header, and no « Réduire » button is left (Escape, tested in
-// `MainWindow.test.ts`, and the tray icon are the ways to the orb). A fresh
+// The full screen's corner actions: the settings and the history open from
+// the header, and « Réduire en orbe » does what Escape does (tested in
+// `MainWindow.test.ts`). A fresh
 // store reads the recorded settings and the registered shortcuts from its
 // first snapshot.
 import { flushSync, mount, unmount } from "svelte";
@@ -58,7 +58,7 @@ function startSnapshot(): Snapshot {
   };
 }
 
-function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
+function fullscreen() {
   const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false };
   const nav = new Navigator(windows);
   const sent: Command[] = [];
@@ -69,7 +69,7 @@ function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
   const root = render(Fullscreen, { nav, send });
   // The screen reads the plugin list when it mounts; only the keys matter.
   sent.length = 0;
-  return { nav, root, sent };
+  return { nav, root, sent, windows };
 }
 
 /** A key press on the window, as a browser sends it. */
@@ -84,6 +84,16 @@ describe("the full screen's corner actions", () => {
     expect(nav.screen).toEqual({ name: "settings", section: DEFAULT_SECTION });
     find(root, 'button[aria-label="Historique"]').click();
     expect(nav.screen).toEqual({ name: "history" });
+  });
+
+  it("reduces to the orb, and stays on the full screen for the way back", () => {
+    const { nav, root, windows } = fullscreen();
+    const button = find<HTMLButtonElement>(root, 'button[aria-label="Réduire en orbe"]');
+    expect(button.type).toBe("button");
+    button.click();
+    expect(windows.reduce).toHaveBeenCalledOnce();
+    expect(windows.restore).not.toHaveBeenCalled();
+    expect(nav.screen).toEqual({ name: "fullscreen" });
   });
 });
 

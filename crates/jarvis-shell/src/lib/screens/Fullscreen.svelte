@@ -229,6 +229,7 @@
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: updateReady ? "updates" : DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
+    onreduce={() => void nav.reduce()}
     {hints}
     {updateReady}
   />

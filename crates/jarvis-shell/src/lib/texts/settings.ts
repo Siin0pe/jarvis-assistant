@@ -4,6 +4,7 @@
 
 import type { SettingsSection } from "../nav/screen";
 import type { Decision } from "../protocol/Decision";
+import type { DisplayMode } from "../protocol/DisplayMode";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
@@ -19,6 +20,7 @@ export const settings = {
   settings: {
     functions: "Fonctions",
     general: "Général",
+    display: "Affichage",
     model: "Modèle et voix",
     listening: "Écoute et mémoire",
     updates: "Mises à jour",
@@ -69,6 +71,51 @@ export const settings = {
       conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
       other: "La barre n'a pas bougé. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : la barre n'a pas bougé.",
+    },
+  },
+  /** « Affichage »: how the main window takes the screen. */
+  display: {
+    mode: {
+      title: "Mode",
+      names: {
+        fullscreen: "Plein écran",
+        borderless: "Plein écran fenêtré",
+        windowed: "Fenêtré",
+      } satisfies Record<DisplayMode, string>,
+      help: {
+        fullscreen: "Jarvis occupe tout l'écran, barre des tâches comprise.",
+        borderless: "Jarvis occupe l'écran et laisse la barre des tâches visible.",
+        windowed: "Jarvis s'ouvre dans une fenêtre que tu peux déplacer et redimensionner.",
+      } satisfies Record<DisplayMode, string>,
+    },
+    screen: {
+      title: "Écran",
+      primary: (size: string | null) => (size === null ? "Écran principal" : `Écran principal · ${size}`),
+      /** Another screen, by its place from left to right. */
+      numbered: (place: number, size: string) => `Écran ${place} · ${size}`,
+      /** A chosen screen no longer found: unplugged, or named anew by the system. */
+      missing: "Écran introuvable",
+      missingHelp: "Jarvis s'affiche sur l'écran principal. Rebranche l'écran choisi, ou choisis-en un autre.",
+      alone: "Un seul écran est branché.",
+    },
+    resolution: {
+      title: "Résolution",
+      own: (size: string) => `Celle de l'écran · ${size}`,
+      help: "Une résolution plus petite agrandit tout dans Jarvis. Tes autres applications ne changent pas.",
+    },
+    windowSize: {
+      title: "Taille de la fenêtre",
+      own: "Taille par défaut",
+      help: "Jarvis reprend cette taille à chaque démarrage.",
+    },
+    /** The settings could not be read: the list waits for them. */
+    unknown: "Jarvis n'a pas pu lire les réglages d'affichage.",
+    /** The screens could not be read: their rows are left out. */
+    screensUnknown: "Jarvis n'a pas pu lire tes écrans : tu peux seulement choisir le mode.",
+    refused: {
+      conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+      other: "L'affichage n'a pas changé. Réessaie dans un instant.",
+      unreachable: "Jarvis ne répond pas : l'affichage n'a pas changé.",
     },
   },
   theme: {

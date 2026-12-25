@@ -248,6 +248,7 @@ fn commands_use_spec_names() {
         (Command::ModelsFolderCancel, "modelsFolder.cancel"),
         (Command::AutostartGet, "autostart.get"),
         (Command::AutostartSet { enabled: true }, "autostart.set"),
+        (Command::DisplayScreens, "display.screens"),
         (Command::OnboardingGet, "onboarding.get"),
         (
             Command::OnboardingGo {
@@ -362,8 +363,9 @@ const fn variant(command: &Command) -> usize {
         Command::ConnectionSearchCancel => 64,
         Command::MemoryUpdate { .. } => 65,
         Command::ConversationSuspend => 66,
+        Command::DisplayScreens => 67,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 67;
+const COMMANDS: usize = 68;

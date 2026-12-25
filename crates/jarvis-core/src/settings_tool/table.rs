@@ -241,6 +241,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "position of the functions bar",
     ),
     direct(
+        "displayMode",
+        Target::Core("/display/mode"),
+        "\"fullscreen\", \"borderless\" (the task bar stays visible) or \"windowed\"",
+        "mode d'affichage",
+        "display mode",
+    ),
+    direct(
         "shortcutWake",
         Target::Shortcut(ShortcutAction::Wake),
         KEYS,

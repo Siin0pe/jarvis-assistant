@@ -783,6 +783,25 @@ export default [
     t: 500,
     tickets: ["JAR-624"],
   },
+  ...[
+    ["", "plein écran sur l'écran principal"],
+    ["_borderless", "plein écran fenêtré, second écran, 1920 × 1080"],
+    ["_windowed", "fenêtré, 1600 × 900"],
+    ["_unplugged", "l'écran choisi débranché"],
+    ["_unread", "les écrans illisibles, le mode seul"],
+  ].flatMap(([kind, what]) =>
+    // The `theme_switch` stream turns the light theme on at 1 s.
+    [
+      { name: "settings-display", theme: "", t: 0 },
+      { name: "settings-light-display", theme: " en thème clair", t: 2000 },
+    ].map(({ name, theme, t }) => ({
+      name: `${name}${kind.replace("_", "-")}`,
+      title: `Réglages${theme} · Affichage, ${what} (?demo=settings_display${kind})`,
+      demo: `settings_display${kind}`,
+      t,
+      tickets: ["JAR-521"],
+    })),
+  ),
   {
     // « Relancer l'accueil » sits below the other rows: the demo scrolls to
     // it, as the bench captures no scrolling.

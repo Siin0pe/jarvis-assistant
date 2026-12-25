@@ -23,6 +23,7 @@ import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
 import SettingsConnectionDemo from "./SettingsConnectionDemo.svelte";
 import SettingsDemo from "./SettingsDemo.svelte";
+import SettingsDisplayDemo from "./SettingsDisplayDemo.svelte";
 import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
@@ -74,6 +75,12 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_rules: SettingsRulesDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
+  // « Affichage » in each mode, its screen unplugged, its screens unread.
+  settings_display: SettingsDisplayDemo,
+  settings_display_borderless: SettingsDisplayDemo,
+  settings_display_windowed: SettingsDisplayDemo,
+  settings_display_unplugged: SettingsDisplayDemo,
+  settings_display_unread: SettingsDisplayDemo,
   // « Général » at « Relancer l'accueil ».
   settings_context: SettingsContextDemo,
   settings_restart: SettingsRestartDemo,

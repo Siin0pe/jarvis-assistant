@@ -153,9 +153,36 @@ fn the_orb_mode_keeps_the_hud_seen() {
 fn the_main_window_comes_back_from_the_task_bar_full_screen_and_focused() {
     let main = FakeWindow::default();
     main.minimized.set(true);
-    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(bring_back(&main, DisplayMode::Fullscreen), Ok(()));
     assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
     assert!(main.shown.get() && !main.minimized.get());
+}
+
+#[test]
+fn a_main_window_not_in_full_screen_comes_back_as_it_was() {
+    for mode in [DisplayMode::Borderless, DisplayMode::Windowed] {
+        let main = FakeWindow::default();
+        assert_eq!(bring_back(&main, mode), Ok(()));
+        assert_eq!(*main.log.borrow(), ["show", "unminimize", "focus"]);
+    }
+}
+
+#[test]
+fn a_look_tells_a_window_that_comes_on_screen_once() {
+    let main = FakeWindow::default();
+    // Both windows count as on screen until they are looked at.
+    let presence = HudPresence::new();
+    assert_eq!(look(MAIN_WINDOW, &main, &presence), Some(Look::Left));
+    assert_eq!(look(MAIN_WINDOW, &main, &presence), None);
+    main.shown.set(true);
+    assert_eq!(look(MAIN_WINDOW, &main, &presence), Some(Look::Came));
+    assert_eq!(
+        look(MAIN_WINDOW, &main, &presence),
+        None,
+        "it was there already"
+    );
+    main.minimized.set(true);
+    assert_eq!(look(MAIN_WINDOW, &main, &presence), Some(Look::Left));
 }
 
 #[test]
@@ -164,7 +191,7 @@ fn a_refused_full_screen_still_brings_the_main_window_back() {
         refuses: true,
         ..FakeWindow::default()
     };
-    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(bring_back(&main, DisplayMode::Fullscreen), Ok(()));
     assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
 }
 
@@ -253,6 +280,7 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         Command::TurnSubmit { text: "x".into() },
         Command::VoicePtt { pressed: true },
         Command::AutostartGet,
+        Command::DisplayScreens,
         Command::AutostartSet { enabled: true },
         Command::FolderOpen {
             folder: jarvis_protocol::JarvisFolder::Data,
@@ -330,7 +358,7 @@ fn a_hidden_main_window_s_page_stops_drawing_at_once() {
 #[test]
 fn a_window_brought_back_draws_again() {
     let main = FakeWindow::default();
-    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(bring_back(&main, DisplayMode::Fullscreen), Ok(()));
     assert_eq!(main.page.get(), Some(true));
 }
 
@@ -338,7 +366,7 @@ fn a_window_brought_back_draws_again() {
 fn a_second_launch_brings_the_first_window_back_and_hides_the_orb() {
     let (main, orb) = (FakeWindow::default(), FakeWindow::shown());
     main.minimized.set(true);
-    restore(Some(&main), Some(&orb));
+    restore(Some(&main), Some(&orb), DisplayMode::Fullscreen);
     assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
     assert_eq!(main.page.get(), Some(true));
     assert_eq!(*orb.log.borrow(), ["hide"]);
@@ -348,7 +376,7 @@ fn a_second_launch_brings_the_first_window_back_and_hides_the_orb() {
 #[test]
 fn the_orb_stays_when_there_is_no_main_window_to_bring_back() {
     let orb = FakeWindow::shown();
-    restore(None, Some(&orb));
+    restore(None, Some(&orb), DisplayMode::Fullscreen);
     assert!(orb.shown.get() && orb.log.borrow().is_empty());
 }
 

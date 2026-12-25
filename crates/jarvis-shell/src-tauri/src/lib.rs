@@ -212,12 +212,12 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let opening = prepare_windows(&mut context, jarvis.status().onboarding.as_ref());
+    let opening = prepare_windows(&mut context, &jarvis);
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             bind_updater(&updater, app.handle());
-            hud_windows::place_orb(app.handle());
+            start_display(app.handle(), &starting);
             hud_windows::fill_at_start(app.handle(), opening);
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
@@ -264,6 +264,7 @@ pub fn run() -> anyhow::Result<i32> {
                 jarvis: Arc::clone(&starting),
                 folders: system_folders(app.handle(), &data),
                 shortcuts,
+                screens: hud_windows::display::ScreenService::new(app.handle()),
                 presence,
                 autostart: AutostartService::new(
                     login_item(app.env()),
@@ -335,14 +336,11 @@ fn follow_models_folder_restart(bus: jarvis_core::EventBus, exit: tauri::AppHand
 /// What this start opens, the windows of `context` prepared for it:
 /// `--hidden` opens the orb alone, or no window while the first-launch
 /// journey is open.
-fn prepare_windows(
-    context: &mut tauri::Context,
-    journey: Option<&jarvis_protocol::OnboardingState>,
-) -> hud_windows::Opening {
+fn prepare_windows(context: &mut tauri::Context, jarvis: &Jarvis) -> hud_windows::Opening {
     let hidden = started_hidden(std::env::args_os().skip(1));
-    let opening = hud_windows::Opening::of(hidden, journey);
+    let opening = hud_windows::Opening::of(hidden, jarvis.status().onboarding.as_ref());
     tracing::info!(?opening, "windows at start");
-    opening.prepare(context.config_mut());
+    opening.prepare(context.config_mut(), &jarvis.settings().display);
     opening
 }
 
@@ -356,12 +354,21 @@ fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
     }
 }
 
+/// Places the windows as the settings « Affichage » ask, then follows them.
+fn start_display(app: &tauri::AppHandle, jarvis: &Jarvis) {
+    // Subscribed before the settings are read: no change falls between.
+    let events = jarvis.bus().subscribe();
+    let core = Arc::clone(jarvis.orchestrator());
+    hud_windows::display::start(app, move || core.settings().display, events);
+}
+
 /// Brings the main window back: what a second launch of Jarvis does before
 /// it exits, and what a start with no visible window does.
 fn show_main(app: &tauri::AppHandle) {
     hud_windows::restore(
         app.get_webview_window(hud_windows::MAIN_WINDOW).as_ref(),
         app.get_webview_window(hud_windows::ORB_WINDOW).as_ref(),
+        hud_windows::display::mode(app),
     );
 }
 

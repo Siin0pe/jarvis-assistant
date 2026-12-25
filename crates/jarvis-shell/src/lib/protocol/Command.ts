@@ -212,7 +212,7 @@ folder: string | null, } | { "type": "modelsFolder.cancel" } | { "type": "autost
 /**
  * `true` to start with the computer.
  */
-enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
+enabled: boolean, } | { "type": "display.screens" } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
 /**
  * The step to go to.
  */

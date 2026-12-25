@@ -88,6 +88,13 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("left"), Target::Core("/functionBar")) => words("gauche", "left"),
         (_, Some("top"), Target::Core("/functionBar")) => words("haut", "top"),
         (_, Some("right"), Target::Core("/functionBar")) => words("droite", "right"),
+        (_, Some("fullscreen"), Target::Core("/display/mode")) => {
+            words("plein écran", "full screen")
+        }
+        (_, Some("borderless"), Target::Core("/display/mode")) => {
+            words("plein écran fenêtré", "borderless window")
+        }
+        (_, Some("windowed"), Target::Core("/display/mode")) => words("fenêtré", "windowed"),
         (_, Some("medium"), Target::Core("/recognitionModel")) => words("moyen", "medium"),
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
         (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
@@ -263,6 +270,19 @@ mod tests {
             ("functionBar", json!("left"), "gauche", "left"),
             ("functionBar", json!("top"), "haut", "top"),
             ("functionBar", json!("right"), "droite", "right"),
+            (
+                "displayMode",
+                json!("fullscreen"),
+                "plein écran",
+                "full screen",
+            ),
+            (
+                "displayMode",
+                json!("borderless"),
+                "plein écran fenêtré",
+                "borderless window",
+            ),
+            ("displayMode", json!("windowed"), "fenêtré", "windowed"),
             ("recognitionModel", json!("light"), "léger", "light"),
             ("recognitionModel", json!("medium"), "moyen", "medium"),
             ("recognitionModel", json!("heavy"), "lourd", "heavy"),

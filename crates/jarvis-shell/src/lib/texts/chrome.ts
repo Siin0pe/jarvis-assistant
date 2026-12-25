@@ -53,6 +53,8 @@ export const chrome = {
     /** The gear while a downloaded update waits: it opens « Mises à jour ». */
     settingsUpdate: "Réglages · mise à jour prête",
     history: "Historique",
+    /** The corner's way to the orb, as Escape does. */
+    reduce: "Réduire en orbe",
     /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",
     /** The reduced window's button, read by a screen reader. */

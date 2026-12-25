@@ -8,7 +8,8 @@
   // settings changing. `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
   // the session cannot have. A `plugin` opens « Fonctions » on that
-  // function's page. A `stream` replays another fixture, and
+  // function's page, a `display` answers these settings of « Affichage ».
+  // A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
   // refuses them; `answer` answers a command no fixture scripts. Dev only.
   import { onDestroy } from "svelte";
@@ -17,11 +18,12 @@
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { DisplaySettings } from "../protocol/DisplaySettings";
   import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
-  import { demoSend } from "./outcomes";
+  import { demoSend, refuseAll } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { startDemo } from "./start";
 
@@ -32,6 +34,7 @@
     without = [],
     scrollTo = null,
     answer,
+    display = null,
   }: {
     section?: SettingsSection;
     plugin?: PluginId;
@@ -43,16 +46,19 @@
      */
     scrollTo?: string | null;
     answer?: (command: Command, store: HudStore) => CommandOutcome | Promise<CommandOutcome> | null;
+    /** The settings « Affichage » the core holds; the fixture's without. */
+    display?: DisplaySettings | null;
   } = $props();
 
   let store: HudStore | null = $state(null);
 
-  const send: Send = (command) => {
-    if (without.includes(command.type)) {
-      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
-    }
+  const send: Send = async (command) => {
+    if (without.includes(command.type)) return refuseAll(command);
     const own = store === null ? null : (answer?.(command, store) ?? null);
-    return own === null ? demoSend(command) : Promise.resolve(own);
+    if (own !== null) return own;
+    const outcome = await demoSend(command);
+    if (display === null || outcome.status !== "settings") return outcome;
+    return { ...outcome, settings: { ...outcome.settings, display } };
   };
   let stop = () => {};
 
@@ -70,6 +76,8 @@
     const started = await startDemo({ ...params, name: stream });
     if (started.kind !== "replay") return;
     stop = started.stop;
+    const { settings } = started.store.state;
+    if (display !== null && settings !== null) started.store.state.settings = { ...settings, display };
     store = started.store;
   })();
 
