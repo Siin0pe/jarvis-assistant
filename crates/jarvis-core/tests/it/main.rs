@@ -108,7 +108,7 @@ mod upcoming_calendar;
 mod update;
 
 /// A file of this folder left out of the list above would never run, and a
-/// file beside the folder would be linked on its own.
+/// file or a folder with a `main.rs` beside it would be linked on its own.
 #[test]
 fn every_test_file_is_a_module_of_this_binary() {
     let rust_files = |folder: &Path| -> BTreeSet<String> {
@@ -129,4 +129,10 @@ fn every_test_file_is_a_module_of_this_binary() {
 
     assert_eq!(rust_files(&tests.join("it")), declared);
     assert_eq!(rust_files(&tests), BTreeSet::new());
+    let folder_binaries: Vec<_> = fs::read_dir(&tests)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("main.rs").is_file())
+        .collect();
+    assert_eq!(folder_binaries, [tests.join("it")]);
 }
