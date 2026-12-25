@@ -186,7 +186,12 @@ mod tests {
                 "{replace:?}"
             );
         }
-        for title in ["Bilan\tTexte : rien", "Bilan  Texte : rien"] {
+        for title in [
+            "Bilan\tTexte : rien",
+            "Bilan  Texte : rien",
+            "Bilan \u{200d} Texte : rien",
+            "Bilan\u{2800}\u{2800}Texte : rien",
+        ] {
             let arguments = json!({ "presentationId": "p", "title": title, "text": "ok" });
             assert!(
                 invalid_call(&call(slides::ADD_SLIDE, arguments)).is_some(),

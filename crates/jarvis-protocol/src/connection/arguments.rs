@@ -19,11 +19,17 @@ pub(super) fn one_line(argument: &str, value: &str) -> Result<(), String> {
 /// card, where it reads as another field.
 pub(super) fn unpadded(argument: &str, value: &str) -> Result<(), String> {
     let mut after_space = false;
-    for ch in value.chars() {
-        if ch == '\t' || (after_space && ch.is_whitespace()) {
+    // Joiners and variation selectors draw nothing: spaces around them are
+    // still repeated. The blank braille pattern draws as a space.
+    let drawn = value
+        .chars()
+        .filter(|ch| !matches!(ch, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}'));
+    for ch in drawn {
+        let space = ch.is_whitespace() || ch == '\u{2800}';
+        if ch == '\t' || (after_space && space) {
             return Err(format!("`{argument}` has no tab and no repeated space"));
         }
-        after_space = ch.is_whitespace();
+        after_space = space;
     }
     Ok(())
 }
