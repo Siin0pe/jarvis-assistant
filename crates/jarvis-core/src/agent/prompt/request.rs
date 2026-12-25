@@ -35,6 +35,16 @@ for its type before answering about it. ";
 pub(super) const FILES_ALONE: &str = "[Jarvis: the user sent these files without a word: tell them briefly \
 what the files hold.]";
 
+/// What the user wrote, or [`FILES_ALONE`] for files sent without a word.
+pub(in crate::agent) fn attached_request(input: &UserInput) -> &str {
+    let text = input_text(input);
+    if text.trim().is_empty() && input.attachments().is_some() {
+        FILES_ALONE
+    } else {
+        text
+    }
+}
+
 /// A request as the model reads it: what the user wrote in `lang`, each number
 /// read one way ([`numbers::plain`]), then the paths of the files attached to
 /// it, in a part of their own.
@@ -46,14 +56,9 @@ pub(in crate::agent) fn request_parts(
     input: &UserInput,
     lang: Lang,
 ) -> Result<Vec<ToolContent>, String> {
-    let text = &*numbers::plain(input_text(input), lang);
+    let text = &*numbers::plain(attached_request(input), lang);
     let Some(files) = input.attachments() else {
         return Ok(vec![text_part(text)]);
-    };
-    let text = if text.trim().is_empty() {
-        FILES_ALONE
-    } else {
-        text
     };
     let unread = OpenedFiles {
         unread: files.paths().iter().map(String::as_str).collect(),

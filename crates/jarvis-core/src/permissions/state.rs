@@ -84,6 +84,15 @@ impl State {
             .map(|opener| opener.argument.clone())
     }
 
+    /// The path of the file `call` reads, when its tool opens the user's files
+    /// (ADR-0126).
+    pub(super) fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        let rules = self.policy(call)?;
+        let opener = rules.opens.as_ref()?;
+        let path = call.arguments.get(&opener.argument)?.as_str()?;
+        Some(path.to_owned())
+    }
+
     /// Whether `call` gives an image of the screen (ADR-0126).
     pub(super) fn shows_screen(&self, call: &ToolCall) -> bool {
         self.policy(call).is_some_and(|rules| rules.shows_screen)
@@ -309,6 +318,17 @@ mod tests {
         assert_eq!(opens(&files, "files.list", "txt"), None);
         let other = PluginId::new("jarvis.other");
         assert_eq!(opens(&other, "files.read", "txt"), None);
+
+        // The file such a tool reads, whatever its kind.
+        let mut read = call("jarvis.files", "files.read");
+        assert_eq!(state.reads_file(&read), None);
+        read.arguments = serde_json::json!({ "path": "/home/me/notes.conf" });
+        assert_eq!(
+            state.reads_file(&read).as_deref(),
+            Some("/home/me/notes.conf")
+        );
+        read.tool = "files.list".to_owned();
+        assert_eq!(state.reads_file(&read), None);
     }
 
     #[test]

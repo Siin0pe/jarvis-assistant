@@ -36,6 +36,18 @@ impl PromptBudget {
         }
     }
 
+    /// The most bytes one tool result keeps in the request ([`bound`]).
+    pub(crate) fn result_bytes(self) -> usize {
+        (self.tokens / 2).saturating_mul(BYTES_PER_TOKEN)
+    }
+
+    /// The bytes of a long file read in one request (proposed): a third of the
+    /// budget, 24,000 bytes at 32,768 tokens. Figures alone take up to a token
+    /// for each byte, three times the estimate: such a part still fits.
+    pub(crate) fn part_bytes(self) -> usize {
+        self.tokens.min(PROMPT_TOKENS) / 3 * BYTES_PER_TOKEN
+    }
+
     /// The estimated tokens the tools' definitions may take (proposed): half
     /// the budget, as for one tool result, so the conversation always keeps
     /// the other half. A context above 32k gives them no more: more tools
@@ -77,6 +89,9 @@ pub(crate) fn fits(
     Ok(())
 }
 
+/// The bytes of text one token is estimated to take.
+const BYTES_PER_TOKEN: usize = 3;
+
 /// The tokens a text is estimated to take: one per 3 bytes of UTF-8, the
 /// estimate the system prompt's budget test uses. A cautious estimate for
 /// prose, not a bound: digits, emoji or non-Latin text can take more.
@@ -87,7 +102,7 @@ pub(crate) fn estimated_tokens(text: &str) -> usize {
 /// [`estimated_tokens`] of a length already counted, without building the
 /// text.
 fn estimated_bytes(bytes: usize) -> usize {
-    bytes.div_ceil(3)
+    bytes.div_ceil(BYTES_PER_TOKEN)
 }
 
 /// The tokens a tool's input schema is estimated to take, counted as it is

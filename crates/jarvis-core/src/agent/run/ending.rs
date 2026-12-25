@@ -132,6 +132,43 @@ pub(super) async fn say_unseen(
     emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
+/// Says that a long file is being read whole, in the turn's language: it takes
+/// a minute, and the user would wait without knowing.
+pub(super) async fn say_reading_whole(
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let text = match lang {
+        Lang::Fr => "C'est un long fichier, je le lis en entier.",
+        Lang::En => "It's a long file, I'm reading all of it.",
+    };
+    emit(events, cancel, EngineEvent::ToolSlow(text.to_owned())).await
+}
+
+/// Says that only the beginning of the file `name` is read, in the
+/// turn's language. Jarvis says it: told by a note alone, the model answers as
+/// if it had read the whole file.
+pub(super) async fn say_partly_read(
+    lang: Lang,
+    name: &str,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // A name came with its file: on one line, whatever it holds. The line
+    // before ends what the model may have said in this turn.
+    let name = name.replace(char::is_control, " ");
+    let text = match lang {
+        Lang::Fr => format!(
+            "\n{name} est trop long pour que je le lise en entier : je n'en lis que le début.\n"
+        ),
+        Lang::En => {
+            format!("\n{name} is too long for me to read whole: I'm only reading its beginning.\n")
+        }
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text)).await
+}
+
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the
 /// model again. A pause ends with the direct command's phrase, in the
 /// turn's language, unless the step that called it said something

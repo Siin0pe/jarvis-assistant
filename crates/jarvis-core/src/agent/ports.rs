@@ -187,6 +187,12 @@ pub trait PlanGate: Send + Sync {
         None
     }
 
+    /// The path of the file `call` reads, when its tool is one that opens the
+    /// user's files (its manifest's `opens`, ADR-0126). By default, none.
+    fn reads_file(&self, _call: &ToolCall) -> Option<String> {
+        None
+    }
+
     /// Whether `call` gives an image of the screen (its manifest's
     /// `showsScreen`, ADR-0126). By default, no.
     fn shows_screen(&self, _call: &ToolCall) -> bool {

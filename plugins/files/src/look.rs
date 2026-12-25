@@ -6,7 +6,6 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::part::part;
 use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
 use crate::picture::{Picture, picture};
 
@@ -95,25 +94,25 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
 /// What a call gives the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Content {
-    /// A text: a file's or one of its parts, a list, what a change did.
+    /// A text: a file's, a list, what a change did.
     Text(String),
     /// An image the model can look at.
     Image(Picture),
 }
 
-/// Part `number`, from 1, of the UTF-8 text file at `path`
-/// ([`PART_MAX_BYTES`](crate::PART_MAX_BYTES)), or the image there, which has
-/// no parts. What is valid text is text, whatever its first letters: « BMW »
-/// starts as a BMP image does.
+/// The UTF-8 text file at `path`, whole, or the image there: the core knows
+/// what the model can take, and reads a long text in parts (ADR-0126). What is
+/// valid text is text, whatever its first letters: « BMW » starts as a BMP
+/// image does.
 ///
 /// # Errors
 ///
-/// The path is refused, or the file is neither, has no such part, or is over
+/// The path is refused, or the file is neither, or is over
 /// [`READ_MAX_BYTES`].
-pub fn read(path: &str, number: usize) -> Result<Content, FilesError> {
+pub fn read(path: &str) -> Result<Content, FilesError> {
     let path = absolute(path)?;
     match String::from_utf8(Opened::at(path)?.whole(READ_MAX_BYTES)?) {
-        Ok(text) => part(text, number).map(Content::Text),
+        Ok(text) => Ok(Content::Text(text)),
         Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
     }
 }
@@ -232,32 +231,32 @@ mod tests {
         let dir = tempfile::tempdir().expect("a folder");
         let image = dir.path().join("photo.txt");
         fs::write(&image, PIXEL).expect("written");
-        let shown = read(&image.to_string_lossy(), 1).expect("read");
+        let shown = read(&image.to_string_lossy()).expect("read");
         assert!(matches!(shown, Content::Image(_)), "{shown:?}");
         // A text that starts as a BMP, a GIF or a WebP image does.
         for text in ["BMW 2024", "GIF animés", "Format: WEBP"] {
             let file = dir.path().join("notes.png");
             fs::write(&file, text).expect("written");
             assert_eq!(
-                read(&file.to_string_lossy(), 1).expect("read"),
+                read(&file.to_string_lossy()).expect("read"),
                 Content::Text(text.to_owned())
             );
         }
     }
 
     #[test]
-    fn a_text_is_read_in_parts_up_to_the_limit() {
+    fn a_text_is_read_whole_up_to_the_limit() {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("long.txt");
         let path = file.to_string_lossy();
         let largest = usize::try_from(READ_MAX_BYTES).expect("small");
         fs::write(&file, "a".repeat(largest)).expect("written");
-        let Content::Text(second) = read(&path, 2).expect("read") else {
+        let Content::Text(text) = read(&path).expect("read") else {
             panic!("a text");
         };
-        assert!(second.starts_with("[Part 2 of "), "{}", &second[..40]);
+        assert_eq!(text.len(), largest);
         fs::write(&file, "a".repeat(largest + 1)).expect("written");
-        let refused = read(&path, 1).expect_err("over the limit").to_string();
+        let refused = read(&path).expect_err("over the limit").to_string();
         assert!(refused.ends_with("too large: 8.0 MiB at most"), "{refused}");
     }
 }

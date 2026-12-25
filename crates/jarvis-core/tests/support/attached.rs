@@ -1,6 +1,8 @@
 //! A request with files, for the tests of what the core does with them
 //! (ADR-0126).
 
+#![allow(dead_code, reason = "each test file uses a different part of it")]
+
 use std::sync::Arc;
 
 use jarvis_protocol::{

@@ -14,6 +14,7 @@ use super::super::ports::{PlanFacts, Reviewed, Verdict};
 use super::super::seen;
 use super::deferred::Deferred;
 use super::execute::execute;
+use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
@@ -23,15 +24,26 @@ use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
 /// The turn a plan runs in, and the tools it may load.
-#[derive(Clone, Copy)]
 pub(super) struct Within<'a> {
     pub(super) turn: &'a Turn,
     pub(super) deferred: &'a Deferred,
+    /// Reads the long files whole for the model; `None` when no model reads
+    /// the results.
+    pub(super) reading: Option<&'a mut Reading>,
 }
 
 impl<'a> Within<'a> {
-    pub(super) const fn new(turn: &'a Turn, deferred: &'a Deferred) -> Self {
-        Self { turn, deferred }
+    /// For a plan whose results the model reads.
+    pub(super) const fn new(
+        turn: &'a Turn,
+        deferred: &'a Deferred,
+        reading: &'a mut Reading,
+    ) -> Self {
+        Self {
+            turn,
+            deferred,
+            reading: Some(reading),
+        }
     }
 }
 
@@ -61,6 +73,17 @@ pub(super) struct PlanOutcome {
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+}
+
+impl PlanOutcome {
+    /// A plan with no call to run.
+    const EMPTY: Self = Self {
+        end: PlanEnd::Empty,
+        quiet: None,
+        tools_joined: false,
+        changed: false,
+        mail: MailWork::Nothing,
+    };
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -178,6 +201,32 @@ pub(super) async fn run_plan(
     Ok(outcome)
 }
 
+/// Runs `call`, which the gate allowed, and says that it starts; what it read
+/// of a long file is made to fit the request (`reading`).
+async fn run_allowed(
+    parts: &Parts,
+    deferred: &Deferred,
+    turn: &Turn,
+    call: &ToolCall,
+    reading: Option<&mut Reading>,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<ToolResult, Stop> {
+    emit(events, cancel, EngineEvent::ToolUse(call.clone())).await?;
+    if let Some(wait) = parts.gate.slow(call, turn.lang) {
+        emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
+    }
+    let mut result = execute(parts, deferred, turn, call, cancel, events)
+        .await
+        .ok_or(Stop::Interrupted)?;
+    if let Some(reading) = reading {
+        reading
+            .fit(parts, call, &mut result, cancel, events)
+            .await?;
+    }
+    Ok(result)
+}
+
 /// Has `calls` reviewed together, then runs the allowed ones in order, one at
 /// a time, and returns what the model reads of each, in the same order. A
 /// call whose result is text from outside joins `untrusted_sources`, which
@@ -186,7 +235,11 @@ pub(super) async fn run_plan(
 /// (`plugins.enable`, `connections.link`).
 pub(super) async fn run_calls(
     parts: &Parts,
-    Within { turn, deferred }: Within<'_>,
+    Within {
+        turn,
+        deferred,
+        mut reading,
+    }: Within<'_>,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -195,16 +248,8 @@ pub(super) async fn run_calls(
 ) -> Result<(PlanOutcome, Vec<CallAnswer>), Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        let outcome = PlanOutcome {
-            end: PlanEnd::Empty,
-            quiet: None,
-            tools_joined: false,
-            changed: false,
-            mail: MailWork::Nothing,
-        };
-        return Ok((outcome, Vec::new()));
+        return Ok((PlanOutcome::EMPTY, Vec::new()));
     }
-    let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
     let mut quiet = None;
     let mut tools_joined = false;
@@ -221,8 +266,15 @@ pub(super) async fn run_calls(
         plugins_off: &plugins_off,
         named: &named,
     };
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
+    let reviewed = race(cancel, parts.gate.review(&turn.id, plan, &facts, cancel)).await?;
 
+    if let Some(reading) = &mut reading {
+        let files = reviewed.iter().filter(|review| {
+            matches!(review.verdict, Verdict::Allow)
+                && parts.gate.reads_file(&review.call).is_some()
+        });
+        reading.expect(files.count());
+    }
     let mut answers = Vec::with_capacity(calls.len());
     for (model_id, call) in calls {
         let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
@@ -231,17 +283,13 @@ pub(super) async fn run_calls(
                 verdict: Verdict::Allow,
             }) => {
                 changed |= !parts.gate.changes_nothing(allowed);
-                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
-                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
-                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
-                }
                 // Timed here, where the tool runs: the events reach the bus
                 // when the orchestrator reads them, a call and its result
                 // possibly together.
                 let started = Instant::now();
-                let result = execute(parts, deferred, turn, allowed, cancel, events)
-                    .await
-                    .ok_or(Stop::Interrupted)?;
+                let reading = reading.as_deref_mut();
+                let result =
+                    run_allowed(parts, deferred, turn, allowed, reading, cancel, events).await?;
                 let duration = started.elapsed();
                 quiet = stronger(quiet, quiet_tool::quiet(allowed));
                 end = end.max(PlanEnd::Failed);

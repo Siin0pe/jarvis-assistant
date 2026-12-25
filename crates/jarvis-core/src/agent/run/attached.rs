@@ -19,6 +19,7 @@ use super::super::calls::CallReader;
 use super::super::prompt::OpenedFiles;
 use super::deferred::Deferred;
 use super::ending::{Unseen, say_unseen};
+use super::long_file::Reading;
 use super::on_image::OnImage;
 use super::parts::Parts;
 use super::plan::{PlanEnd, Within, push_answers, run_calls};
@@ -47,6 +48,7 @@ pub(super) async fn open(
     context: &TurnContext,
     reader: &mut CallReader<'_>,
     messages: &mut Vec<ChatMessage>,
+    reading: &mut Reading,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Opening, Stop> {
@@ -94,7 +96,7 @@ pub(super) async fn open(
     let asked: Vec<RequestedToolCall> = calls.iter().map(|(_, call)| requested(call)).collect();
     // The core names the tool: nothing waits to be loaded.
     let deferred = Deferred::default();
-    let within = Within::new(&context.turn, &deferred);
+    let within = Within::new(&context.turn, &deferred, reading);
     let mut untrusted_sources = Vec::new();
     let (outcome, answers) = run_calls(
         parts,

@@ -167,6 +167,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().opens(plugin, tool, extension)
     }
 
+    fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        self.inner.state.load().reads_file(call)
+    }
+
     fn shows_screen(&self, call: &ToolCall) -> bool {
         self.inner.state.load().shows_screen(call)
     }

@@ -23,6 +23,7 @@ mod declined;
 mod deferred;
 mod ending;
 mod execute;
+mod long_file;
 mod mail;
 mod on_image;
 mod parts;
@@ -35,9 +36,8 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
-use attached::open;
+use attached::{Opening, open};
 use mail::MailWork;
-use on_image::OnImage;
 pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use retry::Next;
@@ -139,6 +139,7 @@ async fn turn(
         mut history_turns,
         mut request,
         mut retry,
+        mut reading,
         memories,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
@@ -146,8 +147,8 @@ async fn turn(
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
-    let messages = &mut request.messages;
-    let mut opening = open(parts, context, &mut reader, messages, cancel, events).await?;
+    let (messages, files) = (&mut request.messages, reading.within(with_tools));
+    let mut opening = open(parts, context, &mut reader, messages, files, cancel, events).await?;
     retry.after_opening(opening.end);
     for _ in 0..MAX_STEPS {
         // The turn grows with its tool results.
@@ -191,15 +192,14 @@ async fn turn(
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let on_image = &mut opening.on_image;
             let calls = calls.collect();
-            let aside = set_aside(parts, context, on_image, calls, &request.messages);
+            let aside = set_aside(parts, context, &mut opening, calls, &request.messages);
             // A call that never ran backs no claim.
             acted |= !aside.calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
             let (calls, held) = deferred.hold(aside.calls);
-            let within = Within::new(&context.turn, &deferred);
+            let within = Within::new(&context.turn, &deferred, reading.within(with_tools));
             let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
             // Before the images of the calls that run, which a message of
             // the user's holds: every call is answered first.
@@ -273,7 +273,7 @@ struct SetAside {
 fn set_aside(
     parts: &Parts,
     context: &TurnContext,
-    on_image: &mut OnImage,
+    opening: &mut Opening,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
 ) -> SetAside {
@@ -281,7 +281,7 @@ fn set_aside(
     let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
-    let (calls, off_image) = on_image.split(&*parts.gate, calls, messages);
+    let (calls, off_image) = opening.on_image.split(&*parts.gate, calls, messages);
     answers.extend(linked.into_iter().chain(refused).chain(off_image));
     SetAside {
         calls,

@@ -106,7 +106,7 @@ async fn show(
 
 /// How the turn stops on a model's error: a request past the context is told
 /// to the user.
-fn model_failed(err: &ChatError) -> Stop {
+pub(super) fn model_failed(err: &ChatError) -> Stop {
     match err {
         ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
         ChatError::Connection(_)

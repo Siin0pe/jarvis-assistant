@@ -312,6 +312,12 @@ impl PlanGate for FakeGate {
             .then(|| "path".to_owned())
     }
 
+    fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        let opens = self.opens.iter().any(|(_, tool)| *tool == call.tool);
+        let path = call.arguments.get("path")?.as_str()?;
+        opens.then(|| path.to_owned())
+    }
+
     fn shows_screen(&self, call: &ToolCall) -> bool {
         self.shows_screen.contains(&call.tool.as_str())
     }
