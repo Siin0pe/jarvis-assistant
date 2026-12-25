@@ -19,6 +19,7 @@ mod review;
 mod rules;
 mod sending_card;
 mod settings_card;
+mod sheets_card;
 mod spoken;
 mod state;
 #[cfg(test)]

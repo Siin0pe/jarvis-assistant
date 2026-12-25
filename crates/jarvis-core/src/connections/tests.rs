@@ -418,6 +418,10 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
     let offered: Vec<CatalogueId> = entries.iter().map(|entry| entry.id).collect();
     assert_eq!(
         offered,
-        [CatalogueId::GoogleCalendar, CatalogueId::GoogleDrive]
+        [
+            CatalogueId::GoogleCalendar,
+            CatalogueId::GoogleDrive,
+            CatalogueId::GoogleSheets,
+        ]
     );
 }

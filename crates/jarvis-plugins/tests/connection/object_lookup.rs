@@ -17,7 +17,8 @@ const DRIVE_LOOKUP: ObjectLookup = ObjectLookup {
     tools: &["copy_file", "update_file", "share_file", "trash_file"],
     lookup_tool: "get_file_metadata",
     id_arg: "fileId",
-    name_field: "title",
+    fields: &[],
+    name_pointer: "/title",
 };
 
 async fn drive_session(

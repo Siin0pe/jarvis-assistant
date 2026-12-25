@@ -236,13 +236,100 @@ const DRIVE: Offered = Offered {
     ],
 };
 
+/// Google Sheets' tools as the model gets them (ADR-0146): the six simple
+/// ones. `update_spreadsheet` takes operations no card could show, and the
+/// two others left out change the shape of a spreadsheet.
+const SHEETS: Offered = Offered {
+    left_out: &[
+        "update_spreadsheet",
+        "insert_dimension",
+        "copy_sheet_to_another_spreadsheet",
+    ],
+    reworded: &[
+        Reworded {
+            tool: "get_spreadsheet",
+            description: "Reads a Google Sheets spreadsheet's title, sheet names and sizes, not \
+                its cells. `spreadsheetId` is in the link the user pasted \
+                (docs.google.com/spreadsheets/d/ID/edit) or comes from search_files when Google \
+                Drive is linked; otherwise ask the user for the link, or to link Google Drive to \
+                find the spreadsheet by name.",
+            without: &["includeGridData", "ranges", "fields", "commentsIncluded"],
+            described: &[],
+        },
+        Reworded {
+            tool: "get_values",
+            description: "Reads the cells of one range of a Google Sheets spreadsheet, e.g. \
+                `Sheet1!A1:D50`. Always ask for a range, never a whole large sheet: call \
+                get_spreadsheet first for the sheet names and sizes, then read in parts and tell \
+                the user which range you read. `spreadsheetId` is in the link the user pasted or \
+                comes from search_files; otherwise ask the user for the link.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "append_values",
+            description: "Adds rows after the last row of the table at `range` (e.g. \
+                `Sheet1!A1`). `values` is a list of rows, each a list of cells: \
+                [[\"2026-03-01\", \"Café\", 12]]. No empty cell and no formula here: \
+                update_formulas writes formulas. The user reads every value on a card. \
+                `spreadsheetId` is in the link the user pasted or comes from search_files.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "update_values",
+            description: "Writes values in the cells of `range` (e.g. `Sheet1!B2:C3`). `values` \
+                is a list of rows, each a list of cells. No empty value and no formula here: \
+                batch_clear_values empties cells, update_formulas writes formulas. The user \
+                reads every value on a card. `spreadsheetId` is in the link the user pasted or \
+                comes from search_files.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "update_formulas",
+            description: "Writes formulas in the cells of `range`. `formulas` is a list of rows, \
+                each a list of formulas starting with `=`: [[\"=SUM(B2:B10)\"]]. Asked on a card \
+                every time. `spreadsheetId` is in the link the user pasted or comes from \
+                search_files.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "batch_clear_values",
+            description: "Empties the cells of the `ranges` (e.g. [\"Sheet1!A2:C2\"]). Asked on a \
+                card every time. `spreadsheetId` is in the link the user pasted or comes from \
+                search_files.",
+            without: &[],
+            described: &[],
+        },
+    ],
+};
+
+/// Reads a spreadsheet's title from Google before showing the card for a tool
+/// that names it only by `spreadsheetId` (ADR-0146). The field and where it is
+/// read follow the REST API and the tool's output schema; no account tried it.
+const SHEETS_OBJECT: ObjectLookup = ObjectLookup {
+    tools: &[
+        "append_values",
+        "update_values",
+        "update_formulas",
+        "batch_clear_values",
+    ],
+    lookup_tool: "get_spreadsheet",
+    id_arg: "spreadsheetId",
+    fields: &["properties.title"],
+    name_pointer: "/content/properties/title",
+};
+
 /// Reads a Drive file's title from Google before showing the card for a tool
 /// that names it only by `fileId` (ADR-0145).
 const DRIVE_OBJECT: ObjectLookup = ObjectLookup {
     tools: &["copy_file", "update_file", "share_file", "trash_file"],
     lookup_tool: "get_file_metadata",
     id_arg: "fileId",
-    name_field: "title",
+    fields: &[],
+    name_pointer: "/title",
 };
 
 /// What Jarvis knows of one of Google's servers.
@@ -256,9 +343,11 @@ struct GoogleServer {
 
 /// The rights of each server, as Google lists them for its tools
 /// (<https://developers.google.com/workspace/guides/configure-mcp-servers>).
-/// Each server asks its own: Agenda never asks for the mails, and Drive asks
-/// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145).
-const SERVERS: [GoogleServer; 3] = [
+/// Each server asks its own: Agenda never asks for the mails, Drive asks
+/// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145), and
+/// Sheets asks `spreadsheets` alone, without the Drive rights Google also
+/// lists for it (ADR-0146).
+const SERVERS: [GoogleServer; 4] = [
     GoogleServer {
         origin: "https://calendarmcp.googleapis.com",
         scopes: &[
@@ -292,6 +381,13 @@ const SERVERS: [GoogleServer; 3] = [
         known_failures: &[],
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
+    },
+    GoogleServer {
+        origin: "https://sheetsmcp.googleapis.com",
+        scopes: &["https://www.googleapis.com/auth/spreadsheets"],
+        known_failures: &[],
+        offered: SHEETS,
+        object_lookup: Some(SHEETS_OBJECT),
     },
 ];
 

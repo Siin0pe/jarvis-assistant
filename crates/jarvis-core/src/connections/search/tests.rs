@@ -324,6 +324,8 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("Google Mail", CatalogueId::Gmail),
         ("Google Drive", CatalogueId::GoogleDrive),
         ("Drive", CatalogueId::GoogleDrive),
+        ("Google Sheets", CatalogueId::GoogleSheets),
+        ("Sheets", CatalogueId::GoogleSheets),
     ] {
         let setup = listing(Vec::new());
         let entry = catalogue::entries()

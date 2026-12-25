@@ -53,6 +53,7 @@ pub(crate) struct DriveSession {
     pub(crate) lookups: Arc<AtomicUsize>,
     pub(crate) file_content: String,
     lookup_tools: &'static [&'static str],
+    reader: &'static str,
 }
 
 impl DriveSession {
@@ -75,7 +76,14 @@ impl DriveSession {
             lookups: Arc::new(AtomicUsize::new(0)),
             file_content: String::new(),
             lookup_tools,
+            reader: "get_file_metadata",
         }
+    }
+
+    /// Names its objects through `reader` rather than Drive's lookup tool.
+    pub(crate) fn read_by(mut self, reader: &'static str) -> Self {
+        self.reader = reader;
+        self
     }
 }
 
@@ -88,7 +96,7 @@ impl McpSession for DriveSession {
     fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
         self.lookup_tools
             .contains(&call.tool.as_str())
-            .then_some("get_file_metadata")
+            .then_some(self.reader)
     }
 
     async fn object(
@@ -142,9 +150,11 @@ impl McpSession for DriveSession {
 
 pub(crate) fn policy(tool: &str) -> ToolPolicy {
     let lower = tool.to_lowercase();
-    let irreversible = ["send", "reply", "forward", "delete", "share", "trash"]
-        .iter()
-        .any(|word| lower.contains(word));
+    let irreversible = [
+        "send", "reply", "forward", "delete", "share", "trash", "clear", "formula",
+    ]
+    .iter()
+    .any(|word| lower.contains(word));
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
