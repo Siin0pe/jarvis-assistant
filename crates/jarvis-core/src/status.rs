@@ -7,8 +7,8 @@
 //! conversation, the running turn, the profile, the settings and the voice
 //! output from the [`Orchestrator`], and the model's health it relays; the
 //! open cards from the gate ([`Cards`]); the states only events carry (the
-//! voice's health, the theme, the update, the open notices, the
-//! shortcuts) from the [`EventBus`], which keeps them as it publishes them.
+//! voice's health, the theme, the update, the open notices, what comes
+//! next, the shortcuts) from the [`EventBus`], which keeps them as it publishes them.
 
 use std::sync::Arc;
 
