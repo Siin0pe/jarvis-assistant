@@ -32,6 +32,15 @@ describe("the answer's style", () => {
     expect(declarations(".scroll.scrolled")["--top"]).toBe("transparent");
   });
 
+  it("draws a box's keyboard focus on its frame, out of reach of the fade", () => {
+    const ring = declarations(".frame:has(> .scroll:focus-visible)");
+    expect(ring.outline).toBe("var(--focus-ring)");
+    expect(ring["outline-offset"]).toBe("var(--space-4)");
+    expect(declarations(".scroll:focus-visible").outline).toBe("none");
+    const frames = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, head]) => head.includes("frame"));
+    for (const [, , body] of frames) expect(body).not.toMatch(/mask|overflow|clip-path/);
+  });
+
   it("writes the answer in the text's colour and the request muted", () => {
     expect(declarations(".answer").color).toBeUndefined();
     expect(declarations(".text-answer").color).toBeUndefined();

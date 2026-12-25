@@ -240,7 +240,7 @@ describe("the answer", () => {
     expect(request.getAttribute("role")).toBe("region");
     expect(request.getAttribute("aria-label")).toBe("Ta demande");
     expect(request.textContent).toMatch(/^« Bon alors écoute, .* cet après-midi \? »$/);
-    expect(request.nextElementSibling).toBe(find(root, ".answer"));
+    expect(request.parentElement?.nextElementSibling).toBe(find(root, ".answer").parentElement);
     expect(request.contains(find(root, ".answer"))).toBe(false);
   });
 
