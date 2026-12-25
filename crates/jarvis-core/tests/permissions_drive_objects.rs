@@ -200,7 +200,7 @@ async fn share_and_trash_including_gmail_trash_are_never_covered_by_always() {
         decide(&gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
         assert_eq!(review.await.unwrap(), Verdict::Allow);
     }
-    assert!(saved.0.lock().is_empty(), "no always rule added");
+    assert_eq!(*saved.0.lock(), Vec::new(), "no always rule added");
 }
 
 #[tokio::test]

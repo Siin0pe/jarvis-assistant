@@ -1,7 +1,18 @@
 use rmcp::model::Tool;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
+
+fn drive_tool(name: &str, properties: Value) -> Tool {
+    let Ok(tool) = serde_json::from_value(json!({
+        "name": name,
+        "description": "Google's.",
+        "inputSchema": { "type": "object", "properties": properties },
+    })) else {
+        panic!("valid tool schema for {name}");
+    };
+    tool
+}
 
 #[test]
 fn half_a_client_or_an_empty_one_is_none() {
@@ -31,86 +42,30 @@ fn each_server_asks_only_its_own_rights() {
 }
 
 #[test]
-fn drive_offers_only_the_nine_tools_and_the_arguments_the_card_can_show() {
-    let tool = |name: &str, properties: serde_json::Value| -> Tool {
-        serde_json::from_value(json!({
-            "name": name,
-            "description": "Google's.",
-            "inputSchema": { "type": "object", "properties": properties },
-        }))
-        .expect("a tool")
-    };
-
-    let all = vec![
-        tool(
-            "search_files",
-            json!({
-                "query": {},
-                "pageSize": {},
-                "orderBy": {},
-                "pageToken": {},
-                "excludeContentSnippets": {},
-                "snippetVerbosity": {},
-                "includeRichMetadata": {},
-                "includeExternalityState": {},
-            }),
-        ),
-        tool("list_recent_files", json!({ "pageSize": {} })),
-        tool("get_file_metadata", json!({ "fileId": {} })),
-        tool("read_file_content", json!({ "fileId": {} })),
-        tool(
-            "create_file",
-            json!({
-                "title": {},
-                "textContent": {},
-                "contentMimeType": {},
-                "mimeType": {},
-                "base64Content": {},
-                "parentId": {},
-                "disableConversionToGoogleType": {},
-            }),
-        ),
-        tool(
-            "copy_file",
-            json!({ "fileId": {}, "title": {}, "parentId": {}, "pregeneratedId": {} }),
-        ),
-        tool(
-            "update_file",
-            json!({
-                "fileId": {},
-                "title": {},
-                "description": {},
-                "starred": {},
-                "parentId": {},
-                "readOnly": {},
-                "readOnlyReason": {},
-                "folderColorRgb": {},
-                "upsertAppProperties": {},
-                "removeAppProperties": {},
-            }),
-        ),
-        tool(
-            "share_file",
-            json!({
-                "fileId": {},
-                "emailAddress": {},
-                "role": {},
-                "chatSpaceId": {},
-                "permissionId": {},
-                "expirationTime": {},
-            }),
-        ),
-        tool("trash_file", json!({ "fileId": {} })),
-        tool("download_file_content", json!({})),
-        tool("upload_file_revision", json!({})),
-        tool("request_access", json!({})),
-        tool("add_comment_reply", json!({})),
-        tool("resolve_comment_thread", json!({})),
-        tool("get_file_permissions", json!({})),
-        tool("list_file_revisions", json!({})),
-        tool("list_shared_drives", json!({})),
-        tool("get_shared_drive_metadata", json!({})),
-    ];
+fn drive_offers_only_the_nine_tools() {
+    let all = [
+        "search_files",
+        "list_recent_files",
+        "get_file_metadata",
+        "read_file_content",
+        "create_file",
+        "copy_file",
+        "update_file",
+        "share_file",
+        "trash_file",
+        "download_file_content",
+        "upload_file_revision",
+        "request_access",
+        "add_comment_reply",
+        "resolve_comment_thread",
+        "get_file_permissions",
+        "list_file_revisions",
+        "list_shared_drives",
+        "get_shared_drive_metadata",
+    ]
+    .into_iter()
+    .map(|name| drive_tool(name, json!({})))
+    .collect();
 
     let offered = DRIVE.apply(all);
     let names: Vec<&str> = offered.iter().map(|tool| tool.name.as_ref()).collect();
@@ -128,6 +83,69 @@ fn drive_offers_only_the_nine_tools_and_the_arguments_the_card_can_show() {
             "trash_file",
         ]
     );
+}
+
+#[test]
+fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
+    let tools = vec![
+        drive_tool(
+            "search_files",
+            json!({
+                "query": {},
+                "pageSize": {},
+                "orderBy": {},
+                "pageToken": {},
+                "excludeContentSnippets": {},
+                "snippetVerbosity": {},
+                "includeRichMetadata": {},
+                "includeExternalityState": {},
+            }),
+        ),
+        drive_tool(
+            "create_file",
+            json!({
+                "title": {},
+                "textContent": {},
+                "contentMimeType": {},
+                "mimeType": {},
+                "base64Content": {},
+                "parentId": {},
+                "disableConversionToGoogleType": {},
+            }),
+        ),
+        drive_tool(
+            "copy_file",
+            json!({ "fileId": {}, "title": {}, "parentId": {}, "pregeneratedId": {} }),
+        ),
+        drive_tool(
+            "update_file",
+            json!({
+                "fileId": {},
+                "title": {},
+                "description": {},
+                "starred": {},
+                "parentId": {},
+                "readOnly": {},
+                "readOnlyReason": {},
+                "folderColorRgb": {},
+                "upsertAppProperties": {},
+                "removeAppProperties": {},
+            }),
+        ),
+        drive_tool(
+            "share_file",
+            json!({
+                "fileId": {},
+                "emailAddress": {},
+                "role": {},
+                "chatSpaceId": {},
+                "permissionId": {},
+                "expirationTime": {},
+            }),
+        ),
+    ];
+
+    let offered = DRIVE.apply(tools);
     let props = |name: &str| -> Vec<String> {
         let mut keys: Vec<String> = offered
             .iter()
@@ -153,7 +171,10 @@ fn drive_offers_only_the_nine_tools_and_the_arguments_the_card_can_show() {
         ["description", "fileId", "starred", "title"]
     );
     assert_eq!(props("share_file"), ["emailAddress", "fileId", "role"]);
+}
 
+#[test]
+fn drive_blocks_arguments_the_card_cannot_show() {
     assert_eq!(
         DRIVE.unshown("create_file", &json!({ "title": "a", "parentId": "p1" })),
         Some("parentId")
@@ -164,6 +185,13 @@ fn drive_offers_only_the_nine_tools_and_the_arguments_the_card_can_show() {
             &json!({ "fileId": "f1", "permissionId": "anyoneWithLink", "role": "reader" })
         ),
         Some("permissionId")
+    );
+    assert_eq!(
+        DRIVE.unshown(
+            "share_file",
+            &json!({ "fileId": "f1", "chatSpaceId": "spaces/1", "role": "reader" })
+        ),
+        Some("chatSpaceId")
     );
     assert_eq!(
         DRIVE.unshown("update_file", &json!({ "fileId": "f1", "parentId": "p2" })),
