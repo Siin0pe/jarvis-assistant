@@ -386,6 +386,138 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
     s.shutdown().await;
 }
 
+async fn read_started(started: &tokio::sync::Notify) {
+    tokio::time::timeout(Duration::from_secs(5), started.notified())
+        .await
+        .unwrap();
+}
+
+fn publish_hidden(s: &Setup) {
+    s.hidden.store(true, Ordering::SeqCst);
+    let mut settings = CoreSettings::default();
+    settings.display.hide_upcoming = true;
+    s.bus.publish(None, Event::SettingsChanged { settings });
+}
+
+fn allowed() -> Setup {
+    Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    )
+}
+
+#[tokio::test]
+async fn hiding_the_line_removes_the_shown_event() {
+    let mut s = allowed();
+    let event = item(NOW_MS + HOUR_MS, "Privé");
+    s.calendar.set_next(Some(event.clone()));
+    s.start_all().await;
+    s.wait_connected().await;
+    assert_eq!(s.wait_upcoming().await, Some(event));
+
+    publish_hidden(&s);
+    assert_eq!(s.wait_upcoming().await, None);
+    s.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_read_ending_once_the_line_is_hidden_publishes_nothing() {
+    let mut s = allowed();
+    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Privé")));
+    let (started, release) = s.calendar.hold_next();
+    s.start_all().await;
+    s.wait_connected().await;
+    read_started(&started).await;
+
+    // The setting is hidden but its `settings.changed` is not handled yet.
+    s.hidden.store(true, Ordering::SeqCst);
+    release.notify_one();
+    settle().await;
+
+    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    s.shutdown().await;
+}
+
+#[tokio::test]
+async fn right_is_checked_again_before_publishing() {
+    let mut s = allowed();
+    s.silence_gate_changes();
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Confidentiel")));
+    let (started, release) = s.calendar.hold_next();
+    s.start_all().await;
+    s.wait_connected().await;
+    read_started(&started).await;
+
+    s.update_rules(Vec::new()).await;
+    release.notify_one();
+    settle().await;
+
+    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
+    s.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_event_started_during_its_read_is_followed_by_the_next() {
+    let mut s = allowed();
+    s.calendar.set_next(Some(item(NOW_MS + 1_000, "Commencé")));
+    let (started, release) = s.calendar.hold_next();
+    s.start_all().await;
+    s.wait_connected().await;
+    read_started(&started).await;
+
+    let (again, release_again) = s.calendar.hold_next();
+    s.clock.set(NOW_MS + 2_000);
+    release.notify_one();
+    read_started(&again).await;
+    let following = item(NOW_MS + HOUR_MS, "Suivant");
+    s.calendar.set_next(Some(following.clone()));
+    release_again.notify_one();
+
+    assert_eq!(s.wait_upcoming().await, Some(following));
+    assert_eq!(s.calendar.reads(), 2);
+    s.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_started_event_leaves_the_line_while_a_read_is_under_way() {
+    let mut s = allowed();
+    let event = item(NOW_MS + 100, "Imminent");
+    s.calendar.set_next(Some(event.clone()));
+    s.start_all().await;
+    s.wait_connected().await;
+    assert_eq!(s.wait_upcoming().await, Some(event));
+
+    let (started, _release) = s.calendar.hold_next();
+    s.publish_calendar_write("c-held");
+    read_started(&started).await;
+    s.clock.set(NOW_MS + 101);
+
+    assert_eq!(s.wait_upcoming().await, None);
+    s.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_read_that_panics_clears_its_event_and_the_source_is_read_again() {
+    let mut s = allowed();
+    let event = item(NOW_MS + HOUR_MS, "Avant");
+    s.calendar.set_next(Some(event.clone()));
+    s.start_all().await;
+    s.wait_connected().await;
+    assert_eq!(s.wait_upcoming().await, Some(event));
+
+    s.calendar.panic_next.store(true, Ordering::SeqCst);
+    s.publish_calendar_write("c-panic");
+    assert_eq!(s.wait_upcoming().await, None);
+
+    let after = item(NOW_MS + HOUR_MS, "Après");
+    s.calendar.set_next(Some(after.clone()));
+    s.publish_calendar_write("c-again");
+    assert_eq!(s.wait_upcoming().await, Some(after));
+    s.shutdown().await;
+}
+
 #[tokio::test]
 async fn calendar_event_title_is_never_logged() {
     let secret = "MARKER-secret-calendar-event-9a4b";

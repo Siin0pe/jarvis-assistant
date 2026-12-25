@@ -17,7 +17,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_core::{
     AgentLoop, BuiltinPlugin, Clock, ConnectionHost, EventBus, OwnFolders, PathResolver,
-    PermissionGate, PluginHost, ToolRegistry, UpcomingReader, UpcomingWatch,
+    PermissionGate, PlanFacts, PlanGate, PluginHost, Reviewed, ToolRegistry, UpcomingReader,
+    UpcomingWatch,
 };
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
@@ -133,6 +134,8 @@ pub(crate) struct CalendarControl {
     pub(crate) next: Mutex<Option<UpcomingItem>>,
     /// Number of `next_event` calls reached.
     pub(crate) reads: AtomicUsize,
+    /// Makes the next `next_event` call panic.
+    pub(crate) panic_next: AtomicBool,
     /// Optional gate to hold a `next_event` call open mid-flight.
     pub(crate) hold: Mutex<Option<(Arc<Notify>, Arc<Notify>)>>,
 }
@@ -204,6 +207,10 @@ impl McpSession for CalendarSession {
             return None;
         }
         self.control.reads.fetch_add(1, Ordering::SeqCst);
+        assert!(
+            !self.control.panic_next.swap(false, Ordering::SeqCst),
+            "the fake calendar read panics on request"
+        );
         let held = self.control.hold.lock().take();
         if let Some((started, release)) = held {
             started.notify_one();
@@ -393,6 +400,26 @@ pub(crate) fn whole_rule(tool: &str, effect: Decision) -> PermissionRule {
     }
 }
 
+/// The real gate's verdicts, without its change signal.
+struct SilentGate(PermissionGate);
+
+#[async_trait]
+impl PlanGate for SilentGate {
+    async fn review(
+        &self,
+        _turn_id: &TurnId,
+        _calls: Vec<ToolCall>,
+        _facts: &PlanFacts<'_>,
+        _cancel: &CancellationToken,
+    ) -> Vec<Reviewed> {
+        Vec::new()
+    }
+
+    async fn unasked(&self, call: ToolCall) -> Option<ToolCall> {
+        self.0.unasked(call).await
+    }
+}
+
 pub(crate) struct Setup {
     pub(crate) bus: EventBus,
     pub(crate) events: broadcast::Receiver<EventEnvelope>,
@@ -495,6 +522,52 @@ impl Setup {
             launcher,
             upcoming_queue: VecDeque::new(),
         }
+    }
+
+    /// Replaces the watcher with one whose gate never signals a change, so
+    /// only its check before publishing can see a withdrawn right. Call
+    /// before [`start_all`](Self::start_all).
+    pub(crate) fn silence_gate_changes(&mut self) {
+        let hidden = Arc::clone(&self.hidden);
+        self.watch = UpcomingWatch::new(
+            self.plugins.upcoming(),
+            Arc::clone(&self.registry) as Arc<dyn UpcomingReader>,
+            Arc::new(SilentGate(self.gate.clone())),
+            self.bus.clone(),
+            Arc::clone(&self.clock) as Arc<dyn Clock>,
+            Arc::new(move || hidden.load(Ordering::SeqCst)),
+        );
+    }
+
+    /// Publishes a successful call of another calendar tool, as a write does.
+    pub(crate) fn publish_calendar_write(&self, id: &str) {
+        let call_id = ToolCallId::new(id);
+        self.bus.publish(
+            None,
+            Event::ToolCall {
+                call: ToolCall {
+                    id: call_id.clone(),
+                    plugin_id: calendar_connection().id.owner(),
+                    tool: "create_event".to_owned(),
+                    arguments: json!({}),
+                    decision: None,
+                    summary: None,
+                    label: None,
+                },
+            },
+        );
+        self.bus.publish(
+            None,
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id,
+                    content: Vec::new(),
+                    outcome: ToolOutcome::Done,
+                    undo: None,
+                },
+                duration_ms: None,
+            },
+        );
     }
 
     pub(crate) async fn start_all(&mut self) {

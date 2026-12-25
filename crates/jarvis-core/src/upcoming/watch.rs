@@ -16,8 +16,8 @@ use jarvis_protocol::{
     ToolOutcome, UpcomingItem,
 };
 use parking_lot::Mutex;
-use tokio::sync::{broadcast, mpsc, watch};
-use tokio::task::JoinHandle;
+use tokio::sync::{broadcast, watch};
+use tokio::task::{Id, JoinError, JoinHandle, JoinSet};
 use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
@@ -30,10 +30,6 @@ use crate::events::EventBus;
 /// How often a permitted connected source is read again when nothing else
 /// triggers a refresh: 5 minutes (ADR-0086 precedent, ADR-0151, proposed).
 pub const REFRESH_EVERY: Duration = Duration::from_mins(5);
-
-/// In-flight read results waiting for the watcher task; at most one read per
-/// connected source runs at once, so 16 holds more than any desktop setup.
-const READ_RESULTS_KEPT: usize = 16;
 
 /// Running tool calls tracked on connected upcoming sources so a write
 /// triggers an immediate refresh when its `tool.result` arrives. Past this,
@@ -98,7 +94,6 @@ impl UpcomingWatch {
         let events = self.bus.subscribe();
         let gate_changes = self.gate.changes();
         let cancel = CancellationToken::new();
-        let (results_tx, results_rx) = mpsc::channel(READ_RESULTS_KEPT);
         let runner = Runner {
             upcoming: self.upcoming.clone(),
             reader: Arc::clone(&self.reader),
@@ -108,12 +103,10 @@ impl UpcomingWatch {
             hidden: (self.hidden)(),
             events,
             gate_changes,
-            results_tx,
-            results_rx,
+            reads: JoinSet::new(),
             cancel: cancel.clone(),
             sources: BTreeMap::new(),
             pending_calls: VecDeque::new(),
-            next_gen: 0,
         };
         let handle = tokio::spawn(runner.run());
         *slot = Some((cancel.drop_guard(), handle));
@@ -142,22 +135,24 @@ struct SourceState {
     shown_at: Option<Timestamp>,
     /// Next periodic refresh instant.
     next_refresh: Option<Instant>,
-    /// Generation id and cancel token of the read currently in flight, if any.
-    in_flight: Option<(u64, CancellationToken)>,
+    /// The read currently in flight, if any.
+    in_flight: Option<Read>,
+}
+
+struct Read {
+    /// The task's id: a result of any other task is stale and dropped.
+    task: Id,
+    /// When the read was asked: it only reports what starts after that.
+    asked_at: Timestamp,
+    cancel: CancellationToken,
 }
 
 impl SourceState {
     fn cancel_in_flight(&mut self) {
-        if let Some((_, token)) = self.in_flight.take() {
-            token.cancel();
+        if let Some(read) = self.in_flight.take() {
+            read.cancel.cancel();
         }
     }
-}
-
-struct ReadDone {
-    owner: PluginId,
-    generation: u64,
-    item: Option<UpcomingItem>,
 }
 
 struct Runner {
@@ -169,12 +164,12 @@ struct Runner {
     hidden: bool,
     events: broadcast::Receiver<jarvis_protocol::EventEnvelope>,
     gate_changes: Option<watch::Receiver<u64>>,
-    results_tx: mpsc::Sender<ReadDone>,
-    results_rx: mpsc::Receiver<ReadDone>,
+    /// The reads under way: at most one live per source, a cancelled one
+    /// ends at once.
+    reads: JoinSet<Option<UpcomingItem>>,
     cancel: CancellationToken,
     sources: BTreeMap<PluginId, SourceState>,
     pending_calls: VecDeque<(ToolCallId, PluginId)>,
-    next_gen: u64,
 }
 
 impl Runner {
@@ -192,11 +187,8 @@ impl Runner {
                         self.gate_changes = None;
                     }
                 }
-                done = self.results_rx.recv() => {
-                    match done {
-                        Some(done) => self.handle_read_done(done).await,
-                        None => break,
-                    }
+                Some(done) = self.reads.join_next_with_id() => {
+                    self.handle_read_end(done).await;
                 }
                 received = self.events.recv() => {
                     match received {
@@ -215,6 +207,27 @@ impl Runner {
         }
         for source in self.sources.values_mut() {
             source.cancel_in_flight();
+        }
+        while self.reads.join_next().await.is_some() {}
+    }
+
+    /// Whether the line is hidden: the setting itself is asked too, as its
+    /// `settings.changed` may still wait behind what is handled now.
+    fn is_hidden(&self) -> bool {
+        self.hidden || (self.hidden_flag)()
+    }
+
+    /// A read task ended. One that panicked counts as having found nothing,
+    /// so its source keeps refreshing.
+    async fn handle_read_end(&mut self, end: Result<(Id, Option<UpcomingItem>), JoinError>) {
+        match end {
+            Ok((task, item)) => self.handle_read_done(task, item).await,
+            Err(err) => {
+                if err.is_panic() {
+                    tracing::error!("upcoming source read panicked");
+                }
+                self.handle_read_done(err.id(), None).await;
+            }
         }
     }
 
@@ -291,49 +304,56 @@ impl Runner {
     /// Re-verifies connection, visibility and permission before publishing a
     /// completed read so a disconnect, hide or withdrawn right mid-read never
     /// publishes an event.
-    async fn handle_read_done(&mut self, done: ReadDone) {
-        let Some(source) = self.sources.get_mut(&done.owner) else {
+    async fn handle_read_done(&mut self, task: Id, item: Option<UpcomingItem>) {
+        let hidden = self.is_hidden();
+        let Some((owner, asked_at)) = self.sources.iter_mut().find_map(|(owner, source)| {
+            let read = source.in_flight.take_if(|read| read.task == task)?;
+            Some((owner.clone(), read.asked_at))
+        }) else {
             return;
         };
-        if source
-            .in_flight
-            .as_ref()
-            .is_none_or(|(gen_id, _)| *gen_id != done.generation)
-        {
+        if hidden {
+            if let Some(source) = self.sources.get_mut(&owner) {
+                source.shown_at = None;
+                source.next_refresh = None;
+            }
+            self.upcoming.set(&owner, None);
             return;
         }
-        source.in_flight = None;
-        if self.hidden {
-            source.shown_at = None;
-            source.next_refresh = None;
-            self.upcoming.set(&done.owner, None);
-            return;
-        }
-        let Some(request) = self.reader.upcoming_request(&done.owner) else {
-            self.close_source(&done.owner);
+        let Some(request) = self.reader.upcoming_request(&owner) else {
+            self.close_source(&owner);
             return;
         };
         if self
             .gate
-            .unasked(build_call(&done.owner, request))
+            .unasked(build_call(&owner, request))
             .await
             .is_none()
         {
-            if let Some(source) = self.sources.get_mut(&done.owner) {
+            if let Some(source) = self.sources.get_mut(&owner) {
                 source.permitted = false;
                 source.shown_at = None;
                 source.next_refresh = None;
             }
-            self.upcoming.set(&done.owner, None);
+            self.upcoming.set(&owner, None);
             return;
         }
         let now = self.clock.now();
-        let item = done.item.filter(|item| item.at_ms > now);
-        if let Some(source) = self.sources.get_mut(&done.owner) {
+        // What started while it was being read hides what follows it: read
+        // again at once. A reader only reports what starts after `asked_at`,
+        // so each such read asks later than the last.
+        let started_meanwhile = item
+            .as_ref()
+            .is_some_and(|item| item.at_ms > asked_at && item.at_ms <= now);
+        let item = item.filter(|item| item.at_ms > now);
+        if let Some(source) = self.sources.get_mut(&owner) {
             source.shown_at = item.as_ref().map(|item| item.at_ms);
             source.next_refresh = Some(Instant::now() + REFRESH_EVERY);
         }
-        self.upcoming.set(&done.owner, item);
+        self.upcoming.set(&owner, item);
+        if started_meanwhile {
+            self.reread_owner(&owner).await;
+        }
     }
 
     /// Reconciles tracked sources with what the registry currently holds and
@@ -423,34 +443,25 @@ impl Runner {
     }
 
     fn start_read(&mut self, owner: &PluginId, call: ToolCall) {
+        if self.is_hidden() {
+            return;
+        }
         let Some(source) = self.sources.get_mut(owner) else {
             return;
         };
         source.cancel_in_flight();
-        self.next_gen = self.next_gen.wrapping_add(1);
-        let generation = self.next_gen;
-        let read_cancel = self.cancel.child_token();
-        source.in_flight = Some((generation, read_cancel.clone()));
+        let cancel = self.cancel.child_token();
+        let read_cancel = cancel.clone();
         let reader = Arc::clone(&self.reader);
-        let now = self.clock.now();
+        let asked_at = self.clock.now();
         let owner = owner.clone();
-        let results_tx = self.results_tx.clone();
-        tokio::spawn(async move {
+        let task = self.reads.spawn(async move {
             let _cancel_on_drop = read_cancel.clone().drop_guard();
-            // A child token for the MCP call alone so a 30 s timeout cancels
-            // the request without suppressing the `ReadDone` reply that clears
-            // `in_flight` and schedules the next refresh.
-            let call_cancel = read_cancel.child_token();
-            let _call_on_drop = call_cancel.clone().drop_guard();
-            let item = match tokio::time::timeout(
-                TOOL_TIMEOUT,
-                reader.next_event(&call, now, call_cancel.clone()),
-            )
-            .await
-            {
+            let read = reader.next_event(&call, asked_at, read_cancel.clone());
+            match tokio::time::timeout(TOOL_TIMEOUT, read).await {
                 Ok(item) => item,
                 Err(_elapsed) => {
-                    call_cancel.cancel();
+                    read_cancel.cancel();
                     tracing::warn!(
                         plugin_id = %owner,
                         limit_s = TOOL_TIMEOUT.as_secs(),
@@ -458,21 +469,12 @@ impl Runner {
                     );
                     None
                 }
-            };
-            let done = ReadDone {
-                owner,
-                generation,
-                item,
-            };
-            tokio::select! {
-                biased;
-                () = read_cancel.cancelled() => {}
-                sent = results_tx.send(done) => {
-                    if sent.is_err() {
-                        tracing::debug!("upcoming watch stopped before read finished");
-                    }
-                }
             }
+        });
+        source.in_flight = Some(Read {
+            task: task.id(),
+            asked_at,
+            cancel,
         });
     }
 
@@ -484,10 +486,13 @@ impl Runner {
         let mono_now = Instant::now();
         let mut earliest: Option<Instant> = None;
         for source in self.sources.values() {
-            if !source.permitted || source.in_flight.is_some() {
+            if !source.permitted {
                 continue;
             }
-            if let Some(refresh) = source.next_refresh {
+            // A start clears its item even during a read; a refresh waits.
+            if source.in_flight.is_none()
+                && let Some(refresh) = source.next_refresh
+            {
                 earliest = Some(earliest.map_or(refresh, |cur| cur.min(refresh)));
             }
             if let Some(shown_at) = source.shown_at {
@@ -507,16 +512,16 @@ impl Runner {
         let mono_now = Instant::now();
         let mut due = Vec::new();
         for (owner, source) in &mut self.sources {
-            if !source.permitted || source.in_flight.is_some() {
+            if !source.permitted {
                 continue;
             }
             let started = source.shown_at.is_some_and(|at| at <= wall_now);
             let refresh_due = source.next_refresh.is_some_and(|at| at <= mono_now);
-            if started || refresh_due {
-                if started {
-                    source.shown_at = None;
-                    self.upcoming.set(owner, None);
-                }
+            if started {
+                source.shown_at = None;
+                self.upcoming.set(owner, None);
+            }
+            if source.in_flight.is_none() && (started || refresh_due) {
                 source.next_refresh = None;
                 due.push(owner.clone());
             }
