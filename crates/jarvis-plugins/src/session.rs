@@ -30,7 +30,9 @@ pub const PLUGIN_EXIT_GRACE: std::time::Duration = std::time::Duration::from_sec
 #[derive(Clone, Copy)]
 pub struct NextEventReader {
     pub(crate) request: fn() -> NextEventRequest,
-    pub(crate) extract: fn(&CallToolResult, Timestamp) -> Option<UpcomingItem>,
+    /// The error says why an answer cannot be read, without its content.
+    pub(crate) extract:
+        fn(&CallToolResult, Timestamp) -> Result<Option<UpcomingItem>, &'static str>,
 }
 
 impl std::fmt::Debug for NextEventReader {
@@ -325,23 +327,24 @@ impl McpSession for RmcpSession {
             () = cancel.cancelled() => return None,
             response = self.peer.call_tool_once(params) => response,
         };
-        match result {
-            Ok(CallToolResponse::Complete(done)) => (reader.extract)(&done, now),
+        let failure = match result {
+            Ok(CallToolResponse::Complete(done)) => match (reader.extract)(&done, now) {
+                Ok(item) => return item,
+                Err(reason) => reason.to_owned(),
+            },
             // An approval prompt (`InputRequired`) or any other response is
             // never answered without the user.
-            Ok(_) => None,
-            Err(err) => {
-                let failure = describe::request(&err);
-                tracing::warn!(
-                    plugin_id = %self.plugin_id,
-                    server = %self.server,
-                    tool = %call.tool,
-                    failure,
-                    "could not read the next event"
-                );
-                None
-            }
-        }
+            Ok(_) => "the server asked for something only the user can answer".to_owned(),
+            Err(err) => describe::request(&err),
+        };
+        tracing::warn!(
+            plugin_id = %self.plugin_id,
+            server = %self.server,
+            tool = %call.tool,
+            failure,
+            "could not read the next event"
+        );
+        None
     }
 
     async fn call(

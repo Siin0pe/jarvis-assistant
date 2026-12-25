@@ -72,21 +72,34 @@ struct RawAttendee {
 }
 
 /// Picks the earliest qualifying event still to start after `now`, within 7
-/// days, from `list_events`'s `structuredContent`. Returns `None` on an error
-/// result, unreadable JSON, or when nothing qualifies.
-pub(crate) fn extract(result: &CallToolResult, now: Timestamp) -> Option<UpcomingItem> {
+/// days, from `list_events`'s `structuredContent`; `Ok(None)` when nothing
+/// qualifies.
+///
+/// # Errors
+///
+/// Why the answer cannot be read (an error result, or no readable events),
+/// without any of its content.
+pub(crate) fn extract(
+    result: &CallToolResult,
+    now: Timestamp,
+) -> Result<Option<UpcomingItem>, &'static str> {
     if result.is_error.unwrap_or(false) {
-        return None;
+        return Err("the server answered an error");
     }
-    let structured = result.structured_content.as_ref()?;
-    let response = ListEventsResponse::deserialize(structured).ok()?;
-    let events = response.events?;
+    let Some(structured) = result.structured_content.as_ref() else {
+        return Err("the answer has no structured content");
+    };
+    let Ok(response) = ListEventsResponse::deserialize(structured) else {
+        return Err("the answer's events cannot be read");
+    };
     let now_ms = now.get();
     let latest_ms = now_ms.saturating_add(SEVEN_DAYS_MS);
-    events
+    Ok(response
+        .events
+        .unwrap_or_default()
         .into_iter()
         .filter_map(|raw| parse_event(raw, now_ms, latest_ms))
-        .min_by_key(|item| item.at_ms)
+        .min_by_key(|item| item.at_ms))
 }
 
 fn parse_event(raw: Value, now_ms: u64, latest_ms: u64) -> Option<UpcomingItem> {
@@ -208,10 +221,10 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Some(UpcomingItem {
+            Ok(Some(UpcomingItem {
                 at_ms: Timestamp::new(ms("2026-12-25T13:30:00Z")),
                 title: "Dentiste".to_owned(),
-            })
+            }))
         );
     }
 
@@ -278,10 +291,10 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Some(UpcomingItem {
+            Ok(Some(UpcomingItem {
                 at_ms: Timestamp::new(ms("2026-12-25T13:00:00Z")),
                 title: "Refusé par un autre".to_owned(),
-            })
+            }))
         );
     }
 
@@ -299,10 +312,10 @@ mod tests {
         );
         assert_eq!(
             extract(&result, now),
-            Some(UpcomingItem {
+            Ok(Some(UpcomingItem {
                 at_ms: Timestamp::new(ms("2026-12-25T11:00:00Z")),
                 title: "Point équipe 2026".to_owned(),
-            })
+            }))
         );
     }
 
@@ -318,19 +331,25 @@ mod tests {
             }),
             true,
         );
-        assert_eq!(extract(&errored, now), None);
+        assert_eq!(extract(&errored, now), Err("the server answered an error"));
 
         let text_only: CallToolResult = serde_json::from_value(json!({
             "content": [{ "type": "text", "text": "{\"events\":[]}" }]
         }))
         .expect("valid tool result");
-        assert_eq!(extract(&text_only, now), None);
+        assert_eq!(
+            extract(&text_only, now),
+            Err("the answer has no structured content")
+        );
 
-        assert_eq!(extract(&answer(&json!({}), false), now), None);
-        assert_eq!(extract(&answer(&json!({ "events": [] }), false), now), None);
+        assert_eq!(extract(&answer(&json!({}), false), now), Ok(None));
+        assert_eq!(
+            extract(&answer(&json!({ "events": [] }), false), now),
+            Ok(None)
+        );
         assert_eq!(
             extract(&answer(&json!({ "events": "not-a-list" }), false), now),
-            None
+            Err("the answer's events cannot be read")
         );
     }
 }
