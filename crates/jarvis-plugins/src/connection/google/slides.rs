@@ -45,7 +45,7 @@ pub(super) const OFFERED: Offered = Offered {
             description: "Reads one slide of a Google Slides presentation. `pageId` is the \
                 `objectId` of the slide, as read_presentation gives it: slide 3 is the third of \
                 its list. `presentationId` is in the link the user pasted or comes from \
-                search_files; otherwise ask the user for the link.",
+                search_files when Google Drive is linked; otherwise ask the user for the link.",
             without: &["commentsIncluded", "fields"],
             described: &[],
         },
@@ -83,7 +83,10 @@ pub(super) const OFFERED: Offered = Offered {
             target: slides::UPDATE_PRESENTATION,
             parameters: &[
                 PRESENTATION_ID,
-                ("title", "The slide's title, one line of plain text."),
+                (
+                    "title",
+                    "The slide's title, one line of plain text, no tab or repeated space.",
+                ),
                 (
                     "text",
                     "The slide's body, plain text: one line per point, no Markdown.",

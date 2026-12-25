@@ -34,7 +34,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
    - `replace_in_slides (presentationId, find, replace)` → one `replaceAllText` with `matchCase: true`, asked each time; the card says every occurrence changes and that case counts.
    - `add_slide (presentationId, title, text)` → one call holding `createSlide` (`TITLE_AND_BODY`, `placeholderIdMappings` with two new object ids) then an `insertText` into each, so Google applies all or none.
    - The title is read by `read_presentation` with `fields: ["title"]` at `structuredContent.content.title`.
-   - A `title` or a `find` of several lines is refused, `find` in Docs too: it could pass on the card for the text that follows it.
+   - A `title` or a `find` of several lines is refused, `find` in Docs too: it could pass on the card for the text that follows it. A `title` with a tab or repeated spaces is refused for the same reason: the card wraps them.
    - A text made only of hidden characters is refused, in Docs too.
 
 ## Consequences

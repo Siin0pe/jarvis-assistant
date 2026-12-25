@@ -15,6 +15,19 @@ pub(super) fn one_line(argument: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Tabs and repeated spaces can push what follows them to the next line of the
+/// card, where it reads as another field.
+pub(super) fn unpadded(argument: &str, value: &str) -> Result<(), String> {
+    let mut after_space = false;
+    for ch in value.chars() {
+        if ch == '\t' || (after_space && ch.is_whitespace()) {
+            return Err(format!("`{argument}` has no tab and no repeated space"));
+        }
+        after_space = ch.is_whitespace();
+    }
+    Ok(())
+}
+
 /// An empty `replace` is allowed: the card says it. A `find` of several
 /// lines could pass on the card for the new text.
 pub(super) fn replacement(find: &str, replace: &str) -> Result<(), String> {

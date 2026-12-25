@@ -179,6 +179,20 @@ mod tests {
                 );
             }
         }
+        for replace in ["a\u{200b}b", "a\u{202e}b"] {
+            let arguments = json!({ "presentationId": "p", "find": "ok", "replace": replace });
+            assert!(
+                invalid_call(&call(slides::REPLACE_IN_SLIDES, arguments)).is_some(),
+                "{replace:?}"
+            );
+        }
+        for title in ["Bilan\tTexte : rien", "Bilan  Texte : rien"] {
+            let arguments = json!({ "presentationId": "p", "title": title, "text": "ok" });
+            assert!(
+                invalid_call(&call(slides::ADD_SLIDE, arguments)).is_some(),
+                "{title:?}"
+            );
+        }
         assert_eq!(
             invalid_call(&call(
                 slides::ADD_SLIDE,

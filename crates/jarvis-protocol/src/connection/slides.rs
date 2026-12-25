@@ -5,7 +5,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::arguments::{not_blank, one_line, replacement};
+use super::arguments::{not_blank, one_line, replacement, unpadded};
 
 /// Reads a presentation's slides and title, which the card of a change names.
 pub const READ_PRESENTATION: &str = "read_presentation";
@@ -66,13 +66,15 @@ impl AddSlideArguments {
     /// # Errors
     ///
     /// Why they cannot run: a wrong shape, a blank value, or a title of
-    /// several lines, which could pass on the card for the slide's text.
+    /// several lines, with a tab or with repeated spaces, which could pass on
+    /// the card for the slide's text.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
         let read = Self::deserialize(arguments).map_err(|err| err.to_string())?;
         not_blank("presentationId", &read.presentation_id)?;
         not_blank("title", &read.title)?;
         not_blank("text", &read.text)?;
         one_line("title", &read.title)?;
+        unpadded("title", &read.title)?;
         Ok(read)
     }
 }
