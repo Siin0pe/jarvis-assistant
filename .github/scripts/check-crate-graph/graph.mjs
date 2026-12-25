@@ -75,7 +75,6 @@ export const ALLOWED_DEV = [
   { from: "jarvis-reminders", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
   { from: "jarvis-screen", to: "jarvis-protocol", reason: "its manifest test" },
   { from: "jarvis-study", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
-  { from: "jarvis-study", to: "jarvis-protocol", reason: "its manifest test" },
   { from: "jarvis-system", to: "jarvis-protocol", reason: "its manifest test" },
   { from: "jarvis-websearch", to: "jarvis-plugins", reason: "its tests speak MCP through the session" },
   { from: "jarvis-websearch", to: "jarvis-protocol", reason: "its manifest test" },
