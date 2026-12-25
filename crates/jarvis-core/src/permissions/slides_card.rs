@@ -146,8 +146,7 @@ mod tests {
 
     #[test]
     fn adding_a_slide_shows_its_title_and_whole_text() {
-        let arguments =
-            json!({ "presentationId": "raw-id", "title": "Suite", "text": "Un\nDeux" });
+        let arguments = json!({ "presentationId": "raw-id", "title": "Suite", "text": "Un\nDeux" });
         let (said, value) = worded(slides::ADD_SLIDE, arguments.clone(), Lang::Fr);
         assert_eq!(said, "Ajouter une diapo à la fin de « Bilan »");
         assert_eq!(value.as_deref(), Some("Titre : Suite\nTexte : Un\nDeux"));

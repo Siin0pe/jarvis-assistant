@@ -27,7 +27,11 @@ pub(super) fn check_shown(text: &str) -> Result<(), String> {
                 .to_owned(),
         );
     }
-    if !text.is_empty() && text.chars().all(|ch| ch.is_whitespace() || is_invisible(ch)) {
+    if !text.is_empty()
+        && text
+            .chars()
+            .all(|ch| ch.is_whitespace() || is_invisible(ch))
+    {
         return Err("a text holds only hidden characters".to_owned());
     }
     Ok(())

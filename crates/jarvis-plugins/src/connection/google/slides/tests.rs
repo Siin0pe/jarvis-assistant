@@ -194,7 +194,9 @@ fn reads_the_title_alone_before_each_change() {
         summary: None,
         label: None,
     };
-    let request = OBJECT.request(&TurnId::new("t1"), &call).expect("a request");
+    let request = OBJECT
+        .request(&TurnId::new("t1"), &call)
+        .expect("a request");
     let wire = serde_json::to_value(request).expect("serializable");
     assert_eq!(wire["name"], "read_presentation");
     assert_eq!(
