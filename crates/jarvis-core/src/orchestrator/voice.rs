@@ -129,6 +129,11 @@ impl Orchestrator {
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
+            VoiceEvent::TtsSilent { turn_id } if is_test_speech(&turn_id) => {}
+            VoiceEvent::TtsSilent { turn_id } => {
+                self.bus
+                    .publish(Some(turn_id), Event::SpeechSentence { end: None });
+            }
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
