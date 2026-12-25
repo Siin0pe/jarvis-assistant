@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec, TurnContext,
+    CORE_PLUGIN, CORE_TOOLS, ChatMessage, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec,
+    TurnContext,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -17,6 +18,7 @@ use super::deferred::Deferred;
 use super::parts::Parts;
 use super::retry::Retry;
 use super::stop::{Stop, race};
+use crate::account_tool;
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -31,6 +33,7 @@ pub(super) enum CoreTool {
     Memory,
     Plugins,
     Connections,
+    Accounts,
     Skills,
 }
 
@@ -48,6 +51,10 @@ pub(super) fn offered_tools(
         (CoreTool::Memory, parts.memory_tool.is_bound()),
         (CoreTool::Plugins, parts.plugins_tool.offers_tool()),
         (CoreTool::Connections, parts.connections_tool.offers_tool()),
+        (
+            CoreTool::Accounts,
+            !parts.connections_tool.linkable().is_empty(),
+        ),
         (CoreTool::Skills, with_skills),
     ]
     .into_iter()
@@ -61,7 +68,7 @@ pub(super) fn offered_tools(
 /// is refused and logged), then `ui.show`, `listen.pause` and `turn.stop`,
 /// then those of `offered`: the
 /// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
-/// `connections.add`, `load_skill`.
+/// `connections.add`, `connections.link`, `load_skill`.
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
@@ -85,6 +92,7 @@ pub(super) fn tool_specs(
             CoreTool::Memory => core.push(memory_tool::spec()),
             CoreTool::Plugins => core.extend([plugins_tool::list_spec(), plugins_tool::spec()]),
             CoreTool::Connections => core.push(connections_tool::spec()),
+            CoreTool::Accounts => core.push(account_tool::spec()),
             CoreTool::Skills => core.push(ToolSpec {
                 name: LOAD_SKILL.to_owned(),
                 description: "Read a skill: instructions for a kind of task.".to_owned(),
@@ -109,6 +117,8 @@ pub(super) struct PreparedTurn {
     pub(super) history_turns: Vec<usize>,
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
+    /// What the request recalled, kept for the prompt written again mid-turn.
+    pub(super) memories: Vec<MemoryItem>,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -139,6 +149,7 @@ pub(super) async fn prepare(
     let off = parts.plugins_tool.off();
     // Named in the prompt, so the model never claims one the user lacks.
     let connections = parts.connections_tool.known();
+    let linkable = parts.connections_tool.linkable();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
     let (owners, deferred, specs) = build_tools(
         parts,
@@ -150,7 +161,7 @@ pub(super) async fn prepare(
     let prompt::Conversation {
         messages,
         history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories, &connections)
+    } = prompt::conversation(context, &skills, &off, &memories, &connections, &linkable)
         .map_err(Stop::Failed)?;
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
@@ -176,6 +187,7 @@ pub(super) async fn prepare(
         history_turns,
         request,
         retry,
+        memories,
     })
 }
 
@@ -195,41 +207,59 @@ fn owes_live_figure(
     asks_live_figure(request) && offered.iter().any(gives_live_data)
 }
 
-/// The refreshed tools, owners and budget after `plugins.enable` registers a
-/// newly enabled plugin mid-turn (JAR-415).
+/// The refreshed tool owners and budget after `plugins.enable` turned a
+/// plugin on (JAR-415) or `connections.link` linked an account (ADR-0134)
+/// mid-turn.
 pub(super) struct RefreshedTools {
     pub(super) owners: HashMap<String, PluginId>,
-    pub(super) deferred: Deferred,
-    pub(super) specs: Vec<ToolSpec>,
     pub(super) with_tools: PromptBudget,
 }
 
 /// Re-reads the registered tools mid-turn and keeps any deferred connection
-/// tools already loaded earlier in the turn.
+/// tools already loaded earlier in the turn. `deferred` and `request` get
+/// them, and the system prompt of `request` is written again: it names what
+/// is off or not connected, which just changed.
 pub(super) async fn refresh_tools(
     parts: &Parts,
     context: &TurnContext,
     budget: PromptBudget,
-    previous: &Deferred,
+    deferred: &mut Deferred,
+    memories: &[MemoryItem],
+    request: &mut ChatRequest,
     cancel: &CancellationToken,
 ) -> Result<RefreshedTools, Stop> {
-    let has_skills = !parts.skills.read().list().is_empty();
+    let skills = parts.skills.read().list();
     let registered = race(cancel, parts.tools.tools()).await?;
-    let (owners, deferred, mut specs) = build_tools(
+    let (mut owners, refreshed, mut specs) = build_tools(
         parts,
         registered,
-        has_skills,
+        !skills.is_empty(),
         context.profile.ctx_size,
         budget,
     );
-    deferred.restore_sent(previous, &mut specs, budget.tools_share());
+    // Still read once the last account is linked and the tool is not offered:
+    // a second call is told so (`account_tool::split_linked`), not malformed.
+    owners.insert(
+        account_tool::CONNECTIONS_LINK.to_owned(),
+        PluginId::new(CORE_PLUGIN),
+    );
+    refreshed.restore_sent(deferred, &mut specs, budget.tools_share());
+    *deferred = refreshed;
     let with_tools = budget.less_tools(&specs);
-    Ok(RefreshedTools {
-        owners,
-        deferred,
-        specs,
-        with_tools,
-    })
+    let system = prompt::system_prompt(
+        context,
+        &skills,
+        &parts.plugins_tool.off(),
+        memories,
+        &parts.connections_tool.known(),
+        &parts.connections_tool.linkable(),
+    )
+    .map_err(Stop::Failed)?;
+    if let Some(first) = request.messages.first_mut() {
+        *first = ChatMessage::System(system);
+    }
+    request.tools = specs;
+    Ok(RefreshedTools { owners, with_tools })
 }
 
 /// The tools the plugins offer and the memories the request recalls,

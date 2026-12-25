@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
-import { askedCalls, enterRuns, keyAnswer, progress, question, quoted, voiceHint } from "./card";
+import { askedCalls, enterRuns, keyAnswer, linkedAccount, progress, question, quoted, voiceHint } from "./card";
 
 async function cardOf(fixture: string): Promise<PermissionRequest> {
   const events = (await loadFixture(fixture)) ?? [];
@@ -46,6 +46,24 @@ describe("the card's rules", () => {
     // A step after text from outside that the core takes a spoken « oui » for.
     const local = { ...(await cardOf("permission_untrusted")), spokenYes: true };
     expect(voiceHint(local, true)).toBe("both");
+  });
+
+  it("knows the account a card offers to link, and nothing else", async () => {
+    const card = structuredClone(await cardOf("permission_command"));
+    expect(linkedAccount(card)).toBeNull();
+    const call = card.plan.calls[0].call;
+    call.pluginId = "jarvis.core";
+    call.tool = "connections.link";
+    for (const account of ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs"]) {
+      call.arguments = { account };
+      expect(linkedAccount(card)).toBe(account);
+    }
+    call.arguments = { account: "outlook" };
+    expect(linkedAccount(card)).toBeNull();
+    // Another plugin's tool of the same name is not the core's.
+    call.arguments = { account: "gmail" };
+    call.pluginId = "jarvis.other";
+    expect(linkedAccount(card)).toBeNull();
   });
 
   it("names each source of text from outside by its label, in quotes", () => {

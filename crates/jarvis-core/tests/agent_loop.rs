@@ -118,6 +118,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
             EngineEvent::ToolProgress { .. } => "progress",
             EngineEvent::Speed(_) => "speed",
             EngineEvent::ToolSlow(_) => "slow",
+            EngineEvent::ToolAwaitsUser(_) => "awaits",
         })
         .collect();
     assert_eq!(kinds, ["use", "result", "use", "result", "text", "done"]);

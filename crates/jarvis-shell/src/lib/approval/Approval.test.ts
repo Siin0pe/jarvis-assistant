@@ -103,6 +103,28 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
+  it("offers to link an account with « Lier ma boîte » and « Pas maintenant »", async () => {
+    const gives = "Je pourrai lire tes mails et écrire des brouillons.";
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = { ...planned.call, pluginId: "jarvis.core", tool: "connections.link", arguments: { account: "gmail" } };
+    call.summary = "Lier ta boîte Gmail";
+    const plan = { ...request.plan, id: "plan-link", calls: [{ ...planned, call, value: gives, folder: null }] };
+    const card = { plan, always: "never" as const, spokenYes: true };
+    store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", input: { source: "text", text: "Lis mes mails" } } });
+    store.receive({ seq: 9_001, tsMs: 9_001, turnId: "turn-link", event: { type: "permission.request", request: card } });
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    expect(find(root, "h2").textContent).toBe("Lier ta boîte Gmail ?");
+    expect(find(root, ".gives").textContent).toBe(gives);
+    expect(root.querySelector("code")).toBeNull();
+    expect(buttons(root)).toEqual(["Lier ma boîte", "Pas maintenant"]);
+    find(root, "button").click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ planId: "plan-link", decision: "allow_once" });
+  });
+
   it("offers « always » for the whole tool, never after text from outside", async () => {
     const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);

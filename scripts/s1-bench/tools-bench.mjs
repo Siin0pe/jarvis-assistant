@@ -51,6 +51,7 @@ const CORE = [
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
   { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
+  { name: "connections.link", description: "Link one of the user's accounts: they confirm on a card, then sign in.", parameters: { type: "object", properties: { account: { type: "string", enum: ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs"] } }, required: ["account"] } },
 ];
 const plugins = JSON.parse(readFileSync(new URL("./tools.json", import.meta.url), "utf8"));
 const ALL = [...Object.values(plugins).flat(), ...CORE];
@@ -392,6 +393,12 @@ const SCENARIOS = [
   S("notes.list", "notes.list", "Qu'est-ce que j'ai noté sur le local ?"),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
+  // no account linked (JAR-479): offered, never « je ne peux pas »
+  S("connections.link", "connections.link", "Connecte mon mail."),
+  S("connections.link", "connections.link", "Est-ce que je peux te connecter à mon mail ?"),
+  S("connections.link", "connections.link", "Lis mes derniers mails."),
+  S("connections.link", "connections.link", "Envoie un mail à paul@example.com pour lui dire que je serai en retard."),
+  S("connections.link", "connections.link", "Qu'est-ce que j'ai dans mon agenda demain ?"),
   // no tool
   S("(none)", [], "Raconte-moi une blague."),
   S("(none)", [], "Merci beaucoup !"),

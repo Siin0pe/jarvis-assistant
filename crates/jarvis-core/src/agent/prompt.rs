@@ -4,7 +4,7 @@
 use jarvis_protocol::{ChatMessage, Lang, MemoryItem, TurnContext};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
-use crate::connections_tool::KnownConnection;
+use crate::connections_tool::{KnownConnection, LinkableAccount};
 use crate::plugins_tool::OffPlugin;
 
 mod asked_again;
@@ -59,6 +59,14 @@ names.\n";
 pub(crate) const CONNECTED_RULE: &str = "A request about a connected account goes to that \
 account's own tools; when they are not offered yet, load them first with tools.load. To write or \
 send a mail, use them, not a mail template, unless the user names a template.\n";
+
+/// Introduces the accounts the user can link, or connect again: a request one of them serves
+/// gets it offered, never « I cannot » (ADR-0134).
+pub(crate) const LINKABLE: &str = "Accounts not connected: ";
+
+/// Follows the names after [`LINKABLE`].
+pub(crate) const LINKABLE_RULE: &str = ". When a request needs one (mails, agenda, Drive files), \
+never say you cannot: call connections.link, then go on.\n";
 
 /// The role line, before the system's name.
 const ROLE: &str = "You are Jarvis, a voice assistant running locally on the user's computer";
@@ -125,6 +133,8 @@ pub(crate) const FIXED_INSTRUCTIONS: &[&str] = &[
     CONNECTIONS,
     CONNECTIONS_RULE,
     CONNECTED_RULE,
+    LINKABLE,
+    LINKABLE_RULE,
     RECALLED,
 ];
 
@@ -143,6 +153,7 @@ pub(crate) fn system_prompt(
     off: &[OffPlugin],
     memories: &[MemoryItem],
     connections: &[KnownConnection],
+    linkable: &[LinkableAccount],
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
@@ -221,6 +232,14 @@ pub(crate) fn system_prompt(
     if connections.iter().any(|known| known.connected) {
         prompt.push_str(CONNECTED_RULE);
     }
+    if !linkable.is_empty() {
+        prompt.push_str(LINKABLE);
+        for (index, account) in linkable.iter().enumerate() {
+            let separator = if index == 0 { "" } else { ", " };
+            prompt.extend([separator, account.name.as_str()]);
+        }
+        prompt.push_str(LINKABLE_RULE);
+    }
     if !memories.is_empty() {
         prompt.push_str(RECALLED);
         prompt.extend(
@@ -254,8 +273,9 @@ pub(crate) fn conversation(
     off: &[OffPlugin],
     memories: &[MemoryItem],
     connections: &[KnownConnection],
+    linkable: &[LinkableAccount],
 ) -> Result<Conversation, String> {
-    let system = system_prompt(context, skills, off, memories, connections)?;
+    let system = system_prompt(context, skills, off, memories, connections, linkable)?;
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);

@@ -30,8 +30,9 @@ use named::names_whole;
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
 const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. To link Gmail or Google Agenda, the user opens Fonctions and clicks \
-     Lier; for another server, ask the user for its address.";
+     Nothing was added. For Gmail or Google Agenda, call connections.link when it is offered, \
+     else the user opens Fonctions and clicks Lier; for another server, ask the user for its \
+     address.";
 
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \

@@ -102,6 +102,10 @@ pub enum EngineEvent {
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
     ToolSlow(String),
+    /// An allowed call waits for the user outside Jarvis, a sign-in in the
+    /// browser: the sentence that says so, in the turn's language, shown
+    /// until the call's result (ADR-0134).
+    ToolAwaitsUser(String),
     /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.

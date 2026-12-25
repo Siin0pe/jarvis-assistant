@@ -12,6 +12,7 @@ use tokio::sync::broadcast;
 use super::*;
 
 mod fakes;
+mod linked;
 
 use fakes::{FakeConnector, FakeServers, MemoryStore, Script};
 

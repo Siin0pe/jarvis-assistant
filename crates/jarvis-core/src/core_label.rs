@@ -19,6 +19,7 @@ pub(crate) fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::PluginsList => ("List the plugins", "Lister les fonctions"),
         CoreToolName::PluginsEnable => ("Turn on a plugin", "Activer une fonction"),
         CoreToolName::ConnectionsAdd => ("Add a connection", "Ajouter une connexion"),
+        CoreToolName::ConnectionsLink => ("Link an account", "Lier un compte"),
         CoreToolName::ToolsLoad => ("Load tools", "Charger des outils"),
     };
     ToolLabel {
