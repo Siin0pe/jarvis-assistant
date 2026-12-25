@@ -236,6 +236,13 @@ const DRIVE: Offered = Offered {
     ],
 };
 
+/// The rows the two simple writes of Sheets take, in Jarvis's words: Google's
+/// tell the model to send an empty text to empty a cell.
+const ROWS: (&str, &str) = (
+    "values",
+    "The rows, each a list of texts, numbers or booleans, none empty and no formula.",
+);
+
 /// Google Sheets' tools as the model gets them (ADR-0146): the six simple
 /// ones. `update_spreadsheet` takes operations no card could show, and the
 /// two others left out change the shape of a spreadsheet.
@@ -274,10 +281,7 @@ const SHEETS: Offered = Offered {
                 update_formulas writes formulas. The user reads every value on a card. \
                 `spreadsheetId` is in the link the user pasted or comes from search_files.",
             without: &[],
-            described: &[(
-                "values",
-                "The rows, each a list of texts, numbers or booleans, none empty and no formula.",
-            )],
+            described: &[ROWS],
         },
         Reworded {
             tool: "update_values",
@@ -287,10 +291,7 @@ const SHEETS: Offered = Offered {
                 reads every value on a card. `spreadsheetId` is in the link the user pasted or \
                 comes from search_files.",
             without: &[],
-            described: &[(
-                "values",
-                "The rows, each a list of texts, numbers or booleans, none empty and no formula.",
-            )],
+            described: &[ROWS],
         },
         Reworded {
             tool: "update_formulas",

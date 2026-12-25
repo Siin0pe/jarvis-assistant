@@ -1,17 +1,15 @@
-use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason, PluginId};
+use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
 use serde_json::json;
 
 use super::*;
+use crate::permissions::test_support;
 
 fn call(tool: &str, arguments: Value) -> ToolCall {
+    let owner = format!("{CONNECTION_OWNER_PREFIX}sheets-1");
     ToolCall {
-        id: ToolCallId::new("c1"),
-        plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}sheets-1")),
-        tool: tool.to_owned(),
         arguments,
         decision: Some(Decision::Ask),
-        summary: None,
-        label: None,
+        ..test_support::call(&owner, tool)
     }
 }
 
