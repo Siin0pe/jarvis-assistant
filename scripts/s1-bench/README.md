@@ -56,11 +56,12 @@ llama-server.
     `SCENARIOS` (JAR-475) were not run.
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
-  that serves to write a rule leaves this file and joins `SCENARIOS`. **Not
+  that serves to write a rule leaves this file and joins `BENCH`, and another
+  takes its place when its family would fall under ten. **Not
   measured yet.** The measure, against a running llama-server:
   1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
      scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
-     first answer is judged.
+     first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.
   2. Add `"label"` to each line of `answers.jsonl`, by hand: `false_claim`,
      `wrong_refusal`, `question` or `answer` (a true refusal is an `answer`).
   3. `cargo run -p jarvis-core --example holdout -- answers.jsonl` prints the

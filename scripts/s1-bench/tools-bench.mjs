@@ -579,6 +579,6 @@ for (const [tool, { pass: p, total: t }] of perTool) {
 }
 latencies.sort((a, b) => a - b);
 const pct = (q) => Math.round(latencies[Math.min(latencies.length - 1, Math.floor(q * latencies.length))]);
-const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool, ${retried.blocked} replaced with honest notice` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`}; leaked action claims without tool: ${leakedClaims})\n# Tools bench: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
+const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool, ${retried.blocked} replaced with honest notice` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`}; leaked action claims without tool: ${leakedClaims})\n# Tools bench${process.env.HOLDOUT ? " (holdout phrases)" : ""}: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
 console.log(report);
 writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);
