@@ -9,7 +9,9 @@ use jarvis_protocol::{
     Awaits, CONNECTION_OWNER_PREFIX, CoreToolName, Lang, PluginId, ToolOutcome, Turn, UserInput,
 };
 
+use super::prompt::input_text;
 use crate::direct_command::words;
+use crate::sessions::cut_unheard;
 
 /// The words of a request that leave the wait, as [`words`] folds them: the
 /// user is never held in it.
@@ -72,25 +74,34 @@ fn reminder(lang: Lang, question: Option<&str>) -> String {
     }
 }
 
+/// Whether `request` leaves the wait.
+fn leaves(request: &str) -> bool {
+    words(request)
+        .iter()
+        .any(|word| LEAVES.contains(&word.as_str()))
+}
+
 /// What is awaited when `request` comes after `history`, `owners` naming the
 /// plugin of each tool the turn offers: what the last exchange declared, or
 /// the one before it when the last only said the answer was not taken.
-/// Jarvis's own notices are no exchange. `None` when the request leaves.
+/// Jarvis's own notices are no exchange, nor is a turn cut before it did
+/// anything. `None` when the request leaves, and nothing is read from an
+/// exchange whose request left, nor from before it: a score read by « arrête
+/// le quiz » declares a wait again.
 pub(super) fn read(
     history: &[Arc<Turn>],
     request: &str,
     owners: &HashMap<String, PluginId>,
 ) -> Option<Pending> {
-    if words(request)
-        .iter()
-        .any(|word| LEAVES.contains(&word.as_str()))
-    {
+    if leaves(request) {
         return None;
     }
     let mut exchanges = history
         .iter()
         .rev()
-        .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }));
+        .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }))
+        .take_while(|turn| !leaves(input_text(&turn.input)))
+        .filter(|turn| !cut_unheard(turn));
     let last = exchanges.next()?;
     if let Some(awaits) = declared(last, owners) {
         return Some(Pending {

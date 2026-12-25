@@ -122,6 +122,33 @@ fn a_request_that_says_stop_leaves() {
 }
 
 #[test]
+fn a_wait_declared_by_a_request_that_left_is_not_taken_up_again() {
+    let score = Turn {
+        input: UserInput::Text {
+            text: "Arrête le quiz, j'ai combien ?".to_owned(),
+        },
+        ..asked()
+    };
+    assert_eq!(pending(vec![asked(), score], "Quelle heure ?"), None);
+}
+
+#[test]
+fn a_turn_cut_before_it_did_anything_is_no_exchange() {
+    let cut = Turn {
+        status: TurnStatus::Interrupted,
+        ..chat("")
+    };
+    assert!(pending(vec![asked(), cut.clone()], "Je crois.").is_some());
+    let left = Turn {
+        input: UserInput::Text {
+            text: "Arrête le quiz".to_owned(),
+        },
+        ..cut
+    };
+    assert_eq!(pending(vec![asked(), left], "Quelle heure ?"), None);
+}
+
+#[test]
 fn only_the_plugin_s_own_offered_tool_is_awaited() {
     let history: Vec<Arc<Turn>> = vec![Arc::new(asked())];
     // The plugin is off, its tool set to « Jamais », or another plugin's.
