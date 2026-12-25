@@ -37,6 +37,7 @@ pub(crate) use calls::error_result;
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
+pub use claims::{Claim, claim};
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,
