@@ -7,141 +7,161 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
-use serde_json::{Map, Value};
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde_json::{Number, Value};
 
 /// The tool that reads a spreadsheet's title, which tells these calls apart
 /// from another server's tools of the same names.
 pub(super) const LOOKUP_TOOL: &str = "get_spreadsheet";
 
-/// What a change tool writes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Change {
-    Append,
-    Write,
-    Formulas,
-    Clear,
+/// A cell as the model sent it; a list or an object is not one.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Cell {
+    Skipped(()),
+    Bool(bool),
+    Number(Number),
+    Text(String),
 }
 
-impl Change {
-    fn of(tool: &str) -> Option<Self> {
-        match tool {
-            "append_values" => Some(Self::Append),
-            "update_values" => Some(Self::Write),
-            "update_formulas" => Some(Self::Formulas),
-            "batch_clear_values" => Some(Self::Clear),
-            _ => None,
-        }
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ValuesArguments {
+    #[serde(rename = "spreadsheetId", default)]
+    _spreadsheet: IgnoredAny,
+    range: String,
+    values: Vec<Vec<Cell>>,
+}
 
-    /// The arguments its card shows.
-    const fn keys(self) -> &'static [&'static str] {
-        match self {
-            Self::Append | Self::Write => &["spreadsheetId", "range", "values"],
-            Self::Formulas => &["spreadsheetId", "range", "formulas"],
-            Self::Clear => &["spreadsheetId", "ranges"],
-        }
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FormulasArguments {
+    #[serde(rename = "spreadsheetId", default)]
+    _spreadsheet: IgnoredAny,
+    range: String,
+    formulas: Vec<Vec<Cell>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClearArguments {
+    #[serde(rename = "spreadsheetId", default)]
+    _spreadsheet: IgnoredAny,
+    ranges: Vec<String>,
+}
+
+/// A change the card can show whole.
+enum Change {
+    Append { range: String, rows: Vec<Vec<Cell>> },
+    Write { range: String, rows: Vec<Vec<Cell>> },
+    Formulas { range: String, rows: Vec<Vec<Cell>> },
+    Clear { ranges: Vec<String> },
+}
+
+/// `call` as a Sheets change, or why it cannot run; `None` for another tool.
+/// The two simple writes refuse an empty value and a formula, which would
+/// empty a cell or call the internet without being asked each time.
+fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
+    let arguments = &call.arguments;
+    let change = match call.tool.as_str() {
+        "append_values" => simple(arguments).map(|(range, rows)| Change::Append { range, rows }),
+        "update_values" => simple(arguments).map(|(range, rows)| Change::Write { range, rows }),
+        "update_formulas" => FormulasArguments::deserialize(arguments)
+            .map_err(|err| err.to_string())
+            .and_then(|read| table(read.range, read.formulas))
+            .map(|(range, rows)| Change::Formulas { range, rows }),
+        "batch_clear_values" => ClearArguments::deserialize(arguments)
+            .map_err(|err| err.to_string())
+            .and_then(|read| {
+                if read.ranges.is_empty() {
+                    return Err("`ranges` needs at least one range".to_owned());
+                }
+                read.ranges
+                    .iter()
+                    .try_for_each(|range| check_range(range))?;
+                Ok(Change::Clear {
+                    ranges: read.ranges,
+                })
+            }),
+        _ => return None,
+    };
+    Some(change.map_err(|reason| format!("nothing was done by `{}`: {reason}", call.tool)))
 }
 
 /// Why a Sheets change cannot run, `None` when its card can show all of it.
-/// The two simple writes refuse an empty value and a formula, which would
-/// empty a cell or call the internet without being asked each time.
 pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
-    let change = Change::of(&call.tool)?;
-    let Some(arguments) = call.arguments.as_object() else {
-        return Some(format!("{} arguments must be a JSON object", call.tool));
-    };
-    if let Some(extra) = arguments
-        .keys()
-        .find(|key| !change.keys().contains(&key.as_str()))
-    {
-        return Some(format!(
-            "`{extra}` cannot be shown on the confirmation card for `{}`",
-            call.tool
-        ));
-    }
-    match change {
-        Change::Clear => ranges(arguments).is_none().then(|| {
-            "batch_clear_values needs `ranges`, a list of ranges such as [\"Sheet1!A2:C2\"]"
-                .to_owned()
-        }),
-        Change::Append | Change::Write | Change::Formulas => {
-            if range(arguments).is_none() {
-                return Some(format!(
-                    "{} needs `range`, such as \"Sheet1!A1\"",
-                    call.tool
-                ));
+    parse(call)?.err()
+}
+
+/// The range and rows of a write that takes values only.
+fn simple(arguments: &Value) -> Result<(String, Vec<Vec<Cell>>), String> {
+    let read = ValuesArguments::deserialize(arguments).map_err(|err| err.to_string())?;
+    let (range, rows) = table(read.range, read.values)?;
+    for cell in rows.iter().flatten() {
+        match cell {
+            Cell::Skipped(()) => return Err(EMPTY.to_owned()),
+            Cell::Text(text) if text.trim().is_empty() => return Err(EMPTY.to_owned()),
+            Cell::Text(text) if is_formula(text) => {
+                return Err("a value here cannot be a formula. Use `update_formulas`".to_owned());
             }
-            invalid_cells(change, arguments)
+            Cell::Text(_) | Cell::Bool(_) | Cell::Number(_) => {}
         }
     }
+    Ok((range, rows))
 }
 
-fn invalid_cells(change: Change, arguments: &Map<String, Value>) -> Option<String> {
-    let key = if change == Change::Formulas {
-        "formulas"
-    } else {
-        "values"
-    };
-    let Some(rows) = rows(arguments, key) else {
-        return Some(format!(
-            "`{key}` must be a list of rows, each a list of texts, numbers or booleans"
-        ));
-    };
-    if change == Change::Formulas {
-        return None;
+const EMPTY: &str = "an empty value is not allowed here. To empty cells, use `batch_clear_values`";
+
+fn table(range: String, rows: Vec<Vec<Cell>>) -> Result<(String, Vec<Vec<Cell>>), String> {
+    check_range(&range)?;
+    if rows.is_empty() || rows.iter().any(Vec::is_empty) {
+        return Err("each row needs at least one cell".to_owned());
     }
-    rows.iter().copied().flatten().find_map(|cell| match cell {
-        Value::Null => Some(EMPTY.to_owned()),
-        Value::String(text) if text.trim().is_empty() => Some(EMPTY.to_owned()),
-        Value::String(text) if is_formula(text) => Some(
-            "nothing was written: a value here cannot be a formula. Use `update_formulas`"
-                .to_owned(),
-        ),
-        _ => None,
-    })
+    for cell in rows.iter().flatten() {
+        if let Cell::Text(text) = cell {
+            check_order(text)?;
+        }
+    }
+    Ok((range, rows))
 }
 
-const EMPTY: &str = "nothing was written: an empty value is not allowed here. To empty cells, use \
-     `batch_clear_values`";
+fn check_range(range: &str) -> Result<(), String> {
+    if range.trim().is_empty() {
+        return Err("a range is empty; write one such as \"Sheet1!A1\"".to_owned());
+    }
+    check_order(range)
+}
+
+/// Refuses the characters that reorder text on screen: the card would show
+/// something else than what is written.
+fn check_order(text: &str) -> Result<(), String> {
+    let reorders = |ch| matches!(ch, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    if text.chars().any(reorders) {
+        return Err(
+            "a text holds characters that change the reading order, which the card cannot show"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
 
 /// Whether Sheets could read `text` as a formula: `=`, or a `+` or `-` before
 /// a function call, which its interface accepts too.
 fn is_formula(text: &str) -> bool {
     let text = text.trim_start();
-    text.starts_with('=') || (text.starts_with(['+', '-']) && text.contains('('))
+    text.starts_with('=') || (text.starts_with(['+', '-']) && calls_a_function(text))
 }
 
-fn range(arguments: &Map<String, Value>) -> Option<&str> {
-    text(arguments.get("range")?)
-}
-
-fn ranges(arguments: &Map<String, Value>) -> Option<Vec<&str>> {
-    let ranges = arguments.get("ranges")?.as_array()?;
-    (!ranges.is_empty())
-        .then(|| ranges.iter().map(text).collect())
-        .flatten()
-}
-
-fn text(value: &Value) -> Option<&str> {
-    value.as_str().filter(|text| !text.trim().is_empty())
-}
-
-/// The rows of `key`: at least one, each with at least one cell a card shows.
-fn rows<'a>(arguments: &'a Map<String, Value>, key: &str) -> Option<Vec<&'a [Value]>> {
-    let rows = arguments.get(key)?.as_array()?;
-    (!rows.is_empty())
-        .then(|| rows.iter().map(shown_row).collect())
-        .flatten()
-}
-
-fn shown_row(row: &Value) -> Option<&[Value]> {
-    let cells = row.as_array()?;
-    let readable = !cells.is_empty()
-        && cells
-            .iter()
-            .all(|cell| !matches!(cell, Value::Array(_) | Value::Object(_)));
-    readable.then_some(cells.as_slice())
+/// Whether a `(` of `text` follows a name that starts with a letter.
+fn calls_a_function(text: &str) -> bool {
+    text.match_indices('(').any(|(at, _)| {
+        text[..at]
+            .trim_end()
+            .rsplit(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '.'))
+            .next()
+            .is_some_and(|name| name.starts_with(char::is_alphabetic))
+    })
 }
 
 /// Rewrites each Sheets change of `calls` whose spreadsheet Google named in
@@ -164,15 +184,10 @@ pub(super) fn word(
         let Some(name) = objects.get(&planned.call.id) else {
             continue;
         };
-        let Some(change) = Change::of(&planned.call.tool) else {
+        let Some(Ok(change)) = parse(&planned.call) else {
             continue;
         };
-        let Some(arguments) = planned.call.arguments.as_object() else {
-            continue;
-        };
-        let Some((title, detail)) = wording(change, name, arguments, lang) else {
-            continue;
-        };
+        let (title, detail) = wording(&change, name, lang);
         planned.value = detail;
         planned.call.summary = Some(title.clone());
         said.clone_from(&title);
@@ -181,286 +196,94 @@ pub(super) fn word(
 }
 
 /// The card's sentence and the cells it writes, one row per line.
-fn wording(
-    change: Change,
-    name: &str,
-    arguments: &Map<String, Value>,
-    lang: Lang,
-) -> Option<(String, Option<String>)> {
-    if change == Change::Clear {
-        let ranges = ranges(arguments)?;
-        let several = ranges.len() > 1;
-        let ranges = ranges
-            .into_iter()
-            .map(one_line)
-            .collect::<Vec<_>>()
-            .join(", ");
-        let title = match (lang, several) {
-            (Lang::Fr, false) => format!("Vider des cellules de « {name} » (plage {ranges})"),
-            (Lang::Fr, true) => format!("Vider des cellules de « {name} » (plages {ranges})"),
-            (Lang::En, false) => format!("Clear cells of “{name}” (range {ranges})"),
-            (Lang::En, true) => format!("Clear cells of “{name}” (ranges {ranges})"),
-        };
-        return Some((title, None));
-    }
-    let range = one_line(range(arguments)?);
-    let key = if change == Change::Formulas {
-        "formulas"
-    } else {
-        "values"
-    };
-    let rows = rows(arguments, key)?;
-    let title = match (change, lang) {
-        (Change::Append, Lang::Fr) if rows.len() == 1 => {
-            format!("Ajouter une ligne à « {name} » (plage {range})")
+fn wording(change: &Change, name: &str, lang: Lang) -> (String, Option<String>) {
+    let (title, rows) = match change {
+        Change::Clear { ranges } => {
+            let listed = ranges
+                .iter()
+                .map(|range| one_line(range))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let title = match (lang, ranges.len() > 1) {
+                (Lang::Fr, false) => format!("Vider des cellules de « {name} » (plage {listed})"),
+                (Lang::Fr, true) => format!("Vider des cellules de « {name} » (plages {listed})"),
+                (Lang::En, false) => format!("Clear cells of “{name}” (range {listed})"),
+                (Lang::En, true) => format!("Clear cells of “{name}” (ranges {listed})"),
+            };
+            return (title, None);
         }
-        (Change::Append, Lang::Fr) => {
-            format!("Ajouter {} lignes à « {name} » (plage {range})", rows.len())
+        Change::Append { range, rows } => {
+            let range = one_line(range);
+            let title = match (lang, rows.len()) {
+                (Lang::Fr, 1) => format!("Ajouter une ligne à « {name} » (plage {range})"),
+                (Lang::Fr, n) => format!("Ajouter {n} lignes à « {name} » (plage {range})"),
+                (Lang::En, 1) => format!("Add a row to “{name}” (range {range})"),
+                (Lang::En, n) => format!("Add {n} rows to “{name}” (range {range})"),
+            };
+            (title, rows)
         }
-        (Change::Append, Lang::En) if rows.len() == 1 => {
-            format!("Add a row to “{name}” (range {range})")
+        Change::Write { range, rows } => {
+            let range = one_line(range);
+            let title = match lang {
+                Lang::Fr => format!("Écrire des cellules de « {name} » (plage {range})"),
+                Lang::En => format!("Write cells of “{name}” (range {range})"),
+            };
+            (title, rows)
         }
-        (Change::Append, Lang::En) => {
-            format!("Add {} rows to “{name}” (range {range})", rows.len())
-        }
-        (Change::Write, Lang::Fr) => format!("Écrire des cellules de « {name} » (plage {range})"),
-        (Change::Write, Lang::En) => format!("Write cells of “{name}” (range {range})"),
-        (Change::Formulas, lang) => {
-            let one = matches!(rows.as_slice(), [[_]]);
-            match (lang, one) {
+        Change::Formulas { range, rows } => {
+            let range = one_line(range);
+            let title = match (lang, matches!(rows.as_slice(), [row] if row.len() == 1)) {
                 (Lang::Fr, true) => format!("Écrire une formule dans « {name} » (plage {range})"),
                 (Lang::Fr, false) => {
                     format!("Écrire des formules dans « {name} » (plage {range})")
                 }
                 (Lang::En, true) => format!("Write a formula in “{name}” (range {range})"),
                 (Lang::En, false) => format!("Write formulas in “{name}” (range {range})"),
-            }
+            };
+            (title, rows)
         }
-        // Returned above.
-        (Change::Clear, _) => return None,
     };
     let lines: Vec<String> = rows
         .iter()
         .map(|row| {
-            let cells: Vec<String> = row.iter().map(|value| cell(value, lang)).collect();
+            let cells: Vec<String> = row.iter().map(|value| shown(value, lang)).collect();
             cells.join(" | ")
         })
         .collect();
-    Some((title, Some(lines.join("\n"))))
+    (title, Some(lines.join("\n")))
 }
 
 /// A cell as the card shows it: a formula list may skip one (`null`) or empty
-/// it (`""`).
-fn cell(value: &Value, lang: Lang) -> String {
-    match (value, lang) {
-        (Value::Null, Lang::Fr) => "(inchangée)".to_owned(),
-        (Value::Null, Lang::En) => "(unchanged)".to_owned(),
-        (Value::String(text), Lang::Fr) if text.is_empty() => "(vide)".to_owned(),
-        (Value::String(text), Lang::En) if text.is_empty() => "(empty)".to_owned(),
-        (Value::String(text), _) => one_line(text),
-        (other, _) => other.to_string(),
+/// it (`""`). A `|` of its own is escaped, so it does not pass for two cells.
+fn shown(cell: &Cell, lang: Lang) -> String {
+    match (cell, lang) {
+        (Cell::Skipped(()), Lang::Fr) => "(inchangée)".to_owned(),
+        (Cell::Skipped(()), Lang::En) => "(unchanged)".to_owned(),
+        (Cell::Text(text), Lang::Fr) if text.is_empty() => "(vide)".to_owned(),
+        (Cell::Text(text), Lang::En) if text.is_empty() => "(empty)".to_owned(),
+        (Cell::Text(text), _) => one_line(text).replace('|', "\\|"),
+        (Cell::Bool(value), _) => value.to_string(),
+        (Cell::Number(value), _) => value.to_string(),
     }
 }
 
-/// `text` on one line, so that no cell passes for another row.
+/// `text` on one line, so that no cell passes for another row: line breaks
+/// are marked, and so are repeated spaces, which would wrap the card's line.
 fn one_line(text: &str) -> String {
+    let mut after_space = false;
     text.chars()
-        .map(|ch| match ch {
-            '\n' | '\u{2028}' | '\u{2029}' => '⏎',
-            ch if ch.is_control() => ' ',
-            ch => ch,
+        .map(|ch| {
+            let ch = match ch {
+                '\n' | '\u{2028}' | '\u{2029}' => '⏎',
+                ch if ch.is_control() || ch.is_whitespace() => ' ',
+                ch => ch,
+            };
+            let repeated = ch == ' ' && after_space;
+            after_space = ch == ' ';
+            if repeated { '␣' } else { ch }
         })
         .collect()
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason, PluginId};
-    use serde_json::json;
-
-    use super::*;
-
-    fn call(tool: &str, arguments: Value) -> ToolCall {
-        ToolCall {
-            id: ToolCallId::new("c1"),
-            plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}sheets-1")),
-            tool: tool.to_owned(),
-            arguments,
-            decision: Some(Decision::Ask),
-            summary: None,
-            label: None,
-        }
-    }
-
-    fn worded(tool: &str, arguments: Value, lang: Lang) -> (String, Option<String>) {
-        let mut calls = [PlannedCall {
-            call: call(tool, arguments),
-            summary: tool.to_owned(),
-            read_only: false,
-            reason: Some(PermissionReason::OnlineService),
-            needs_validation: true,
-            value: Some("raw".to_owned()),
-            folder: None,
-            always: AlwaysOffer::Tool,
-        }];
-        let mut said = ["Utiliser un outil".to_owned()];
-        let objects = HashMap::from([(ToolCallId::new("c1"), "Dépenses".to_owned())]);
-        word(&mut calls, &mut said, &objects, lang);
-        let ([planned], [said]) = (calls, said);
-        assert_eq!(planned.summary, said);
-        assert!(!said.contains("raw-id"));
-        (said, planned.value)
-    }
-
-    #[test]
-    fn an_added_row_shows_the_spreadsheet_the_range_and_every_value() {
-        let (said, value) = worded(
-            "append_values",
-            json!({
-                "spreadsheetId": "raw-id",
-                "range": "Feuille1!A1",
-                "values": [["2026-03-01", "Café", 12, true]],
-            }),
-            Lang::Fr,
-        );
-        assert_eq!(said, "Ajouter une ligne à « Dépenses » (plage Feuille1!A1)");
-        assert_eq!(value.as_deref(), Some("2026-03-01 | Café | 12 | true"));
-    }
-
-    #[test]
-    fn every_row_is_shown_whole_on_its_own_line() {
-        let (said, value) = worded(
-            "append_values",
-            json!({
-                "spreadsheetId": "raw-id",
-                "range": "A1",
-                "values": [["Café", 2.5], ["Thé\nvert", "a, b"]],
-            }),
-            Lang::Fr,
-        );
-        assert_eq!(said, "Ajouter 2 lignes à « Dépenses » (plage A1)");
-        assert_eq!(value.as_deref(), Some("Café | 2.5\nThé⏎vert | a, b"));
-    }
-
-    #[test]
-    fn written_cells_formulas_and_cleared_ranges_have_their_own_sentence() {
-        let (said, value) = worded(
-            "update_values",
-            json!({ "spreadsheetId": "raw-id", "range": "B2:C2", "values": [["a", "b"]] }),
-            Lang::Fr,
-        );
-        assert_eq!(said, "Écrire des cellules de « Dépenses » (plage B2:C2)");
-        assert_eq!(value.as_deref(), Some("a | b"));
-
-        let (said, value) = worded(
-            "update_formulas",
-            json!({ "spreadsheetId": "raw-id", "range": "C1", "formulas": [["=SUM(A1:B1)"]] }),
-            Lang::Fr,
-        );
-        assert_eq!(said, "Écrire une formule dans « Dépenses » (plage C1)");
-        assert_eq!(value.as_deref(), Some("=SUM(A1:B1)"));
-
-        let (said, value) = worded(
-            "update_formulas",
-            json!({ "spreadsheetId": "raw-id", "range": "C1:E1", "formulas": [["=A1", "", null]] }),
-            Lang::En,
-        );
-        assert_eq!(said, "Write formulas in “Dépenses” (range C1:E1)");
-        assert_eq!(value.as_deref(), Some("=A1 | (empty) | (unchanged)"));
-
-        let (said, value) = worded(
-            "batch_clear_values",
-            json!({ "spreadsheetId": "raw-id", "ranges": ["A2:C2", "E1"] }),
-            Lang::Fr,
-        );
-        assert_eq!(
-            said,
-            "Vider des cellules de « Dépenses » (plages A2:C2, E1)"
-        );
-        assert_eq!(value, None);
-    }
-
-    #[test]
-    fn the_simple_writes_refuse_an_empty_value_and_a_formula() {
-        for tool in ["append_values", "update_values"] {
-            let refusal = |value: Value| {
-                invalid_call(&call(
-                    tool,
-                    json!({ "spreadsheetId": "s", "range": "A1", "values": [["ok", value]] }),
-                ))
-            };
-            for empty in [json!(""), json!("  "), json!(null)] {
-                let reason = refusal(empty.clone()).expect("refused");
-                assert!(reason.contains("batch_clear_values"), "{tool} {empty}");
-            }
-            for formula in [
-                "=1+1",
-                " =IMPORTDATA(\"https://example.com\")",
-                "+IMPORTDATA(\"https://example.com\")",
-                "-SUM(A1)",
-            ] {
-                let reason = refusal(json!(formula)).expect("refused");
-                assert!(reason.contains("update_formulas"), "{tool} {formula}");
-            }
-            for text in [
-                json!("-12"),
-                json!("+33 6 12 34 56 78"),
-                json!(0),
-                json!(false),
-            ] {
-                assert_eq!(refusal(text), None);
-            }
-        }
-    }
-
-    #[test]
-    fn what_the_card_cannot_show_is_refused() {
-        for (tool, arguments) in [
-            (
-                "update_values",
-                json!({ "range": "A1", "values": [[["nested"]]] }),
-            ),
-            (
-                "update_values",
-                json!({ "range": "A1", "values": [[{ "a": 1 }]] }),
-            ),
-            ("update_values", json!({ "range": "A1", "values": "a,b" })),
-            ("update_values", json!({ "range": "A1", "values": [] })),
-            ("update_values", json!({ "range": "A1", "values": [[]] })),
-            ("update_values", json!({ "values": [["a"]] })),
-            (
-                "update_values",
-                json!({ "range": "A1", "values": [["a"]], "valueInputOption": "RAW" }),
-            ),
-            (
-                "update_formulas",
-                json!({ "range": "A1", "formulas": [[["=1"]]] }),
-            ),
-            ("batch_clear_values", json!({ "ranges": [] })),
-            ("batch_clear_values", json!({ "ranges": "A1" })),
-            ("batch_clear_values", json!({ "ranges": [1] })),
-        ] {
-            assert!(
-                invalid_call(&call(tool, arguments.clone())).is_some(),
-                "{tool} {arguments}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_tool_whose_spreadsheet_was_not_named_is_left_as_it_was() {
-        let mut calls = [PlannedCall {
-            call: call("update_values", json!({ "range": "A1", "values": [["a"]] })),
-            summary: "update_values".to_owned(),
-            read_only: false,
-            reason: Some(PermissionReason::OnlineService),
-            needs_validation: true,
-            value: None,
-            folder: None,
-            always: AlwaysOffer::Tool,
-        }];
-        let mut said = ["Utiliser un outil".to_owned()];
-        word(&mut calls, &mut said, &HashMap::new(), Lang::Fr);
-        assert_eq!(said, ["Utiliser un outil"]);
-    }
-}
+mod tests;

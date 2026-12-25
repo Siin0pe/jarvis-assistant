@@ -274,7 +274,10 @@ const SHEETS: Offered = Offered {
                 update_formulas writes formulas. The user reads every value on a card. \
                 `spreadsheetId` is in the link the user pasted or comes from search_files.",
             without: &[],
-            described: &[],
+            described: &[(
+                "values",
+                "The rows, each a list of texts, numbers or booleans, none empty and no formula.",
+            )],
         },
         Reworded {
             tool: "update_values",
@@ -284,7 +287,10 @@ const SHEETS: Offered = Offered {
                 reads every value on a card. `spreadsheetId` is in the link the user pasted or \
                 comes from search_files.",
             without: &[],
-            described: &[],
+            described: &[(
+                "values",
+                "The rows, each a list of texts, numbers or booleans, none empty and no formula.",
+            )],
         },
         Reworded {
             tool: "update_formulas",

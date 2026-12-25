@@ -248,9 +248,11 @@ impl PermissionGate {
                 refuse_call(
                     reviewed,
                     item.call,
-                    "the file could not be named because reading its metadata is set to Never \
-                     (Jamais)"
-                        .to_owned(),
+                    format!(
+                        "the {} could not be named because reading its metadata is set to Never \
+                         (Jamais)",
+                        noun(lookup_tool)
+                    ),
                 );
                 continue;
             }
@@ -264,9 +266,15 @@ impl PermissionGate {
             let _cancel_on_drop = lookup_cancel.clone().drop_guard();
             let outcome = tokio::select! {
                 biased;
-                () = cancel.cancelled() => Err("the turn ended before the file could be named"),
+                () = cancel.cancelled() => {
+                    Err(format!("the turn ended before the {} could be named", noun(lookup_tool)))
+                }
                 () = tokio::time::sleep(TOOL_TIMEOUT) => {
-                    Err("reading the file name timed out before asking the user, so the action was refused")
+                    Err(format!(
+                        "reading the {} name timed out before asking the user, so the action was \
+                         refused",
+                        noun(lookup_tool)
+                    ))
                 }
                 found = reader.object(turn_id, &item.call, lookup_cancel) => Ok(found),
             };
@@ -283,7 +291,7 @@ impl PermissionGate {
                     refuse_call(reviewed, item.call, reason.to_owned());
                 }
                 Err(reason) => {
-                    refuse_call(reviewed, item.call, reason.to_owned());
+                    refuse_call(reviewed, item.call, reason);
                     if cancel.is_cancelled() {
                         cancelled = true;
                         for kept in kept_planned.drain(..) {
@@ -301,6 +309,15 @@ impl PermissionGate {
         *planned = kept_planned;
         *said = kept_said;
         objects
+    }
+}
+
+/// What a lookup tool names, as the model reads it.
+fn noun(lookup_tool: &str) -> &'static str {
+    if lookup_tool == sheets_card::LOOKUP_TOOL {
+        "spreadsheet"
+    } else {
+        "file"
     }
 }
 
