@@ -18,7 +18,7 @@ The tests run with cargo-nextest (`.config/nextest.toml`: 30 s per test, 150 s f
 `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](../decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
 Renovate proposes the dependency updates for Cargo, npm and GitHub Actions, with the Tauri crates and npm packages in one pull request ([ADR-0019](../decisions/ADR-0019-renovate-dependency-updates.md));
 it needs the Mend Renovate GitHub App installed on the repository.
-It runs on Monday mornings, groups the minor and patch updates in one pull request, waits 3 days after a release, rebases only on a conflict, holds back versions that need a newer Rust than the MSRV, and still proposes a security fix at any time ([ADR-0021](../decisions/ADR-0021-quieter-renovate.md)).
+It runs on Monday mornings, groups the minor and patch updates in one pull request, waits 3 days after a release, rebases only on a conflict, and still proposes a security fix at any time ([ADR-0021](../decisions/ADR-0021-quieter-renovate.md)).
 
 ## Updates
 

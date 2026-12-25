@@ -15,7 +15,7 @@ The audit of 24 December 2026 listed small CI checks that cost more than they ca
 
 ## Decision
 
-1. **Remove the `MSRV` job and keep `rust-version = "1.101"`**: the declared minimum, which CI no longer checks. Raising it stays a deliberate change (ADR-0008), and Renovate keeps its holds (ADR-0021). No toolchain is pinned in `rust-toolchain.toml`.
+1. **Remove the `MSRV` job and keep `rust-version = "1.101"`**: the declared minimum, which CI no longer checks. Raising it stays a deliberate change (ADR-0008). `renovate.json` holds no version for Rust today (ADR-0021, point 6), and no check now says when a hold is needed. No toolchain is pinned in `rust-toolchain.toml`.
 2. **Remove `check-os-less.mjs` and keep the rule** ([docs/rules/code.md](../rules/code.md), « Code rules », [ADR-0014](ADR-0014-windows-linux-macos.md)): review holds it.
 3. **Remove the `Cache cleanup` workflow** and leave the eviction to GitHub.
 4. **Keep `check-tauri-versions.mjs`**: `tauri build` does not replace it here. The CLI 2.13.0 compares the npm packages it finds among the [first-level dependencies](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.0/crates/tauri-cli/src/helpers/npm.rs), where this npm workspace lists none of `@tauri-apps/*` (they sit under `jarvis-shell`), so its comparison passes on nothing.
