@@ -6,7 +6,7 @@ use jarvis_core::Profiles;
 use jarvis_protocol::{CommandError, ModelProfile, ModelProfileId};
 use parking_lot::Mutex;
 
-use crate::fakes;
+use crate::support::fakes;
 
 /// Two profiles, `standard` active; `select` switches at once and records
 /// what it was asked.
