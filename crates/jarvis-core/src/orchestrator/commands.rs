@@ -93,6 +93,7 @@ impl Orchestrator {
             // (EF-27).
             Command::ListenWake => self.wake_by_shortcut().await,
             Command::ListenPause => {
+                self.forget_awaited();
                 self.listen.pause().await;
                 CommandOutcome::Accepted
             }

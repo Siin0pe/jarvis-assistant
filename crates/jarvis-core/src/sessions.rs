@@ -9,13 +9,28 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
+    CoreToolName, Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
     RECENT_EXCHANGES_MAX, Session, SessionHead, SessionId, SessionStore, StoreError, Timestamp,
     Turn, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
 use uuid::Uuid;
+
+/// Whether `tool` only loads a tool or a skill, which does nothing.
+pub(crate) fn only_loads(tool: &str) -> bool {
+    [CoreToolName::LoadSkill, CoreToolName::ToolsLoad]
+        .iter()
+        .any(|loader| loader.as_str() == tool)
+}
+
+/// Whether `turn` was stopped, or failed, before it said or did anything:
+/// no exchange, as when the user goes on speaking over a held step.
+pub(crate) fn cut_unheard(turn: &Turn) -> bool {
+    matches!(turn.status, TurnStatus::Interrupted | TurnStatus::Failed)
+        && turn.tool_calls.iter().all(|call| only_loads(&call.tool))
+        && turn.output.is_empty()
+}
 
 /// The conversation in progress: its turns are shared with the engine, which
 /// reads them as history ([`TurnContext::history`](jarvis_protocol::TurnContext::history))
@@ -166,6 +181,29 @@ impl OpenSession {
             .rev()
             .find(|turn| &turn.id == id)
             .map(Arc::make_mut)
+    }
+
+    /// Forgets what the last two exchanges' results await, the two
+    /// `agent/pending.rs` reads: the user left. Gives the turns changed.
+    pub(crate) fn forget_awaited(&mut self) -> Vec<TurnId> {
+        self.turns
+            .iter_mut()
+            .rev()
+            .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }) && !cut_unheard(turn))
+            .take(2)
+            .filter(|turn| {
+                turn.tool_results
+                    .iter()
+                    .any(|result| result.awaits.is_some())
+            })
+            .map(|turn| {
+                let turn = Arc::make_mut(turn);
+                for result in &mut turn.tool_results {
+                    result.awaits = None;
+                }
+                turn.id.clone()
+            })
+            .collect()
     }
 
     /// The session as it stands, one pointer per turn: taken under a lock,
