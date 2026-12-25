@@ -204,8 +204,7 @@ pub enum VoiceEvent {
         /// The turn being spoken.
         turn_id: TurnId,
         /// Which of the turn's sentences, in the order the voice took them
-        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
-        /// give the last one's.
+        /// (`VoiceLink::speak`), from 0.
         index: u32,
     },
     /// Speech ended for a turn.

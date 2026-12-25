@@ -50,6 +50,7 @@ mod convert;
 mod describe;
 mod known_failure;
 mod notices;
+mod object_lookup;
 mod offered;
 mod session;
 #[cfg(feature = "test-support")]
@@ -61,7 +62,8 @@ pub use connection::{
 };
 pub use known_failure::KnownFailure;
 use notices::Notices;
-pub use offered::{Offered, Reworded};
+pub use object_lookup::ObjectLookup;
+pub use offered::{Kept, Offered, Reworded};
 pub use session::PLUGIN_EXIT_GRACE;
 use session::RmcpSession;
 

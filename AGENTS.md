@@ -34,7 +34,7 @@ cargo test --doc --workspace --all-features     # doctests (nextest does not run
 cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
 npm test -w jarvis-shell                # the HUD: vitest (components in happy-dom), then the contrast of its two themes
-node --test crates/jarvis-shell/bench/list.test.mjs   # rules of the HUD capture bench's list
+npm run test:bench -w jarvis-shell      # rules of the HUD capture bench's list and of the keyboard walk
 npm run screens -w jarvis-shell        # HUD captures, side by side with the mockups, and GIFs (not in CI)
 node .github/scripts/check-module-cycles.mjs   # no module cycle in any library or binary (needs cargo-modules, see docs/setup.md)
 node .github/scripts/check-parent-imports.mjs   # no child module imports its parent's items beyond its own impl blocks

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // « Mémoire » against a fake core (mockup « Écoute et mémoire »'s
 // right column): the items of `memory.list` with their dates, the count of
-// the page against the core's total, « Oublier », the confirmed
-// « Tout effacer », and « Retenir tes demandes ».
+// the page against the core's total, « Modifier » at the keyboard, « Oublier »,
+// the confirmed « Tout effacer », and « Retenir tes demandes ».
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -43,6 +43,7 @@ interface Answers {
   /** The answers to `memory.list`, in order; the last one answers every later call. */
   lists?: CommandOutcome[];
   forget?: CommandOutcome;
+  correct?: CommandOutcome;
   clear?: CommandOutcome;
   update?: CommandOutcome;
 }
@@ -71,6 +72,8 @@ function core(answers: Answers = {}): { send: Send; sent: Command[] } {
         return nextList();
       case "memory.forget":
         return answers.forget ?? { status: "accepted" };
+      case "memory.update":
+        return answers.correct ?? { status: "accepted" };
       case "memory.clear":
         return answers.clear ?? { status: "accepted" };
       default:
@@ -158,7 +161,7 @@ describe("MemorySection", () => {
     const { send, sent } = core({ lists: [page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null)] });
     const root = await mounted(send);
 
-    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    button(row(root, "un"), "Oublier").click();
     await settle();
 
     expect(sent.find((c) => c.type === "memory.forget")).toEqual({ type: "memory.forget", id: "m1" });
@@ -174,7 +177,7 @@ describe("MemorySection", () => {
     });
     const root = await mounted(send);
 
-    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    button(row(root, "un"), "Oublier").click();
     await settle();
 
     expect(contents(root)).toEqual(["un"]);
@@ -188,7 +191,7 @@ describe("MemorySection", () => {
     });
     const root = await mounted(send);
 
-    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    button(row(root, "un"), "Oublier").click();
     await settle();
 
     expect(contents(root)).toEqual(["deux"]);
@@ -202,7 +205,7 @@ describe("MemorySection", () => {
     });
     const root = await mounted(send);
 
-    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    button(row(root, "un"), "Oublier").click();
     await settle();
 
     expect(root.textContent).not.toContain("Aucun souvenir pour l'instant.");
@@ -350,6 +353,105 @@ describe("MemorySection", () => {
 
     expect(setting(root).checked).toBe(true);
     expect(find(root, ".live").textContent).toContain("Les réglages ont changé entre-temps");
+  });
+});
+
+/** Opens the field of the memory `content`, once focused. */
+async function correct(root: HTMLElement, content: string): Promise<HTMLInputElement> {
+  button(row(root, content), "Modifier").click();
+  await settle();
+  return find<HTMLInputElement>(root, "li.item input");
+}
+
+/** Types `text` in `field`, then presses `key` there. */
+async function type(field: HTMLInputElement, text: string, key: string): Promise<KeyboardEvent> {
+  field.value = text;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  field.dispatchEvent(event);
+  await settle();
+  return event;
+}
+
+describe("MemorySection, correcting a memory", () => {
+  const two = () => page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null);
+
+  it("saves the typed text on Enter, keeps the date, and gives the focus back", async () => {
+    const { send, sent } = core({ lists: [two()] });
+    const root = await mounted(send);
+    const field = await correct(root, "un");
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("un");
+
+    await type(field, "trois", "Enter");
+
+    expect(sent.find((c) => c.type === "memory.update")).toEqual({ type: "memory.update", id: "m1", content: "trois" });
+    expect(contents(root)).toEqual(["trois", "deux"]);
+    expect(row(root, "trois").textContent).toContain("Retenu le 28 novembre");
+    expect(document.activeElement).toBe(button(row(root, "trois"), "Modifier"));
+    expect(find(root, ".live").textContent).toContain("Souvenir modifié.");
+  });
+
+  it("cancels on Escape without letting the window close the settings", async () => {
+    const { send, sent } = core({ lists: [two()] });
+    const root = await mounted(send);
+
+    const escape = await type(await correct(root, "un"), "trois", "Escape");
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(sent.some((c) => c.type === "memory.update")).toBe(false);
+    expect(contents(root)).toEqual(["un", "deux"]);
+    expect(document.activeElement).toBe(button(row(root, "un"), "Modifier"));
+  });
+
+  it("cancels on Escape from a button of the row too", async () => {
+    const { send } = core({ lists: [two()] });
+    const root = await mounted(send);
+    await correct(root, "un");
+
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    button(find(root, "li.item"), "Enregistrer").dispatchEvent(escape);
+    await settle();
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(contents(root)).toEqual(["un", "deux"]);
+  });
+
+  it("keeps the typed text and says why when the core refuses it", async () => {
+    const { send } = core({ lists: [two()], correct: { status: "rejected", error: { code: "memory_item_exists" } } });
+    const root = await mounted(send);
+    const field = await correct(root, "un");
+
+    await type(field, "deux", "Enter");
+
+    expect(field.isConnected).toBe(true);
+    expect(field.value).toBe("deux");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(find(root, '[role="alert"]').textContent).toBe("Jarvis retient déjà ce texte dans un autre souvenir.");
+  });
+
+  it("says the core's own reason for a text it does not take", async () => {
+    const reason = "Ce texte est trop long : raccourcis-le.";
+    const { send } = core({ lists: [two()], correct: { status: "rejected", error: { code: "invalid_argument", reason } } });
+    const root = await mounted(send);
+
+    await type(await correct(root, "un"), "trois", "Enter");
+
+    expect(find(root, '[role="alert"]').textContent).toBe(reason);
+  });
+
+  it("takes off a memory the core no longer has, the focus staying in the list", async () => {
+    const { send } = core({
+      lists: [two()],
+      correct: { status: "rejected", error: { code: "unknown_memory_item", id: "m1" } },
+    });
+    const root = await mounted(send);
+
+    await type(await correct(root, "un"), "trois", "Enter");
+
+    expect(contents(root)).toEqual(["deux"]);
+    expect(find(root, ".live").textContent).toContain("Ce souvenir n'existe plus.");
+    expect(document.activeElement).toBe(button(row(root, "deux"), "Modifier"));
   });
 });
 

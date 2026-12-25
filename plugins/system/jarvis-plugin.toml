@@ -7,7 +7,7 @@
 [plugin]
 id = "jarvis.system"
 name = "Système"
-description = "Dit l'heure, l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume."
+description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
@@ -17,6 +17,7 @@ permissions = ["system_commands"]
 mcp = [{ name = "system", bin = "jarvis-system" }]
 tools = [
   { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
+  { name = "system.calculate", label = { en = "Work out a calculation", fr = "Faire un calcul" }, access = "reads", summary = { en = "Work out {/expression}", fr = "Calculer {/expression}" } },
   { name = "system.disks", label = { en = "Read the disk space", fr = "Lire l'espace disque" }, access = "reads", summary = { en = "Read the disk space", fr = "Lire l'espace disque" } },
   { name = "system.machine", label = { en = "Read the computer's state", fr = "Lire l'état de l'ordinateur" }, access = "reads", summary = { en = "Read the processor, memory and battery", fr = "Lire le processeur, la mémoire et la batterie" } },
   { name = "system.programs", label = { en = "List the open programs", fr = "Lister les programmes ouverts" }, access = "reads", untrustedOutput = true, summary = { en = "List the open programs", fr = "Lister les programmes ouverts" } },

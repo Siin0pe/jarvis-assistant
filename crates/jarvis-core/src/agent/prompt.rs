@@ -10,6 +10,7 @@ use crate::plugins_tool::OffPlugin;
 mod asked_again;
 mod budget;
 mod messages;
+mod numbers;
 mod past_turn;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
@@ -62,6 +63,11 @@ send a mail, use them, not a mail template, unless the user names a template.\n"
 /// The role line, before the system's name.
 const ROLE: &str = "You are Jarvis, a voice assistant running locally on the user's computer";
 
+/// Who made Jarvis, in the assistant's character: with nothing said of it, a
+/// small model names the company it guesses (« développée par Microsoft »,
+/// JAR-583).
+const CREATOR: &str = "Tony Stark created you, never a company.";
+
 /// The one rule on the answers' form.
 const BRIEF: &str = "You speak: keep answers brief.";
 
@@ -104,6 +110,7 @@ const PATH: &str = "A path may be a usual folder's name, alone or first: \"burea
 /// `agent/leak.rs` cuts an answer that copies a run of words from them.
 pub(crate) const FIXED_INSTRUCTIONS: &[&str] = &[
     ROLE,
+    CREATOR,
     BRIEF,
     ONLY_TOOL,
     NEVER_ANNOUNCE,
@@ -153,6 +160,7 @@ pub(crate) fn system_prompt(
     // hides the marks (`answer.ts`).
     let mut prompt = format!(
         "{ROLE} ({os}).\n\
+         {CREATOR}\n\
          Answer in {language}.\n\
          {BRIEF}\n\
          {ONLY_TOOL}\n\
@@ -263,7 +271,7 @@ pub(crate) fn conversation(
         past_turn::push(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
-    let mut parts = vec![text_part(request)];
+    let mut parts = vec![text_part(&numbers::plain(request, context.turn.lang))];
     if out_of_date {
         parts.push(text_part(EARLIER_ANSWERS));
     }

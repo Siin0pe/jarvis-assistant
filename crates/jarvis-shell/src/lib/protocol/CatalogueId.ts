@@ -3,4 +3,4 @@
 /**
  * A server of the catalogue.
  */
-export type CatalogueId = "google_calendar" | "gmail";
+export type CatalogueId = "google_calendar" | "gmail" | "google_drive" | "google_sheets";

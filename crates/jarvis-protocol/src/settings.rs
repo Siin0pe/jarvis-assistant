@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::context_size::ContextSize;
 use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
@@ -119,6 +120,9 @@ pub struct CoreSettings {
     /// ([`ScreenReading::for_projector`]). A change starts the model server
     /// again.
     pub screen_reading: ScreenReading,
+    /// The context the model is launched with (« Contexte »), chosen by
+    /// Jarvis by default. A change of the size starts the model server again.
+    pub context_size: ContextSize,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -148,6 +152,7 @@ impl Default for CoreSettings {
             show_telemetry: true,
             function_bar: FunctionBar::Left,
             screen_reading: ScreenReading::default(),
+            context_size: ContextSize::default(),
             shortcuts: Shortcuts::default(),
         }
     }

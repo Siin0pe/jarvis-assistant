@@ -120,10 +120,7 @@ async fn a_start_cancelled_before_ready_says_cancelled() {
 
     manager.stop().await.unwrap();
     let error = starting.await.unwrap().unwrap_err();
-    assert!(
-        matches!(&error, ModelError::Start(reason) if reason == "cancelled"),
-        "{error}"
-    );
+    assert!(matches!(error, ModelError::Cancelled), "{error}");
 }
 
 /// A kill that fails has nothing else to do than say so: the launch still
@@ -209,7 +206,7 @@ async fn stop_does_not_wait_for_the_kill_of_a_switch() {
 
     release.send(()).unwrap();
     let error = switching.await.unwrap().unwrap_err();
-    assert!(matches!(error, ModelError::Start(_)), "{error}");
+    assert!(matches!(error, ModelError::Cancelled), "{error}");
     assert_eq!(s.fake.launches(), 1);
 }
 

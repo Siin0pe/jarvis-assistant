@@ -10,6 +10,7 @@ mod always;
 mod assess;
 mod card;
 mod connections_card;
+mod drive_card;
 mod named_card;
 mod own;
 mod plugins_card;
@@ -18,6 +19,7 @@ mod review;
 mod rules;
 mod sending_card;
 mod settings_card;
+mod sheets_card;
 mod spoken;
 mod state;
 #[cfg(test)]
@@ -27,7 +29,7 @@ mod untrusted;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
@@ -43,7 +45,7 @@ use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
 pub use own::OwnFolders;
-pub use ports::PathResolver;
+pub use ports::{ObjectReader, PathResolver};
 use rules::Rules;
 use state::{FolderKeys, State};
 
@@ -64,6 +66,7 @@ impl std::fmt::Debug for PermissionGate {
 struct Inner {
     bus: EventBus,
     resolver: Arc<dyn PathResolver>,
+    objects: OnceLock<Arc<dyn ObjectReader>>,
     store: Arc<dyn PermissionStore>,
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
@@ -143,6 +146,7 @@ impl PermissionGate {
             inner: Arc::new(Inner {
                 bus,
                 resolver,
+                objects: OnceLock::new(),
                 store,
                 data_dir,
                 models_dir,
@@ -160,6 +164,16 @@ impl PermissionGate {
                 language,
             }),
         })
+    }
+
+    /// Sets the port that reads an online object's name from its server before
+    /// a card is shown (for example a Google Drive file's title, ADR-0145).
+    #[must_use]
+    pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
+        if self.inner.objects.set(objects).is_err() {
+            tracing::warn!("the permission gate already has an object reader");
+        }
+        self
     }
 
     /// Handles `permission.decide`, `permission.settings` and

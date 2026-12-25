@@ -16,6 +16,10 @@ pub enum CatalogueId {
     GoogleCalendar,
     /// Gmail, Google's MCP server for Gmail.
     Gmail,
+    /// Google Drive, Google's MCP server for Google Drive.
+    GoogleDrive,
+    /// Google Sheets, Google's MCP server for Google Sheets.
+    GoogleSheets,
 }
 
 /// What a server of the catalogue can read.
@@ -37,6 +41,10 @@ pub enum ConnectionReading {
     Labels,
     /// The mail filters.
     Filters,
+    /// The files of the user's Drive and their text.
+    Files,
+    /// The user's spreadsheets and their cells.
+    Spreadsheets,
 }
 
 /// What a server of the catalogue can change.
@@ -60,8 +68,24 @@ pub enum ConnectionChange {
     CreateFilters,
     /// Mark a mail as spam, or not.
     MarkSpam,
-    /// Put a mail in the trash, or take it out.
+    /// Put a mail in the trash, or take it out: asked each time.
     TrashMail,
+    /// Create or copy a file.
+    CreateFiles,
+    /// Rename or change a file Jarvis created.
+    UpdateFiles,
+    /// Share a file Jarvis created: asked each time.
+    ShareFiles,
+    /// Put a file Jarvis created in the trash: asked each time.
+    TrashFiles,
+    /// Add rows to a spreadsheet.
+    AppendRows,
+    /// Write values in cells.
+    WriteCells,
+    /// Write formulas in cells: asked each time.
+    WriteFormulas,
+    /// Empty cells: asked each time.
+    ClearCells,
 }
 
 /// How Jarvis signs in to a server of the catalogue.

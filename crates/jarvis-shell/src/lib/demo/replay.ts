@@ -74,10 +74,16 @@ function demoStatus(): CoreStatus {
   return outcome.core;
 }
 
+/** A stream that writes an answer and says nothing of the voice: its words would wait for it for ever. */
+function writesWithoutVoice(events: readonly EventEnvelope[]): boolean {
+  const types = new Set(events.map((envelope) => envelope.event.type));
+  return types.has("turn.delta") && !types.has("speech.state") && !types.has("speech.sentence");
+}
+
 /**
  * Sends a fixture's events when the replay clock reaches their `tsMs`, after
  * the snapshot a real core opens its feed with (settings and shortcuts
- * included).
+ * included). The voice is off in it for a stream that writes without one.
  */
 export class ReplaySource implements EventSource {
   readonly #events: readonly EventEnvelope[];
@@ -104,12 +110,13 @@ export class ReplaySource implements EventSource {
       const delay = this.#clock.delayUntil(this.#events[next].tsMs);
       if (delay !== null) timer = this.#timers.setTimeout(step, delay);
     };
+    const status = demoStatus();
     reload({
       kind: "snapshot",
       missed: 0,
       seq: 0,
       tsMs: this.#events[0]?.tsMs ?? this.#clock.now(),
-      status: demoStatus(),
+      status: writesWithoutVoice(this.#events) ? { ...status, voiceOutput: false } : status,
       session: null,
     });
     step();

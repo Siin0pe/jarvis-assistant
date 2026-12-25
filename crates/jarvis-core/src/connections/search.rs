@@ -261,6 +261,8 @@ const fn other_names(id: jarvis_protocol::CatalogueId) -> &'static [&'static str
     match id {
         jarvis_protocol::CatalogueId::GoogleCalendar => &["google-calendar"],
         jarvis_protocol::CatalogueId::Gmail => &["google-mail"],
+        jarvis_protocol::CatalogueId::GoogleDrive => &["drive"],
+        jarvis_protocol::CatalogueId::GoogleSheets => &["sheets"],
     }
 }
 

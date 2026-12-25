@@ -69,12 +69,6 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// Its utterances as `(start, end)` in seconds.
-    #[must_use]
-    pub fn bounds(&self) -> Vec<(f64, f64)> {
-        self.utterances.iter().map(|u| (u.start, u.end)).collect()
-    }
-
     /// Words of the reference, normalized, in the order they are said.
     #[must_use]
     pub fn reference_words(&self) -> Vec<ReferenceWord> {

@@ -331,7 +331,7 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 /// card shown by it and sends its menu's items: the
 /// full screen and the settings through `hud.show` (those two, with no page),
 /// listening through `listen.pause` and `listen.wake`, and the voice through
-/// `speech.stop`. The main window sends
+/// `speech.stop` and `voice.output`. The main window sends
 /// any command. A notice's buttons run a plugin's tool (`tool.run`): they
 /// stay in the main window, as does anything that starts a turn.
 pub(crate) fn may_send(label: &str, command: &Command) -> bool {
@@ -348,6 +348,7 @@ pub(crate) fn may_send(label: &str, command: &Command) -> bool {
                 | Command::ListenPause
                 | Command::ListenWake
                 | Command::SpeechStop
+                | Command::VoiceOutput { .. }
         )
 }
 

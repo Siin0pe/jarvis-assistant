@@ -39,6 +39,12 @@ export const conversation = {
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
     failed: "La réponse a échoué.",
+    /** Shown on the settings or history while Jarvis answers. */
+    answering: "Jarvis répond",
+    /** Shown on the settings or history once Jarvis finished answering. */
+    answered: "Jarvis a répondu",
+    /** Opens the full screen to read the answer. */
+    show: "Voir la réponse",
   },
   entry: {
     /** The button that opens the field. */
@@ -55,6 +61,16 @@ export const conversation = {
     updateInstalling: "Jarvis se met à jour : réessaie dans un instant.",
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
     refused: "Jarvis n'a pas pu prendre la demande.",
+  },
+  /**
+   * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le
+   * son », told apart from « Arrêter la voix », which stops one answer.
+   */
+  voiceOutput: {
+    cut: "Couper le son",
+    restore: "Rétablir le son",
+    refused: "La voix n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : la voix n'a pas changé.",
   },
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */

@@ -28,6 +28,7 @@ Each lead was checked against primary sources (official docs, repository READMEs
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
 | [connections.md](connections.md) | JAR-394: Google's MCP servers for Agenda and Gmail, their scopes, Google's verification and quotas, the steps the user follows; the Outlook servers read and the one chosen |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
+| [keyboard-and-silent-use.md](keyboard-and-silent-use.md) | JAR-575: every screen with the keyboard alone and with the sound off |
 
 ## Reference projects
 

@@ -404,7 +404,19 @@ export const RESPONSIBILITIES = [
     crate: "winsafe",
     module: "jarvis_desktop::windows::window",
     platforms: ["windows"],
-    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0141)",
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0147)",
+  },
+  {
+    pkg: "jarvis-system",
+    crate: "fend_core",
+    module: "jarvis_system::calculate",
+    reason: "the calculations, checked before the library reads them",
+  },
+  {
+    pkg: "jarvis-system",
+    crate: "rust_decimal",
+    module: "jarvis_system::calculate",
+    reason: "the rounding of a result, which the calculator's library gets wrong",
   },
   {
     pkg: "jarvis-system",
@@ -433,7 +445,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "sherpa_onnx",
     module: "jarvis_bench",
-    reason: "docs/architecture.md: the bench replays models through sherpa-onnx",
+    reason: "docs/architecture.md: the version of sherpa-onnx under the recognizer, written in the bench's reports",
   },
   {
     pkg: "jarvis-bench",

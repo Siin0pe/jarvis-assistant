@@ -13,6 +13,7 @@ import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Approval from "./Approval.svelte";
+import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
 /** A store fed by `fixture` up to `atMs` after its first event, on a clock stopped there. */
 async function replayed(fixture: string, atMs: number) {
@@ -179,5 +180,172 @@ describe("the approval card", () => {
     find(root, "button").click();
     await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toBe(texts.approval.refused));
     expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  /** A card asked at 1 000 ms and answered 100 ms later, during its entry. */
+  async function answeredWhileEntering(reducedMotion: boolean) {
+    let now = 1_000;
+    const store = new HudStore({ now: () => now });
+    store.state.settings = settings({ reducedMotion });
+    const root = render(Approval, { store, send: sender().send });
+    const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
+    const receive = (seq: number, event: EventEnvelope["event"]) =>
+      store.receive({ seq, tsMs: now, turnId: "turn-1", event });
+    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    flushSync();
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    now = 1_100;
+    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
+    flushSync();
+    const leave = () => {
+      now = 1_100 + LEAVE_MS;
+    };
+    return { root, leave };
+  }
+
+  it("leaves from the opacity it had reached when answered during its entry", async () => {
+    const { root, leave } = await answeredWhileEntering(false);
+    const opacity = Number(find(root, "[role=dialog]").style.opacity);
+    expect(opacity).toBeCloseTo(progress(1_100, 1_000, ENTER_MS), 10);
+    expect(opacity).toBeLessThan(1);
+    leave();
+    await vi.waitFor(() => expect(root.querySelector("[role=dialog]")).toBeNull());
+  });
+
+  it("is gone at once when answered during its entry with less motion", async () => {
+    const { root } = await answeredWhileEntering(true);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  /** A non-risky card (Enter runs it when focused), opened on a fresh store. */
+  function openSafeCard(planId = "plan-safe") {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const plan = {
+      id: planId,
+      calls: [
+        {
+          call: {
+            id: "call-1",
+            pluginId: "jarvis.notes",
+            tool: "notes.add",
+            arguments: {},
+            decision: null,
+            summary: "Ajouter une note",
+          },
+          summary: "ajouter une note",
+          readOnly: false,
+          reason: null,
+          needsValidation: true,
+          value: null,
+          folder: null,
+          always: "tool" as const,
+        },
+      ],
+      announcement: "",
+      untrustedSources: [],
+    };
+    const open = () => {
+      store.receive({ seq: 1, tsMs: 0, turnId: "turn-1", event: { type: "turn.started", input: { source: "text", text: "x" } } });
+      store.receive({
+        seq: 2,
+        tsMs: 1,
+        turnId: "turn-1",
+        event: { type: "permission.request", request: { plan, always: "tool", spokenYes: true } },
+      });
+      flushSync();
+    };
+    const close = () => {
+      store.receive({
+        seq: 3,
+        tsMs: 2,
+        turnId: "turn-1",
+        event: { type: "permission.decision", planId, decision: "deny", rejected: [] },
+      });
+      flushSync();
+    };
+    return { store, open, close };
+  }
+
+  it("leaves the focus on a filled text field when keepTypingFocus is set, so Enter sends nothing", () => {
+    const { store, open, close } = openSafeCard();
+    const { send, sent } = sender();
+    const onunfocused = vi.fn();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+
+    const root = render(Approval, { store, send, keepTypingFocus: true, onunfocused });
+    open();
+
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(onunfocused).toHaveBeenCalledWith(true);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent).toEqual([]);
+
+    close();
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    expect(onunfocused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("leaves the focus on a filled textarea or a shortcut being recorded when keepTypingFocus is set", () => {
+    const area = document.createElement("textarea");
+    area.value = "brouillon";
+    document.body.append(area);
+    area.focus();
+    const first = openSafeCard("plan-area");
+    render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true });
+    first.open();
+    expect(document.activeElement).toBe(area);
+
+    const recorder = document.createElement("button");
+    recorder.setAttribute("data-recording-shortcut", "");
+    document.body.append(recorder);
+    recorder.focus();
+    const second = openSafeCard("plan-shortcut");
+    render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(recorder);
+  });
+
+  it("takes the focus from an empty text field or a non-text control even with keepTypingFocus", () => {
+    const empty = document.createElement("input");
+    empty.type = "search";
+    empty.value = "";
+    document.body.append(empty);
+    empty.focus();
+    const onunfocused = vi.fn();
+    const first = openSafeCard("plan-empty");
+    const firstRoot = render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true, onunfocused });
+    first.open();
+    expect(document.activeElement).toBe(find(firstRoot, "[role=dialog]"));
+    expect(onunfocused).not.toHaveBeenCalled();
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.value = "16gb";
+    document.body.append(radio);
+    radio.focus();
+    const second = openSafeCard("plan-radio");
+    const secondRoot = render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(find(secondRoot, "[role=dialog]"));
+  });
+
+  it("still takes the focus from a filled text field by default", () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+    const { store, open } = openSafeCard("plan-default");
+    const root = render(Approval, { store, send: sender().send });
+    open();
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
   });
 });
