@@ -1,5 +1,6 @@
 //! The catalogue (ADR-0104): the MCP servers online Jarvis knows, offered
-//! in this order: Google Agenda, Gmail, Google Drive, then Google Sheets.
+//! in this order: Google Agenda, Gmail, Google Drive, Google Sheets, then
+//! Google Docs.
 //!
 //! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
@@ -25,7 +26,7 @@ struct Known {
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 4] = [
+const KNOWN: [Known; 5] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -108,6 +109,21 @@ const KNOWN: [Known; 4] = [
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
     },
+    // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
+    // (translated to update_doc right before sending).
+    Known {
+        id: CatalogueId::GoogleDocs,
+        name: "Google Docs",
+        publisher: "Google",
+        url: "https://docsmcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Documents],
+        changes: &[
+            ConnectionChange::AppendToDocuments,
+            ConnectionChange::ReplaceInDocuments,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
 ];
 
 /// The catalogue, in the order it is offered (`connection.catalogue`).
@@ -182,6 +198,7 @@ mod tests {
                 CatalogueId::Gmail,
                 CatalogueId::GoogleDrive,
                 CatalogueId::GoogleSheets,
+                CatalogueId::GoogleDocs,
             ]
         );
     }

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rmcp::model::Tool;
 use serde_json::{Value, json};
 
@@ -31,6 +33,7 @@ fn each_server_asks_only_its_own_rights() {
         "auth/gmail.",
         "auth/drive.",
         "auth/spreadsheets",
+        "auth/documents",
     ]) {
         assert!(server.scopes.iter().all(|scope| scope.contains(own)));
     }
@@ -302,5 +305,94 @@ fn sheets_reads_the_title_for_the_four_change_tools() {
     }
     for tool in ["get_spreadsheet", "get_values"] {
         assert_eq!(lookup.lookup_tool_for(tool), None);
+    }
+}
+
+#[test]
+fn docs_asks_only_the_documents_right() {
+    assert_eq!(
+        servers(None)[4].scopes,
+        ["https://www.googleapis.com/auth/documents"]
+    );
+}
+
+#[test]
+fn offered_tool_names_are_unique_across_all_google_services() {
+    let raw: &[(&[&str], Offered)] = &[
+        (
+            &[
+                "get_event",
+                "list_calendars",
+                "list_events",
+                "search_events",
+                "suggest_time",
+                "create_event",
+                "update_event",
+                "respond_to_event",
+                "delete_event",
+            ],
+            AGENDA,
+        ),
+        (
+            &[
+                "get_message",
+                "get_thread",
+                "search_threads",
+                "get_draft",
+                "list_drafts",
+                "list_labels",
+                "list_filters",
+                "create_draft",
+                "update_draft",
+                "send_message",
+                "forward",
+                "reply",
+                "create_label",
+                "create_filter",
+                "mark_as_spam",
+                "trash_message",
+                "trash_thread",
+                "apply_sensitive_thread_label",
+                "apply_sensitive_message_label",
+            ],
+            GMAIL,
+        ),
+        (
+            &[
+                "search_files",
+                "list_recent_files",
+                "get_file_metadata",
+                "read_file_content",
+                "create_file",
+                "copy_file",
+                "update_file",
+                "share_file",
+                "trash_file",
+            ],
+            DRIVE,
+        ),
+        (
+            &[
+                "get_spreadsheet",
+                "get_values",
+                "append_values",
+                "update_values",
+                "update_formulas",
+                "batch_clear_values",
+                "update_spreadsheet",
+            ],
+            SHEETS,
+        ),
+        (&["read_doc", "update_doc"], docs::OFFERED),
+    ];
+    let mut seen = HashSet::new();
+    for &(names, offered) in raw {
+        let tools = names.iter().map(|&n| drive_tool(n, &json!({}))).collect();
+        for tool in offered.apply(tools) {
+            assert!(
+                seen.insert(tool.name.into_owned()),
+                "duplicate offered tool name"
+            );
+        }
     }
 }

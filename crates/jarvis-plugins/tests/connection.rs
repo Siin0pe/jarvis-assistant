@@ -25,6 +25,8 @@ mod approval;
 mod fake;
 #[path = "connection/object_lookup.rs"]
 mod object_lookup;
+#[path = "connection/translated.rs"]
+mod translated;
 
 use fake::{Behaviour, Fake};
 
@@ -295,6 +297,7 @@ const OFFERED: Offered = Offered {
         without: &["draftId"],
         described: &[],
     }],
+    translated: &[],
 };
 
 fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<RegisteredServer> {

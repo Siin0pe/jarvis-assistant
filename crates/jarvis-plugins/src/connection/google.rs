@@ -9,6 +9,8 @@ use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded};
 
+mod docs;
+
 /// Google answers this for an account made without a Gmail address. Read
 /// alone, it had the model send the user to look for a setting (JAR-489).
 const NO_MAILBOX: KnownFailure = KnownFailure {
@@ -87,6 +89,7 @@ const GMAIL: Offered = Offered {
             described: &[],
         },
     ],
+    translated: &[],
 };
 
 /// Agenda's tools as the model gets them. `delete_event` names an event by
@@ -94,6 +97,7 @@ const GMAIL: Offered = Offered {
 const AGENDA: Offered = Offered {
     kept: Kept::AllBut(&["delete_event"]),
     reworded: &[],
+    translated: &[],
 };
 
 /// Google Drive's tools as the model gets them (ADR-0145): nine tools out of
@@ -235,6 +239,7 @@ const DRIVE: Offered = Offered {
             described: &[],
         },
     ],
+    translated: &[],
 };
 
 /// The rows the two simple writes of Sheets take, in Jarvis's words: Google's
@@ -309,6 +314,7 @@ const SHEETS: Offered = Offered {
             described: &[],
         },
     ],
+    translated: &[],
 };
 
 /// Reads a spreadsheet's title from Google before showing the card for a tool
@@ -344,10 +350,10 @@ struct GoogleServer {
 /// The rights of each server, as Google lists them for its tools
 /// (<https://developers.google.com/workspace/guides/configure-mcp-servers>).
 /// Each server asks its own: Agenda never asks for the mails, Drive asks
-/// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145), and
-/// Sheets asks `spreadsheets` alone, without the Drive rights Google also
-/// lists for it (ADR-0146).
-const SERVERS: [GoogleServer; 4] = [
+/// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145),
+/// Sheets asks `spreadsheets` alone (ADR-0146), and Docs asks `documents`
+/// alone (ADR-0148), without the Drive rights Google also lists for them.
+const SERVERS: [GoogleServer; 5] = [
     GoogleServer {
         origin: "https://calendarmcp.googleapis.com",
         scopes: &[
@@ -388,6 +394,13 @@ const SERVERS: [GoogleServer; 4] = [
         known_failures: &[],
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
+    },
+    GoogleServer {
+        origin: "https://docsmcp.googleapis.com",
+        scopes: &["https://www.googleapis.com/auth/documents"],
+        known_failures: &[],
+        offered: docs::OFFERED,
+        object_lookup: Some(docs::OBJECT),
     },
 ];
 

@@ -24,6 +24,8 @@ use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
+#[path = "permissions_drive_objects/docs.rs"]
+mod docs;
 #[path = "support/fakes.rs"]
 mod fakes;
 #[path = "support/mcp.rs"]

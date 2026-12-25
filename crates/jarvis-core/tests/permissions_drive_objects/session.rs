@@ -151,7 +151,7 @@ impl McpSession for DriveSession {
 pub(crate) fn policy(tool: &str) -> ToolPolicy {
     let lower = tool.to_lowercase();
     let irreversible = [
-        "send", "reply", "forward", "delete", "share", "trash", "clear", "formula",
+        "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
     ]
     .iter()
     .any(|word| lower.contains(word));

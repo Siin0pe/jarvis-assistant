@@ -12,6 +12,7 @@
     gmail: "M3 6h18v13H3zM3 7l9 7 9-7",
     google_drive: "M3 6h6l2 2.5h10v10.5H3z",
     google_sheets: "M4 4h16v16H4zM4 9h16M4 14h16M10 9v11",
+    google_docs: "M5 3h9l5 5v13H5zM14 3v5h5M9 12h6M9 16h4",
   } satisfies Record<CatalogueId, string>;
   const GLOBE =
     "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17";
