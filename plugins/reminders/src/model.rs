@@ -13,7 +13,7 @@ use when::{
     at, at_or_after, monthly_at_or_after, timestamp, weekday_at_or_after, yearly_at_or_after,
 };
 
-pub(crate) use when::{parse_at, system_zone};
+pub(crate) use when::{local, millis, parse_at, system_zone};
 
 /// The longest text a reminder may hold, proposed: the notice carries it
 /// after « Rappel : » and before the final period, within the protocol's 300
