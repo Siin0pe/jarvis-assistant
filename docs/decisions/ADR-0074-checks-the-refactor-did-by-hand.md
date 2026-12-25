@@ -1,6 +1,6 @@
 # ADR-0074: What the refactor checked by hand, and which of it becomes a check
 
-- Status: Accepted (2026-12-20): the crate-graph check is built and all five pending `confirm: true` edges are settled below; the other proposals stay open.
+- Status: Accepted (2026-12-20): the crate-graph check is built and all five pending `confirm: true` edges are settled below; the other proposals stay open; the automated check of system `cfg`s superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-11
 
 ## Context

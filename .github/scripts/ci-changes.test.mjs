@@ -502,7 +502,7 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
   // skipped by a job-level `if` (reported as success), stops blocking.
   assert.deepEqual(
     [...jobs.values()].map((each) => each.name),
-    ["Rust", "Module cycles", "Frontend", "MSRV", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Coverage"],
+    ["Rust", "Module cycles", "Frontend", "Supply chain", "Tauri build", "Rust (Linux)", "Tauri build (Linux)", "Coverage"],
   );
   assert.ok(
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
