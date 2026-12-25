@@ -135,6 +135,19 @@ describe("Popups", () => {
     ]);
   });
 
+  it("says that a changed file was put back, and where it is", async () => {
+    const events = await loadFixture("popup_file_change");
+    const [first] = events ?? [];
+    if (first?.event.type !== "popup.shown" || first.event.surface.kind !== "file_change") {
+      throw new Error("no file change in the fixture");
+    }
+    const state = initialState();
+    apply(state, { ...first, event: { ...first.event, surface: { ...first.event.surface, status: "undone" } } });
+    const root = popup(state).root;
+    expect(find(root, ".undone").textContent).toBe("Modification annulée.");
+    expect(find(root, ".subtitle").textContent).toContain("Dans ~/projets/api, ");
+  });
+
   it("draws the Office changes, the slide's render and its check, and opens the document", async () => {
     const { root, sent } = popup(await shown("popup_office_changes"));
     expect(root.textContent).toContain("2 modifications dans Revue T4.pptx");
