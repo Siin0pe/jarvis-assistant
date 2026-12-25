@@ -167,7 +167,7 @@
     {/if}
     {#if store !== null}
       <NoticeStack notices={store.state.notices} {send} />
-      <Reply {store} {visible} />
+      <Reply {store} {visible} onclose={() => orbButton?.focus()} />
     {/if}
     {#if send !== undefined && menuOpen}
       <div class="menu-root" bind:this={menuRoot}>

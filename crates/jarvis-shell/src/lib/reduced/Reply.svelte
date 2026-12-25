@@ -24,11 +24,14 @@
   let {
     store,
     visible = true,
+    onclose,
   }: {
     /** The core's state. */
     store: HudStore;
     /** `false` while the reduced window is hidden: kept and closed turns are forgotten. */
     visible?: boolean;
+    /** The user closed the box: the focus its button held needs a new home. */
+    onclose?: () => void;
   } = $props();
 
   /** A turn lived while the bubble was visible, kept once it ends. */
@@ -175,6 +178,7 @@
 
   function close(): void {
     dismissed = turn;
+    onclose?.();
   }
 </script>
 

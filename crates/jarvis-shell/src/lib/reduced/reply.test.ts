@@ -441,4 +441,16 @@ describe("the reduced window's reply box", () => {
     send(store, "turn-1", { type: "turn.delta", text: "\n\nIl fait beau.\n" });
     expect(find(root, ".reply .answer").textContent).toBe("Il fait beau.");
   });
+
+  it("gives the focus to the orb once « Fermer » is pressed", () => {
+    const { store, root } = mountBubble();
+    send(store, "turn-1", {
+      type: "turn.started",
+      input: { source: "voice", text: "Question", lang: "fr" },
+    });
+    closeButton(root).focus();
+    closeButton(root).click();
+    flushSync();
+    expect(document.activeElement).toBe(find(root, "button.orb"));
+  });
 });
