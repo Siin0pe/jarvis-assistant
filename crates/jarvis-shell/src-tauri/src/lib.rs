@@ -16,7 +16,6 @@ mod feed;
 mod folders;
 mod gpu;
 mod hud_windows;
-mod launch;
 mod plugin_windows;
 mod presence;
 mod restart;
@@ -92,7 +91,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::feed_ack
         ])
         // Opens a popup's links in the system's browser; the main
-        // window's capability scopes it to http(s) away from this machine.
+        // window's capability scopes it to http(s).
         // Without its page script, which would hand every `_blank` or
         // Ctrl-clicked link to the opener: the HUD opens only the links it
         // means to (`bridge/external.ts`).
@@ -168,11 +167,6 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// background: the window opens at once, the orb alone when the program was
 /// given `--hidden`, as the system's start entry does.
 ///
-/// Before anything else, this process hands over to the `x86-64-v3` build
-/// when it sits beside this one and the processor runs its Pocket TTS int8
-/// kernels faster (`launch`): no thread runs yet, so the handover
-/// costs nothing and a machine with AVX but no AVX2 keeps this build.
-///
 /// Once the logs are started, an error of the start is logged, and so is a
 /// panic of any thread. The caller shows the returned error to the user
 /// with [`show_start_failure`].
@@ -189,18 +183,10 @@ fn system_folders(app: &tauri::AppHandle, data: &DataDir) -> Arc<folders::Folder
 /// Tauri creates the windows of its configuration and their webview in
 /// `run_return`, and panics when it cannot (`Failed to setup app`). The
 /// panic is logged, then unwinds out of this function.
-#[expect(
-    clippy::too_many_lines,
-    reason = "the application's start wiring, in one place"
-)]
 pub fn run() -> anyhow::Result<i32> {
-    let handover_failure = launch::relaunch_if_faster();
     let data = DataDir::resolve()?;
     let files = LogFiles::new(data.logs_dir(), LOG_FILES_KEPT)?;
     let logs = jarvis_storage::logs::init(&files)?;
-    if let Some(failure) = handover_failure {
-        tracing::warn!(%failure, "this build goes on, the voice in f32");
-    }
     jarvis_storage::logs::log_panics();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 

@@ -34,7 +34,8 @@ Run from the repository root.
 | Type-check the frontend | `npm run check` (svelte-check) |
 | See the HUD replay a scripted stream | `npm run dev`, then open `http://localhost:1420/?demo=<name>` (`&t=<ms>` stops the clock, `&speed=<x>`), names in `crates/jarvis-shell/src/lib/protocol/fixtures/` |
 | Test the HUD's design tokens (contrast of both themes) | `node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs` |
-| Test the capture bench's list rules | `node --test crates/jarvis-shell/bench/list.test.mjs` |
+| Test the rules of the capture bench's list and of the keyboard walk | `npm run test:bench -w jarvis-shell` |
+| Walk the HUD's screens with the keyboard alone (not in CI) | `npm run keyboard -w jarvis-shell` ([what it checks](research/keyboard-and-silent-use.md)) |
 | Capture the HUD's screens, beside their mockups, and their animations as GIFs | `npm run screens -w jarvis-shell` ([details](#hud-captures)) |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
@@ -125,25 +126,11 @@ cargo run --release -p jarvis-bench -- stt --corpus <corpus> --out <reports fold
 
 ```sh
 cargo run --release -p jarvis-bench -- tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out <reports folder> \
-    --engine supertonic --model <data>/models/supertonic-3-int8 --voice fr=0 --voice en=0 --threads 2 --load-cpu 4
-cargo run --release -p jarvis-bench -- tts --answers <English answers> --out <reports folder> \
-    --engine pocket --model <data>/models/pocket-tts-int8 --voice en=<reference wav> --reference-seconds 10
-cargo run --release -p jarvis-bench -- tts --answers <French answers> --out <reports folder> \
-    --engine vits --model <a VITS voice folder> --voice fr=0 --load-cpu 4 --load-nice 10
+    --engine kyutai-pocket --voice fr=<data>/models/pocket-tts-fr-estelle --voice en=<data>/models/pocket-tts-en-azelma \
+    --threads 2 --load-cpu 4 --load-nice 10
 ```
 
-`--min-sentence-chars N` sets the queue's `min_sentence_chars`, `--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). A Pocket TTS voice is a reference recording (Kyutai's voices and their licenses: <https://huggingface.co/kyutai/tts-voices>); a Supertonic voice is a speaker id of the model; a VITS model speaks one language, so its answers file holds that language only. To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
-
-`jarvis-bench vad` measures a speech detection model: it reads each corpus in 32 ms frames through the model's hysteresis, then each 16 kHz WAV of a noise folder alone and under each corpus at the given speech-to-noise ratios, once per threshold. The report gives, per set, the utterances missed, merged into earlier speech or cut by an early end, the false triggers, the delays of the detected start and end, the audio to keep before a detected start, and the time per frame (mean, p99, max, frames over 32 ms).
-
-```sh
-cargo run --release -p jarvis-bench -- vad --engine silero --name silero-v6 \
-  --model <models>/silero-vad-v6/silero_vad.onnx \
-  --corpus <corpus fr> --corpus <corpus en> --noise <noise folder> \
-  --thresholds 0.3,0.4,0.5,0.6,0.7 --snr-db 10,0 --out <reports folder>
-```
-
-`--paced` gives frames at microphone pace, for the CPU of a detector listening. `--load-cpu N` starts `stress-ng`, and `--load-nice 10` runs it at nice 10, below the bench, as the voice threads will run above other programs. `--engine ten` reads TEN VAD, a reference only: its license keeps it out of Jarvis.
+`--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). `--precision f32|int8` chooses the weights (by default int8 where the processor has AVX2 and FMA). To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
 
 `jarvis-bench echo` measures the echo canceller: each utterance of a corpus is said over Jarvis's voice (a folder of 16 kHz WAV files, played in a loop from the scene's start) heard through a simulated room, and the microphone goes through `jarvis_voice::EchoCanceller` as the listening thread reads it. The report gives the echo return loss enhancement over the echo alone, the voice's level kept, the voice over what is left of the echo, and the canceller's real-time factor. The folders `voice/`, `mic/` and `aec/` it writes are corpora for `jarvis-bench stt`: the word error rate on each. `--jarvis-stops-after-ms N` stops Jarvis N ms after the person starts, as a barge-in does; without it Jarvis speaks over the whole utterance.
 
@@ -234,7 +221,7 @@ The models are never committed to git: `models.lock` at the repository root list
 ```sh
 cargo run -p jarvis-models -- list                      # the models of the manifest
 cargo run -p jarvis-models -- fetch                     # all but the language models, into <data>/models/
-cargo run -p jarvis-models -- fetch silero-vad-v5 ten-vad --dest /path/to/models
+cargo run -p jarvis-models -- fetch silero-vad-v6 nemotron-3.5-asr-streaming-1120ms-int8 --dest /path/to/models
 ```
 
 Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short is kept and resumes on the next run; a file longer than the manifest says, or with another SHA-256, is refused and deleted, and a resume that fails starts the file over once. Redirects to plain `http` are refused. A download fails after 30 s without connecting or 60 s without a byte received, with no limit on its whole length; it is not tried again by itself: the error names the file, and the next run resumes it. `--manifest <file>` reads another manifest than the one built into the tool. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit.
@@ -246,7 +233,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 | Job | Checks |
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
-| Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
+| Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the tests of the capture bench's list and of the keyboard walk's rules (`npm run test:bench`) and `npm run build` |
 | MSRV | `cargo +1.101 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, the files agents read (`check-agent-docs.mjs`; a change to an `AGENTS.md`, a `CLAUDE.md` or `docs/rules/` runs only this job), Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |

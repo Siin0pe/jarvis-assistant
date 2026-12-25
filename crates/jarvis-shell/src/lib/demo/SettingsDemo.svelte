@@ -11,12 +11,13 @@
   // function's page, a `display` answers these settings of « Affichage ».
   // A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
-  // refuses them. Dev only.
+  // refuses them; `answer` answers a command no fixture scripts. Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { DisplaySettings } from "../protocol/DisplaySettings";
   import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
@@ -32,6 +33,7 @@
     stream = "profile_switch",
     without = [],
     scrollTo = null,
+    answer,
     display = null,
   }: {
     section?: SettingsSection;
@@ -43,18 +45,21 @@
      * (`settings_restart`): the capture bench cannot scroll.
      */
     scrollTo?: string | null;
+    answer?: (command: Command, store: HudStore) => CommandOutcome | Promise<CommandOutcome> | null;
     /** The settings « Affichage » the core holds; the fixture's without. */
     display?: DisplaySettings | null;
   } = $props();
 
+  let store: HudStore | null = $state(null);
+
   const send: Send = async (command) => {
     if (without.includes(command.type)) return refuseAll(command);
+    const own = store === null ? null : (answer?.(command, store) ?? null);
+    if (own !== null) return own;
     const outcome = await demoSend(command);
     if (display === null || outcome.status !== "settings") return outcome;
     return { ...outcome, settings: { ...outcome.settings, display } };
   };
-
-  let store: HudStore | null = $state(null);
   let stop = () => {};
 
   // The mockup's Tuesday, 1 December 2026, 09:42: the memory's dates depend

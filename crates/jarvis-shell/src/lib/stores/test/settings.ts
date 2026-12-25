@@ -12,6 +12,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     autoPauseMs: 60_000,
     followUpMs: 20_000,
     wakeWord: true,
+    pushToTalk: false,
     inputDevice: null,
     voices: {},
     voiceOutput: true,
@@ -27,6 +28,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     functionBar: "left",
     display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null },
     screenReading: "fast",
+    contextSize: "automatic",
     shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
     ...overrides,
   };

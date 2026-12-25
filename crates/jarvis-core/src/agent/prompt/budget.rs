@@ -38,9 +38,10 @@ impl PromptBudget {
 
     /// The estimated tokens the tools' definitions may take (proposed): half
     /// the budget, as for one tool result, so the conversation always keeps
-    /// the other half.
+    /// the other half. A context above 32k gives them no more: more tools
+    /// make the model choose worse.
     pub(crate) fn tools_share(self) -> usize {
-        self.tokens / 2
+        self.tokens.min(PROMPT_TOKENS) / 2
     }
 }
 

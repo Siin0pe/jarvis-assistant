@@ -11,7 +11,7 @@ mod fakes;
 
 use std::sync::Arc;
 
-use fakes::{Answer, FakeGate, FakeTools, agent, context, returns, run, says, status};
+use fakes::{Answer, Behavior, FakeGate, FakeTools, agent, context, returns, run, says, status};
 use jarvis_protocol::{
     ChatMessage, EngineEvent, FinishReason, RequestedToolCall, Thinking, TurnStatus,
 };
@@ -207,6 +207,62 @@ async fn a_live_figure_from_memory_is_replaced_by_an_honest_notice() {
         assert_eq!(story, [notice, "done"], "{from_memory}");
         assert_eq!(thinking.len(), 1);
     }
+}
+
+#[tokio::test]
+async fn a_calculation_done_with_no_call_is_asked_again_once() {
+    let request = "combien font 17 fois 23 ?";
+    let short = Thinking::Budget(32);
+    // Counted by the tool at the second try: the first figure is never said.
+    let answers = vec![
+        says(&["Ça fait 381."]),
+        writes_then_calls(&["Ça fait 381."], "web.api"),
+        says(&["Ça fait 391."]),
+    ];
+    let (story, thinking) = asked(request, "other.tool", answers).await;
+    assert_eq!(story, ["use", "result", "text:Ça fait 391.", "done"]);
+    assert_eq!(thinking, [Thinking::Off, short, Thinking::Off]);
+    // Still no call: the second answer stands.
+    let answers = vec![says(&["Ça fait 391."]), says(&["Ça fait 391."])];
+    let (story, thinking) = asked(request, "other.tool", answers).await;
+    assert_eq!(story, ["text:Ça fait 391.", "done"]);
+    assert_eq!(thinking, [Thinking::Off, short]);
+    // Called at once: nothing more to wait for.
+    let answers = vec![writes_then_calls(&[], "web.api"), says(&["Ça fait 391."])];
+    let (_, thinking) = asked(request, "other.tool", answers).await;
+    assert_eq!(thinking, [Thinking::Off, Thinking::Off]);
+}
+
+#[tokio::test]
+async fn a_refused_calculation_is_not_finished_in_the_head() {
+    let model = fakes::model(vec![
+        writes_then_calls(&[], "web.api"),
+        says(&["Ça fait 25 h."]),
+        writes_then_calls(&[], "web.api"),
+        says(&["Ça fait 26 h 15."]),
+    ]);
+    let refused = Behavior::Fails("it reads in two ways".to_owned());
+    let tools = FakeTools::new(&[("jarvis.web", "web.api", refused)]);
+    let events = run(
+        &agent(&model, &tools, &live_gate("other.tool")),
+        context("3 nuits de 21h15 à 6h, ça fait combien d'heures ?", vec![]),
+    )
+    .await;
+    // Asked again once: what follows stands, refused or not.
+    assert_eq!(
+        story(&events),
+        [
+            "use",
+            "result",
+            "use",
+            "result",
+            "text:Ça fait 26 h 15.",
+            "done"
+        ]
+    );
+    let thinking: Vec<Thinking> = model.requests().iter().map(|r| r.thinking).collect();
+    let (off, short) = (Thinking::Off, Thinking::Budget(32));
+    assert_eq!(thinking, [off, off, short, off]);
 }
 
 #[tokio::test]

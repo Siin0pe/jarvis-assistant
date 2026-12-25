@@ -24,7 +24,7 @@ export type CoreStatus = {
  */
 listen: ListenState, 
 /**
- * Microphone mode.
+ * Microphone mode (`voice.mode`), whether or not a key is held.
  */
 voiceMode: VoiceMode, 
 /**

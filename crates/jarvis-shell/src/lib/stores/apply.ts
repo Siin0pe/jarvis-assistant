@@ -103,6 +103,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.voiceOutput = event.enabled;
       if (!event.enabled && state.turn !== null) free(state.turn.answer, at);
       return;
+    case "voice.mode":
+      state.voiceMode = event.mode;
+      return;
     case "ui.show":
       state.view = { value: event.view, sinceMs: at };
       return;

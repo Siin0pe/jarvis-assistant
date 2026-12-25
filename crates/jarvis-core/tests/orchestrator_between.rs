@@ -18,15 +18,15 @@ mod rig;
 mod support;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use fakes::Answer;
 use gates::settings;
-use jarvis_core::{Orchestrator, Turns};
+use jarvis_core::{BetweenAnswers, Orchestrator, Turns};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, LatencyStats, ModelProfileId,
-    PluginId, TurnStatus, VoiceEvent,
+    PluginId, TurnId, TurnStatus, VoiceEvent,
 };
 use serde_json::json;
 use support::{
@@ -317,4 +317,27 @@ async fn an_install_gives_up_a_pending_model_change() {
     s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
     let profiles = s.profiles.clone();
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
+}
+
+/// What restarts the model server of its own accord runs under no answer but
+/// the one that just ended, whose task may not be over yet.
+#[tokio::test]
+async fn a_restart_between_answers_never_runs_under_another_answer() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, _events) = setup_engine(engine);
+    let turn = orchestrator.submit(ask("raconte")).await.unwrap();
+
+    let ran = Arc::new(AtomicUsize::new(0));
+    let restart = || {
+        let ran = Arc::clone(&ran);
+        Box::new(move || {
+            ran.fetch_add(1, Ordering::SeqCst);
+        })
+    };
+    orchestrator
+        .between_answers(Some(TurnId::new("earlier")), restart())
+        .await;
+    assert_eq!(ran.load(Ordering::SeqCst), 0, "a newer answer is under way");
+    orchestrator.between_answers(Some(turn), restart()).await;
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
 }

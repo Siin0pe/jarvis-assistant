@@ -1,6 +1,7 @@
 //! An answer that says Jarvis changed something after tools that only read is
 //! asked again, then denied: seen in the running app, « Je t'ai annulé le
-//! rappel… » after `reminders.list` alone (JAR-502).
+//! rappel… » after `reminders.list` alone (JAR-502). So is one that ends on a
+//! step it does not call, « Je vais essayer… » (JAR-527).
 
 #![expect(
     clippy::expect_used,
@@ -81,4 +82,27 @@ async fn a_change_a_tool_made_and_an_answer_about_what_was_read_stay() {
     let listed = "Tu as un rappel : « Pain ».";
     let (said, asked) = turn(vec![calls(&[("reminders.list", "{}")]), says(&[listed])]).await;
     assert_eq!((said.as_str(), asked), (listed, 2));
+}
+
+#[tokio::test]
+async fn a_step_announced_after_a_reading_is_asked_again_and_called() {
+    let announced = "Je vois le rappel. Je vais essayer de l'annuler.";
+    let (said, asked) = turn(vec![
+        calls(&[("reminders.list", "{}")]),
+        says(&[announced]),
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&["C'est annulé."]),
+    ])
+    .await;
+    assert_eq!(said, format!("{announced}\nC'est annulé."));
+    assert_eq!(asked, 4);
+
+    let (said, asked) = turn(vec![
+        calls(&[("reminders.list", "{}")]),
+        says(&[announced]),
+        says(&["Je vais l'annuler."]),
+    ])
+    .await;
+    assert_eq!(said, format!("{announced}\nJe ne l'ai pas encore fait."));
+    assert_eq!(asked, 3);
 }

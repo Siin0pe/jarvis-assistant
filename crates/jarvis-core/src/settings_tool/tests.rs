@@ -166,6 +166,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     ok("displayMode", json!("windowed"));
     ok("recognitionModel", json!("heavy"));
     ok("screenReading", json!("precise"));
+    ok("contextSize", json!("128k"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -177,6 +178,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("displayMode", json!("tiled")),
         ("recognitionModel", json!("huge")),
         ("screenReading", json!("sharp")),
+        ("contextSize", json!("64k")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (

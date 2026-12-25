@@ -99,6 +99,7 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
         (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
         (_, Some("precise"), Target::Core("/screenReading")) => words("précise", "precise"),
+        (_, Some("automatic"), Target::Core("/contextSize")) => words("automatique", "automatic"),
         // A profile by its name on the settings screen, and the light
         // recognition model.
         (_, Some("light"), Target::Profile | Target::Core("/recognitionModel")) => {
@@ -259,6 +260,7 @@ mod tests {
             ("autoPauseMs", json!(60_005), "60,005 s", "60.005 s"),
             ("memory", json!(true), "activé", "on"),
             ("wakeWord", json!(false), "désactivé", "off"),
+            ("pushToTalk", json!(true), "activé", "on"),
             ("theme", json!("light"), "clair", "light"),
             ("theme", json!("dark"), "sombre", "dark"),
             ("language", json!("en"), "anglais", "English"),
@@ -286,6 +288,13 @@ mod tests {
             ("recognitionModel", json!("heavy"), "lourd", "heavy"),
             ("screenReading", json!("fast"), "rapide", "fast"),
             ("screenReading", json!("precise"), "précise", "precise"),
+            (
+                "contextSize",
+                json!("automatic"),
+                "automatique",
+                "automatic",
+            ),
+            ("contextSize", json!("128k"), "128k", "128k"),
             ("voiceFr", Value::Null, "par défaut", "default"),
             ("profile", json!("light"), "léger", "light"),
             ("profile", json!("standard"), "standard", "standard"),

@@ -3,10 +3,14 @@
 // permission table reads them, and what its server says of its sign-in.
 // Pure: the section and the window that adds one only render these.
 
+import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { CommandError } from "../protocol/CommandError";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
 import type { ConnectionState } from "../protocol/ConnectionState";
+import type { FoundServer } from "../protocol/FoundServer";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
@@ -129,17 +133,89 @@ export function typedAddress(input: string): string | null {
   return url.href;
 }
 
-/** The name the window proposes for a server: its host. */
-export function proposedName(address: string): string {
-  return new URL(address).hostname;
+/** Why a command got no other answer than `outcome`; `null` when it never reached the core. */
+export function refusalOf(outcome: CommandOutcome | null): string {
+  if (outcome === null) return texts.connections.refused.unreachable;
+  return outcome.status === "rejected" ? connectionRefusal(outcome.error) : texts.connections.refused.other;
 }
+
+/** Whether what was typed is meant as an address rather than a service's name. */
+export function looksLikeAddress(input: string): boolean {
+  const text = input.trim();
+  return text.includes("://") || /^([^\s/]+\.[^\s./]{2,}|localhost|[^\s/:]+:\d+)(\/\S*)?$/.test(text);
+}
+
+/** The catalogue's servers whose name, publisher or summary holds `query`; all of them when it is empty. */
+export function matching(entries: readonly CatalogueEntry[], query: string): CatalogueEntry[] {
+  const wanted = query.trim().toLowerCase();
+  return entries.filter((entry) =>
+    [entry.name, entry.publisher, texts.connections.dialog.summary[entry.id]]
+      .join(" ")
+      .toLowerCase()
+      .includes(wanted),
+  );
+}
+
+/** The connection already recorded at this address, which the core would refuse to add again. */
+export function addedAt(connections: readonly ConnectionInfo[], url: string): ConnectionInfo | null {
+  return connections.find((info) => info.connection.url === url) ?? null;
+}
+
+/** The catalogue's server at this address: a connection to it is that service. */
+export function entryAt(entries: readonly CatalogueEntry[], url: string): CatalogueEntry | undefined {
+  return entries.find((entry) => entry.url === url);
+}
+
+/** The longest name a connection may have. */
+export const NAME_MAX = 80;
+
+/**
+ * `input` trimmed when the core can read it as a `ConnectionText`: non-empty,
+ * at most [`NAME_MAX`] Unicode characters, no control character. `null` otherwise.
+ */
+export function connectionText(input: string): string | null {
+  const text = input.trim();
+  if (text === "" || [...text].length > NAME_MAX || /\p{Cc}/u.test(text)) return null;
+  return text;
+}
+
+/** The name the window proposes for a server: its host, as long as a name may be. */
+export function proposedName(address: string): string {
+  return new URL(address).hostname.slice(0, NAME_MAX);
+}
+
+/** What the window draws of a connection it asked to connect. */
+export type Following =
+  | { kind: "waiting"; signingIn: boolean }
+  | { kind: "connected" }
+  | { kind: "failed"; failure: ConnectionFailure };
+
+/**
+ * `before` is the state held when the connect was asked: the core's events
+ * follow its answer, so that state, and a sign-out on the way, still read as
+ * waiting. `reopening` holds the window there while it signs out and in.
+ */
+export function following(state: ConnectionState, before: ConnectionState | null, reopening: boolean): Following {
+  if (reopening) return { kind: "waiting", signingIn: false };
+  if (state.status === "connected") return { kind: "connected" };
+  if (state.status === "failed" && state !== before) return { kind: "failed", failure: state.failure };
+  return { kind: "waiting", signingIn: state.status === "authorizing" };
+}
+
+/** The server the window is about to add: of the catalogue, given by its address, or found by a search. */
+export type Service =
+  | { kind: "known"; entry: CatalogueEntry }
+  | { kind: "typed"; url: string; proposal: Proposal }
+  | { kind: "found"; url: string; proposal: Proposal; server: FoundServer };
 
 /** What the window shows of a server before it is added. */
 export interface Proposal {
   /** Who signs the user in: the authorization server's host, or no sign-in. */
   signIn: string;
-  /** The rights it asks, joined, or « Non précisés ». */
-  scopes: string;
+  /** It asks for an account. */
+  account: boolean;
+  /** The rights it asks, joined; `null` when it gives none. */
+  scopes: string | null;
   /** Jarvis cannot register with its authorization server. */
   unsupported: boolean;
 }
@@ -147,11 +223,12 @@ export interface Proposal {
 export function proposal(metadata: ConnectionMetadata): Proposal {
   const authorization = metadata.authorization;
   if (authorization === null) {
-    return { signIn: texts.connections.dialog.noSignIn, scopes: texts.connections.dialog.noScopes, unsupported: false };
+    return { signIn: texts.connections.dialog.noSignIn, account: false, scopes: null, unsupported: false };
   }
   return {
     signIn: issuerHost(authorization.issuer) ?? texts.connections.dialog.unknownSignIn,
-    scopes: authorization.scopes.length > 0 ? authorization.scopes.join(", ") : texts.connections.dialog.noScopes,
+    account: true,
+    scopes: authorization.scopes.length > 0 ? authorization.scopes.join(", ") : null,
     unsupported: authorization.registration === "unsupported",
   };
 }

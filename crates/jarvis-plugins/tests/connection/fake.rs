@@ -36,6 +36,18 @@ pub(crate) enum Endpoint {
     AsksApproval,
 }
 
+/// How the fake answers `get_file_metadata` (ADR-0145).
+#[derive(Debug, Default, Clone)]
+pub(crate) enum MetadataReply {
+    /// Answers text with no `structuredContent`.
+    #[default]
+    Missing,
+    /// Answers this JSON in `structuredContent`.
+    Structured(Value),
+    /// Holds the call open without answering.
+    Hang,
+}
+
 /// How the fake behaves, and what it saw.
 #[derive(Debug, Default)]
 pub(crate) struct Behaviour {
@@ -50,8 +62,11 @@ pub(crate) struct Behaviour {
     pub(crate) call_error: Option<&'static str>,
     /// How it opens, and whether it asks an approval.
     pub(crate) endpoint: Endpoint,
-    /// The calls that ran.
+    /// The calls that ran (their arguments and tool names).
     pub(crate) ran: Vec<Value>,
+    pub(crate) ran_names: Vec<String>,
+    /// Custom `tools/list` entries; empty uses `[TOOL]`.
+    pub(crate) tools: Vec<Value>,
     /// How long a token lasts, an hour when `None`.
     pub(crate) token_lifetime: Option<Duration>,
     /// The `Authorization` headers the MCP endpoint received.
@@ -60,6 +75,9 @@ pub(crate) struct Behaviour {
     pub(crate) grants: Vec<String>,
     /// Where `/moved` sends its requests, with a 307.
     pub(crate) moved_to: Option<String>,
+    /// Metadata tool name (`get_file_metadata` by default) and its reply.
+    pub(crate) metadata_tool: Option<&'static str>,
+    pub(crate) metadata: MetadataReply,
 }
 
 /// A running fake.
@@ -355,6 +373,41 @@ fn approval() -> Value {
     })
 }
 
+async fn metadata_call(behaviour: &Mutex<Behaviour>, call_error: Option<&'static str>) -> Value {
+    let reply = behaviour.lock().metadata.clone();
+    match reply {
+        MetadataReply::Hang => std::future::pending().await,
+        MetadataReply::Structured(structured) => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": "metadata" }],
+            "structuredContent": structured,
+            "isError": call_error.is_some(),
+        }),
+        MetadataReply::Missing => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": call_error.unwrap_or("missing") }],
+            "isError": call_error.is_some(),
+        }),
+    }
+}
+
+fn tools_or_default(custom_tools: Vec<Value>) -> Vec<Value> {
+    if !custom_tools.is_empty() {
+        return custom_tools;
+    }
+    vec![json!({
+        "name": TOOL,
+        "description": "Today's events",
+        "inputSchema": { "type": "object", "properties": {} },
+    })]
+}
+
+async fn send_method_error(stream: &mut TcpStream, id: &Value, message: &str) {
+    let error = json!({ "code": -32601, "message": message });
+    let answer = json!({ "jsonrpc": "2.0", "id": id, "error": error });
+    json(stream, "200 OK", &answer, &[]).await;
+}
+
 async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &Mutex<Behaviour>) {
     let authorization = request.headers.get("authorization").cloned();
     let refused = {
@@ -377,18 +430,20 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
     }
     let message: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
     let Some(id) = message.get("id").cloned() else {
-        // A notification.
         respond(stream, "202 Accepted", &[], "").await;
         return;
     };
-    let (call_error, asks_approval) = {
+    let (call_error, asks_approval, metadata_tool, custom_tools) = {
         let behaviour = behaviour.lock();
         (
             behaviour.call_error,
             behaviour.endpoint == Endpoint::AsksApproval,
+            behaviour.metadata_tool.unwrap_or("get_file_metadata"),
+            behaviour.tools.clone(),
         )
     };
     let version = message["params"]["protocolVersion"].as_str();
+    let call_name = message["params"]["name"].as_str();
     let result = match message.get("method").and_then(Value::as_str) {
         Some("server/discover") if asks_approval => json!({
             "resultType": "complete",
@@ -397,19 +452,17 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             "cacheScope": "public",
             "ttlMs": 0,
         }),
-        // An older server knows no such command.
         Some("server/discover") => {
-            let error = json!({ "code": -32601, "message": "Method not found" });
-            let answer = json!({ "jsonrpc": "2.0", "id": id, "error": error });
-            json(stream, "200 OK", &answer, &[]).await;
+            send_method_error(stream, &id, "Method not found").await;
             return;
+        }
+        Some("tools/call") if call_name == Some(metadata_tool) => {
+            metadata_call(behaviour, call_error).await
         }
         Some("tools/call") if asks_approval && !approved(&message["params"]) => approval(),
         // As Google's servers do: this version has no `initialize`.
         Some("initialize") if version >= Some("2026-07-28") => {
-            let error = json!({ "code": -32601, "message": "Method not supported" });
-            let answer = json!({ "jsonrpc": "2.0", "id": id, "error": error });
-            json(stream, "200 OK", &answer, &[]).await;
+            send_method_error(stream, &id, "Method not supported").await;
             return;
         }
         Some("initialize") => json!({
@@ -419,17 +472,14 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
         }),
         Some("tools/list") => json!({
             "resultType": "complete",
-            "tools": [{
-                "name": TOOL,
-                "description": "Today's events",
-                "inputSchema": { "type": "object", "properties": {} },
-            }],
+            "tools": tools_or_default(custom_tools),
         }),
         Some("tools/call") => {
+            let mut behaviour = behaviour.lock();
             behaviour
-                .lock()
-                .ran
-                .push(message["params"]["arguments"].clone());
+                .ran_names
+                .push(call_name.unwrap_or_default().to_owned());
+            behaviour.ran.push(message["params"]["arguments"].clone());
             json!({
                 "resultType": "complete",
                 "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],

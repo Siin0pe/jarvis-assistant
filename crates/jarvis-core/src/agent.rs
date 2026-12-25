@@ -21,6 +21,7 @@ use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
+mod calculation;
 mod calls;
 mod claims;
 mod given;

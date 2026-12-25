@@ -14,9 +14,10 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// preference the user states, `plugins.list` lists the plugins, their
 /// state and their tools, `plugins.enable` turns a plugin on again, and
 /// `connections.add` adds a connection to an MCP server online once the
-/// user confirms it on a card, and `tools.load` gives the definitions of
-/// a connection's tools the request only names (ADR-0111). Reminders are
-/// a plugin (`jarvis.reminders`), not the
+/// user confirms it on a card, `connections.link` links a known account
+/// (Gmail, Google Agenda) the same way (ADR-0134), and `tools.load` gives
+/// the definitions of a connection's tools the request only names (ADR-0111).
+/// Reminders are a plugin (`jarvis.reminders`), not the
 /// core (spec §5, principle 1). The names are the ones the model and the
 /// manifests use; each is written here once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -41,13 +42,15 @@ pub enum CoreToolName {
     PluginsEnable,
     /// `connections.add`.
     ConnectionsAdd,
+    /// `connections.link`.
+    ConnectionsLink,
     /// `tools.load`.
     ToolsLoad,
 }
 
 impl CoreToolName {
     /// Every core tool, in the order the model is offered them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::UiShow,
         Self::ListenPause,
         Self::TurnStop,
@@ -58,6 +61,7 @@ impl CoreToolName {
         Self::PluginsList,
         Self::PluginsEnable,
         Self::ConnectionsAdd,
+        Self::ConnectionsLink,
         Self::ToolsLoad,
     ];
 
@@ -75,6 +79,7 @@ impl CoreToolName {
             Self::PluginsList => "plugins.list",
             Self::PluginsEnable => "plugins.enable",
             Self::ConnectionsAdd => "connections.add",
+            Self::ConnectionsLink => "connections.link",
             Self::ToolsLoad => "tools.load",
         }
     }
@@ -87,8 +92,8 @@ impl CoreToolName {
 }
 
 /// The names of [`CoreToolName::ALL`].
-pub const CORE_TOOLS: [&str; 11] = {
-    let mut names = [""; 11];
+pub const CORE_TOOLS: [&str; 12] = {
+    let mut names = [""; 12];
     let mut index = 0;
     while index < names.len() {
         names[index] = CoreToolName::ALL[index].as_str();
@@ -127,6 +132,7 @@ mod tests {
                 "plugins.list",
                 "plugins.enable",
                 "connections.add",
+                "connections.link",
                 "tools.load"
             ]
         );

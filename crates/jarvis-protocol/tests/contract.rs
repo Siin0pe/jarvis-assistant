@@ -1,21 +1,22 @@
 //! Wire contract with the HUD and the CLI (CDC §6.7): events, the envelope,
-//! the pipe frames, the version check and the permission settings. Commands
-//! are in `contract_commands.rs`, settings in `contract_settings.rs`.
+//! the pipe frames and the version check. Commands are in
+//! `contract_commands.rs`, settings and permission rules in
+//! `contract_settings.rs`.
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
     EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
     ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
-    PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
-    ProfileOrigin, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult,
-    TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
+    ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
+    PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote, ProfileOrigin,
+    ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
+    UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
     OnboardingStep, ShortcutAction, ShortcutState, ShortcutStatus, Theme, Undo, UpdateState,
-    VoiceHealth, WakeSource,
+    VoiceHealth, VoiceMode, WakeSource,
 };
 use serde_json::json;
 
@@ -180,6 +181,12 @@ fn events_use_spec_names() {
         ),
         (Event::VoiceOutput { enabled: false }, "voice.output"),
         (
+            Event::VoiceMode {
+                mode: VoiceMode::Muted,
+            },
+            "voice.mode",
+        ),
+        (
             Event::ShortcutsState {
                 shortcuts: vec![ShortcutStatus {
                     action: ShortcutAction::Wake,
@@ -337,7 +344,7 @@ fn events_use_spec_names() {
 
 #[test]
 fn voice_events_use_spec_names() {
-    let turn = TurnId::new("t1");
+    let id = || TurnId::new("t1");
     let cases = [
         (VoiceEvent::Wake, "voice.wake"),
         (
@@ -349,20 +356,17 @@ fn voice_events_use_spec_names() {
             "voice.final",
         ),
         (VoiceEvent::BargeIn, "voice.bargein"),
-        (
-            VoiceEvent::TtsStarted {
-                turn_id: turn.clone(),
-            },
-            "tts.started",
-        ),
+        (VoiceEvent::Released { press: 1 }, "voice.released"),
+        (VoiceEvent::TtsStarted { turn_id: id() }, "tts.started"),
         (
             VoiceEvent::TtsSentence {
-                turn_id: turn.clone(),
+                turn_id: id(),
                 index: 2,
             },
             "tts.sentence",
         ),
-        (VoiceEvent::TtsEnded { turn_id: turn }, "tts.ended"),
+        (VoiceEvent::TtsEnded { turn_id: id() }, "tts.ended"),
+        (VoiceEvent::TtsSilent { turn_id: id() }, "tts.silent"),
         (VoiceEvent::SpeechStart, "voice.speech_start"),
         (
             VoiceEvent::Health {
@@ -468,28 +472,4 @@ fn version_check() {
     let other: Hello =
         serde_json::from_value(json!({ "protocolVersion": PROTOCOL_VERSION + 1 })).unwrap();
     assert!(check_version(other).is_err());
-}
-
-#[test]
-fn permission_settings_and_rules() {
-    let settings: PermissionSettings = serde_json::from_value(json!({
-        "revision": 2,
-        "rules": [
-            { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
-            { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
-        ],
-        "protectedFolders": [],
-        "forbiddenFolders": []
-    }))
-    .unwrap();
-    assert_eq!(settings.rules[1].argument, None);
-    // An unknown key is refused.
-    let unknown = json!({
-        "revision": 2,
-        "rules": [],
-        "protectedFolders": [],
-        "forbiddenFolders": [],
-        "unknown": true
-    });
-    assert!(serde_json::from_value::<PermissionSettings>(unknown).is_err());
 }

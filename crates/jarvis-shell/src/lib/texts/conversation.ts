@@ -1,10 +1,11 @@
 // What a conversation shows: the approval card, the answer, the keyboard
 // entry, and the popups a plugin shows. Part of `texts`.
 
+import type { CatalogueId } from "../protocol/CatalogueId";
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
-import { UNREACHABLE } from "./shared";
+import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 
 export const conversation = {
   approval: {
@@ -12,6 +13,15 @@ export const conversation = {
     waiting: "J'attends ta réponse",
     run: "Lancer",
     no: "Non",
+    /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
+    link: {
+      gmail: "Lier ma boîte",
+      google_calendar: "Lier mon agenda",
+      google_drive: "Lier mon Drive",
+      google_sheets: "Lier mes tableaux",
+      google_docs: "Lier mes documents",
+    } satisfies Record<CatalogueId, string>,
+    notNow: "Pas maintenant",
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
     alwaysTool: "Toujours pour cet outil",
     /** Before the folder a call acts in. */
@@ -39,6 +49,21 @@ export const conversation = {
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
     failed: "La réponse a échoué.",
+    /** Shown on the settings or history while Jarvis answers. */
+    answering: "Jarvis répond",
+    /** Shown on the settings or history once Jarvis finished answering. */
+    answered: "Jarvis a répondu",
+    /** Opens the full screen to read the answer. */
+    show: "Voir la réponse",
+  },
+  /** The microphone's buttons, by the keyboard entry. */
+  microphone: {
+    cut: "Couper le micro",
+    open: "Rétablir le micro",
+    /** Held to speak, in push to talk. */
+    hold: "Maintenir pour parler",
+    refused: "Le micro n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
   },
   entry: {
     /** The button that opens the field. */
@@ -47,14 +72,26 @@ export const conversation = {
     label: "Écrire à Jarvis",
     placeholder: "Écris ta demande, Entrée pour l'envoyer",
     send: "Envoyer",
-    /** Sends `turn.interrupt` for the running turn. */
+    /** Sends `conversation.suspend` while an answer runs or is spoken. */
     stop: "Arrêter",
+    /** The same command while Jarvis only listens. */
+    pause: PAUSE_LISTENING,
     /** The core could not be reached. */
     unreachable: "Jarvis ne répond pas : la demande n'est pas partie.",
     modelUnavailable: "Le modèle n'est pas prêt : réessaie dans un instant.",
     updateInstalling: "Jarvis se met à jour : réessaie dans un instant.",
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
     refused: "Jarvis n'a pas pu prendre la demande.",
+  },
+  /**
+   * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le
+   * son », told apart from « Arrêter la voix », which stops one answer.
+   */
+  voiceOutput: {
+    cut: "Couper le son",
+    restore: "Rétablir le son",
+    refused: "La voix n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : la voix n'a pas changé.",
   },
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */

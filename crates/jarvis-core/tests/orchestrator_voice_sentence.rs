@@ -13,10 +13,16 @@
 mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
+#[path = "support/time.rs"]
+mod time;
 
 use fakes::{FakeTools, says};
-use jarvis_protocol::{Event, EventEnvelope, TurnId, VoiceEvent};
-use support::{ask, setup, until, until_ended};
+use jarvis_protocol::{
+    Command, CommandOutcome, Event, EventEnvelope, Lang, ListenState, TurnId, VoiceEvent,
+    VoiceHealth,
+};
+use support::{ask, next, setup, spoken_turn, until, until_ended, wake};
+use time::after;
 use tokio::sync::broadcast;
 
 /// The answer: « Bonjour. Il fait 20 °C à Paris. À bientôt. », 42 UTF-16
@@ -98,5 +104,54 @@ async fn an_answer_shown_without_voice_sends_no_sentence() {
             .iter()
             .any(|envelope| matches!(envelope.event, Event::SpeechSentence { .. })),
         "{events:#?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_turn_releases_the_answer_without_speaking_or_opening_a_window() {
+    let mut s = setup(vec![says(&DELTAS)], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let turn_id = spoken_turn(&mut s, "salut", Lang::Fr).await;
+    // Halfway through the 20 s follow-up window opened by `turn.ended`.
+    after(10_000).await;
+    s.voice.emit(VoiceEvent::TtsSilent {
+        turn_id: turn_id.clone(),
+    });
+    let released = next(&mut s.events).await;
+    assert_eq!(released.event, Event::SpeechSentence { end: None });
+    assert_eq!(released.turn_id.as_ref(), Some(&turn_id));
+    // 1 ms past the original 20 s window: no `speech.state` came, and
+    // `tts.silent` opened no new window.
+    after(10_001).await;
+    let rest = next(&mut s.events).await;
+    assert_eq!(
+        rest.event,
+        Event::ListenState {
+            state: ListenState::Idle
+        }
+    );
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_voice_test_sends_nothing() {
+    let mut s = setup(vec![], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    let tested = s
+        .orchestrator
+        .try_handle(Command::VoiceTest { lang: Lang::Fr })
+        .await;
+    assert_eq!(tested, Ok(CommandOutcome::Accepted));
+    let (test_id, _, _) = s.voice.spoken().pop().unwrap();
+    s.voice.emit(VoiceEvent::TtsSilent { turn_id: test_id });
+    s.voice.emit(VoiceEvent::Health {
+        health: VoiceHealth::Ready,
+    });
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceHealth {
+            health: VoiceHealth::Ready
+        }
     );
 }

@@ -249,6 +249,8 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         Command::ListenPause,
         Command::ListenWake,
         Command::SpeechStop,
+        Command::VoiceOutput { enabled: false },
+        Command::VoiceOutput { enabled: true },
     ] {
         assert!(may_send(ORB_WINDOW, &command), "{command:?}");
     }
@@ -276,7 +278,7 @@ fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_men
         show(HudScreen::Settings, Some("privacy".to_owned())),
         show(HudScreen::Fullscreen, Some("privacy".to_owned())),
         Command::TurnSubmit { text: "x".into() },
-        Command::VoiceOutput { enabled: false },
+        Command::VoicePtt { pressed: true },
         Command::AutostartGet,
         Command::DisplayScreens,
         Command::AutostartSet { enabled: true },

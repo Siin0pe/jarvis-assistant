@@ -48,6 +48,10 @@ struct Tier {
     /// MiB: the research note's estimate, 4.2 GiB for the 4 GB
     /// tier, rounded to the MiB.
     vram_mib: u32,
+    /// The bytes of KV cache in `q8_0` each token of context takes: 2 × KV
+    /// heads × key length × full-attention layers × 1.0625, from the header
+    /// of the file `models.lock` pins (computed, not measured).
+    context_bytes_per_token: u32,
     /// What it does best, in the research note's words.
     strength: ModelStrength,
     /// Left out of what the catalogue offers (ADR-0123): the profile stays
@@ -65,6 +69,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 4,
         model_name: "Qwen3.5-4B",
         vram_mib: 4_301,
+        context_bytes_per_token: 17_408,
         strength: ModelStrength::ToolUse,
         retired: false,
     },
@@ -76,6 +81,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 8,
         model_name: "Qwen3.5-9B",
         vram_mib: 6_861,
+        context_bytes_per_token: 17_408,
         strength: ModelStrength::Balanced,
         retired: false,
     },
@@ -88,6 +94,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 12,
         model_name: "Qwen3.5-9B",
         vram_mib: 10_035,
+        context_bytes_per_token: 17_408,
         strength: ModelStrength::Precision,
         retired: true,
     },
@@ -107,6 +114,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 16,
         model_name: "Qwen4-35B-A3B",
         vram_mib: 15_360,
+        context_bytes_per_token: 10_880,
         strength: ModelStrength::FastLarge,
         retired: true,
     },
@@ -118,6 +126,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 16,
         model_name: "Qwen3.8-27B",
         vram_mib: 14_848,
+        context_bytes_per_token: 34_816,
         strength: ModelStrength::LargeDense,
         retired: false,
     },
@@ -130,6 +139,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 24,
         model_name: "Qwen4-35B-A3B",
         vram_mib: 21_709,
+        context_bytes_per_token: 10_880,
         strength: ModelStrength::MostCapable,
         retired: false,
     },
@@ -147,6 +157,7 @@ const TIERS: [Tier; 7] = [
         size_gib: 24,
         model_name: "Muse-Glimmer-1.5-30B",
         vram_mib: 22_016,
+        context_bytes_per_token: 7_072,
         strength: ModelStrength::DenseCapable,
         retired: false,
     },
@@ -281,6 +292,9 @@ pub fn models(manifest: &Manifest, chosen: Option<&ModelProfileId>) -> Vec<Catal
                 name: tier.model_name.to_owned(),
                 download_bytes: jarvis_protocol::Bytes::new(model + vision),
                 vram_mib: jarvis_protocol::Mib::new(tier.vram_mib),
+                context_bytes_per_token: jarvis_protocol::Bytes::new(u64::from(
+                    tier.context_bytes_per_token,
+                )),
                 card_gib: jarvis_protocol::Gib::new(tier.size_gib),
                 strength: tier.strength,
                 fits: true,
